@@ -27,8 +27,13 @@ export const LINE_WIDTH = 50;
  */
 export function sectionHeader(title: string): string {
   const line = "=".repeat(LINE_WIDTH);
-  const padding = Math.max(0, Math.floor((LINE_WIDTH - title.length) / 2));
-  const centeredTitle = " ".repeat(padding) + title.toUpperCase();
+  // Truncate title if longer than LINE_WIDTH
+  let displayTitle = title.toUpperCase();
+  if (displayTitle.length > LINE_WIDTH) {
+    displayTitle = displayTitle.slice(0, LINE_WIDTH - 3) + "...";
+  }
+  const padding = Math.max(0, Math.floor((LINE_WIDTH - displayTitle.length) / 2));
+  const centeredTitle = " ".repeat(padding) + displayTitle;
 
   return `${line}\n${centeredTitle}\n${line}\n`;
 }
@@ -109,7 +114,12 @@ export function table(
   }
 
   const formatRow = (cells: (string | number)[]): string => {
-    return cells.map((cell, i) => String(cell).padEnd(widths[i])).join("");
+    return cells.map((cell, i) => {
+      const str = String(cell);
+      // Truncate cell content if longer than allocated width
+      const truncated = str.length > widths[i] ? str.slice(0, widths[i] - 1) + "…" : str;
+      return truncated.padEnd(widths[i]);
+    }).join("");
   };
 
   const headerLine = formatRow(headers);
@@ -145,7 +155,22 @@ export function wrapText(text: string, width = LINE_WIDTH): string {
   let currentLine = "";
 
   for (const word of words) {
-    if (currentLine.length + word.length + 1 <= width) {
+    // Handle words longer than width by splitting them
+    if (word.length > width) {
+      // First, push any current line
+      if (currentLine) {
+        lines.push(currentLine);
+        currentLine = "";
+      }
+      // Split long word into chunks
+      let remaining = word;
+      while (remaining.length > width) {
+        lines.push(remaining.slice(0, width));
+        remaining = remaining.slice(width);
+      }
+      // Start new line with remainder
+      currentLine = remaining;
+    } else if (currentLine.length + word.length + 1 <= width) {
       currentLine += (currentLine ? " " : "") + word;
     } else {
       if (currentLine) lines.push(currentLine);

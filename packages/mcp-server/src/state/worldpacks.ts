@@ -22,6 +22,7 @@ function getWorldPackPath(packId: string): string {
  * Get the directory for a world's generated books
  */
 export function getWorldBooksDir(packId: string): string {
+  validatePackId(packId);
   return join(BOOKS_DIR, packId);
 }
 

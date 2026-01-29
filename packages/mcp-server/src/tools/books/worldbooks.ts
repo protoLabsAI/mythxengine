@@ -78,14 +78,14 @@ Include these sections:
 - Tone and pacing guidance
 
 2. OPENING SCENES
-${narrative?.openingScenes?.map((s) => `- ${s}`).join("\n") || "- Suggest 3 compelling opening scenes"}
+${(narrative?.openingScenes || []).map((s) => `- ${s}`).join("\n") || "- Suggest 3 compelling opening scenes"}
 
 3. SITUATIONS (story nodes)
 ${situations.map((s) => `
 ${s.name}:
 - Status: ${s.status}
 - Stakes: ${JSON.stringify(s.stakes)}
-- Actors: ${s.actors?.map((a) => a.entityId).join(", ")}
+- Actors: ${(s.actors || []).map((a) => a.entityId).join(", ") || "none"}
 - Clock: ${s.clock?.name || "none"}
 `).join("\n")}
 
@@ -100,7 +100,7 @@ ${a.name}: ${a.description}
 ${locations.map((l) => `
 ${l.name} (${l.type}):
 - ${l.description}
-- Secrets: ${l.secrets?.join("; ") || "none"}
+- Secrets: ${(l.secrets || []).join("; ") || "none"}
 - GM Notes: ${l.gmNotes || "none"}
 `).join("\n")}
 
@@ -109,7 +109,7 @@ ${npcs.map((n) => `
 ${n.name} (${n.narrativeRole}):
 - ${n.description}
 - Motivation: ${n.motivation}
-- Secrets: ${n.secrets?.join("; ") || "none"}
+- Secrets: ${(n.secrets || []).join("; ") || "none"}
 `).join("\n")}
 
 7. ENCOUNTER TABLES
@@ -447,12 +447,13 @@ export const saveBookResultTool: MCPToolEntry = {
         await mkdir(join(worldDir, "appendices"), { recursive: true });
         filePath = join(worldDir, "appendices", "encounters.txt");
         break;
-      case "rulebook":
+      case "rulebook": {
         // Rulebook goes to shared rules directory
         const rulesDir = getRulesDir();
         await mkdir(rulesDir, { recursive: true });
         filePath = join(rulesDir, "core-rules.txt");
         break;
+      }
       default:
         throw new Error(`Unknown book type: ${input.bookType}`);
     }

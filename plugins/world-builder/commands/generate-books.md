@@ -28,16 +28,16 @@ If no world pack ID is provided, lists available packs.
 
 ## Output
 
-Creates files in `plugins/world-builder/source/`:
+Creates files in the data directory (configurable via `RPG_MCP_DATA_DIR` environment variable, defaults to `<cwd>/data/`):
 
 ```
-source/
+data/
 ├── rules/                    # Shared across all worlds
 │   ├── core-rules.txt        # Complete rulebook
 │   ├── quick-reference.txt   # One-page reference
 │   └── character-sheet.txt   # Printable character sheet
 │
-└── worlds/<world-name>/
+└── books/<pack-id>/          # World-specific books (uses pack ID)
     ├── gm-book.txt           # GM-only content (full spoilers)
     ├── player-book.txt       # Player-facing content
     ├── bestiary.txt          # All monsters

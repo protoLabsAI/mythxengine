@@ -76,22 +76,26 @@ plugins/world-builder/
 │   └── generate-books.md        # Generate print-ready books
 ├── agents/
 │   ├── content-generator.md     # Parallel content generation worker
-│   └── book-generator.md        # Generate formatted book content
-├── source/
-│   ├── rules/                   # Cached core rulebook (shared)
-│   │   ├── core-rules.txt
-│   │   ├── quick-reference.txt
-│   │   └── character-sheet.txt
-│   └── worlds/<world-name>/     # World-specific books
-│       ├── gm-book.txt
-│       ├── player-book.txt
-│       ├── bestiary.txt
-│       ├── campaign-setting.txt
-│       └── appendices/
-│           ├── items.txt
-│           ├── conditions.txt
-│           └── encounters.txt
+│   ├── book-generator.md        # Generate formatted book content
+│   ├── gm-researcher.md         # GM research agent (full access)
+│   └── player-researcher.md     # Player research agent (no spoilers)
 └── README.md
+
+# Generated books are saved to data/ directory (not in plugin):
+data/
+├── rules/                       # Cached core rulebook (shared)
+│   ├── core-rules.txt
+│   ├── quick-reference.txt
+│   └── character-sheet.txt
+└── books/<pack-id>/             # World-specific books
+    ├── gm-book.txt
+    ├── player-book.txt
+    ├── bestiary.txt
+    ├── campaign-setting.txt
+    └── appendices/
+        ├── items.txt
+        ├── conditions.txt
+        └── encounters.txt
 ```
 
 ### Content Generation
@@ -148,13 +152,13 @@ Generate print-ready books from any world pack using `/generate-books`:
 
 ### Output Files
 
-Books are saved to `plugins/world-builder/source/`:
+Books are saved to the data directory (`data/` by default, configurable via `RPG_MCP_DATA_DIR`):
 
 | Directory | Contents |
 |-----------|----------|
-| `rules/` | Shared core rulebook, quick reference, character sheet |
-| `worlds/<name>/` | World-specific GM book, player book, bestiary, setting |
-| `worlds/<name>/appendices/` | Items, conditions, encounters reference |
+| `data/rules/` | Shared core rulebook, quick reference, character sheet |
+| `data/books/<pack-id>/` | World-specific GM book, player book, bestiary, setting |
+| `data/books/<pack-id>/appendices/` | Items, conditions, encounters reference |
 
 ### Book Types
 
@@ -165,6 +169,7 @@ Books are saved to `plugins/world-builder/source/`:
 | **Player Book** | Players | Archetypes, known locations/NPCs, equipment (no spoilers) |
 | **Bestiary** | GM | All monsters by threat tier with full stats |
 | **Campaign Setting** | All | World lore, geography, factions, cultures |
+| **Appendices** | Varies | Items catalog, conditions reference, encounter tables |
 
 ### Text Format
 

@@ -260,7 +260,7 @@ After world assembly, optionally generate print-ready books. This can run in the
         run_in_background: true)
    ```
 
-Books are saved to `plugins/world-builder/source/worlds/<world-name>/`.
+Books are saved to `data/books/<packId>/` (path returned by `getWorldBooksDir()`).
 
 **Note:** Book generation is optional. If you want to skip it or the user wants to start playing immediately, proceed directly to Phase 3.
 

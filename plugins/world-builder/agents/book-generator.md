@@ -111,7 +111,9 @@ All output must be plain text optimized for zine printing:
 
 ## Stat Block Format
 
-```
+(Note: The examples below show the exact plain text format to generate.
+Do NOT include markdown fences or backticks in your output.)
+
 --------------------------------------------------
 CREATURE NAME
 --------------------------------------------------
@@ -126,22 +128,18 @@ Special Abilities:
 --------------------------------------------------
 Tactics: Behavior notes
 --------------------------------------------------
-```
 
 ## Table Format
 
-```
 --------------------------------------------------
 Column 1          Column 2          Column 3
 --------------------------------------------------
 Value             Value             Value
 Value             Value             Value
 --------------------------------------------------
-```
 
 ## Example Section
 
-```
 ==================================================
                SECTION TITLE
 ==================================================
@@ -155,11 +153,14 @@ Subsection Header
 More content here.
 
 <<<PAGE>>>
-```
 
 ## Report
 
-When complete, return a brief summary:
+When complete, return a brief summary as metadata to the caller.
+This report is NOT part of the book content - do not include it in
+the content passed to save_book_result.
+
+Report should include:
 - Book type generated
 - File location
 - Notable content (number of entries, key sections)

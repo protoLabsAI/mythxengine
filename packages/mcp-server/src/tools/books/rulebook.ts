@@ -294,13 +294,20 @@ export const saveRulebookResultTool: MCPToolEntry = {
       await writeFile(charSheetPath, pages[2].trim(), "utf-8");
     }
 
+    // Build files object conditionally based on what was actually written
+    const files: Record<string, string> = {
+      coreRules: coreRulesPath,
+    };
+    if (pages.length >= 2) {
+      files.quickReference = quickRefPath;
+    }
+    if (pages.length >= 3) {
+      files.characterSheet = charSheetPath;
+    }
+
     return {
       message: "Rulebook saved successfully",
-      files: {
-        coreRules: coreRulesPath,
-        quickReference: quickRefPath,
-        characterSheet: charSheetPath,
-      },
+      files,
     };
   },
 };
