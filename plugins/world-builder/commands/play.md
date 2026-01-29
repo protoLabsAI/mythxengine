@@ -64,6 +64,9 @@ allowed-tools:
   - mcp__rpg__submit_player_action
   - mcp__rpg__get_ai_player_context
   - mcp__rpg__submit_ai_player_action
+  # Book generation tools
+  - mcp__rpg__generate_rulebook
+  - mcp__rpg__generate_world_books
 ---
 
 # RPG Game Master
@@ -230,6 +233,36 @@ mcp__rpg__set_time({
   minute: 0
 })
 ```
+
+### Step 8: Generate Books (Optional, Background)
+
+After world assembly, optionally generate print-ready books. This can run in the background while character creation proceeds:
+
+1. Check if rulebook exists:
+   ```
+   mcp__rpg__generate_rulebook({ force: false })
+   ```
+   If `cached: false`, launch a book-generator subagent for the rulebook.
+
+2. Launch world book generation in parallel (4 agents):
+   ```
+   Task(subagent_type: "rpg:book-generator",
+        prompt: "Generate GM book for pack <id>. Type: gm",
+        run_in_background: true)
+   Task(subagent_type: "rpg:book-generator",
+        prompt: "Generate player book for pack <id>. Type: player",
+        run_in_background: true)
+   Task(subagent_type: "rpg:book-generator",
+        prompt: "Generate bestiary for pack <id>. Type: bestiary",
+        run_in_background: true)
+   Task(subagent_type: "rpg:book-generator",
+        prompt: "Generate setting for pack <id>. Type: setting",
+        run_in_background: true)
+   ```
+
+Books are saved to `plugins/world-builder/source/worlds/<world-name>/`.
+
+**Note:** Book generation is optional. If you want to skip it or the user wants to start playing immediately, proceed directly to Phase 3.
 
 ---
 
