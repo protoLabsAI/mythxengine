@@ -1,0 +1,46 @@
+{
+  "name": "@rpg-mcp/prompts",
+  "version": "0.1.0",
+  "description": "RPG MCP agent prompts with Langfuse integration and local markdown fallbacks",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "codegen": "tsx scripts/generate-prompt-types.ts",
+    "prebuild": "pnpm run codegen",
+    "build": "tsup && cp -r src/raw dist/",
+    "dev": "tsup --watch",
+    "pretype-check": "pnpm run codegen",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest --coverage",
+    "test:prompt": "tsx scripts/test-prompt.ts"
+  },
+  "dependencies": {
+    "@langchain/core": "^0.3.0",
+    "langfuse": "^3.38.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@vitest/coverage-v8": "^2.0.0",
+    "dotenv": "^16.4.0",
+    "tsup": "^8.0.1",
+    "tsx": "^4.7.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.0"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "src/raw"
+  ],
+  "private": true
+}
