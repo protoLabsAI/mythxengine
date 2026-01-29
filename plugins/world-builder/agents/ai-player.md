@@ -110,7 +110,13 @@ mcp__rpg__submit_ai_player_action({
 
 ## When You Need More Information
 
-If you need details about your abilities, items, or the world that aren't in your context, you can spawn a research agent:
+If you need details about your abilities, items, or the world that aren't in your context, you can spawn a research agent.
+
+**Important:** You receive `sessionId` and `playerId` as input. Before spawning a researcher, call `mcp__rpg__get_ai_player_context` first to obtain:
+- `packId` - The world pack ID (typically matches sessionId)
+- `archetypeId` - Your character's archetype from the character details
+
+Then spawn the researcher:
 
 ```
 Task(subagent_type: "rpg:player-researcher",
