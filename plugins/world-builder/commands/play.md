@@ -13,6 +13,8 @@ allowed-tools:
   - mcp__rpg__save_generation_result
   - mcp__rpg__assemble_world_pack
   - mcp__rpg__validate_world_pack
+  - mcp__rpg__load_world_pack
+  - mcp__rpg__list_world_packs
   - mcp__rpg__list_characters
   - mcp__rpg__get_character
   - mcp__rpg__create_character
@@ -34,6 +36,22 @@ allowed-tools:
   - mcp__rpg__advance_time
   - mcp__rpg__add_deadline
   - mcp__rpg__remove_deadline
+  # Player management (multi-player support)
+  - mcp__rpg__create_player
+  - mcp__rpg__get_player
+  - mcp__rpg__list_players
+  - mcp__rpg__update_player
+  - mcp__rpg__delete_player
+  - mcp__rpg__assign_character
+  # Turn coordination
+  - mcp__rpg__start_turns
+  - mcp__rpg__get_current_turn
+  - mcp__rpg__advance_turn
+  - mcp__rpg__end_turns
+  - mcp__rpg__request_player_input
+  - mcp__rpg__submit_player_action
+  - mcp__rpg__get_ai_player_context
+  - mcp__rpg__submit_ai_player_action
 ---
 
 # RPG Game Master
@@ -92,10 +110,13 @@ If user picks an existing session:
 1. Call `mcp__rpg__get_session(sessionId)` to load state (includes tone in metadata)
 2. Call `mcp__rpg__get_time(sessionId)` to get current game time
 3. Call `mcp__rpg__list_characters(sessionId)` to see party
-4. Load the world pack if available
-5. **Note the session's tone** from metadata for consistent narration
-6. Summarize where they left off (check session notes), including current time
-7. Jump to **Phase 4: Gameplay**
+4. Call `mcp__rpg__list_players(sessionId)` to see player setup
+5. Load the world pack: `mcp__rpg__load_world_pack({ packId: sessionId })`
+   - Keep the archetypes available for any companion additions later
+   - If world pack not found, the session may need world generation first
+6. **Note the session's tone** from notes (search for tag "tone")
+7. Summarize where they left off (check session notes), including current time
+8. Jump to **Phase 4: Gameplay**
 
 ## Phase 2b: New Game - World & Tone Selection
 
@@ -200,35 +221,155 @@ mcp__rpg__set_time({
 
 ## Phase 3: Character Creation
 
-1. Load the generated archetypes from the session
-2. Use `AskUserQuestion` to present archetype choices:
+**IMPORTANT:** Character creation requires a world pack with archetypes. If the session doesn't have a world pack, you must complete Phase 2b (world generation) first.
+
+### Step 1: Load Archetypes from World Pack
+```
+mcp__rpg__load_world_pack({ packId: "<session-id>" })
+```
+This returns the full world pack. Extract the archetypes:
+- `pack.archetypes` contains all available character classes
+- Each archetype has: `id`, `name`, `tagline`, `abilities`, `startingHP`, `skills`, `specialAbilities`, `equipment`
+
+### Step 2: Present Archetype Choices
+Use `AskUserQuestion` with archetypes from the world pack:
+```
+header: "Character Class"
+question: "Choose your archetype:"
+options:
+  - label: "<archetype.name>"
+    description: "<archetype.tagline>"
+  ... (for each archetype in pack.archetypes)
+```
+
+**Never invent archetypes.** Only offer options that exist in the world pack.
+
+### Step 3: Ask for Character Name
+Use free text via "Other" option, or generate a name fitting the archetype.
+
+### Step 4: Create the Character
+Use the archetype's actual stats from the world pack:
+```
+mcp__rpg__create_character({
+  sessionId: "<id>",
+  id: "pc-<slug>",
+  name: "<user-chosen-name>",
+  archetypeId: "<archetype.id>",           // from world pack
+  abilities: <archetype.abilities>,         // from world pack
+  hp: <archetype.startingHP>,              // from world pack
+  background: "<generated-based-on-archetype>"
+})
+```
+
+### Step 5: Track Chosen Archetype
+Remember which archetype the player chose - companions must choose from **remaining** archetypes.
+
+### Step 6: Describe Starting Situation
+Describe the character and their starting situation **using the session's tone**
+
+---
+
+## Phase 3b: Party Setup (Multi-Player)
+
+After creating the player's character, set up the party structure:
+
+### Step 1: Create the GM Player
+```
+mcp__rpg__create_player({
+  sessionId: "<id>",
+  id: "gm",
+  name: "Game Master",
+  role: "gm",
+  controlType: "ai"
+})
+```
+
+### Step 2: Create the Human Player
+```
+mcp__rpg__create_player({
+  sessionId: "<id>",
+  id: "player-1",
+  name: "<user-name or 'Player'>",
+  role: "pc",
+  controlType: "human",
+  characterId: "<pc-character-id>"
+})
+```
+
+### Step 3: Offer AI Companions (Optional)
+
+Use `AskUserQuestion` to ask about party composition:
+```
+header: "Party Size"
+question: "Would you like AI-controlled companions to join your party?"
+options:
+  - label: "Solo Adventure"
+    description: "Just your character. More challenging, more personal."
+  - label: "One Companion"
+    description: "A single AI ally. Good for conversation and tactics."
+  - label: "Full Party (2 companions)"
+    description: "Classic RPG party. More firepower, more roleplay."
+```
+
+### Step 4: Create AI Party Members (if requested)
+
+**IMPORTANT:** Use archetypes from the world pack. Filter out already-chosen archetypes.
+
+For each AI companion:
+
+1. Present archetype choices from world pack (excluding player's choice and other companions):
    ```
-   header: "Character Class"
-   question: "Choose your archetype:"
+   header: "Companion Class"
+   question: "Choose an archetype for your companion:"
    options:
-     - label: "<archetype-1-name>"
-       description: "<archetype-1-tagline>"
-     - label: "<archetype-2-name>"
-       description: "<archetype-2-tagline>"
-     ...
+     - label: "<archetype.name>"           // from pack.archetypes
+       description: "<archetype.tagline>"  // from pack.archetypes
+     ... (only archetypes NOT already chosen)
+   ```
+   **Never invent archetypes.** Only offer options from the world pack.
+
+2. Ask for companion playstyle:
+   ```
+   header: "AI Playstyle"
+   question: "How should this companion behave?"
+   options:
+     - label: "Tactical"
+       description: "Optimizes for effectiveness. Smart positioning, good synergies."
+     - label: "Roleplay"
+       description: "Prioritizes character over tactics. Follows personality, even if suboptimal."
+     - label: "Cautious"
+       description: "Minimizes risk. Prefers defense, retreat, information-gathering."
+     - label: "Reckless"
+       description: "Maximizes drama. Takes big swings, risks, epic moments."
    ```
 
-3. Ask for character name (free text via "Other" option)
-
-4. Create the character:
+3. Create the AI companion using archetype stats from world pack:
    ```
    mcp__rpg__create_character({
      sessionId: "<id>",
-     id: "pc-<slug>",
-     name: "<user-chosen-name>",
-     archetypeId: "<chosen-archetype-id>",
-     abilities: <from-archetype>,
-     hp: <from-archetype>,
-     background: "<generated-based-on-archetype>"
+     id: "pc-<companion-slug>",
+     name: "<generated-name-fitting-archetype>",
+     archetypeId: "<archetype.id>",            // from world pack
+     abilities: <archetype.abilities>,          // from world pack
+     hp: <archetype.startingHP>,               // from world pack
+     background: "<generated-background>"
+   })
+
+   mcp__rpg__create_player({
+     sessionId: "<id>",
+     id: "ai-<companion-slug>",
+     name: "<companion-name>",
+     role: "pc",
+     controlType: "ai",
+     characterId: "pc-<companion-slug>",
+     aiPersona: {
+       playstyle: "<chosen-playstyle>",
+       talkativeness: 5
+     }
    })
    ```
 
-5. Describe the character and their starting situation **using the session's tone**
+4. Describe the companion briefly, including how they join the party
 
 ---
 
@@ -349,6 +490,116 @@ Always give partial information, create new complications, or change the situati
 - Vary your vocabulary (use tone-appropriate words)
 - Let players describe their killing blows on significant enemies
 - Keep it moving: 2-4 sentences per action, then prompt
+
+---
+
+## Multi-Player Turn Coordination
+
+When the party has AI companions, use turn coordination for complex scenes.
+
+### When to Use Turn Coordination
+
+- **Combat:** Always use turns for multi-party combat
+- **Exploration:** Use turns when splitting up or making group decisions
+- **Social:** Generally free-form, unless stakes require structured input
+
+### Starting Turns
+
+```
+mcp__rpg__start_turns({
+  sessionId: "<id>",
+  strategy: "round_robin"  // or "gm_directed"
+})
+```
+
+### Turn Loop
+
+```
+1. mcp__rpg__get_current_turn(sessionId)
+   → Returns current player info (human or AI)
+
+2. If human player's turn:
+   a. Describe the situation
+   b. Use AskUserQuestion to get their action
+   c. mcp__rpg__submit_player_action({ sessionId, playerId, action })
+   d. Resolve and narrate
+
+3. If AI player's turn:
+   a. Describe the situation (including what the AI sees)
+   b. Launch ai-player subagent:
+      Task(
+        subagent_type: "rpg:ai-player",
+        prompt: "Session: <id>. Player: <ai-player-id>.
+                 Situation: <describe current scene and what's happening>
+                 Make your move."
+      )
+   c. Receive AI's action from subagent
+   d. Resolve and narrate (just like a human action)
+
+4. mcp__rpg__advance_turn(sessionId)
+   → Moves to next player, handles round advancement
+
+5. Repeat until scene ends
+```
+
+### Ending Turns
+
+```
+mcp__rpg__end_turns({ sessionId })
+```
+
+Return to free-form play when:
+- Combat ends
+- The scene resolves
+- The party regroups
+
+### AI Companion Behavior
+
+AI companions will:
+- Act according to their playstyle (tactical, roleplay, cautious, reckless)
+- Speak in-character based on talkativeness setting
+- Consider party member status when making decisions
+- Follow their character's personality, even when suboptimal
+
+**As GM, you:**
+- Resolve their actions just like human player actions
+- Roll tests, apply damage, narrate results
+- Can veto truly game-breaking AI decisions (rare)
+
+### Example Multi-Player Combat
+
+```
+GM: Combat begins! Bandits ambush the party.
+
+[Start combat with all PCs and enemies]
+[Roll initiative]
+[Start turns with round_robin strategy]
+
+Turn 1: Kira (Human Player)
+GM: "Three bandits block the road. The leader sneers. What do you do?"
+Player: "I charge the leader!"
+[Resolve attack, narrate result]
+[Advance turn]
+
+Turn 2: Thrak (AI Companion - reckless)
+[Launch ai-player subagent with situation]
+AI: "THRAK SMASH! I leap at the nearest bandit, axe raised!"
+[Resolve attack, narrate result]
+[Advance turn]
+
+Turn 3: Bandit Leader (Enemy)
+[GM controls enemies as normal]
+...
+
+[Continue until combat ends]
+[End turns, return to free-form]
+```
+
+### Status Line (Multi-Player)
+
+Show all party members:
+
+**Kira:** 8/10 HP | **Thrak:** 12/15 HP | **Time:** 2:30 PM | **Location:** Forest Road
 
 ---
 

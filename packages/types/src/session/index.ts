@@ -2,7 +2,7 @@
  * Session state types for persistence
  */
 
-import type { Character, Enemy, NPC, GameTime, Deadline } from "../game/index.js";
+import type { Character, Enemy, NPC, GameTime, Deadline, Player, TurnState } from "../game/index.js";
 import type { RNGState, CombatState } from "../game/index.js";
 import { createInitialGameTime } from "../game/index.js";
 
@@ -108,6 +108,14 @@ export interface SessionState {
 
   // World generation (optional)
   generation?: WorldGenerationSession;
+
+  // Multi-player support (optional, backwards compatible)
+  /** Players in the session (human and AI) */
+  players?: Record<string, Player>;
+  /** Turn coordination state (null if not in turn-based mode) */
+  turns?: TurnState | null;
+  /** The GM player ID */
+  gmPlayerId?: string;
 }
 
 /**

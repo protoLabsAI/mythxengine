@@ -11,6 +11,8 @@ import { generationTools } from "./generation/index.js";
 import { expansionTools } from "./expansion/index.js";
 import { worldpackTools } from "./worldpack/index.js";
 import { timeTools } from "./time.js";
+import { playerTools } from "./players.js";
+import { turnTools } from "./turns.js";
 
 /**
  * All available tools
@@ -21,6 +23,8 @@ export const allTools = [
   ...sessionTools,
   ...combatTools,
   ...timeTools,
+  ...playerTools,
+  ...turnTools,
   ...generationTools,
   ...expansionTools,
   ...worldpackTools,
@@ -48,3 +52,5 @@ export { generationTools } from "./generation/index.js";
 export { expansionTools } from "./expansion/index.js";
 export { worldpackTools } from "./worldpack/index.js";
 export { timeTools } from "./time.js";
+export { playerTools } from "./players.js";
+export { turnTools } from "./turns.js";
