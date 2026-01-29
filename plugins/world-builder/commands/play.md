@@ -755,3 +755,61 @@ Use the `situation-generator` skill to create rich circumstances:
 - Skip tool usage for state changes
 - Describe player thoughts or feelings—only what they perceive
 - Let time go backwards or become inconsistent
+
+---
+
+## Research During Play
+
+When you need detailed information without cluttering the main conversation context, use research agents. They query world pack data and generated books, returning focused summaries.
+
+### GM Research (Full Access)
+
+For looking up monster stats, NPC secrets, situation clocks, or any GM-only information:
+
+```
+Task(subagent_type: "rpg:gm-researcher",
+     prompt: "Pack: <packId>. <your question>")
+```
+
+**Example queries:**
+- "Get full combat stats and tactics for the Ash Wraith"
+- "Summarize Varn's motivations, secrets, and leverage"
+- "What leads point to the Ember Cult situation?"
+- "What's the current clock status for the ritual?"
+
+The gm-researcher has access to all secrets, monster stats, NPC motivations, situation outcomes, and GM book content.
+
+### AI Player Research (Player-Safe)
+
+AI companions can research their own abilities and world knowledge:
+
+```
+Task(subagent_type: "rpg:player-researcher",
+     prompt: "Pack: <packId>. Character: <archetypeId>.
+              <question>")
+```
+
+**Example queries:**
+- "What special abilities do I have for tracking?"
+- "What healing items are available?"
+- "What do I know about the Ember Cult?"
+
+The player-researcher only accesses player-safe content—no spoilers, secrets, or monster stats.
+
+### When to Use Research Agents
+
+**Use gm-researcher when:**
+- Preparing for combat (enemy stats, tactics)
+- Portraying NPCs (motivations, secrets, relationships)
+- Tracking situations (clocks, leads, complications)
+- Need quick reference without reading full entities
+
+**Use player-researcher when:**
+- AI companion needs ability details
+- Player asks "what do I know about X?"
+- Looking up item effects or conditions
+
+**Don't use research agents for:**
+- Information you just looked up
+- Simple questions you can answer from context
+- Every single NPC or location (use sparingly)
