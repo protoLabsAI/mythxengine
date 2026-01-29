@@ -48,7 +48,9 @@ export function sectionHeader(title: string): string {
  */
 export function subsectionHeader(title: string): string {
   const line = "-".repeat(LINE_WIDTH);
-  return `${line}\n${title}\n${line}\n`;
+  // Truncate title if longer than LINE_WIDTH
+  const displayTitle = title.length > LINE_WIDTH ? title.slice(0, LINE_WIDTH - 3) + "..." : title;
+  return `${line}\n${displayTitle}\n${line}\n`;
 }
 
 /**

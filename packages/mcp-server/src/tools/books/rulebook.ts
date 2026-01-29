@@ -278,6 +278,15 @@ export const saveRulebookResultTool: MCPToolEntry = {
     // Split content by page breaks
     const pages = input.content.split("<<<PAGE>>>");
 
+    // Warn if expected page structure is missing
+    if (pages.length === 1) {
+      console.warn(
+        "[rulebook] Warning: No <<<PAGE>>> markers found in content. " +
+          "Expected 3 pages (core rules, quick reference, character sheet). " +
+          "Only core-rules.txt will be written."
+      );
+    }
+
     // Save core rules (full content)
     const coreRulesPath = join(RULES_DIR, "core-rules.txt");
     await writeFile(coreRulesPath, input.content, "utf-8");

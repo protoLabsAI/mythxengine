@@ -334,12 +334,13 @@ export const generateWorldBooksTool: MCPToolEntry = {
       throw new Error(`World pack not found: ${input.packId}`);
     }
 
-    // Determine which books to generate
-    const requestedBooks = input.books || ["all"];
+    // Determine which books to generate (treat empty array as "all")
+    const requestedBooks =
+      input.books && input.books.length > 0 ? input.books : ["all"];
     const generateAll = requestedBooks.includes("all");
     const booksToGenerate = generateAll
       ? (["gm", "player", "bestiary", "setting"] as const)
-      : requestedBooks.filter((b) => b !== "all") as BookType[];
+      : (requestedBooks.filter((b) => b !== "all") as BookType[]);
 
     // Build prompts for each book
     const prompts: Record<string, { system: string; user: string }> = {};
@@ -516,7 +517,11 @@ export const generateAppendiciesTool: MCPToolEntry = {
       throw new Error(`World pack not found: ${input.packId}`);
     }
 
-    const types = input.types || ["items", "conditions", "encounters"];
+    // Treat empty array as "generate all" (same as undefined)
+    const types =
+      Array.isArray(input.types) && input.types.length > 0
+        ? input.types
+        : ["items", "conditions", "encounters"];
     const prompts: Record<string, { system: string; user: string }> = {};
     const systemPrompt = getBookSystemPrompt();
 
