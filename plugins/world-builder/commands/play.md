@@ -14,7 +14,19 @@ allowed-tools:
   - mcp__rpg__assemble_world_pack
   - mcp__rpg__validate_world_pack
   - mcp__rpg__load_world_pack
+  - mcp__rpg__load_world_summary
   - mcp__rpg__list_world_packs
+  # Entity lookup tools (for on-demand details)
+  - mcp__rpg__get_archetype
+  - mcp__rpg__get_location
+  - mcp__rpg__get_npc
+  - mcp__rpg__get_monster
+  - mcp__rpg__get_item
+  - mcp__rpg__get_encounter
+  - mcp__rpg__get_condition
+  - mcp__rpg__get_situation
+  - mcp__rpg__get_arc
+  - mcp__rpg__get_faction
   - mcp__rpg__list_characters
   - mcp__rpg__get_character
   - mcp__rpg__create_character
@@ -111,8 +123,10 @@ If user picks an existing session:
 2. Call `mcp__rpg__get_time(sessionId)` to get current game time
 3. Call `mcp__rpg__list_characters(sessionId)` to see party
 4. Call `mcp__rpg__list_players(sessionId)` to see player setup
-5. Load the world pack: `mcp__rpg__load_world_pack({ packId: sessionId })`
-   - Keep the archetypes available for any companion additions later
+5. Load the world summary: `mcp__rpg__load_world_summary({ packId: sessionId })`
+   - This returns a compact reference with all entity IDs and key info
+   - Use `mcp__rpg__get_archetype()` when you need full archetype details (e.g., for companions)
+   - Use `mcp__rpg__get_location()`, `mcp__rpg__get_npc()`, `mcp__rpg__get_monster()` for full details as needed
    - If world pack not found, the session may need world generation first
 6. **Note the session's tone** from notes (search for tag "tone")
 7. Summarize where they left off (check session notes), including current time
@@ -223,13 +237,16 @@ mcp__rpg__set_time({
 
 **IMPORTANT:** Character creation requires a world pack with archetypes. If the session doesn't have a world pack, you must complete Phase 2b (world generation) first.
 
-### Step 1: Load Archetypes from World Pack
+### Step 1: Load World Summary
 ```
-mcp__rpg__load_world_pack({ packId: "<session-id>" })
+mcp__rpg__load_world_summary({ packId: "<session-id>" })
 ```
-This returns the full world pack. Extract the archetypes:
-- `pack.archetypes` contains all available character classes
-- Each archetype has: `id`, `name`, `tagline`, `abilities`, `startingHP`, `skills`, `specialAbilities`, `equipment`
+This returns a compact summary with archetype IDs, names, and taglines in the Archetypes table.
+
+When you need full archetype details (features, starting equipment, playstyle), use:
+```
+mcp__rpg__get_archetype({ packId: "<session-id>", archetypeId: "<id>" })
+```
 
 ### Step 2: Present Archetype Choices
 Use `AskUserQuestion` with archetypes from the world pack:
@@ -248,15 +265,19 @@ options:
 Use free text via "Other" option, or generate a name fitting the archetype.
 
 ### Step 4: Create the Character
-Use the archetype's actual stats from the world pack:
+First, get full archetype details:
+```
+mcp__rpg__get_archetype({ packId: "<session-id>", archetypeId: "<chosen-id>" })
+```
+Then use the archetype's stats to create the character:
 ```
 mcp__rpg__create_character({
   sessionId: "<id>",
   id: "pc-<slug>",
   name: "<user-chosen-name>",
-  archetypeId: "<archetype.id>",           // from world pack
-  abilities: <archetype.abilities>,         // from world pack
-  hp: <archetype.startingHP>,              // from world pack
+  archetypeId: "<archetype.id>",           // from get_archetype
+  abilities: <archetype.starting.abilities>, // from get_archetype
+  hp: <archetype.starting.hp>,              // from get_archetype
   background: "<generated-based-on-archetype>"
 })
 ```
@@ -343,15 +364,19 @@ For each AI companion:
        description: "Maximizes drama. Takes big swings, risks, epic moments."
    ```
 
-3. Create the AI companion using archetype stats from world pack:
+3. Get full archetype details and create the AI companion:
    ```
+   // First get full archetype details
+   mcp__rpg__get_archetype({ packId: "<session-id>", archetypeId: "<chosen-id>" })
+
+   // Then create the character
    mcp__rpg__create_character({
      sessionId: "<id>",
      id: "pc-<companion-slug>",
      name: "<generated-name-fitting-archetype>",
-     archetypeId: "<archetype.id>",            // from world pack
-     abilities: <archetype.abilities>,          // from world pack
-     hp: <archetype.startingHP>,               // from world pack
+     archetypeId: "<archetype.id>",              // from get_archetype
+     abilities: <archetype.starting.abilities>,  // from get_archetype
+     hp: <archetype.starting.hp>,               // from get_archetype
      background: "<generated-background>"
    })
 

@@ -2,7 +2,7 @@
  * Combat types
  */
 
-import type { DiceResult } from "./dice.js";
+import type { DiceResult, RollAdvantageState } from "./dice.js";
 
 /**
  * Combat state when combat is active
@@ -28,6 +28,16 @@ export interface InitiativeResult {
 }
 
 /**
+ * Damage modification due to resistance/vulnerability
+ */
+export interface DamageModification {
+  originalDamage: number;
+  finalDamage: number;
+  reason: "resistance" | "vulnerability";
+  damageType: string;
+}
+
+/**
  * Result of an attack
  */
 export interface AttackResult {
@@ -36,6 +46,10 @@ export interface AttackResult {
   damage?: number;
   critical?: "hit" | "miss";
   defenderHpRemaining?: number;
+  /** The advantage state used for this attack */
+  advantageState: RollAdvantageState;
+  /** Damage modification info if resistance/vulnerability applied */
+  damageModification?: DamageModification;
 }
 
 /**

@@ -25,6 +25,8 @@ export interface WorldGenerationSession {
     conditions: unknown[];
     factions: unknown[];
     narrative: unknown | null;
+    situations: unknown[];
+    arcs: unknown[];
   };
 
   /** Expanded content */
@@ -134,6 +136,8 @@ export function createEmptyGenerationSession(): WorldGenerationSession {
       conditions: [],
       factions: [],
       narrative: null,
+      situations: [],
+      arcs: [],
     },
     expansions: {
       locations: [],

@@ -24,6 +24,8 @@ const RollTestInput = z.object({
     source: z.string(),
     amount: z.number(),
   })).optional().describe("Additional modifiers"),
+  advantageSources: z.array(z.string()).optional().describe("Sources granting advantage (e.g., 'flanking', 'high ground')"),
+  disadvantageSources: z.array(z.string()).optional().describe("Sources granting disadvantage (e.g., 'darkness', 'wounded')"),
 });
 
 /**
@@ -87,7 +89,7 @@ export const rollDiceTool: MCPToolEntry = {
  */
 export const rollTestTool: MCPToolEntry = {
   name: "roll_test",
-  description: "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty.",
+  description: "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty. Supports advantage/disadvantage.",
   inputSchema: {
     type: "object",
     properties: {
@@ -127,6 +129,16 @@ export const rollTestTool: MCPToolEntry = {
         },
         description: "Additional modifiers",
       },
+      advantageSources: {
+        type: "array",
+        items: { type: "string" },
+        description: "Sources granting advantage (e.g., 'flanking', 'high ground')",
+      },
+      disadvantageSources: {
+        type: "array",
+        items: { type: "string" },
+        description: "Sources granting disadvantage (e.g., 'darkness', 'wounded')",
+      },
     },
     required: ["sessionId", "characterId", "difficulty"],
   },
@@ -160,22 +172,34 @@ export const rollTestTool: MCPToolEntry = {
       difficulty,
       modifiers: input.modifiers as Modifier[],
       rng,
+      advantageSources: input.advantageSources,
+      disadvantageSources: input.disadvantageSources,
     });
 
     // Update session RNG
     session.rng = rng.getState();
     await sessionManager.save(session);
 
+    // Build roll info with advantage details
+    const rollInfo: Record<string, unknown> = {
+      natural: result.roll.natural,
+      total: result.roll.total,
+      critical: result.roll.critical,
+    };
+    if (result.roll.advantage) {
+      rollInfo.advantage = {
+        bothRolls: result.roll.advantage.bothRolls,
+        selected: result.roll.advantage.selected,
+      };
+    }
+
     return {
       character: character.name,
       skill: result.skill,
       ability: result.ability,
       difficulty: result.difficulty,
-      roll: {
-        natural: result.roll.natural,
-        total: result.roll.total,
-        critical: result.roll.critical,
-      },
+      advantageState: result.advantageState,
+      roll: rollInfo,
       modifiers: {
         ability: result.abilityMod,
         skill: result.skillBonus,

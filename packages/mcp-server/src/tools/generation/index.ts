@@ -10,6 +10,8 @@ export { encounterTools, generateEncountersTool } from "./encounters.js";
 export { locationTools, generateLocationsTool } from "./locations.js";
 export { npcTools, generateNPCsTool } from "./npcs.js";
 export { narrativeTools, generateNarrativeTool } from "./narrative.js";
+export { situationTools, generateSituationsTool } from "./situations.js";
+export { arcTools, generateArcsTool } from "./arcs.js";
 
 import { seedTools } from "./seed.js";
 import { archetypeTools } from "./archetypes.js";
@@ -19,6 +21,8 @@ import { encounterTools } from "./encounters.js";
 import { locationTools } from "./locations.js";
 import { npcTools } from "./npcs.js";
 import { narrativeTools } from "./narrative.js";
+import { situationTools } from "./situations.js";
+import { arcTools } from "./arcs.js";
 
 /**
  * All generation tools
@@ -32,4 +36,6 @@ export const generationTools = [
   ...locationTools,
   ...npcTools,
   ...narrativeTools,
+  ...situationTools,
+  ...arcTools,
 ];

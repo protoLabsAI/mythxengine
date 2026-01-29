@@ -24,6 +24,9 @@ const AttackInput = z.object({
   attackerId: z.string(),
   defenderId: z.string(),
   weaponIndex: z.number().optional().default(0),
+  advantageSources: z.array(z.string()).optional().describe("Sources granting advantage (e.g., 'flanking', 'high ground')"),
+  disadvantageSources: z.array(z.string()).optional().describe("Sources granting disadvantage (e.g., 'darkness', 'cover')"),
+  damageType: z.string().optional().default("physical").describe("Damage type for resistance/vulnerability calculation"),
 });
 
 const ApplyDamageInput = z.object({
@@ -31,6 +34,18 @@ const ApplyDamageInput = z.object({
   targetId: z.string(),
   amount: z.number(),
 });
+
+// Effect schema for conditions
+const EffectSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("MODIFY_ABILITY"), ability: z.enum(["STR", "AGI", "WIT", "CON"]), amount: z.number() }),
+  z.object({ type: z.literal("MODIFY_SKILL"), skillId: z.string(), amount: z.number() }),
+  z.object({ type: z.literal("MODIFY_HP"), amount: z.number() }),
+  z.object({ type: z.literal("MODIFY_DEFENSE"), amount: z.number() }),
+  z.object({ type: z.literal("GRANT_ADVANTAGE"), scope: z.enum(["attacks", "defense", "skill_tests", "all"]), skills: z.array(z.string()).optional() }),
+  z.object({ type: z.literal("GRANT_DISADVANTAGE"), scope: z.enum(["attacks", "defense", "skill_tests", "all"]), skills: z.array(z.string()).optional() }),
+  z.object({ type: z.literal("RESISTANCE"), damageType: z.string(), multiplier: z.number().optional() }),
+  z.object({ type: z.literal("VULNERABILITY"), damageType: z.string(), multiplier: z.number().optional() }),
+]);
 
 const AddConditionInput = z.object({
   sessionId: z.string(),
@@ -42,6 +57,8 @@ const AddConditionInput = z.object({
     duration: z.union([z.number(), z.literal("permanent"), z.literal("until_rest")]),
     /** Optional: duration in game minutes (will set expiresAtGameTime) */
     durationMinutes: z.number().min(1).optional(),
+    /** Optional: effects for the condition */
+    effects: z.array(EffectSchema).optional(),
   }),
 });
 
@@ -191,7 +208,7 @@ export const rollInitiativeTool: MCPToolEntry = {
  */
 export const attackTool: MCPToolEntry = {
   name: "attack",
-  description: "Perform an attack against a target",
+  description: "Perform an attack against a target. Supports advantage/disadvantage and damage type for resistance/vulnerability.",
   inputSchema: {
     type: "object",
     properties: {
@@ -199,6 +216,20 @@ export const attackTool: MCPToolEntry = {
       attackerId: { type: "string", description: "Attacking combatant ID" },
       defenderId: { type: "string", description: "Defending combatant ID" },
       weaponIndex: { type: "number", description: "Index of weapon to use (default 0)" },
+      advantageSources: {
+        type: "array",
+        items: { type: "string" },
+        description: "Sources granting advantage (e.g., 'flanking', 'high ground')",
+      },
+      disadvantageSources: {
+        type: "array",
+        items: { type: "string" },
+        description: "Sources granting disadvantage (e.g., 'darkness', 'cover')",
+      },
+      damageType: {
+        type: "string",
+        description: "Damage type for resistance/vulnerability calculation (default: 'physical')",
+      },
     },
     required: ["sessionId", "attackerId", "defenderId"],
   },
@@ -248,6 +279,9 @@ export const attackTool: MCPToolEntry = {
       defender,
       weapon,
       rng,
+      advantageSources: input.advantageSources,
+      disadvantageSources: input.disadvantageSources,
+      damageType: input.damageType,
     });
 
     // Apply damage if hit
@@ -259,15 +293,26 @@ export const attackTool: MCPToolEntry = {
     session.rng = rng.getState();
     await sessionManager.save(session);
 
-    return {
+    // Build roll info with advantage details
+    const rollInfo: Record<string, unknown> = {
+      natural: result.roll.natural,
+      total: result.roll.total,
+    };
+    if (result.roll.advantage) {
+      rollInfo.advantage = {
+        bothRolls: result.roll.advantage.bothRolls,
+        selected: result.roll.advantage.selected,
+      };
+    }
+
+    // Build response
+    const response: Record<string, unknown> = {
       attacker: attacker.name,
       defender: defender.name,
       weapon: weapon.name,
       hit: result.hit,
-      roll: {
-        natural: result.roll.natural,
-        total: result.roll.total,
-      },
+      advantageState: result.advantageState,
+      roll: rollInfo,
       critical: result.critical,
       damage: result.damage,
       defenderHp: {
@@ -276,6 +321,13 @@ export const attackTool: MCPToolEntry = {
       },
       defeated: defender.hp.current <= 0,
     };
+
+    // Include damage modification info if resistance/vulnerability applied
+    if (result.damageModification) {
+      response.damageModification = result.damageModification;
+    }
+
+    return response;
   },
 };
 
@@ -329,7 +381,7 @@ export const applyDamageTool: MCPToolEntry = {
  */
 export const addCombatConditionTool: MCPToolEntry = {
   name: "add_combat_condition",
-  description: "Add a condition to a combatant",
+  description: "Add a condition to a combatant. Supports advantage/disadvantage and resistance/vulnerability effects.",
   inputSchema: {
     type: "object",
     properties: {
@@ -343,6 +395,27 @@ export const addCombatConditionTool: MCPToolEntry = {
           description: { type: "string" },
           duration: { oneOf: [{ type: "number" }, { type: "string", enum: ["permanent", "until_rest"] }] },
           durationMinutes: { type: "number", minimum: 1, description: "Duration in game minutes (sets time-based expiration)" },
+          effects: {
+            type: "array",
+            description: "Effects of the condition",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["MODIFY_ABILITY", "MODIFY_SKILL", "MODIFY_HP", "MODIFY_DEFENSE", "GRANT_ADVANTAGE", "GRANT_DISADVANTAGE", "RESISTANCE", "VULNERABILITY"],
+                },
+                ability: { type: "string", enum: ["STR", "AGI", "WIT", "CON"] },
+                skillId: { type: "string" },
+                amount: { type: "number" },
+                scope: { type: "string", enum: ["attacks", "defense", "skill_tests", "all"] },
+                skills: { type: "array", items: { type: "string" } },
+                damageType: { type: "string" },
+                multiplier: { type: "number" },
+              },
+              required: ["type"],
+            },
+          },
         },
         required: ["id", "name", "description", "duration"],
       },
@@ -372,7 +445,7 @@ export const addCombatConditionTool: MCPToolEntry = {
       name: input.condition.name,
       description: input.condition.description,
       duration: input.condition.duration,
-      effects: [],
+      effects: input.condition.effects ?? [],
       stackable: false,
     };
 

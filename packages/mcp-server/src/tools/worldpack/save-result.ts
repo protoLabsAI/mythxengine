@@ -19,6 +19,8 @@ import {
   ExpandedArchetypeSchema,
   ExpandedNPCSchema,
   ExpandedMonsterSchema,
+  WorldSituationSchema,
+  WorldArcSchema,
 } from "@rpg-mcp/worlds";
 import { sessionManager } from "../../state/manager.js";
 
@@ -138,6 +140,24 @@ export const saveGenerationResultTool: MCPToolEntry = {
           );
           session.generation.generatedContent.narrative = narrative;
           step.generatedIds = ["narrative"];
+          break;
+        }
+
+        case "situations": {
+          const situations = z.array(WorldSituationSchema).parse(
+            (result as { situations: unknown }).situations || result
+          );
+          session.generation.generatedContent.situations.push(...situations);
+          step.generatedIds = situations.map(s => s.id);
+          break;
+        }
+
+        case "arcs": {
+          const arcs = z.array(WorldArcSchema).parse(
+            (result as { arcs: unknown }).arcs || result
+          );
+          session.generation.generatedContent.arcs.push(...arcs);
+          step.generatedIds = arcs.map(a => a.id);
           break;
         }
 

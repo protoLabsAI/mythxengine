@@ -13,6 +13,20 @@ export interface RNGState {
 }
 
 /**
+ * Advantage state for a roll
+ */
+export type RollAdvantageState = "advantage" | "disadvantage" | "normal";
+
+/**
+ * Information about an advantage/disadvantage roll
+ */
+export interface AdvantageInfo {
+  type: "advantage" | "disadvantage";
+  bothRolls: [number, number];
+  selected: "higher" | "lower";
+}
+
+/**
  * Result of a dice roll
  */
 export interface DiceResult {
@@ -28,6 +42,8 @@ export interface DiceResult {
   natural: number;
   /** Critical status */
   critical?: "success" | "failure";
+  /** Advantage/disadvantage info if applicable */
+  advantage?: AdvantageInfo;
 }
 
 /**
@@ -63,6 +79,8 @@ export interface TestResult {
   success: boolean;
   margin: number;
   critical: boolean;
+  /** The advantage state used for this test */
+  advantageState: RollAdvantageState;
 }
 
 /**

@@ -8,9 +8,11 @@ import type {
   Weapon,
   Modifier,
   AttackResult,
+  Effect,
+  DamageModification,
 } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
-import { rollDice } from "../dice/roller.js";
+import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import { calculateDamage } from "./damage.js";
 
 export interface AttackOptions {
@@ -19,6 +21,12 @@ export interface AttackOptions {
   weapon: Weapon;
   modifiers?: Modifier[];
   rng: RNG;
+  /** Explicit sources of advantage (e.g., "flanking", "high ground") */
+  advantageSources?: string[];
+  /** Explicit sources of disadvantage (e.g., "darkness", "cover") */
+  disadvantageSources?: string[];
+  /** Damage type for resistance/vulnerability (default: "physical") */
+  damageType?: string;
 }
 
 /**
@@ -60,6 +68,86 @@ function getAttackConditionMod(combatant: Character | Enemy): number {
 }
 
 /**
+ * Get advantage/disadvantage sources from attacker conditions
+ */
+function getAttackAdvantage(
+  attacker: Character | Enemy
+): { advantageSources: string[]; disadvantageSources: string[] } {
+  const advantageSources: string[] = [];
+  const disadvantageSources: string[] = [];
+
+  for (const condition of attacker.conditions) {
+    for (const effect of condition.effects as Effect[]) {
+      if (effect.type === "GRANT_ADVANTAGE") {
+        if (effect.scope === "all" || effect.scope === "attacks") {
+          advantageSources.push(`condition:${condition.name}`);
+        }
+      } else if (effect.type === "GRANT_DISADVANTAGE") {
+        if (effect.scope === "all" || effect.scope === "attacks") {
+          disadvantageSources.push(`condition:${condition.name}`);
+        }
+      }
+    }
+  }
+
+  return { advantageSources, disadvantageSources };
+}
+
+/**
+ * Calculate damage multiplier from defender's resistance/vulnerability
+ *
+ * @param defender - The defender
+ * @param damageType - The damage type being dealt
+ * @returns Object with multiplier and reason
+ */
+function getDamageMultiplier(
+  defender: Character | Enemy,
+  damageType: string
+): { multiplier: number; reason?: "resistance" | "vulnerability" } {
+  let hasResistance = false;
+  let hasVulnerability = false;
+  let resistanceMultiplier = 0.5; // Default: halves damage
+  let vulnerabilityMultiplier = 2; // Default: doubles damage
+
+  for (const condition of defender.conditions) {
+    for (const effect of condition.effects as Effect[]) {
+      if (
+        effect.type === "RESISTANCE" &&
+        effect.damageType.toLowerCase() === damageType.toLowerCase()
+      ) {
+        hasResistance = true;
+        if (effect.multiplier !== undefined) {
+          resistanceMultiplier = effect.multiplier;
+        }
+      } else if (
+        effect.type === "VULNERABILITY" &&
+        effect.damageType.toLowerCase() === damageType.toLowerCase()
+      ) {
+        hasVulnerability = true;
+        if (effect.multiplier !== undefined) {
+          vulnerabilityMultiplier = effect.multiplier;
+        }
+      }
+    }
+  }
+
+  // If both, they cancel out (like advantage/disadvantage)
+  if (hasResistance && hasVulnerability) {
+    return { multiplier: 1 };
+  }
+
+  if (hasResistance) {
+    return { multiplier: resistanceMultiplier, reason: "resistance" };
+  }
+
+  if (hasVulnerability) {
+    return { multiplier: vulnerabilityMultiplier, reason: "vulnerability" };
+  }
+
+  return { multiplier: 1 };
+}
+
+/**
  * Get armor value for a defender
  */
 function getArmorValue(defender: Character | Enemy): number {
@@ -80,9 +168,28 @@ function getArmorValue(defender: Character | Enemy): number {
  *
  * Attack roll: d20 + ability + skill vs 10 + defender AGI
  * On hit: roll damage - armor
+ *
+ * Supports advantage/disadvantage:
+ * - Explicit sources passed via advantageSources/disadvantageSources
+ * - Conditions with GRANT_ADVANTAGE/GRANT_DISADVANTAGE effects
+ * - Advantage + disadvantage cancel to normal roll
+ *
+ * Supports resistance/vulnerability:
+ * - Defender conditions with RESISTANCE/VULNERABILITY effects
+ * - Resistance halves damage, vulnerability doubles it
+ * - Resistance + vulnerability cancel out
  */
 export function resolveAttack(options: AttackOptions): AttackResult {
-  const { attacker, defender, weapon, modifiers = [], rng } = options;
+  const {
+    attacker,
+    defender,
+    weapon,
+    modifiers = [],
+    rng,
+    advantageSources = [],
+    disadvantageSources = [],
+    damageType = "physical",
+  } = options;
 
   // Determine attack ability
   const attackAbility = weapon.ability ?? "STR";
@@ -103,8 +210,27 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   // Defense target: 10 + defender AGI
   const defenseTarget = 10 + defender.abilities.AGI;
 
-  // Roll attack
-  const attackRoll = rollDice("d20", rng);
+  // Get advantage/disadvantage from attacker conditions
+  const conditionAdvantage = getAttackAdvantage(attacker);
+
+  // Combine explicit and condition-based advantage sources
+  const allAdvantageSources = [
+    ...advantageSources,
+    ...conditionAdvantage.advantageSources,
+  ];
+  const allDisadvantageSources = [
+    ...disadvantageSources,
+    ...conditionAdvantage.disadvantageSources,
+  ];
+
+  // Calculate net advantage state
+  const advantageState = calculateNetAdvantage(
+    allAdvantageSources,
+    allDisadvantageSources
+  );
+
+  // Roll attack with advantage/disadvantage
+  const attackRoll = rollWithAdvantage("d20", rng, advantageState);
   const attackTotal = attackRoll.natural + totalAttackMod;
 
   // Check for critical
@@ -119,13 +245,30 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       hit: false,
       roll: { ...attackRoll, total: attackTotal },
       critical: criticalMiss ? "miss" : undefined,
+      advantageState,
     };
   }
 
-  // Calculate damage
+  // Calculate base damage
   const armor = getArmorValue(defender);
   const damageResult = calculateDamage(weapon, attackMod, armor, rng);
-  const finalDamage = criticalHit ? damageResult.damage * 2 : damageResult.damage;
+  let finalDamage = criticalHit ? damageResult.damage * 2 : damageResult.damage;
+
+  // Apply resistance/vulnerability
+  const damageMultiplierInfo = getDamageMultiplier(defender, damageType);
+  const originalDamage = finalDamage;
+  finalDamage = Math.floor(finalDamage * damageMultiplierInfo.multiplier);
+
+  // Build damage modification info if applicable
+  let damageModification: DamageModification | undefined;
+  if (damageMultiplierInfo.reason) {
+    damageModification = {
+      originalDamage,
+      finalDamage,
+      reason: damageMultiplierInfo.reason,
+      damageType,
+    };
+  }
 
   // Calculate remaining HP
   const defenderHpRemaining = defender.hp.current - finalDamage;
@@ -136,5 +279,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     damage: finalDamage,
     critical: criticalHit ? "hit" : undefined,
     defenderHpRemaining,
+    advantageState,
+    damageModification,
   };
 }

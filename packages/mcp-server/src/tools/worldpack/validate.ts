@@ -107,6 +107,12 @@ function validatePack(pack: WorldContentPack): ValidationResult {
   if (pack.factions) {
     collectIds(pack.factions, "factions");
   }
+  if (pack.situations) {
+    collectIds(pack.situations, "situations");
+  }
+  if (pack.arcs) {
+    collectIds(pack.arcs, "arcs");
+  }
 
   // Check references
   const checkRef = (ref: string, context: string) => {
@@ -188,6 +194,11 @@ function validatePack(pack: WorldContentPack): ValidationResult {
     });
   }
 
+  // Validate situations if present
+  if (pack.situations && Object.keys(pack.situations).length > 0) {
+    validateSituationsAndArcs(pack, issues, allIds, checkRef);
+  }
+
   // Calculate totals
   const totalItems =
     Object.keys(pack.archetypes).length +
@@ -197,7 +208,9 @@ function validatePack(pack: WorldContentPack): ValidationResult {
     Object.keys(pack.conditions).length +
     Object.keys(pack.locations).length +
     Object.keys(pack.npcs).length +
-    (pack.factions ? Object.keys(pack.factions).length : 0);
+    (pack.factions ? Object.keys(pack.factions).length : 0) +
+    (pack.situations ? Object.keys(pack.situations).length : 0) +
+    (pack.arcs ? Object.keys(pack.arcs).length : 0);
 
   const errorCount = issues.filter(i => i.type === "error").length;
 
@@ -210,6 +223,165 @@ function validatePack(pack: WorldContentPack): ValidationResult {
       duplicateIds,
     },
   };
+}
+
+/**
+ * Validate situations and arcs (Alexandrian node-based design)
+ */
+function validateSituationsAndArcs(
+  pack: WorldContentPack,
+  issues: ValidationIssue[],
+  _allIds: Set<string>,
+  checkRef: (ref: string, context: string) => void
+): void {
+  const situationIds = new Set<string>();
+  const allLeadIds = new Set<string>();
+  const incomingLeadCounts = new Map<string, number>();
+
+  // Collect situation IDs and validate situations
+  for (const [id, situation] of Object.entries(pack.situations || {})) {
+    situationIds.add(situation.id);
+
+    // Validate actor references
+    for (const actor of situation.actors) {
+      if (actor.entityId.startsWith("npc:")) {
+        checkRef(actor.entityId, `situations.${id}.actors`);
+      }
+    }
+
+    // Validate location references
+    for (const locId of situation.locations.primary) {
+      checkRef(locId, `situations.${id}.locations.primary`);
+    }
+    if (situation.locations.related) {
+      for (const locId of situation.locations.related) {
+        checkRef(locId, `situations.${id}.locations.related`);
+      }
+    }
+
+    // Collect outgoing leads
+    for (const lead of situation.outgoingLeads) {
+      allLeadIds.add(lead.id);
+
+      // Track incoming leads to target situations
+      const targetId = lead.targetSituationId;
+      const count = incomingLeadCounts.get(targetId) || 0;
+      incomingLeadCounts.set(targetId, count + 1);
+
+      // Validate lead source references
+      if (lead.discovery.sourceId) {
+        checkRef(lead.discovery.sourceId, `situations.${id}.outgoingLeads.${lead.id}`);
+      }
+    }
+
+    // Validate incoming lead references
+    for (const leadId of situation.entryPoints.incomingLeadIds) {
+      if (!allLeadIds.has(leadId)) {
+        // Lead might be defined in another situation we haven't processed yet
+        // We'll check orphaned leads after processing all situations
+      }
+    }
+  }
+
+  // Three Clue Rule validation
+  for (const [id, situation] of Object.entries(pack.situations || {})) {
+    const incomingCount = incomingLeadCounts.get(situation.id) || 0;
+    const directCount = situation.entryPoints.directDiscovery.length;
+    const totalEntryPoints = incomingCount + directCount;
+
+    const target = situation.entryPoints.minimumLeadsTarget || 3;
+
+    if (totalEntryPoints < target) {
+      issues.push({
+        type: "warning",
+        path: `situations.${id}.entryPoints`,
+        message: `Three Clue Rule: Situation has ${totalEntryPoints} entry points (target: ${target}). Add more leads or direct discovery methods.`,
+      });
+    }
+  }
+
+  // Check for orphan situations (no entry points at all)
+  for (const [id, situation] of Object.entries(pack.situations || {})) {
+    const incomingCount = incomingLeadCounts.get(situation.id) || 0;
+    const directCount = situation.entryPoints.directDiscovery.length;
+
+    if (incomingCount === 0 && directCount === 0) {
+      issues.push({
+        type: "warning",
+        path: `situations.${id}`,
+        message: `Orphan situation: No way to discover this situation. Add leads from other situations or direct discovery methods.`,
+      });
+    }
+  }
+
+  // Validate lead network connectivity
+  const leadTargets = new Set<string>();
+  for (const [, situation] of Object.entries(pack.situations || {})) {
+    for (const lead of situation.outgoingLeads) {
+      leadTargets.add(lead.targetSituationId);
+
+      // Validate target situation exists
+      if (!situationIds.has(lead.targetSituationId)) {
+        issues.push({
+          type: "warning",
+          path: `situations lead ${lead.id}`,
+          message: `Lead points to unknown situation: ${lead.targetSituationId}`,
+        });
+      }
+    }
+  }
+
+  // Validate arcs if present
+  if (pack.arcs && Object.keys(pack.arcs).length > 0) {
+    for (const [id, arc] of Object.entries(pack.arcs)) {
+      // Validate situation references
+      for (const sitId of arc.situationIds) {
+        if (!situationIds.has(sitId)) {
+          issues.push({
+            type: "warning",
+            path: `arcs.${id}.situationIds`,
+            message: `Arc references unknown situation: ${sitId}`,
+          });
+        }
+      }
+
+      // Validate structure references
+      if (arc.structure.entryPoints) {
+        for (const entryId of arc.structure.entryPoints) {
+          if (!situationIds.has(entryId)) {
+            issues.push({
+              type: "warning",
+              path: `arcs.${id}.structure.entryPoints`,
+              message: `Arc entry point references unknown situation: ${entryId}`,
+            });
+          }
+        }
+      }
+
+      if (arc.structure.climax && !situationIds.has(arc.structure.climax)) {
+        issues.push({
+          type: "warning",
+          path: `arcs.${id}.structure.climax`,
+          message: `Arc climax references unknown situation: ${arc.structure.climax}`,
+        });
+      }
+
+      if (arc.structure.hub && !situationIds.has(arc.structure.hub)) {
+        issues.push({
+          type: "warning",
+          path: `arcs.${id}.structure.hub`,
+          message: `Arc hub references unknown situation: ${arc.structure.hub}`,
+        });
+      }
+
+      // Validate GM guidance NPC references
+      for (const npcId of arc.gmGuidance.keyNpcs) {
+        if (npcId.startsWith("npc:")) {
+          checkRef(npcId, `arcs.${id}.gmGuidance.keyNpcs`);
+        }
+      }
+    }
+  }
 }
 
 export const validateTools = [validateWorldPackTool];

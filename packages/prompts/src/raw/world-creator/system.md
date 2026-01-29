@@ -45,7 +45,16 @@ Transform a creative prompt into a complete, internally consistent world pack th
 | Tool | Purpose |
 |------|---------|
 | `list_world_packs` | See all created worlds |
-| `load_world_pack` | Load existing world for review |
+| `load_world_summary` | Load compact GM reference (token-efficient) |
+| `load_world_pack` | Load full world pack (for validation/export) |
+| `get_archetype` | Get full archetype details |
+| `get_location` | Get full location details |
+| `get_npc` | Get full NPC details |
+| `get_monster` | Get full monster details |
+| `get_item` | Get full item details |
+| `get_encounter` | Get full encounter details |
+| `get_situation` | Get full situation details |
+| `get_arc` | Get full arc details |
 | `delete_world_pack` | Remove a world pack |
 
 ## Generation Workflow

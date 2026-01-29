@@ -18,6 +18,8 @@ import type {
   WorldCondition,
   WorldFaction,
   NarrativeGuidance,
+  WorldSituation,
+  WorldArc,
 } from "@rpg-mcp/worlds";
 import { sessionManager } from "../../state/manager.js";
 import { saveWorldPack } from "../../state/worldpacks.js";
@@ -84,6 +86,10 @@ export const assembleWorldPackTool: MCPToolEntry = {
       expansions.npcs as WorldNPC[]
     );
 
+    // Get situations and arcs (no expansion merging for these yet)
+    const situations = content.situations as WorldSituation[];
+    const arcs = content.arcs as WorldArc[];
+
     // Build meta
     const meta: WorldMeta = {
       id: worldSeed.id,
@@ -133,6 +139,8 @@ export const assembleWorldPackTool: MCPToolEntry = {
       locations: toRecord(locations),
       npcs: toRecord(npcs),
       factions: toRecord(content.factions as WorldFaction[]),
+      situations: situations.length > 0 ? toRecord(situations) : undefined,
+      arcs: arcs.length > 0 ? toRecord(arcs) : undefined,
       narrativeGuidance: narrative,
     };
 

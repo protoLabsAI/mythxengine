@@ -17,6 +17,8 @@ import {
   NarrativeGuidanceSchema,
   WorldConditionSchema,
   WorldFactionSchema,
+  WorldSituationSchema,
+  WorldArcSchema,
 } from "./world.js";
 
 // ============================================================================
@@ -73,6 +75,20 @@ export const WorldSeedSchema = z.object({
     threat: z.enum(["minion", "standard", "elite", "boss"]),
   })),
 
+  /** Initial situation names/concepts (Alexandrian node-based design) */
+  situationSeeds: z.array(z.object({
+    name: z.string(),
+    concept: z.string(),
+    urgency: z.enum(["low", "medium", "high", "critical"]).optional(),
+  })).optional(),
+
+  /** Initial arc names/concepts (clusters of situations) */
+  arcSeeds: z.array(z.object({
+    name: z.string(),
+    concept: z.string(),
+    structure: z.enum(["funnel", "layer_cake", "hub_spoke", "chain", "web"]).optional(),
+  })).optional(),
+
   /** Creation timestamp */
   createdAt: z.string(),
 });
@@ -100,10 +116,13 @@ export const GenerationStepSchema = z.object({
     "locations",
     "npcs",
     "narrative",
+    "situations",
+    "arcs",
     "expand_location",
     "expand_archetype",
     "expand_npc",
     "expand_monster",
+    "expand_situation",
   ]),
 
   /** When this step was initiated */
@@ -246,6 +265,8 @@ export const GeneratedContentSchema = z.object({
   conditions: z.array(WorldConditionSchema),
   factions: z.array(WorldFactionSchema),
   narrative: NarrativeGuidanceSchema.nullable(),
+  situations: z.array(WorldSituationSchema),
+  arcs: z.array(WorldArcSchema),
 });
 
 export type GeneratedContent = z.infer<typeof GeneratedContentSchema>;
@@ -303,6 +324,8 @@ export function createEmptyGenerationSession(): WorldGenerationSession {
       conditions: [],
       factions: [],
       narrative: null,
+      situations: [],
+      arcs: [],
     },
     expansions: {
       locations: [],

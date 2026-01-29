@@ -7,9 +7,10 @@ import type {
   AbilityName,
   Modifier,
   TestResult,
+  Effect,
 } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
-import { rollDice } from "../dice/roller.js";
+import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 
 export interface TestOptions {
   character: Character;
@@ -18,6 +19,10 @@ export interface TestOptions {
   difficulty: number;
   modifiers?: Modifier[];
   rng: RNG;
+  /** Explicit sources of advantage (e.g., "flanking", "high ground") */
+  advantageSources?: string[];
+  /** Explicit sources of disadvantage (e.g., "darkness", "wounded") */
+  disadvantageSources?: string[];
 }
 
 /**
@@ -60,12 +65,69 @@ function getConditionMod(character: Character, ability?: AbilityName): number {
 }
 
 /**
+ * Get advantage/disadvantage sources from character conditions
+ *
+ * @param character - The character to check
+ * @param scope - The scope to check ("skill_tests" or "all")
+ * @param skillName - Optional specific skill being tested
+ */
+function getConditionAdvantage(
+  character: Character,
+  scope: "skill_tests" | "all",
+  skillName?: string
+): { advantageSources: string[]; disadvantageSources: string[] } {
+  const advantageSources: string[] = [];
+  const disadvantageSources: string[] = [];
+
+  for (const condition of character.conditions) {
+    for (const effect of condition.effects as Effect[]) {
+      if (effect.type === "GRANT_ADVANTAGE") {
+        // Check if scope matches
+        if (effect.scope === "all" || effect.scope === scope) {
+          // Check if skill matches (if skills are specified)
+          if (
+            !effect.skills ||
+            effect.skills.length === 0 ||
+            (skillName &&
+              effect.skills.some(
+                (s) => s.toLowerCase() === skillName.toLowerCase()
+              ))
+          ) {
+            advantageSources.push(`condition:${condition.name}`);
+          }
+        }
+      } else if (effect.type === "GRANT_DISADVANTAGE") {
+        if (effect.scope === "all" || effect.scope === scope) {
+          if (
+            !effect.skills ||
+            effect.skills.length === 0 ||
+            (skillName &&
+              effect.skills.some(
+                (s) => s.toLowerCase() === skillName.toLowerCase()
+              ))
+          ) {
+            disadvantageSources.push(`condition:${condition.name}`);
+          }
+        }
+      }
+    }
+  }
+
+  return { advantageSources, disadvantageSources };
+}
+
+/**
  * Resolve a skill or ability test
  *
  * Roll d20 + ability + skill + modifiers vs difficulty
  *
  * Critical success on natural 20 (always succeeds)
  * Critical failure on natural 1 (always fails)
+ *
+ * Supports advantage/disadvantage:
+ * - Explicit sources passed via advantageSources/disadvantageSources
+ * - Conditions with GRANT_ADVANTAGE/GRANT_DISADVANTAGE effects
+ * - Advantage + disadvantage cancel to normal roll
  */
 export function resolveTest(options: TestOptions): TestResult {
   const {
@@ -75,6 +137,8 @@ export function resolveTest(options: TestOptions): TestResult {
     difficulty,
     modifiers = [],
     rng,
+    advantageSources = [],
+    disadvantageSources = [],
   } = options;
 
   // Determine which ability to use
@@ -93,8 +157,27 @@ export function resolveTest(options: TestOptions): TestResult {
   // Total modifier
   const totalMod = abilityMod + skillBonus + otherMods + conditionMods;
 
-  // Roll
-  const roll = rollDice("d20", rng);
+  // Get advantage/disadvantage from conditions
+  const conditionAdvantage = getConditionAdvantage(character, "skill_tests", skill);
+
+  // Combine explicit and condition-based advantage sources
+  const allAdvantageSources = [
+    ...advantageSources,
+    ...conditionAdvantage.advantageSources,
+  ];
+  const allDisadvantageSources = [
+    ...disadvantageSources,
+    ...conditionAdvantage.disadvantageSources,
+  ];
+
+  // Calculate net advantage state
+  const advantageState = calculateNetAdvantage(
+    allAdvantageSources,
+    allDisadvantageSources
+  );
+
+  // Roll with advantage/disadvantage
+  const roll = rollWithAdvantage("d20", rng, advantageState);
   const total = roll.natural + totalMod;
 
   // Determine success
@@ -118,5 +201,6 @@ export function resolveTest(options: TestOptions): TestResult {
     success,
     margin: total - difficulty,
     critical: natural20 || natural1,
+    advantageState,
   };
 }

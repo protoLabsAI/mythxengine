@@ -574,6 +574,397 @@ export const NarrativeGuidanceSchema = z.object({
 export type NarrativeGuidance = z.infer<typeof NarrativeGuidanceSchema>;
 
 // ============================================================================
+// LEAD (The Edge) - Alexandrian Node-Based Design
+// ============================================================================
+
+/**
+ * A lead connects situations by providing discoverable information.
+ * Based on The Alexandrian's node-based scenario design.
+ */
+export const LeadSchema = z.object({
+  /** Unique identifier: lead:source-to-target-method */
+  id: z.string(),
+  /** What the lead reveals */
+  information: z.string(),
+  /** Situation this lead points to */
+  targetSituationId: z.string(),
+  /** How the lead is discovered */
+  discovery: z.object({
+    /** Method of discovery */
+    method: z.enum([
+      "location",      // Found at a specific place
+      "npc",           // Given by an NPC
+      "investigation", // Requires active searching
+      "observation",   // Noticed passively
+      "document",      // Found in written materials
+      "consequence",   // Result of another action
+      "rumor",         // Heard through gossip
+      "item",          // Discovered via an item
+    ]),
+    /** NPC/location/item providing the lead */
+    sourceId: z.string().optional(),
+    /** Description of how to find it */
+    description: z.string(),
+    /** Optional skill test to discover */
+    test: z.object({
+      ability: AbilityNameSchema,
+      difficulty: z.number(),
+      skill: z.string().optional(),
+    }).optional(),
+  }),
+  /** How obvious the lead is */
+  prominence: z.enum([
+    "obvious",    // Cannot be missed
+    "available",  // Easily found with basic effort
+    "hidden",     // Requires specific action or skill
+    "obscured",   // Actively concealed
+  ]),
+  /** Conditions for the lead to be available */
+  prerequisites: z.object({
+    /** Flags that must be set */
+    requiredFlags: z.array(z.string()).optional(),
+    /** Flags that block this lead */
+    blockedByFlags: z.array(z.string()).optional(),
+    /** Time window when available */
+    timeWindow: z.object({
+      after: z.object({ day: z.number(), hour: z.number() }).optional(),
+      before: z.object({ day: z.number(), hour: z.number() }).optional(),
+    }).optional(),
+  }).optional(),
+  /** GM notes for running this lead */
+  gmNotes: z.string().optional(),
+});
+
+export type Lead = z.infer<typeof LeadSchema>;
+
+// ============================================================================
+// SITUATION CLOCK (Proactive Timeline)
+// ============================================================================
+
+/**
+ * A stage in a situation clock - what happens at each tick
+ */
+export const ClockStageSchema = z.object({
+  /** Unique stage ID */
+  id: z.string(),
+  /** Stage name */
+  name: z.string(),
+  /** What happens at this stage */
+  description: z.string(),
+  /** What triggers this stage */
+  trigger: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("time"),
+      /** Minutes from clock start */
+      minutesFromStart: z.number(),
+    }),
+    z.object({
+      type: z.literal("event"),
+      /** Description of triggering event */
+      eventDescription: z.string(),
+      /** Optional flag to check */
+      flag: z.string().optional(),
+    }),
+    z.object({
+      type: z.literal("playerInaction"),
+      /** Minutes of no player engagement */
+      minutesOfInaction: z.number(),
+    }),
+  ]),
+  /** What changes when this stage triggers */
+  consequences: z.object({
+    /** Flags to set */
+    setFlags: z.array(z.string()).optional(),
+    /** Flags to remove */
+    removeFlags: z.array(z.string()).optional(),
+    /** Changes to NPCs */
+    npcChanges: z.array(z.object({
+      npcId: z.string(),
+      change: z.string(),
+    })).optional(),
+    /** Changes to locations */
+    locationChanges: z.array(z.object({
+      locationId: z.string(),
+      change: z.string(),
+    })).optional(),
+    /** Changes to lead availability */
+    leadChanges: z.array(z.object({
+      leadId: z.string(),
+      available: z.boolean(),
+    })).optional(),
+    /** Narrative text for this stage */
+    narrative: z.string(),
+  }),
+  /** Can this stage be undone? */
+  reversible: z.boolean(),
+});
+
+export type ClockStage = z.infer<typeof ClockStageSchema>;
+
+/**
+ * A clock tracking what happens if PCs don't intervene
+ */
+export const SituationClockSchema = z.object({
+  /** Unique clock ID */
+  id: z.string(),
+  /** Clock name */
+  name: z.string(),
+  /** What the clock counts toward (the doom) */
+  doom: z.string(),
+  /** Stages of the clock */
+  stages: z.array(ClockStageSchema),
+  /** Current stage index (runtime state, null if not started) */
+  currentStage: z.number().nullable(),
+  /** When the clock started (runtime state) */
+  startedAt: z.object({
+    day: z.number(),
+    hour: z.number(),
+    minute: z.number(),
+  }).nullable(),
+  /** Is the clock paused? */
+  paused: z.boolean(),
+});
+
+export type SituationClock = z.infer<typeof SituationClockSchema>;
+
+// ============================================================================
+// WORLD SITUATION (The Node)
+// ============================================================================
+
+/**
+ * A situation is a set of circumstances that will change without PC intervention.
+ * Based on The Alexandrian's node-based scenario design.
+ */
+export const WorldSituationSchema = z.object({
+  // Core identification
+  /** Unique identifier: situation:slug-name */
+  id: z.string(),
+  /** Situation name */
+  name: z.string(),
+  /** Description of the situation */
+  description: z.string(),
+  /** Current status */
+  status: z.enum(["dormant", "brewing", "active", "resolved", "failed"]),
+
+  // Stakes - what's at risk
+  stakes: z.object({
+    /** What could go wrong */
+    risks: z.array(z.string()),
+    /** What could be gained */
+    opportunities: z.array(z.string()),
+    /** Who suffers most if ignored */
+    primaryVictim: z.string().optional(),
+    /** What happens if PCs don't act */
+    ifIgnored: z.string(),
+  }),
+
+  // Actors - who's involved
+  actors: z.array(z.object({
+    /** NPC or faction ID */
+    entityId: z.string(),
+    /** What they want from this situation */
+    agenda: z.string(),
+    /** What power they have */
+    leverage: z.string(),
+    /** What they do if not opposed */
+    defaultAction: z.string(),
+    /** Is this the main antagonist? */
+    isPrimaryAntagonist: z.boolean().optional(),
+  })),
+
+  // Locations - where it happens
+  locations: z.object({
+    /** Primary location IDs */
+    primary: z.array(z.string()),
+    /** Related location IDs */
+    related: z.array(z.string()).optional(),
+    /** Location-specific context */
+    details: z.record(z.string()).optional(),
+  }),
+
+  // Clock - what happens over time
+  clock: SituationClockSchema.optional(),
+
+  // Leads - outgoing edges to other situations
+  outgoingLeads: z.array(LeadSchema),
+
+  // Entry points - how PCs discover this situation
+  entryPoints: z.object({
+    /** Lead IDs from other situations pointing here */
+    incomingLeadIds: z.array(z.string()),
+    /** Ways to discover this directly */
+    directDiscovery: z.array(z.object({
+      method: z.string(),
+      description: z.string(),
+      locationId: z.string().optional(),
+      npcId: z.string().optional(),
+    })),
+    /** Target number of entry points (Three Clue Rule) */
+    minimumLeadsTarget: z.number().default(3),
+  }),
+
+  // Complications - what makes this hard
+  complications: z.array(z.object({
+    id: z.string(),
+    description: z.string(),
+    type: z.enum([
+      "obstacle",      // Physical barrier
+      "opposition",    // Active resistance
+      "moral",         // Ethical dilemma
+      "resource",      // Missing tools/info
+      "time",          // Deadline pressure
+      "information",   // Unknown factors
+      "relationship",  // Social complications
+    ]),
+    /** Possible ways to resolve */
+    resolutions: z.array(z.string()),
+  })),
+
+  // Outcomes - how this can end
+  outcomes: z.object({
+    /** Full success */
+    victory: z.object({
+      description: z.string(),
+      consequences: z.array(z.string()),
+      flagsSet: z.array(z.string()).optional(),
+    }),
+    /** Complete failure */
+    failure: z.object({
+      description: z.string(),
+      consequences: z.array(z.string()),
+      flagsSet: z.array(z.string()).optional(),
+    }),
+    /** Partial successes */
+    partial: z.array(z.object({
+      name: z.string(),
+      description: z.string(),
+      consequences: z.array(z.string()),
+      flagsSet: z.array(z.string()).optional(),
+    })).optional(),
+    /** Unexpected outcomes */
+    wildcards: z.array(z.string()).optional(),
+  }),
+
+  // GM Guidance
+  gmGuidance: z.object({
+    /** Thematic elements to emphasize */
+    themes: z.array(z.string()),
+    /** Tone notes for running this */
+    toneNotes: z.string(),
+    /** Common approaches and responses */
+    anticipatedApproaches: z.array(z.object({
+      approach: z.string(),
+      response: z.string(),
+    })),
+    /** Elements to hint at earlier */
+    foreshadowing: z.array(z.string()).optional(),
+    /** Connections to arcs */
+    arcConnections: z.array(z.string()).optional(),
+  }),
+
+  /** Tags for filtering/organization */
+  tags: z.array(z.string()),
+  /** Parent arc ID */
+  arcId: z.string().optional(),
+  /** Layer in layer-cake structures */
+  layer: z.number().optional(),
+});
+
+export type WorldSituation = z.infer<typeof WorldSituationSchema>;
+
+// ============================================================================
+// WORLD ARC (The Cluster)
+// ============================================================================
+
+/**
+ * An arc groups related situations around a central tension.
+ * Provides structure for multi-session storylines.
+ */
+export const WorldArcSchema = z.object({
+  /** Unique identifier: arc:slug-name */
+  id: z.string(),
+  /** Arc name */
+  name: z.string(),
+  /** Arc description */
+  description: z.string(),
+
+  // Central tension
+  tension: z.object({
+    /** The core conflict */
+    centralConflict: z.string(),
+    /** Source of the conflict */
+    source: z.string(),
+    /** Opposing forces */
+    opposingForces: z.array(z.object({
+      name: z.string(),
+      goal: z.string(),
+      factionId: z.string().optional(),
+    })),
+    /** Why this matters now */
+    urgency: z.string().optional(),
+  }),
+
+  /** Situation IDs in this arc */
+  situationIds: z.array(z.string()),
+
+  // Structure for pacing
+  structure: z.object({
+    /** Arc structure type */
+    type: z.enum([
+      "funnel",      // Multiple entry points narrow to climax
+      "layer_cake",  // Situations unlock in layers
+      "hub_spoke",   // Central hub with satellite situations
+      "chain",       // Linear progression
+      "web",         // Interconnected without clear structure
+    ]),
+    /** Situation ID -> layer number mapping */
+    layers: z.record(z.number()).optional(),
+    /** Entry point situation IDs (for funnel) */
+    entryPoints: z.array(z.string()).optional(),
+    /** Climax situation ID (for funnel) */
+    climax: z.string().optional(),
+    /** Hub situation ID (for hub_spoke) */
+    hub: z.string().optional(),
+    /** Suggested play order */
+    suggestedOrder: z.array(z.string()).optional(),
+  }),
+
+  // Resolution
+  resolution: z.object({
+    /** How this arc can conclude */
+    patterns: z.array(z.object({
+      name: z.string(),
+      description: z.string(),
+      triggerConditions: z.array(z.string()),
+    })),
+    /** Arcs unlocked by completing this one */
+    unlocksArcs: z.array(z.string()).optional(),
+    /** Changes to the world on resolution */
+    worldChanges: z.array(z.string()),
+  }),
+
+  /** Thematic elements */
+  themes: z.array(z.string()),
+
+  // GM Guidance
+  gmGuidance: z.object({
+    /** How to introduce this arc */
+    introduction: z.string(),
+    /** Pacing advice */
+    pacing: z.string(),
+    /** Key NPCs to feature */
+    keyNpcs: z.array(z.string()),
+    /** Atmosphere notes */
+    atmosphere: z.string(),
+  }),
+
+  /** Arc status */
+  status: z.enum(["dormant", "foreshadowed", "active", "climax", "resolved"]),
+});
+
+export type WorldArc = z.infer<typeof WorldArcSchema>;
+
+// ============================================================================
 // WORLD CONTENT PACK
 // ============================================================================
 
@@ -607,6 +998,12 @@ export const WorldContentPackSchema = z.object({
 
   /** Factions (optional) */
   factions: z.record(WorldFactionSchema).optional(),
+
+  /** Situations - node-based scenario design (optional) */
+  situations: z.record(WorldSituationSchema).optional(),
+
+  /** Story arcs grouping situations (optional) */
+  arcs: z.record(WorldArcSchema).optional(),
 
   /** Narrative guidance for AI/GM */
   narrativeGuidance: NarrativeGuidanceSchema,
