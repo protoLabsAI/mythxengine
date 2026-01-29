@@ -3,6 +3,7 @@
  */
 
 import type { AbilityName } from "./abilities.js";
+import type { GameTime } from "./state.js";
 
 /**
  * A status condition on a character
@@ -14,6 +15,8 @@ export interface Condition {
   duration: number | "permanent" | "until_rest";
   effects: Effect[];
   stackable: boolean;
+  /** Optional: game time when this condition expires (for time-based conditions) */
+  expiresAtGameTime?: GameTime;
 }
 
 /**

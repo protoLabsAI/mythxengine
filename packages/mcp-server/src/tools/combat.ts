@@ -5,6 +5,7 @@
 import { z } from "zod";
 import type { MCPToolEntry, Character, Enemy, Condition } from "@rpg-mcp/types";
 import { createRNG, rollInitiativeDetailed, resolveAttack } from "@rpg-mcp/engine";
+import { advanceGameTime, createInitialGameTime } from "@rpg-mcp/types";
 import { sessionManager } from "../state/manager.js";
 
 // Input schemas
@@ -39,6 +40,8 @@ const AddConditionInput = z.object({
     name: z.string(),
     description: z.string(),
     duration: z.union([z.number(), z.literal("permanent"), z.literal("until_rest")]),
+    /** Optional: duration in game minutes (will set expiresAtGameTime) */
+    durationMinutes: z.number().min(1).optional(),
   }),
 });
 
@@ -339,6 +342,7 @@ export const addCombatConditionTool: MCPToolEntry = {
           name: { type: "string" },
           description: { type: "string" },
           duration: { oneOf: [{ type: "number" }, { type: "string", enum: ["permanent", "until_rest"] }] },
+          durationMinutes: { type: "number", minimum: 1, description: "Duration in game minutes (sets time-based expiration)" },
         },
         required: ["id", "name", "description", "duration"],
       },
@@ -358,20 +362,46 @@ export const addCombatConditionTool: MCPToolEntry = {
       throw new Error(`Target not found: ${input.targetId}`);
     }
 
+    // Handle sessions created before gameTime was added
+    if (!session.gameTime) {
+      session.gameTime = createInitialGameTime();
+    }
+
     const condition: Condition = {
-      ...input.condition,
+      id: input.condition.id,
+      name: input.condition.name,
+      description: input.condition.description,
+      duration: input.condition.duration,
       effects: [],
       stackable: false,
     };
 
+    // If durationMinutes specified, calculate expiration time
+    if (input.condition.durationMinutes) {
+      condition.expiresAtGameTime = advanceGameTime(
+        session.gameTime,
+        input.condition.durationMinutes
+      );
+    }
+
     target.conditions.push(condition);
     await sessionManager.save(session);
 
-    return {
+    const result: Record<string, unknown> = {
       target: target.name,
       condition: condition.name,
       message: `${condition.name} applied to ${target.name}`,
     };
+
+    if (condition.expiresAtGameTime) {
+      const hour12 = condition.expiresAtGameTime.hour % 12 || 12;
+      const ampm = condition.expiresAtGameTime.hour < 12 ? "AM" : "PM";
+      const min = condition.expiresAtGameTime.minute.toString().padStart(2, "0");
+      result.expiresAt = `Day ${condition.expiresAtGameTime.day}, ${hour12}:${min} ${ampm}`;
+      result.durationMinutes = input.condition.durationMinutes;
+    }
+
+    return result;
   },
 };
 

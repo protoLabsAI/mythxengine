@@ -60,7 +60,7 @@ describe('getRawPrompt', () => {
     const prompt = await getRawPrompt(PromptName.GameMasterSystem);
     expect(prompt).toContain('Game Master');
     expect(prompt).toContain('{{SESSION_ID}}');
-    expect(prompt).toContain('{{PLAYER_ACTION}}');
+    expect(prompt).toContain('{{PLAYER_CHARACTER}}');
   });
 
   it('should load tone guide', async () => {

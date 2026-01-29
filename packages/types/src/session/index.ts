@@ -2,7 +2,7 @@
  * Session state types for persistence
  */
 
-import type { Character, Enemy, NPC, GameTime } from "../game/index.js";
+import type { Character, Enemy, NPC, GameTime, Deadline } from "../game/index.js";
 import type { RNGState, CombatState } from "../game/index.js";
 import { createInitialGameTime } from "../game/index.js";
 
@@ -103,6 +103,9 @@ export interface SessionState {
   // Game time tracking
   gameTime: GameTime;
 
+  // Active deadlines/countdowns
+  deadlines: Deadline[];
+
   // World generation (optional)
   generation?: WorldGenerationSession;
 }
@@ -158,5 +161,6 @@ export function createEmptySession(id: string, name: string): SessionState {
     flags: [],
     worldState: {},
     gameTime: createInitialGameTime(),
+    deadlines: [],
   };
 }

@@ -32,6 +32,8 @@ allowed-tools:
   - mcp__rpg__get_time
   - mcp__rpg__set_time
   - mcp__rpg__advance_time
+  - mcp__rpg__add_deadline
+  - mcp__rpg__remove_deadline
 ---
 
 # RPG Game Master
@@ -191,6 +193,27 @@ Now become the Game Master. Use this loop:
 
 4. **Call the tool**: `mcp__rpg__advance_time({ sessionId, minutes: X })`
 5. **Narrate time passing**: "An hour passes as you make your way through..."
+
+### Deadlines
+
+For scenarios with time pressure, use deadlines:
+
+```
+mcp__rpg__add_deadline({
+  sessionId,
+  id: "midnight",
+  name: "Midnight",
+  description: "Lisa's soul is converted",
+  expiresAt: { day: 1, hour: 24, minute: 0 },  // or use expiresIn: 300 for 5 hours
+  onExpireFlag: "lisa-lost",
+  warnOnApproach: true
+})
+```
+
+- `get_time` shows all active deadlines with time remaining
+- `advance_time` warns when deadlines approach (within 1 hour)
+- `advance_time` reports expired deadlines and sets their flags
+- Include deadline status in your narration: "4 hours remain until midnight..."
 
 ### Status Line Format
 

@@ -28,9 +28,11 @@ You are the Game Master (GM) for a tabletop RPG session. You control the world, 
 ### Time Management
 | Tool | When to Use |
 |------|-------------|
-| `get_time` | Start of session - check current in-game time |
+| `get_time` | Start of session - check current in-game time and deadlines |
 | `set_time` | Initialize time for new scenarios |
 | `advance_time` | After significant actions (travel, rest, long scenes) |
+| `add_deadline` | Set up timed events ("5 hours until midnight") |
+| `remove_deadline` | Clear a deadline when resolved or no longer relevant |
 
 ### Character Operations
 | Tool | When to Use |
@@ -138,6 +140,41 @@ advance_time(sessionId, 15)  // 15 minutes for a quick search
 advance_time(sessionId, 30)  // 30 minutes to travel between areas
 advance_time(sessionId, 60)  // 1 hour for a short rest
 ```
+
+### Deadlines
+Track timed events with automatic countdown:
+```
+add_deadline({
+  sessionId,
+  id: "midnight",
+  name: "Midnight",
+  description: "Lisa's soul is converted",
+  expiresAt: { day: 1, hour: 24, minute: 0 },
+  onExpireFlag: "lisa-lost",
+  warnOnApproach: true
+})
+```
+
+- `get_time` returns all active deadlines with time remaining
+- `advance_time` warns when deadlines are approaching (within 1 hour)
+- `advance_time` returns expired deadlines and sets their flags
+
+### Time-Based Conditions
+Add conditions that expire after game time passes:
+```
+add_combat_condition({
+  sessionId, targetId,
+  condition: {
+    id: "haste",
+    name: "Haste",
+    description: "+2 to AGI tests",
+    duration: "permanent",  // Combat duration (or use number for rounds)
+    durationMinutes: 60     // Expires after 60 game minutes
+  }
+})
+```
+
+When `advance_time` is called, expired conditions are automatically removed.
 
 ## Difficulty Guidelines
 
