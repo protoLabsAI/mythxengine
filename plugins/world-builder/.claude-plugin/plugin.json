@@ -1,0 +1,8 @@
+{
+  "name": "rpg",
+  "description": "Parallel world building orchestrator for RPG MCP. Creates complete RPG worlds using parallelized content generation.",
+  "version": "1.0.0",
+  "author": {
+    "name": "RPG MCP"
+  }
+}
