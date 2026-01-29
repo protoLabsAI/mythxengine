@@ -66,8 +66,8 @@ describe('getRawPrompt', () => {
   it('should load tone guide', async () => {
     const prompt = await getRawPrompt(PromptName.ToneGuide);
     expect(prompt).toContain('Tone Guide');
-    expect(prompt).toContain('Preferred Words');
-    expect(prompt).toContain('Avoid');
+    expect(prompt).toContain('Vocabulary');
+    expect(prompt).toContain('{{TONE}}');
   });
 
   it('should throw for unknown prompt', async () => {
