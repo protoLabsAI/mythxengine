@@ -1,6 +1,6 @@
 # RPG MCP Server
 
-A Model Context Protocol server for tabletop RPG game mechanics. Provides tools for dice rolling, character management, combat tracking, and session persistence.
+A Model Context Protocol server for tabletop RPG game mechanics. Provides tools for dice rolling, character management, combat tracking, world generation, session persistence, and runtime GM support.
 
 ## Commands
 
@@ -30,7 +30,13 @@ rpg-mcp/
 ├── packages/
 │   ├── types/           # Core type definitions (zero deps except zod)
 │   ├── engine/          # Pure game mechanics (RNG, dice, combat)
-│   └── mcp-server/      # MCP server with tools and state
+│   ├── mcp-server/      # MCP server with tools and state
+│   ├── prompts/         # Agent prompts with Langfuse integration
+│   └── worlds/          # World pack schemas and definitions
+├── plugins/             # Claude Code plugins (skills, subagents)
+├── docs/                # Documentation
+├── projects/            # Project tracking (completed work)
+├── handoffs/            # Session handoff documents
 ├── data/                # Runtime session data (gitignored)
 ├── turbo.json           # Build orchestration
 └── pnpm-workspace.yaml
@@ -43,23 +49,26 @@ rpg-mcp/
      ↑
 @rpg-mcp/engine         (depends on types)
      ↑
-@rpg-mcp/mcp-server     (depends on types, engine, @modelcontextprotocol/sdk)
+@rpg-mcp/mcp-server     (depends on types, engine, worlds, @modelcontextprotocol/sdk)
+
+@rpg-mcp/prompts        (standalone, Langfuse integration)
+@rpg-mcp/worlds         (depends on types)
 ```
 
-## MCP Tools
+## MCP Tools (~80 tools)
 
-### Dice Tools
+### Dice Tools (2)
 - `roll_dice` - Roll any dice expression (e.g., "2d6+3", "d20")
 - `roll_test` - Perform skill/ability tests against difficulty
 
-### Character Tools
+### Character Tools (5)
 - `create_character` - Create a new character
 - `get_character` - Get character details
 - `update_character` - Modify HP, conditions, flags, gear
 - `list_characters` - List all characters in session
 - `delete_character` - Remove a character
 
-### Session Tools
+### Session Tools (6)
 - `create_session` - Start a new game session
 - `get_session` - Get session details
 - `list_sessions` - List all sessions
@@ -67,7 +76,7 @@ rpg-mcp/
 - `search_notes` - Search notes by keyword/tags
 - `delete_session` - Delete a session
 
-### Combat Tools
+### Combat Tools (8)
 - `start_combat` - Initialize combat with combatants
 - `roll_initiative` - Roll initiative and set turn order
 - `attack` - Perform an attack
@@ -76,6 +85,125 @@ rpg-mcp/
 - `next_turn` - Advance to next turn
 - `end_combat` - End combat with outcome
 - `get_combat_state` - Get current combat state
+
+### Time Tools (5)
+- `get_time` - Get current game time and active deadlines
+- `set_time` - Set game time (GM override)
+- `advance_time` - Advance time by minutes
+- `add_deadline` - Create a timed deadline/countdown
+- `remove_deadline` - Remove a deadline
+
+### Player Tools (6)
+- `create_player` - Add human or AI player
+- `get_player` - Get player details
+- `list_players` - List all players in session
+- `update_player` - Update player status or AI persona
+- `delete_player` - Remove a player
+- `assign_character` - Link player to character
+
+### Turn Coordination Tools (8)
+- `start_turns` - Begin turn-based coordination
+- `get_current_turn` - Get active player info
+- `advance_turn` - Move to next player
+- `end_turns` - Return to free-form play
+- `request_player_input` - Mark human player as awaiting input
+- `submit_player_action` - Record human player's action
+- `get_ai_player_context` - Get context for AI decision
+- `submit_ai_player_action` - Record AI player's action
+
+### World Generation Tools (8)
+- `generate_world_seed` - Create world foundation from prompt
+- `generate_archetypes` - Create playable character classes
+- `generate_monsters` - Create enemies by threat tier
+- `generate_items` - Create equipment and gear
+- `generate_encounters` - Create combat/event/social encounters
+- `generate_locations` - Create places with connections
+- `generate_npcs` - Create named characters
+- `generate_narrative` - Create plot hooks and guidance
+
+### World Expansion Tools (4)
+- `expand_location` - Add detail to a location
+- `expand_archetype` - Add detail to an archetype
+- `expand_npc` - Add detail to an NPC
+- `expand_monster` - Add detail to a monster
+
+### World Pack Tools (14)
+- `save_generation_result` - Save LLM-generated content
+- `assemble_world_pack` - Combine content into final pack
+- `validate_world_pack` - Check for errors and missing references
+- `export_world_pack` - Export to JSON/markdown
+- `list_world_packs` - List all world packs
+- `load_world_pack` - Load full world pack
+- `load_world_summary` - Load compact GM reference (~15KB)
+- `delete_world_pack` - Remove a world pack
+- `get_archetype` - Get full archetype details
+- `get_location` - Get full location details
+- `get_npc` - Get full NPC details
+- `get_monster` - Get full monster details
+- `get_item` - Get full item details
+- `get_encounter` - Get full encounter details
+- `get_condition` - Get full condition details
+- `get_situation` - Get full situation details
+- `get_arc` - Get full arc details
+- `get_faction` - Get full faction details
+
+### Clock Tools (6) - Runtime GM Support
+- `start_situation_clock` - Begin tracking situation countdown
+- `tick_clock` - Advance clock by one stage
+- `get_active_clocks` - Query all running clocks
+- `pause_clock` - Suspend a clock
+- `resume_clock` - Resume a paused clock
+- `check_clock_triggers` - Check for triggered effects
+
+### Lead/Clue Tools (5) - Runtime GM Support
+- `get_available_leads` - Query discoverable leads
+- `reveal_lead` - Mark lead as discovered
+- `search_leads` - Find leads by situation/location/NPC
+- `get_discovered_leads` - List discovered leads
+- `suggest_lead_opportunity` - Three Clue Rule support
+
+### Relationship Tools (5) - Runtime GM Support
+- `get_relationship` - Query NPC relationship state
+- `initialize_relationship` - Set up NPC tracking
+- `update_relationship` - Record interactions, shift attitude
+- `list_relationships` - All tracked NPCs
+- `get_npc_disposition` - Quick attitude check
+
+### GM Guidance Tool (1) - Runtime GM Support
+- `get_gm_guidance` - Contextual advice (stuck, resolution, pacing, tone, npc modes)
+
+### Scene Framing Tools (3) - Session Flow
+- `analyze_scene` - Detect pacing issues (dragging/rushed)
+- `suggest_scene_cut` - Transition recommendations
+- `frame_scene` - Generate scene descriptions
+
+### Encounter Tools (3) - Session Flow
+- `generate_encounter` - Create balanced encounters on-demand
+- `scale_encounter` - Adjust difficulty
+- `get_encounter_suggestions` - Context-appropriate encounters
+
+### Investigation Tools (8) - Mystery Mode
+- `start_investigation` - Begin mystery tracking
+- `add_evidence` - Record discovered evidence
+- `add_hypothesis` - Track player theories
+- `test_hypothesis` - Evaluate against evidence
+- `record_null_result` - Log meaningful negative results
+- `get_investigation_status` - Full board view
+- `suggest_investigation_steps` - Next actions
+- `update_investigation_status` - Mark solved/cold/abandoned
+
+### Portable Clue Tools (5) - Flexible Revelations
+- `create_portable_clue` - Create flexible revelation
+- `get_unrevealed_clues` - Query available clues
+- `reveal_clue` - Mark discovered
+- `suggest_clue_delivery` - Context-aware introduction
+- `import_leads_as_clues` - Convert leads to portable format
+
+### Engagement Tools (4) - Player Investment
+- `personalize_content` - Connect to PC backstory
+- `treasurify_information` - Package as items/documents
+- `mystify_content` - Fragment into discoveries
+- `generate_engagement_hooks` - Create varied hooks
 
 ## MCP Resources
 
@@ -101,6 +229,8 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 ## Environment Variables
 
 - `RPG_MCP_DATA_DIR` - Directory for session files (default: `./data`)
+- `LANGFUSE_PUBLIC_KEY` - Langfuse public key (optional)
+- `LANGFUSE_SECRET_KEY` - Langfuse secret key (optional)
 
 ## Key Design Principles
 
@@ -111,6 +241,10 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 3. **File-based Persistence** - Sessions stored as JSON files for simplicity.
 
 4. **Type Safety** - Full TypeScript with Zod validation at boundaries.
+
+5. **Tiered Access** - World packs accessible via summary (~15KB) or full pack, with on-demand lookup tools.
+
+6. **Alexandrian Principles** - GM tools implement Three Clue Rule, fail forward, node-based design.
 
 ## Development
 
@@ -130,3 +264,31 @@ Engine code in `packages/engine/src/` should:
 - Be pure functions (state in, state out)
 - Use the RNG interface for randomness
 - Be fully unit testable
+
+### Tool Organization
+
+Tools are organized by domain:
+
+```
+tools/
+├── index.ts              # Registry factory, exports all tools
+├── dice.ts               # Dice rolling
+├── characters.ts         # Character CRUD
+├── sessions.ts           # Session management
+├── combat.ts             # Combat tracker
+├── time.ts               # Game time management
+├── players.ts            # Multi-player support
+├── turns.ts              # Turn coordination
+├── clocks.ts             # Situation clocks
+├── leads.ts              # Lead/clue discovery
+├── relationships.ts      # NPC relationships
+├── gm-guidance.ts        # Contextual GM advice
+├── scene-framing.ts      # Scene pacing
+├── encounters.ts         # Encounter generation
+├── investigation.ts      # Mystery tracking
+├── portable-clues.ts     # Flexible clues
+├── engagement.ts         # Engagement hooks
+├── generation/           # World generation tools
+├── expansion/            # World expansion tools
+└── worldpack/            # World pack management
+```

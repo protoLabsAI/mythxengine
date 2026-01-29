@@ -1,6 +1,6 @@
 # RPG MCP
 
-A Model Context Protocol (MCP) server for tabletop RPG game mechanics. Provides tools for dice rolling, character management, combat tracking, and session persistence.
+A Model Context Protocol (MCP) server for tabletop RPG game mechanics. Provides tools for dice rolling, character management, combat tracking, world generation, session persistence, and runtime GM support.
 
 Built for use with Claude Desktop and other MCP-compatible clients.
 
@@ -9,7 +9,10 @@ Built for use with Claude Desktop and other MCP-compatible clients.
 - **Dice Rolling** - Standard notation support (`2d6+3`, `d20`, `4d6`)
 - **Character Management** - Create, update, and track characters with abilities, conditions, and gear
 - **Combat System** - Initiative, attacks, damage, conditions, turn tracking
+- **World Generation** - Create complete worlds with archetypes, monsters, NPCs, locations
 - **Session Persistence** - File-based storage with notes and search
+- **Multi-Player Support** - Human and AI players with turn coordination
+- **Runtime GM Tools** - Clocks, leads, relationships, pacing, investigations
 - **Deterministic RNG** - Seeded random generation for reproducible outcomes
 - **Agent Prompts** - Langfuse-integrated prompts for GM and World Creator agents
 
@@ -50,9 +53,11 @@ rpg-mcp/
 │   ├── engine/       # Pure game mechanics (dice, combat, RNG)
 │   ├── mcp-server/   # MCP server with tools and resources
 │   ├── prompts/      # Agent prompts with Langfuse integration
-│   └── worlds/       # World pack definitions
+│   └── worlds/       # World pack schemas and definitions
+├── plugins/          # Claude Code plugins (skills, subagents)
 ├── docs/             # Documentation
-│   └── prompt-engineering/  # Prompt writing guides
+├── projects/         # Project tracking
+├── handoffs/         # Session handoff documents
 └── data/             # Runtime session data (gitignored)
 ```
 
@@ -66,47 +71,49 @@ rpg-mcp/
 @rpg-mcp/mcp-server
 
 @rpg-mcp/prompts (standalone)
-@rpg-mcp/worlds (standalone)
+@rpg-mcp/worlds (depends on types)
 ```
 
-## MCP Tools
+## MCP Tools (~80 tools)
 
-### Dice
-| Tool | Description |
-|------|-------------|
-| `roll_dice` | Roll any dice expression (e.g., `2d6+3`, `d20`) |
-| `roll_test` | Perform ability/skill tests against difficulty |
+### Core Gameplay
 
-### Characters
-| Tool | Description |
-|------|-------------|
-| `create_character` | Create a new character |
-| `get_character` | Get character details |
-| `update_character` | Modify HP, conditions, flags, gear |
-| `list_characters` | List all characters in session |
-| `delete_character` | Remove a character |
+| Category | Tools | Description |
+|----------|-------|-------------|
+| Dice | 2 | `roll_dice`, `roll_test` |
+| Characters | 5 | CRUD operations, HP, conditions, gear |
+| Sessions | 6 | Session management, notes, search |
+| Combat | 8 | Initiative, attacks, damage, turns |
+| Time | 5 | Game time, deadlines, countdowns |
 
-### Sessions
-| Tool | Description |
-|------|-------------|
-| `create_session` | Start a new game session |
-| `get_session` | Get session details |
-| `list_sessions` | List all sessions |
-| `add_note` | Add timestamped session note |
-| `search_notes` | Search notes by keyword/tags |
-| `delete_session` | Delete a session |
+### Multi-Player
 
-### Combat
-| Tool | Description |
-|------|-------------|
-| `start_combat` | Initialize combat with combatants |
-| `roll_initiative` | Roll initiative and set turn order |
-| `attack` | Perform an attack |
-| `apply_damage` | Apply damage directly |
-| `add_combat_condition` | Add condition to combatant |
-| `next_turn` | Advance to next turn |
-| `end_combat` | End combat with outcome |
-| `get_combat_state` | Get current combat state |
+| Category | Tools | Description |
+|----------|-------|-------------|
+| Players | 6 | Human/AI players, character assignment |
+| Turns | 8 | Turn coordination, input handling |
+
+### World Building
+
+| Category | Tools | Description |
+|----------|-------|-------------|
+| Generation | 8 | World seed, archetypes, monsters, NPCs, locations |
+| Expansion | 4 | Detail expansion for locations, NPCs, monsters |
+| World Packs | 18 | Assembly, validation, export, tiered access |
+
+### Runtime GM Support
+
+| Category | Tools | Description |
+|----------|-------|-------------|
+| Clocks | 6 | Situation countdowns, stage triggers |
+| Leads | 5 | Clue discovery, Three Clue Rule support |
+| Relationships | 5 | NPC attitude tracking, history |
+| GM Guidance | 1 | Contextual advice (5 modes) |
+| Scene Framing | 3 | Pacing analysis, transitions |
+| Encounters | 3 | On-demand generation, scaling |
+| Investigation | 8 | Evidence, hypotheses, null results |
+| Portable Clues | 5 | Flexible revelation delivery |
+| Engagement | 4 | Personalization, treasure, mystery hooks |
 
 ## MCP Resources
 
@@ -130,10 +137,11 @@ Pure game mechanics implementation:
 
 ### @rpg-mcp/mcp-server
 MCP server implementation with:
-- Tool handlers
+- Tool handlers (~80 tools)
 - Resource providers
 - Session persistence
 - State management
+- World pack management
 
 ### @rpg-mcp/prompts
 Agent prompt templates with:
@@ -151,16 +159,19 @@ Available prompts:
 - `RPG MCP Tone Guide` - Narrative voice reference
 
 ### @rpg-mcp/worlds
-World pack definitions and schemas.
+World pack definitions and schemas:
+- Archetypes, monsters, NPCs, locations
+- Items, encounters, conditions
+- Situations and arcs (node-based design)
+- Factions
 
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
-| [Quick Start](docs/quick-start.md) | Getting started guide |
+| [CLAUDE.md](CLAUDE.md) | Full tool reference |
 | [Architecture Patterns](docs/architecture-patterns.md) | Design decisions |
-| [Building MCP Servers](docs/building-mcp-servers.md) | MCP development guide |
-| [Prompt Engineering](docs/prompt-engineering/) | Prompt writing and Langfuse guides |
+| [Prompt Engineering](docs/prompt-engineering/) | Prompt writing guides |
 
 ## Environment Variables
 
@@ -178,6 +189,8 @@ World pack definitions and schemas.
 3. **File-based Persistence** - Simple JSON storage, easy to inspect and backup
 4. **Type Safety** - Full TypeScript with Zod validation at boundaries
 5. **Graceful Degradation** - Prompts work without Langfuse via local fallback
+6. **Tiered Access** - World packs via summary (~15KB) or full, with lookup tools
+7. **Alexandrian Principles** - Three Clue Rule, fail forward, node-based design
 
 ## Development
 

@@ -13,6 +13,15 @@ import { worldpackTools } from "./worldpack/index.js";
 import { timeTools } from "./time.js";
 import { playerTools } from "./players.js";
 import { turnTools } from "./turns.js";
+import { clockTools } from "./clocks.js";
+import { leadTools } from "./leads.js";
+import { relationshipTools } from "./relationships.js";
+import { gmGuidanceTools } from "./gm-guidance.js";
+import { sceneFramingTools } from "./scene-framing.js";
+import { encounterTools } from "./encounters.js";
+import { investigationTools } from "./investigation.js";
+import { portableClueTools } from "./portable-clues.js";
+import { engagementTools } from "./engagement.js";
 
 /**
  * All available tools
@@ -25,6 +34,15 @@ export const allTools = [
   ...timeTools,
   ...playerTools,
   ...turnTools,
+  ...clockTools,
+  ...leadTools,
+  ...relationshipTools,
+  ...gmGuidanceTools,
+  ...sceneFramingTools,
+  ...encounterTools,
+  ...investigationTools,
+  ...portableClueTools,
+  ...engagementTools,
   ...generationTools,
   ...expansionTools,
   ...worldpackTools,
@@ -54,3 +72,12 @@ export { worldpackTools } from "./worldpack/index.js";
 export { timeTools } from "./time.js";
 export { playerTools } from "./players.js";
 export { turnTools } from "./turns.js";
+export { clockTools } from "./clocks.js";
+export { leadTools } from "./leads.js";
+export { relationshipTools } from "./relationships.js";
+export { gmGuidanceTools } from "./gm-guidance.js";
+export { sceneFramingTools } from "./scene-framing.js";
+export { encounterTools } from "./encounters.js";
+export { investigationTools } from "./investigation.js";
+export { portableClueTools } from "./portable-clues.js";
+export { engagementTools } from "./engagement.js";

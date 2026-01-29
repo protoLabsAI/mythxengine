@@ -348,11 +348,39 @@ Group tools by domain:
 
 ```
 tools/
-├── index.ts          # Registry factory
-├── dice.ts           # roll_dice, roll_test
-├── characters.ts     # CRUD for characters
-├── sessions.ts       # Session management
-└── combat.ts         # Combat tracker
+├── index.ts              # Registry factory, exports all tools
+├── dice.ts               # roll_dice, roll_test
+├── characters.ts         # Character CRUD
+├── sessions.ts           # Session management
+├── combat.ts             # Combat tracker
+├── time.ts               # Game time, deadlines
+├── players.ts            # Multi-player support
+├── turns.ts              # Turn coordination
+├── clocks.ts             # Situation clocks
+├── leads.ts              # Lead/clue discovery
+├── relationships.ts      # NPC relationships
+├── gm-guidance.ts        # Contextual GM advice
+├── scene-framing.ts      # Scene pacing
+├── encounters.ts         # Encounter generation
+├── investigation.ts      # Mystery tracking
+├── portable-clues.ts     # Flexible clues
+├── engagement.ts         # Engagement hooks
+├── generation/           # World generation tools
+│   ├── index.ts
+│   ├── world-seed.ts
+│   ├── archetypes.ts
+│   └── ...
+├── expansion/            # World expansion tools
+│   ├── index.ts
+│   └── ...
+└── worldpack/            # World pack management
+    ├── index.ts
+    ├── assemble.ts
+    ├── validate.ts
+    ├── export.ts
+    ├── manage.ts
+    ├── summary.ts        # Compact reference (~15KB)
+    └── lookup.ts         # On-demand entity details
 ```
 
 Each file exports:

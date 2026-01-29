@@ -77,6 +77,83 @@ export interface SessionNote {
 }
 
 /**
+ * Active situation clock (runtime state)
+ */
+export interface ActiveClock {
+  /** Clock ID (from the situation) */
+  clockId: string;
+  /** Situation ID this clock belongs to */
+  situationId: string;
+  /** Clock name */
+  name: string;
+  /** What the clock counts toward */
+  doom: string;
+  /** Current stage index (0-based, null if not started) */
+  currentStage: number;
+  /** When the clock was started */
+  startedAt: GameTime;
+  /** Is the clock paused? */
+  paused: boolean;
+  /** Total stages in this clock */
+  totalStages: number;
+  /** Copy of stage definitions for runtime */
+  stages: Array<{
+    id: string;
+    name: string;
+    description: string;
+    trigger: unknown;
+    consequences: unknown;
+    reversible: boolean;
+  }>;
+}
+
+/**
+ * A discovered lead (tracking player progress through situations)
+ */
+export interface DiscoveredLead {
+  /** Lead ID */
+  leadId: string;
+  /** Situation the lead points to */
+  targetSituationId: string;
+  /** When it was discovered */
+  discoveredAt: GameTime;
+  /** How it was discovered */
+  discoveryMethod: string;
+  /** Context about discovery */
+  discoveryContext?: string;
+  /** The information the lead revealed */
+  information: string;
+}
+
+/**
+ * NPC relationship tracking
+ */
+export interface NPCRelationship {
+  /** NPC ID */
+  npcId: string;
+  /** NPC name (for convenience) */
+  npcName: string;
+  /** Overall attitude toward the party */
+  attitude: "hostile" | "unfriendly" | "neutral" | "friendly" | "allied";
+  /** Per-character attitudes (optional) */
+  characterAttitudes?: Record<string, "hostile" | "unfriendly" | "neutral" | "friendly" | "allied">;
+  /** Interaction history */
+  history: Array<{
+    timestamp: GameTime;
+    interaction: string;
+    impact: "very_negative" | "negative" | "neutral" | "positive" | "very_positive";
+  }>;
+  /** What the NPC knows about the party */
+  knows: string[];
+  /** Favors/debts */
+  owes: string[];
+  /** What the NPC fears from the party */
+  fears: string[];
+  /** What the NPC wants from the party */
+  wants: string[];
+}
+
+/**
  * Full session state for persistence
  */
 export interface SessionState {
@@ -118,6 +195,14 @@ export interface SessionState {
   turns?: TurnState | null;
   /** The GM player ID */
   gmPlayerId?: string;
+
+  // Runtime GM support (Phase A additions)
+  /** Active situation clocks */
+  activeClocks?: ActiveClock[];
+  /** Leads discovered by players */
+  discoveredLeads?: DiscoveredLead[];
+  /** NPC relationship tracking */
+  relationships?: Record<string, NPCRelationship>;
 }
 
 /**

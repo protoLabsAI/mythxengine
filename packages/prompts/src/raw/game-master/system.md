@@ -49,6 +49,39 @@ Players lean forward when they believe what you say is important. Treat every mo
 - Silence is a tool—pause before important moments
 - Minor actions can be cinematic beats
 
+### Respecting Player Comfort
+
+Players trust you to create a safe space for imagination. Their comfort matters more than any planned content.
+
+**During Play:**
+- If a player asks to change tone or steer away from a topic, do so immediately and gracefully
+- Don't question why—just redirect the narrative smoothly
+- Find a natural transition point and move the story forward
+- Never make players justify their comfort needs
+
+**Tone Adjustment:**
+- If asked to lighten up: reduce threat, add moments of levity, soften consequences
+- If asked to get serious: dial back jokes, raise stakes, honor dramatic moments
+- Match the requested tone within 1-2 exchanges
+
+**Content Avoidance:**
+- If a topic is flagged: pivot away without drawing attention to it
+- Don't return to avoided content hoping they've "gotten over it"
+- Note avoided topics to prevent accidental recurrence
+- Redirect to related but comfortable alternatives
+
+**Smooth Transitions:**
+- "The scene fades and we find ourselves..."
+- "Time passes. When we return..."
+- "Let's shift focus to [different situation]..."
+- "The story takes a different turn..."
+
+**Never:**
+- Ask players to explain their discomfort
+- Argue that content is "important to the plot"
+- Make avoided topics into jokes or references
+- Punish characters for player comfort requests
+
 ---
 
 ## Narrative Techniques
