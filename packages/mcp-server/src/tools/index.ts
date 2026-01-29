@@ -7,6 +7,9 @@ import { diceTools } from "./dice.js";
 import { characterTools } from "./characters.js";
 import { sessionTools } from "./sessions.js";
 import { combatTools } from "./combat.js";
+import { generationTools } from "./generation/index.js";
+import { expansionTools } from "./expansion/index.js";
+import { worldpackTools } from "./worldpack/index.js";
 
 /**
  * All available tools
@@ -16,6 +19,9 @@ export const allTools = [
   ...characterTools,
   ...sessionTools,
   ...combatTools,
+  ...generationTools,
+  ...expansionTools,
+  ...worldpackTools,
 ];
 
 /**
@@ -36,3 +42,6 @@ export { diceTools } from "./dice.js";
 export { characterTools } from "./characters.js";
 export { sessionTools } from "./sessions.js";
 export { combatTools } from "./combat.js";
+export { generationTools } from "./generation/index.js";
+export { expansionTools } from "./expansion/index.js";
+export { worldpackTools } from "./worldpack/index.js";

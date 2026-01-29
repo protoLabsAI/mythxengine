@@ -22,6 +22,7 @@
     "@modelcontextprotocol/sdk": "^1.0.0",
     "@rpg-mcp/engine": "workspace:*",
     "@rpg-mcp/types": "workspace:*",
+    "@rpg-mcp/worlds": "workspace:*",
     "zod": "^3.24.0"
   },
   "devDependencies": {

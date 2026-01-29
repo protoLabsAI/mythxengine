@@ -6,6 +6,53 @@ import type { Character, Enemy, NPC } from "../game/index.js";
 import type { RNGState, CombatState } from "../game/index.js";
 
 /**
+ * World generation session state (minimal interface)
+ * Full implementation in @rpg-mcp/worlds package
+ */
+export interface WorldGenerationSession {
+  /** World seed (null until seeding complete) */
+  worldSeed: unknown | null;
+
+  /** Generated content */
+  generatedContent: {
+    archetypes: unknown[];
+    monsters: unknown[];
+    items: unknown[];
+    encounters: unknown[];
+    locations: unknown[];
+    npcs: unknown[];
+    conditions: unknown[];
+    factions: unknown[];
+    narrative: unknown | null;
+  };
+
+  /** Expanded content */
+  expansions: {
+    locations: unknown[];
+    archetypes: unknown[];
+    npcs: unknown[];
+    monsters: unknown[];
+  };
+
+  /** Generation status */
+  status: "idle" | "seeding" | "generating" | "expanding" | "assembling" | "complete";
+
+  /** Generation history */
+  history: Array<{
+    id: string;
+    type: string;
+    startedAt: string;
+    completedAt: string | null;
+    status: "pending" | "in_progress" | "completed" | "failed";
+    error?: string;
+    generatedIds: string[];
+  }>;
+
+  /** Assembled world pack ID (if complete) */
+  worldPackId: string | null;
+}
+
+/**
  * Session metadata
  */
 export interface SessionMetadata {
@@ -51,6 +98,38 @@ export interface SessionState {
   // Flags and world state
   flags: string[];
   worldState: Record<string, unknown>;
+
+  // World generation (optional)
+  generation?: WorldGenerationSession;
+}
+
+/**
+ * Create a new empty generation session
+ */
+export function createEmptyGenerationSession(): WorldGenerationSession {
+  return {
+    worldSeed: null,
+    generatedContent: {
+      archetypes: [],
+      monsters: [],
+      items: [],
+      encounters: [],
+      locations: [],
+      npcs: [],
+      conditions: [],
+      factions: [],
+      narrative: null,
+    },
+    expansions: {
+      locations: [],
+      archetypes: [],
+      npcs: [],
+      monsters: [],
+    },
+    status: "idle",
+    history: [],
+    worldPackId: null,
+  };
 }
 
 /**
