@@ -71,6 +71,29 @@ Added `{{TONE}}` variable to all relevant prompts enabling genre-adaptive narrat
 - Added Tone Adaptation Guide
 - Added Fail Forward examples
 - Improved GM Reminders (Do/Don't lists)
+- Added NPC Portrayal section referencing skills and subagent
+
+### 4. NPC Skills & Deep Roleplay Subagent (Complete)
+
+**New Skills** (in `plugins/world-builder/skills/`):
+
+| Skill | Purpose |
+|-------|---------|
+| `npc-expansion` | Expand basic NPC concept into detailed, playable profile |
+| `situation-generator` | Generate rich scene circumstances with stakes, power dynamics, constraints |
+| `roleplay-npc` | Quick in-character NPC dialogue using method acting principles |
+
+**New Subagent** (in `plugins/world-builder/agents/`):
+
+| Agent | Purpose |
+|-------|---------|
+| `deep-roleplay` | Full method acting treatment for pivotal character moments (PREP/TAKE/DRILL) |
+
+**When to Use:**
+- **Routine dialogue**: Use `roleplay-npc` skill (fast, in main context)
+- **NPC details needed**: Use `npc-expansion` skill
+- **Scene setup**: Use `situation-generator` skill
+- **Pivotal moments**: Use `deep-roleplay` subagent (villain confrontations, emotional revelations)
 
 ---
 
@@ -98,7 +121,11 @@ pnpm test  # All 64 tests pass
 - `packages/prompts/src/__tests__/langfuse-executor.test.ts` - Updated for new tone guide
 
 ### Plugin
-- `plugins/world-builder/commands/play.md` - Tone selection, GM philosophy
+- `plugins/world-builder/commands/play.md` - Tone selection, GM philosophy, NPC portrayal section
+- `plugins/world-builder/skills/npc-expansion.md` - NEW: Expand NPCs into detailed profiles
+- `plugins/world-builder/skills/situation-generator.md` - NEW: Generate scene circumstances
+- `plugins/world-builder/skills/roleplay-npc.md` - NEW: Quick NPC dialogue
+- `plugins/world-builder/agents/deep-roleplay.md` - NEW: Method acting for pivotal moments
 
 ---
 

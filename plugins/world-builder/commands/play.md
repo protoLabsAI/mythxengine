@@ -400,6 +400,35 @@ Tag notes for easy retrieval:
 
 ---
 
+## NPC Portrayal
+
+### Quick NPC Dialogue
+For routine NPC interactions, use the `roleplay-npc` skill:
+- Generates in-character dialogue with method acting principles
+- Quick tactical preparation, authentic responses
+- Includes physical beats and subtext
+
+### Expanding NPCs
+When you need more detail about an NPC, use the `npc-expansion` skill:
+- Transforms basic concepts into full profiles
+- Generates personality, motivation, relationships, secrets
+- Makes NPCs immediately playable
+
+### Pivotal Character Moments
+For important scenes (villain confrontations, emotional revelations, memorable first impressions), use the `deep-roleplay` subagent:
+- Full method acting preparation (PREP)
+- In-character performance (TAKE)
+- Includes objectives, stakes, tactics, subtext, physicality
+- Use sparingly—it's for moments that deserve full dramatic treatment
+
+### Scene Setup
+Use the `situation-generator` skill to create rich circumstances:
+- Location, power dynamics, relationships
+- Stakes, constraints, emotional pressure points
+- Creates immediate tension and playability
+
+---
+
 ## GM Reminders
 
 **Do:**
