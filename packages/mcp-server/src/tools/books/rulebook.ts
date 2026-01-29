@@ -10,16 +10,12 @@
 
 import { z } from "zod";
 import { writeFile, mkdir, access } from "fs/promises";
-import { join, dirname } from "path";
-import { fileURLToPath } from "url";
+import { join } from "path";
 import type { MCPToolEntry } from "@rpg-mcp/types";
+import { getRulesDir } from "../../state/worldpacks.js";
 
-// Resolve plugin source directory
-// The plugin source directory is at: plugins/world-builder/source/
-// We're in: packages/mcp-server/src/tools/books/
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = join(__dirname, "../../../../../");
-const RULES_DIR = join(PROJECT_ROOT, "plugins/world-builder/source/rules");
+// Rules directory (configurable via RPG_MCP_DATA_DIR env var)
+const RULES_DIR = getRulesDir();
 
 /**
  * Check if the rulebook already exists

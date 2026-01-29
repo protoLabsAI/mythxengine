@@ -12,24 +12,9 @@
 import { z } from "zod";
 import { writeFile, mkdir } from "fs/promises";
 import { join, dirname } from "path";
-import { fileURLToPath } from "url";
 import type { MCPToolEntry } from "@rpg-mcp/types";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
-import { loadWorldPack } from "../../state/worldpacks.js";
-
-// Resolve plugin source directory
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = join(__dirname, "../../../../../");
-const WORLDS_DIR = join(PROJECT_ROOT, "plugins/world-builder/source/worlds");
-
-/**
- * Get the output directory for a world's books
- */
-function getWorldBooksDir(worldName: string): string {
-  // Sanitize world name for filesystem
-  const safeName = worldName.toLowerCase().replace(/[^a-z0-9-_]/g, "-");
-  return join(WORLDS_DIR, safeName);
-}
+import { loadWorldPack, getWorldBooksDir, getRulesDir } from "../../state/worldpacks.js";
 
 /**
  * Book types that can be generated
@@ -381,7 +366,7 @@ export const generateWorldBooksTool: MCPToolEntry = {
       prompts[bookType] = { system: systemPrompt, user: userPrompt };
     }
 
-    const directory = getWorldBooksDir(pack.meta.name);
+    const directory = getWorldBooksDir(input.packId);
 
     return {
       packId: input.packId,
@@ -432,13 +417,8 @@ export const saveBookResultTool: MCPToolEntry = {
   handler: async (args: unknown) => {
     const input = SaveBookResultInput.parse(args);
 
-    // Load pack to get world name
-    const pack = await loadWorldPack(input.packId);
-    if (!pack) {
-      throw new Error(`World pack not found: ${input.packId}`);
-    }
-
-    const worldDir = getWorldBooksDir(pack.meta.name);
+    // Use pack ID for directory (pack may not exist yet during generation)
+    const worldDir = getWorldBooksDir(input.packId);
 
     // Determine file path based on book type
     let filePath: string;
@@ -469,7 +449,7 @@ export const saveBookResultTool: MCPToolEntry = {
         break;
       case "rulebook":
         // Rulebook goes to shared rules directory
-        const rulesDir = join(PROJECT_ROOT, "plugins/world-builder/source/rules");
+        const rulesDir = getRulesDir();
         await mkdir(rulesDir, { recursive: true });
         filePath = join(rulesDir, "core-rules.txt");
         break;
@@ -487,7 +467,7 @@ export const saveBookResultTool: MCPToolEntry = {
       message: `Book saved successfully`,
       bookType: input.bookType,
       path: filePath,
-      worldName: pack.meta.name,
+      packId: input.packId,
     };
   },
 };
@@ -617,7 +597,7 @@ Include random encounter tables by location.`;
       prompts[type] = { system: systemPrompt, user: userPrompt! };
     }
 
-    const directory = getWorldBooksDir(pack.meta.name);
+    const directory = getWorldBooksDir(input.packId);
 
     return {
       packId: input.packId,
