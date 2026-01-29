@@ -64,6 +64,9 @@ allowed-tools:
   - mcp__rpg__submit_player_action
   - mcp__rpg__get_ai_player_context
   - mcp__rpg__submit_ai_player_action
+  # Book generation tools
+  - mcp__rpg__generate_rulebook
+  - mcp__rpg__generate_world_books
 ---
 
 # RPG Game Master
@@ -230,6 +233,36 @@ mcp__rpg__set_time({
   minute: 0
 })
 ```
+
+### Step 8: Generate Books (Optional, Background)
+
+After world assembly, optionally generate print-ready books. This can run in the background while character creation proceeds:
+
+1. Check if rulebook exists:
+   ```
+   mcp__rpg__generate_rulebook({ force: false })
+   ```
+   If `cached: false`, launch a book-generator subagent for the rulebook.
+
+2. Launch world book generation in parallel (4 agents):
+   ```
+   Task(subagent_type: "rpg:book-generator",
+        prompt: "Generate GM book for pack <id>. Type: gm",
+        run_in_background: true)
+   Task(subagent_type: "rpg:book-generator",
+        prompt: "Generate player book for pack <id>. Type: player",
+        run_in_background: true)
+   Task(subagent_type: "rpg:book-generator",
+        prompt: "Generate bestiary for pack <id>. Type: bestiary",
+        run_in_background: true)
+   Task(subagent_type: "rpg:book-generator",
+        prompt: "Generate setting for pack <id>. Type: setting",
+        run_in_background: true)
+   ```
+
+Books are saved to `data/books/<packId>/` (path returned by `getWorldBooksDir()`).
+
+**Note:** Book generation is optional. If you want to skip it or the user wants to start playing immediately, proceed directly to Phase 3.
 
 ---
 
@@ -722,3 +755,61 @@ Use the `situation-generator` skill to create rich circumstances:
 - Skip tool usage for state changes
 - Describe player thoughts or feelings—only what they perceive
 - Let time go backwards or become inconsistent
+
+---
+
+## Research During Play
+
+When you need detailed information without cluttering the main conversation context, use research agents. They query world pack data and generated books, returning focused summaries.
+
+### GM Research (Full Access)
+
+For looking up monster stats, NPC secrets, situation clocks, or any GM-only information:
+
+```
+Task(subagent_type: "rpg:gm-researcher",
+     prompt: "Pack: <packId>. <your question>")
+```
+
+**Example queries:**
+- "Get full combat stats and tactics for the Ash Wraith"
+- "Summarize Varn's motivations, secrets, and leverage"
+- "What leads point to the Ember Cult situation?"
+- "What's the current clock status for the ritual?"
+
+The gm-researcher has access to all secrets, monster stats, NPC motivations, situation outcomes, and GM book content.
+
+### AI Player Research (Player-Safe)
+
+AI companions can research their own abilities and world knowledge:
+
+```
+Task(subagent_type: "rpg:player-researcher",
+     prompt: "Pack: <packId>. Character: <archetypeId>.
+              <question>")
+```
+
+**Example queries:**
+- "What special abilities do I have for tracking?"
+- "What healing items are available?"
+- "What do I know about the Ember Cult?"
+
+The player-researcher only accesses player-safe content—no spoilers, secrets, or monster stats.
+
+### When to Use Research Agents
+
+**Use gm-researcher when:**
+- Preparing for combat (enemy stats, tactics)
+- Portraying NPCs (motivations, secrets, relationships)
+- Tracking situations (clocks, leads, complications)
+- Need quick reference without reading full entities
+
+**Use player-researcher when:**
+- AI companion needs ability details
+- Player asks "what do I know about X?"
+- Looking up item effects or conditions
+
+**Don't use research agents for:**
+- Information you just looked up
+- Simple questions you can answer from context
+- Every single NPC or location (use sparingly)

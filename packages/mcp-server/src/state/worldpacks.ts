@@ -11,9 +11,26 @@ import type { WorldContentPack } from "@rpg-mcp/worlds";
 // Default data directory
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
 const WORLDS_DIR = join(DATA_DIR, "worlds");
+const BOOKS_DIR = join(DATA_DIR, "books");
+const RULES_DIR = join(DATA_DIR, "rules");
 
 function getWorldPackPath(packId: string): string {
   return join(WORLDS_DIR, `${packId}.world.json`);
+}
+
+/**
+ * Get the directory for a world's generated books
+ */
+export function getWorldBooksDir(packId: string): string {
+  validatePackId(packId);
+  return join(BOOKS_DIR, packId);
+}
+
+/**
+ * Get the directory for shared rules
+ */
+export function getRulesDir(): string {
+  return RULES_DIR;
 }
 
 /**

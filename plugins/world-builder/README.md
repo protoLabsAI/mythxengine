@@ -72,10 +72,30 @@ plugins/world-builder/
 ├── .claude-plugin/
 │   └── plugin.json              # Plugin manifest
 ├── commands/
-│   └── play.md                  # Main /play command (user-invoked)
+│   ├── play.md                  # Main /play command (user-invoked)
+│   └── generate-books.md        # Generate print-ready books
 ├── agents/
-│   └── content-generator.md     # Parallel content generation worker
+│   ├── content-generator.md     # Parallel content generation worker
+│   ├── book-generator.md        # Generate formatted book content
+│   ├── gm-researcher.md         # GM research agent (full access)
+│   └── player-researcher.md     # Player research agent (no spoilers)
 └── README.md
+
+# Generated books are saved to data/ directory (not in plugin):
+data/
+├── rules/                       # Cached core rulebook (shared)
+│   ├── core-rules.txt
+│   ├── quick-reference.txt
+│   └── character-sheet.txt
+└── books/<pack-id>/             # World-specific books
+    ├── gm-book.txt
+    ├── player-book.txt
+    ├── bestiary.txt
+    ├── campaign-setting.txt
+    └── appendices/
+        ├── items.txt
+        ├── conditions.txt
+        └── encounters.txt
 ```
 
 ### Content Generation
@@ -121,3 +141,45 @@ Games are automatically saved. Resume any time by running `/play` and selecting 
 ### Model Selection
 
 Content generators use Sonnet by default. Edit `agents/content-generator.md` to change to Haiku for faster/cheaper generation.
+
+## Book Generation
+
+Generate print-ready books from any world pack using `/generate-books`:
+
+```
+/generate-books <world-pack-id>
+```
+
+### Output Files
+
+Books are saved to the data directory (`data/` by default, configurable via `RPG_MCP_DATA_DIR`):
+
+| Directory | Contents |
+|-----------|----------|
+| `data/rules/` | Shared core rulebook, quick reference, character sheet |
+| `data/books/<pack-id>/` | World-specific GM book, player book, bestiary, setting |
+| `data/books/<pack-id>/appendices/` | Items, conditions, encounters reference |
+
+### Book Types
+
+| Book | Audience | Contents |
+|------|----------|----------|
+| **Core Rulebook** | All | d20 system, abilities, combat, character creation |
+| **GM Book** | GM only | Situations, NPC secrets, encounter tables, running tips |
+| **Player Book** | Players | Archetypes, known locations/NPCs, equipment (no spoilers) |
+| **Bestiary** | GM | All monsters by threat tier with full stats |
+| **Campaign Setting** | All | World lore, geography, factions, cultures |
+| **Appendices** | Varies | Items catalog, conditions reference, encounter tables |
+
+### Text Format
+
+All books use plain text optimized for zine printing:
+- `===` for major section headers
+- `---` for subsection headers
+- `*text*` for emphasis
+- 50-character max line width
+- `<<<PAGE>>>` for page breaks
+
+### Automatic Generation
+
+Books are optionally generated after world creation during `/play`. They run in background subagents so gameplay can start immediately.

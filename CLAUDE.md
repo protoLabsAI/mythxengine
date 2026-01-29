@@ -228,7 +228,11 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ## Environment Variables
 
-- `RPG_MCP_DATA_DIR` - Directory for session files (default: `./data`)
+- `RPG_MCP_DATA_DIR` - Base directory for all data (default: `./data`). Contains:
+  - `<session-id>.session.json` - Session state files
+  - `worlds/<pack-id>.world.json` - World pack data
+  - `books/<pack-id>/` - Generated books per world
+  - `rules/` - Shared rulebook files
 - `LANGFUSE_PUBLIC_KEY` - Langfuse public key (optional)
 - `LANGFUSE_SECRET_KEY` - Langfuse secret key (optional)
 

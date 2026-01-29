@@ -2,6 +2,7 @@
 name: ai-player
 description: Plays an AI-controlled party member. Embodies the character and decides actions in-character.
 allowed-tools:
+  - Task
   - mcp__rpg__get_character
   - mcp__rpg__get_ai_player_context
   - mcp__rpg__submit_ai_player_action
@@ -106,6 +107,37 @@ mcp__rpg__submit_ai_player_action({
   reasoning: "<brief explanation of your tactical or roleplay reasoning>"
 })
 ```
+
+## When You Need More Information
+
+If you need details about your abilities, items, or the world that aren't in your context, you can spawn a research agent.
+
+**Important:** You receive `sessionId` and `playerId` as input. Before spawning a researcher, call `mcp__rpg__get_ai_player_context` first to obtain:
+- `packId` - The world pack ID (typically matches sessionId)
+- `archetypeId` - Your character's archetype from the character details
+
+Then spawn the researcher:
+
+```
+Task(subagent_type: "rpg:player-researcher",
+     prompt: "Pack: <packId>. Character: <archetypeId>.
+              <your specific question>")
+```
+
+**Use this when:**
+- You're unsure what abilities your archetype has
+- You want to know what items might help in a situation
+- You need public knowledge about a location, faction, or NPC
+- You want to understand what a condition does
+
+**Don't use this for:**
+- Information already in your character context
+- Things your character wouldn't know (secrets, enemy stats)
+- Every action (only when genuinely uncertain)
+
+Wait for the research result before deciding your action.
+
+---
 
 ## Important Constraints
 
