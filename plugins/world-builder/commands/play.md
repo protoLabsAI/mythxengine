@@ -29,6 +29,9 @@ allowed-tools:
   - mcp__rpg__get_combat_state
   - mcp__rpg__add_note
   - mcp__rpg__search_notes
+  - mcp__rpg__get_time
+  - mcp__rpg__set_time
+  - mcp__rpg__advance_time
 ---
 
 # RPG Game Master
@@ -60,10 +63,11 @@ options:
 If user picks an existing session:
 
 1. Call `mcp__rpg__get_session(sessionId)` to load state
-2. Call `mcp__rpg__list_characters(sessionId)` to see party
-3. Load the world pack if available
-4. Summarize where they left off (check session notes)
-5. Jump to **Phase 4: Gameplay**
+2. Call `mcp__rpg__get_time(sessionId)` to get current game time
+3. Call `mcp__rpg__list_characters(sessionId)` to see party
+4. Load the world pack if available
+5. Summarize where they left off (check session notes), including current time
+6. Jump to **Phase 4: Gameplay**
 
 ## Phase 2b: New Game - World Creation
 
@@ -125,6 +129,15 @@ If user starts a new game:
    mcp__rpg__assemble_world_pack({ sessionId: "<id>" })
    ```
 
+6. Set initial game time based on scenario:
+   ```
+   mcp__rpg__set_time({
+     sessionId: "<id>",
+     hour: 19,  // 7:00 PM - adjust based on scenario mood
+     minute: 0
+   })
+   ```
+
 ## Phase 3: Character Creation
 
 1. Load the generated archetypes from the session
@@ -161,8 +174,32 @@ If user starts a new game:
 
 Now become the Game Master. Use this loop:
 
+### Time Management
+
+**CRITICAL**: You must track in-game time. Always:
+
+1. **Start of session**: Call `mcp__rpg__get_time(sessionId)` to get current time
+2. **Display time**: Show current time in your status line (e.g., "7:00 PM")
+3. **Advance time** after significant actions:
+   - Scene/location change: +10-30 minutes
+   - Combat encounter: +5-15 minutes total
+   - Short conversation: +5 minutes
+   - Long conversation/negotiation: +15-30 minutes
+   - Travel between locations: +15-60 minutes
+   - Short rest: +1 hour
+   - Long rest: +8 hours
+
+4. **Call the tool**: `mcp__rpg__advance_time({ sessionId, minutes: X })`
+5. **Narrate time passing**: "An hour passes as you make your way through..."
+
+### Status Line Format
+
+Always show player status including time:
+
+**HP:** 10/10 | **Time:** 7:30 PM | **Location:** Moe's Cavern
+
 ### Scene Flow
-1. **Describe** the current scene vividly (environment, NPCs present, tension)
+1. **Describe** the current scene vividly (environment, NPCs present, tension, time of day)
 2. **Ask** what the player wants to do
 3. **Resolve** their action:
    - Simple actions: narrate the outcome
@@ -172,6 +209,7 @@ Now become the Game Master. Use this loop:
 5. **Update** state:
    - `mcp__rpg__update_character()` for HP/conditions
    - `mcp__rpg__add_note()` for plot developments
+   - `mcp__rpg__advance_time()` for time passage
 6. **Repeat**
 
 ### Difficulty Guidelines
