@@ -1,0 +1,363 @@
+/**
+ * Character tools - CRUD operations for characters
+ */
+
+import { z } from "zod";
+import type { MCPToolEntry, Character, Condition } from "@rpg-mcp/types";
+import { createDefaultAbilities, createEmptyPsychology } from "@rpg-mcp/types";
+import { sessionManager } from "../state/manager.js";
+
+// Input schemas
+const CreateCharacterInput = z.object({
+  sessionId: z.string(),
+  id: z.string(),
+  name: z.string(),
+  archetypeId: z.string().optional().default("custom"),
+  abilities: z.object({
+    STR: z.number().min(-3).max(3),
+    AGI: z.number().min(-3).max(3),
+    WIT: z.number().min(-3).max(3),
+    CON: z.number().min(-3).max(3),
+  }).optional(),
+  hp: z.number().positive().optional().default(10),
+  background: z.string().optional().default(""),
+  personality: z.array(z.string()).optional().default([]),
+});
+
+const GetCharacterInput = z.object({
+  sessionId: z.string(),
+  characterId: z.string(),
+});
+
+const UpdateCharacterInput = z.object({
+  sessionId: z.string(),
+  characterId: z.string(),
+  hp: z.number().optional(),
+  maxHp: z.number().optional(),
+  addCondition: z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    duration: z.union([z.number(), z.literal("permanent"), z.literal("until_rest")]),
+    stackable: z.boolean().optional().default(false),
+  }).optional(),
+  removeCondition: z.string().optional(),
+  addFlag: z.string().optional(),
+  removeFlag: z.string().optional(),
+  addGear: z.string().optional(),
+  removeGear: z.string().optional(),
+});
+
+const ListCharactersInput = z.object({
+  sessionId: z.string(),
+});
+
+const DeleteCharacterInput = z.object({
+  sessionId: z.string(),
+  characterId: z.string(),
+});
+
+/**
+ * create_character tool
+ */
+export const createCharacterTool: MCPToolEntry = {
+  name: "create_character",
+  description: "Create a new character in the session",
+  inputSchema: {
+    type: "object",
+    properties: {
+      sessionId: { type: "string", description: "Session ID" },
+      id: { type: "string", description: "Unique character ID" },
+      name: { type: "string", description: "Character name" },
+      archetypeId: { type: "string", description: "Archetype ID (optional)" },
+      abilities: {
+        type: "object",
+        properties: {
+          STR: { type: "number", minimum: -3, maximum: 3 },
+          AGI: { type: "number", minimum: -3, maximum: 3 },
+          WIT: { type: "number", minimum: -3, maximum: 3 },
+          CON: { type: "number", minimum: -3, maximum: 3 },
+        },
+        description: "Ability modifiers (-3 to +3)",
+      },
+      hp: { type: "number", minimum: 1, description: "Starting HP" },
+      background: { type: "string", description: "Character background" },
+      personality: { type: "array", items: { type: "string" }, description: "Personality traits" },
+    },
+    required: ["sessionId", "id", "name"],
+  },
+  handler: async (args: unknown) => {
+    const input = CreateCharacterInput.parse(args);
+
+    const session = await sessionManager.getOrCreate(input.sessionId);
+
+    if (session.characters[input.id]) {
+      throw new Error(`Character already exists: ${input.id}`);
+    }
+
+    const character: Character = {
+      id: input.id,
+      name: input.name,
+      archetypeId: input.archetypeId || "custom",
+      abilities: input.abilities || createDefaultAbilities(),
+      hp: { current: input.hp, max: input.hp },
+      skills: [],
+      specialAbilities: [],
+      equipment: { weapons: [], armor: null, gear: [] },
+      conditions: [],
+      flags: [],
+      personality: input.personality,
+      background: input.background,
+      psychology: createEmptyPsychology(),
+    };
+
+    session.characters[input.id] = character;
+    await sessionManager.save(session);
+
+    return {
+      message: `Character '${input.name}' created`,
+      character: {
+        id: character.id,
+        name: character.name,
+        abilities: character.abilities,
+        hp: character.hp,
+      },
+    };
+  },
+};
+
+/**
+ * get_character tool
+ */
+export const getCharacterTool: MCPToolEntry = {
+  name: "get_character",
+  description: "Get a character's full details",
+  inputSchema: {
+    type: "object",
+    properties: {
+      sessionId: { type: "string", description: "Session ID" },
+      characterId: { type: "string", description: "Character ID" },
+    },
+    required: ["sessionId", "characterId"],
+  },
+  handler: async (args: unknown) => {
+    const input = GetCharacterInput.parse(args);
+
+    const session = await sessionManager.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    const character = session.characters[input.characterId];
+    if (!character) {
+      throw new Error(`Character not found: ${input.characterId}`);
+    }
+
+    return character;
+  },
+};
+
+/**
+ * update_character tool
+ */
+export const updateCharacterTool: MCPToolEntry = {
+  name: "update_character",
+  description: "Update a character's HP, conditions, flags, or gear",
+  inputSchema: {
+    type: "object",
+    properties: {
+      sessionId: { type: "string", description: "Session ID" },
+      characterId: { type: "string", description: "Character ID" },
+      hp: { type: "number", description: "Set current HP" },
+      maxHp: { type: "number", description: "Set max HP" },
+      addCondition: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          description: { type: "string" },
+          duration: { oneOf: [{ type: "number" }, { type: "string", enum: ["permanent", "until_rest"] }] },
+          stackable: { type: "boolean" },
+        },
+        required: ["id", "name", "description", "duration"],
+        description: "Add a condition",
+      },
+      removeCondition: { type: "string", description: "Remove condition by ID" },
+      addFlag: { type: "string", description: "Add a flag" },
+      removeFlag: { type: "string", description: "Remove a flag" },
+      addGear: { type: "string", description: "Add gear item" },
+      removeGear: { type: "string", description: "Remove gear item" },
+    },
+    required: ["sessionId", "characterId"],
+  },
+  handler: async (args: unknown) => {
+    const input = UpdateCharacterInput.parse(args);
+
+    const session = await sessionManager.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    const character = session.characters[input.characterId];
+    if (!character) {
+      throw new Error(`Character not found: ${input.characterId}`);
+    }
+
+    const changes: string[] = [];
+
+    if (input.hp !== undefined) {
+      character.hp.current = Math.max(0, Math.min(input.hp, character.hp.max));
+      changes.push(`HP set to ${character.hp.current}`);
+    }
+
+    if (input.maxHp !== undefined) {
+      character.hp.max = input.maxHp;
+      if (character.hp.current > character.hp.max) {
+        character.hp.current = character.hp.max;
+      }
+      changes.push(`Max HP set to ${character.hp.max}`);
+    }
+
+    if (input.addCondition) {
+      const condition: Condition = {
+        ...input.addCondition,
+        effects: [],
+        stackable: input.addCondition.stackable ?? false,
+      };
+      const existing = character.conditions.find((c) => c.id === condition.id);
+      if (!existing || condition.stackable) {
+        character.conditions.push(condition);
+        changes.push(`Added condition: ${condition.name}`);
+      }
+    }
+
+    if (input.removeCondition) {
+      const idx = character.conditions.findIndex((c) => c.id === input.removeCondition);
+      if (idx >= 0) {
+        const removed = character.conditions.splice(idx, 1)[0];
+        changes.push(`Removed condition: ${removed.name}`);
+      }
+    }
+
+    if (input.addFlag) {
+      if (!character.flags.includes(input.addFlag)) {
+        character.flags.push(input.addFlag);
+        changes.push(`Added flag: ${input.addFlag}`);
+      }
+    }
+
+    if (input.removeFlag) {
+      const idx = character.flags.indexOf(input.removeFlag);
+      if (idx >= 0) {
+        character.flags.splice(idx, 1);
+        changes.push(`Removed flag: ${input.removeFlag}`);
+      }
+    }
+
+    if (input.addGear) {
+      character.equipment.gear.push(input.addGear);
+      changes.push(`Added gear: ${input.addGear}`);
+    }
+
+    if (input.removeGear) {
+      const idx = character.equipment.gear.indexOf(input.removeGear);
+      if (idx >= 0) {
+        character.equipment.gear.splice(idx, 1);
+        changes.push(`Removed gear: ${input.removeGear}`);
+      }
+    }
+
+    await sessionManager.save(session);
+
+    return {
+      character: character.name,
+      changes,
+      currentState: {
+        hp: character.hp,
+        conditions: character.conditions.map((c) => c.name),
+        flags: character.flags,
+      },
+    };
+  },
+};
+
+/**
+ * list_characters tool
+ */
+export const listCharactersTool: MCPToolEntry = {
+  name: "list_characters",
+  description: "List all characters in a session",
+  inputSchema: {
+    type: "object",
+    properties: {
+      sessionId: { type: "string", description: "Session ID" },
+    },
+    required: ["sessionId"],
+  },
+  handler: async (args: unknown) => {
+    const input = ListCharactersInput.parse(args);
+
+    const session = await sessionManager.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    const characters = Object.values(session.characters).map((c) => ({
+      id: c.id,
+      name: c.name,
+      hp: c.hp,
+      conditions: c.conditions.map((cond) => cond.name),
+    }));
+
+    return {
+      sessionId: input.sessionId,
+      count: characters.length,
+      characters,
+    };
+  },
+};
+
+/**
+ * delete_character tool
+ */
+export const deleteCharacterTool: MCPToolEntry = {
+  name: "delete_character",
+  description: "Delete a character from the session",
+  inputSchema: {
+    type: "object",
+    properties: {
+      sessionId: { type: "string", description: "Session ID" },
+      characterId: { type: "string", description: "Character ID to delete" },
+    },
+    required: ["sessionId", "characterId"],
+  },
+  handler: async (args: unknown) => {
+    const input = DeleteCharacterInput.parse(args);
+
+    const session = await sessionManager.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    const character = session.characters[input.characterId];
+    if (!character) {
+      throw new Error(`Character not found: ${input.characterId}`);
+    }
+
+    delete session.characters[input.characterId];
+    await sessionManager.save(session);
+
+    return {
+      message: `Character '${character.name}' deleted`,
+      characterId: input.characterId,
+    };
+  },
+};
+
+export const characterTools = [
+  createCharacterTool,
+  getCharacterTool,
+  updateCharacterTool,
+  listCharactersTool,
+  deleteCharacterTool,
+];
