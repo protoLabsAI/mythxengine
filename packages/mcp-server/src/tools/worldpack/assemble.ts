@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
+import { merge } from "lodash-es";
 import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
 import type {
   WorldContentPack,
@@ -203,7 +204,8 @@ export const assembleWorldPackTool: MCPToolEntry = {
 };
 
 /**
- * Merge base content with expansions by ID
+ * Merge base content with expansions by ID using lodash deep merge
+ * Expansions extend base content rather than replacing it
  */
 function mergeById<T extends { id: string }>(base: T[], expanded: T[]): T[] {
   const result = new Map<string, T>();
@@ -213,7 +215,9 @@ function mergeById<T extends { id: string }>(base: T[], expanded: T[]): T[] {
   }
 
   for (const item of expanded) {
-    result.set(item.id, { ...result.get(item.id), ...item });
+    const existing = result.get(item.id);
+    // lodash merge mutates first arg, so clone first
+    result.set(item.id, existing ? merge({}, existing, item) : item);
   }
 
   return Array.from(result.values());
@@ -331,3 +335,6 @@ async function getExpansionsWithFallback(
 }
 
 export const assembleTools = [assembleWorldPackTool];
+
+// Export merge utility for testing
+export { mergeById };

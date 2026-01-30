@@ -226,6 +226,59 @@ function validatePack(pack: WorldContentPack): ValidationResult {
 }
 
 /**
+ * Detect cycles in situation lead graph using DFS
+ * Returns array of cycle descriptions for reporting
+ */
+function detectSituationCycles(
+  situations: Record<string, { id: string; outgoingLeads: Array<{ targetSituationId: string }> }>
+): string[] {
+  const cycles: string[] = [];
+  const visited = new Set<string>();
+  const recursionStack = new Set<string>();
+  const parent = new Map<string, string>();
+
+  function dfs(situationId: string, path: string[]): boolean {
+    if (recursionStack.has(situationId)) {
+      // Found a cycle - extract the cycle path
+      const cycleStart = path.indexOf(situationId);
+      const cyclePath = [...path.slice(cycleStart), situationId];
+      cycles.push(cyclePath.join(" → "));
+      return true;
+    }
+
+    if (visited.has(situationId)) {
+      return false;
+    }
+
+    visited.add(situationId);
+    recursionStack.add(situationId);
+
+    const situation = situations[situationId];
+    if (situation) {
+      for (const lead of situation.outgoingLeads) {
+        const targetId = lead.targetSituationId;
+        if (situations[targetId]) {
+          parent.set(targetId, situationId);
+          dfs(targetId, [...path, situationId]);
+        }
+      }
+    }
+
+    recursionStack.delete(situationId);
+    return false;
+  }
+
+  // Run DFS from each unvisited node
+  for (const situationId of Object.keys(situations)) {
+    if (!visited.has(situationId)) {
+      dfs(situationId, []);
+    }
+  }
+
+  return cycles;
+}
+
+/**
  * Validate situations and arcs (Alexandrian node-based design)
  */
 function validateSituationsAndArcs(
@@ -237,6 +290,18 @@ function validateSituationsAndArcs(
   const situationIds = new Set<string>();
   const allLeadIds = new Set<string>();
   const incomingLeadCounts = new Map<string, number>();
+
+  // Detect cycles in the situation graph
+  if (pack.situations && Object.keys(pack.situations).length > 0) {
+    const cycles = detectSituationCycles(pack.situations);
+    for (const cycle of cycles) {
+      issues.push({
+        type: "warning",
+        path: "situations",
+        message: `Circular lead chain detected: ${cycle}. This may cause infinite loops or confusing navigation.`,
+      });
+    }
+  }
 
   // Collect situation IDs and validate situations
   for (const [id, situation] of Object.entries(pack.situations || {})) {

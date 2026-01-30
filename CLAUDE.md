@@ -130,6 +130,10 @@ rpg-mcp/
 - `expand_npc` - Add detail to an NPC
 - `expand_monster` - Add detail to a monster
 
+### World Augmentation Tools (2)
+- `start_augmentation` - Begin adding new content to existing world pack
+- `merge_augmentation` - Merge generated content into world pack
+
 ### World Pack Tools (14)
 - `save_generation_result` - Save LLM-generated content
 - `assemble_world_pack` - Combine content into final pack
