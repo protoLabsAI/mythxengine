@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { WorldRulesConfigSchema } from "./rules.js";
 
 // ============================================================================
 // WORLD METADATA
@@ -1007,6 +1008,13 @@ export const WorldContentPackSchema = z.object({
 
   /** Narrative guidance for AI/GM */
   narrativeGuidance: NarrativeGuidanceSchema,
+
+  /**
+   * Rules configuration (optional)
+   * Allows world packs to extend or override base game rules.
+   * If not provided, default rules are used.
+   */
+  rules: WorldRulesConfigSchema.optional(),
 });
 
 export type WorldContentPack = z.infer<typeof WorldContentPackSchema>;

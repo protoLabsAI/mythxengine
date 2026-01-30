@@ -6,8 +6,14 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import type { MCPToolEntry } from "@rpg-mcp/types";
-import { sessionManager } from "../../state/manager.js";
+import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
+import {
+  sessionManager,
+  readManifest,
+  writeManifest,
+  addManifestStep,
+} from "../../state/manager.js";
+import { buildRulesPromptSection } from "./rules-prompt.js";
 
 const GenerateEncountersInput = z.object({
   sessionId: z.string(),
@@ -55,6 +61,7 @@ export const generateEncountersTool: MCPToolEntry = {
       locationSeeds: Array<{ name: string; concept: string }>;
       monsterSeeds: Array<{ name: string; concept: string; threat: string }>;
       npcSeeds: Array<{ name: string; concept: string }>;
+      rules?: WorldRulesConfig;
     };
 
     const stepId = randomUUID();
@@ -73,18 +80,30 @@ export const generateEncountersTool: MCPToolEntry = {
     session.generation.status = "generating";
     await sessionManager.save(session);
 
+    // Update manifest
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      addManifestStep(manifest, "encounters", "encounters.json");
+      manifest.status = "generating";
+      await writeManifest(input.sessionId, manifest);
+    }
+
+    // Build rules section from seed (uses defaults if no custom rules)
+    const rulesSection = buildRulesPromptSection(worldSeed.rules);
+
     const systemPrompt = `You are an encounter designer for tabletop RPGs. Create varied, engaging encounters that challenge players in different ways.
 
-Types of encounters:
+${rulesSection}
+
+### Encounter Types
 - Combat: Fights with monsters, enemies, or environmental hazards
 - Event: Skill challenges, puzzles, traps, or environmental obstacles
 - Social: Negotiations, interrogations, persuasion, or roleplay scenarios
 
-Rules:
+### Encounter Design Guidelines
 - Combat encounters reference monsters by ID (monster:slug-name)
 - Social encounters reference NPCs by ID (npc:slug-name)
-- Event encounters have choices with skill tests (ability + difficulty)
-- Difficulty: EASY=8, STANDARD=12, HARD=16, EXTREME=20
+- Event encounters have choices with skill tests (use abilities and difficulties from rules above)
 - Include GM guidance and multiple possible outcomes
 
 Output valid JSON only.`;

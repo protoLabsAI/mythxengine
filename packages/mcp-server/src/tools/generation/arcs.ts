@@ -8,7 +8,12 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
-import { sessionManager } from "../../state/manager.js";
+import {
+  sessionManager,
+  readManifest,
+  writeManifest,
+  addManifestStep,
+} from "../../state/manager.js";
 
 const GenerateArcsInput = z.object({
   sessionId: z.string(),
@@ -81,6 +86,14 @@ export const generateArcsTool: MCPToolEntry = {
     });
     session.generation.status = "generating";
     await sessionManager.save(session);
+
+    // Update manifest
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      addManifestStep(manifest, "arcs", "arcs.json");
+      manifest.status = "generating";
+      await writeManifest(input.sessionId, manifest);
+    }
 
     const systemPrompt = `You are a narrative architect for tabletop RPGs. You create story arcs that organize situations into meaningful campaigns.
 

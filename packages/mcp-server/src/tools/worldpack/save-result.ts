@@ -22,13 +22,31 @@ import {
   WorldSituationSchema,
   WorldArcSchema,
 } from "@rpg-mcp/worlds";
-import { sessionManager } from "../../state/manager.js";
+import {
+  sessionManager,
+  readManifest,
+  writeManifest,
+  writeStepFile,
+} from "../../state/manager.js";
 
 const SaveGenerationResultInput = z.object({
   sessionId: z.string(),
   stepId: z.string().describe("Step ID from the generation tool response"),
   result: z.unknown().describe("The LLM-generated JSON result"),
 });
+
+/**
+ * Get the file path for a step type
+ */
+function getStepFilename(stepType: string, entityId?: string): string {
+  if (stepType.startsWith("expand_")) {
+    // Expansion steps go to expansions/{type}-{id}.json
+    const baseType = stepType.replace("expand_", "");
+    return `expansions/${baseType}-${entityId}.json`;
+  }
+  // Base content steps go to {type}.json
+  return `${stepType}.json`;
+}
 
 /**
  * save_generation_result tool
@@ -205,6 +223,23 @@ export const saveGenerationResultTool: MCPToolEntry = {
       step.error = error instanceof Error ? error.message : String(error);
       step.completedAt = new Date().toISOString();
       await sessionManager.save(session);
+
+      // Also update manifest if it exists
+      const manifest = await readManifest(input.sessionId);
+      if (manifest) {
+        // Match by stepId to handle duplicate step types correctly
+        const manifestStep = manifest.steps.find(
+          (s) => s.stepId === step.id || (s.type === step.type && !s.stepId)
+        );
+        if (manifestStep) {
+          manifestStep.stepId = step.id; // Ensure stepId is persisted
+          manifestStep.status = "failed";
+          manifestStep.error = step.error;
+          manifestStep.completedAt = step.completedAt;
+          await writeManifest(input.sessionId, manifest);
+        }
+      }
+
       throw error;
     }
 
@@ -228,11 +263,41 @@ export const saveGenerationResultTool: MCPToolEntry = {
 
     await sessionManager.save(session);
 
+    // Write step file and update manifest
+    const entityId = step.generatedIds?.[0];
+    const filename = getStepFilename(step.type, entityId);
+
+    // Write the parsed result to step file
+    await writeStepFile(input.sessionId, filename, parsedResult);
+
+    // Update manifest
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      // Match by stepId to handle duplicate step types correctly
+      const manifestStep = manifest.steps.find(
+        (s) => s.stepId === step.id || (s.type === step.type && !s.stepId)
+      );
+      if (manifestStep) {
+        manifestStep.stepId = step.id; // Ensure stepId is persisted
+        manifestStep.status = "completed";
+        manifestStep.completedAt = step.completedAt;
+        manifestStep.generatedIds = step.generatedIds;
+        manifestStep.file = filename;
+      }
+
+      // Update manifest status to match session status (except idle which isn't valid for manifest)
+      if (session.generation.status !== "idle") {
+        manifest.status = session.generation.status;
+      }
+      await writeManifest(input.sessionId, manifest);
+    }
+
     return {
       message: `Saved ${step.type} result`,
       stepId: step.id,
       generatedIds: step.generatedIds,
       status: session.generation.status,
+      file: filename,
     };
   },
 };

@@ -6,8 +6,14 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import type { MCPToolEntry } from "@rpg-mcp/types";
-import { sessionManager } from "../../state/manager.js";
+import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
+import {
+  sessionManager,
+  readManifest,
+  writeManifest,
+  addManifestStep,
+} from "../../state/manager.js";
+import { buildRulesPromptSection } from "./rules-prompt.js";
 
 const GenerateItemsInput = z.object({
   sessionId: z.string(),
@@ -52,6 +58,7 @@ export const generateItemsTool: MCPToolEntry = {
       aesthetic: { visualStyle: string; tone: string; themes: string[] };
       settings: { lethality: string; magicLevel: string; technologyLevel: string };
       archetypeSeeds: Array<{ name: string; concept: string }>;
+      rules?: WorldRulesConfig;
     };
 
     const stepId = randomUUID();
@@ -70,11 +77,24 @@ export const generateItemsTool: MCPToolEntry = {
     session.generation.status = "generating";
     await sessionManager.save(session);
 
+    // Update manifest
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      addManifestStep(manifest, "items", "items.json");
+      manifest.status = "generating";
+      await writeManifest(input.sessionId, manifest);
+    }
+
+    // Build rules section from seed (uses defaults if no custom rules)
+    const rulesSection = buildRulesPromptSection(worldSeed.rules);
+
     const systemPrompt = `You are an item designer for tabletop RPGs. Create thematic, useful items that fit the world and support different playstyles.
 
-Rules:
+${rulesSection}
+
+### Item Design Guidelines
 - Weapons use damage dice (d4=light, d6=standard, d8=heavy, d10=two-handed, d12=devastating)
-- Weapons specify which ability they use for attacks (STR for melee, AGI for ranged/finesse, WIT for magical)
+- Weapons specify which ability they use for attacks (reference the abilities above)
 - Armor provides damage reduction (1=light, 2=medium, 3=heavy)
 - Consumables have limited uses and clear effects
 - Items should reference the world's technology level and aesthetic

@@ -23,6 +23,7 @@ import { investigationTools } from "./investigation.js";
 import { portableClueTools } from "./portable-clues.js";
 import { engagementTools } from "./engagement.js";
 import { bookTools } from "./books/index.js";
+import { augmentationTools } from "./augmentation/index.js";
 
 /**
  * All available tools
@@ -48,6 +49,7 @@ export const allTools = [
   ...expansionTools,
   ...worldpackTools,
   ...bookTools,
+  ...augmentationTools,
 ];
 
 /**
@@ -84,3 +86,4 @@ export { investigationTools } from "./investigation.js";
 export { portableClueTools } from "./portable-clues.js";
 export { engagementTools } from "./engagement.js";
 export { bookTools } from "./books/index.js";
+export { augmentationTools } from "./augmentation/index.js";

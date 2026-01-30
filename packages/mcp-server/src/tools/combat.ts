@@ -7,6 +7,7 @@ import type { MCPToolEntry, Character, Enemy, Condition } from "@rpg-mcp/types";
 import { createRNG, rollInitiativeDetailed, resolveAttack } from "@rpg-mcp/engine";
 import { advanceGameTime, createInitialGameTime } from "@rpg-mcp/types";
 import { sessionManager } from "../state/manager.js";
+import { getRulesForSession } from "../state/rules.js";
 
 // Input schemas
 const StartCombatInput = z.object({
@@ -273,6 +274,9 @@ export const attackTool: MCPToolEntry = {
       throw new Error(`No weapon at index ${input.weaponIndex}`);
     }
 
+    // Load rules context for the session (from world pack if set)
+    const rules = await getRulesForSession(session);
+
     const rng = createRNG(session.rng);
     const result = resolveAttack({
       attacker,
@@ -282,6 +286,7 @@ export const attackTool: MCPToolEntry = {
       advantageSources: input.advantageSources,
       disadvantageSources: input.disadvantageSources,
       damageType: input.damageType,
+      rules,
     });
 
     // Apply damage if hit

@@ -14,6 +14,15 @@ import type {
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import { calculateDamage } from "./damage.js";
+import type { RulesContext } from "../rules/context.js";
+import {
+  getDefaultRulesContext,
+  checkCriticalSuccess,
+  checkCriticalFailure,
+  calculateDefenseTarget,
+  getResistanceMultiplier,
+  getVulnerabilityMultiplier,
+} from "../rules/context.js";
 
 export interface AttackOptions {
   attacker: Character | Enemy;
@@ -27,6 +36,8 @@ export interface AttackOptions {
   disadvantageSources?: string[];
   /** Damage type for resistance/vulnerability (default: "physical") */
   damageType?: string;
+  /** Rules context (uses defaults if not provided) */
+  rules?: RulesContext;
 }
 
 /**
@@ -98,16 +109,19 @@ function getAttackAdvantage(
  *
  * @param defender - The defender
  * @param damageType - The damage type being dealt
+ * @param rules - Rules context for default multipliers
  * @returns Object with multiplier and reason
  */
 function getDamageMultiplier(
   defender: Character | Enemy,
-  damageType: string
+  damageType: string,
+  rules: RulesContext
 ): { multiplier: number; reason?: "resistance" | "vulnerability" } {
   let hasResistance = false;
   let hasVulnerability = false;
-  let resistanceMultiplier = 0.5; // Default: halves damage
-  let vulnerabilityMultiplier = 2; // Default: doubles damage
+  // Use rules context for default multipliers
+  let resistanceMultiplier = getResistanceMultiplier(rules);
+  let vulnerabilityMultiplier = getVulnerabilityMultiplier(rules);
 
   for (const condition of defender.conditions) {
     for (const effect of condition.effects as Effect[]) {
@@ -189,6 +203,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     advantageSources = [],
     disadvantageSources = [],
     damageType = "physical",
+    rules = getDefaultRulesContext(),
   } = options;
 
   // Determine attack ability
@@ -207,8 +222,8 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   // Total attack bonus
   const totalAttackMod = attackMod + skillBonus + conditionMods + otherMods;
 
-  // Defense target: 10 + defender AGI
-  const defenseTarget = 10 + defender.abilities.AGI;
+  // Defense target from rules context (default: 10 + defender AGI)
+  const defenseTarget = calculateDefenseTarget(rules, defender.abilities);
 
   // Get advantage/disadvantage from attacker conditions
   const conditionAdvantage = getAttackAdvantage(attacker);
@@ -233,12 +248,15 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   const attackRoll = rollWithAdvantage("d20", rng, advantageState);
   const attackTotal = attackRoll.natural + totalAttackMod;
 
-  // Check for critical
-  const criticalHit = attackRoll.natural === 20;
-  const criticalMiss = attackRoll.natural === 1;
+  // Check for critical using rules context
+  const criticalHit = checkCriticalSuccess(rules, attackRoll.natural);
+  const criticalMiss = checkCriticalFailure(rules, attackRoll.natural);
 
-  // Determine hit
-  const hit = criticalHit || (!criticalMiss && attackTotal >= defenseTarget);
+  // Determine hit (respects autoSuccess/autoFailure from rules)
+  const { criticals } = rules.rules.mechanics;
+  const autoHit = criticalHit && criticals.autoSuccess;
+  const autoMiss = criticalMiss && criticals.autoFailure;
+  const hit = autoHit || (!autoMiss && attackTotal >= defenseTarget);
 
   if (!hit) {
     return {
@@ -249,13 +267,15 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     };
   }
 
-  // Calculate base damage
+  // Calculate base damage using rules context for damage config
   const armor = getArmorValue(defender);
-  const damageResult = calculateDamage(weapon, attackMod, armor, rng);
-  let finalDamage = criticalHit ? damageResult.damage * 2 : damageResult.damage;
+  const damageResult = calculateDamage(weapon, attackMod, armor, rng, rules);
+  // Apply critical damage multiplier from rules context
+  const critMultiplier = criticalHit ? criticals.damageMultiplier : 1;
+  let finalDamage = Math.floor(damageResult.damage * critMultiplier);
 
-  // Apply resistance/vulnerability
-  const damageMultiplierInfo = getDamageMultiplier(defender, damageType);
+  // Apply resistance/vulnerability using rules context for default multipliers
+  const damageMultiplierInfo = getDamageMultiplier(defender, damageType, rules);
   const originalDamage = finalDamage;
   finalDamage = Math.floor(finalDamage * damageMultiplierInfo.multiplier);
 

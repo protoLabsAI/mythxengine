@@ -2,8 +2,29 @@
  * Core ability system
  */
 
+import { z } from "zod";
+
+/**
+ * The four core ability names
+ */
+export const CORE_ABILITY_NAMES = ["STR", "AGI", "WIT", "CON"] as const;
+
+/**
+ * Core ability name type - the four standard abilities
+ */
+export type CoreAbilityName = (typeof CORE_ABILITY_NAMES)[number];
+
+/**
+ * Zod schema for core ability names
+ */
+export const CoreAbilityNameSchema = z.enum(CORE_ABILITY_NAMES);
+
 /**
  * The four core abilities - modifiers range from -3 to +3
+ *
+ * NOTE: The index signature is included for compatibility with custom abilities
+ * in extensible rules configurations. For type-safe access to core abilities,
+ * prefer using CoreAbilityName and explicit property access.
  */
 export interface Abilities {
   /** Physical power, melee damage, carrying */
@@ -14,9 +35,31 @@ export interface Abilities {
   WIT: number;
   /** Toughness, HP, endurance, resistance */
   CON: number;
+  /** Index signature for custom abilities - prefer explicit access for core abilities */
+  [key: string]: number;
 }
 
-export type AbilityName = keyof Abilities;
+/**
+ * Zod schema for validating Abilities object
+ */
+export const AbilitiesSchema = z.object({
+  STR: z.number().int().min(-3).max(3),
+  AGI: z.number().int().min(-3).max(3),
+  WIT: z.number().int().min(-3).max(3),
+  CON: z.number().int().min(-3).max(3),
+});
+
+/**
+ * Dynamic abilities map - use when custom abilities are supported
+ * or when dynamic string access is needed
+ */
+export type DynamicAbilities = Record<string, number>;
+
+/**
+ * Ability name type - use CoreAbilityName for type-safe access
+ * @deprecated Use CoreAbilityName for new code
+ */
+export type AbilityName = CoreAbilityName;
 
 /** Minimum ability modifier */
 export const ABILITY_MIN = -3;

@@ -6,8 +6,14 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import type { MCPToolEntry } from "@rpg-mcp/types";
-import { sessionManager } from "../../state/manager.js";
+import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
+import {
+  sessionManager,
+  readManifest,
+  writeManifest,
+  addManifestStep,
+} from "../../state/manager.js";
+import { buildRulesPromptSection } from "./rules-prompt.js";
 
 const GenerateLocationsInput = z.object({
   sessionId: z.string(),
@@ -50,6 +56,7 @@ export const generateLocationsTool: MCPToolEntry = {
       coreConflict: string;
       locationSeeds: Array<{ name: string; concept: string }>;
       npcSeeds: Array<{ name: string; concept: string }>;
+      rules?: WorldRulesConfig;
     };
 
     const stepId = randomUUID();
@@ -70,9 +77,22 @@ export const generateLocationsTool: MCPToolEntry = {
     session.generation.status = "generating";
     await sessionManager.save(session);
 
+    // Update manifest
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      addManifestStep(manifest, "locations", "locations.json");
+      manifest.status = "generating";
+      await writeManifest(input.sessionId, manifest);
+    }
+
+    // Build rules section from seed (uses defaults if no custom rules)
+    const rulesSection = buildRulesPromptSection(worldSeed.rules);
+
     const systemPrompt = `You are a location designer for tabletop RPGs. Create memorable, explorable locations that serve as backdrops for adventure.
 
-Rules:
+${rulesSection}
+
+### Location Design Guidelines
 - Each location needs a clear type (settlement, dungeon, wilderness, landmark, building)
 - Include atmospheric details (sights, sounds, smells)
 - List notable features players can interact with

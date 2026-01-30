@@ -7,6 +7,54 @@ import type { RNGState, CombatState } from "../game/index.js";
 import { createInitialGameTime } from "../game/index.js";
 
 /**
+ * Generation manifest step status
+ */
+export interface ManifestStep {
+  /** Step type (seed, archetypes, monsters, etc.) */
+  type: string;
+  /** Step ID linking to session history (handles duplicate step types) */
+  stepId?: string;
+  /** Current status */
+  status: "in_progress" | "completed" | "failed";
+  /** Output file path relative to generation dir */
+  file?: string;
+  /** Completion timestamp */
+  completedAt?: string;
+  /** Error message if failed */
+  error?: string;
+  /** IDs of generated entities */
+  generatedIds?: string[];
+}
+
+/**
+ * Generation manifest - source of truth for generation progress
+ * Stored at data/generation/{sessionId}/manifest.json
+ */
+export interface GenerationManifest {
+  /** Session ID */
+  sessionId: string;
+  /** Original campaign seed prompt */
+  campaignSeed: string;
+  /** World tier (small/medium/large) */
+  tier: "small" | "medium" | "large";
+  /** Optional rules configuration */
+  rulesConfig?: unknown;
+  /** World settings */
+  settings?: {
+    lethality?: "low" | "medium" | "high" | "brutal";
+    magicLevel?: "none" | "rare" | "common" | "high";
+    technologyLevel?: "primitive" | "medieval" | "renaissance" | "industrial" | "modern" | "futuristic";
+    supernaturalPresence?: "subtle" | "common" | "pervasive";
+  };
+  /** Creation timestamp */
+  createdAt: string;
+  /** Overall status */
+  status: "seeding" | "generating" | "expanding" | "assembling" | "complete";
+  /** Generation steps */
+  steps: ManifestStep[];
+}
+
+/**
  * World generation session state (minimal interface)
  * Full implementation in @rpg-mcp/worlds package
  */
@@ -203,6 +251,10 @@ export interface SessionState {
   discoveredLeads?: DiscoveredLead[];
   /** NPC relationship tracking */
   relationships?: Record<string, NPCRelationship>;
+
+  // World pack & rules (Phase 3: Extensible Rules)
+  /** ID of the active world pack (for rules context) */
+  worldPackId?: string;
 }
 
 /**

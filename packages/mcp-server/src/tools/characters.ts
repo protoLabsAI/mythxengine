@@ -22,6 +22,9 @@ const CreateCharacterInput = z.object({
   hp: z.number().positive().optional().default(10),
   background: z.string().optional().default(""),
   personality: z.array(z.string()).optional().default([]),
+  weapons: z.array(z.string()).optional().default([]),
+  armor: z.string().nullable().optional().default(null),
+  gear: z.array(z.string()).optional().default([]),
 });
 
 const GetCharacterInput = z.object({
@@ -44,8 +47,11 @@ const UpdateCharacterInput = z.object({
   removeCondition: z.string().optional(),
   addFlag: z.string().optional(),
   removeFlag: z.string().optional(),
+  addWeapon: z.string().optional(),
+  removeWeapon: z.string().optional(),
   addGear: z.string().optional(),
   removeGear: z.string().optional(),
+  setArmor: z.string().nullable().optional(),
 });
 
 const ListCharactersInput = z.object({
@@ -83,6 +89,9 @@ export const createCharacterTool: MCPToolEntry = {
       hp: { type: "number", minimum: 1, description: "Starting HP" },
       background: { type: "string", description: "Character background" },
       personality: { type: "array", items: { type: "string" }, description: "Personality traits" },
+      weapons: { type: "array", items: { type: "string" }, description: "Weapons in format 'Name (damage)' e.g. 'Sword (d8)'" },
+      armor: { type: "string", nullable: true, description: "Armor name" },
+      gear: { type: "array", items: { type: "string" }, description: "Other equipment" },
     },
     required: ["sessionId", "id", "name"],
   },
@@ -103,7 +112,11 @@ export const createCharacterTool: MCPToolEntry = {
       hp: { current: input.hp, max: input.hp },
       skills: [],
       specialAbilities: [],
-      equipment: { weapons: [], armor: null, gear: [] },
+      equipment: {
+        weapons: input.weapons,
+        armor: input.armor,
+        gear: input.gear,
+      },
       conditions: [],
       flags: [],
       personality: input.personality,
@@ -121,6 +134,7 @@ export const createCharacterTool: MCPToolEntry = {
         name: character.name,
         abilities: character.abilities,
         hp: character.hp,
+        equipment: character.equipment,
       },
     };
   },
@@ -185,8 +199,11 @@ export const updateCharacterTool: MCPToolEntry = {
       removeCondition: { type: "string", description: "Remove condition by ID" },
       addFlag: { type: "string", description: "Add a flag" },
       removeFlag: { type: "string", description: "Remove a flag" },
+      addWeapon: { type: "string", description: "Add weapon in format 'Name (damage)' e.g. 'Sword (d8)'" },
+      removeWeapon: { type: "string", description: "Remove weapon by name" },
       addGear: { type: "string", description: "Add gear item" },
       removeGear: { type: "string", description: "Remove gear item" },
+      setArmor: { type: "string", nullable: true, description: "Set armor (or null to remove)" },
     },
     required: ["sessionId", "characterId"],
   },
@@ -252,6 +269,31 @@ export const updateCharacterTool: MCPToolEntry = {
         character.flags.splice(idx, 1);
         changes.push(`Removed flag: ${input.removeFlag}`);
       }
+    }
+
+    if (input.addWeapon) {
+      character.equipment.weapons.push(input.addWeapon);
+      changes.push(`Added weapon: ${input.addWeapon}`);
+    }
+
+    if (input.removeWeapon) {
+      // Use exact case-insensitive match to avoid removing wrong weapons
+      // (e.g., "Sword" should not match "Longsword")
+      const searchTerm = input.removeWeapon.toLowerCase();
+      const idx = character.equipment.weapons.findIndex(w => {
+        // Extract weapon name (before any parenthetical damage notation)
+        const weaponName = w.split("(")[0].trim().toLowerCase();
+        return weaponName === searchTerm || w.toLowerCase() === searchTerm;
+      });
+      if (idx >= 0) {
+        const removed = character.equipment.weapons.splice(idx, 1)[0];
+        changes.push(`Removed weapon: ${removed}`);
+      }
+    }
+
+    if (input.setArmor !== undefined) {
+      character.equipment.armor = input.setArmor;
+      changes.push(input.setArmor ? `Set armor: ${input.setArmor}` : "Removed armor");
     }
 
     if (input.addGear) {
