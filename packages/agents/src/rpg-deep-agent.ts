@@ -14,11 +14,23 @@ import { ChatAnthropic } from "@langchain/anthropic";
 import type { BaseMessage, AIMessage } from "@langchain/core/messages";
 import type { ISessionManager, IWorldPackManager, IEventBus, GetRulesFunction } from "@rpg-mcp/types";
 import { allSharedTools, createLangGraphContext, createInMemoryEventBus, toLangGraphTools, type LangGraphTool } from "@rpg-mcp/tools";
+import { z } from "zod";
 import { getModelForRole } from "./config/llm-config.js";
 
 // ============================================================================
 // Configuration Types
 // ============================================================================
+
+/**
+ * Zod schema for validating string-only config fields
+ * (object types like sessions, worldPacks validated at runtime)
+ */
+export const RPGDeepAgentConfigSchema = z.object({
+  sessionId: z.string().min(1, "sessionId is required"),
+  worldPackId: z.string().optional(),
+  orchestratorModel: z.string().optional(),
+  threadId: z.string().optional(),
+});
 
 /**
  * Configuration for creating an RPG Deep Agent
@@ -41,6 +53,20 @@ export interface RPGDeepAgentConfig {
   /** Thread ID for conversation persistence */
   threadId?: string;
 }
+
+/**
+ * Zod schema for agent invoke/stream input
+ */
+export const AgentInputSchema = z.object({
+  messages: z.array(
+    z.object({
+      role: z.string(),
+      content: z.string(),
+    })
+  ).min(1, "At least one message is required"),
+});
+
+export type AgentInput = z.infer<typeof AgentInputSchema>;
 
 // ============================================================================
 // Agent State
@@ -126,6 +152,22 @@ Always remember: The goal is collaborative storytelling where players are heroes
  * ```
  */
 export function createRPGDeepAgent(config: RPGDeepAgentConfig) {
+  // Validate string config fields
+  RPGDeepAgentConfigSchema.parse({
+    sessionId: config.sessionId,
+    worldPackId: config.worldPackId,
+    orchestratorModel: config.orchestratorModel,
+    threadId: config.threadId,
+  });
+
+  // Validate required object fields at runtime
+  if (!config.sessions || typeof config.sessions.get !== "function") {
+    throw new Error("Invalid sessions manager: must implement ISessionManager");
+  }
+  if (!config.worldPacks || typeof config.worldPacks.get !== "function") {
+    throw new Error("Invalid worldPacks manager: must implement IWorldPackManager");
+  }
+
   // Create event bus
   const eventBus = config.eventBus ?? createInMemoryEventBus();
 
@@ -281,9 +323,12 @@ export function createRPGDeepAgent(config: RPGDeepAgentConfig) {
     /**
      * Invoke the agent with a message
      */
-    async invoke(input: { messages: Array<{ role: string; content: string }> }) {
+    async invoke(input: AgentInput) {
+      // Validate input at API boundary
+      const validatedInput = AgentInputSchema.parse(input);
+
       const initialState: Partial<RPGAgentStateType> = {
-        messages: input.messages.map((m) => ({
+        messages: validatedInput.messages.map((m) => ({
           role: m.role,
           content: m.content,
         } as unknown as BaseMessage)),
@@ -304,9 +349,12 @@ export function createRPGDeepAgent(config: RPGDeepAgentConfig) {
     /**
      * Stream agent responses
      */
-    async *stream(input: { messages: Array<{ role: string; content: string }> }) {
+    async *stream(input: AgentInput) {
+      // Validate input at API boundary
+      const validatedInput = AgentInputSchema.parse(input);
+
       const initialState: Partial<RPGAgentStateType> = {
-        messages: input.messages.map((m) => ({
+        messages: validatedInput.messages.map((m) => ({
           role: m.role,
           content: m.content,
         } as unknown as BaseMessage)),

@@ -11,6 +11,7 @@
  */
 
 import { ChatAnthropic } from "@langchain/anthropic";
+import { z } from "zod";
 
 /**
  * Model category determines capability tier
@@ -90,9 +91,9 @@ export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
  * Can be overridden via environment variables
  */
 export const DEFAULT_MODELS: Record<RPGModelCategory, string> = {
-  fast: "claude-3-5-haiku-latest",
-  smart: "claude-sonnet-4-20250514",
-  creative: "claude-sonnet-4-20250514",
+  fast: "claude-haiku-4-5",
+  smart: "claude-sonnet-4-5",
+  creative: "claude-haiku-4-5",
 };
 
 /**
@@ -105,13 +106,23 @@ const ENV_MODEL_KEYS: Record<RPGModelCategory, string> = {
 };
 
 /**
+ * Zod schema for model instantiation options
+ */
+export const ModelOptionsSchema = z.object({
+  /** Explicit model ID override (bypasses category-based selection) */
+  modelId: z.string().optional(),
+  /** Temperature for generation (0-1) */
+  temperature: z.number().min(0).max(1).optional(),
+  /** Maximum tokens for response */
+  maxTokens: z.number().positive().optional(),
+  /** API key override */
+  apiKey: z.string().optional(),
+});
+
+/**
  * Options for model instantiation
  */
-export interface ModelOptions {
-  temperature?: number;
-  maxTokens?: number;
-  apiKey?: string;
-}
+export type ModelOptions = z.infer<typeof ModelOptionsSchema>;
 
 /**
  * Get the model ID for a category, respecting environment overrides
@@ -124,32 +135,45 @@ function getModelId(category: RPGModelCategory): string {
 /**
  * Get a configured model instance for a specific agent role
  *
+ * Model selection priority (highest to lowest):
+ * 1. options.modelId - Explicit model ID override
+ * 2. RPG_MODEL_{ROLE}_NAME env var - Role-specific override
+ * 3. RPG_MODEL_{CATEGORY} env var - Category override
+ * 4. DEFAULT_MODELS[category] - Built-in defaults
+ *
  * @param role - The agent role requiring the model
- * @param overrides - Optional overrides for temperature, max tokens, etc.
+ * @param options - Optional overrides for model, temperature, max tokens, etc.
  * @returns Configured ChatAnthropic instance
  *
  * @example
  * ```typescript
  * const gmModel = getModelForRole("orchestrator");
  * const researchModel = getModelForRole("gm-researcher", { maxTokens: 1024 });
+ * const customModel = getModelForRole("ai-player", { modelId: "claude-opus-4-20250514" });
  * ```
  */
 export function getModelForRole(
   role: RPGAgentRole,
-  overrides?: ModelOptions
+  options?: ModelOptions
 ): ChatAnthropic {
-  const config = RPG_ROLE_DEFAULTS[role];
-  const modelId = getModelId(config.category);
+  // Validate options if provided
+  const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
 
-  // Check for role-specific model override
+  const config = RPG_ROLE_DEFAULTS[role];
+  const categoryModelId = getModelId(config.category);
+
+  // Check for role-specific model override from env
   const roleEnvKey = `RPG_MODEL_${role.toUpperCase().replace(/-/g, "_")}`;
   const roleModelOverride = process.env[roleEnvKey];
 
+  // Model selection priority: explicit > role env > category env > default
+  const finalModelId = validatedOptions?.modelId || roleModelOverride || categoryModelId;
+
   return new ChatAnthropic({
-    model: roleModelOverride || modelId,
-    temperature: overrides?.temperature ?? config.temperature,
-    maxTokens: overrides?.maxTokens,
-    anthropicApiKey: overrides?.apiKey || process.env.ANTHROPIC_API_KEY,
+    model: finalModelId,
+    temperature: validatedOptions?.temperature ?? config.temperature,
+    maxTokens: validatedOptions?.maxTokens,
+    anthropicApiKey: validatedOptions?.apiKey || process.env.ANTHROPIC_API_KEY,
   });
 }
 

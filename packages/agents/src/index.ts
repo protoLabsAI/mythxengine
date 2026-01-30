@@ -16,4 +16,10 @@ export * from "./config/index.js";
 export * from "./subagents/index.js";
 
 // Main agent factory
-export { createRPGDeepAgent, type RPGDeepAgentConfig } from "./rpg-deep-agent.js";
+export {
+  createRPGDeepAgent,
+  type RPGDeepAgentConfig,
+  type AgentInput,
+  RPGDeepAgentConfigSchema,
+  AgentInputSchema,
+} from "./rpg-deep-agent.js";

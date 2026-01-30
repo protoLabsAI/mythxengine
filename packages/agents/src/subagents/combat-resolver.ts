@@ -258,6 +258,9 @@ async function deathChoiceNode(
 
 /**
  * Finalize state updates and prepare output
+ *
+ * IMPORTANT: This node returns immutable state updates.
+ * Never mutate state directly - always return partial updates.
  */
 async function finalizeNode(
   state: CombatStateType,
@@ -267,24 +270,37 @@ async function finalizeNode(
     return {};
   }
 
-  // Update session RNG state
-  state.session.rng = state.rng.getState();
-
-  // Update defender HP in session
+  // Build updated characters map (immutable)
+  const updatedCharacters = { ...state.session.characters };
   if (state.defender && state.attackResult?.hit) {
     const defenderChar = state.session.characters[state.defenderId];
     if (defenderChar) {
-      defenderChar.hp.current = state.defenderHpAfter;
+      // Create new character object with updated HP (immutable)
+      updatedCharacters[state.defenderId] = {
+        ...defenderChar,
+        hp: {
+          ...defenderChar.hp,
+          current: state.defenderHpAfter,
+        },
+      };
     }
   }
+
+  // Create updated session (immutable)
+  const updatedSession: SessionState = {
+    ...state.session,
+    rng: state.rng.getState(),
+    characters: updatedCharacters,
+  };
 
   // Save session if saver provided
   const sessionSaver = config.configurable?.sessionSaver;
   if (sessionSaver) {
-    await sessionSaver(state.session);
+    await sessionSaver(updatedSession);
   }
 
-  return {};
+  // Return immutable state update
+  return { session: updatedSession };
 }
 
 // ============================================================================

@@ -3,24 +3,30 @@
   "version": "0.1.0",
   "description": "Deep Agents SDK integration for RPG MCP - orchestration harness for gameplay",
   "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./config": {
       "types": "./dist/config/index.d.ts",
-      "import": "./dist/config/index.js"
+      "import": "./dist/config/index.js",
+      "default": "./dist/config/index.js"
     },
     "./subagents": {
       "types": "./dist/subagents/index.d.ts",
-      "import": "./dist/subagents/index.js"
+      "import": "./dist/subagents/index.js",
+      "default": "./dist/subagents/index.js"
     }
   },
   "files": ["dist"],
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "clean": "rm -rf dist"
@@ -37,6 +43,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "tsup": "^8.0.1",
     "typescript": "^5.7.0",
     "vitest": "^2.1.0"
   },

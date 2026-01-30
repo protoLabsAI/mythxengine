@@ -9,6 +9,7 @@ import {
   listRoles,
   RPG_ROLE_DEFAULTS,
   DEFAULT_MODELS,
+  ModelOptionsSchema,
   type RPGAgentRole,
 } from "../config/llm-config.js";
 
@@ -145,6 +146,84 @@ describe("LLM Config", () => {
 
       const model = getModelForRole("orchestrator");
       expect((model as unknown as { model: string }).model).toBe("custom-model");
+    });
+
+    it("should allow explicit modelId override", () => {
+      process.env.ANTHROPIC_API_KEY = "test-key";
+
+      const model = getModelForRole("orchestrator", {
+        modelId: "claude-opus-4-20250514",
+      });
+      expect((model as unknown as { model: string }).model).toBe(
+        "claude-opus-4-20250514"
+      );
+    });
+
+    it("modelId should take priority over env vars", () => {
+      process.env.ANTHROPIC_API_KEY = "test-key";
+      process.env.RPG_MODEL_ORCHESTRATOR = "env-model";
+
+      const model = getModelForRole("orchestrator", {
+        modelId: "explicit-model",
+      });
+      expect((model as unknown as { model: string }).model).toBe("explicit-model");
+    });
+
+    it("should throw on invalid temperature", () => {
+      process.env.ANTHROPIC_API_KEY = "test-key";
+
+      expect(() =>
+        getModelForRole("orchestrator", { temperature: 1.5 })
+      ).toThrow();
+      expect(() =>
+        getModelForRole("orchestrator", { temperature: -0.1 })
+      ).toThrow();
+    });
+
+    it("should throw on invalid maxTokens", () => {
+      process.env.ANTHROPIC_API_KEY = "test-key";
+
+      expect(() =>
+        getModelForRole("orchestrator", { maxTokens: 0 })
+      ).toThrow();
+      expect(() =>
+        getModelForRole("orchestrator", { maxTokens: -100 })
+      ).toThrow();
+    });
+  });
+
+  describe("ModelOptionsSchema", () => {
+    it("should validate valid options", () => {
+      const result = ModelOptionsSchema.parse({
+        modelId: "custom-model",
+        temperature: 0.7,
+        maxTokens: 4096,
+        apiKey: "sk-test",
+      });
+      expect(result.modelId).toBe("custom-model");
+      expect(result.temperature).toBe(0.7);
+    });
+
+    it("should accept empty object", () => {
+      const result = ModelOptionsSchema.parse({});
+      expect(result).toEqual({});
+    });
+
+    it("should reject temperature > 1", () => {
+      expect(() =>
+        ModelOptionsSchema.parse({ temperature: 1.5 })
+      ).toThrow();
+    });
+
+    it("should reject temperature < 0", () => {
+      expect(() =>
+        ModelOptionsSchema.parse({ temperature: -0.5 })
+      ).toThrow();
+    });
+
+    it("should accept edge case temperatures", () => {
+      expect(ModelOptionsSchema.parse({ temperature: 0 }).temperature).toBe(0);
+      expect(ModelOptionsSchema.parse({ temperature: 1 }).temperature).toBe(1);
     });
   });
 });
