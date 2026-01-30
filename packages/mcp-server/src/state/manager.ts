@@ -3,17 +3,195 @@
  * Adapted from rogue-borg shared-mcp-state
  */
 
-import { readFile, writeFile, mkdir, rm, readdir } from "fs/promises";
+import { readFile, writeFile, mkdir, rm, readdir, rename } from "fs/promises";
 import { join } from "path";
-import type { SessionState } from "@rpg-mcp/types";
+import { randomUUID } from "crypto";
+import type { SessionState, GenerationManifest, ManifestStep } from "@rpg-mcp/types";
 import { createEmptySession } from "@rpg-mcp/types";
 
 // Default data directory
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const GENERATION_DIR = join(DATA_DIR, "generation");
 
 function getSessionPath(sessionId: string): string {
   return join(DATA_DIR, `${sessionId}.session.json`);
 }
+
+// ============================================================================
+// Generation Directory Helpers
+// ============================================================================
+
+/**
+ * Get the generation directory for a session
+ */
+export function getGenerationDir(sessionId: string): string {
+  validateSessionId(sessionId);
+  return join(GENERATION_DIR, sessionId);
+}
+
+/**
+ * Ensure the generation directory exists
+ */
+export async function ensureGenerationDir(sessionId: string): Promise<string> {
+  const dir = getGenerationDir(sessionId);
+  await mkdir(dir, { recursive: true });
+  await mkdir(join(dir, "expansions"), { recursive: true });
+  return dir;
+}
+
+/**
+ * Write a step file atomically (temp file + rename)
+ */
+export async function writeStepFile(
+  sessionId: string,
+  filename: string,
+  data: unknown
+): Promise<void> {
+  const dir = getGenerationDir(sessionId);
+  const targetPath = join(dir, filename);
+  const tempPath = join(dir, `.${randomUUID()}.tmp`);
+
+  await writeFile(tempPath, JSON.stringify(data, null, 2), "utf-8");
+  await rename(tempPath, targetPath);
+}
+
+/**
+ * Read a step file
+ */
+export async function readStepFile(
+  sessionId: string,
+  filename: string
+): Promise<unknown | null> {
+  const dir = getGenerationDir(sessionId);
+  const path = join(dir, filename);
+
+  try {
+    const content = await readFile(path, "utf-8");
+    return JSON.parse(content);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Read the generation manifest
+ */
+export async function readManifest(sessionId: string): Promise<GenerationManifest | null> {
+  const result = await readStepFile(sessionId, "manifest.json");
+  return result as GenerationManifest | null;
+}
+
+/**
+ * Write the generation manifest atomically
+ */
+export async function writeManifest(
+  sessionId: string,
+  manifest: GenerationManifest
+): Promise<void> {
+  await writeStepFile(sessionId, "manifest.json", manifest);
+}
+
+/**
+ * Create initial manifest for a new generation session
+ */
+export function createManifest(
+  sessionId: string,
+  campaignSeed: string,
+  tier: "small" | "medium" | "large",
+  settings?: GenerationManifest["settings"],
+  rulesConfig?: unknown
+): GenerationManifest {
+  return {
+    sessionId,
+    campaignSeed,
+    tier,
+    rulesConfig,
+    settings,
+    createdAt: new Date().toISOString(),
+    status: "seeding",
+    steps: [],
+  };
+}
+
+/**
+ * Add a step to the manifest
+ */
+export function addManifestStep(
+  manifest: GenerationManifest,
+  type: string,
+  file?: string
+): ManifestStep {
+  const step: ManifestStep = {
+    type,
+    status: "in_progress",
+    file,
+  };
+  manifest.steps.push(step);
+  return step;
+}
+
+/**
+ * Find a step in the manifest by type
+ */
+export function findManifestStep(
+  manifest: GenerationManifest,
+  type: string
+): ManifestStep | undefined {
+  return manifest.steps.find((s) => s.type === type);
+}
+
+/**
+ * Update a step's status in the manifest
+ */
+export function updateManifestStep(
+  manifest: GenerationManifest,
+  type: string,
+  updates: Partial<ManifestStep>
+): void {
+  const step = manifest.steps.find((s) => s.type === type);
+  if (step) {
+    Object.assign(step, updates);
+  }
+}
+
+/**
+ * List all step files in the generation directory
+ */
+export async function listStepFiles(sessionId: string): Promise<string[]> {
+  const dir = getGenerationDir(sessionId);
+  try {
+    const files = await readdir(dir);
+    return files.filter((f) => f.endsWith(".json") && f !== "manifest.json");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
+ * List all expansion files in the generation directory
+ */
+export async function listExpansionFiles(sessionId: string): Promise<string[]> {
+  const dir = join(getGenerationDir(sessionId), "expansions");
+  try {
+    const files = await readdir(dir);
+    return files.filter((f) => f.endsWith(".json"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+// ============================================================================
+// Session State Persistence
+// ============================================================================
 
 /**
  * Validate session ID format

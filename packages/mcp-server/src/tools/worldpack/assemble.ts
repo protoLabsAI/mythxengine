@@ -5,6 +5,8 @@
  */
 
 import { z } from "zod";
+import { writeFile, mkdir } from "fs/promises";
+import { join } from "path";
 import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
 import type {
   WorldContentPack,
@@ -21,8 +23,15 @@ import type {
   WorldSituation,
   WorldArc,
 } from "@rpg-mcp/worlds";
-import { sessionManager } from "../../state/manager.js";
-import { saveWorldPack } from "../../state/worldpacks.js";
+import {
+  sessionManager,
+  readManifest,
+  readStepFile,
+  listExpansionFiles,
+  writeManifest,
+} from "../../state/manager.js";
+import { saveWorldPack, getWorldBooksDir } from "../../state/worldpacks.js";
+import { generateOverview, generateCheatsheet } from "./docs-generator.js";
 
 const AssembleWorldPackInput = z.object({
   sessionId: z.string(),
@@ -53,21 +62,28 @@ export const assembleWorldPackTool: MCPToolEntry = {
       throw new Error("No generation session found");
     }
 
-    if (!session.generation.worldSeed) {
-      throw new Error("World seed not found. Call generate_world_seed first.");
-    }
-
-    const worldSeed = session.generation.worldSeed as {
+    // Try to get world seed from session, fall back to file
+    let worldSeed = session.generation.worldSeed as {
       id: string;
       name: string;
       tagline: string;
       aesthetic: { visualStyle: string; tone: string; themes: string[]; inspirations: string[] };
       settings: { lethality: string; magicLevel: string; technologyLevel: string; supernaturalPresence: string };
       rules?: WorldRulesConfig;
-    };
+    } | null;
 
-    const content = session.generation.generatedContent;
-    const expansions = session.generation.expansions;
+    if (!worldSeed) {
+      // Fallback: try to read from step file
+      worldSeed = (await readStepFile(input.sessionId, "seed.json")) as typeof worldSeed;
+    }
+
+    if (!worldSeed) {
+      throw new Error("World seed not found. Call generate_world_seed first.");
+    }
+
+    // Get content from session, with file fallback for empty arrays
+    const content = await getContentWithFallback(input.sessionId, session.generation.generatedContent);
+    const expansions = await getExpansionsWithFallback(input.sessionId, session.generation.expansions);
 
     // Merge base content with expansions
     const archetypes = mergeById(
@@ -151,16 +167,37 @@ export const assembleWorldPackTool: MCPToolEntry = {
     const packId = worldSeed.id;
     await saveWorldPack(packId, worldPack);
 
+    // Generate and save documentation
+    const booksDir = getWorldBooksDir(packId);
+    await mkdir(booksDir, { recursive: true });
+
+    const overview = generateOverview(worldPack);
+    const cheatsheet = generateCheatsheet(worldPack);
+
+    await writeFile(join(booksDir, "overview.md"), overview, "utf-8");
+    await writeFile(join(booksDir, "cheatsheet.md"), cheatsheet, "utf-8");
+
     // Update session
     session.generation.worldPackId = packId;
     session.generation.status = "complete";
     await sessionManager.save(session);
 
+    // Update manifest status
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      manifest.status = "complete";
+      await writeManifest(input.sessionId, manifest);
+    }
+
     return {
-      message: `World pack assembled and saved`,
+      message: `World pack assembled and saved with documentation`,
       packId,
       name: meta.name,
       contentCounts: meta.contentCounts,
+      docs: {
+        overview: `${booksDir}/overview.md`,
+        cheatsheet: `${booksDir}/cheatsheet.md`,
+      },
     };
   },
 };
@@ -191,6 +228,106 @@ function toRecord<T extends { id: string }>(items: T[]): Record<string, T> {
     record[item.id] = item;
   }
   return record;
+}
+
+/**
+ * Get generated content with file fallback for empty arrays
+ */
+async function getContentWithFallback(
+  sessionId: string,
+  content: {
+    archetypes: unknown[];
+    monsters: unknown[];
+    items: unknown[];
+    encounters: unknown[];
+    locations: unknown[];
+    npcs: unknown[];
+    conditions: unknown[];
+    factions: unknown[];
+    narrative: unknown | null;
+    situations: unknown[];
+    arcs: unknown[];
+  }
+): Promise<typeof content> {
+  const result = { ...content };
+
+  // Helper to load from file if array is empty
+  async function loadIfEmpty(key: keyof typeof content, filename: string) {
+    if (Array.isArray(result[key]) && (result[key] as unknown[]).length === 0) {
+      const data = await readStepFile(sessionId, filename);
+      if (data) {
+        // Handle wrapped arrays (e.g., { archetypes: [...] })
+        const unwrapped = (data as Record<string, unknown>)[key] || data;
+        if (Array.isArray(unwrapped)) {
+          (result as Record<string, unknown>)[key] = unwrapped;
+        }
+      }
+    }
+  }
+
+  // Load each content type from file if empty
+  await loadIfEmpty("archetypes", "archetypes.json");
+  await loadIfEmpty("monsters", "monsters.json");
+  await loadIfEmpty("items", "items.json");
+  await loadIfEmpty("encounters", "encounters.json");
+  await loadIfEmpty("locations", "locations.json");
+  await loadIfEmpty("npcs", "npcs.json");
+  await loadIfEmpty("conditions", "conditions.json");
+  await loadIfEmpty("factions", "factions.json");
+  await loadIfEmpty("situations", "situations.json");
+  await loadIfEmpty("arcs", "arcs.json");
+
+  // Handle narrative specially (not an array)
+  if (!result.narrative) {
+    const data = await readStepFile(sessionId, "narrative.json");
+    if (data) {
+      result.narrative = (data as { narrative: unknown }).narrative || data;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Get expansions with file fallback
+ */
+async function getExpansionsWithFallback(
+  sessionId: string,
+  expansions: {
+    locations: unknown[];
+    archetypes: unknown[];
+    npcs: unknown[];
+    monsters: unknown[];
+  }
+): Promise<typeof expansions> {
+  const result = { ...expansions };
+
+  // If all expansion arrays are empty, try loading from files
+  const isEmpty =
+    result.locations.length === 0 &&
+    result.archetypes.length === 0 &&
+    result.npcs.length === 0 &&
+    result.monsters.length === 0;
+
+  if (isEmpty) {
+    const files = await listExpansionFiles(sessionId);
+    for (const file of files) {
+      const data = await readStepFile(sessionId, `expansions/${file}`);
+      if (!data) continue;
+
+      if (file.startsWith("location-")) {
+        result.locations.push(data);
+      } else if (file.startsWith("archetype-")) {
+        result.archetypes.push(data);
+      } else if (file.startsWith("npc-")) {
+        result.npcs.push(data);
+      } else if (file.startsWith("monster-")) {
+        result.monsters.push(data);
+      }
+    }
+  }
+
+  return result;
 }
 
 export const assembleTools = [assembleWorldPackTool];

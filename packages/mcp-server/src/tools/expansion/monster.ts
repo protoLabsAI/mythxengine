@@ -7,7 +7,12 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
-import { sessionManager } from "../../state/manager.js";
+import {
+  sessionManager,
+  readManifest,
+  writeManifest,
+  addManifestStep,
+} from "../../state/manager.js";
 
 const ExpandMonsterInput = z.object({
   sessionId: z.string(),
@@ -100,6 +105,14 @@ export const expandMonsterTool: MCPToolEntry = {
     });
     session.generation.status = "expanding";
     await sessionManager.save(session);
+
+    // Update manifest
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      addManifestStep(manifest, "expand_monster", `expansions/monster-${input.monsterId}.json`);
+      manifest.status = "expanding";
+      await writeManifest(input.sessionId, manifest);
+    }
 
     const systemPrompt = `You are expanding a monster for a tabletop RPG. Add lair details, variants, and ecology while maintaining the monster's established identity.
 

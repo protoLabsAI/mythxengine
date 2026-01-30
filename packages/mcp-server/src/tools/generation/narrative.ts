@@ -7,7 +7,12 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
-import { sessionManager } from "../../state/manager.js";
+import {
+  sessionManager,
+  readManifest,
+  writeManifest,
+  addManifestStep,
+} from "../../state/manager.js";
 
 const GenerateNarrativeInput = z.object({
   sessionId: z.string(),
@@ -61,6 +66,14 @@ export const generateNarrativeTool: MCPToolEntry = {
     });
     session.generation.status = "generating";
     await sessionManager.save(session);
+
+    // Update manifest
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      addManifestStep(manifest, "narrative", "narrative.json");
+      manifest.status = "generating";
+      await writeManifest(input.sessionId, manifest);
+    }
 
     const systemPrompt = `You are a narrative designer for tabletop RPGs. Create guidance that helps GMs and AI run compelling sessions in this world.
 

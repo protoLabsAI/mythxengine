@@ -12,6 +12,7 @@ export { npcTools, generateNPCsTool } from "./npcs.js";
 export { narrativeTools, generateNarrativeTool } from "./narrative.js";
 export { situationTools, generateSituationsTool } from "./situations.js";
 export { arcTools, generateArcsTool } from "./arcs.js";
+export { resumeTools, resumeGenerationTool } from "./resume.js";
 
 import { seedTools } from "./seed.js";
 import { archetypeTools } from "./archetypes.js";
@@ -23,6 +24,7 @@ import { npcTools } from "./npcs.js";
 import { narrativeTools } from "./narrative.js";
 import { situationTools } from "./situations.js";
 import { arcTools } from "./arcs.js";
+import { resumeTools } from "./resume.js";
 
 /**
  * All generation tools
@@ -38,4 +40,5 @@ export const generationTools = [
   ...narrativeTools,
   ...situationTools,
   ...arcTools,
+  ...resumeTools,
 ];

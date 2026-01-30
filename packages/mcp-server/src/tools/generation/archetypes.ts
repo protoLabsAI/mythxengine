@@ -7,7 +7,12 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
-import { sessionManager } from "../../state/manager.js";
+import {
+  sessionManager,
+  readManifest,
+  writeManifest,
+  addManifestStep,
+} from "../../state/manager.js";
 import { buildRulesPromptSection, buildHPGuidelines } from "./rules-prompt.js";
 
 const GenerateArchetypesInput = z.object({
@@ -70,6 +75,14 @@ export const generateArchetypesTool: MCPToolEntry = {
     });
     session.generation.status = "generating";
     await sessionManager.save(session);
+
+    // Update manifest
+    const manifest = await readManifest(input.sessionId);
+    if (manifest) {
+      addManifestStep(manifest, "archetypes", "archetypes.json");
+      manifest.status = "generating";
+      await writeManifest(input.sessionId, manifest);
+    }
 
     // Build rules section from seed (uses defaults if no custom rules)
     const rulesSection = buildRulesPromptSection(worldSeed.rules);

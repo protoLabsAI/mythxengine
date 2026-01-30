@@ -111,7 +111,7 @@ rpg-mcp/
 - `get_ai_player_context` - Get context for AI decision
 - `submit_ai_player_action` - Record AI player's action
 
-### World Generation Tools (8)
+### World Generation Tools (11)
 - `generate_world_seed` - Create world foundation from prompt
 - `generate_archetypes` - Create playable character classes
 - `generate_monsters` - Create enemies by threat tier
@@ -120,6 +120,9 @@ rpg-mcp/
 - `generate_locations` - Create places with connections
 - `generate_npcs` - Create named characters
 - `generate_narrative` - Create plot hooks and guidance
+- `generate_situations` - Create Alexandrian node-based situations
+- `generate_arcs` - Create story arcs grouping situations
+- `resume_generation` - Resume interrupted generation from file state
 
 ### World Expansion Tools (4)
 - `expand_location` - Add detail to a location

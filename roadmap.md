@@ -91,6 +91,26 @@ Proper item tracking with weight/slot limits.
 
 ## Completed
 
+### Character Equipment Support (2025-01-29)
+Allow characters to be created with weapons and manage equipment during gameplay.
+
+**Changes:**
+- `create_character` now accepts `weapons`, `armor`, and `gear` parameters
+- `update_character` now supports `addWeapon`, `removeWeapon`, and `setArmor`
+- Weapons should be in format `"Name (damage)"` e.g. `"Plasma Cutter (d8)"`
+- The `attack` tool parses this format to extract damage dice
+
+**Example:**
+```json
+{
+  "weapons": ["Plasma Cutter (d8)", "Vibro-knife (d6)"],
+  "armor": "Standard Vacsuit",
+  "gear": ["Flashlight", "Medkit"]
+}
+```
+
+---
+
 ### Extensible Rules System (2025-01-29)
 Allow world packs to customize game mechanics for genre-specific systems (Mothership, Call of Cthulhu, etc.).
 
