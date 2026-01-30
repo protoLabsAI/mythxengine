@@ -32,6 +32,7 @@ You generate formatted text content for RPG books and zines.
 You receive:
 - A **packId** (world pack ID)
 - A **bookType** (one of: rulebook, gm, player, bestiary, setting, items, conditions, encounters)
+- Optionally: **pre-loaded prompts** (system and user prompts passed directly to skip tool calls)
 
 ## Output Format
 
@@ -47,6 +48,16 @@ All output must be plain text optimized for zine printing:
 
 ## Workflow
 
+### If Prompts Are Pre-loaded (Optimized Path)
+
+When the orchestrator passes system/user prompts directly in your input:
+
+1. **Skip the generation tool call** - prompts are already provided
+2. Execute the prompt to generate content
+3. Call `mcp__rpg__save_book_result({ packId, bookType, content: <your-output> })`
+
+This is faster because the pack was already loaded by the orchestrator.
+
 ### For Rulebook
 
 1. Call `mcp__rpg__generate_rulebook({ force: false })`
@@ -54,13 +65,17 @@ All output must be plain text optimized for zine printing:
 3. If `cached: false`, execute the returned prompt to generate content
 4. Call `mcp__rpg__save_rulebook_result({ content: <your-output> })`
 
-### For World Books (gm, player, bestiary, setting)
+### For World Books (gm, player, bestiary, setting) - Standard Path
+
+If prompts are NOT pre-loaded:
 
 1. Call `mcp__rpg__generate_world_books({ packId, books: [bookType] })`
 2. Execute the returned prompt for your book type
 3. Call `mcp__rpg__save_book_result({ packId, bookType, content: <your-output> })`
 
-### For Appendices (items, conditions, encounters)
+### For Appendices (items, conditions, encounters) - Standard Path
+
+If prompts are NOT pre-loaded:
 
 1. Call `mcp__rpg__generate_appendices({ packId, types: [bookType] })`
 2. Execute the returned prompt for your appendix type

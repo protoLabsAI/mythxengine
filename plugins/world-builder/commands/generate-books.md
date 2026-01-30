@@ -79,33 +79,77 @@ If no pack ID provided:
    - Launch `rpg:book-generator` subagent for rulebook
    - Wait for completion
 
-### Phase 4: Generate World Books (Parallel)
+### Phase 4: Pre-load Prompts (Single Pack Load)
 
-Launch 4 book-generator subagents in a SINGLE message:
+Load the pack ONCE and get all prompts upfront to avoid redundant pack loading:
+
+```
+// Get all 4 world book prompts in one call
+const worldBooks = mcp__rpg__generate_world_books({
+  packId,
+  books: ["gm", "player", "bestiary", "setting"]
+})
+
+// Get all 3 appendix prompts in one call
+const appendices = mcp__rpg__generate_appendices({
+  packId,
+  types: ["items", "conditions", "encounters"]
+})
+```
+
+### Phase 5: Generate All Books (Single Parallel Batch)
+
+Launch ALL 7 book-generator subagents in a SINGLE message:
 
 ```
 Task(subagent_type: "rpg:book-generator",
-     prompt: "Generate GM book for pack <id>. Type: gm")
+     prompt: "Generate GM book for pack <id>. Type: gm
+
+              Execute this prompt and save result:
+              System: <worldBooks.prompts.gm.system>
+              User: <worldBooks.prompts.gm.user>")
 Task(subagent_type: "rpg:book-generator",
-     prompt: "Generate player book for pack <id>. Type: player")
+     prompt: "Generate player book for pack <id>. Type: player
+
+              Execute this prompt and save result:
+              System: <worldBooks.prompts.player.system>
+              User: <worldBooks.prompts.player.user>")
 Task(subagent_type: "rpg:book-generator",
-     prompt: "Generate bestiary for pack <id>. Type: bestiary")
+     prompt: "Generate bestiary for pack <id>. Type: bestiary
+
+              Execute this prompt and save result:
+              System: <worldBooks.prompts.bestiary.system>
+              User: <worldBooks.prompts.bestiary.user>")
 Task(subagent_type: "rpg:book-generator",
-     prompt: "Generate campaign setting for pack <id>. Type: setting")
+     prompt: "Generate campaign setting for pack <id>. Type: setting
+
+              Execute this prompt and save result:
+              System: <worldBooks.prompts.setting.system>
+              User: <worldBooks.prompts.setting.user>")
+Task(subagent_type: "rpg:book-generator",
+     prompt: "Generate items appendix for pack <id>. Type: items
+
+              Execute this prompt and save result:
+              System: <appendices.prompts.items.system>
+              User: <appendices.prompts.items.user>")
+Task(subagent_type: "rpg:book-generator",
+     prompt: "Generate conditions appendix for pack <id>. Type: conditions
+
+              Execute this prompt and save result:
+              System: <appendices.prompts.conditions.system>
+              User: <appendices.prompts.conditions.user>")
+Task(subagent_type: "rpg:book-generator",
+     prompt: "Generate encounters appendix for pack <id>. Type: encounters
+
+              Execute this prompt and save result:
+              System: <appendices.prompts.encounters.system>
+              User: <appendices.prompts.encounters.user>")
 ```
 
-### Phase 5: Generate Appendices (Parallel)
-
-Launch 3 book-generator subagents:
-
-```
-Task(subagent_type: "rpg:book-generator",
-     prompt: "Generate items appendix for pack <id>. Type: items")
-Task(subagent_type: "rpg:book-generator",
-     prompt: "Generate conditions appendix for pack <id>. Type: conditions")
-Task(subagent_type: "rpg:book-generator",
-     prompt: "Generate encounters appendix for pack <id>. Type: encounters")
-```
+**Benefits:**
+- Pack loaded only 2 times (once for world books, once for appendices) instead of 7 times
+- All 7 books generated in parallel instead of 4 + 3 sequential batches
+- Each agent receives its prompt directly, no redundant tool calls
 
 ### Phase 6: Report
 
