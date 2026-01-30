@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import type { MCPToolEntry } from "@rpg-mcp/types";
+import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
 import type {
   WorldContentPack,
   WorldMeta,
@@ -63,6 +63,7 @@ export const assembleWorldPackTool: MCPToolEntry = {
       tagline: string;
       aesthetic: { visualStyle: string; tone: string; themes: string[]; inspirations: string[] };
       settings: { lethality: string; magicLevel: string; technologyLevel: string; supernaturalPresence: string };
+      rules?: WorldRulesConfig;
     };
 
     const content = session.generation.generatedContent;
@@ -142,6 +143,8 @@ export const assembleWorldPackTool: MCPToolEntry = {
       situations: situations.length > 0 ? toRecord(situations) : undefined,
       arcs: arcs.length > 0 ? toRecord(arcs) : undefined,
       narrativeGuidance: narrative,
+      // Include rules configuration from seed (if provided)
+      rules: worldSeed.rules,
     };
 
     // Save the world pack

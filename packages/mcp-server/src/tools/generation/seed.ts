@@ -9,6 +9,7 @@ import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
 import { createEmptyGenerationSession } from "@rpg-mcp/types";
 import { sessionManager } from "../../state/manager.js";
+import { buildRulesPromptSection } from "./rules-prompt.js";
 
 const GenerateWorldSeedInput = z.object({
   sessionId: z.string(),
@@ -20,6 +21,8 @@ const GenerateWorldSeedInput = z.object({
     technologyLevel: z.enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"]).optional(),
     supernaturalPresence: z.enum(["subtle", "common", "pervasive"]).optional(),
   }).optional(),
+  /** Optional rules configuration for genre-specific mechanics */
+  rulesConfig: z.any().optional().describe("Optional rules configuration for custom abilities, mechanics, or tests"),
 });
 
 /**
@@ -47,6 +50,10 @@ export const generateWorldSeedTool: MCPToolEntry = {
           supernaturalPresence: { type: "string", enum: ["subtle", "common", "pervasive"] },
         },
         description: "Optional world settings overrides"
+      },
+      rulesConfig: {
+        type: "object",
+        description: "Optional rules configuration for custom abilities, mechanics, or tests (e.g., Mothership-style panic checks)",
       },
     },
     required: ["sessionId", "campaignSeed"],
@@ -89,6 +96,9 @@ export const generateWorldSeedTool: MCPToolEntry = {
     session.generation.status = "seeding";
     await sessionManager.save(session);
 
+    // Build the rules section for the prompt
+    const rulesSection = buildRulesPromptSection(input.rulesConfig);
+
     // Build the system prompt
     const systemPrompt = `You are a world-building expert for tabletop RPGs. You create compelling, internally consistent worlds that are immediately playable.
 
@@ -98,7 +108,7 @@ Your output must be valid JSON matching the WorldSeed schema. Focus on:
 - Seeding interesting archetypes, locations, NPCs, and monsters
 - Ensuring the core conflict drives gameplay
 
-Rules system: Use these 4 abilities (STR, AGI, WIT, CON) with modifiers from -3 to +3. Keep mechanics simple and narrative-focused.`;
+${rulesSection}`;
 
     // Build the user prompt
     const settingsOverrides = input.settings ? `
@@ -109,6 +119,11 @@ ${input.settings.magicLevel ? `- Magic Level: ${input.settings.magicLevel}` : ""
 ${input.settings.technologyLevel ? `- Technology Level: ${input.settings.technologyLevel}` : ""}
 ${input.settings.supernaturalPresence ? `- Supernatural Presence: ${input.settings.supernaturalPresence}` : ""}
 ` : "";
+
+    // Rules config JSON for inclusion in output (if provided)
+    const rulesConfigJson = input.rulesConfig
+      ? `\n  "rules": ${JSON.stringify(input.rulesConfig)},`
+      : "";
 
     const userPrompt = `Create a world seed for this campaign concept:
 
@@ -139,7 +154,7 @@ Output a JSON object with this structure:
     "magicLevel": "none|rare|common|high",
     "technologyLevel": "primitive|medieval|renaissance|industrial|modern|futuristic",
     "supernaturalPresence": "subtle|common|pervasive"
-  },
+  },${rulesConfigJson}
   "coreConflict": "Description of the central conflict",
   "archetypeSeeds": [{"name": "Name", "concept": "Brief concept"}],
   "locationSeeds": [{"name": "Name", "concept": "Brief concept"}],

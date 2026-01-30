@@ -6,8 +6,9 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import type { MCPToolEntry } from "@rpg-mcp/types";
+import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
 import { sessionManager } from "../../state/manager.js";
+import { buildRulesPromptSection } from "./rules-prompt.js";
 
 const GenerateNPCsInput = z.object({
   sessionId: z.string(),
@@ -49,6 +50,7 @@ export const generateNPCsTool: MCPToolEntry = {
       coreConflict: string;
       npcSeeds: Array<{ name: string; concept: string }>;
       locationSeeds: Array<{ name: string; concept: string }>;
+      rules?: WorldRulesConfig;
     };
 
     const stepId = randomUUID();
@@ -69,9 +71,14 @@ export const generateNPCsTool: MCPToolEntry = {
     session.generation.status = "generating";
     await sessionManager.save(session);
 
+    // Build rules section from seed (uses defaults if no custom rules)
+    const rulesSection = buildRulesPromptSection(worldSeed.rules);
+
     const systemPrompt = `You are an NPC designer for tabletop RPGs. Create memorable characters with clear motivations that drive interesting interactions.
 
-Rules:
+${rulesSection}
+
+### NPC Design Guidelines
 - Each NPC needs a clear narrative role (quest_giver, ally, obstacle, information, antagonist, merchant, background)
 - Personality should be distinct and easy to roleplay
 - Motivation drives their actions and creates hooks

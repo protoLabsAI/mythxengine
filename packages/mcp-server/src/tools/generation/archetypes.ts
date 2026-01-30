@@ -6,8 +6,9 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import type { MCPToolEntry } from "@rpg-mcp/types";
+import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
 import { sessionManager } from "../../state/manager.js";
+import { buildRulesPromptSection, buildHPGuidelines } from "./rules-prompt.js";
 
 const GenerateArchetypesInput = z.object({
   sessionId: z.string(),
@@ -49,6 +50,7 @@ export const generateArchetypesTool: MCPToolEntry = {
       settings: { lethality: string; magicLevel: string; technologyLevel: string };
       coreConflict: string;
       archetypeSeeds: Array<{ name: string; concept: string }>;
+      rules?: WorldRulesConfig;
     };
 
     const stepId = randomUUID();
@@ -69,11 +71,18 @@ export const generateArchetypesTool: MCPToolEntry = {
     session.generation.status = "generating";
     await sessionManager.save(session);
 
+    // Build rules section from seed (uses defaults if no custom rules)
+    const rulesSection = buildRulesPromptSection(worldSeed.rules);
+    const hpGuidelines = buildHPGuidelines(worldSeed.rules);
+
     const systemPrompt = `You are a character archetype designer for tabletop RPGs. Create compelling, balanced archetypes that fit the world's tone and offer distinct playstyles.
 
-Rules:
-- Abilities: STR, AGI, WIT, CON (modifiers from -3 to +3, should sum to +2 total)
-- HP ranges: Low (8-10), Medium (10-12), High (12-14), Tank (14-16)
+${rulesSection}
+
+${hpGuidelines}
+
+Design Guidelines:
+- Ability modifiers should sum to approximately +2 total
 - Each archetype needs 2 unique features
 - Starting items should be 3-5 thematic items (reference by ID like "item:weapon-name")
 - Playstyle guidance should help players understand the archetype's role

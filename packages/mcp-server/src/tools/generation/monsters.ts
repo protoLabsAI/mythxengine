@@ -6,8 +6,9 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import type { MCPToolEntry } from "@rpg-mcp/types";
+import type { MCPToolEntry, WorldRulesConfig } from "@rpg-mcp/types";
 import { sessionManager } from "../../state/manager.js";
+import { buildRulesPromptSection, buildMonsterHPGuidelines } from "./rules-prompt.js";
 
 const GenerateMonstersInput = z.object({
   sessionId: z.string(),
@@ -55,6 +56,7 @@ export const generateMonstersTool: MCPToolEntry = {
       settings: { lethality: string; magicLevel: string; supernaturalPresence: string };
       coreConflict: string;
       monsterSeeds: Array<{ name: string; concept: string; threat: string }>;
+      rules?: WorldRulesConfig;
     };
 
     const stepId = randomUUID();
@@ -81,11 +83,17 @@ export const generateMonstersTool: MCPToolEntry = {
     session.generation.status = "generating";
     await sessionManager.save(session);
 
+    // Build rules section from seed (uses defaults if no custom rules)
+    const rulesSection = buildRulesPromptSection(worldSeed.rules);
+    const monsterHPGuidelines = buildMonsterHPGuidelines(worldSeed.rules);
+
     const systemPrompt = `You are a monster designer for tabletop RPGs. Create dangerous, memorable creatures that challenge players and fit the world's tone.
 
-Rules:
-- Abilities: STR, AGI, WIT, CON (modifiers from -3 to +3)
-- HP by tier: Minion (4-6), Standard (10-14), Elite (18-24), Boss (30-40)
+${rulesSection}
+
+${monsterHPGuidelines}
+
+Design Guidelines:
 - Armor: 0-1 for most, 2-3 for heavily armored
 - Each monster needs 1-3 attacks with damage dice (d4, d6, d8, d10, d12)
 - Include morale, tactics, lore, and narrative text

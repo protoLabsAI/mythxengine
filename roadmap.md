@@ -2,21 +2,7 @@
 
 ## In Progress
 
-### Extensible Rules System
-Allow world packs to customize game mechanics for genre-specific systems (Mothership, Call of Cthulhu, etc.).
-
-**Status:** Phase 3 Complete, Phase 4 Pending
-
-| Phase | Description | Status |
-|-------|-------------|--------|
-| Phase 1 | Schema & Types - Define rules configuration types | ✅ Complete |
-| Phase 2 | Engine Parameterization - Update engine to use RulesContext | ✅ Complete |
-| Phase 3 | MCP Integration - Load rules from world pack, pass to tools | ✅ Complete |
-| Phase 4 | Generation Integration - Include rules in LLM prompts | ⏳ Pending |
-
-**Spike Document:** `docs/spikes/extensible-rules-spike.md`
-
-**New MCP Tool:** `roll_custom_test` - Perform custom tests like panic checks, sanity rolls
+*No active work items*
 
 ---
 
@@ -105,24 +91,51 @@ Proper item tracking with weight/slot limits.
 
 ## Completed
 
-### Phase 1: Extensible Rules Schema (2025-01-29)
+### Extensible Rules System (2025-01-29)
+Allow world packs to customize game mechanics for genre-specific systems (Mothership, Call of Cthulhu, etc.).
+
+| Phase | Description |
+|-------|-------------|
+| Phase 1 | Schema & Types - Define rules configuration types |
+| Phase 2 | Engine Parameterization - Update engine to use RulesContext |
+| Phase 3 | MCP Integration - Load rules from world pack, pass to tools |
+| Phase 4 | Generation Integration - Include rules in LLM prompts |
+
+**Spike Document:** `docs/spikes/extensible-rules-spike.md`
+
+**New MCP Tool:** `roll_custom_test` - Perform custom tests like panic checks, sanity rolls
+
+#### Phase 1: Extensible Rules Schema
 - Created `packages/types/src/rules/` with all configuration types
 - AbilitiesConfig, DifficultiesConfig, MechanicsConfig, CustomTestDefinition
 - Zod validation in `packages/worlds/src/schema/rules.ts`
 - Added optional `rules` to WorldContentPack schema
 
-### Phase 2: Engine Parameterization (2025-01-29)
+#### Phase 2: Engine Parameterization
 - Created RulesContext in `packages/engine/src/rules/context.ts`
 - Created `resolveCustomTest()` for panic rolls, sanity checks
 - Updated `resolveTest()`, `resolveAttack()`, `calculateDamage()` to use rules context
 - All changes backwards compatible (rules optional, defaults to base)
 
-### Phase 3: MCP Integration (2025-01-29)
+#### Phase 3: MCP Integration
 - Added `worldPackId` field to `SessionState` for tracking active world pack
 - Created `getRulesForSession()` helper in `packages/mcp-server/src/state/rules.ts`
 - Updated `roll_test` tool to pass rules context to engine
 - Updated `attack` tool to pass rules context to engine
 - Added new `roll_custom_test` tool for genre-specific tests (panic, sanity, etc.)
+
+#### Phase 4: Generation Integration
+- Created `buildRulesPromptSection()` in `packages/mcp-server/src/tools/generation/rules-prompt.ts`
+- Added `rulesConfig` input parameter to `generate_world_seed` tool
+- Updated mechanical generation tools to read rules from world seed and inject into LLM prompts:
+  - `generate_archetypes` - includes rules for ability modifiers, HP guidelines
+  - `generate_monsters` - includes rules for combat mechanics, HP guidelines
+  - `generate_items` - includes rules for abilities (weapon attacks)
+  - `generate_locations` - includes rules for context
+  - `generate_npcs` - includes rules for context
+  - `generate_encounters` - includes rules for abilities, difficulties
+- Narrative tools (`generate_situations`, `generate_arcs`, `generate_narrative`) do not include rules (not mechanically relevant)
+- Updated `assemble_world_pack` to include rules in final world pack output
 
 ---
 
