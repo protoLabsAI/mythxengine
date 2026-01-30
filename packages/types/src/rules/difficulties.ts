@@ -108,12 +108,18 @@ export function findDifficulty(
 
 /**
  * Convert difficulty levels to a record for easy lookup
+ * @throws Error if duplicate IDs are found
  */
 export function difficultiesToRecord(
   difficulties: DifficultyDefinition[]
 ): Record<string, number> {
   const record: Record<string, number> = {};
   for (const d of difficulties) {
+    if (record[d.id] !== undefined) {
+      throw new Error(
+        `Duplicate difficulty ID "${d.id}" with targets ${record[d.id]} and ${d.target}`
+      );
+    }
     record[d.id] = d.target;
   }
   return record;

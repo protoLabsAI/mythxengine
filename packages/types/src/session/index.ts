@@ -12,6 +12,8 @@ import { createInitialGameTime } from "../game/index.js";
 export interface ManifestStep {
   /** Step type (seed, archetypes, monsters, etc.) */
   type: string;
+  /** Step ID linking to session history (handles duplicate step types) */
+  stepId?: string;
   /** Current status */
   status: "in_progress" | "completed" | "failed";
   /** Output file path relative to generation dir */

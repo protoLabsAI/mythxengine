@@ -16,6 +16,26 @@ import {
   getGenerationDir,
 } from "../../state/manager.js";
 
+// Basic validation schema for generated content items (must have id)
+const ContentItemSchema = z.object({ id: z.string().min(1) }).passthrough();
+
+// Validation helpers
+function isValidContentArray(data: unknown): data is unknown[] {
+  if (!Array.isArray(data)) return false;
+  // Validate that all items have id field
+  for (const item of data) {
+    const result = ContentItemSchema.safeParse(item);
+    if (!result.success) return false;
+  }
+  return true;
+}
+
+function isValidWorldSeed(data: unknown): boolean {
+  // World seed should be an object with meta field at minimum
+  if (typeof data !== "object" || data === null) return false;
+  return "meta" in data;
+}
+
 const ResumeGenerationInput = z.object({
   sessionId: z.string(),
   reconstruct: z.boolean().optional().default(false).describe("If true, reconstruct session.generation from step files"),
@@ -135,9 +155,9 @@ async function reconstructSessionGeneration(
     session.generation = createEmptyGenerationSession();
   }
 
-  // Load world seed
+  // Load world seed with validation
   const seedData = await readStepFile(sessionId, "seed.json");
-  if (seedData) {
+  if (seedData && isValidWorldSeed(seedData)) {
     session.generation.worldSeed = seedData;
   }
 
@@ -158,23 +178,31 @@ async function reconstructSessionGeneration(
     const data = await readStepFile(sessionId, file);
     if (data) {
       if (key === "narrative") {
-        session.generation.generatedContent.narrative = data;
+        // Narrative is a plain object, not an array
+        if (typeof data === "object" && data !== null) {
+          session.generation.generatedContent.narrative = data;
+        }
       } else {
         // Handle wrapped arrays (e.g., { archetypes: [...] }) or direct arrays
         const dataObj = data as Record<string, unknown>;
         const unwrapped = dataObj[key] ?? data;
-        if (Array.isArray(unwrapped)) {
+        // Validate array items have id field before assignment
+        if (isValidContentArray(unwrapped)) {
           (session.generation.generatedContent as Record<string, unknown[]>)[key] = unwrapped;
         }
       }
     }
   }
 
-  // Load expansion files
+  // Load expansion files with validation
   const expansionFiles = await listExpansionFiles(sessionId);
   for (const file of expansionFiles) {
     const data = await readStepFile(sessionId, `expansions/${file}`);
     if (!data) continue;
+
+    // Validate expansion data has id field
+    const validationResult = ContentItemSchema.safeParse(data);
+    if (!validationResult.success) continue;
 
     if (file.startsWith("location-")) {
       session.generation.expansions.locations.push(data);

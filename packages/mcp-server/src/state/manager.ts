@@ -6,8 +6,36 @@
 import { readFile, writeFile, mkdir, rm, readdir, rename } from "fs/promises";
 import { join } from "path";
 import { randomUUID } from "crypto";
+import { z } from "zod";
 import type { SessionState, GenerationManifest, ManifestStep } from "@rpg-mcp/types";
 import { createEmptySession } from "@rpg-mcp/types";
+
+// Zod schema for manifest validation
+const ManifestStepSchema = z.object({
+  type: z.string(),
+  stepId: z.string().optional(),
+  status: z.enum(["in_progress", "completed", "failed"]),
+  file: z.string().optional(),
+  completedAt: z.string().optional(),
+  error: z.string().optional(),
+  generatedIds: z.array(z.string()).optional(),
+});
+
+const GenerationManifestSchema = z.object({
+  sessionId: z.string(),
+  campaignSeed: z.string(),
+  tier: z.enum(["small", "medium", "large"]),
+  rulesConfig: z.unknown().optional(),
+  settings: z.object({
+    lethality: z.enum(["low", "medium", "high", "brutal"]).optional(),
+    magicLevel: z.enum(["none", "rare", "common", "high"]).optional(),
+    technologyLevel: z.enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"]).optional(),
+    supernaturalPresence: z.enum(["subtle", "common", "pervasive"]).optional(),
+  }).optional(),
+  createdAt: z.string(),
+  status: z.enum(["seeding", "generating", "expanding", "assembling", "complete"]),
+  steps: z.array(ManifestStepSchema),
+});
 
 // Default data directory
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
@@ -77,11 +105,21 @@ export async function readStepFile(
 }
 
 /**
- * Read the generation manifest
+ * Read the generation manifest with validation
  */
 export async function readManifest(sessionId: string): Promise<GenerationManifest | null> {
   const result = await readStepFile(sessionId, "manifest.json");
-  return result as GenerationManifest | null;
+  if (result === null) {
+    return null;
+  }
+
+  // Validate manifest structure
+  const parsed = GenerationManifestSchema.safeParse(result);
+  if (!parsed.success) {
+    throw new Error(`Invalid manifest format: ${parsed.error.message}`);
+  }
+
+  return parsed.data;
 }
 
 /**
@@ -145,16 +183,19 @@ export function findManifestStep(
 
 /**
  * Update a step's status in the manifest
+ * @returns true if step was found and updated, false otherwise
  */
 export function updateManifestStep(
   manifest: GenerationManifest,
   type: string,
   updates: Partial<ManifestStep>
-): void {
+): boolean {
   const step = manifest.steps.find((s) => s.type === type);
   if (step) {
     Object.assign(step, updates);
+    return true;
   }
+  return false;
 }
 
 /**

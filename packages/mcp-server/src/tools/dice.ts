@@ -273,7 +273,8 @@ export const rollCustomTestTool: MCPToolEntry = {
     // Find the custom test definition
     const testDef = findCustomTest(rules, input.testId);
     if (!testDef) {
-      throw new Error(`Custom test not found: ${input.testId}. Available tests: ${rules.rules.customTests.map(t => t.id).join(", ") || "(none)"}`);
+      const availableTests = rules.rules.customTests?.map(t => t.id).join(", ") || "(none)";
+      throw new Error(`Custom test not found: ${input.testId}. Available tests: ${availableTests}`);
     }
 
     const rng = createRNG(session.rng);

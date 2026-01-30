@@ -11,7 +11,9 @@ import {
   type CriticalsConfig,
   type DamageConfig,
   type AbilityDefinition,
+  type WorldRulesConfig,
   resolveRules,
+  validateRulesConfig,
   isCriticalSuccess,
   isCriticalFailure,
 } from "@rpg-mcp/types";
@@ -24,7 +26,7 @@ export interface RulesContext {
   rules: ResolvedRules;
 }
 
-// Cached default rules
+// Cached default rules (module-level singleton)
 let defaultRulesCache: ResolvedRules | null = null;
 
 /**
@@ -38,14 +40,36 @@ export function getDefaultRulesContext(): RulesContext {
 }
 
 /**
+ * Reset the default rules cache.
+ * Intended for test isolation - call in beforeEach/afterEach to prevent
+ * test pollution from cached state.
+ */
+export function resetDefaultRulesCache(): void {
+  defaultRulesCache = null;
+}
+
+/**
  * Create a rules context from a world pack's rules config
+ * @throws Error if rulesConfig is invalid
  */
 export function createRulesContext(rulesConfig?: unknown): RulesContext {
   if (!rulesConfig) {
     return getDefaultRulesContext();
   }
-  // Type assertion - assumes validation happened at load time
-  return { rules: resolveRules(rulesConfig as Parameters<typeof resolveRules>[0]) };
+
+  // Basic structure check
+  if (typeof rulesConfig !== "object" || rulesConfig === null) {
+    throw new Error("rulesConfig must be an object");
+  }
+
+  // Validate the config
+  const config = rulesConfig as WorldRulesConfig;
+  const errors = validateRulesConfig(config);
+  if (errors.length > 0) {
+    throw new Error(`Invalid rules config: ${errors.join("; ")}`);
+  }
+
+  return { rules: resolveRules(config) };
 }
 
 /**

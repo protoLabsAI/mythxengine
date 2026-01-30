@@ -277,9 +277,14 @@ export const updateCharacterTool: MCPToolEntry = {
     }
 
     if (input.removeWeapon) {
-      const idx = character.equipment.weapons.findIndex(w =>
-        w.toLowerCase().includes(input.removeWeapon!.toLowerCase())
-      );
+      // Use exact case-insensitive match to avoid removing wrong weapons
+      // (e.g., "Sword" should not match "Longsword")
+      const searchTerm = input.removeWeapon.toLowerCase();
+      const idx = character.equipment.weapons.findIndex(w => {
+        // Extract weapon name (before any parenthetical damage notation)
+        const weaponName = w.split("(")[0].trim().toLowerCase();
+        return weaponName === searchTerm || w.toLowerCase() === searchTerm;
+      });
       if (idx >= 0) {
         const removed = character.equipment.weapons.splice(idx, 1)[0];
         changes.push(`Removed weapon: ${removed}`);

@@ -200,12 +200,112 @@ export const CustomTestRollSchema = z.object({
 export type CustomTestRoll = z.infer<typeof CustomTestRollSchema>;
 
 /**
- * Effect schema (simplified - references the full Effect type)
- * This allows any effect object, validated at runtime
+ * Advantage/disadvantage scope
  */
-export const EffectSchema = z.object({
-  type: z.string(),
-}).passthrough();
+const AdvantageScopeSchema = z.enum(["attacks", "defense", "skill_tests", "all"]);
+
+/**
+ * Effect schemas - discriminated union of all effect types
+ */
+const ModifyAbilityEffectSchema = z.object({
+  type: z.literal("MODIFY_ABILITY"),
+  ability: z.string(),
+  amount: z.number(),
+});
+
+const ModifySkillEffectSchema = z.object({
+  type: z.literal("MODIFY_SKILL"),
+  skillId: z.string(),
+  amount: z.number(),
+});
+
+const ModifyHpEffectSchema = z.object({
+  type: z.literal("MODIFY_HP"),
+  amount: z.number(),
+});
+
+const ModifyDefenseEffectSchema = z.object({
+  type: z.literal("MODIFY_DEFENSE"),
+  amount: z.number(),
+});
+
+const AddConditionEffectSchema = z.object({
+  type: z.literal("ADD_CONDITION"),
+  conditionId: z.string(),
+});
+
+const RemoveConditionEffectSchema = z.object({
+  type: z.literal("REMOVE_CONDITION"),
+  conditionId: z.string(),
+});
+
+const SetFlagEffectSchema = z.object({
+  type: z.literal("SET_FLAG"),
+  flag: z.string(),
+  value: z.boolean(),
+});
+
+const DealDamageEffectSchema = z.object({
+  type: z.literal("DEAL_DAMAGE"),
+  targetId: z.string(),
+  amount: z.union([z.number(), z.string()]),
+  damageType: z.string(),
+});
+
+const HealEffectSchema = z.object({
+  type: z.literal("HEAL"),
+  targetId: z.string(),
+  amount: z.union([z.number(), z.string()]),
+});
+
+const NarrativeEffectSchema = z.object({
+  type: z.literal("NARRATIVE"),
+  text: z.string(),
+});
+
+const GrantAdvantageEffectSchema = z.object({
+  type: z.literal("GRANT_ADVANTAGE"),
+  scope: AdvantageScopeSchema,
+  skills: z.array(z.string()).optional(),
+});
+
+const GrantDisadvantageEffectSchema = z.object({
+  type: z.literal("GRANT_DISADVANTAGE"),
+  scope: AdvantageScopeSchema,
+  skills: z.array(z.string()).optional(),
+});
+
+const ResistanceEffectSchema = z.object({
+  type: z.literal("RESISTANCE"),
+  damageType: z.string(),
+  multiplier: z.number().optional(),
+});
+
+const VulnerabilityEffectSchema = z.object({
+  type: z.literal("VULNERABILITY"),
+  damageType: z.string(),
+  multiplier: z.number().optional(),
+});
+
+/**
+ * Effect schema - discriminated union of all effect types
+ */
+export const EffectSchema = z.discriminatedUnion("type", [
+  ModifyAbilityEffectSchema,
+  ModifySkillEffectSchema,
+  ModifyHpEffectSchema,
+  ModifyDefenseEffectSchema,
+  AddConditionEffectSchema,
+  RemoveConditionEffectSchema,
+  SetFlagEffectSchema,
+  DealDamageEffectSchema,
+  HealEffectSchema,
+  NarrativeEffectSchema,
+  GrantAdvantageEffectSchema,
+  GrantDisadvantageEffectSchema,
+  ResistanceEffectSchema,
+  VulnerabilityEffectSchema,
+]);
 
 /**
  * A single entry in an outcome table

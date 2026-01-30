@@ -208,10 +208,11 @@ export function parseFormula(
   formula: string
 ): (abilities: Record<string, number>) => number {
   return (abilities: Record<string, number>): number => {
-    // Replace ability references with values
+    // Replace ability references with values using split/join for safety
+    // (avoids RegExp construction from ability IDs which could cause ReDoS)
     let expr = formula;
     for (const [id, value] of Object.entries(abilities)) {
-      expr = expr.replace(new RegExp(`\\{${id}\\}`, "g"), String(value));
+      expr = expr.split(`{${id}}`).join(String(value));
     }
 
     // Basic safety check - only allow numbers, operators, parentheses, spaces

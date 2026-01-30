@@ -137,7 +137,9 @@ function buildDifficultiesSection(rules: WorldRulesConfig): string {
     difficulties = [...difficulties, ...config.add];
   }
 
-  const diffLines = difficulties.map(d => `- ${d.name.toUpperCase()}: DC ${d.target}`);
+  // Sort by target value for consistent display
+  const sorted = [...difficulties].sort((a, b) => a.target - b.target);
+  const diffLines = sorted.map(d => `- ${d.name.toUpperCase()}: DC ${d.target}`);
 
   return `### Difficulty Levels
 ${diffLines.join("\n")}`;

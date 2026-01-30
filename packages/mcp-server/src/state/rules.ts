@@ -27,29 +27,10 @@ const rulesCache: Map<string, RulesContext> = new Map();
  * @returns RulesContext for the session
  */
 export async function getRulesForSession(session: SessionState): Promise<RulesContext> {
-  // No world pack - use defaults
   if (!session.worldPackId) {
     return getDefaultRulesContext();
   }
-
-  // Check cache first
-  const cached = rulesCache.get(session.worldPackId);
-  if (cached) {
-    return cached;
-  }
-
-  // Load world pack and extract rules
-  const worldPack = await worldPackManager.get(session.worldPackId);
-  if (!worldPack) {
-    // World pack not found - fall back to defaults
-    return getDefaultRulesContext();
-  }
-
-  // Create rules context from world pack config
-  const rules = createRulesContext(worldPack.rules);
-  rulesCache.set(session.worldPackId, rules);
-
-  return rules;
+  return getRulesForWorldPack(session.worldPackId);
 }
 
 /**
@@ -80,6 +61,7 @@ export async function getRulesForWorldPack(packId: string): Promise<RulesContext
 
 /**
  * Clear the rules cache (useful when world pack is updated)
+ * @param packId - If provided, clears only that pack's cache. Otherwise clears all.
  */
 export function clearRulesCache(packId?: string): void {
   if (packId) {
@@ -87,11 +69,4 @@ export function clearRulesCache(packId?: string): void {
   } else {
     rulesCache.clear();
   }
-}
-
-/**
- * Invalidate rules cache when a world pack is saved/deleted
- */
-export function invalidateRulesCache(packId: string): void {
-  rulesCache.delete(packId);
 }

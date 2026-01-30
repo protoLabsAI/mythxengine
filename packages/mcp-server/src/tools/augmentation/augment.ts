@@ -142,15 +142,18 @@ export const startAugmentationTool: MCPToolEntry = {
   },
 };
 
+// Minimal schemas for content validation - ensure required fields are present
+const ContentIdSchema = z.object({ id: z.string().min(1) }).passthrough();
+
 const MergeAugmentationInput = z.object({
   packId: z.string().describe("World pack ID to merge into"),
   content: z.object({
-    monsters: z.array(z.any()).optional(),
-    items: z.array(z.any()).optional(),
-    npcs: z.array(z.any()).optional(),
-    locations: z.array(z.any()).optional(),
-    encounters: z.array(z.any()).optional(),
-    archetypes: z.array(z.any()).optional(),
+    monsters: z.array(ContentIdSchema).optional(),
+    items: z.array(ContentIdSchema).optional(),
+    npcs: z.array(ContentIdSchema.extend({ locations: z.array(z.string()).optional() })).optional(),
+    locations: z.array(ContentIdSchema).optional(),
+    encounters: z.array(ContentIdSchema.extend({ locationId: z.string().optional() })).optional(),
+    archetypes: z.array(ContentIdSchema).optional(),
   }).describe("New content to merge"),
   autoLink: z.boolean().optional().describe("Auto-link NPCs to locations, monsters to encounters (default: true)"),
 });
@@ -194,10 +197,12 @@ export const mergeAugmentationTool: MCPToolEntry = {
     const added: Record<string, number> = {};
 
     // Merge each content type
+    // Note: Type assertions used because Zod's passthrough() validates id at runtime,
+    // but TypeScript can't infer the full shape. LLM-generated content has full structure.
     if (input.content.monsters?.length) {
       for (const monster of input.content.monsters) {
         if (monster.id && !worldPack.monsters[monster.id]) {
-          worldPack.monsters[monster.id] = monster;
+          worldPack.monsters[monster.id] = monster as unknown as (typeof worldPack.monsters)[string];
           added.monsters = (added.monsters || 0) + 1;
         }
       }
@@ -206,7 +211,7 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.items?.length) {
       for (const item of input.content.items) {
         if (item.id && !worldPack.items[item.id]) {
-          worldPack.items[item.id] = item;
+          worldPack.items[item.id] = item as unknown as (typeof worldPack.items)[string];
           added.items = (added.items || 0) + 1;
         }
       }
@@ -215,14 +220,20 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.npcs?.length) {
       for (const npc of input.content.npcs) {
         if (npc.id && !worldPack.npcs[npc.id]) {
-          worldPack.npcs[npc.id] = npc;
+          worldPack.npcs[npc.id] = npc as unknown as (typeof worldPack.npcs)[string];
           added.npcs = (added.npcs || 0) + 1;
 
           // Auto-link: add NPC to their locations
           if (autoLink && npc.locations?.length) {
             for (const locId of npc.locations) {
-              if (worldPack.locations[locId] && !worldPack.locations[locId].npcs.includes(npc.id)) {
-                worldPack.locations[locId].npcs.push(npc.id);
+              if (worldPack.locations[locId]) {
+                // Initialize npcs array if missing
+                if (!Array.isArray(worldPack.locations[locId].npcs)) {
+                  worldPack.locations[locId].npcs = [];
+                }
+                if (!worldPack.locations[locId].npcs.includes(npc.id)) {
+                  worldPack.locations[locId].npcs.push(npc.id);
+                }
               }
             }
           }
@@ -233,7 +244,7 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.locations?.length) {
       for (const location of input.content.locations) {
         if (location.id && !worldPack.locations[location.id]) {
-          worldPack.locations[location.id] = location;
+          worldPack.locations[location.id] = location as unknown as (typeof worldPack.locations)[string];
           added.locations = (added.locations || 0) + 1;
         }
       }
@@ -242,11 +253,15 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.encounters?.length) {
       for (const encounter of input.content.encounters) {
         if (encounter.id && !worldPack.encounters[encounter.id]) {
-          worldPack.encounters[encounter.id] = encounter;
+          worldPack.encounters[encounter.id] = encounter as unknown as (typeof worldPack.encounters)[string];
           added.encounters = (added.encounters || 0) + 1;
 
           // Auto-link: add encounter to location if specified
           if (autoLink && encounter.locationId && worldPack.locations[encounter.locationId]) {
+            // Initialize encounters array if missing
+            if (!Array.isArray(worldPack.locations[encounter.locationId].encounters)) {
+              worldPack.locations[encounter.locationId].encounters = [];
+            }
             if (!worldPack.locations[encounter.locationId].encounters.includes(encounter.id)) {
               worldPack.locations[encounter.locationId].encounters.push(encounter.id);
             }
@@ -258,7 +273,7 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.archetypes?.length) {
       for (const archetype of input.content.archetypes) {
         if (archetype.id && !worldPack.archetypes[archetype.id]) {
-          worldPack.archetypes[archetype.id] = archetype;
+          worldPack.archetypes[archetype.id] = archetype as unknown as (typeof worldPack.archetypes)[string];
           added.archetypes = (added.archetypes || 0) + 1;
         }
       }

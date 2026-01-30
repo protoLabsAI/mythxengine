@@ -227,8 +227,12 @@ export const saveGenerationResultTool: MCPToolEntry = {
       // Also update manifest if it exists
       const manifest = await readManifest(input.sessionId);
       if (manifest) {
-        const manifestStep = manifest.steps.find((s) => s.type === step.type);
+        // Match by stepId to handle duplicate step types correctly
+        const manifestStep = manifest.steps.find(
+          (s) => s.stepId === step.id || (s.type === step.type && !s.stepId)
+        );
         if (manifestStep) {
+          manifestStep.stepId = step.id; // Ensure stepId is persisted
           manifestStep.status = "failed";
           manifestStep.error = step.error;
           manifestStep.completedAt = step.completedAt;
@@ -269,8 +273,12 @@ export const saveGenerationResultTool: MCPToolEntry = {
     // Update manifest
     const manifest = await readManifest(input.sessionId);
     if (manifest) {
-      const manifestStep = manifest.steps.find((s) => s.type === step.type);
+      // Match by stepId to handle duplicate step types correctly
+      const manifestStep = manifest.steps.find(
+        (s) => s.stepId === step.id || (s.type === step.type && !s.stepId)
+      );
       if (manifestStep) {
+        manifestStep.stepId = step.id; // Ensure stepId is persisted
         manifestStep.status = "completed";
         manifestStep.completedAt = step.completedAt;
         manifestStep.generatedIds = step.generatedIds;

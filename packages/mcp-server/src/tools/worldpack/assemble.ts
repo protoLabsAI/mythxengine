@@ -293,7 +293,7 @@ async function getContentWithFallback(
 }
 
 /**
- * Get expansions with file fallback
+ * Get expansions with file fallback (per-array check)
  */
 async function getExpansionsWithFallback(
   sessionId: string,
@@ -306,30 +306,31 @@ async function getExpansionsWithFallback(
 ): Promise<typeof expansions> {
   const result = { ...expansions };
 
-  // If all expansion arrays are empty, try loading from files
-  const isEmpty =
-    result.locations.length === 0 &&
-    result.archetypes.length === 0 &&
-    result.npcs.length === 0 &&
-    result.monsters.length === 0;
+  // Check each array individually and load from files if empty
+  const files = await listExpansionFiles(sessionId);
 
-  if (isEmpty) {
-    const files = await listExpansionFiles(sessionId);
-    for (const file of files) {
-      const data = await readStepFile(sessionId, `expansions/${file}`);
-      if (!data) continue;
-
-      if (file.startsWith("location-")) {
-        result.locations.push(data);
-      } else if (file.startsWith("archetype-")) {
-        result.archetypes.push(data);
-      } else if (file.startsWith("npc-")) {
-        result.npcs.push(data);
-      } else if (file.startsWith("monster-")) {
-        result.monsters.push(data);
+  // Helper to load expansion files matching a prefix into an array
+  async function loadIfEmpty(
+    key: keyof typeof result,
+    prefix: string
+  ): Promise<void> {
+    if (result[key].length === 0) {
+      for (const file of files) {
+        if (file.startsWith(prefix)) {
+          const data = await readStepFile(sessionId, `expansions/${file}`);
+          if (data) {
+            result[key].push(data);
+          }
+        }
       }
     }
   }
+
+  // Load each expansion type independently if its array is empty
+  await loadIfEmpty("locations", "location-");
+  await loadIfEmpty("archetypes", "archetype-");
+  await loadIfEmpty("npcs", "npc-");
+  await loadIfEmpty("monsters", "monster-");
 
   return result;
 }

@@ -117,18 +117,38 @@ export function generateCheatsheet(pack: WorldContentPack): string {
   lines.push(`# ${meta.name} - Quick Reference`);
   lines.push("");
 
-  // Rules Summary
+  // Rules Summary - use pack rules config if available, otherwise defaults
+  const rules = pack.rules;
+
+  // Difficulty values (from config or defaults)
+  const easyDC = rules?.difficulties?.replace?.find(d => d.id === "EASY")?.target
+    ?? rules?.difficulties?.add?.find(d => d.id === "EASY")?.target
+    ?? 8;
+  const standardDC = rules?.difficulties?.replace?.find(d => d.id === "STANDARD")?.target
+    ?? rules?.difficulties?.add?.find(d => d.id === "STANDARD")?.target
+    ?? 12;
+  const hardDC = rules?.difficulties?.replace?.find(d => d.id === "HARD")?.target
+    ?? rules?.difficulties?.add?.find(d => d.id === "HARD")?.target
+    ?? 16;
+  const extremeDC = rules?.difficulties?.replace?.find(d => d.id === "EXTREME")?.target
+    ?? rules?.difficulties?.add?.find(d => d.id === "EXTREME")?.target
+    ?? 20;
+
+  // Combat values (from config or defaults)
+  const defenseBase = rules?.mechanics?.defense?.base ?? 10;
+  const defenseAbility = rules?.mechanics?.defense?.ability ?? "AGI";
+
   lines.push("## Rules Summary");
   lines.push("");
   lines.push("### Tests");
   lines.push("Roll d20 + ability modifier + skill (if applicable) vs Difficulty:");
-  lines.push("- **Easy**: 8");
-  lines.push("- **Standard**: 12");
-  lines.push("- **Hard**: 16");
-  lines.push("- **Extreme**: 20");
+  lines.push(`- **Easy**: ${easyDC}`);
+  lines.push(`- **Standard**: ${standardDC}`);
+  lines.push(`- **Hard**: ${hardDC}`);
+  lines.push(`- **Extreme**: ${extremeDC}`);
   lines.push("");
   lines.push("### Combat");
-  lines.push("- **Attack**: d20 + ability vs 10 + target's AGI");
+  lines.push(`- **Attack**: d20 + ability vs ${defenseBase} + target's ${defenseAbility}`);
   lines.push("- **Damage**: Roll weapon damage, subtract armor");
   lines.push("- **Advantage**: Roll 2d20, keep highest");
   lines.push("- **Disadvantage**: Roll 2d20, keep lowest");

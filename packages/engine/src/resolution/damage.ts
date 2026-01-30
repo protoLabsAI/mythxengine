@@ -42,7 +42,7 @@ export function calculateDamage(
   let armorReduction = 0;
   if (damageConfig.subtractArmor) {
     armorReduction = Math.min(armor, rawDamage);
-    damage = rawDamage - armor;
+    damage = rawDamage - armorReduction;
   }
 
   // Apply minimum damage

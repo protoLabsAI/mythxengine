@@ -235,7 +235,6 @@ function detectSituationCycles(
   const cycles: string[] = [];
   const visited = new Set<string>();
   const recursionStack = new Set<string>();
-  const parent = new Map<string, string>();
 
   function dfs(situationId: string, path: string[]): boolean {
     if (recursionStack.has(situationId)) {
@@ -258,7 +257,6 @@ function detectSituationCycles(
       for (const lead of situation.outgoingLeads) {
         const targetId = lead.targetSituationId;
         if (situations[targetId]) {
-          parent.set(targetId, situationId);
           dfs(targetId, [...path, situationId]);
         }
       }
