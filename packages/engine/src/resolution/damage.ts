@@ -5,6 +5,8 @@
 import type { Weapon, DiceResult } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
+import type { RulesContext } from "../rules/context.js";
+import { getDefaultRulesContext, getDamageConfig } from "../rules/context.js";
 
 export interface DamageResult {
   damage: number;
@@ -16,23 +18,35 @@ export interface DamageResult {
 /**
  * Calculate damage from an attack
  *
- * Damage = weapon die + ability mod - armor (minimum 0)
+ * Default: Damage = weapon die + ability mod - armor (minimum 0)
+ * Respects rules context for addAbility, subtractArmor, minimumDamage
  */
 export function calculateDamage(
   weapon: Weapon,
   abilityMod: number,
   armor: number,
-  rng: RNG
+  rng: RNG,
+  rules: RulesContext = getDefaultRulesContext()
 ): DamageResult {
+  const damageConfig = getDamageConfig(rules);
+
   // Roll weapon damage
   const roll = rollDice(weapon.damage, rng);
 
-  // Raw damage = roll + ability mod
-  const rawDamage = roll.total + abilityMod;
+  // Raw damage = roll + ability mod (if configured)
+  const abilityBonus = damageConfig.addAbility ? abilityMod : 0;
+  const rawDamage = roll.total + abilityBonus;
 
-  // Apply armor reduction (minimum 0 damage)
-  const armorReduction = Math.min(armor, rawDamage);
-  const damage = Math.max(0, rawDamage - armor);
+  // Apply armor reduction (if configured)
+  let damage = rawDamage;
+  let armorReduction = 0;
+  if (damageConfig.subtractArmor) {
+    armorReduction = Math.min(armor, rawDamage);
+    damage = rawDamage - armor;
+  }
+
+  // Apply minimum damage
+  damage = Math.max(damageConfig.minimumDamage, damage);
 
   return {
     damage,

@@ -1,0 +1,159 @@
+/**
+ * Rules Context
+ *
+ * Provides resolved rules to engine functions.
+ * When no rules context is provided, default rules are used.
+ */
+
+import {
+  type ResolvedRules,
+  type ResolvedMechanics,
+  type CriticalsConfig,
+  type DamageConfig,
+  type AbilityDefinition,
+  resolveRules,
+  isCriticalSuccess,
+  isCriticalFailure,
+} from "@rpg-mcp/types";
+
+/**
+ * Rules context for engine functions
+ */
+export interface RulesContext {
+  /** Fully resolved rules */
+  rules: ResolvedRules;
+}
+
+// Cached default rules
+let defaultRulesCache: ResolvedRules | null = null;
+
+/**
+ * Get or create default rules (cached)
+ */
+export function getDefaultRulesContext(): RulesContext {
+  if (!defaultRulesCache) {
+    defaultRulesCache = resolveRules();
+  }
+  return { rules: defaultRulesCache };
+}
+
+/**
+ * Create a rules context from a world pack's rules config
+ */
+export function createRulesContext(rulesConfig?: unknown): RulesContext {
+  if (!rulesConfig) {
+    return getDefaultRulesContext();
+  }
+  // Type assertion - assumes validation happened at load time
+  return { rules: resolveRules(rulesConfig as Parameters<typeof resolveRules>[0]) };
+}
+
+/**
+ * Get the mechanics config from rules context
+ */
+export function getMechanics(ctx: RulesContext): ResolvedMechanics {
+  return ctx.rules.mechanics;
+}
+
+/**
+ * Get the criticals config from rules context
+ */
+export function getCriticals(ctx: RulesContext): CriticalsConfig {
+  return ctx.rules.mechanics.criticals;
+}
+
+/**
+ * Check if a natural roll is a critical success using rules context
+ */
+export function checkCriticalSuccess(ctx: RulesContext, natural: number): boolean {
+  return isCriticalSuccess(natural, ctx.rules.mechanics.criticals);
+}
+
+/**
+ * Check if a natural roll is a critical failure using rules context
+ */
+export function checkCriticalFailure(ctx: RulesContext, natural: number): boolean {
+  return isCriticalFailure(natural, ctx.rules.mechanics.criticals);
+}
+
+/**
+ * Get ability definition by ID
+ */
+export function getAbilityDefinition(
+  ctx: RulesContext,
+  abilityId: string
+): AbilityDefinition | undefined {
+  return ctx.rules.abilityMap.get(abilityId);
+}
+
+/**
+ * Check if an ability ID is valid in this rules context
+ */
+export function isValidAbility(ctx: RulesContext, abilityId: string): boolean {
+  return ctx.rules.abilityMap.has(abilityId);
+}
+
+/**
+ * Get the defense ability (AGI by default, or from rules config)
+ */
+export function getDefenseAbility(ctx: RulesContext): string {
+  return ctx.rules.mechanics.defense.ability ?? "AGI";
+}
+
+/**
+ * Get the base defense value
+ */
+export function getBaseDefense(ctx: RulesContext): number {
+  return ctx.rules.mechanics.defense.base;
+}
+
+/**
+ * Calculate defense target for a defender
+ */
+export function calculateDefenseTarget(
+  ctx: RulesContext,
+  defenderAbilities: Record<string, number>
+): number {
+  const { base, ability } = ctx.rules.mechanics.defense;
+  const abilityId = ability ?? "AGI";
+  const abilityMod = defenderAbilities[abilityId] ?? 0;
+  return base + abilityMod;
+}
+
+/**
+ * Get the damage config from rules context
+ */
+export function getDamageConfig(ctx: RulesContext): DamageConfig {
+  return ctx.rules.mechanics.damage;
+}
+
+/**
+ * Get resistance multiplier from rules
+ */
+export function getResistanceMultiplier(ctx: RulesContext): number {
+  return ctx.rules.mechanics.resistanceMultiplier;
+}
+
+/**
+ * Get vulnerability multiplier from rules
+ */
+export function getVulnerabilityMultiplier(ctx: RulesContext): number {
+  return ctx.rules.mechanics.vulnerabilityMultiplier;
+}
+
+/**
+ * Check if this is a roll-under system
+ */
+export function isRollUnder(ctx: RulesContext): boolean {
+  return ctx.rules.mechanics.rollUnder?.enabled ?? false;
+}
+
+/**
+ * Get the dice to use for tests (d20 or d100 for roll-under)
+ */
+export function getTestDice(ctx: RulesContext): string {
+  if (ctx.rules.mechanics.rollUnder?.enabled) {
+    return ctx.rules.mechanics.rollUnder.dice;
+  }
+  return "d20";
+}

@@ -203,6 +203,10 @@ export interface SessionState {
   discoveredLeads?: DiscoveredLead[];
   /** NPC relationship tracking */
   relationships?: Record<string, NPCRelationship>;
+
+  // World pack & rules (Phase 3: Extensible Rules)
+  /** ID of the active world pack (for rules context) */
+  worldPackId?: string;
 }
 
 /**

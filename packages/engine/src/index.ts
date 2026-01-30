@@ -12,3 +12,6 @@ export * from "./dice/index.js";
 
 // Resolution
 export * from "./resolution/index.js";
+
+// Rules
+export * from "./rules/index.js";

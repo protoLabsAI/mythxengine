@@ -11,6 +11,13 @@ import type {
 } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
+import type { RulesContext } from "../rules/context.js";
+import {
+  getDefaultRulesContext,
+  checkCriticalSuccess,
+  checkCriticalFailure,
+  getTestDice,
+} from "../rules/context.js";
 
 export interface TestOptions {
   character: Character;
@@ -23,6 +30,8 @@ export interface TestOptions {
   advantageSources?: string[];
   /** Explicit sources of disadvantage (e.g., "darkness", "wounded") */
   disadvantageSources?: string[];
+  /** Rules context (uses defaults if not provided) */
+  rules?: RulesContext;
 }
 
 /**
@@ -121,8 +130,7 @@ function getConditionAdvantage(
  *
  * Roll d20 + ability + skill + modifiers vs difficulty
  *
- * Critical success on natural 20 (always succeeds)
- * Critical failure on natural 1 (always fails)
+ * Critical success/failure based on rules context (default: nat 20/1)
  *
  * Supports advantage/disadvantage:
  * - Explicit sources passed via advantageSources/disadvantageSources
@@ -139,6 +147,7 @@ export function resolveTest(options: TestOptions): TestResult {
     rng,
     advantageSources = [],
     disadvantageSources = [],
+    rules = getDefaultRulesContext(),
   } = options;
 
   // Determine which ability to use
@@ -176,14 +185,20 @@ export function resolveTest(options: TestOptions): TestResult {
     allDisadvantageSources
   );
 
-  // Roll with advantage/disadvantage
-  const roll = rollWithAdvantage("d20", rng, advantageState);
+  // Roll with advantage/disadvantage (dice type from rules)
+  const dice = getTestDice(rules);
+  const roll = rollWithAdvantage(dice, rng, advantageState);
   const total = roll.natural + totalMod;
 
-  // Determine success
-  const natural20 = roll.natural === 20;
-  const natural1 = roll.natural === 1;
-  const success = natural20 || (!natural1 && total >= difficulty);
+  // Check for criticals using rules context
+  const isCritSuccess = checkCriticalSuccess(rules, roll.natural);
+  const isCritFail = checkCriticalFailure(rules, roll.natural);
+
+  // Determine success using rules context
+  const { criticals } = rules.rules.mechanics;
+  const autoSucceeds = isCritSuccess && criticals.autoSuccess;
+  const autoFails = isCritFail && criticals.autoFailure;
+  const success = autoSucceeds || (!autoFails && total >= difficulty);
 
   return {
     skill: skill ?? "",
@@ -196,11 +211,11 @@ export function resolveTest(options: TestOptions): TestResult {
     roll: {
       ...roll,
       total,
-      critical: natural20 ? "success" : natural1 ? "failure" : undefined,
+      critical: isCritSuccess ? "success" : isCritFail ? "failure" : undefined,
     },
     success,
     margin: total - difficulty,
-    critical: natural20 || natural1,
+    critical: isCritSuccess || isCritFail,
     advantageState,
   };
 }

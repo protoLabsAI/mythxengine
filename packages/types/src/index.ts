@@ -7,6 +7,9 @@
 // Game types
 export * from "./game/index.js";
 
+// Rules configuration types
+export * from "./rules/index.js";
+
 // Session types
 export * from "./session/index.js";
 

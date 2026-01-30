@@ -14,6 +14,8 @@ export interface Abilities {
   WIT: number;
   /** Toughness, HP, endurance, resistance */
   CON: number;
+  /** Allow indexing by ability name string */
+  [key: string]: number;
 }
 
 export type AbilityName = keyof Abilities;
