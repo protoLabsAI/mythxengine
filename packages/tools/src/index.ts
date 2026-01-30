@@ -1,0 +1,40 @@
+/**
+ * @rpg-mcp/tools
+ *
+ * Transport-agnostic shared tools for RPG MCP.
+ * Works with both MCP server and LangGraph.
+ */
+
+// Re-export shared types from @rpg-mcp/types
+export type {
+  SharedToolDefinition,
+  ToolContext,
+  ISessionManager,
+  IWorldPackManager,
+  IEventBus,
+  BusEvent,
+  GetRulesFunction,
+  IRulesContext,
+  ToolResult,
+} from "@rpg-mcp/types";
+export { defineSharedTool, nullEventBus, toolResult } from "@rpg-mcp/types";
+
+// Adapters
+export * from "./adapters/index.js";
+
+// Context factories
+export * from "./context/index.js";
+
+// Events
+export * from "./events/index.js";
+
+// Tool domains
+export * from "./dice/index.js";
+
+// Aggregate all tools for convenience
+import { diceTools } from "./dice/index.js";
+
+/**
+ * All shared tools
+ */
+export const allSharedTools = [...diceTools];

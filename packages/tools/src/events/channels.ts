@@ -1,0 +1,117 @@
+/**
+ * Event Channels and Types
+ *
+ * Defines channel naming conventions and standard event types
+ * for the EventBus communication system.
+ */
+
+// ============================================================================
+// Channel Naming Conventions
+// ============================================================================
+
+/**
+ * Game-related channel generators
+ * Follows Redis-style naming: session:{id}:{domain}
+ */
+export const GameChannels = {
+  // Session-scoped channels
+  /** Root session channel */
+  session: (sessionId: string) => `session:${sessionId}`,
+  /** Chat/dialogue events */
+  chat: (sessionId: string) => `session:${sessionId}:chat`,
+  /** State change events */
+  state: (sessionId: string) => `session:${sessionId}:state`,
+  /** Combat events */
+  combat: (sessionId: string) => `session:${sessionId}:combat`,
+  /** Agent/AI events */
+  agent: (sessionId: string) => `session:${sessionId}:agent`,
+  /** Dice/RNG events */
+  dice: (sessionId: string) => `session:${sessionId}:dice`,
+  /** Character events */
+  character: (sessionId: string) => `session:${sessionId}:character`,
+  /** GM tool events */
+  gm: (sessionId: string) => `session:${sessionId}:gm`,
+
+  // Pattern-based subscriptions (Redis-style wildcards)
+  /** All session channels */
+  allSessions: "session:*",
+  /** All chat channels */
+  allChat: "session:*:chat",
+  /** All state channels */
+  allState: "session:*:state",
+  /** All combat channels */
+  allCombat: "session:*:combat",
+} as const;
+
+// ============================================================================
+// Event Type Constants
+// ============================================================================
+
+/**
+ * Standard event types for the RPG system
+ * Activates and extends the existing GameEvent types from @rpg-mcp/types
+ */
+export const EventTypes = {
+  // Session events
+  SESSION_CREATED: "SESSION_CREATED",
+  SESSION_UPDATED: "SESSION_UPDATED",
+  SESSION_DELETED: "SESSION_DELETED",
+
+  // Character events
+  CHARACTER_CREATED: "CHARACTER_CREATED",
+  CHARACTER_UPDATED: "CHARACTER_UPDATED",
+  CHARACTER_DELETED: "CHARACTER_DELETED",
+  CHARACTER_DEFEATED: "CHARACTER_DEFEATED",
+
+  // Dice events
+  DICE_ROLLED: "DICE_ROLLED",
+  TEST_RESOLVED: "TEST_RESOLVED",
+  CUSTOM_TEST_RESOLVED: "CUSTOM_TEST_RESOLVED",
+
+  // Combat events (matches existing GameEvent types)
+  COMBAT_STARTED: "COMBAT_STARTED",
+  COMBAT_ENDED: "COMBAT_ENDED",
+  TURN_ADVANCED: "TURN_ADVANCED",
+  DAMAGE_DEALT: "DAMAGE_DEALT",
+  DAMAGE_TAKEN: "DAMAGE_TAKEN",
+  CONDITION_APPLIED: "CONDITION_APPLIED",
+  CONDITION_REMOVED: "CONDITION_REMOVED",
+
+  // Scene events
+  SCENE_ENTERED: "SCENE_ENTERED",
+
+  // Flag/state events
+  FLAG_SET: "FLAG_SET",
+  RNG_ADVANCED: "RNG_ADVANCED",
+
+  // GM tool events
+  CLOCK_STARTED: "CLOCK_STARTED",
+  CLOCK_TICKED: "CLOCK_TICKED",
+  CLOCK_PAUSED: "CLOCK_PAUSED",
+  CLOCK_RESUMED: "CLOCK_RESUMED",
+  LEAD_REVEALED: "LEAD_REVEALED",
+  RELATIONSHIP_UPDATED: "RELATIONSHIP_UPDATED",
+
+  // Time events
+  TIME_ADVANCED: "TIME_ADVANCED",
+  DEADLINE_ADDED: "DEADLINE_ADDED",
+  DEADLINE_EXPIRED: "DEADLINE_EXPIRED",
+  DEADLINE_REMOVED: "DEADLINE_REMOVED",
+
+  // Player events
+  PLAYER_JOINED: "PLAYER_JOINED",
+  PLAYER_LEFT: "PLAYER_LEFT",
+  PLAYER_INPUT_REQUESTED: "PLAYER_INPUT_REQUESTED",
+  PLAYER_ACTION_SUBMITTED: "PLAYER_ACTION_SUBMITTED",
+
+  // Investigation events
+  INVESTIGATION_STARTED: "INVESTIGATION_STARTED",
+  EVIDENCE_ADDED: "EVIDENCE_ADDED",
+  HYPOTHESIS_ADDED: "HYPOTHESIS_ADDED",
+  CLUE_REVEALED: "CLUE_REVEALED",
+
+  // Error events
+  ERROR: "ERROR",
+} as const;
+
+export type EventType = (typeof EventTypes)[keyof typeof EventTypes];

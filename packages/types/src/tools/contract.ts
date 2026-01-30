@@ -72,3 +72,6 @@ export function errorOutput(code: string, message: string, field?: string): Tool
     errors: [{ code, message, field }],
   };
 }
+
+// Re-export shared tool types
+export * from "./shared.js";

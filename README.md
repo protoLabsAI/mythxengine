@@ -51,6 +51,7 @@ rpg-mcp/
 ├── packages/
 │   ├── types/        # Core type definitions (Zod schemas)
 │   ├── engine/       # Pure game mechanics (dice, combat, RNG)
+│   ├── tools/        # Transport-agnostic shared tools
 │   ├── mcp-server/   # MCP server with tools and resources
 │   ├── prompts/      # Agent prompts with Langfuse integration
 │   └── worlds/       # World pack schemas and definitions
@@ -64,14 +65,16 @@ rpg-mcp/
 ### Package Dependencies
 
 ```
-@rpg-mcp/types
+@rpg-mcp/types          (zod only)
      ↑
-@rpg-mcp/engine
+@rpg-mcp/engine         (depends on types)
      ↑
-@rpg-mcp/mcp-server
+@rpg-mcp/tools          (depends on types, engine)
+     ↑
+@rpg-mcp/mcp-server     (depends on tools, types, engine, worlds)
 
-@rpg-mcp/prompts (standalone)
-@rpg-mcp/worlds (depends on types)
+@rpg-mcp/prompts        (standalone, Langfuse integration)
+@rpg-mcp/worlds         (depends on types)
 ```
 
 ## MCP Tools (~80 tools)
@@ -135,6 +138,13 @@ Pure game mechanics implementation:
 - Combat resolution
 - Character state management
 
+### @rpg-mcp/tools
+Transport-agnostic shared tool definitions:
+- Zod schemas as single source of truth
+- MCP and LangGraph adapters
+- EventBus for real-time sync (optional)
+- Context injection for storage abstraction
+
 ### @rpg-mcp/mcp-server
 MCP server implementation with:
 - Tool handlers (~80 tools)
@@ -194,14 +204,38 @@ World pack definitions and schemas:
 
 ## Development
 
-### Adding a New Tool
+### Adding a Shared Tool (Recommended)
+
+1. Create tool in `packages/tools/src/<domain>/`
+2. Define input schema with Zod
+3. Use `defineSharedTool()` helper
+4. Export from domain `index.ts`
+5. Re-export from `packages/tools/src/index.ts`
+6. MCP adapter automatically converts Zod → JSON Schema
+
+```typescript
+// packages/tools/src/dice/roll-dice.ts
+export const rollDiceTool = defineSharedTool({
+  name: "roll_dice",
+  description: "Roll dice using standard notation",
+  inputSchema: z.object({
+    expression: z.string().describe("e.g., '2d6+3'"),
+    sessionId: z.string().optional(),
+  }),
+  handler: async (input, ctx) => {
+    // Access ctx.sessions, ctx.worldPacks, ctx.eventBus
+    return { total: 7 };
+  },
+});
+```
+
+### Adding a Legacy MCP Tool
 
 1. Create tool in `packages/mcp-server/src/tools/`
-2. Define input schema with Zod
+2. Define input schema with Zod and JSON Schema (manually synced)
 3. Create handler function
 4. Export `MCPToolEntry`
 5. Add to tools array in module
-6. Re-export from `tools/index.ts`
 
 ### Adding a New Prompt
 
