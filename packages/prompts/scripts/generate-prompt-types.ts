@@ -65,6 +65,35 @@ const DEFAULT_PROMPTS = [
     labels: ['production'],
     tags: ['rpg-mcp', 'shared'],
   },
+  // Deep Agent prompts
+  {
+    name: 'RPG MCP Deep Agent System',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent'],
+  },
+  {
+    name: 'RPG MCP Combat Resolver',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'combat'],
+  },
+  {
+    name: 'RPG MCP World Generator',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'world-gen'],
+  },
+  {
+    name: 'RPG MCP AI Player',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'ai-player'],
+  },
 ];
 
 /**

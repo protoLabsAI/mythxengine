@@ -16,6 +16,10 @@ export enum PromptName {
   ActionResolution = 'RPG MCP Action Resolution',
   CombatNarration = 'RPG MCP Combat Narration',
   ToneGuide = 'RPG MCP Tone Guide',
+  DeepAgentSystem = 'RPG MCP Deep Agent System',
+  CombatResolver = 'RPG MCP Combat Resolver',
+  WorldGenerator = 'RPG MCP World Generator',
+  AiPlayer = 'RPG MCP AI Player',
 }
 
 /**
@@ -27,7 +31,11 @@ export type PromptNameType =
   | 'RPG MCP Game Master System'
   | 'RPG MCP Action Resolution'
   | 'RPG MCP Combat Narration'
-  | 'RPG MCP Tone Guide';
+  | 'RPG MCP Tone Guide'
+  | 'RPG MCP Deep Agent System'
+  | 'RPG MCP Combat Resolver'
+  | 'RPG MCP World Generator'
+  | 'RPG MCP AI Player';
 
 /**
  * Metadata for each prompt
@@ -79,5 +87,29 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     type: 'text',
     labels: ["production"],
     tags: ["rpg-mcp","shared"],
+  },
+  'RPG MCP Deep Agent System': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent"],
+  },
+  'RPG MCP Combat Resolver': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","combat"],
+  },
+  'RPG MCP World Generator': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","world-gen"],
+  },
+  'RPG MCP AI Player': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","ai-player"],
   },
 };

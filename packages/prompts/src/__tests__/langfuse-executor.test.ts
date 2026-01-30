@@ -44,7 +44,12 @@ describe('getAvailablePrompts', () => {
     expect(prompts).toContain('RPG MCP World Creator System');
     expect(prompts).toContain('RPG MCP Game Master System');
     expect(prompts).toContain('RPG MCP Tone Guide');
-    expect(prompts.length).toBe(6);
+    // Now includes 4 additional deep-agent prompts
+    expect(prompts).toContain('RPG MCP Deep Agent System');
+    expect(prompts).toContain('RPG MCP Combat Resolver');
+    expect(prompts).toContain('RPG MCP World Generator');
+    expect(prompts).toContain('RPG MCP AI Player');
+    expect(prompts.length).toBe(10);
   });
 });
 
