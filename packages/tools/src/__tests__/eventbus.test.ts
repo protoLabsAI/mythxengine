@@ -100,6 +100,40 @@ describe("createInMemoryEventBus", () => {
     expect(handler2).toHaveBeenCalledTimes(1);
   });
 
+  it("psubscribe matches double-wildcard patterns", () => {
+    const eventBus = createInMemoryEventBus();
+    const handler = vi.fn();
+
+    eventBus.psubscribe("session:**", handler);
+
+    eventBus.publish(
+      "session:123",
+      createEvent("TEST", "session:123", { level: 1 })
+    );
+    eventBus.publish(
+      "session:123:state",
+      createEvent("TEST", "session:123:state", { level: 2 })
+    );
+    eventBus.publish(
+      "session:123:state:nested",
+      createEvent("TEST", "session:123:state:nested", { level: 3 })
+    );
+
+    expect(handler).toHaveBeenCalledTimes(3);
+  });
+
+  it("psubscribe does not match with wrong prefix", () => {
+    const eventBus = createInMemoryEventBus();
+    const handler = vi.fn();
+
+    eventBus.psubscribe("session:**", handler);
+
+    eventBus.publish("other:123", createEvent("TEST", "other:123", {}));
+    eventBus.publish("sessions:123", createEvent("TEST", "sessions:123", {}));
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("catches and logs handler errors", () => {
     const eventBus = createInMemoryEventBus();
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});

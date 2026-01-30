@@ -12,7 +12,7 @@ import type {
   ISessionManager,
   IWorldPackManager,
   GetRulesFunction,
-  nullEventBus,
+  IEventBus,
 } from "@rpg-mcp/types";
 
 /**
@@ -28,6 +28,15 @@ export interface MCPContextConfig {
 }
 
 /**
+ * No-op EventBus for MCP (file-based, no real-time sync needed)
+ */
+const nullEventBus: IEventBus = {
+  publish: () => {},
+  subscribe: () => () => {},
+  psubscribe: () => () => {},
+};
+
+/**
  * Create a ToolContext for the MCP server
  *
  * Uses the nullEventBus since MCP is file-based with no real-time sync.
@@ -36,18 +45,11 @@ export interface MCPContextConfig {
  * @returns ToolContext configured for MCP
  */
 export function createMCPContext(config: MCPContextConfig): ToolContext {
-  // Import nullEventBus dynamically to avoid issues with re-exports
-  const eventBus: typeof nullEventBus = {
-    publish: () => {},
-    subscribe: () => () => {},
-    psubscribe: () => () => {},
-  };
-
   return {
     sessions: config.sessions,
     worldPacks: config.worldPacks,
     getRules: config.getRules,
-    eventBus,
+    eventBus: nullEventBus,
   };
 }
 

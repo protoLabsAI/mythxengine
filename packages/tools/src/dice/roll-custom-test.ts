@@ -13,6 +13,7 @@ import {
   type RulesContext,
 } from "@rpg-mcp/engine";
 import { EventTypes } from "../events/channels.js";
+import { emitCustomTestResolved } from "../events/emitters.js";
 
 /**
  * Input schema for roll_custom_test
@@ -130,6 +131,19 @@ export const rollCustomTestTool = defineSharedTool({
     if (result.effects.length > 0) {
       response.effects = result.effects;
     }
+
+    // Emit event for real-time sync
+    emitCustomTestResolved(ctx.eventBus, input.sessionId, {
+      characterId: input.characterId,
+      characterName: character.name,
+      testId: result.testId,
+      testName: testDef.name,
+      success: result.success,
+      critical: result.critical,
+      outcome: result.outcome.description,
+      roll: result.roll.total,
+      target: result.target,
+    });
 
     return response;
   },

@@ -88,6 +88,34 @@ export function emitTestResolved(
 }
 
 /**
+ * Emit a custom test resolved event
+ */
+export function emitCustomTestResolved(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    characterId: string;
+    characterName: string;
+    testId: string;
+    testName: string;
+    success: boolean;
+    critical: boolean;
+    outcome: string;
+    roll: number;
+    target: number;
+  },
+  toolId = "roll_custom_test"
+): void {
+  const channel = GameChannels.dice(sessionId);
+  const event = createEvent(EventTypes.CUSTOM_TEST_RESOLVED, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
  * Emit a session updated event
  */
 export function emitSessionUpdated(

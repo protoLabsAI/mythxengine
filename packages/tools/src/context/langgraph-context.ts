@@ -145,14 +145,57 @@ export function createInMemoryEventBus(): IEventBus {
 /**
  * Match a Redis-style pattern against a channel name
  * Supports * (single segment) and ** (multiple segments)
+ *
+ * Uses iterative segment matching to avoid ReDoS vulnerabilities.
  */
 function matchPattern(pattern: string, channel: string): boolean {
-  // Convert pattern to regex
-  const regexStr = pattern
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&") // Escape special regex chars
-    .replace(/\*\*/g, ".*") // ** matches anything
-    .replace(/\*/g, "[^:]*"); // * matches single segment
+  const patternParts = pattern.split(":");
+  const channelParts = channel.split(":");
 
-  const regex = new RegExp(`^${regexStr}$`);
-  return regex.test(channel);
+  let pi = 0; // pattern index
+  let ci = 0; // channel index
+
+  while (pi < patternParts.length && ci < channelParts.length) {
+    const pp = patternParts[pi];
+
+    if (pp === "**") {
+      // ** matches zero or more segments
+      // If this is the last pattern part, match everything remaining
+      if (pi === patternParts.length - 1) {
+        return true;
+      }
+      // Try to match the next pattern part against remaining channel parts
+      const nextPattern = patternParts[pi + 1];
+      while (ci < channelParts.length) {
+        if (
+          nextPattern === "*" ||
+          nextPattern === channelParts[ci] ||
+          nextPattern === "**"
+        ) {
+          break;
+        }
+        ci++;
+      }
+      pi++;
+    } else if (pp === "*") {
+      // * matches exactly one segment (any value)
+      pi++;
+      ci++;
+    } else {
+      // Literal match
+      if (pp !== channelParts[ci]) {
+        return false;
+      }
+      pi++;
+      ci++;
+    }
+  }
+
+  // Handle trailing ** which can match zero segments
+  while (pi < patternParts.length && patternParts[pi] === "**") {
+    pi++;
+  }
+
+  // Both must be exhausted for a match
+  return pi === patternParts.length && ci === channelParts.length;
 }

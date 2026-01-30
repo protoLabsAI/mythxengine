@@ -42,8 +42,16 @@ export const diceTools: MCPToolEntry[] = toMCPTools(
 );
 
 // Re-export individual tools for backward compatibility
-export const rollDiceTool = diceTools.find((t) => t.name === "roll_dice")!;
-export const rollTestTool = diceTools.find((t) => t.name === "roll_test")!;
-export const rollCustomTestTool = diceTools.find(
-  (t) => t.name === "roll_custom_test"
-)!;
+function getToolOrThrow(name: string): MCPToolEntry {
+  const tool = diceTools.find((t) => t.name === name);
+  if (!tool) {
+    throw new Error(
+      `Missing tool: ${name}. Available: ${diceTools.map((t) => t.name).join(", ")}`
+    );
+  }
+  return tool;
+}
+
+export const rollDiceTool = getToolOrThrow("roll_dice");
+export const rollTestTool = getToolOrThrow("roll_test");
+export const rollCustomTestTool = getToolOrThrow("roll_custom_test");
