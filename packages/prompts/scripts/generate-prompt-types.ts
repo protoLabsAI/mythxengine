@@ -94,6 +94,28 @@ const DEFAULT_PROMPTS = [
     labels: ['production'],
     tags: ['rpg-mcp', 'deep-agent', 'ai-player'],
   },
+  // Deep Agent subagent prompts
+  {
+    name: 'RPG MCP GM Researcher',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'subagent'],
+  },
+  {
+    name: 'RPG MCP Player Researcher',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'subagent'],
+  },
+  {
+    name: 'RPG MCP Deep Roleplay',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'subagent', 'roleplay'],
+  },
 ];
 
 /**

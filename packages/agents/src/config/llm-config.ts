@@ -93,7 +93,7 @@ export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
 export const DEFAULT_MODELS: Record<RPGModelCategory, string> = {
   fast: "claude-haiku-4-5",
   smart: "claude-sonnet-4-5",
-  creative: "claude-haiku-4-5",
+  creative: "claude-sonnet-4-5", // High creativity uses Sonnet with high temperature
 };
 
 /**

@@ -1,13 +1,12 @@
 /**
  * Subagent Exports
- *
- * CompiledSubAgents for deterministic game mechanics
- * and LLM subagent configurations.
  */
 
 // Combat resolver (deterministic StateGraph)
 export {
   combatResolverGraph,
+  resolveCombat,
+  stateToOutput as combatStateToOutput,
   type CombatResolverInput,
   type CombatResolverOutput,
 } from "./combat-resolver.js";
@@ -15,15 +14,22 @@ export {
 // World generator (parallel Send() pattern)
 export {
   worldGenGraph,
+  generateWorld,
+  stateToOutput as worldGenStateToOutput,
   type WorldGenInput,
   type WorldGenOutput,
 } from "./world-gen.js";
 
-// LLM subagent configurations
+// LLM subagent factories
 export {
-  gmResearcherConfig,
-  playerResearcherConfig,
-  deepRoleplayConfig,
-  aiPlayerConfig,
-  type SubagentConfig,
+  createGmResearcherSubagent,
+  createPlayerResearcherSubagent,
+  createDeepRoleplaySubagent,
+  createAiPlayerSubagent,
+  filterToolsByName,
+  GM_RESEARCHER_TOOLS,
+  PLAYER_RESEARCHER_TOOLS,
+  DEEP_ROLEPLAY_TOOLS,
+  AI_PLAYER_TOOLS,
+  type RPGSubAgent,
 } from "./llm-subagents.js";

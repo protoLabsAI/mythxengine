@@ -33,6 +33,10 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP Combat Resolver': resolve(__dirname, './raw/deep-agent/combat-resolver.md'),
   'RPG MCP World Generator': resolve(__dirname, './raw/deep-agent/world-generator.md'),
   'RPG MCP AI Player': resolve(__dirname, './raw/deep-agent/ai-player.md'),
+  // Deep Agent subagent prompts
+  'RPG MCP GM Researcher': resolve(__dirname, './raw/deep-agent/gm-researcher.md'),
+  'RPG MCP Player Researcher': resolve(__dirname, './raw/deep-agent/player-researcher.md'),
+  'RPG MCP Deep Roleplay': resolve(__dirname, './raw/deep-agent/deep-roleplay.md'),
 };
 
 /**
