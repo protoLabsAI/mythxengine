@@ -9,12 +9,15 @@ Design patterns and architectural decisions used in this MCP server.
      ↑
 @rpg-mcp/engine         Pure logic, depends only on types
      ↑
+@rpg-mcp/tools          Transport-agnostic tools with adapters
+     ↑
 @rpg-mcp/mcp-server     I/O layer: MCP protocol, file system, state
 ```
 
 This layering ensures:
 - Types are reusable everywhere
 - Engine is fully testable without mocks
+- Tools work with MCP, LangGraph, or any future transport
 - Server is the only place with side effects
 
 ---
@@ -95,9 +98,90 @@ function mulberry32(seed: number): () => number {
 
 ---
 
+## Shared Tool Pattern
+
+Tools are defined once in `@rpg-mcp/tools` and adapted for different transports:
+
+```typescript
+// packages/tools/src/dice/roll-dice.ts
+import { z } from "zod";
+import type { SharedToolDefinition, ToolContext } from "@rpg-mcp/types";
+
+export const RollDiceInputSchema = z.object({
+  expression: z.string().describe("Dice expression like '2d6+3'"),
+  sessionId: z.string().optional().describe("Session ID for deterministic RNG"),
+});
+
+export const rollDiceTool: SharedToolDefinition<typeof RollDiceInputSchema, RollDiceOutput> = {
+  name: "roll_dice",
+  description: "Roll dice using standard notation",
+  inputSchema: RollDiceInputSchema,  // Zod is single source of truth
+  emits: ["DICE_ROLLED"],             // Optional: events emitted
+  handler: async (input, ctx) => {
+    // ctx provides storage and event bus
+    const session = input.sessionId
+      ? await ctx.sessions.get(input.sessionId)
+      : null;
+    // ... implementation
+    return { expression: input.expression, total: 7 };
+  },
+};
+```
+
+### ToolContext Abstraction
+
+Tools receive a context that abstracts storage and events:
+
+```typescript
+interface ToolContext {
+  sessions: ISessionManager;      // Session CRUD
+  worldPacks: IWorldPackManager;  // World pack CRUD
+  getRules: GetRulesFunction;     // Rules context loader
+  eventBus: IEventBus;            // Event emission (optional)
+}
+```
+
+This enables:
+- **MCP Server**: File storage + nullEventBus (no-op)
+- **LangGraph**: Memory/PayloadCMS + real EventBus
+- **Testing**: Mock storage + spy EventBus
+
+### Transport Adapters
+
+**MCP Adapter** (`toMCPTools`):
+```typescript
+// Converts Zod → JSON Schema, injects context
+const mcpTools = toMCPTools(diceTools, createMCPContext());
+```
+
+**LangGraph Adapter** (`toLangGraphTools`):
+```typescript
+// Wraps as LangChain StructuredTool with event emission
+const lgTools = toLangGraphTools(diceTools, () => langGraphContext);
+```
+
+### EventBus for Real-time Sync
+
+```typescript
+// MCP: no-op (file-based, no real-time needs)
+export const nullEventBus: IEventBus = {
+  publish: () => {},
+  subscribe: () => () => {},
+  psubscribe: () => () => {},
+};
+
+// LangGraph: Memory or Redis implementation
+eventBus.publish(GameChannels.state(sessionId), {
+  type: EventTypes.DICE_ROLLED,
+  payload: { expression, result },
+});
+```
+
+---
+
 ## Tool Contract Pattern
 
-Every tool follows a consistent structure:
+Every MCP tool follows a consistent structure:
 
 ```typescript
 interface MCPToolEntry {
@@ -110,27 +194,22 @@ interface MCPToolEntry {
 
 ### Input Validation
 
-Use Zod for runtime validation:
+Shared tools use Zod as single source of truth. The adapter converts Zod → JSON Schema automatically via `zod-to-json-schema`:
 
 ```typescript
-const InputSchema = z.object({
+// Shared tool - Zod only
+export const InputSchema = z.object({
   sessionId: z.string().min(1),
   characterId: z.string().min(1),
   damage: z.number().min(0),
 });
 
-handler: async (args: unknown) => {
-  const input = InputSchema.parse(args);  // Throws on invalid
-  // ... use input.sessionId, input.characterId, input.damage
-}
+// MCP adapter handles conversion
+const mcpTool = toMCPTool(sharedTool, ctx);
+// mcpTool.inputSchema is now JSON Schema
 ```
 
-### Why Both Zod and JSON Schema?
-
-- **JSON Schema** - MCP protocol requirement, shown to AI
-- **Zod** - Runtime validation, type inference, better errors
-
-Keep them in sync manually (or use `zod-to-json-schema` for automation).
+Legacy tools still require manual JSON Schema that must be kept in sync with Zod.
 
 ---
 
@@ -344,74 +423,114 @@ function processConditions(combatant: Combatant): void {
 
 ## Tool Organization Pattern
 
-Group tools by domain:
+### Shared Tools (`packages/tools/`)
+
+Transport-agnostic tool definitions:
 
 ```
-tools/
-├── index.ts              # Registry factory, exports all tools
-├── dice.ts               # roll_dice, roll_test
-├── characters.ts         # Character CRUD
-├── sessions.ts           # Session management
-├── combat.ts             # Combat tracker
-├── time.ts               # Game time, deadlines
-├── players.ts            # Multi-player support
-├── turns.ts              # Turn coordination
-├── clocks.ts             # Situation clocks
-├── leads.ts              # Lead/clue discovery
-├── relationships.ts      # NPC relationships
-├── gm-guidance.ts        # Contextual GM advice
-├── scene-framing.ts      # Scene pacing
-├── encounters.ts         # Encounter generation
-├── investigation.ts      # Mystery tracking
-├── portable-clues.ts     # Flexible clues
-├── engagement.ts         # Engagement hooks
-├── generation/           # World generation tools
+packages/tools/src/
+├── index.ts              # Re-exports all tools + adapters
+├── helpers.ts            # defineSharedTool utility
+├── adapters/
 │   ├── index.ts
-│   ├── world-seed.ts
-│   ├── archetypes.ts
-│   └── ...
-├── expansion/            # World expansion tools
+│   ├── mcp-adapter.ts    # SharedTool → MCPToolEntry
+│   ├── langgraph-adapter.ts  # SharedTool → LangGraph tool
+│   └── zod-to-json.ts    # Zod → JSON Schema
+├── context/
 │   ├── index.ts
-│   └── ...
-└── worldpack/            # World pack management
+│   ├── mcp-context.ts    # File storage + nullEventBus
+│   └── langgraph-context.ts  # With real EventBus
+├── events/
+│   ├── index.ts
+│   ├── channels.ts       # GameChannels, EventTypes
+│   └── emitters.ts       # Helper functions
+└── dice/                 # Domain: dice tools
     ├── index.ts
-    ├── assemble.ts
-    ├── validate.ts
-    ├── export.ts
-    ├── manage.ts
-    ├── summary.ts        # Compact reference (~15KB)
-    └── lookup.ts         # On-demand entity details
+    ├── roll-dice.ts
+    ├── roll-test.ts
+    └── roll-custom-test.ts
 ```
 
-Each file exports:
-1. Individual tool entries (for testing)
-2. Array of all tools (for registration)
+Each shared tool exports:
+1. Input schema (Zod)
+2. Tool definition (`SharedToolDefinition`)
+3. Domain index re-exports all tools as array
 
 ```typescript
-// characters.ts
-export const createCharacterTool: MCPToolEntry = { ... };
-export const getCharacterTool: MCPToolEntry = { ... };
-export const updateCharacterTool: MCPToolEntry = { ... };
+// packages/tools/src/dice/roll-dice.ts
+export const RollDiceInputSchema = z.object({ ... });
+export const rollDiceTool: SharedToolDefinition<...> = { ... };
 
-export const characterTools = [
-  createCharacterTool,
-  getCharacterTool,
-  updateCharacterTool,
-];
+// packages/tools/src/dice/index.ts
+export * from "./roll-dice.js";
+export * from "./roll-test.js";
+export const diceTools = [rollDiceTool, rollTestTool, rollCustomTestTool];
 ```
 
+### MCP Server Tools (`packages/mcp-server/src/tools/`)
+
+MCP-specific adapters that bridge shared tools:
+
+```
+packages/mcp-server/src/tools/
+├── index.ts              # Registry factory, exports all tools
+├── dice.ts               # Uses shared diceTools via adapter
+├── characters.ts         # Legacy (not yet migrated)
+├── sessions.ts
+├── combat.ts
+├── time.ts
+├── players.ts
+├── turns.ts
+├── clocks.ts
+├── leads.ts
+├── relationships.ts
+├── gm-guidance.ts
+├── scene-framing.ts
+├── encounters.ts
+├── investigation.ts
+├── portable-clues.ts
+├── engagement.ts
+├── generation/
+├── expansion/
+└── worldpack/
+```
+
+Migrated tools use the adapter pattern:
+
 ```typescript
-// index.ts
-import { characterTools } from "./characters.js";
-import { combatTools } from "./combat.js";
+// packages/mcp-server/src/tools/dice.ts
+import { diceTools as sharedDiceTools, toMCPTools, createMCPContext } from "@rpg-mcp/tools";
+
+export const diceTools: MCPToolEntry[] = toMCPTools(
+  sharedDiceTools,
+  createMCPContext({ sessions, worldPacks, getRules })
+);
+```
+
+Legacy tools still define JSON Schema manually:
+
+```typescript
+// packages/mcp-server/src/tools/characters.ts (legacy)
+export const createCharacterTool: MCPToolEntry = {
+  name: "create_character",
+  description: "...",
+  inputSchema: { /* manual JSON Schema */ },
+  handler: async (args) => { ... },
+};
+```
+
+### Registry Pattern
+
+```typescript
+// packages/mcp-server/src/tools/index.ts
+import { diceTools } from "./dice.js";       // Migrated (shared)
+import { characterTools } from "./characters.js";  // Legacy
 
 export function createToolRegistry(): MCPToolRegistry {
   const registry = new Map();
-
-  for (const tool of [...characterTools, ...combatTools]) {
+  for (const tool of [...diceTools, ...characterTools]) {
     registry.set(tool.name, tool);
   }
-
   return registry;
 }
 ```

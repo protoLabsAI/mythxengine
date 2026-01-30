@@ -30,6 +30,7 @@ rpg-mcp/
 ├── packages/
 │   ├── types/           # Core type definitions (zero deps except zod)
 │   ├── engine/          # Pure game mechanics (RNG, dice, combat)
+│   ├── tools/           # Transport-agnostic shared tools
 │   ├── mcp-server/      # MCP server with tools and state
 │   ├── prompts/         # Agent prompts with Langfuse integration
 │   └── worlds/          # World pack schemas and definitions
@@ -49,7 +50,9 @@ rpg-mcp/
      ↑
 @rpg-mcp/engine         (depends on types)
      ↑
-@rpg-mcp/mcp-server     (depends on types, engine, worlds, @modelcontextprotocol/sdk)
+@rpg-mcp/tools          (depends on types, engine)
+     ↑
+@rpg-mcp/mcp-server     (depends on tools, types, engine, worlds, @modelcontextprotocol/sdk)
 
 @rpg-mcp/prompts        (standalone, Langfuse integration)
 @rpg-mcp/worlds         (depends on types)
@@ -259,10 +262,55 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ## Development
 
-### Adding a New Tool
+### Adding a Shared Tool (Recommended)
+
+Shared tools are transport-agnostic and work with both MCP and LangGraph.
+
+1. Create tool in `packages/tools/src/<domain>/`
+2. Define input schema with Zod (single source of truth)
+3. Use `defineSharedTool()` helper
+4. Export from domain `index.ts`
+5. Re-export from `packages/tools/src/index.ts`
+
+```typescript
+// packages/tools/src/dice/roll-dice.ts
+import { z } from "zod";
+import { defineSharedTool } from "../helpers.js";
+import { EventTypes, GameChannels, emitEvent } from "../events/index.js";
+
+export const RollDiceInputSchema = z.object({
+  expression: z.string().describe("Dice expression like '2d6+3'"),
+  sessionId: z.string().optional().describe("Session ID for deterministic RNG"),
+});
+
+export const rollDiceTool = defineSharedTool({
+  name: "roll_dice",
+  description: "Roll dice using standard notation",
+  inputSchema: RollDiceInputSchema,
+  emits: [EventTypes.DICE_ROLLED],
+  handler: async (input, ctx) => {
+    // Access storage via ctx.sessions, ctx.worldPacks
+    // Emit events via ctx.eventBus (no-op for MCP, real for LangGraph)
+    const session = input.sessionId
+      ? await ctx.sessions.get(input.sessionId)
+      : null;
+    // ... implementation
+    return { expression: input.expression, total: 7 };
+  },
+});
+```
+
+The MCP adapter in `packages/mcp-server/src/tools/` automatically:
+- Converts Zod schema to JSON Schema
+- Injects the ToolContext
+- Validates input at runtime
+
+### Adding a Legacy MCP Tool
+
+For tools not yet migrated to shared format:
 
 1. Create tool in `packages/mcp-server/src/tools/`
-2. Define input schema with Zod
+2. Define input schema with Zod AND JSON Schema (keep in sync manually)
 3. Create handler function
 4. Export MCPToolEntry
 5. Add to tools array in module

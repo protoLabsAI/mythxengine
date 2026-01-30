@@ -1,0 +1,201 @@
+/**
+ * Shared Tool Architecture Types
+ *
+ * Transport-agnostic interfaces that work with both MCP server and LangGraph.
+ * Future-proofed for PayloadCMS persistence and EventBus real-time sync.
+ */
+
+import { z } from "zod";
+import type { SessionState } from "../session/index.js";
+import type { GameEvent } from "../game/index.js";
+
+// ============================================================================
+// Storage Provider Interfaces (abstracts File vs PayloadCMS)
+// ============================================================================
+
+/**
+ * Session storage interface - abstracts file-based vs database persistence
+ */
+export interface ISessionManager {
+  /** Get a session by ID, returns null if not found */
+  get(sessionId: string): Promise<SessionState | null>;
+  /** Get or create a session */
+  getOrCreate(sessionId: string, name?: string): Promise<SessionState>;
+  /** Save session state */
+  save(state: SessionState): Promise<void>;
+  /** Delete a session */
+  delete(sessionId: string): Promise<void>;
+  /** List all session IDs */
+  list(): Promise<string[]>;
+}
+
+/**
+ * World pack storage interface
+ * Uses `unknown` for WorldContentPack to avoid circular dependency with @rpg-mcp/worlds
+ */
+export interface IWorldPackManager {
+  /** Get a world pack by ID */
+  get(packId: string): Promise<unknown | null>;
+  /** Get a compact summary of the world pack */
+  getSummary?(packId: string): Promise<unknown | null>;
+  /** Save a world pack */
+  save(packId: string, pack: unknown): Promise<void>;
+  /** Delete a world pack */
+  delete(packId: string): Promise<void>;
+  /** List all world pack IDs */
+  list(): Promise<string[]>;
+}
+
+// ============================================================================
+// EventBus Interface (optional real-time sync)
+// ============================================================================
+
+/**
+ * Event payload for the event bus
+ */
+export interface BusEvent<T = unknown> {
+  /** Unique event ID */
+  id: string;
+  /** Event type (e.g., 'DICE_ROLLED', 'COMBAT_STARTED') */
+  type: string;
+  /** Channel this event was published to */
+  channel: string;
+  /** Unix timestamp in milliseconds */
+  timestamp: number;
+  /** Associated session ID if applicable */
+  sessionId?: string;
+  /** Event payload data */
+  payload: T;
+  /** Event source identification */
+  source?: {
+    type: "tool" | "agent" | "engine" | "system";
+    id: string;
+  };
+}
+
+/**
+ * Event bus interface for real-time communication
+ * Follows Redis pub/sub pattern for compatibility
+ */
+export interface IEventBus {
+  /** Publish an event to a channel */
+  publish<T>(channel: string, event: BusEvent<T>): void;
+  /** Subscribe to a channel, returns unsubscribe function */
+  subscribe<T>(
+    channel: string,
+    handler: (event: BusEvent<T>) => void
+  ): () => void;
+  /** Pattern-based subscription (Redis-style wildcards) */
+  psubscribe<T>(
+    pattern: string,
+    handler: (channel: string, event: BusEvent<T>) => void
+  ): () => void;
+}
+
+/**
+ * No-op event bus implementation for MCP (file-based, no real-time)
+ */
+export const nullEventBus: IEventBus = {
+  publish: () => {},
+  subscribe: () => () => {},
+  psubscribe: () => () => {},
+};
+
+// ============================================================================
+// Rules Context (for game mechanics)
+// ============================================================================
+
+/**
+ * Rules context interface - minimal definition to avoid circular deps
+ * Full implementation in @rpg-mcp/engine
+ */
+export interface IRulesContext {
+  rules: {
+    abilities?: unknown[];
+    skills?: unknown[];
+    customTests?: unknown[];
+    conditions?: unknown[];
+  };
+}
+
+/**
+ * Function to get rules for a session
+ */
+export type GetRulesFunction = (session: SessionState) => Promise<IRulesContext>;
+
+// ============================================================================
+// Tool Context (injected into all shared tools)
+// ============================================================================
+
+/**
+ * Context object provided to all shared tools
+ */
+export interface ToolContext {
+  /** Session storage manager */
+  sessions: ISessionManager;
+  /** World pack storage manager */
+  worldPacks: IWorldPackManager;
+  /** Function to get rules context for a session */
+  getRules: GetRulesFunction;
+  /** Event bus for real-time sync (nullEventBus for MCP) */
+  eventBus: IEventBus;
+}
+
+// ============================================================================
+// Shared Tool Definition
+// ============================================================================
+
+/**
+ * A transport-agnostic tool definition
+ *
+ * @template TInput - Zod schema type for input validation
+ * @template TOutput - Output type returned by the handler
+ */
+export interface SharedToolDefinition<
+  TInput extends z.ZodTypeAny = z.ZodTypeAny,
+  TOutput = unknown,
+> {
+  /** Tool name (e.g., 'roll_dice') */
+  name: string;
+  /** Human-readable description */
+  description: string;
+  /** Zod schema for input validation (single source of truth) */
+  inputSchema: TInput;
+  /** Tool handler function */
+  handler: (input: z.infer<TInput>, ctx: ToolContext) => Promise<TOutput>;
+  /** Optional: event types this tool may emit (for documentation) */
+  emits?: string[];
+}
+
+/**
+ * Type helper for creating tool definitions with proper typing
+ */
+export function defineSharedTool<
+  TInput extends z.ZodTypeAny,
+  TOutput,
+>(
+  definition: SharedToolDefinition<TInput, TOutput>
+): SharedToolDefinition<TInput, TOutput> {
+  return definition;
+}
+
+// ============================================================================
+// Tool Result Types
+// ============================================================================
+
+/**
+ * Standard tool result with optional events
+ */
+export interface ToolResult<T = unknown> {
+  /** The result data */
+  data: T;
+  /** Events emitted during execution */
+  events?: GameEvent[];
+}
+
+/**
+ * Wrap a result with events
+ */
+export function toolResult<T>(data: T, events?: GameEvent[]): ToolResult<T> {
+  return { data, events };
+}

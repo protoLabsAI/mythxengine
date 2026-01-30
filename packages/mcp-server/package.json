@@ -23,6 +23,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "@rpg-mcp/engine": "workspace:*",
+    "@rpg-mcp/tools": "workspace:*",
     "@rpg-mcp/types": "workspace:*",
     "@rpg-mcp/worlds": "workspace:*",
     "lodash-es": "^4.17.21",
