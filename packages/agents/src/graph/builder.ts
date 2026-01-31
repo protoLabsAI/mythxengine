@@ -179,6 +179,12 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       return {};
     }
 
+    // Emit: starting initialization
+    await copilotkitEmitState(config, {
+      ...state,
+      currentActivity: "Loading session...",
+    });
+
     // Priority 1: Parse context from messages (most reliable - injected by frontend)
     const messagesContext = parseContextFromMessages(state.messages ?? []);
     console.log("[initializeNode] Context from messages:", messagesContext);
@@ -233,6 +239,10 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       }
     } else {
       console.log("[initializeNode] Creating new session:", sessionId);
+      await copilotkitEmitState(config, {
+        ...state,
+        currentActivity: "Creating new session...",
+      });
       const sessionName = worldPackId
         ? `${worldPackId} Session`
         : `Game Session ${sessionId.slice(0, 8)}`;
@@ -255,6 +265,7 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       worldPackId,
       gameSnapshot,
       initialized: true,
+      currentActivity: "Session loaded",
     });
 
     return {
@@ -291,6 +302,10 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
     if (deepAgent) {
       agent = deepAgent;
     } else if (getAgent) {
+      await copilotkitEmitState(config, {
+        ...state,
+        currentActivity: "Preparing the Game Master...",
+      });
       agent = await getAgent(state.sessionId, state.worldPackId ?? undefined);
     } else {
       throw new Error("No deep agent or getAgent function provided");
@@ -318,6 +333,15 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
     console.log("[rpgAgentNode] Processing", messages.length, "messages");
 
     try {
+      // Emit activity: processing
+      await copilotkitEmitState(config, {
+        sessionId: state.sessionId,
+        worldPackId: state.worldPackId,
+        gameSnapshot: state.gameSnapshot,
+        initialized: true,
+        currentActivity: "The GM is thinking...",
+      });
+
       console.log("[rpgAgentNode] Invoking deep agent");
       const startTime = Date.now();
       const result = await agent.invoke({ messages });
@@ -333,19 +357,29 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
         resultObj.output ??
         "I processed your request.";
 
+      // Emit: updating game state
+      await copilotkitEmitState(config, {
+        sessionId: state.sessionId,
+        worldPackId: state.worldPackId,
+        gameSnapshot: state.gameSnapshot,
+        initialized: true,
+        currentActivity: "Updating game state...",
+      });
+
       // Update game snapshot from session
       const session = await sessionManager.get(state.sessionId);
       const gameSnapshot = session
         ? buildGameSnapshot(session, state.worldPackId)
         : state.gameSnapshot;
 
-      // Emit state to CopilotKit frontend
+      // Emit state to CopilotKit frontend (clear activity)
       console.log("[rpgAgentNode] Emitting state with gameSnapshot");
       await copilotkitEmitState(config, {
         sessionId: state.sessionId,
         worldPackId: state.worldPackId,
         gameSnapshot,
         initialized: true,
+        currentActivity: null,
       });
 
       // Create response message
@@ -357,6 +391,15 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
       };
     } catch (error) {
       console.error("RPG Agent error:", error);
+
+      // Clear activity on error
+      await copilotkitEmitState(config, {
+        sessionId: state.sessionId,
+        worldPackId: state.worldPackId,
+        gameSnapshot: state.gameSnapshot,
+        initialized: true,
+        currentActivity: null,
+      });
 
       const errorMessage = new AIMessage({
         content: `I encountered an error: ${error instanceof Error ? error.message : "Unknown error"}. Please try again.`,

@@ -28,7 +28,7 @@ export function ChatInterface({
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Access the RPG agent with session binding
-  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
+  const { agent, agentState, runAgentWithContext } = useRpgAgent(sessionId, worldId);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -73,15 +73,43 @@ export function ChatInterface({
     return null;
   };
 
-  // Filter to only show text messages with content
+  // Check if content looks like a raw tool result (JSON object)
+  const isToolResult = (content: string): boolean => {
+    const trimmed = content.trim();
+    // Tool results are typically JSON objects starting with { and containing known keys
+    if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return false;
+    try {
+      const parsed = JSON.parse(trimmed);
+      // Known tool result patterns
+      const toolResultKeys = [
+        "expression", "rolls", "total",           // dice rolls
+        "character", "changes", "currentState",   // character updates
+        "session", "characters", "combat",        // session loads
+        "worldPack", "archetypes", "locations",   // world pack loads
+        "success", "result", "error",             // generic tool results
+      ];
+      return toolResultKeys.some((key) => key in parsed);
+    } catch {
+      return false;
+    }
+  };
+
+  // Filter to only show text messages with content (exclude system and tool results)
   const visibleMessages = agent.messages
+    .filter((msg) => {
+      // Exclude tool role messages
+      if (msg.role === "tool") return false;
+      const content = getMessageContent(msg);
+      if (content === null) return false;
+      if (content.startsWith("[SYSTEM:")) return false;  // Exclude system context
+      if (isToolResult(content)) return false;  // Exclude raw JSON tool results
+      return true;
+    })
     .map((msg) => ({
       id: msg.id,
       role: msg.role as "user" | "assistant" | "system",
-      content: getMessageContent(msg),
-    }))
-    .filter((msg) => msg.content !== null && !msg.content.startsWith("[SYSTEM:"))
-    .map((msg) => ({ ...msg, content: msg.content as string }));
+      content: getMessageContent(msg) as string,
+    }));
 
   return (
     <div className="flex flex-col h-full bg-gray-900 rounded-lg border border-gray-700">
@@ -89,7 +117,7 @@ export function ChatInterface({
       <div className="px-4 py-3 border-b border-gray-700">
         <h2 className="text-lg font-semibold text-purple-400">Game Master</h2>
         <p className="text-xs text-gray-500">
-          {agent.isRunning ? "Thinking..." : "Ready"}
+          {agentState?.currentActivity || (agent.isRunning ? "Thinking..." : "Ready")}
         </p>
       </div>
 
@@ -110,10 +138,12 @@ export function ChatInterface({
           ))}
         </div>
 
-        {agent.isRunning && (
+        {(agent.isRunning || agentState?.currentActivity) && (
           <div className="flex items-center gap-2 text-gray-400">
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span className="text-sm">The GM is preparing...</span>
+            <span className="text-sm">
+              {agentState?.currentActivity || "The GM is preparing..."}
+            </span>
           </div>
         )}
       </ScrollArea>

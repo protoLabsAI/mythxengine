@@ -1,8 +1,12 @@
 "use client";
 
 import { useAgent } from "@copilotkit/react-core/v2";
-import { useCopilotReadable } from "@copilotkit/react-core";
+import { useCopilotReadable, useCoAgent } from "@copilotkit/react-core";
 import { useCallback, useMemo, useRef } from "react";
+import type { AgentState } from "@rpg-mcp/types";
+
+// Re-export for convenience
+export type { AgentState as RPGAgentState } from "@rpg-mcp/types";
 
 /**
  * System context message format for the agent.
@@ -49,6 +53,11 @@ export function useRpgAgent(sessionId: string, worldId: string) {
 
   const { agent } = useAgent({ agentId: "rpgAgent" });
 
+  // Get agent state (currentActivity, gameSnapshot, etc.)
+  const { state: agentState } = useCoAgent<AgentState>({
+    name: "rpgAgent",
+  });
+
   // Track whether we've injected context for this session
   const contextInjectedRef = useRef<string | null>(null);
 
@@ -87,6 +96,7 @@ export function useRpgAgent(sessionId: string, worldId: string) {
   // The agent object is returned as-is to preserve all methods (subscribe, etc.)
   return {
     agent,
+    agentState,
     runAgentWithContext,
     sessionId,
     worldId,
