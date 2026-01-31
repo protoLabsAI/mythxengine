@@ -44,7 +44,22 @@ describe('getAvailablePrompts', () => {
     expect(prompts).toContain('RPG MCP World Creator System');
     expect(prompts).toContain('RPG MCP Game Master System');
     expect(prompts).toContain('RPG MCP Tone Guide');
-    expect(prompts.length).toBe(6);
+    // Deep-agent prompts
+    expect(prompts).toContain('RPG MCP Deep Agent System');
+    expect(prompts).toContain('RPG MCP Combat Resolver');
+    expect(prompts).toContain('RPG MCP World Generator');
+    expect(prompts).toContain('RPG MCP AI Player');
+    // Subagent prompts
+    expect(prompts).toContain('RPG MCP GM Researcher');
+    expect(prompts).toContain('RPG MCP Player Researcher');
+    expect(prompts).toContain('RPG MCP Deep Roleplay');
+    // Phase-specific prompts
+    expect(prompts).toContain('RPG MCP Phase Session Selection');
+    expect(prompts).toContain('RPG MCP Phase World Creation');
+    expect(prompts).toContain('RPG MCP Phase Character Creation');
+    expect(prompts).toContain('RPG MCP Phase Gameplay');
+    expect(prompts).toContain('RPG MCP Tone Guidance');
+    expect(prompts.length).toBe(18);
   });
 });
 

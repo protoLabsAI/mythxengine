@@ -28,6 +28,21 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP Action Resolution': resolve(__dirname, './raw/game-master/action-resolution.md'),
   'RPG MCP Combat Narration': resolve(__dirname, './raw/game-master/combat-narration.md'),
   'RPG MCP Tone Guide': resolve(__dirname, './raw/shared/tone-guide.md'),
+  // Deep Agent prompts
+  'RPG MCP Deep Agent System': resolve(__dirname, './raw/deep-agent/system.md'),
+  'RPG MCP Combat Resolver': resolve(__dirname, './raw/deep-agent/combat-resolver.md'),
+  'RPG MCP World Generator': resolve(__dirname, './raw/deep-agent/world-generator.md'),
+  'RPG MCP AI Player': resolve(__dirname, './raw/deep-agent/ai-player.md'),
+  // Deep Agent subagent prompts
+  'RPG MCP GM Researcher': resolve(__dirname, './raw/deep-agent/gm-researcher.md'),
+  'RPG MCP Player Researcher': resolve(__dirname, './raw/deep-agent/player-researcher.md'),
+  'RPG MCP Deep Roleplay': resolve(__dirname, './raw/deep-agent/deep-roleplay.md'),
+  // Deep Agent phase-specific prompts
+  'RPG MCP Phase Session Selection': resolve(__dirname, './raw/deep-agent/phase-session-selection.md'),
+  'RPG MCP Phase World Creation': resolve(__dirname, './raw/deep-agent/phase-world-creation.md'),
+  'RPG MCP Phase Character Creation': resolve(__dirname, './raw/deep-agent/phase-character-creation.md'),
+  'RPG MCP Phase Gameplay': resolve(__dirname, './raw/deep-agent/phase-gameplay.md'),
+  'RPG MCP Tone Guidance': resolve(__dirname, './raw/deep-agent/tone-guidance.md'),
 };
 
 /**

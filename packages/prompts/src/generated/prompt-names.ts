@@ -16,6 +16,18 @@ export enum PromptName {
   ActionResolution = 'RPG MCP Action Resolution',
   CombatNarration = 'RPG MCP Combat Narration',
   ToneGuide = 'RPG MCP Tone Guide',
+  DeepAgentSystem = 'RPG MCP Deep Agent System',
+  CombatResolver = 'RPG MCP Combat Resolver',
+  WorldGenerator = 'RPG MCP World Generator',
+  AiPlayer = 'RPG MCP AI Player',
+  GmResearcher = 'RPG MCP GM Researcher',
+  PlayerResearcher = 'RPG MCP Player Researcher',
+  DeepRoleplay = 'RPG MCP Deep Roleplay',
+  PhaseSessionSelection = 'RPG MCP Phase Session Selection',
+  PhaseWorldCreation = 'RPG MCP Phase World Creation',
+  PhaseCharacterCreation = 'RPG MCP Phase Character Creation',
+  PhaseGameplay = 'RPG MCP Phase Gameplay',
+  ToneGuidance = 'RPG MCP Tone Guidance',
 }
 
 /**
@@ -27,7 +39,19 @@ export type PromptNameType =
   | 'RPG MCP Game Master System'
   | 'RPG MCP Action Resolution'
   | 'RPG MCP Combat Narration'
-  | 'RPG MCP Tone Guide';
+  | 'RPG MCP Tone Guide'
+  | 'RPG MCP Deep Agent System'
+  | 'RPG MCP Combat Resolver'
+  | 'RPG MCP World Generator'
+  | 'RPG MCP AI Player'
+  | 'RPG MCP GM Researcher'
+  | 'RPG MCP Player Researcher'
+  | 'RPG MCP Deep Roleplay'
+  | 'RPG MCP Phase Session Selection'
+  | 'RPG MCP Phase World Creation'
+  | 'RPG MCP Phase Character Creation'
+  | 'RPG MCP Phase Gameplay'
+  | 'RPG MCP Tone Guidance';
 
 /**
  * Metadata for each prompt
@@ -79,5 +103,77 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     type: 'text',
     labels: ["production"],
     tags: ["rpg-mcp","shared"],
+  },
+  'RPG MCP Deep Agent System': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent"],
+  },
+  'RPG MCP Combat Resolver': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","combat"],
+  },
+  'RPG MCP World Generator': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","world-gen"],
+  },
+  'RPG MCP AI Player': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","ai-player"],
+  },
+  'RPG MCP GM Researcher': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","subagent"],
+  },
+  'RPG MCP Player Researcher': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","subagent"],
+  },
+  'RPG MCP Deep Roleplay': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","subagent","roleplay"],
+  },
+  'RPG MCP Phase Session Selection': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","phase"],
+  },
+  'RPG MCP Phase World Creation': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","phase"],
+  },
+  'RPG MCP Phase Character Creation': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","phase"],
+  },
+  'RPG MCP Phase Gameplay': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","phase"],
+  },
+  'RPG MCP Tone Guidance': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","tone"],
   },
 };

@@ -15,3 +15,6 @@ export * from "./session/index.js";
 
 // Tool contract types
 export * from "./tools/contract.js";
+
+// Snapshot types (shared between agent and frontend)
+export * from "./snapshots.js";

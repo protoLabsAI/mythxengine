@@ -202,6 +202,10 @@ World pack definitions and schemas:
 6. **Tiered Access** - World packs via summary (~15KB) or full, with lookup tools
 7. **Alexandrian Principles** - Three Clue Rule, fail forward, node-based design
 
+## Dependency Versioning
+
+Dependencies use caret ranges (^) for version pinning to allow patch and minor updates while maintaining compatibility.
+
 ## Development
 
 ### Adding a Shared Tool (Recommended)

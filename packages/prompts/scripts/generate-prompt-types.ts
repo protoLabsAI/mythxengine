@@ -65,6 +65,93 @@ const DEFAULT_PROMPTS = [
     labels: ['production'],
     tags: ['rpg-mcp', 'shared'],
   },
+  // Deep Agent prompts
+  {
+    name: 'RPG MCP Deep Agent System',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent'],
+  },
+  {
+    name: 'RPG MCP Combat Resolver',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'combat'],
+  },
+  {
+    name: 'RPG MCP World Generator',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'world-gen'],
+  },
+  {
+    name: 'RPG MCP AI Player',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'ai-player'],
+  },
+  // Deep Agent subagent prompts
+  {
+    name: 'RPG MCP GM Researcher',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'subagent'],
+  },
+  {
+    name: 'RPG MCP Player Researcher',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'subagent'],
+  },
+  {
+    name: 'RPG MCP Deep Roleplay',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'subagent', 'roleplay'],
+  },
+  // Phase-specific prompts
+  {
+    name: 'RPG MCP Phase Session Selection',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'phase'],
+  },
+  {
+    name: 'RPG MCP Phase World Creation',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'phase'],
+  },
+  {
+    name: 'RPG MCP Phase Character Creation',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'phase'],
+  },
+  {
+    name: 'RPG MCP Phase Gameplay',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'phase'],
+  },
+  {
+    name: 'RPG MCP Tone Guidance',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'tone'],
+  },
 ];
 
 /**

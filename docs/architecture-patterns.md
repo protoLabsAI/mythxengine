@@ -11,14 +11,23 @@ Design patterns and architectural decisions used in this MCP server.
      ↑
 @rpg-mcp/tools          Transport-agnostic tools with adapters
      ↑
-@rpg-mcp/mcp-server     I/O layer: MCP protocol, file system, state
+     ├─────────────────────────────────────────────────┐
+     │                                                 │
+@rpg-mcp/mcp-server     I/O: MCP protocol, files   @rpg-mcp/agents    LangGraph agents
+                                                       ↑
+                                                   @rpg-mcp/prompts    Langfuse-tracked prompts
 ```
+
+Additional packages:
+- `@rpg-mcp/worlds` - World pack schemas (depends on types)
+- `@rpg-mcp/prompts` - System prompts with Langfuse integration (standalone)
+- `@rpg-mcp/agents` - LangGraph deep agents (depends on tools, prompts)
 
 This layering ensures:
 - Types are reusable everywhere
 - Engine is fully testable without mocks
 - Tools work with MCP, LangGraph, or any future transport
-- Server is the only place with side effects
+- Server and agents are the only places with side effects
 
 ---
 
@@ -425,7 +434,7 @@ function processConditions(combatant: Combatant): void {
 
 ### Shared Tools (`packages/tools/`)
 
-Transport-agnostic tool definitions:
+Transport-agnostic tool definitions (16 tools across 6 domains):
 
 ```
 packages/tools/src/
@@ -444,11 +453,34 @@ packages/tools/src/
 │   ├── index.ts
 │   ├── channels.ts       # GameChannels, EventTypes
 │   └── emitters.ts       # Helper functions
-└── dice/                 # Domain: dice tools
+├── dice/                 # 3 tools: roll_dice, roll_test, roll_custom_test
+│   ├── index.ts
+│   ├── roll-dice.ts
+│   ├── roll-test.ts
+│   └── roll-custom-test.ts
+├── sessions/             # 3 tools: list_sessions, create_session, load_session
+│   ├── index.ts
+│   ├── list-sessions.ts
+│   ├── create-session.ts
+│   └── load-session.ts
+├── worldpack/            # 2 tools: list_world_packs, load_world_summary
+│   ├── index.ts
+│   ├── list-world-packs.ts
+│   └── load-world-summary.ts
+├── characters/           # 4 tools: get, create, update, list
+│   ├── index.ts
+│   ├── get-character.ts
+│   ├── create-character.ts
+│   ├── update-character.ts
+│   └── list-characters.ts
+├── time/                 # 2 tools: get_time, advance_time
+│   ├── index.ts
+│   ├── get-time.ts
+│   └── advance-time.ts
+└── notes/                # 2 tools: add_note, search_notes
     ├── index.ts
-    ├── roll-dice.ts
-    ├── roll-test.ts
-    └── roll-custom-test.ts
+    ├── add-note.ts
+    └── search-notes.ts
 ```
 
 Each shared tool exports:
@@ -474,11 +506,17 @@ MCP-specific adapters that bridge shared tools:
 ```
 packages/mcp-server/src/tools/
 ├── index.ts              # Registry factory, exports all tools
-├── dice.ts               # Uses shared diceTools via adapter
-├── characters.ts         # Legacy (not yet migrated)
-├── sessions.ts
+│
+│   MIGRATED (use shared tools via adapter):
+├── dice.ts               # → @rpg-mcp/tools/dice
+├── sessions.ts           # → @rpg-mcp/tools/sessions
+├── worldpack.ts          # → @rpg-mcp/tools/worldpack
+├── characters.ts         # → @rpg-mcp/tools/characters
+├── time.ts               # → @rpg-mcp/tools/time
+├── notes.ts              # → @rpg-mcp/tools/notes
+│
+│   LEGACY (not yet migrated, define JSON Schema manually):
 ├── combat.ts
-├── time.ts
 ├── players.ts
 ├── turns.ts
 ├── clocks.ts
@@ -492,7 +530,7 @@ packages/mcp-server/src/tools/
 ├── engagement.ts
 ├── generation/
 ├── expansion/
-└── worldpack/
+└── worldpack/            # Additional world pack tools
 ```
 
 Migrated tools use the adapter pattern:
@@ -510,11 +548,11 @@ export const diceTools: MCPToolEntry[] = toMCPTools(
 Legacy tools still define JSON Schema manually:
 
 ```typescript
-// packages/mcp-server/src/tools/characters.ts (legacy)
-export const createCharacterTool: MCPToolEntry = {
-  name: "create_character",
+// packages/mcp-server/src/tools/combat.ts (legacy - not yet migrated)
+export const startCombatTool: MCPToolEntry = {
+  name: "start_combat",
   description: "...",
-  inputSchema: { /* manual JSON Schema */ },
+  inputSchema: { /* manual JSON Schema - must sync with Zod */ },
   handler: async (args) => { ... },
 };
 ```
@@ -596,4 +634,112 @@ describe("MCP Integration", () => {
     expect(tools.tools.map(t => t.name)).toContain("roll_dice");
   });
 });
+```
+
+---
+
+## LangGraph Agent Pattern
+
+The `@rpg-mcp/agents` package provides a LangGraph-based deep agent for web frontends.
+
+### Agent Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    System Prompt Stack                       │
+├─────────────────────────────────────────────────────────────┤
+│  Base: deep-agent/system.md (~260 lines)                    │
+│    + Phase prompt (session-selection, gameplay, etc.)       │
+│    + Tone guidance (dark, heroic, comedy, mystery, horror)  │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│              Coordinator Agent (claude-sonnet-4-5)          │
+│  Tools: load_session, load_world_summary, roll_dice,        │
+│         roll_test, get_character, create_character,         │
+│         update_character, list_characters, get_time,        │
+│         advance_time, add_note, search_notes                │
+├─────────────────────────────────────────────────────────────┤
+│                        Subagents                            │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐         │
+│  │gm-researcher│  │deep-roleplay│  │  ai-player  │         │
+│  │  (haiku)    │  │  (sonnet)   │  │  (sonnet)   │         │
+│  └─────────────┘  └─────────────┘  └─────────────┘         │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Phase Detection
+
+The agent detects game phase from session state:
+
+```typescript
+type GamePhase = "session-selection" | "world-creation" | "character-creation" | "gameplay";
+
+function detectGamePhase(session, worldPackId): GamePhase {
+  if (!session) return "session-selection";
+  if (!worldPackId) return "world-creation";
+  if (Object.keys(session.characters).length === 0) return "character-creation";
+  return "gameplay";
+}
+```
+
+### Dynamic Prompt Composition
+
+Prompts are composed at agent creation time:
+
+```typescript
+async function loadSystemPrompt(sessionId, worldPackId, phase, tone): Promise<string> {
+  // Load base prompt
+  let prompt = compileTemplate(baseTemplate, { SESSION_ID, WORLD_PACK_ID });
+
+  // Inject phase-specific guidance
+  if (phase) {
+    const phasePrompt = await loadPhasePrompt(phase);
+    if (phasePrompt) prompt += "\n\n---\n\n" + phasePrompt;
+  }
+
+  // Inject tone vocabulary
+  if (tone) {
+    const toneGuidance = await loadToneGuidance(tone);
+    if (toneGuidance) prompt += "\n\n---\n\n" + toneGuidance;
+  }
+
+  return prompt;
+}
+```
+
+### StateGraph Structure
+
+```typescript
+const workflow = new StateGraph(RPGAgentStateAnnotation)
+  .addNode("initialize", initializeNode)   // Load session, detect phase
+  .addNode("rpg_agent", rpgAgentNode)       // Invoke deep agent
+  .addNode("wait_for_input", waitNode)      // Human-in-the-loop
+
+  .addConditionalEdges(START, routeFromStart)
+  .addEdge("initialize", "rpg_agent")
+  .addConditionalEdges("rpg_agent", shouldContinue);
+```
+
+### Tool Filtering for Subagents
+
+Subagents receive filtered tool subsets:
+
+```typescript
+const COORDINATOR_TOOLS = [
+  "load_session", "load_world_summary",
+  "roll_dice", "roll_test",
+  "get_character", "create_character", "update_character", "list_characters",
+  "get_time", "advance_time",
+  "add_note", "search_notes",
+] as const;
+
+const GM_RESEARCHER_TOOLS = [
+  "load_world_summary", "load_session",
+  "list_characters", "get_character", "search_notes",
+] as const;
+
+// Filter shared tools by name
+const coordinatorTools = filterToolsByName(allSharedTools, COORDINATOR_TOOLS);
 ```
