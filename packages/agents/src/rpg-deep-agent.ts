@@ -5,6 +5,8 @@
  */
 
 import { createDeepAgent } from "deepagents";
+// @ts-expect-error - CopilotKit SDK has incomplete type exports
+import { copilotkitMiddleware } from "@copilotkit/sdk-js/langgraph";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
 import type {
@@ -182,6 +184,7 @@ export async function createRPGDeepAgent(
     systemPrompt,
     tools: structuredTools,
     subagents,
+    middleware: [copilotkitMiddleware], // CopilotKit integration for frontend tools and context
     interruptOn: {
       create_character: true,
     },

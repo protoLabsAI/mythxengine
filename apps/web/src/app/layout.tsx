@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { CopilotKit } from "@copilotkit/react-core";
 import "./globals.css";
 import "@copilotkit/react-ui/styles.css";
 
@@ -16,10 +15,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={"antialiased"}>
-        <CopilotKit runtimeUrl="/api/copilotkit" agent="rpgAgent">
-          {children}
-        </CopilotKit>
+      <body className="antialiased bg-gray-900 text-gray-100">
+        {children}
       </body>
     </html>
   );

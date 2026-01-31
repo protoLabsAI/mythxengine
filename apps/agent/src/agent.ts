@@ -6,10 +6,8 @@
  */
 
 import { RunnableConfig } from "@langchain/core/runnables";
-import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { AIMessage, type BaseMessageLike } from "@langchain/core/messages";
 import { MemorySaver, START, StateGraph, END } from "@langchain/langgraph";
-import { convertActionsToDynamicStructuredTools } from "./copilotkit.js";
 import {
   createRPGDeepAgent,
   type RPGDeepAgent,
@@ -142,6 +140,19 @@ function buildGameSnapshot(
 // ============================================================================
 
 /**
+ * Extract worldPackId from CopilotKit context
+ */
+function extractWorldPackIdFromContext(
+  context: Array<{ description: string; value: string }> | undefined
+): string | null {
+  if (!context) return null;
+  const worldContext = context.find((c) =>
+    c.description.toLowerCase().includes("world pack id")
+  );
+  return worldContext?.value ?? null;
+}
+
+/**
  * Initialize node - ensures session exists and sets up initial state
  */
 async function initializeNode(
@@ -153,19 +164,49 @@ async function initializeNode(
     return {};
   }
 
-  // Generate session ID from config or create new one
+  // Get thread ID from config (must be a valid UUID from CopilotKit)
+  // or generate a new UUID as fallback
   const threadId =
     (config.configurable?.thread_id as string) ??
-    `session-${Date.now()}`;
+    crypto.randomUUID();
 
-  // Get or create session
-  const session = await sessionManager.getOrCreate(threadId, `Game Session ${threadId}`);
+  // Get worldPackId from:
+  // 1. State (from useCoAgent initialState)
+  // 2. CopilotKit context (from useCopilotReadable)
+  // 3. Existing session metadata
+  let worldPackId = state.worldPackId;
+  if (!worldPackId) {
+    worldPackId = extractWorldPackIdFromContext(state.copilotkit?.context as Array<{ description: string; value: string }> | undefined);
+  }
+
+  // Check if session already exists
+  let session = await sessionManager.get(threadId);
+
+  if (session) {
+    // Session exists - use its worldPackId if not set
+    if (!worldPackId && session.worldPackId) {
+      worldPackId = session.worldPackId;
+    }
+  } else {
+    // Create new session with worldPackId
+    const sessionName = worldPackId
+      ? `${worldPackId} Session`
+      : `Game Session ${threadId.slice(0, 8)}`;
+    session = await sessionManager.getOrCreate(threadId, sessionName);
+
+    // Update session with worldPackId if we have one
+    if (worldPackId && session.worldPackId !== worldPackId) {
+      session.worldPackId = worldPackId;
+      await sessionManager.save(session);
+    }
+  }
 
   // Build initial game snapshot
-  const gameSnapshot = buildGameSnapshot(session, state.worldPackId);
+  const gameSnapshot = buildGameSnapshot(session, worldPackId);
 
   return {
     sessionId: session.metadata.id,
+    worldPackId,
     gameSnapshot,
     initialized: true,
   };
@@ -188,10 +229,8 @@ async function rpgAgentNode(
     state.worldPackId ?? undefined
   );
 
-  // Get frontend actions from CopilotKit
-  const frontendTools = convertActionsToDynamicStructuredTools(
-    state.copilotkit?.actions ?? []
-  );
+  // Note: CopilotKit frontend actions are available via state.copilotkit?.actions
+  // The deep agent handles tools internally via copilotkitMiddleware
 
   // Convert messages to the format expected by the agent
   // The deep agent expects { role: string, content: string }[]
@@ -208,18 +247,18 @@ async function rpgAgentNode(
     return { role, content };
   });
 
-  // Filter to only include the last user message and any system context
-  // The deep agent maintains its own conversation history
-  const lastUserMessage = messages.filter((m) => m.role === "user").pop();
-  if (!lastUserMessage) {
-    // No user message to process, return current state
+  // Pass the FULL message history to the deep agent for context
+  // This ensures the agent has conversation continuity between requests
+  if (messages.length === 0) {
+    // No messages to process, return current state
     return {};
   }
 
   try {
-    // Invoke the deep agent
+    // Invoke the deep agent with FULL conversation history
+    // This ensures the agent has context from previous messages
     const result = await agent.invoke({
-      messages: [lastUserMessage],
+      messages,
     });
 
     // Extract the response content
@@ -264,6 +303,9 @@ async function rpgAgentNode(
 
 /**
  * Determine the next node based on state
+ *
+ * The deep agent handles tools internally, so we always go to END
+ * unless there's a pending interrupt for human-in-the-loop
  */
 function shouldContinue(state: RPGAgentState): string {
   // Check if there's a pending interrupt
@@ -271,18 +313,7 @@ function shouldContinue(state: RPGAgentState): string {
     return "wait_for_input";
   }
 
-  // Check if the last message has tool calls
-  const lastMessage = state.messages[state.messages.length - 1] as unknown as AIMessage;
-  if (lastMessage?.tool_calls?.length) {
-    // Check if it's a frontend action
-    const actions = state.copilotkit?.actions;
-    const toolCallName = lastMessage.tool_calls[0].name;
-
-    if (!actions || actions.every((action: { name: string }) => action.name !== toolCallName)) {
-      return "tool_node";
-    }
-  }
-
+  // Deep agent handles tools internally - always end after processing
   return END;
 }
 
@@ -296,15 +327,6 @@ function routeFromStart(state: RPGAgentState): string {
   return "rpg_agent";
 }
 
-// ============================================================================
-// Tool Node
-// ============================================================================
-
-/**
- * Empty tool node - the deep agent handles tools internally
- * This is here for CopilotKit frontend action support
- */
-const toolNode = new ToolNode([]);
 
 // ============================================================================
 // Wait For Input Node (Human-in-the-Loop)
@@ -337,7 +359,6 @@ const workflow = new StateGraph(RPGAgentStateAnnotation)
   // Add nodes
   .addNode("initialize", initializeNode)
   .addNode("rpg_agent", rpgAgentNode)
-  .addNode("tool_node", toolNode)
   .addNode("wait_for_input", waitForInputNode)
 
   // Add edges
@@ -346,10 +367,8 @@ const workflow = new StateGraph(RPGAgentStateAnnotation)
     rpg_agent: "rpg_agent",
   })
   .addEdge("initialize", "rpg_agent")
-  .addEdge("tool_node", "rpg_agent")
   .addEdge("wait_for_input", "rpg_agent")
   .addConditionalEdges("rpg_agent", shouldContinue, {
-    tool_node: "tool_node",
     wait_for_input: "wait_for_input",
     [END]: END,
   });
