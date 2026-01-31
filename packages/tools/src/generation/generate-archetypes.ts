@@ -65,10 +65,19 @@ export const generateArchetypesTool = defineSharedTool({
     const worldSeed = session.generation.worldSeed as WorldSeedForArchetypes;
 
     const stepId = randomUUID();
-    const archetypeSeeds = input.focusOn
+
+    // Apply focusOn filter, fall back to full list if filter results in empty
+    let filteredSeeds = input.focusOn
       ? worldSeed.archetypeSeeds.filter((a) => input.focusOn!.includes(a.name))
       : worldSeed.archetypeSeeds;
-    const count = input.count || archetypeSeeds.length;
+
+    if (filteredSeeds.length === 0) {
+      filteredSeeds = worldSeed.archetypeSeeds;
+    }
+
+    // Clamp count to available seeds
+    const count = Math.min(input.count || filteredSeeds.length, filteredSeeds.length);
+    const archetypeSeeds = filteredSeeds.slice(0, count);
 
     // Record the generation step
     session.generation.history.push({
@@ -143,7 +152,7 @@ Return ONLY the JSON object, no markdown formatting.`;
       prompt: {
         system: systemPrompt,
         user: userPrompt,
-        outputSchemaName: "WorldArchetype[]",
+        outputSchemaName: "{ archetypes: WorldArchetype[] }",
       },
       stepId,
       message: `Archetype generation initiated for ${count} archetypes. Execute the prompt and call save_generation_result.`,

@@ -71,18 +71,31 @@ export const generateMonstersTool = defineSharedTool({
     const stepId = randomUUID();
 
     // Filter monster seeds
-    let monsterSeeds = worldSeed.monsterSeeds;
+    let filteredSeeds = worldSeed.monsterSeeds;
     if (input.focusOn) {
-      monsterSeeds = monsterSeeds.filter((m) => input.focusOn!.includes(m.name));
+      filteredSeeds = filteredSeeds.filter((m) => input.focusOn!.includes(m.name));
     }
     if (input.threatTiers) {
-      monsterSeeds = monsterSeeds.filter((m) =>
+      filteredSeeds = filteredSeeds.filter((m) =>
         input.threatTiers!.includes(
           m.threat as "minion" | "standard" | "elite" | "boss"
         )
       );
     }
-    const count = input.count || monsterSeeds.length;
+
+    // Fall back to full list if filters result in empty
+    if (filteredSeeds.length === 0) {
+      filteredSeeds = worldSeed.monsterSeeds;
+    }
+
+    // Clamp count to available seeds
+    const count = Math.min(input.count || filteredSeeds.length, filteredSeeds.length);
+    const monsterSeeds = filteredSeeds.slice(0, count);
+
+    // Check if we have any monsters to generate
+    if (monsterSeeds.length === 0) {
+      throw new Error("No monster seeds available after filtering");
+    }
 
     // Record the generation step
     session.generation.history.push({
@@ -125,7 +138,7 @@ Lethality: ${worldSeed.settings.lethality}
 Supernatural Presence: ${worldSeed.settings.supernaturalPresence}
 
 Monster seeds to develop:
-${monsterSeeds.slice(0, count).map((m, i) => `${i + 1}. ${m.name} (${m.threat}): ${m.concept}`).join("\n")}
+${monsterSeeds.map((m, i) => `${i + 1}. ${m.name} (${m.threat}): ${m.concept}`).join("\n")}
 
 Output a JSON object:
 {
@@ -171,7 +184,7 @@ Return ONLY the JSON object, no markdown formatting.`;
       prompt: {
         system: systemPrompt,
         user: userPrompt,
-        outputSchemaName: "WorldMonster[]",
+        outputSchemaName: "{ monsters: WorldMonster[] }",
       },
       stepId,
       message: `Monster generation initiated for ${count} monsters. Execute the prompt and call save_generation_result.`,

@@ -7,7 +7,12 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import { defineSharedTool, createEmptyGenerationSession } from "@rpg-mcp/types";
+import {
+  defineSharedTool,
+  createEmptyGenerationSession,
+  type WorldRulesConfig,
+} from "@rpg-mcp/types";
+import { WorldRulesConfigSchema } from "@rpg-mcp/worlds";
 import { buildRulesPromptSection } from "./rules-prompt.js";
 
 /**
@@ -45,8 +50,7 @@ export const GenerateWorldSeedInputSchema = z.object({
     })
     .optional()
     .describe("Optional world settings overrides"),
-  rulesConfig: z
-    .any()
+  rulesConfig: WorldRulesConfigSchema
     .optional()
     .describe(
       "Optional rules configuration for custom abilities, mechanics, or tests"
@@ -118,7 +122,12 @@ export const generateWorldSeedTool = defineSharedTool({
     await ctx.sessions.save(session);
 
     // Build the rules section for the prompt
-    const rulesSection = buildRulesPromptSection(input.rulesConfig);
+    // Type assertion needed: Zod schema uses z.string() for ability in effects
+    // to support custom abilities, while TypeScript types use strict AbilityName.
+    // The function only uses data for string building, so the looser type is safe.
+    const rulesSection = buildRulesPromptSection(
+      input.rulesConfig as WorldRulesConfig | undefined
+    );
 
     // Build the system prompt
     const systemPrompt = `You are a world-building expert for tabletop RPGs. You create compelling, internally consistent worlds that are immediately playable.
@@ -165,7 +174,7 @@ Output a JSON object with this structure:
   "id": "world-id-slug",
   "name": "World Name",
   "tagline": "One-line hook",
-  "campaignSeed": "${input.campaignSeed}",
+  "campaignSeed": ${JSON.stringify(input.campaignSeed)},
   "aesthetic": {
     "visualStyle": "Visual description",
     "tone": "Emotional tone",

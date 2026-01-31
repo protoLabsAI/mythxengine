@@ -203,9 +203,11 @@ function buildMechanicsSection(rules: WorldRulesConfig): string {
   const damage = mechanics?.damage ?? BASE_DAMAGE;
   const damageComponents: string[] = ["Weapon die"];
   if (damage.addAbility !== false) damageComponents.push("ability modifier");
-  if (damage.subtractArmor !== false) damageComponents.push("- armor");
+  // Build damage formula with proper subtraction for armor
+  let damageFormula = damageComponents.join(" + ");
+  if (damage.subtractArmor !== false) damageFormula += " - armor";
   lines.push(
-    `- Damage: ${damageComponents.join(" + ")} (minimum ${damage.minimumDamage ?? 0})`
+    `- Damage: ${damageFormula} (minimum ${damage.minimumDamage ?? 0})`
   );
 
   // Resistance/Vulnerability

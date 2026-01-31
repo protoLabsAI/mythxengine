@@ -367,8 +367,13 @@ export const saveGenerationResultTool = defineSharedTool({
       if (session.generation.status === "seeding") {
         session.generation.status = "generating";
       } else if (session.generation.status === "expanding") {
-        // Check if we have all expansions
-        const allExpanded = true; // Could add more sophisticated checking
+        // Check if all expansion steps are completed
+        const expansionSteps = session.generation.history.filter(
+          (s) => s.type.startsWith("expand_")
+        );
+        const allExpanded =
+          expansionSteps.length === 0 ||
+          expansionSteps.every((s) => s.status === "completed");
         if (allExpanded) {
           session.generation.status = "generating";
         }

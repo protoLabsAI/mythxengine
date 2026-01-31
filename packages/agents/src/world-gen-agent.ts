@@ -122,21 +122,25 @@ export interface WorldGenAgent {
  * Coordinator tools for world generation
  *
  * The coordinator:
- * 1. Generates the world seed directly
- * 2. Delegates content generation to content-generator subagents
- * 3. Assembles the final world pack
+ * 1. Generates the world seed directly (Phase 1)
+ * 2. Delegates content generation to content-generator subagents (Phases 2-3)
+ * 3. Assembles the final world pack (Phase 4)
+ *
+ * Note: The coordinator needs domain tools (generate_world_seed, assemble_world_pack)
+ * because these are orchestration-level operations, not content generation.
+ * Content generation is delegated to content-generator subagents.
  *
  * These must match tool names in @rpg-mcp/tools generation tools.
  */
 export const WORLD_GEN_COORDINATOR_TOOLS = [
-  // Seed generation (coordinator does this directly)
+  // Seed generation (coordinator does this directly - sets up the world before delegation)
   "generate_world_seed",
   "save_generation_result",
   // Session management (for storing generation state)
   "load_session",
-  // Recovery
+  // Recovery (coordinator manages overall workflow recovery)
   "resume_generation",
-  // Assembly
+  // Assembly (coordinator assembles after all subagents complete)
   "assemble_world_pack",
 ] as const;
 
@@ -299,7 +303,8 @@ export async function createWorldGenAgent(
     },
 
     get tools(): DynamicStructuredTool[] {
-      return structuredTools;
+      // Return only the coordinator's actual tools, not all shared tools
+      return coordinatorTools;
     },
 
     get toolContext(): ToolContext {

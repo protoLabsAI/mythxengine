@@ -21,8 +21,10 @@ export const GenerateItemsInputSchema = z.object({
     .describe("Number of items to generate"),
   kinds: z
     .array(z.enum(["weapon", "armor", "consumable", "special", "misc"]))
+    .min(1)
     .optional()
-    .describe("Item kinds to include"),
+    .default(["weapon", "armor", "consumable", "special", "misc"])
+    .describe("Item kinds to include (at least one required)"),
 });
 
 export type GenerateItemsInput = z.infer<typeof GenerateItemsInputSchema>;
@@ -65,8 +67,9 @@ export const generateItemsTool = defineSharedTool({
     const worldSeed = session.generation.worldSeed as WorldSeedForItems;
 
     const stepId = randomUUID();
-    const count = input.count || 20;
-    const kinds = input.kinds || ["weapon", "armor", "consumable", "special", "misc"];
+    // Schema provides defaults: count=20, kinds=["weapon", "armor", "consumable", "special", "misc"]
+    const count = input.count!;
+    const kinds = input.kinds!;
 
     // Record the generation step
     session.generation.history.push({

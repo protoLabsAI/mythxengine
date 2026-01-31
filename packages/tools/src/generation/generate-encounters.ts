@@ -21,8 +21,10 @@ export const GenerateEncountersInputSchema = z.object({
     .describe("Number of encounters to generate"),
   types: z
     .array(z.enum(["combat", "event", "social"]))
+    .min(1)
     .optional()
-    .describe("Encounter types to include"),
+    .default(["combat", "event", "social"])
+    .describe("Encounter types to include (at least one required)"),
 });
 
 export type GenerateEncountersInput = z.infer<typeof GenerateEncountersInputSchema>;
@@ -68,8 +70,9 @@ export const generateEncountersTool = defineSharedTool({
     const worldSeed = session.generation.worldSeed as WorldSeedForEncounters;
 
     const stepId = randomUUID();
-    const count = input.count || 12;
-    const types = input.types || ["combat", "event", "social"];
+    // Schema provides defaults: count=12, types=["combat", "event", "social"]
+    const count = input.count!;
+    const types = input.types!;
 
     // Record the generation step
     session.generation.history.push({

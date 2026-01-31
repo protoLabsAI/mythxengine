@@ -66,10 +66,19 @@ export const generateLocationsTool = defineSharedTool({
     const worldSeed = session.generation.worldSeed as WorldSeedForLocations;
 
     const stepId = randomUUID();
-    const locationSeeds = input.focusOn
+
+    // Apply focusOn filter, fall back to full list if filter results in empty
+    let filteredSeeds = input.focusOn
       ? worldSeed.locationSeeds.filter((l) => input.focusOn!.includes(l.name))
       : worldSeed.locationSeeds;
-    const count = input.count || locationSeeds.length;
+
+    if (filteredSeeds.length === 0) {
+      filteredSeeds = worldSeed.locationSeeds;
+    }
+
+    // Clamp count to available seeds
+    const count = Math.min(input.count || filteredSeeds.length, filteredSeeds.length);
+    const locationSeeds = filteredSeeds.slice(0, count);
 
     // Record the generation step
     session.generation.history.push({
@@ -111,7 +120,7 @@ Technology Level: ${worldSeed.settings.technologyLevel}
 Supernatural Presence: ${worldSeed.settings.supernaturalPresence}
 
 Location seeds to develop:
-${locationSeeds.slice(0, count).map((l, i) => `${i + 1}. ${l.name}: ${l.concept}`).join("\n")}
+${locationSeeds.map((l, i) => `${i + 1}. ${l.name}: ${l.concept}`).join("\n")}
 
 NPCs that might be placed:
 ${worldSeed.npcSeeds.map((n) => `- ${n.name}: ${n.concept}`).join("\n")}
@@ -146,7 +155,7 @@ Return ONLY the JSON object, no markdown formatting.`;
       prompt: {
         system: systemPrompt,
         user: userPrompt,
-        outputSchemaName: "WorldLocation[]",
+        outputSchemaName: "{ locations: WorldLocation[] }",
       },
       stepId,
       message: `Location generation initiated for ${count} locations. Execute the prompt and call save_generation_result.`,
