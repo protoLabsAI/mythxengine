@@ -108,6 +108,35 @@ export {
   buildMonsterHPGuidelines,
 } from "./rules-prompt.js";
 
+// XML parsing utilities
+export {
+  extractTag,
+  extractRequiredTag,
+  extractOptionalTag,
+  extractAllTags,
+  extractTaggedJSON,
+  extractRequiredInt,
+  extractOptionalInt,
+  extractBoolean,
+  isXML,
+  extractRequiredEnum,
+  extractOptionalEnum,
+} from "./xml-parser.js";
+
+// Content-type XML parsers
+export {
+  parseSeedXML,
+  parseArchetypesXML,
+  parseMonstersXML,
+  parseItemsXML,
+  parseEncountersXML,
+  parseLocationsXML,
+  parseNPCsXML,
+  parseNarrativeXML,
+  parseSituationsXML,
+  parseArcsXML,
+} from "./parsers/index.js";
+
 // Imports for the tools array
 import { generateWorldSeedTool } from "./generate-seed.js";
 import { generateArchetypesTool } from "./generate-archetypes.js";

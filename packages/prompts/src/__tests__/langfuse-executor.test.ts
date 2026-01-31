@@ -59,7 +59,10 @@ describe('getAvailablePrompts', () => {
     expect(prompts).toContain('RPG MCP Phase Character Creation');
     expect(prompts).toContain('RPG MCP Phase Gameplay');
     expect(prompts).toContain('RPG MCP Tone Guidance');
-    expect(prompts.length).toBe(18);
+    // World generation agent prompts
+    expect(prompts).toContain('RPG MCP Content Generator');
+    expect(prompts).toContain('RPG MCP World Gen Coordinator');
+    expect(prompts.length).toBe(20);
   });
 });
 

@@ -2,6 +2,7 @@
  * Save Generation Result Tool (Shared)
  *
  * Saves LLM-generated content back to the session.
+ * Supports both JSON and XML input formats.
  */
 
 import { z } from "zod";
@@ -21,12 +22,36 @@ import {
   ExpandedMonsterSchema,
   WorldSituationSchema,
   WorldArcSchema,
+  type WorldSeed,
+  type WorldArchetype,
+  type WorldMonster,
+  type WorldItem,
+  type WorldEncounter,
+  type WorldLocation,
+  type WorldNPC,
+  type NarrativeGuidance,
+  type WorldSituation,
+  type WorldArc,
 } from "@rpg-mcp/worlds";
+
+import { isXML } from "./xml-parser.js";
+import {
+  parseSeedXML,
+  parseArchetypesXML,
+  parseMonstersXML,
+  parseItemsXML,
+  parseEncountersXML,
+  parseLocationsXML,
+  parseNPCsXML,
+  parseNarrativeXML,
+  parseSituationsXML,
+  parseArcsXML,
+} from "./parsers/index.js";
 
 export const SaveGenerationResultInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   stepId: z.string().describe("Step ID from the generation tool response"),
-  result: z.unknown().describe("The LLM-generated JSON result"),
+  result: z.unknown().describe("The LLM-generated result (JSON object or XML string)"),
 });
 
 export type SaveGenerationResultInput = z.infer<typeof SaveGenerationResultInputSchema>;
@@ -38,10 +63,191 @@ export interface SaveGenerationResultOutput {
   status: string;
 }
 
+/**
+ * Detect if input is XML and parse accordingly
+ */
+function parseResultByType(
+  result: unknown,
+  stepType: string,
+  campaignSeed?: string
+): {
+  parsed: unknown;
+  ids: string[];
+} {
+  // Check if result is a string that looks like XML
+  const isXmlInput = typeof result === "string" && isXML(result);
+
+  switch (stepType) {
+    case "seed": {
+      let seed: WorldSeed;
+      if (isXmlInput) {
+        // For XML, we need campaignSeed - it should be embedded in the XML
+        seed = parseSeedXML(result as string, campaignSeed || "");
+      } else {
+        seed = WorldSeedSchema.parse(result);
+      }
+      return { parsed: seed, ids: [seed.id] };
+    }
+
+    case "archetypes": {
+      let archetypes: WorldArchetype[];
+      if (isXmlInput) {
+        archetypes = parseArchetypesXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        archetypes = z.array(WorldArchetypeSchema).parse(
+          jsonResult.archetypes || result
+        );
+      }
+      return { parsed: archetypes, ids: archetypes.map((a) => a.id) };
+    }
+
+    case "monsters": {
+      let monsters: WorldMonster[];
+      if (isXmlInput) {
+        monsters = parseMonstersXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        monsters = z.array(WorldMonsterSchema).parse(
+          jsonResult.monsters || result
+        );
+      }
+      return { parsed: monsters, ids: monsters.map((m) => m.id) };
+    }
+
+    case "items": {
+      let items: WorldItem[];
+      if (isXmlInput) {
+        items = parseItemsXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        items = z.array(WorldItemSchema).parse(
+          jsonResult.items || result
+        );
+      }
+      return { parsed: items, ids: items.map((i) => i.id) };
+    }
+
+    case "encounters": {
+      let encounters: WorldEncounter[];
+      if (isXmlInput) {
+        encounters = parseEncountersXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        encounters = z.array(WorldEncounterSchema).parse(
+          jsonResult.encounters || result
+        );
+      }
+      return { parsed: encounters, ids: encounters.map((e) => e.id) };
+    }
+
+    case "locations": {
+      let locations: WorldLocation[];
+      if (isXmlInput) {
+        locations = parseLocationsXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        locations = z.array(WorldLocationSchema).parse(
+          jsonResult.locations || result
+        );
+      }
+      return { parsed: locations, ids: locations.map((l) => l.id) };
+    }
+
+    case "npcs": {
+      let npcs: WorldNPC[];
+      if (isXmlInput) {
+        npcs = parseNPCsXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        npcs = z.array(WorldNPCSchema).parse(
+          jsonResult.npcs || result
+        );
+      }
+      return { parsed: npcs, ids: npcs.map((n) => n.id) };
+    }
+
+    case "narrative": {
+      let narrative: NarrativeGuidance;
+      if (isXmlInput) {
+        narrative = parseNarrativeXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        narrative = NarrativeGuidanceSchema.parse(
+          jsonResult.narrative || result
+        );
+      }
+      return { parsed: narrative, ids: ["narrative"] };
+    }
+
+    case "situations": {
+      let situations: WorldSituation[];
+      if (isXmlInput) {
+        situations = parseSituationsXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        situations = z.array(WorldSituationSchema).parse(
+          jsonResult.situations || result
+        );
+      }
+      return { parsed: situations, ids: situations.map((s) => s.id) };
+    }
+
+    case "arcs": {
+      let arcs: WorldArc[];
+      if (isXmlInput) {
+        arcs = parseArcsXML(result as string);
+      } else {
+        const jsonResult = result as Record<string, unknown>;
+        arcs = z.array(WorldArcSchema).parse(
+          jsonResult.arcs || result
+        );
+      }
+      return { parsed: arcs, ids: arcs.map((a) => a.id) };
+    }
+
+    case "expand_location": {
+      // Expansion types currently only support JSON
+      const jsonResult = result as Record<string, unknown>;
+      const expanded = ExpandedLocationSchema.parse(
+        jsonResult.expandedLocation || result
+      );
+      return { parsed: expanded, ids: [expanded.id] };
+    }
+
+    case "expand_archetype": {
+      const jsonResult = result as Record<string, unknown>;
+      const expanded = ExpandedArchetypeSchema.parse(
+        jsonResult.expandedArchetype || result
+      );
+      return { parsed: expanded, ids: [expanded.id] };
+    }
+
+    case "expand_npc": {
+      const jsonResult = result as Record<string, unknown>;
+      const expanded = ExpandedNPCSchema.parse(
+        jsonResult.expandedNPC || result
+      );
+      return { parsed: expanded, ids: [expanded.id] };
+    }
+
+    case "expand_monster": {
+      const jsonResult = result as Record<string, unknown>;
+      const expanded = ExpandedMonsterSchema.parse(
+        jsonResult.expandedMonster || result
+      );
+      return { parsed: expanded, ids: [expanded.id] };
+    }
+
+    default:
+      throw new Error(`Unknown step type: ${stepType}`);
+  }
+}
+
 export const saveGenerationResultTool = defineSharedTool({
   name: "save_generation_result",
   description:
-    "Save LLM-generated content back to the session. Call this after executing a generation prompt.",
+    "Save LLM-generated content back to the session. Call this after executing a generation prompt. Accepts JSON or XML formatted results.",
   inputSchema: SaveGenerationResultInputSchema,
 
   handler: async (input, ctx): Promise<SaveGenerationResultOutput> => {
@@ -64,139 +270,83 @@ export const saveGenerationResultTool = defineSharedTool({
       throw new Error(`Step already completed: ${input.stepId}`);
     }
 
-    // Parse result based on step type
-    let parsedResult: unknown;
-    const result = input.result as Record<string, unknown>;
-
     try {
-      switch (step.type) {
-        case "seed": {
-          parsedResult = WorldSeedSchema.parse(result);
-          session.generation.worldSeed = parsedResult;
-          step.generatedIds = [(parsedResult as { id: string }).id];
-          break;
+      // Get the campaignSeed if this is a seed step (needed for XML parsing)
+      // The campaignSeed should be in the session metadata or we extract it from the result
+      let campaignSeed: string | undefined;
+      if (step.type === "seed") {
+        // Try to extract from the result if it's JSON
+        if (typeof input.result === "object" && input.result !== null) {
+          campaignSeed = (input.result as Record<string, unknown>).campaignSeed as string;
         }
-
-        case "archetypes": {
-          const archetypes = z.array(WorldArchetypeSchema).parse(
-            (result as { archetypes: unknown }).archetypes || result
-          );
-          session.generation.generatedContent.archetypes.push(...archetypes);
-          step.generatedIds = archetypes.map((a) => a.id);
-          break;
-        }
-
-        case "monsters": {
-          const monsters = z.array(WorldMonsterSchema).parse(
-            (result as { monsters: unknown }).monsters || result
-          );
-          session.generation.generatedContent.monsters.push(...monsters);
-          step.generatedIds = monsters.map((m) => m.id);
-          break;
-        }
-
-        case "items": {
-          const items = z.array(WorldItemSchema).parse(
-            (result as { items: unknown }).items || result
-          );
-          session.generation.generatedContent.items.push(...items);
-          step.generatedIds = items.map((i) => i.id);
-          break;
-        }
-
-        case "encounters": {
-          const encounters = z.array(WorldEncounterSchema).parse(
-            (result as { encounters: unknown }).encounters || result
-          );
-          session.generation.generatedContent.encounters.push(...encounters);
-          step.generatedIds = encounters.map((e) => e.id);
-          break;
-        }
-
-        case "locations": {
-          const locations = z.array(WorldLocationSchema).parse(
-            (result as { locations: unknown }).locations || result
-          );
-          session.generation.generatedContent.locations.push(...locations);
-          step.generatedIds = locations.map((l) => l.id);
-          break;
-        }
-
-        case "npcs": {
-          const npcs = z.array(WorldNPCSchema).parse(
-            (result as { npcs: unknown }).npcs || result
-          );
-          session.generation.generatedContent.npcs.push(...npcs);
-          step.generatedIds = npcs.map((n) => n.id);
-          break;
-        }
-
-        case "narrative": {
-          const narrative = NarrativeGuidanceSchema.parse(
-            (result as { narrative: unknown }).narrative || result
-          );
-          session.generation.generatedContent.narrative = narrative;
-          step.generatedIds = ["narrative"];
-          break;
-        }
-
-        case "situations": {
-          const situations = z.array(WorldSituationSchema).parse(
-            (result as { situations: unknown }).situations || result
-          );
-          session.generation.generatedContent.situations.push(...situations);
-          step.generatedIds = situations.map((s) => s.id);
-          break;
-        }
-
-        case "arcs": {
-          const arcs = z.array(WorldArcSchema).parse(
-            (result as { arcs: unknown }).arcs || result
-          );
-          session.generation.generatedContent.arcs.push(...arcs);
-          step.generatedIds = arcs.map((a) => a.id);
-          break;
-        }
-
-        case "expand_location": {
-          const expanded = ExpandedLocationSchema.parse(
-            (result as { expandedLocation: unknown }).expandedLocation || result
-          );
-          session.generation.expansions.locations.push(expanded);
-          step.generatedIds = [expanded.id];
-          break;
-        }
-
-        case "expand_archetype": {
-          const expanded = ExpandedArchetypeSchema.parse(
-            (result as { expandedArchetype: unknown }).expandedArchetype || result
-          );
-          session.generation.expansions.archetypes.push(expanded);
-          step.generatedIds = [expanded.id];
-          break;
-        }
-
-        case "expand_npc": {
-          const expanded = ExpandedNPCSchema.parse(
-            (result as { expandedNPC: unknown }).expandedNPC || result
-          );
-          session.generation.expansions.npcs.push(expanded);
-          step.generatedIds = [expanded.id];
-          break;
-        }
-
-        case "expand_monster": {
-          const expanded = ExpandedMonsterSchema.parse(
-            (result as { expandedMonster: unknown }).expandedMonster || result
-          );
-          session.generation.expansions.monsters.push(expanded);
-          step.generatedIds = [expanded.id];
-          break;
-        }
-
-        default:
-          throw new Error(`Unknown step type: ${step.type}`);
       }
+
+      // Parse the result based on step type and format
+      const { parsed, ids } = parseResultByType(input.result, step.type, campaignSeed);
+
+      // Store the parsed result in the appropriate location
+      switch (step.type) {
+        case "seed":
+          session.generation.worldSeed = parsed as WorldSeed;
+          break;
+        case "archetypes":
+          session.generation.generatedContent.archetypes.push(
+            ...(parsed as WorldArchetype[])
+          );
+          break;
+        case "monsters":
+          session.generation.generatedContent.monsters.push(
+            ...(parsed as WorldMonster[])
+          );
+          break;
+        case "items":
+          session.generation.generatedContent.items.push(
+            ...(parsed as WorldItem[])
+          );
+          break;
+        case "encounters":
+          session.generation.generatedContent.encounters.push(
+            ...(parsed as WorldEncounter[])
+          );
+          break;
+        case "locations":
+          session.generation.generatedContent.locations.push(
+            ...(parsed as WorldLocation[])
+          );
+          break;
+        case "npcs":
+          session.generation.generatedContent.npcs.push(
+            ...(parsed as WorldNPC[])
+          );
+          break;
+        case "narrative":
+          session.generation.generatedContent.narrative = parsed as NarrativeGuidance;
+          break;
+        case "situations":
+          session.generation.generatedContent.situations.push(
+            ...(parsed as WorldSituation[])
+          );
+          break;
+        case "arcs":
+          session.generation.generatedContent.arcs.push(
+            ...(parsed as WorldArc[])
+          );
+          break;
+        case "expand_location":
+          session.generation.expansions.locations.push(parsed as any);
+          break;
+        case "expand_archetype":
+          session.generation.expansions.archetypes.push(parsed as any);
+          break;
+        case "expand_npc":
+          session.generation.expansions.npcs.push(parsed as any);
+          break;
+        case "expand_monster":
+          session.generation.expansions.monsters.push(parsed as any);
+          break;
+      }
+
+      step.generatedIds = ids;
     } catch (error) {
       step.status = "failed";
       step.error = error instanceof Error ? error.message : String(error);
