@@ -11,6 +11,7 @@ import {
   extractTag,
   extractAllTags,
   extractRequiredEnum,
+  extractRequiredInt,
 } from "../xml-parser.js";
 
 const STATUS_VALUES = ["dormant", "foreshadowed", "active", "climax", "resolved"] as const;
@@ -153,8 +154,7 @@ export function parseArcsXML(output: string): WorldArc[] {
       ? extractAllTags(layersBlock, "layer").reduce(
           (acc, layerBlock) => {
             const sitId = extractRequiredTag(layerBlock, "situation_id");
-            const layerNum = extractRequiredTag(layerBlock, "layer_num");
-            acc[sitId] = parseInt(layerNum, 10);
+            acc[sitId] = extractRequiredInt(layerBlock, "layer_num");
             return acc;
           },
           {} as Record<string, number>

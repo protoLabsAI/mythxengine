@@ -173,8 +173,14 @@ export const generationTools = [
 
 /**
  * Content generation tools (for the content-generator subagent)
+ *
+ * Content generators handle all domain-specific generation, including:
+ * - World seed creation
+ * - All content types (archetypes, monsters, items, etc.)
+ * - World pack assembly
  */
 export const contentGenerationTools = [
+  generateWorldSeedTool,
   generateArchetypesTool,
   generateMonstersTool,
   generateItemsTool,
@@ -185,14 +191,21 @@ export const contentGenerationTools = [
   generateSituationsTool,
   generateArcsTool,
   saveGenerationResultTool,
+  assembleWorldPackTool,
 ];
 
 /**
  * Coordinator tools (for the world-gen orchestrator)
+ *
+ * The coordinator delegates domain-specific generation to content-generator
+ * subagents via the task tool. It only has access to:
+ * - resumeGenerationTool: Check status and resume interrupted generation
+ * - saveGenerationResultTool: Save results from its own prompt executions
+ *
+ * Domain tools (generate_world_seed, assemble_world_pack, etc.) are handled
+ * by delegation to content-generator subagents.
  */
 export const coordinatorGenerationTools = [
-  generateWorldSeedTool,
-  saveGenerationResultTool,
   resumeGenerationTool,
-  assembleWorldPackTool,
+  saveGenerationResultTool,
 ];

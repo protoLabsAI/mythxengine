@@ -5,6 +5,7 @@
  * Situations are Alexandrian node-based design elements.
  */
 
+import { z } from "zod";
 import { WorldSituationSchema, type WorldSituation } from "@rpg-mcp/worlds";
 import {
   extractRequiredTag,
@@ -39,24 +40,31 @@ const COMPLICATION_TYPE_VALUES = [
   "relationship",
 ] as const;
 
-// Trigger types for situation clocks
-type TimeTrigger = {
-  type: "time";
-  minutesFromStart: number;
-};
+// Zod schemas for trigger types
+const TimeTriggerSchema = z.object({
+  type: z.literal("time"),
+  minutesFromStart: z.number().int().nonnegative(),
+});
 
-type EventTrigger = {
-  type: "event";
-  eventDescription: string;
-  flag?: string;
-};
+const EventTriggerSchema = z.object({
+  type: z.literal("event"),
+  eventDescription: z.string().min(1),
+  flag: z.string().optional(),
+});
 
-type PlayerInactionTrigger = {
-  type: "playerInaction";
-  minutesOfInaction: number;
-};
+const PlayerInactionTriggerSchema = z.object({
+  type: z.literal("playerInaction"),
+  minutesOfInaction: z.number().int().positive(),
+});
 
-type ClockTrigger = TimeTrigger | EventTrigger | PlayerInactionTrigger;
+const ClockTriggerSchema = z.discriminatedUnion("type", [
+  TimeTriggerSchema,
+  EventTriggerSchema,
+  PlayerInactionTriggerSchema,
+]);
+
+// TypeScript type inferred from union schema
+type ClockTrigger = z.infer<typeof ClockTriggerSchema>;
 
 /**
  * Parse situations from XML output.
@@ -424,25 +432,34 @@ export function parseSituationsXML(output: string): WorldSituation[] {
               | "event"
               | "playerInaction";
 
-            let trigger: ClockTrigger;
+            let triggerData: unknown;
 
             if (triggerType === "time") {
-              trigger = {
+              triggerData = {
                 type: "time",
                 minutesFromStart: extractRequiredInt(triggerBlock, "minutes_from_start"),
               };
             } else if (triggerType === "event") {
-              trigger = {
+              triggerData = {
                 type: "event",
                 eventDescription: extractRequiredTag(triggerBlock, "event_description"),
                 flag: extractTag(triggerBlock, "flag"),
               };
             } else {
-              trigger = {
+              triggerData = {
                 type: "playerInaction",
                 minutesOfInaction: extractRequiredInt(triggerBlock, "minutes_of_inaction"),
               };
             }
+
+            // Validate trigger against Zod schema
+            const triggerResult = ClockTriggerSchema.safeParse(triggerData);
+            if (!triggerResult.success) {
+              throw new Error(
+                `Invalid clock trigger: ${triggerResult.error.message}`
+              );
+            }
+            const trigger: ClockTrigger = triggerResult.data;
 
             const consequencesBlock = extractRequiredTag(stageBlock, "consequences");
             return {

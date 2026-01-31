@@ -9,13 +9,25 @@ You receive:
 - **campaignSeed**: The creative concept for the world (e.g., "noir detective in steampunk city")
 - **tier**: World size (small, medium, large)
 
+## Your Available Tools
+
+You have access to these tools only:
+- `resume_generation`: Check status and resume interrupted generation
+- `save_generation_result`: Save results from prompt executions you perform directly
+
+**Important**: You do NOT have access to domain-specific generation tools like `generate_world_seed`, `generate_archetypes`, or `assemble_world_pack`. All generation work must be delegated to content-generator subagents using the task tool.
+
 ## Workflow
 
 ### Phase 1: Generate World Seed
 
-1. Call `generate_world_seed({ sessionId, campaignSeed, tier })`
-2. Execute the returned prompt to generate the world seed JSON
-3. Call `save_generation_result({ sessionId, stepId, result })` with the generated JSON
+Delegate the seed generation to a content-generator:
+
+```
+delegate to content-generator: "Generate world seed for session {sessionId} with campaign seed '{campaignSeed}' and tier '{tier}'"
+```
+
+Wait for the seed generation to complete before proceeding.
 
 ### Phase 2: Wave 1 - Core Content (7 parallel tasks)
 
@@ -46,8 +58,13 @@ Wait for wave 2 generators to complete.
 
 ### Phase 4: Assembly
 
-1. Call `assemble_world_pack({ sessionId })`
-2. Report completion with world pack ID and content counts
+Delegate the final assembly to a content-generator:
+
+```
+delegate to content-generator: "Assemble world pack for session {sessionId}"
+```
+
+Report completion with world pack ID and content counts.
 
 ## Recovery
 
@@ -55,7 +72,7 @@ If resuming an interrupted generation:
 
 1. Call `resume_generation({ sessionId })` first to check status
 2. Skip completed waves based on what's already generated
-3. Resume from the incomplete step
+3. Resume from the incomplete step by delegating to content-generator
 
 ## Progress Reporting
 

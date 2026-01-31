@@ -188,12 +188,13 @@ export function isXML(content: string): boolean {
 }
 
 /**
- * Extract an enum value from a tag.
+ * Extract an enum value from a tag with case-insensitive matching.
+ * Returns the canonical casing from validValues.
  *
  * @param output - The string to search in
  * @param tag - The tag name
- * @param validValues - Array of valid enum values
- * @returns The validated enum value
+ * @param validValues - Array of valid enum values (canonical casing)
+ * @returns The validated enum value in canonical casing
  * @throws Error if tag not found or value not in valid values
  */
 export function extractRequiredEnum<T extends string>(
@@ -201,22 +202,33 @@ export function extractRequiredEnum<T extends string>(
   tag: string,
   validValues: readonly T[]
 ): T {
-  const content = extractRequiredTag(output, tag).toLowerCase();
-  if (!validValues.includes(content as T)) {
+  const content = extractRequiredTag(output, tag);
+  const contentLower = content.toLowerCase();
+
+  // Find matching value using case-insensitive comparison
+  const matchIndex = validValues.findIndex(
+    (v) => v.toLowerCase() === contentLower
+  );
+
+  if (matchIndex === -1) {
     throw new Error(
       `Tag <${tag}> has invalid value "${content}". Must be one of: ${validValues.join(", ")}`
     );
   }
-  return content as T;
+
+  // Return the canonical casing from validValues
+  return validValues[matchIndex];
 }
 
 /**
- * Extract an optional enum value from a tag.
+ * Extract an optional enum value from a tag with case-insensitive matching.
+ * Returns the canonical casing from validValues.
+ * Warns when tag exists but contains an invalid value.
  *
  * @param output - The string to search in
  * @param tag - The tag name
- * @param validValues - Array of valid enum values
- * @returns The validated enum value or undefined
+ * @param validValues - Array of valid enum values (canonical casing)
+ * @returns The validated enum value in canonical casing, or undefined if tag not found
  */
 export function extractOptionalEnum<T extends string>(
   output: string,
@@ -227,6 +239,22 @@ export function extractOptionalEnum<T extends string>(
   if (content === undefined) {
     return undefined;
   }
-  const lower = content.toLowerCase() as T;
-  return validValues.includes(lower) ? lower : undefined;
+
+  const contentLower = content.toLowerCase();
+
+  // Find matching value using case-insensitive comparison
+  const matchIndex = validValues.findIndex(
+    (v) => v.toLowerCase() === contentLower
+  );
+
+  if (matchIndex === -1) {
+    // Tag exists but value is invalid - warn and return undefined
+    console.warn(
+      `Tag <${tag}> has invalid value "${content}". Expected one of: ${validValues.join(", ")}`
+    );
+    return undefined;
+  }
+
+  // Return the canonical casing from validValues
+  return validValues[matchIndex];
 }

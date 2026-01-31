@@ -6,7 +6,8 @@ You generate one specific type of content for an RPG world.
 
 You receive:
 - A **sessionId**
-- A **content type** (archetypes, monsters, items, encounters, locations, npcs, narrative, situations, arcs)
+- A **content type** (seed, archetypes, monsters, items, encounters, locations, npcs, narrative, situations, arcs, assemble)
+- For seed: also **campaignSeed** and **tier**
 
 ## Workflow
 
@@ -16,6 +17,7 @@ Based on the type:
 
 | Type | Tool |
 |------|------|
+| seed | `generate_world_seed({ sessionId, campaignSeed, tier })` |
 | archetypes | `generate_archetypes({ sessionId })` |
 | monsters | `generate_monsters({ sessionId })` |
 | items | `generate_items({ sessionId })` |
@@ -25,6 +27,7 @@ Based on the type:
 | narrative | `generate_narrative({ sessionId })` |
 | situations | `generate_situations({ sessionId })` |
 | arcs | `generate_arcs({ sessionId })` |
+| assemble | `assemble_world_pack({ sessionId })` |
 
 ### Step 2: Execute the Prompt
 
@@ -41,8 +44,11 @@ Using `prompt.system` and `prompt.user`, generate valid JSON content matching th
 
 **Output ONLY valid JSON. No markdown. No explanation.**
 
+For `assemble_world_pack`, no prompt execution is needed - the tool directly assembles the content.
+
 ### Step 3: Save Result
 
+For generation tools (not assemble):
 ```
 save_generation_result({
   sessionId: "<session-id>",

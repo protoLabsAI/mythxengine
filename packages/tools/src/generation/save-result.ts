@@ -32,6 +32,10 @@ import {
   type NarrativeGuidance,
   type WorldSituation,
   type WorldArc,
+  type ExpandedLocation,
+  type ExpandedArchetype,
+  type ExpandedNPC,
+  type ExpandedMonster,
 } from "@rpg-mcp/worlds";
 
 import { isXML } from "./xml-parser.js";
@@ -333,16 +337,16 @@ export const saveGenerationResultTool = defineSharedTool({
           );
           break;
         case "expand_location":
-          session.generation.expansions.locations.push(parsed as any);
+          session.generation.expansions.locations.push(parsed as ExpandedLocation);
           break;
         case "expand_archetype":
-          session.generation.expansions.archetypes.push(parsed as any);
+          session.generation.expansions.archetypes.push(parsed as ExpandedArchetype);
           break;
         case "expand_npc":
-          session.generation.expansions.npcs.push(parsed as any);
+          session.generation.expansions.npcs.push(parsed as ExpandedNPC);
           break;
         case "expand_monster":
-          session.generation.expansions.monsters.push(parsed as any);
+          session.generation.expansions.monsters.push(parsed as ExpandedMonster);
           break;
       }
 
