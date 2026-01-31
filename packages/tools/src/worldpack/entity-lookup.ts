@@ -33,7 +33,10 @@ export const getArchetypeTool = defineSharedTool({
     const pack = await ctx.worldPacks.get(input.packId);
     if (!pack) throw new Error(`World pack not found: ${input.packId}`);
 
-    const typedPack = pack as { archetypes: Record<string, unknown> };
+    const typedPack = pack as { archetypes?: Record<string, unknown> };
+    if (!typedPack.archetypes) {
+      throw new Error(`No archetypes in world pack: ${input.packId}`);
+    }
     const archetype = typedPack.archetypes[input.archetypeId];
     if (!archetype) throw new Error(`Archetype not found: ${input.archetypeId}`);
 
@@ -60,7 +63,10 @@ export const getLocationTool = defineSharedTool({
     const pack = await ctx.worldPacks.get(input.packId);
     if (!pack) throw new Error(`World pack not found: ${input.packId}`);
 
-    const typedPack = pack as { locations: Record<string, unknown> };
+    const typedPack = pack as { locations?: Record<string, unknown> };
+    if (!typedPack.locations) {
+      throw new Error(`No locations in world pack: ${input.packId}`);
+    }
     const location = typedPack.locations[input.locationId];
     if (!location) throw new Error(`Location not found: ${input.locationId}`);
 
@@ -87,7 +93,10 @@ export const getNpcTool = defineSharedTool({
     const pack = await ctx.worldPacks.get(input.packId);
     if (!pack) throw new Error(`World pack not found: ${input.packId}`);
 
-    const typedPack = pack as { npcs: Record<string, unknown> };
+    const typedPack = pack as { npcs?: Record<string, unknown> };
+    if (!typedPack.npcs) {
+      throw new Error(`No NPCs in world pack: ${input.packId}`);
+    }
     const npc = typedPack.npcs[input.npcId];
     if (!npc) throw new Error(`NPC not found: ${input.npcId}`);
 
@@ -114,7 +123,10 @@ export const getMonsterTool = defineSharedTool({
     const pack = await ctx.worldPacks.get(input.packId);
     if (!pack) throw new Error(`World pack not found: ${input.packId}`);
 
-    const typedPack = pack as { monsters: Record<string, unknown> };
+    const typedPack = pack as { monsters?: Record<string, unknown> };
+    if (!typedPack.monsters) {
+      throw new Error(`No monsters in world pack: ${input.packId}`);
+    }
     const monster = typedPack.monsters[input.monsterId];
     if (!monster) throw new Error(`Monster not found: ${input.monsterId}`);
 
@@ -141,7 +153,10 @@ export const getItemTool = defineSharedTool({
     const pack = await ctx.worldPacks.get(input.packId);
     if (!pack) throw new Error(`World pack not found: ${input.packId}`);
 
-    const typedPack = pack as { items: Record<string, unknown> };
+    const typedPack = pack as { items?: Record<string, unknown> };
+    if (!typedPack.items) {
+      throw new Error(`No items in world pack: ${input.packId}`);
+    }
     const item = typedPack.items[input.itemId];
     if (!item) throw new Error(`Item not found: ${input.itemId}`);
 
@@ -168,7 +183,10 @@ export const getEncounterTool = defineSharedTool({
     const pack = await ctx.worldPacks.get(input.packId);
     if (!pack) throw new Error(`World pack not found: ${input.packId}`);
 
-    const typedPack = pack as { encounters: Record<string, unknown> };
+    const typedPack = pack as { encounters?: Record<string, unknown> };
+    if (!typedPack.encounters) {
+      throw new Error(`No encounters in world pack: ${input.packId}`);
+    }
     const encounter = typedPack.encounters[input.encounterId];
     if (!encounter) throw new Error(`Encounter not found: ${input.encounterId}`);
 
@@ -195,7 +213,10 @@ export const getConditionTool = defineSharedTool({
     const pack = await ctx.worldPacks.get(input.packId);
     if (!pack) throw new Error(`World pack not found: ${input.packId}`);
 
-    const typedPack = pack as { conditions: Record<string, unknown> };
+    const typedPack = pack as { conditions?: Record<string, unknown> };
+    if (!typedPack.conditions) {
+      throw new Error(`No conditions in world pack: ${input.packId}`);
+    }
     const condition = typedPack.conditions[input.conditionId];
     if (!condition) throw new Error(`Condition not found: ${input.conditionId}`);
 

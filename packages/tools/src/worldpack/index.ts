@@ -4,11 +4,24 @@
  * Tools for listing, loading, and querying world packs.
  */
 
-export { listWorldPacksTool, type WorldPackSummary, type ListWorldPacksOutput } from "./list-world-packs.js";
-export { loadWorldSummaryTool, type LoadWorldSummaryOutput } from "./load-world-summary.js";
-
-// Entity lookup tools
+// List world packs tool and schema
 export {
+  listWorldPacksTool,
+  ListWorldPacksInputSchema,
+  type WorldPackSummary,
+  type ListWorldPacksOutput,
+} from "./list-world-packs.js";
+
+// Load world summary tool and schema
+export {
+  loadWorldSummaryTool,
+  LoadWorldSummaryInputSchema,
+  type LoadWorldSummaryOutput,
+} from "./load-world-summary.js";
+
+// Entity lookup tools and schemas
+export {
+  // Tools
   getArchetypeTool,
   getLocationTool,
   getNpcTool,
@@ -20,6 +33,18 @@ export {
   getArcTool,
   getFactionTool,
   entityLookupTools,
+  // Input schemas (Zod)
+  GetArchetypeInputSchema,
+  GetLocationInputSchema,
+  GetNpcInputSchema,
+  GetMonsterInputSchema,
+  GetItemInputSchema,
+  GetEncounterInputSchema,
+  GetConditionInputSchema,
+  GetSituationInputSchema,
+  GetArcInputSchema,
+  GetFactionInputSchema,
+  // Input types (inferred from Zod)
   type GetArchetypeInput,
   type GetLocationInput,
   type GetNpcInput,

@@ -17,20 +17,39 @@ export const TOOL_RESULT_KEYS = {
   session: ["session", "characters", "combat", "gameTime", "notes"],
   // World pack operations
   worldPack: ["worldPack", "archetypes", "locations", "npcs", "monsters"],
-  // Generic tool responses
+  // Generic tool responses (require multiple to match, or combine with category-specific)
   generic: ["success", "result", "error", "message", "data"],
 } as const;
 
 /**
- * Flattened list of all known tool result keys
+ * Category-specific keys (high confidence - one match is enough)
  */
-export const ALL_TOOL_RESULT_KEYS = Object.values(TOOL_RESULT_KEYS).flat();
+export const CATEGORY_SPECIFIC_KEYS = [
+  ...TOOL_RESULT_KEYS.dice,
+  ...TOOL_RESULT_KEYS.character,
+  ...TOOL_RESULT_KEYS.session,
+  ...TOOL_RESULT_KEYS.worldPack,
+];
+
+/**
+ * Generic keys (low confidence - require multiple matches or combo with specific)
+ */
+export const GENERIC_KEYS = TOOL_RESULT_KEYS.generic;
+
+/**
+ * Minimum number of generic keys required when no category-specific key is present
+ */
+const MIN_GENERIC_KEYS_REQUIRED = 2;
 
 /**
  * Check if content looks like a raw tool result (JSON object)
  *
  * Tool results are JSON objects containing known keys from MCP tool responses.
  * This helps filter out raw JSON from the chat display.
+ *
+ * Detection rules (to avoid false positives):
+ * - If any category-specific key is present, it's a tool result
+ * - If only generic keys are present, require at least 2 matches
  *
  * @param content - String content to check
  * @returns true if content appears to be a tool result
@@ -51,8 +70,19 @@ export function isToolResult(content: string): boolean {
       return false;
     }
 
-    // Check if any known tool result keys are present
-    return ALL_TOOL_RESULT_KEYS.some((key) => key in parsed);
+    // Check for category-specific keys (high confidence)
+    const hasCategorySpecificKey = CATEGORY_SPECIFIC_KEYS.some((key) => key in parsed);
+    if (hasCategorySpecificKey) {
+      return true;
+    }
+
+    // Check for multiple generic keys (lower confidence, need combination)
+    const genericKeyCount = GENERIC_KEYS.filter((key) => key in parsed).length;
+    if (genericKeyCount >= MIN_GENERIC_KEYS_REQUIRED) {
+      return true;
+    }
+
+    return false;
   } catch {
     // Not valid JSON
     return false;
