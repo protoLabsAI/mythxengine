@@ -1,0 +1,168 @@
+/**
+ * Add Combat Condition Tool (Shared)
+ *
+ * Add a condition to a combatant during combat.
+ */
+
+import { z } from "zod";
+import {
+  defineSharedTool,
+  type Character,
+  type Enemy,
+  type Condition,
+  advanceGameTime,
+  createInitialGameTime,
+} from "@rpg-mcp/types";
+import { EventTypes } from "../events/channels.js";
+
+/**
+ * Effect schema for conditions
+ */
+const EffectSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("MODIFY_ABILITY"),
+    ability: z.enum(["STR", "AGI", "WIT", "CON"]),
+    amount: z.number(),
+  }),
+  z.object({
+    type: z.literal("MODIFY_SKILL"),
+    skillId: z.string(),
+    amount: z.number(),
+  }),
+  z.object({ type: z.literal("MODIFY_HP"), amount: z.number() }),
+  z.object({ type: z.literal("MODIFY_DEFENSE"), amount: z.number() }),
+  z.object({
+    type: z.literal("GRANT_ADVANTAGE"),
+    scope: z.enum(["attacks", "defense", "skill_tests", "all"]),
+    skills: z.array(z.string()).optional(),
+  }),
+  z.object({
+    type: z.literal("GRANT_DISADVANTAGE"),
+    scope: z.enum(["attacks", "defense", "skill_tests", "all"]),
+    skills: z.array(z.string()).optional(),
+  }),
+  z.object({
+    type: z.literal("RESISTANCE"),
+    damageType: z.string(),
+    multiplier: z.number().optional(),
+  }),
+  z.object({
+    type: z.literal("VULNERABILITY"),
+    damageType: z.string(),
+    multiplier: z.number().optional(),
+  }),
+]);
+
+/**
+ * Input schema for add_combat_condition
+ */
+export const AddCombatConditionInputSchema = z.object({
+  sessionId: z.string().describe("Session ID"),
+  targetId: z.string().describe("Target combatant ID"),
+  condition: z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    duration: z.union([
+      z.number(),
+      z.literal("permanent"),
+      z.literal("until_rest"),
+    ]),
+    durationMinutes: z
+      .number()
+      .min(1)
+      .optional()
+      .describe("Duration in game minutes (sets time-based expiration)"),
+    effects: z.array(EffectSchema).optional().describe("Effects of the condition"),
+  }),
+});
+
+export type AddCombatConditionInput = z.infer<typeof AddCombatConditionInputSchema>;
+
+/**
+ * Output type for add_combat_condition
+ */
+export interface AddCombatConditionOutput {
+  target: string;
+  condition: string;
+  message: string;
+  expiresAt?: string;
+  durationMinutes?: number;
+}
+
+/**
+ * Helper to get a combatant by ID
+ */
+function getCombatant(
+  session: {
+    characters: Record<string, Character>;
+    enemies: Record<string, Enemy>;
+  },
+  id: string
+): Character | Enemy | null {
+  return session.characters[id] || session.enemies[id] || null;
+}
+
+/**
+ * Add combat condition tool definition
+ */
+export const addCombatConditionTool = defineSharedTool({
+  name: "add_combat_condition",
+  description:
+    "Add a condition to a combatant. Supports advantage/disadvantage and resistance/vulnerability effects.",
+  inputSchema: AddCombatConditionInputSchema,
+  emits: [EventTypes.CONDITION_APPLIED],
+
+  handler: async (input, ctx): Promise<AddCombatConditionOutput> => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    const target = getCombatant(session, input.targetId);
+    if (!target) {
+      throw new Error(`Target not found: ${input.targetId}`);
+    }
+
+    // Handle sessions created before gameTime was added
+    if (!session.gameTime) {
+      session.gameTime = createInitialGameTime();
+    }
+
+    const condition: Condition = {
+      id: input.condition.id,
+      name: input.condition.name,
+      description: input.condition.description,
+      duration: input.condition.duration,
+      effects: input.condition.effects ?? [],
+      stackable: false,
+    };
+
+    // If durationMinutes specified, calculate expiration time
+    if (input.condition.durationMinutes) {
+      condition.expiresAtGameTime = advanceGameTime(
+        session.gameTime,
+        input.condition.durationMinutes
+      );
+    }
+
+    target.conditions.push(condition);
+    await ctx.sessions.save(session);
+
+    const result: AddCombatConditionOutput = {
+      target: target.name,
+      condition: condition.name,
+      message: `${condition.name} applied to ${target.name}`,
+    };
+
+    if (condition.expiresAtGameTime) {
+      const hour12 = condition.expiresAtGameTime.hour % 12 || 12;
+      const ampm = condition.expiresAtGameTime.hour < 12 ? "AM" : "PM";
+      const min = condition.expiresAtGameTime.minute.toString().padStart(2, "0");
+      result.expiresAt = `Day ${condition.expiresAtGameTime.day}, ${hour12}:${min} ${ampm}`;
+      result.durationMinutes = input.condition.durationMinutes;
+    }
+
+    return result;
+  },
+});

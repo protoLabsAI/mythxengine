@@ -1,0 +1,103 @@
+/**
+ * Roll Initiative Tool (Shared)
+ *
+ * Roll initiative for all combatants and set turn order.
+ */
+
+import { z } from "zod";
+import { defineSharedTool, type Character, type Enemy } from "@rpg-mcp/types";
+import { createRNG, rollInitiativeDetailed } from "@rpg-mcp/engine";
+import { EventTypes } from "../events/channels.js";
+
+/**
+ * Input schema for roll_initiative
+ */
+export const RollInitiativeInputSchema = z.object({
+  sessionId: z.string().describe("Session ID"),
+});
+
+export type RollInitiativeInput = z.infer<typeof RollInitiativeInputSchema>;
+
+/**
+ * Output type for roll_initiative
+ */
+export interface RollInitiativeOutput {
+  message: string;
+  round: number;
+  turnOrder: Array<{
+    id: string;
+    name: string;
+    roll: number;
+    modifier: number;
+    total: number;
+  }>;
+  currentTurn: string;
+}
+
+/**
+ * Helper to get a combatant by ID
+ */
+function getCombatant(
+  session: {
+    characters: Record<string, Character>;
+    enemies: Record<string, Enemy>;
+  },
+  id: string
+): Character | Enemy | null {
+  return session.characters[id] || session.enemies[id] || null;
+}
+
+/**
+ * Roll initiative tool definition
+ */
+export const rollInitiativeTool = defineSharedTool({
+  name: "roll_initiative",
+  description: "Roll initiative for all combatants and set turn order",
+  inputSchema: RollInitiativeInputSchema,
+  emits: [EventTypes.DICE_ROLLED],
+
+  handler: async (input, ctx): Promise<RollInitiativeOutput> => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    if (!session.combat?.active) {
+      throw new Error("No active combat. Use start_combat first.");
+    }
+
+    // Get all combatants
+    const combatants = session.combat.turnOrder
+      .map((id) => getCombatant(session, id))
+      .filter((c): c is Character | Enemy => c !== null);
+
+    const rng = createRNG(session.rng);
+    const results = rollInitiativeDetailed(combatants, rng);
+
+    // Update turn order
+    session.combat.turnOrder = results.map((r) => r.characterId);
+    session.combat.round = 1;
+    session.combat.turnIndex = 0;
+    session.combat.currentTurnId = session.combat.turnOrder[0];
+
+    // Update RNG state
+    session.rng = rng.getState();
+    await ctx.sessions.save(session);
+
+    return {
+      message: "Initiative rolled",
+      round: 1,
+      turnOrder: results.map((r) => {
+        const combatant = getCombatant(session, r.characterId);
+        return {
+          id: r.characterId,
+          name: combatant?.name ?? r.characterId,
+          roll: r.roll.natural,
+          modifier: combatant?.abilities.AGI ?? 0,
+          total: r.total,
+        };
+      }),
+      currentTurn: session.combat.currentTurnId,
+    };
+  },
+});

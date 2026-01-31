@@ -49,12 +49,17 @@ export function filterToolsByName(
  *   - Characters: get_character, create_character, update_character, list_characters
  *   - Time: get_time, advance_time
  *   - Notes: add_note, search_notes
- *
- * Missing tools that need migration (still in MCP server):
- *   - Leads/clues: search_leads, get_discovered_leads, get_unrevealed_clues
- *   - Relationships: get_relationship
- *   - GM guidance: get_gm_guidance
- *   - Combat: start_combat, attack, apply_damage, etc.
+ *   - Combat: start_combat, roll_initiative, attack, apply_damage,
+ *       add_combat_condition, next_turn, end_combat, get_combat_state
+ *   - Turns: start_turns, get_current_turn, advance_turn, end_turns,
+ *       request_player_input, submit_player_action, get_ai_player_context,
+ *       submit_ai_player_action
+ *   - Clocks: start_situation_clock, tick_clock, get_active_clocks,
+ *       pause_clock, resume_clock, check_clock_triggers
+ *   - Leads: get_available_leads, reveal_lead, search_leads,
+ *       get_discovered_leads, suggest_lead_opportunity
+ *   - Relationships: get_relationship, initialize_relationship,
+ *       update_relationship, list_relationships, get_npc_disposition
  */
 
 export const GM_RESEARCHER_TOOLS = [
@@ -77,8 +82,15 @@ export const GM_RESEARCHER_TOOLS = [
   "get_character",
   // Notes (for campaign history)
   "search_notes",
-  // These need migration from MCP server:
-  // "search_leads", "get_relationship", "get_unrevealed_clues",
+  // Leads (for clue tracking)
+  "search_leads",
+  "get_discovered_leads",
+  "get_available_leads",
+  // Relationships
+  "get_relationship",
+  "list_relationships",
+  // Clocks
+  "get_active_clocks",
 ] as const;
 
 export const PLAYER_RESEARCHER_TOOLS = [
@@ -92,8 +104,10 @@ export const PLAYER_RESEARCHER_TOOLS = [
   "search_notes",
   "list_characters",
   "get_character",
-  // These need migration:
-  // "get_discovered_leads", "get_relationship",
+  // Leads (discovered only - player-safe)
+  "get_discovered_leads",
+  // Relationships (player-visible)
+  "get_relationship",
 ] as const;
 
 export const DEEP_ROLEPLAY_TOOLS = [
@@ -101,8 +115,11 @@ export const DEEP_ROLEPLAY_TOOLS = [
   // NPC details for dramatic performance
   "get_npc",
   "get_location",
-  // These need migration:
-  // "get_relationship", "personalize_content",
+  "get_situation",
+  // Relationship for party history
+  "get_relationship",
+  // Session notes for context
+  "search_notes",
 ] as const;
 
 export const AI_PLAYER_TOOLS = [
@@ -112,8 +129,12 @@ export const AI_PLAYER_TOOLS = [
   // Character tools
   "get_character",
   "list_characters",
-  // These need migration:
-  // "get_ai_player_context",
+  // AI player context (critical for decision making)
+  "get_ai_player_context",
+  // Combat state (for combat awareness)
+  "get_combat_state",
+  // Submit action
+  "submit_ai_player_action",
 ] as const;
 
 /**
@@ -129,6 +150,11 @@ export const AI_PLAYER_TOOLS = [
  * - Characters: Full CRUD operations
  * - Time: Time tracking and advancement
  * - Notes: Session note management
+ * - Combat: Full combat management
+ * - Turns: Turn coordination for multi-player
+ * - Clocks: Situation clock management
+ * - Leads: Clue/lead revelation
+ * - Relationships: NPC relationship tracking
  *
  * NOTE: These must match tools in @rpg-mcp/tools allSharedTools.
  */
@@ -156,6 +182,30 @@ export const COORDINATOR_TOOLS = [
   // Note tools
   "add_note",
   "search_notes",
+  // Combat tools
+  "start_combat",
+  "roll_initiative",
+  "attack",
+  "apply_damage",
+  "add_combat_condition",
+  "next_turn",
+  "end_combat",
+  "get_combat_state",
+  // Turn coordination tools
+  "start_turns",
+  "get_current_turn",
+  "advance_turn",
+  "end_turns",
+  "submit_player_action",
+  "submit_ai_player_action",
+  // Clock tools
+  "start_situation_clock",
+  "tick_clock",
+  "get_active_clocks",
+  // Lead tools
+  "reveal_lead",
+  // Relationship tools
+  "update_relationship",
 ] as const;
 
 // ============================================================================
