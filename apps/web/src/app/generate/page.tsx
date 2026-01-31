@@ -7,15 +7,7 @@ import { GenerateInput } from "@/components/generate/generate-input";
 import { SuggestionBadges } from "@/components/generate/suggestion-badges";
 import { GenerationProgress } from "@/components/generate/generation-progress";
 import { useWorldGenAgent, type WorldGenState } from "@/hooks/use-world-gen-agent";
-
-// Map WorldGenState to GenerationStatus for the progress component
-export interface GenerationStatus {
-  phase: "idle" | "seed" | "wave1" | "wave2" | "assembly" | "complete" | "error";
-  message: string;
-  progress?: number;
-  worldId?: string;
-  error?: string;
-}
+import type { GenerationStatus } from "@/types/generation";
 
 function stateToStatus(state: WorldGenState | null | undefined): GenerationStatus {
   // Check for null, undefined, or empty object (no phase set yet)

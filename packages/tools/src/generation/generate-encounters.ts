@@ -56,7 +56,8 @@ const WorldSeedForEncountersSchema = z.object({
   locationSeeds: z.array(z.object({ name: z.string(), concept: z.string() })),
   monsterSeeds: z.array(z.object({ name: z.string(), concept: z.string(), threat: z.string() })),
   npcSeeds: z.array(z.object({ name: z.string(), concept: z.string() })),
-  rules: z.custom<WorldRulesConfig>().optional(),
+  // Use passthrough for rules - already validated when saved to session
+  rules: z.any().optional().transform((v) => v as WorldRulesConfig | undefined),
 });
 
 /** Format a seed array or return fallback text if empty */

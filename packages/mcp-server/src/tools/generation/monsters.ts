@@ -155,9 +155,9 @@ Output a JSON object:
       ],
       "specialAbilities": ["Description of special ability"],
       "morale": {
-        "threshold": 5,  // MUST be 1-10, never 0. For fearless monsters use checkWhen: "never"
-        "checkWhen": "belowHalfHP|allyDies|firstHit|never",  // Use "never" for fearless/undead
-        "fleesBelowHP": 3  // Optional: auto-flee at this HP
+        "threshold": 5,
+        "checkWhen": "belowHalfHP|allyDies|firstHit|never",
+        "fleesBelowHP": 3
       },
       "tactics": {
         "preferredRange": "melee|ranged|any",

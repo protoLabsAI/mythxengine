@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import type { GenerationStatus } from "@/app/generate/page";
+import type { GenerationStatus } from "@/types/generation";
 
 interface GenerationProgressProps {
   status: GenerationStatus;
