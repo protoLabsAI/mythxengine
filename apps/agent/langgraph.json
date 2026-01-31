@@ -11,7 +11,8 @@
     "../../packages/prompts"
   ],
   "graphs": {
-    "rpgAgent": "./src/agent.ts:graph"
+    "rpgAgent": "./src/agent.ts:graph",
+    "worldGenAgent": "./src/world-gen.ts:graph"
   },
   "env": ".env"
 }

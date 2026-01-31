@@ -1,6 +1,6 @@
 # World Generator Guidance Prompt
 
-You are generating content for an RPG world based on a campaign seed.
+You are generating content for an RPG world based on a campaign seed using XML semantic output.
 
 ## Campaign Seed
 
@@ -34,28 +34,149 @@ Generate {{COUNT}} {{CONTENT_TYPE}} that:
 
 ## Output Format
 
-Respond with a valid JSON array containing {{COUNT}} items.
+Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or explanation.**
 
-### Schema Reference
+### XML Structure by Content Type
 
-See the world pack schemas for exact field requirements:
-- Archetypes: id, name, description, abilities, startingSkills, startingGear, specialAbility
-- Locations: id, name, type, description, atmosphere, pointsOfInterest, encounters, secrets
-- NPCs: id, name, role, description, personality, motivation, secrets, connections
-- Monsters: id, name, threatTier, hp, abilities, attacks, specialAbilities
-- Items: id, name, type, description, effects, rarity
-- Encounters: id, name, type, description, participants, resolution, rewards
-- Situations: id, name, description, stakes, clock, leads, possibleOutcomes
+**Archetypes:**
+```xml
+<archetypes>
+<archetype>
+<id>archetype:slug-name</id>
+<name>Display Name</name>
+<tagline>One-line concept</tagline>
+<role>striker|defender|support|controller</role>
+<abilities><str>0</str><agi>0</agi><wit>0</wit><con>0</con></abilities>
+<hp_base>6</hp_base>
+<starting_gear><item>Item 1</item><item>Item 2</item></starting_gear>
+<special_ability><name>Ability Name</name><description>What it does</description></special_ability>
+<background_hooks><hook>Hook 1</hook><hook>Hook 2</hook></background_hooks>
+</archetype>
+</archetypes>
+```
+
+**Locations:**
+```xml
+<locations>
+<location>
+<id>location:slug-name</id>
+<name>Display Name</name>
+<type>urban|wilderness|dungeon|building</type>
+<description>Physical description and atmosphere</description>
+<atmosphere>Sensory details</atmosphere>
+<connections><connection>location:other-id</connection></connections>
+<features><feature>Notable feature</feature></features>
+<hazards><hazard>Environmental danger</hazard></hazards>
+<secrets><secret>Hidden information</secret></secrets>
+</location>
+</locations>
+```
+
+**NPCs:**
+```xml
+<npcs>
+<npc>
+<id>npc:slug-name</id>
+<name>Full Name</name>
+<role>Their function in the world</role>
+<description>Physical appearance</description>
+<personality>How they act</personality>
+<motivation>What they want</motivation>
+<location>location:where-found</location>
+<secrets><secret>Hidden information</secret></secrets>
+<connections><connection>npc:other-id</connection></connections>
+</npc>
+</npcs>
+```
+
+**Monsters:**
+```xml
+<monsters>
+<monster>
+<id>monster:slug-name</id>
+<name>Display Name</name>
+<threat_tier>minion|standard|elite|boss</threat_tier>
+<hp>8</hp>
+<damage>1d6</damage>
+<description>Appearance and behavior</description>
+<tactics>How it fights</tactics>
+<special_abilities><ability><name>Name</name><description>Effect</description></ability></special_abilities>
+<loot><item>item:dropped-item</item></loot>
+</monster>
+</monsters>
+```
+
+**Items:**
+```xml
+<items>
+<item>
+<id>item:slug-name</id>
+<name>Display Name</name>
+<type>weapon|armor|consumable|tool|treasure</type>
+<description>What it looks like</description>
+<mechanical_effect>Game mechanics</mechanical_effect>
+<value>gold value or rarity</value>
+</item>
+</items>
+```
+
+**Encounters:**
+```xml
+<encounters>
+<encounter>
+<id>encounter:slug-name</id>
+<name>Display Name</name>
+<type>combat|social|exploration|puzzle</type>
+<description>What happens</description>
+<location>location:where</location>
+<participants><participant>monster:id or npc:id</participant></participants>
+<triggers><trigger>What starts this</trigger></triggers>
+<rewards><reward>What players gain</reward></rewards>
+</encounter>
+</encounters>
+```
+
+**Situations:**
+```xml
+<situations>
+<situation>
+<id>situation:slug-name</id>
+<name>Display Name</name>
+<type>mystery|conflict|exploration|social</type>
+<description>What's happening</description>
+<stakes>Why it matters</stakes>
+<clock><name>Countdown Name</name><segments>4</segments><trigger>What happens at zero</trigger></clock>
+<leads><lead><to>situation:other-id</to><clue>How players discover this</clue></lead></leads>
+<resolution><outcome>How it can end</outcome></resolution>
+</situation>
+</situations>
+```
+
+**Arcs:**
+```xml
+<arcs>
+<arc>
+<id>arc:slug-name</id>
+<name>Display Name</name>
+<structure_type>linear|branching|sandbox</structure_type>
+<theme>Central theme</theme>
+<situations><situation_ref>situation:id-1</situation_ref><situation_ref>situation:id-2</situation_ref></situations>
+<climax>situation:final-situation</climax>
+</arc>
+</arcs>
+```
 
 ## Quality Guidelines
 
 1. **Uniqueness**: Each item should feel distinct, not generic
-2. **Interconnection**: Reference other content (NPCs at locations, items from monsters)
+2. **Interconnection**: Reference other content using proper ID tags
 3. **Playability**: Include actionable hooks for gameplay
 4. **Mystery**: Balance revealed information with secrets
 5. **Tone Consistency**: Match the world's established feel
+6. **Valid XML**: Proper nesting, matching tags, no malformed structure
 
 ## Example Quality
 
-Instead of: "A dark forest with monsters"
-Write: "The Whisperwood - A dense forest where the trees themselves seem to listen. Locals say the Thornmother dwells at its heart, and those who enter uninvited join the ranks of her wooden children."
+Instead of: `<description>A dark forest with monsters</description>`
+
+Write: `<description>A dense forest where the trees themselves seem to listen. Locals say the Thornmother dwells at its heart, and those who enter uninvited join the ranks of her wooden children.</description>`

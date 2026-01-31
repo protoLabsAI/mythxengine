@@ -43,6 +43,9 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP Phase Character Creation': resolve(__dirname, './raw/deep-agent/phase-character-creation.md'),
   'RPG MCP Phase Gameplay': resolve(__dirname, './raw/deep-agent/phase-gameplay.md'),
   'RPG MCP Tone Guidance': resolve(__dirname, './raw/deep-agent/tone-guidance.md'),
+  // World generation subagent prompts
+  'RPG MCP Content Generator': resolve(__dirname, './raw/deep-agent/content-generator.md'),
+  'RPG MCP World Gen Coordinator': resolve(__dirname, './raw/deep-agent/world-gen-coordinator.md'),
 };
 
 /**

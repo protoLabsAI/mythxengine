@@ -76,7 +76,12 @@ export const POST = async (req: NextRequest) => {
         deploymentUrl: validatedEnv.LANGGRAPH_DEPLOYMENT_URL,
         graphId: "rpgAgent",
         langsmithApiKey: validatedEnv.LANGSMITH_API_KEY || "",
-      })
+      }),
+      worldGenAgent: new LangGraphAgent({
+        deploymentUrl: validatedEnv.LANGGRAPH_DEPLOYMENT_URL,
+        graphId: "worldGenAgent",
+        langsmithApiKey: validatedEnv.LANGSMITH_API_KEY || "",
+      }),
     }
   });
 

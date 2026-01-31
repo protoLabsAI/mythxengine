@@ -9,7 +9,7 @@
 import { createAgent, todoListMiddleware } from "langchain";
 // Import subagent middleware from deepagents (but NOT filesystem middleware)
 import { createSubAgentMiddleware } from "deepagents";
-// @ts-expect-error - CopilotKit SDK has incomplete type exports
+// Ambient module declaration in src/copilotkit-sdk.d.ts
 import { copilotkitMiddleware } from "@copilotkit/sdk-js/langgraph";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";

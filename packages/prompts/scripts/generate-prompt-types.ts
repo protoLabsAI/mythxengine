@@ -152,6 +152,21 @@ const DEFAULT_PROMPTS = [
     labels: ['production'],
     tags: ['rpg-mcp', 'deep-agent', 'tone'],
   },
+  // World generation subagent prompts
+  {
+    name: 'RPG MCP Content Generator',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'world-gen', 'subagent'],
+  },
+  {
+    name: 'RPG MCP World Gen Coordinator',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'world-gen', 'coordinator'],
+  },
 ];
 
 /**
