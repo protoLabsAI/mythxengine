@@ -1,17 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { CopilotKit } from "@copilotkit/react-core";
 import { GenerateInput } from "@/components/generate/generate-input";
 import { SuggestionBadges } from "@/components/generate/suggestion-badges";
 import { GenerationProgress } from "@/components/generate/generation-progress";
+import { useWorldGenAgent, type WorldGenState } from "@/hooks/use-world-gen-agent";
 
+// Map WorldGenState to GenerationStatus for the progress component
 export interface GenerationStatus {
   phase: "idle" | "seed" | "wave1" | "wave2" | "assembly" | "complete" | "error";
   message: string;
   progress?: number;
   worldId?: string;
   error?: string;
+}
+
+function stateToStatus(state: WorldGenState | null | undefined): GenerationStatus {
+  // Check for null, undefined, or empty object (no phase set yet)
+  if (!state || !state.phase || state.phase === "idle") {
+    return { phase: "idle", message: "" };
+  }
+
+  const messages: Record<string, string> = {
+    idle: "",
+    seed: "Creating world foundation...",
+    wave1: "Generating core content...",
+    wave2: "Building narrative elements...",
+    assembly: "Assembling world pack...",
+    complete: "World generation complete!",
+    error: "Generation failed",
+  };
+
+  return {
+    phase: state.phase,
+    message: messages[state.phase] || "Generating...",
+    progress: state.progress,
+    worldId: state.worldId ?? undefined,
+    error: state.error ?? undefined,
+  };
 }
 
 const SUGGESTIONS = [
@@ -23,72 +51,28 @@ const SUGGESTIONS = [
   { label: "Space Station", seed: "crew of a deep space station encountering alien mysteries" },
 ];
 
-export default function GeneratePage() {
+/**
+ * Inner component that uses CopilotKit hooks
+ * Must be rendered inside CopilotKit provider
+ */
+function GeneratePageContent() {
   const router = useRouter();
-  const [status, setStatus] = useState<GenerationStatus>({ phase: "idle", message: "" });
-  const [isGenerating, setIsGenerating] = useState(false);
+  const { state, generateWorld, isGenerating, isComplete } = useWorldGenAgent();
+  const status = stateToStatus(state);
 
-  const handleGenerate = async (campaignSeed: string) => {
-    if (!campaignSeed.trim() || isGenerating) return;
-
-    setIsGenerating(true);
-    setStatus({ phase: "seed", message: "Creating world foundation..." });
-
-    try {
-      const response = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ campaignSeed: campaignSeed.trim() }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Generation failed");
-      }
-
-      // Stream the generation progress
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("No response stream");
-      }
-
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            try {
-              const data = JSON.parse(line.slice(6));
-              setStatus(data);
-
-              if (data.phase === "complete" && data.worldId) {
-                // Redirect to the world page after a brief delay
-                setTimeout(() => {
-                  router.push(`/world/${data.worldId}`);
-                }, 1000);
-              }
-            } catch {
-              // Ignore parse errors
-            }
-          }
-        }
-      }
-    } catch (error) {
-      setStatus({
-        phase: "error",
-        message: "Generation failed",
-        error: error instanceof Error ? error.message : "Unknown error",
-      });
-    } finally {
-      setIsGenerating(false);
+  // Redirect to world page on completion
+  useEffect(() => {
+    if (isComplete && state?.worldId) {
+      const timer = setTimeout(() => {
+        router.push(`/world/${state.worldId}`);
+      }, 1000);
+      return () => clearTimeout(timer);
     }
+  }, [isComplete, state?.worldId, router]);
+
+  const handleGenerate = (campaignSeed: string) => {
+    if (!campaignSeed.trim() || isGenerating) return;
+    generateWorld(campaignSeed.trim());
   };
 
   const handleSuggestionClick = (seed: string) => {
@@ -134,6 +118,7 @@ export default function GeneratePage() {
         {/* Back Link */}
         <div className="mt-12 text-center">
           <button
+            type="button"
             onClick={() => router.push("/")}
             className="text-gray-500 hover:text-gray-300 text-sm transition-colors"
           >
@@ -142,5 +127,49 @@ export default function GeneratePage() {
         </div>
       </div>
     </main>
+  );
+}
+
+/**
+ * Generate page with CopilotKit provider for worldGenAgent
+ */
+export default function GeneratePage() {
+  const [mounted, setMounted] = useState(false);
+
+  // Generate a stable thread ID for this session (only on client)
+  const threadId = useMemo(() => {
+    if (typeof crypto !== "undefined") {
+      return crypto.randomUUID();
+    }
+    return "generate-session";
+  }, []);
+
+  // Wait for client-side mount before rendering CopilotKit
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Show loading state during SSR
+  if (!mounted) {
+    return (
+      <main className="min-h-screen flex flex-col items-center justify-center p-8">
+        <div className="w-full max-w-2xl text-center">
+          <h1 className="text-4xl font-bold text-purple-400 mb-3">
+            Create a New World
+          </h1>
+          <p className="text-gray-400 text-lg">Loading...</p>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <CopilotKit
+      runtimeUrl="/api/copilotkit"
+      agent="worldGenAgent"
+      threadId={threadId}
+    >
+      <GeneratePageContent />
+    </CopilotKit>
   );
 }

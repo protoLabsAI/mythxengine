@@ -10,6 +10,7 @@ import { randomUUID } from "crypto";
 import {
   defineSharedTool,
   createEmptyGenerationSession,
+  createEmptySession,
   type WorldRulesConfig,
 } from "@rpg-mcp/types";
 import { WorldRulesConfigSchema } from "@rpg-mcp/worlds";
@@ -88,9 +89,16 @@ export const generateWorldSeedTool = defineSharedTool({
   inputSchema: GenerateWorldSeedInputSchema,
 
   handler: async (input, ctx): Promise<GenerateWorldSeedOutput> => {
-    const session = await ctx.sessions.get(input.sessionId);
+    let session = await ctx.sessions.get(input.sessionId);
+
+    // Auto-create a generation session if one doesn't exist
+    // This allows world gen to work without requiring a pre-existing session
     if (!session) {
-      throw new Error(`Session not found: ${input.sessionId}`);
+      const newSession = createEmptySession(input.sessionId, `Generation: ${input.campaignSeed.slice(0, 50)}`);
+      newSession.generation = createEmptyGenerationSession();
+      await ctx.sessions.save(newSession);
+      session = newSession;
+      console.log(`[generate_world_seed] Auto-created generation session: ${input.sessionId}`);
     }
 
     // Initialize generation session if not present

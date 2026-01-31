@@ -47,6 +47,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
 
         <div className="text-center">
           <button
+            type="button"
             onClick={() => window.location.reload()}
             className="px-4 py-2 bg-red-700 hover:bg-red-600 rounded-lg text-sm transition-colors"
           >
@@ -154,6 +155,7 @@ function CheckIcon({ className }: { className?: string }) {
       viewBox="0 0 20 20"
       fill="currentColor"
       className={className}
+      aria-hidden="true"
     >
       <path
         fillRule="evenodd"
@@ -171,6 +173,7 @@ function SpinnerIcon({ className }: { className?: string }) {
       fill="none"
       viewBox="0 0 24 24"
       className={className}
+      aria-hidden="true"
     >
       <circle
         className="opacity-25"
@@ -198,6 +201,7 @@ function CircleIcon({ className }: { className?: string }) {
       strokeWidth={1.5}
       stroke="currentColor"
       className={className}
+      aria-hidden="true"
     >
       <circle cx="12" cy="12" r="9" />
     </svg>

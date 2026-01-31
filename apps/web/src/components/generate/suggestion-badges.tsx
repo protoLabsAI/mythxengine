@@ -22,6 +22,7 @@ export function SuggestionBadges({
     <div className="flex flex-wrap justify-center gap-2">
       {suggestions.map((suggestion) => (
         <button
+          type="button"
           key={suggestion.label}
           onClick={() => onSelect(suggestion.seed)}
           disabled={disabled}

@@ -5,6 +5,7 @@
  * Similar to the RPG agent graph but specialized for content generation workflow.
  */
 
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { RunnableConfig } from "@langchain/core/runnables";
 import { AIMessage, HumanMessage, type BaseMessageLike } from "@langchain/core/messages";
@@ -18,8 +19,11 @@ import {
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { toStructuredTools, filterTools } from "../tools/adapter.js";
 import { ChatAnthropic } from "@langchain/anthropic";
-import { ToolNode } from "@langchain/langgraph/prebuilt";
+import { ToolMessage } from "@langchain/core/messages";
 import { DEFAULT_MODELS } from "../config/llm-config.js";
+import type { DynamicStructuredTool } from "@langchain/core/tools";
+import { CopilotKitPropertiesAnnotation } from "./state.js";
+import { copilotkitEmitState } from "@copilotkit/sdk-js/langgraph";
 
 // ============================================================================
 // State Definition
@@ -27,13 +31,13 @@ import { DEFAULT_MODELS } from "../config/llm-config.js";
 
 /**
  * World Generation State Annotation
+ * Extends CopilotKitPropertiesAnnotation for frontend state streaming
  */
 export const WorldGenStateAnnotation = Annotation.Root({
-  // Core state
-  messages: Annotation<BaseMessageLike[]>({
-    reducer: (prev, next) => [...prev, ...next],
-    default: () => [],
-  }),
+  // CopilotKit properties (includes messages)
+  ...CopilotKitPropertiesAnnotation.spec,
+
+  // Initialization flag
   initialized: Annotation<boolean>({
     reducer: (_, next) => next,
     default: () => false,
@@ -53,7 +57,7 @@ export const WorldGenStateAnnotation = Annotation.Root({
     default: () => "medium",
   }),
 
-  // Progress tracking
+  // Progress tracking (streamed to frontend via copilotkitEmitState)
   phase: Annotation<"idle" | "seed" | "wave1" | "wave2" | "assembly" | "complete" | "error">({
     reducer: (_, next) => next,
     default: () => "idle",
@@ -136,22 +140,12 @@ function parseConfig(
   state: WorldGenState,
   config: RunnableConfig
 ): { sessionId: string; campaignSeed: string; tier: "small" | "medium" | "large" } {
-  // Get from state first
-  let sessionId = state.sessionId;
-  let campaignSeed = state.campaignSeed;
-  let tier = state.tier;
-
-  // Fall back to config.configurable
+  // Prefer config.configurable over state values (allows runtime override)
   const configurable = config.configurable as Record<string, unknown> | undefined;
-  if (!sessionId && configurable?.thread_id) {
-    sessionId = configurable.thread_id as string;
-  }
-  if (!campaignSeed && configurable?.campaign_seed) {
-    campaignSeed = configurable.campaign_seed as string;
-  }
-  if (!tier && configurable?.tier) {
-    tier = configurable.tier as "small" | "medium" | "large";
-  }
+
+  let sessionId = (configurable?.thread_id as string | undefined) ?? state.sessionId;
+  let campaignSeed = (configurable?.campaign_seed as string | undefined) ?? state.campaignSeed;
+  let tier = (configurable?.tier as "small" | "medium" | "large" | undefined) ?? state.tier;
 
   // Parse from messages as last resort
   if (!sessionId || !campaignSeed) {
@@ -168,7 +162,7 @@ function parseConfig(
   }
 
   if (!sessionId) {
-    sessionId = crypto.randomUUID();
+    sessionId = randomUUID();
     console.log("[worldGen] Generated session ID:", sessionId);
   }
 
@@ -207,6 +201,15 @@ function createWorldGenAgentNode(
 
     // Parse configuration
     const { sessionId, campaignSeed, tier } = parseConfig(state, config);
+
+    // Emit initial state to frontend
+    await copilotkitEmitState(config, {
+      phase: state.phase === "idle" ? "seed" : state.phase,
+      progress: state.progress || 10,
+      sessionId,
+      campaignSeed,
+      error: null,
+    });
 
     // Build system prompt if not initialized
     let systemPrompt = "";
@@ -284,6 +287,15 @@ Always save each generation result before moving to the next step.`;
         }
       }
 
+      // Emit updated state to frontend
+      await copilotkitEmitState(config, {
+        phase: newPhase,
+        progress: newProgress,
+        sessionId,
+        campaignSeed,
+        error: null,
+      });
+
       return {
         messages: [response],
         initialized: true,
@@ -295,10 +307,21 @@ Always save each generation result before moving to the next step.`;
       };
     } catch (error) {
       console.error("[worldGenAgentNode] Error:", error);
-      return {
-        messages: [new AIMessage(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)],
+      const errorMsg = error instanceof Error ? error.message : "Unknown error";
+
+      // Emit error state to frontend
+      await copilotkitEmitState(config, {
         phase: "error",
-        error: error instanceof Error ? error.message : "Unknown error",
+        progress: state.progress,
+        sessionId,
+        campaignSeed,
+        error: errorMsg,
+      });
+
+      return {
+        messages: [new AIMessage(`Error: ${errorMsg}`)],
+        phase: "error",
+        error: errorMsg,
       };
     }
   };
@@ -337,42 +360,71 @@ function routeAfterTools(_state: WorldGenState): string {
 }
 
 /**
- * Create a tool execution node that wraps ToolNode for StateGraph compatibility
+ * Create a tool execution node that manually invokes tools
  *
- * ToolNode expects { messages: BaseMessage[] } but StateGraph passes full state.
- * This wrapper extracts messages, invokes tools, and returns state update.
+ * We don't use the prebuilt ToolNode because it has strict input requirements
+ * that don't work well with custom StateGraph annotations.
  */
-function createToolExecutionNode(tools: ReturnType<typeof toStructuredTools>) {
-  const toolNode = new ToolNode(tools);
+function createToolExecutionNode(tools: DynamicStructuredTool[]) {
+  // Create a map for quick tool lookup
+  const toolMap = new Map(tools.map(t => [t.name, t]));
 
   return async function toolExecutionNode(
     state: WorldGenState,
-    config: RunnableConfig
+    _config: RunnableConfig
   ): Promise<Partial<WorldGenState>> {
     console.log("[toolExecutionNode] Executing tools");
+    console.log("[toolExecutionNode] Messages count:", state.messages.length);
 
-    try {
-      // ToolNode expects { messages: BaseMessage[] }
-      const result = await toolNode.invoke(
-        { messages: state.messages },
-        config
-      );
+    // Find the last AI message with tool calls
+    const lastMessage = state.messages[state.messages.length - 1];
+    const aiMessage = lastMessage as { tool_calls?: Array<{ name: string; args: Record<string, unknown>; id: string }> };
 
-      // Result contains the tool response messages
-      const resultMessages = result.messages || [];
-      console.log("[toolExecutionNode] Tool execution complete, got", resultMessages.length, "messages");
-
-      return {
-        messages: resultMessages,
-      };
-    } catch (error) {
-      console.error("[toolExecutionNode] Error:", error);
-      return {
-        messages: [new AIMessage(`Tool execution error: ${error instanceof Error ? error.message : "Unknown error"}`)],
-        phase: "error",
-        error: error instanceof Error ? error.message : "Unknown error",
-      };
+    if (!aiMessage.tool_calls || aiMessage.tool_calls.length === 0) {
+      console.log("[toolExecutionNode] No tool calls found");
+      return {};
     }
+
+    console.log("[toolExecutionNode] Found", aiMessage.tool_calls.length, "tool calls");
+
+    const toolMessages: ToolMessage[] = [];
+
+    for (const toolCall of aiMessage.tool_calls) {
+      const tool = toolMap.get(toolCall.name);
+
+      if (!tool) {
+        console.error(`[toolExecutionNode] Tool not found: ${toolCall.name}`);
+        toolMessages.push(new ToolMessage({
+          tool_call_id: toolCall.id,
+          content: `Error: Tool "${toolCall.name}" not found`,
+        }));
+        continue;
+      }
+
+      try {
+        console.log(`[toolExecutionNode] Invoking tool: ${toolCall.name}`);
+        const result = await tool.invoke(toolCall.args);
+        const resultStr = typeof result === "string" ? result : JSON.stringify(result);
+
+        toolMessages.push(new ToolMessage({
+          tool_call_id: toolCall.id,
+          content: resultStr,
+        }));
+        console.log(`[toolExecutionNode] Tool ${toolCall.name} completed`);
+      } catch (error) {
+        console.error(`[toolExecutionNode] Tool ${toolCall.name} error:`, error);
+        toolMessages.push(new ToolMessage({
+          tool_call_id: toolCall.id,
+          content: `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
+        }));
+      }
+    }
+
+    console.log("[toolExecutionNode] Returning", toolMessages.length, "tool messages");
+
+    return {
+      messages: toolMessages,
+    };
   };
 }
 

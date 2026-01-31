@@ -48,6 +48,84 @@ Orchestration agents are LangGraph `StateGraph` instances that coordinate comple
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
+## Coordinator vs Subagent Patterns
+
+When building multi-agent systems, distinguish between **coordinators** and **subagents**:
+
+### Coordinators
+- Orchestrate workflow, delegate tasks to subagents
+- **Restricted tool access**: Only task management, file I/O, delegation tools
+- Route between phases, handle errors, assemble final outputs
+
+```typescript
+// Coordinator tools - no domain-specific operations
+const COORDINATOR_TOOLS = [
+  "load_session",
+  "create_session",
+  "assemble_world_pack",
+  "validate_world_pack",
+] as const;
+```
+
+### Subagents
+- Execute specific domain tasks (content generation, combat resolution, etc.)
+- **Full domain tool access**: All tools needed for their specialization
+- Return structured outputs via `responseFormat` for coordinator parsing
+
+```typescript
+// Subagent tools - full domain access
+const CONTENT_GENERATOR_TOOLS = [
+  "generate_archetypes",
+  "generate_monsters",
+  "generate_items",
+  "save_generation_result",
+] as const;
+```
+
+### Tool Filtering Pattern
+
+Use `filterTools` to restrict coordinator tool access:
+
+```typescript
+import { toStructuredTools, filterTools } from "../tools/adapter.js";
+
+// All available tools
+const allTools = toStructuredTools(allSharedTools, () => toolContext);
+
+// Coordinator gets restricted set
+const coordinatorTools = filterTools(allTools, COORDINATOR_TOOLS as unknown as string[]);
+
+// Subagents get domain-specific sets
+const generatorTools = filterTools(allTools, CONTENT_GENERATOR_TOOLS as unknown as string[]);
+```
+
+### Structured Outputs with responseFormat
+
+For coordinator-subagent communication, use `responseFormat` to ensure parseable outputs:
+
+```typescript
+const model = getModelForRole("content-generator", { temperature: 0.7 });
+
+// Subagent returns structured JSON
+const response = await model.invoke(messages, {
+  responseFormat: { type: "json_object" },
+});
+```
+
+### Testing Coordinator Restrictions
+
+```typescript
+// Verify coordinator doesn't have domain tools
+test("coordinator has restricted tools", () => {
+  const tools = filterTools(allTools, COORDINATOR_TOOLS);
+  const toolNames = tools.map(t => t.name);
+
+  expect(toolNames).toContain("load_session");
+  expect(toolNames).not.toContain("generate_archetypes");
+  expect(toolNames).not.toContain("generate_monsters");
+});
+```
+
 ## Step-by-Step: Creating a New Agent
 
 ### 1. Create the Graph Builder
@@ -66,7 +144,7 @@ import { ToolNode } from "@langchain/langgraph/prebuilt";
 import type { ISessionManager, IWorldPackManager } from "@rpg-mcp/types";
 import { allSharedTools, createLangGraphContext, createInMemoryEventBus } from "@rpg-mcp/tools";
 import { toStructuredTools, filterTools } from "../tools/adapter.js";
-import { DEFAULT_MODELS } from "../config/llm-config.js";
+import { DEFAULT_MODELS, getModelForRole } from "../config/llm-config.js";
 
 // ============================================================================
 // State Definition
@@ -114,15 +192,31 @@ const MY_AGENT_TOOLS = [
 ] as const;
 
 // ============================================================================
+// ToolNode Wrapper (Required for StateGraph)
+// ============================================================================
+
+/**
+ * Wrap ToolNode for StateGraph compatibility.
+ * ToolNode expects { messages: BaseMessage[] } but StateGraph passes full state.
+ */
+function createToolExecutionNode(tools: ReturnType<typeof toStructuredTools>) {
+  const toolNode = new ToolNode(tools);
+  return async function toolExecutionNode(
+    state: MyAgentState,
+    config: RunnableConfig
+  ): Promise<Partial<MyAgentState>> {
+    const result = await toolNode.invoke({ messages: state.messages }, config);
+    return { messages: result.messages || [] };
+  };
+}
+
+// ============================================================================
 // Node Functions
 // ============================================================================
 
 function createAgentNode(tools: ReturnType<typeof toStructuredTools>) {
   // Use centralized model config - never hardcode model IDs
-  const model = new ChatAnthropic({
-    model: DEFAULT_MODELS.smart,  // or .fast, .creative
-    temperature: 0.7,
-  }).bindTools(tools);
+  const model = getModelForRole("orchestrator", { temperature: 0.7 }).bindTools(tools);
 
   return async function agentNode(
     state: MyAgentState,
@@ -175,13 +269,14 @@ export function buildMyAgentStateGraph(config: MyAgentGraphConfig) {
   const structuredTools = toStructuredTools(allSharedTools, () => toolContext);
   const myTools = filterTools(structuredTools, MY_AGENT_TOOLS as unknown as string[]);
 
-  // Create tool node
-  const toolNode = new ToolNode(myTools);
+  // Create tool node - IMPORTANT: wrap ToolNode for StateGraph compatibility
+  // ToolNode expects { messages: BaseMessage[] } but StateGraph passes full state
+  const toolExecutionNode = createToolExecutionNode(myTools);
 
   // Build the graph
   const workflow = new StateGraph(MyAgentStateAnnotation)
     .addNode("agent", createAgentNode(myTools))
-    .addNode("tools", toolNode)
+    .addNode("tools", toolExecutionNode)
     .addEdge(START, "agent")
     .addConditionalEdges("agent", routeAfterAgent, {
       tools: "tools",

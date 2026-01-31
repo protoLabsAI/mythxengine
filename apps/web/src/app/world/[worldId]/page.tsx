@@ -93,6 +93,7 @@ export default function WorldPage() {
                 {error || "This world pack has not been created yet."}
               </p>
               <button
+                type="button"
                 onClick={() => router.push("/generate")}
                 className="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm transition-colors"
               >
@@ -101,6 +102,7 @@ export default function WorldPage() {
             </div>
           ) : (
             <button
+              type="button"
               onClick={handleNewSession}
               disabled={loading}
               className="w-full py-4 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

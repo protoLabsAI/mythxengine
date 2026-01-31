@@ -155,6 +155,6 @@ Concrete actions for the next developer:
 
 ## Related Documents
 
-- Plan file: `/Users/kj/.claude/plans/stateful-stargazing-hollerith.md`
 - RPG Agent architecture: `docs/dev/langgraph/rpgagent-architecture.md`
 - Creating agents guide: `docs/dev/langgraph/creating-orchestration-agents.md`
+- Event bus architecture: `handoffs/004-event-bus-payload-architecture.md`
