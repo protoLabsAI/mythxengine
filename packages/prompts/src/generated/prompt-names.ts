@@ -28,6 +28,8 @@ export enum PromptName {
   PhaseCharacterCreation = 'RPG MCP Phase Character Creation',
   PhaseGameplay = 'RPG MCP Phase Gameplay',
   ToneGuidance = 'RPG MCP Tone Guidance',
+  ContentGenerator = 'RPG MCP Content Generator',
+  WorldGenCoordinator = 'RPG MCP World Gen Coordinator',
 }
 
 /**
@@ -51,7 +53,9 @@ export type PromptNameType =
   | 'RPG MCP Phase World Creation'
   | 'RPG MCP Phase Character Creation'
   | 'RPG MCP Phase Gameplay'
-  | 'RPG MCP Tone Guidance';
+  | 'RPG MCP Tone Guidance'
+  | 'RPG MCP Content Generator'
+  | 'RPG MCP World Gen Coordinator';
 
 /**
  * Metadata for each prompt
@@ -175,5 +179,17 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     type: 'text',
     labels: ["production"],
     tags: ["rpg-mcp","deep-agent","tone"],
+  },
+  'RPG MCP Content Generator': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","world-gen","subagent"],
+  },
+  'RPG MCP World Gen Coordinator': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","world-gen","coordinator"],
   },
 };

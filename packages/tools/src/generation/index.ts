@@ -1,0 +1,169 @@
+/**
+ * Generation Tools (Shared)
+ *
+ * Tools for world generation workflow.
+ */
+
+// World seed generation
+export {
+  generateWorldSeedTool,
+  GenerateWorldSeedInputSchema,
+  type GenerateWorldSeedInput,
+  type GenerateWorldSeedOutput,
+} from "./generate-seed.js";
+
+// Content generation tools
+export {
+  generateArchetypesTool,
+  GenerateArchetypesInputSchema,
+  type GenerateArchetypesInput,
+  type GenerateArchetypesOutput,
+} from "./generate-archetypes.js";
+
+export {
+  generateMonstersTool,
+  GenerateMonstersInputSchema,
+  type GenerateMonstersInput,
+  type GenerateMonstersOutput,
+} from "./generate-monsters.js";
+
+export {
+  generateItemsTool,
+  GenerateItemsInputSchema,
+  type GenerateItemsInput,
+  type GenerateItemsOutput,
+} from "./generate-items.js";
+
+export {
+  generateEncountersTool,
+  GenerateEncountersInputSchema,
+  type GenerateEncountersInput,
+  type GenerateEncountersOutput,
+} from "./generate-encounters.js";
+
+export {
+  generateLocationsTool,
+  GenerateLocationsInputSchema,
+  type GenerateLocationsInput,
+  type GenerateLocationsOutput,
+} from "./generate-locations.js";
+
+export {
+  generateNPCsTool,
+  GenerateNPCsInputSchema,
+  type GenerateNPCsInput,
+  type GenerateNPCsOutput,
+} from "./generate-npcs.js";
+
+export {
+  generateNarrativeTool,
+  GenerateNarrativeInputSchema,
+  type GenerateNarrativeInput,
+  type GenerateNarrativeOutput,
+} from "./generate-narrative.js";
+
+export {
+  generateSituationsTool,
+  GenerateSituationsInputSchema,
+  type GenerateSituationsInput,
+  type GenerateSituationsOutput,
+} from "./generate-situations.js";
+
+export {
+  generateArcsTool,
+  GenerateArcsInputSchema,
+  type GenerateArcsInput,
+  type GenerateArcsOutput,
+} from "./generate-arcs.js";
+
+// Result saving
+export {
+  saveGenerationResultTool,
+  SaveGenerationResultInputSchema,
+  type SaveGenerationResultInput,
+  type SaveGenerationResultOutput,
+} from "./save-result.js";
+
+// Resume generation
+export {
+  resumeGenerationTool,
+  ResumeGenerationInputSchema,
+  type ResumeGenerationInput,
+  type ResumeGenerationOutput,
+} from "./resume.js";
+
+// Assemble world pack
+export {
+  assembleWorldPackTool,
+  AssembleWorldPackInputSchema,
+  type AssembleWorldPackInput,
+  type AssembleWorldPackOutput,
+  mergeById,
+} from "./assemble.js";
+
+// Rules prompt helpers
+export {
+  buildRulesPromptSection,
+  buildHPGuidelines,
+  buildMonsterHPGuidelines,
+} from "./rules-prompt.js";
+
+// Imports for the tools array
+import { generateWorldSeedTool } from "./generate-seed.js";
+import { generateArchetypesTool } from "./generate-archetypes.js";
+import { generateMonstersTool } from "./generate-monsters.js";
+import { generateItemsTool } from "./generate-items.js";
+import { generateEncountersTool } from "./generate-encounters.js";
+import { generateLocationsTool } from "./generate-locations.js";
+import { generateNPCsTool } from "./generate-npcs.js";
+import { generateNarrativeTool } from "./generate-narrative.js";
+import { generateSituationsTool } from "./generate-situations.js";
+import { generateArcsTool } from "./generate-arcs.js";
+import { saveGenerationResultTool } from "./save-result.js";
+import { resumeGenerationTool } from "./resume.js";
+import { assembleWorldPackTool } from "./assemble.js";
+
+/**
+ * All generation tools
+ */
+export const generationTools = [
+  generateWorldSeedTool,
+  generateArchetypesTool,
+  generateMonstersTool,
+  generateItemsTool,
+  generateEncountersTool,
+  generateLocationsTool,
+  generateNPCsTool,
+  generateNarrativeTool,
+  generateSituationsTool,
+  generateArcsTool,
+  saveGenerationResultTool,
+  resumeGenerationTool,
+  assembleWorldPackTool,
+];
+
+/**
+ * Content generation tools (for the content-generator subagent)
+ */
+export const contentGenerationTools = [
+  generateArchetypesTool,
+  generateMonstersTool,
+  generateItemsTool,
+  generateEncountersTool,
+  generateLocationsTool,
+  generateNPCsTool,
+  generateNarrativeTool,
+  generateSituationsTool,
+  generateArcsTool,
+  saveGenerationResultTool,
+];
+
+/**
+ * Coordinator tools (for the world-gen orchestrator)
+ */
+export const coordinatorGenerationTools = [
+  generateWorldSeedTool,
+  saveGenerationResultTool,
+  resumeGenerationTool,
+  assembleWorldPackTool,
+];

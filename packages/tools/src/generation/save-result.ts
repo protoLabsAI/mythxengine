@@ -1,0 +1,237 @@
+/**
+ * Save Generation Result Tool (Shared)
+ *
+ * Saves LLM-generated content back to the session.
+ */
+
+import { z } from "zod";
+import { defineSharedTool } from "@rpg-mcp/types";
+import {
+  WorldSeedSchema,
+  WorldArchetypeSchema,
+  WorldMonsterSchema,
+  WorldItemSchema,
+  WorldEncounterSchema,
+  WorldLocationSchema,
+  WorldNPCSchema,
+  NarrativeGuidanceSchema,
+  ExpandedLocationSchema,
+  ExpandedArchetypeSchema,
+  ExpandedNPCSchema,
+  ExpandedMonsterSchema,
+  WorldSituationSchema,
+  WorldArcSchema,
+} from "@rpg-mcp/worlds";
+
+export const SaveGenerationResultInputSchema = z.object({
+  sessionId: z.string().describe("Session ID"),
+  stepId: z.string().describe("Step ID from the generation tool response"),
+  result: z.unknown().describe("The LLM-generated JSON result"),
+});
+
+export type SaveGenerationResultInput = z.infer<typeof SaveGenerationResultInputSchema>;
+
+export interface SaveGenerationResultOutput {
+  message: string;
+  stepId: string;
+  generatedIds: string[];
+  status: string;
+}
+
+export const saveGenerationResultTool = defineSharedTool({
+  name: "save_generation_result",
+  description:
+    "Save LLM-generated content back to the session. Call this after executing a generation prompt.",
+  inputSchema: SaveGenerationResultInputSchema,
+
+  handler: async (input, ctx): Promise<SaveGenerationResultOutput> => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    if (!session.generation) {
+      throw new Error("No generation session found");
+    }
+
+    // Find the step
+    const step = session.generation.history.find((s) => s.id === input.stepId);
+    if (!step) {
+      throw new Error(`Step not found: ${input.stepId}`);
+    }
+
+    if (step.status === "completed") {
+      throw new Error(`Step already completed: ${input.stepId}`);
+    }
+
+    // Parse result based on step type
+    let parsedResult: unknown;
+    const result = input.result as Record<string, unknown>;
+
+    try {
+      switch (step.type) {
+        case "seed": {
+          parsedResult = WorldSeedSchema.parse(result);
+          session.generation.worldSeed = parsedResult;
+          step.generatedIds = [(parsedResult as { id: string }).id];
+          break;
+        }
+
+        case "archetypes": {
+          const archetypes = z.array(WorldArchetypeSchema).parse(
+            (result as { archetypes: unknown }).archetypes || result
+          );
+          session.generation.generatedContent.archetypes.push(...archetypes);
+          step.generatedIds = archetypes.map((a) => a.id);
+          break;
+        }
+
+        case "monsters": {
+          const monsters = z.array(WorldMonsterSchema).parse(
+            (result as { monsters: unknown }).monsters || result
+          );
+          session.generation.generatedContent.monsters.push(...monsters);
+          step.generatedIds = monsters.map((m) => m.id);
+          break;
+        }
+
+        case "items": {
+          const items = z.array(WorldItemSchema).parse(
+            (result as { items: unknown }).items || result
+          );
+          session.generation.generatedContent.items.push(...items);
+          step.generatedIds = items.map((i) => i.id);
+          break;
+        }
+
+        case "encounters": {
+          const encounters = z.array(WorldEncounterSchema).parse(
+            (result as { encounters: unknown }).encounters || result
+          );
+          session.generation.generatedContent.encounters.push(...encounters);
+          step.generatedIds = encounters.map((e) => e.id);
+          break;
+        }
+
+        case "locations": {
+          const locations = z.array(WorldLocationSchema).parse(
+            (result as { locations: unknown }).locations || result
+          );
+          session.generation.generatedContent.locations.push(...locations);
+          step.generatedIds = locations.map((l) => l.id);
+          break;
+        }
+
+        case "npcs": {
+          const npcs = z.array(WorldNPCSchema).parse(
+            (result as { npcs: unknown }).npcs || result
+          );
+          session.generation.generatedContent.npcs.push(...npcs);
+          step.generatedIds = npcs.map((n) => n.id);
+          break;
+        }
+
+        case "narrative": {
+          const narrative = NarrativeGuidanceSchema.parse(
+            (result as { narrative: unknown }).narrative || result
+          );
+          session.generation.generatedContent.narrative = narrative;
+          step.generatedIds = ["narrative"];
+          break;
+        }
+
+        case "situations": {
+          const situations = z.array(WorldSituationSchema).parse(
+            (result as { situations: unknown }).situations || result
+          );
+          session.generation.generatedContent.situations.push(...situations);
+          step.generatedIds = situations.map((s) => s.id);
+          break;
+        }
+
+        case "arcs": {
+          const arcs = z.array(WorldArcSchema).parse(
+            (result as { arcs: unknown }).arcs || result
+          );
+          session.generation.generatedContent.arcs.push(...arcs);
+          step.generatedIds = arcs.map((a) => a.id);
+          break;
+        }
+
+        case "expand_location": {
+          const expanded = ExpandedLocationSchema.parse(
+            (result as { expandedLocation: unknown }).expandedLocation || result
+          );
+          session.generation.expansions.locations.push(expanded);
+          step.generatedIds = [expanded.id];
+          break;
+        }
+
+        case "expand_archetype": {
+          const expanded = ExpandedArchetypeSchema.parse(
+            (result as { expandedArchetype: unknown }).expandedArchetype || result
+          );
+          session.generation.expansions.archetypes.push(expanded);
+          step.generatedIds = [expanded.id];
+          break;
+        }
+
+        case "expand_npc": {
+          const expanded = ExpandedNPCSchema.parse(
+            (result as { expandedNPC: unknown }).expandedNPC || result
+          );
+          session.generation.expansions.npcs.push(expanded);
+          step.generatedIds = [expanded.id];
+          break;
+        }
+
+        case "expand_monster": {
+          const expanded = ExpandedMonsterSchema.parse(
+            (result as { expandedMonster: unknown }).expandedMonster || result
+          );
+          session.generation.expansions.monsters.push(expanded);
+          step.generatedIds = [expanded.id];
+          break;
+        }
+
+        default:
+          throw new Error(`Unknown step type: ${step.type}`);
+      }
+    } catch (error) {
+      step.status = "failed";
+      step.error = error instanceof Error ? error.message : String(error);
+      step.completedAt = new Date().toISOString();
+      await ctx.sessions.save(session);
+      throw error;
+    }
+
+    // Mark step complete
+    step.status = "completed";
+    step.completedAt = new Date().toISOString();
+
+    // Update overall status
+    const hasInProgress = session.generation.history.some(
+      (s) => s.status === "in_progress"
+    );
+    if (!hasInProgress) {
+      if (session.generation.status === "seeding") {
+        session.generation.status = "generating";
+      } else if (session.generation.status === "expanding") {
+        // Check if we have all expansions
+        const allExpanded = true; // Could add more sophisticated checking
+        if (allExpanded) {
+          session.generation.status = "generating";
+        }
+      }
+    }
+
+    await ctx.sessions.save(session);
+
+    return {
+      message: `Saved ${step.type} result`,
+      stepId: step.id,
+      generatedIds: step.generatedIds,
+      status: session.generation.status,
+    };
+  },
+});

@@ -33,3 +33,9 @@ export {
   AI_PLAYER_TOOLS,
   type RPGSubAgent,
 } from "./llm-subagents.js";
+
+// Content generator subagent (for world generation)
+export {
+  createContentGeneratorSubagent,
+  CONTENT_GENERATOR_TOOLS,
+} from "./content-generator.js";

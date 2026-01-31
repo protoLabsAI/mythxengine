@@ -30,3 +30,14 @@ export {
   RPGDeepAgentConfigSchema,
   AgentInputSchema,
 } from "./rpg-deep-agent.js";
+
+// World generation agent factory
+export {
+  createWorldGenAgent,
+  type WorldGenAgentConfig,
+  type WorldGenAgentInput,
+  type WorldGenAgent,
+  WorldGenAgentConfigSchema,
+  WorldGenAgentInputSchema,
+  WORLD_GEN_COORDINATOR_TOOLS,
+} from "./world-gen-agent.js";
