@@ -7,6 +7,22 @@ import { defineSharedTool } from "@rpg-mcp/types";
 
 export const ListWorldPacksInputSchema = z.object({});
 
+// Minimal schema for world pack structure validation
+// Only validates the fields needed for listing (meta and record counts)
+const WorldPackListSchema = z.object({
+  meta: z.object({
+    id: z.string(),
+    name: z.string(),
+    tagline: z.string(),
+  }),
+  archetypes: z.record(z.unknown()),
+  monsters: z.record(z.unknown()),
+  items: z.record(z.unknown()),
+  encounters: z.record(z.unknown()),
+  locations: z.record(z.unknown()),
+  npcs: z.record(z.unknown()),
+});
+
 export interface WorldPackSummary {
   id: string;
   name: string;
@@ -38,28 +54,30 @@ export const listWorldPacksTool = defineSharedTool({
       const pack = await ctx.worldPacks.get(id);
       if (!pack) continue;
 
-      // Type assertion - worldPacks.get returns unknown but we know the structure
-      const typedPack = pack as {
-        meta: { id: string; name: string; tagline: string };
-        archetypes: Record<string, unknown>;
-        monsters: Record<string, unknown>;
-        items: Record<string, unknown>;
-        encounters: Record<string, unknown>;
-        locations: Record<string, unknown>;
-        npcs: Record<string, unknown>;
-      };
+      // Validate world pack structure with Zod instead of type assertion
+      const validationResult = WorldPackListSchema.safeParse(pack);
+      if (!validationResult.success) {
+        console.error(
+          `[listWorldPacks] Invalid world pack structure for ${id}:`,
+          validationResult.error.message
+        );
+        // Skip invalid packs rather than failing the entire operation
+        continue;
+      }
+
+      const validatedPack = validationResult.data;
 
       packs.push({
-        id: typedPack.meta.id,
-        name: typedPack.meta.name,
-        tagline: typedPack.meta.tagline,
+        id: validatedPack.meta.id,
+        name: validatedPack.meta.name,
+        tagline: validatedPack.meta.tagline,
         contentCounts: {
-          archetypes: Object.keys(typedPack.archetypes).length,
-          monsters: Object.keys(typedPack.monsters).length,
-          items: Object.keys(typedPack.items).length,
-          encounters: Object.keys(typedPack.encounters).length,
-          locations: Object.keys(typedPack.locations).length,
-          npcs: Object.keys(typedPack.npcs).length,
+          archetypes: Object.keys(validatedPack.archetypes).length,
+          monsters: Object.keys(validatedPack.monsters).length,
+          items: Object.keys(validatedPack.items).length,
+          encounters: Object.keys(validatedPack.encounters).length,
+          locations: Object.keys(validatedPack.locations).length,
+          npcs: Object.keys(validatedPack.npcs).length,
         },
       });
     }

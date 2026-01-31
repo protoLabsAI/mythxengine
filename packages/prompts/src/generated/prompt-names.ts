@@ -23,6 +23,9 @@ export enum PromptName {
   GmResearcher = 'RPG MCP GM Researcher',
   PlayerResearcher = 'RPG MCP Player Researcher',
   DeepRoleplay = 'RPG MCP Deep Roleplay',
+  PhaseSessionSelection = 'RPG MCP Phase Session Selection',
+  PhaseGameplay = 'RPG MCP Phase Gameplay',
+  ToneGuidance = 'RPG MCP Tone Guidance',
 }
 
 /**
@@ -41,7 +44,10 @@ export type PromptNameType =
   | 'RPG MCP AI Player'
   | 'RPG MCP GM Researcher'
   | 'RPG MCP Player Researcher'
-  | 'RPG MCP Deep Roleplay';
+  | 'RPG MCP Deep Roleplay'
+  | 'RPG MCP Phase Session Selection'
+  | 'RPG MCP Phase Gameplay'
+  | 'RPG MCP Tone Guidance';
 
 /**
  * Metadata for each prompt
@@ -135,5 +141,23 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     type: 'text',
     labels: ["production"],
     tags: ["rpg-mcp","deep-agent","subagent","roleplay"],
+  },
+  'RPG MCP Phase Session Selection': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","phase"],
+  },
+  'RPG MCP Phase Gameplay': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","phase"],
+  },
+  'RPG MCP Tone Guidance': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","tone"],
   },
 };

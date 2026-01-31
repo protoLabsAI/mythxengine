@@ -2,63 +2,18 @@
  * Frontend Types for RPG Agent State
  *
  * These types mirror the agent state for frontend display.
- * They are kept separate to avoid importing from the agent package.
+ * Snapshot types are imported from the shared @rpg-mcp/types package.
  */
 
-// ============================================================================
-// Game Snapshot Types
-// ============================================================================
+// Import and re-export shared snapshot types
+import type {
+  CharacterSnapshot,
+  CombatSnapshot,
+  TimeSnapshot,
+  GameSnapshot,
+} from "@rpg-mcp/types";
 
-/**
- * Compact character representation for frontend display
- */
-export interface CharacterSnapshot {
-  id: string;
-  name: string;
-  hp: number;
-  maxHp: number;
-  conditions: string[];
-  isPlayer: boolean;
-}
-
-/**
- * Combat state snapshot for frontend display
- */
-export interface CombatSnapshot {
-  active: boolean;
-  round: number;
-  currentTurnId: string | null;
-  combatants: Array<{
-    id: string;
-    name: string;
-    hp: number;
-    maxHp: number;
-    initiative: number;
-    isEnemy: boolean;
-  }>;
-}
-
-/**
- * Time state snapshot
- */
-export interface TimeSnapshot {
-  day: number;
-  hour: number;
-  minute: number;
-  formatted: string;
-}
-
-/**
- * Denormalized game state for frontend sync
- */
-export interface GameSnapshot {
-  sessionId: string;
-  worldPackId: string | null;
-  characters: CharacterSnapshot[];
-  combat: CombatSnapshot | null;
-  time: TimeSnapshot;
-  lastUpdated: string;
-}
+export type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, GameSnapshot };
 
 // ============================================================================
 // Conversation Types

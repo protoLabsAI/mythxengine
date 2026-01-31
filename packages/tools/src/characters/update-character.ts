@@ -1,0 +1,173 @@
+/**
+ * Update Character Tool (Shared)
+ *
+ * Update a character's HP, conditions, flags, or gear.
+ */
+
+import { z } from "zod";
+import { defineSharedTool, type Condition } from "@rpg-mcp/types";
+
+/**
+ * Input schema for update_character
+ */
+export const UpdateCharacterInputSchema = z.object({
+  sessionId: z.string().describe("Session ID"),
+  characterId: z.string().describe("Character ID"),
+  hp: z.number().optional().describe("Set current HP"),
+  maxHp: z.number().optional().describe("Set max HP"),
+  addCondition: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      description: z.string(),
+      duration: z.union([z.number(), z.literal("permanent"), z.literal("until_rest")]),
+      stackable: z.boolean().optional().default(false),
+    })
+    .optional()
+    .describe("Add a condition"),
+  removeCondition: z.string().optional().describe("Remove condition by ID"),
+  addFlag: z.string().optional().describe("Add a flag"),
+  removeFlag: z.string().optional().describe("Remove a flag"),
+  addWeapon: z
+    .string()
+    .optional()
+    .describe("Add weapon in format 'Name (damage)' e.g. 'Sword (d8)'"),
+  removeWeapon: z.string().optional().describe("Remove weapon by name"),
+  addGear: z.string().optional().describe("Add gear item"),
+  removeGear: z.string().optional().describe("Remove gear item"),
+  setArmor: z.string().nullable().optional().describe("Set armor (or null to remove)"),
+});
+
+export type UpdateCharacterInput = z.infer<typeof UpdateCharacterInputSchema>;
+
+/**
+ * Output type for update_character
+ */
+export interface UpdateCharacterOutput {
+  character: string;
+  changes: string[];
+  currentState: {
+    hp: { current: number; max: number };
+    conditions: string[];
+    flags: string[];
+  };
+}
+
+/**
+ * Update character tool definition
+ */
+export const updateCharacterTool = defineSharedTool({
+  name: "update_character",
+  description: "Update a character's HP, conditions, flags, or gear",
+  inputSchema: UpdateCharacterInputSchema,
+
+  handler: async (input, ctx): Promise<UpdateCharacterOutput> => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    const character = session.characters[input.characterId];
+    if (!character) {
+      throw new Error(`Character not found: ${input.characterId}`);
+    }
+
+    const changes: string[] = [];
+
+    if (input.hp !== undefined) {
+      character.hp.current = Math.max(0, Math.min(input.hp, character.hp.max));
+      changes.push(`HP set to ${character.hp.current}`);
+    }
+
+    if (input.maxHp !== undefined) {
+      character.hp.max = input.maxHp;
+      if (character.hp.current > character.hp.max) {
+        character.hp.current = character.hp.max;
+      }
+      changes.push(`Max HP set to ${character.hp.max}`);
+    }
+
+    if (input.addCondition) {
+      const condition: Condition = {
+        ...input.addCondition,
+        effects: [],
+        stackable: input.addCondition.stackable ?? false,
+      };
+      const existing = character.conditions.find((c) => c.id === condition.id);
+      if (!existing || condition.stackable) {
+        character.conditions.push(condition);
+        changes.push(`Added condition: ${condition.name}`);
+      }
+    }
+
+    if (input.removeCondition) {
+      const idx = character.conditions.findIndex((c) => c.id === input.removeCondition);
+      if (idx >= 0) {
+        const removed = character.conditions.splice(idx, 1)[0];
+        changes.push(`Removed condition: ${removed.name}`);
+      }
+    }
+
+    if (input.addFlag) {
+      if (!character.flags.includes(input.addFlag)) {
+        character.flags.push(input.addFlag);
+        changes.push(`Added flag: ${input.addFlag}`);
+      }
+    }
+
+    if (input.removeFlag) {
+      const idx = character.flags.indexOf(input.removeFlag);
+      if (idx >= 0) {
+        character.flags.splice(idx, 1);
+        changes.push(`Removed flag: ${input.removeFlag}`);
+      }
+    }
+
+    if (input.addWeapon) {
+      character.equipment.weapons.push(input.addWeapon);
+      changes.push(`Added weapon: ${input.addWeapon}`);
+    }
+
+    if (input.removeWeapon) {
+      const searchTerm = input.removeWeapon.toLowerCase();
+      const idx = character.equipment.weapons.findIndex((w) => {
+        const weaponName = w.split("(")[0].trim().toLowerCase();
+        return weaponName === searchTerm || w.toLowerCase() === searchTerm;
+      });
+      if (idx >= 0) {
+        const removed = character.equipment.weapons.splice(idx, 1)[0];
+        changes.push(`Removed weapon: ${removed}`);
+      }
+    }
+
+    if (input.setArmor !== undefined) {
+      character.equipment.armor = input.setArmor;
+      changes.push(input.setArmor ? `Set armor: ${input.setArmor}` : "Removed armor");
+    }
+
+    if (input.addGear) {
+      character.equipment.gear.push(input.addGear);
+      changes.push(`Added gear: ${input.addGear}`);
+    }
+
+    if (input.removeGear) {
+      const idx = character.equipment.gear.indexOf(input.removeGear);
+      if (idx >= 0) {
+        character.equipment.gear.splice(idx, 1);
+        changes.push(`Removed gear: ${input.removeGear}`);
+      }
+    }
+
+    await ctx.sessions.save(session);
+
+    return {
+      character: character.name,
+      changes,
+      currentState: {
+        hp: character.hp,
+        conditions: character.conditions.map((c) => c.name),
+        flags: character.flags,
+      },
+    };
+  },
+});

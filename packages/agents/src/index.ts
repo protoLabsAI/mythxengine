@@ -16,9 +16,14 @@ export * from "./middleware/index.js";
 // Subagents
 export * from "./subagents/index.js";
 
+// Graph builder and state types
+export * from "./graph/index.js";
+
 // Main agent factory
 export {
   createRPGDeepAgent,
+  detectGamePhase,
+  type GamePhase,
   type RPGDeepAgentConfig,
   type AgentInput,
   type RPGDeepAgent,

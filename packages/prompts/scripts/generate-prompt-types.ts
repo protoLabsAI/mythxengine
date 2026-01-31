@@ -116,6 +116,28 @@ const DEFAULT_PROMPTS = [
     labels: ['production'],
     tags: ['rpg-mcp', 'deep-agent', 'subagent', 'roleplay'],
   },
+  // Phase-specific prompts
+  {
+    name: 'RPG MCP Phase Session Selection',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'phase'],
+  },
+  {
+    name: 'RPG MCP Phase Gameplay',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'phase'],
+  },
+  {
+    name: 'RPG MCP Tone Guidance',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'tone'],
+  },
 ];
 
 /**

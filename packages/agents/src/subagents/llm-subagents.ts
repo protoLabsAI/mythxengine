@@ -37,37 +37,100 @@ export function filterToolsByName(
 // Tool Name Lists (for filtering shared tools)
 // ============================================================================
 
+/**
+ * Tool Lists for Subagents
+ *
+ * Available shared tools (from @rpg-mcp/tools):
+ *   - Dice: roll_dice, roll_test, roll_custom_test
+ *   - Sessions: list_sessions, create_session, load_session
+ *   - World: list_world_packs, load_world_summary
+ *   - Characters: get_character, create_character, update_character, list_characters
+ *   - Time: get_time, advance_time
+ *   - Notes: add_note, search_notes
+ *
+ * Missing tools that need migration (still in MCP server):
+ *   - World lookup: get_location, get_npc, get_monster, get_situation, get_arc
+ *   - Leads/clues: search_leads, get_discovered_leads, get_unrevealed_clues
+ *   - Relationships: get_relationship
+ *   - GM guidance: get_gm_guidance
+ *   - Combat: start_combat, attack, apply_damage, etc.
+ */
+
 export const GM_RESEARCHER_TOOLS = [
-  "get_location",
-  "get_npc",
-  "get_monster",
-  "get_situation",
-  "get_arc",
-  "search_leads",
-  "get_relationship",
+  // World lookups
+  "load_world_summary",
+  // Session state
+  "load_session",
+  "list_characters",
+  "get_character",
+  // Notes (for campaign history)
   "search_notes",
-  "get_unrevealed_clues",
+  // These need migration from MCP server:
+  // "get_location", "get_npc", "get_monster", "get_situation", "get_arc",
+  // "search_leads", "get_relationship", "get_unrevealed_clues",
 ] as const;
 
 export const PLAYER_RESEARCHER_TOOLS = [
-  "get_location",
-  "get_npc",
-  "get_discovered_leads",
+  "load_world_summary",
   "search_notes",
-  "get_relationship",
+  "list_characters",
+  "get_character",
+  // These need migration:
+  // "get_location", "get_npc", "get_discovered_leads", "get_relationship",
 ] as const;
 
 export const DEEP_ROLEPLAY_TOOLS = [
-  "get_npc",
-  "get_relationship",
-  "personalize_content",
+  "load_world_summary", // Available - can look up NPC details from world pack
+  // These need migration:
+  // "get_npc", "get_relationship", "personalize_content",
 ] as const;
 
 export const AI_PLAYER_TOOLS = [
-  "get_character",
-  "get_ai_player_context",
+  // Dice tools
   "roll_dice",
   "roll_test",
+  // Character tools
+  "get_character",
+  "list_characters",
+  // These need migration:
+  // "get_ai_player_context",
+] as const;
+
+/**
+ * Coordinator-only tools
+ *
+ * The coordinator receives sessionId and worldPackId from the frontend context.
+ * It should NOT discover or list sessions/worlds - it uses what it's given.
+ *
+ * Tool access pattern:
+ * - World pack: READ-ONLY (lookup via load_world_summary)
+ * - Session: READ-WRITE (state management via tools)
+ * - Dice: Available for all rolls
+ * - Characters: Full CRUD operations
+ * - Time: Time tracking and advancement
+ * - Notes: Session note management
+ *
+ * NOTE: These must match tools in @rpg-mcp/tools allSharedTools.
+ */
+export const COORDINATOR_TOOLS = [
+  // Session: read current state (session ID is provided by context)
+  "load_session",
+  // World pack: read-only lookup (world pack ID is provided by context)
+  "load_world_summary",
+  // Dice (needed for all rolls)
+  "roll_dice",
+  "roll_test",
+  // Character tools (full CRUD)
+  "get_character",
+  "create_character",
+  "update_character",
+  "list_characters",
+  // Time tools
+  "get_time",
+  "advance_time",
+  // Note tools
+  "add_note",
+  "search_notes",
 ] as const;
 
 // ============================================================================

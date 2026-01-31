@@ -2,10 +2,47 @@
  * RPG Agent State Definition
  *
  * CopilotKit-compatible state annotation for the RPG deep agent.
+ * These types are shared between the library and apps.
  */
 
-import { Annotation } from "@langchain/langgraph";
-import { CopilotKitPropertiesAnnotation } from "./copilotkit.js";
+import { Annotation, MessagesAnnotation } from "@langchain/langgraph";
+
+// ============================================================================
+// CopilotKit Types (local implementation to avoid SDK type issues)
+// ============================================================================
+
+/**
+ * CopilotKit action definition
+ */
+export interface CopilotKitAction {
+  name: string;
+  description?: string;
+  parameters?: unknown[];
+}
+
+/**
+ * CopilotKit context item
+ */
+export interface CopilotKitContextItem {
+  description: string;
+  value: string;
+}
+
+/**
+ * CopilotKit properties annotation - actions and context from frontend
+ */
+export const CopilotKitPropertiesAnnotation = Annotation.Root({
+  ...MessagesAnnotation.spec,
+  copilotkit: Annotation<{
+    actions: CopilotKitAction[];
+    context: CopilotKitContextItem[];
+  }>({
+    reducer: (_, val) => val,
+    default: () => ({ actions: [], context: [] }),
+  }),
+});
+
+export type CopilotKitProperties = typeof CopilotKitPropertiesAnnotation.State;
 
 // ============================================================================
 // Game Snapshot Types (synced to frontend)
@@ -64,31 +101,6 @@ export interface GameSnapshot {
 }
 
 // ============================================================================
-// Conversation History
-// ============================================================================
-
-/**
- * A single entry in the narrative conversation
- */
-export interface ConversationEntry {
-  id: string;
-  role: "gm" | "player" | "system";
-  content: string;
-  timestamp: string;
-  metadata?: {
-    diceRoll?: {
-      expression: string;
-      total: number;
-      breakdown?: string;
-    };
-    characterAction?: {
-      characterId: string;
-      action: string;
-    };
-  };
-}
-
-// ============================================================================
 // Pending Interrupt
 // ============================================================================
 
@@ -109,9 +121,9 @@ export interface PendingInterrupt {
 /**
  * RPG Agent State extending CopilotKit state
  *
- * The CopilotKitStateAnnotation provides:
+ * The CopilotKitPropertiesAnnotation provides:
  * - messages: BaseMessage[] - conversation history
- * - copilotkit: { actions: ... } - frontend actions
+ * - copilotkit: { actions, context } - frontend actions and context
  */
 export const RPGAgentStateAnnotation = Annotation.Root({
   ...CopilotKitPropertiesAnnotation.spec,

@@ -53,7 +53,11 @@ describe('getAvailablePrompts', () => {
     expect(prompts).toContain('RPG MCP GM Researcher');
     expect(prompts).toContain('RPG MCP Player Researcher');
     expect(prompts).toContain('RPG MCP Deep Roleplay');
-    expect(prompts.length).toBe(13);
+    // Phase-specific prompts
+    expect(prompts).toContain('RPG MCP Phase Session Selection');
+    expect(prompts).toContain('RPG MCP Phase Gameplay');
+    expect(prompts).toContain('RPG MCP Tone Guidance');
+    expect(prompts.length).toBe(16);
   });
 });
 

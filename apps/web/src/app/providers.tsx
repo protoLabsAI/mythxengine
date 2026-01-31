@@ -21,6 +21,8 @@ export function CopilotProvider({
   children: ReactNode;
   sessionId: string;
 }) {
+  console.log("[CopilotProvider] Rendering with threadId:", sessionId);
+
   return (
     <CopilotKit
       runtimeUrl="/api/copilotkit"

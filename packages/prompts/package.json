@@ -15,7 +15,7 @@
   "scripts": {
     "codegen": "tsx scripts/generate-prompt-types.ts",
     "prebuild": "pnpm run codegen",
-    "build": "tsup && cp -r src/raw dist/",
+    "build": "tsup",
     "dev": "tsup --watch",
     "pretype-check": "pnpm run codegen",
     "type-check": "tsc --noEmit",

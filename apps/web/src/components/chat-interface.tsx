@@ -1,82 +1,54 @@
 "use client";
 
-import { useCopilotChat, useCopilotReadable } from "@copilotkit/react-core";
-import { Role, TextMessage, type Message } from "@copilotkit/runtime-client-gql";
 import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { Send, Loader2 } from "lucide-react";
+import { useRpgAgent } from "@/hooks";
 
 interface ChatInterfaceProps {
   worldId: string;
   sessionId: string;
   sessionName: string | null;
-  onRecapComplete?: () => void;
+  hasExistingSession?: boolean;
 }
 
 export function ChatInterface({
   worldId,
   sessionId,
   sessionName,
-  onRecapComplete,
+  hasExistingSession = false,
 }: ChatInterfaceProps) {
   const [inputValue, setInputValue] = useState("");
-  const [hasTriggeredRecap, setHasTriggeredRecap] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Use the copilot chat hook for messages
-  const { visibleMessages = [], appendMessage, isLoading } = useCopilotChat();
-
-  // Provide context to the agent
-  useCopilotReadable({
-    description: "Current world pack ID for this session",
-    value: worldId,
-  });
-
-  useCopilotReadable({
-    description: "Current session ID",
-    value: sessionId,
-  });
+  // Access the RPG agent with session binding
+  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
     if (scrollAreaRef.current) {
       scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
     }
-  }, [visibleMessages]);
-
-  // Auto-trigger recap when ready
-  const messageCount = visibleMessages?.length ?? 0;
-  useEffect(() => {
-    if (!hasTriggeredRecap && !isLoading && messageCount === 0) {
-      setHasTriggeredRecap(true);
-
-      const sessionTitle = sessionName ?? "your adventure";
-      const recapPrompt = `[SYSTEM: Session started for "${sessionTitle}" in world "${worldId}". Load the session state and provide a "Last time on ${sessionTitle}..." style recap if there's existing progress, or welcome the player and help them get started if this is new.]`;
-
-      // Send the recap request
-      appendMessage(new TextMessage({
-        role: Role.User,
-        content: recapPrompt,
-      }));
-
-      onRecapComplete?.();
-    }
-  }, [hasTriggeredRecap, isLoading, messageCount, sessionName, worldId, appendMessage, onRecapComplete]);
+  }, [agent.messages]);
 
   const handleSend = useCallback(() => {
-    if (!inputValue.trim() || isLoading) return;
+    if (!inputValue.trim() || agent.isRunning) return;
 
-    appendMessage(new TextMessage({
-      role: Role.User,
+    // Add the user message and run the agent with context injection
+    agent.addMessage({
+      id: crypto.randomUUID(),
+      role: "user" as const,
       content: inputValue.trim(),
-    }));
+    });
+    // Use context-aware run that injects session/world IDs on first call
+    runAgentWithContext();
 
     setInputValue("");
-  }, [inputValue, isLoading, appendMessage]);
+  }, [inputValue, agent, runAgentWithContext]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
@@ -88,13 +60,34 @@ export function ChatInterface({
     [handleSend]
   );
 
+  // Helper to extract string content from message
+  const getMessageContent = (msg: (typeof agent.messages)[number]): string | null => {
+    if (!msg.content) return null;
+    if (typeof msg.content === "string") return msg.content;
+    if (Array.isArray(msg.content)) {
+      const textPart = msg.content.find((p) => p.type === "text");
+      return textPart && "text" in textPart ? textPart.text : null;
+    }
+    return null;
+  };
+
+  // Filter to only show text messages with content
+  const visibleMessages = agent.messages
+    .map((msg) => ({
+      id: msg.id,
+      role: msg.role as "user" | "assistant" | "system",
+      content: getMessageContent(msg),
+    }))
+    .filter((msg) => msg.content !== null && !msg.content.startsWith("[SYSTEM:"))
+    .map((msg) => ({ ...msg, content: msg.content as string }));
+
   return (
     <div className="flex flex-col h-full bg-gray-900 rounded-lg border border-gray-700">
       {/* Chat Header */}
       <div className="px-4 py-3 border-b border-gray-700">
         <h2 className="text-lg font-semibold text-purple-400">Game Master</h2>
         <p className="text-xs text-gray-500">
-          {isLoading ? "Thinking..." : "Ready"}
+          {agent.isRunning ? "Thinking..." : "Ready"}
         </p>
       </div>
 
@@ -103,9 +96,9 @@ export function ChatInterface({
         ref={scrollAreaRef}
         className="flex-1 p-4 space-y-4"
       >
-        {messageCount === 0 && !isLoading && (
+        {visibleMessages.length === 0 && !agent.isRunning && (
           <div className="text-center text-gray-500 py-8">
-            <p>Starting your adventure...</p>
+            <p>Start your adventure by typing a message below...</p>
           </div>
         )}
 
@@ -115,7 +108,7 @@ export function ChatInterface({
           ))}
         </div>
 
-        {isLoading && (
+        {agent.isRunning && (
           <div className="flex items-center gap-2 text-gray-400">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span className="text-sm">The GM is preparing...</span>
@@ -132,15 +125,15 @@ export function ChatInterface({
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="What do you do?"
-            disabled={isLoading}
+            disabled={agent.isRunning}
             className="flex-1"
           />
           <Button
             onClick={handleSend}
-            disabled={!inputValue.trim() || isLoading}
+            disabled={!inputValue.trim() || agent.isRunning}
             size="icon"
           >
-            {isLoading ? (
+            {agent.isRunning ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <Send className="w-4 h-4" />
@@ -153,18 +146,14 @@ export function ChatInterface({
 }
 
 // Individual message component
-function ChatMessage({ message }: { message: Message }) {
-  // Cast to any to access properties - Message type is complex union
-  const msg = message as unknown as { id: string; role?: string; content?: string };
+interface AgentMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+}
 
-  // Only render text messages with content
-  if (!msg.content) return null;
-
-  const isUser = msg.role === "user";
-  const isSystem = isUser && msg.content.startsWith("[SYSTEM:");
-
-  // Don't render system messages
-  if (isSystem) return null;
+function ChatMessage({ message }: { message: AgentMessage }) {
+  const isUser = message.role === "user";
 
   return (
     <div
@@ -187,7 +176,7 @@ function ChatMessage({ message }: { message: Message }) {
           </div>
         )}
         <div className="whitespace-pre-wrap text-sm">
-          {msg.content}
+          {message.content}
         </div>
       </div>
     </div>

@@ -1,52 +1,20 @@
 "use client";
 
-import { useCoAgent, useCopilotReadable } from "@copilotkit/react-core";
+import type { AgentSubscriber } from "@ag-ui/client";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { CopilotProvider, useNewSession } from "../../../../providers";
 import { ChatInterface } from "../../../../../components/chat-interface";
+import { useRpgAgent } from "../../../../../hooks";
+import type {
+  CharacterSnapshot,
+  CombatSnapshot,
+  TimeSnapshot,
+  GameSnapshot,
+} from "@rpg-mcp/types";
 
 // Types
-interface CharacterSnapshot {
-  id: string;
-  name: string;
-  hp: number;
-  maxHp: number;
-  conditions: string[];
-  isPlayer: boolean;
-}
-
-interface CombatSnapshot {
-  active: boolean;
-  round: number;
-  currentTurnId: string | null;
-  combatants: Array<{
-    id: string;
-    name: string;
-    hp: number;
-    maxHp: number;
-    initiative: number;
-    isEnemy: boolean;
-  }>;
-}
-
-interface TimeSnapshot {
-  day: number;
-  hour: number;
-  minute: number;
-  formatted: string;
-}
-
-interface GameSnapshot {
-  sessionId: string;
-  worldPackId: string | null;
-  characters: CharacterSnapshot[];
-  combat: CombatSnapshot | null;
-  time: TimeSnapshot;
-  lastUpdated: string;
-}
-
 interface RPGAgentState {
   sessionId: string | null;
   worldPackId: string | null;
@@ -87,46 +55,55 @@ function GameInterface({
   const [preloadedSnapshot, setPreloadedSnapshot] = useState<GameSnapshot | null>(null);
   const [sessionName, setSessionName] = useState<string | null>(null);
 
-  // Fetch session data on mount
-  useEffect(() => {
-    async function loadSession() {
-      try {
-        const response = await fetch(`/api/sessions/${sessionId}`);
-        if (response.ok) {
-          const data = await response.json();
-          if (data.gameSnapshot) {
-            setPreloadedSnapshot(data.gameSnapshot);
-          }
-          if (data.session?.name) {
-            setSessionName(data.session.name);
-          }
+  // Function to load session state from API
+  const loadSession = useCallback(async () => {
+    try {
+      console.log("[GameInterface] Loading session from API...");
+      const response = await fetch(`/api/sessions/${sessionId}`);
+      if (response.ok) {
+        const data = await response.json();
+        console.log("[GameInterface] Loaded session:", data.gameSnapshot?.characters?.length ?? 0, "characters");
+        if (data.gameSnapshot) {
+          setPreloadedSnapshot(data.gameSnapshot);
         }
-      } catch (err) {
-        console.error("Failed to preload session:", err);
+        if (data.session?.name) {
+          setSessionName(data.session.name);
+        }
       }
+    } catch (err) {
+      console.error("Failed to load session:", err);
     }
-    loadSession();
   }, [sessionId]);
 
-  // Sync state with the agent
-  const { state } = useCoAgent<RPGAgentState>({
-    name: "rpgAgent",
-    initialState: {
-      sessionId: sessionId,
-      worldPackId: worldId,
-      gameSnapshot: preloadedSnapshot,
-      initialized: false,
-    },
-  });
+  // Load session data on mount
+  useEffect(() => {
+    loadSession();
+  }, [loadSession]);
 
-  // Provide context to the agent
-  useCopilotReadable({
-    description: "Current game state including characters, combat, and time",
-    value: preloadedSnapshot,
-  });
+  // Access the RPG agent with session binding
+  const { agent } = useRpgAgent(sessionId, worldId);
 
-  // Use agent state snapshot, fallback to preloaded
-  const gameSnapshot = state.gameSnapshot ?? preloadedSnapshot;
+  // Subscribe to agent runs - ALWAYS refetch state from API after run completes
+  // This is more reliable than CopilotKit's state sync (see known-issues.md)
+  useEffect(() => {
+    if (!agent) return;
+
+    const subscriber: AgentSubscriber = {
+      onRunFinalized: () => {
+        console.log("[GameInterface] Agent run finalized, refetching state from API...");
+        // Always refetch from API - most reliable pattern
+        loadSession();
+      },
+    };
+
+    const { unsubscribe } = agent.subscribe(subscriber);
+    console.log("[GameInterface] Subscribed to agent onRunFinalized");
+
+    return unsubscribe;
+  }, [agent, loadSession]);
+
+  // Use API-loaded snapshot (not agent.state - unreliable for custom fields)
+  const gameSnapshot = preloadedSnapshot;
 
   return (
     <div className="h-full flex flex-col">
@@ -279,7 +256,10 @@ function CharacterCard({
   character: CharacterSnapshot;
   isCurrentTurn?: boolean;
 }) {
-  const hpPercent = (character.hp / character.maxHp) * 100;
+  // Guard against divide-by-zero: treat zero/invalid maxHp as 1
+  const safeMaxHp = character.maxHp > 0 ? character.maxHp : 1;
+  // Calculate hpPercent and clamp to 0-100 range to ensure finite value
+  const hpPercent = Math.max(0, Math.min(100, (character.hp / safeMaxHp) * 100));
   const hpColor =
     hpPercent > 50
       ? "bg-green-500"
@@ -352,6 +332,11 @@ function CombatTracker({ combat }: { combat: CombatSnapshot }) {
       <div className="space-y-1">
         {combat.combatants.map((combatant) => {
           const isCurrent = combatant.id === combat.currentTurnId;
+          
+          // Guard against divide-by-zero: check maxHp > 0 before computing percentage
+          const hpPercent = combatant.maxHp > 0
+            ? Math.max(0, Math.min(100, (combatant.hp / combatant.maxHp) * 100))
+            : 0;
 
           return (
             <div

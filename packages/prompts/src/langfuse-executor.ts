@@ -37,6 +37,10 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP GM Researcher': resolve(__dirname, './raw/deep-agent/gm-researcher.md'),
   'RPG MCP Player Researcher': resolve(__dirname, './raw/deep-agent/player-researcher.md'),
   'RPG MCP Deep Roleplay': resolve(__dirname, './raw/deep-agent/deep-roleplay.md'),
+  // Deep Agent phase-specific prompts
+  'RPG MCP Phase Session Selection': resolve(__dirname, './raw/deep-agent/phase-session-selection.md'),
+  'RPG MCP Phase Gameplay': resolve(__dirname, './raw/deep-agent/phase-gameplay.md'),
+  'RPG MCP Tone Guidance': resolve(__dirname, './raw/deep-agent/tone-guidance.md'),
 };
 
 /**
