@@ -207,7 +207,7 @@ Output a JSON object:
       },
       "social": {
         "npcIds": ["npc:slug-name"],
-        "initialAttitude": "friendly|neutral|hostile",
+        "initialAttitude": "hostile|unfriendly|neutral|friendly|allied",
         "negotiable": true
       }
     }

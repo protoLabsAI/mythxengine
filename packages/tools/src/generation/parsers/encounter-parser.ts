@@ -20,7 +20,7 @@ const ABILITY_VALUES = ["STR", "AGI", "WIT", "CON"] as const;
 const SURPRISE_VALUES = ["none", "enemies", "party"] as const;
 const LIGHTING_VALUES = ["bright", "dim", "dark"] as const;
 const TERRAIN_VALUES = ["open", "cramped", "hazardous"] as const;
-const ATTITUDE_VALUES = ["friendly", "neutral", "hostile"] as const;
+const ATTITUDE_VALUES = ["hostile", "unfriendly", "neutral", "friendly", "allied"] as const;
 
 /**
  * Parse encounters from XML output.

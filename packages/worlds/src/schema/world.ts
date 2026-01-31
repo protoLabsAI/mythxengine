@@ -372,7 +372,8 @@ export type EventSetup = z.infer<typeof EventSetupSchema>;
  */
 export const SocialSetupSchema = z.object({
   npcIds: z.array(z.string()),
-  initialAttitude: z.enum(["friendly", "neutral", "hostile"]),
+  /** Initial NPC attitude - 5-level scale matching relationship tools */
+  initialAttitude: z.enum(["hostile", "unfriendly", "neutral", "friendly", "allied"]),
   negotiable: z.boolean(),
 });
 
