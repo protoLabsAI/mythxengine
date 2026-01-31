@@ -87,7 +87,7 @@ export async function createGmResearcherSubagent(
     description: "Fast lookups for GM decisions - includes secrets and hidden information",
     systemPrompt,
     tools,
-    model: "anthropic:claude-haiku-4-5-latest",
+    model: "anthropic:claude-haiku-4-5",
   };
 }
 
@@ -104,7 +104,7 @@ export async function createPlayerResearcherSubagent(
     description: "Player-safe lookups - no spoilers or hidden information",
     systemPrompt,
     tools,
-    model: "anthropic:claude-haiku-4-5-latest",
+    model: "anthropic:claude-haiku-4-5",
   };
 }
 
@@ -121,7 +121,7 @@ export async function createDeepRoleplaySubagent(
     description: "Pivotal NPC moments requiring dramatic performance",
     systemPrompt,
     tools,
-    model: "anthropic:claude-sonnet-4-5-latest",
+    model: "anthropic:claude-sonnet-4-5",
   };
 }
 
@@ -138,6 +138,6 @@ export async function createAiPlayerSubagent(
     description: "AI companion character decision making",
     systemPrompt,
     tools,
-    model: "anthropic:claude-sonnet-4-5-latest",
+    model: "anthropic:claude-sonnet-4-5",
   };
 }

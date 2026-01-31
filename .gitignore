@@ -35,3 +35,4 @@ pnpm-debug.log*
 # external
 comps/
 packages/agents/vitest.config.ts.timestamp*
+**/.next

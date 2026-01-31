@@ -30,11 +30,13 @@ export * from "./events/index.js";
 
 // Tool domains
 export * from "./dice/index.js";
+export * from "./worldpack/index.js";
 
 // Aggregate all tools for convenience
 import { diceTools } from "./dice/index.js";
+import { worldpackTools } from "./worldpack/index.js";
 
 /**
  * All shared tools
  */
-export const allSharedTools = [...diceTools];
+export const allSharedTools = [...diceTools, ...worldpackTools];

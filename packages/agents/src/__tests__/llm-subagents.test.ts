@@ -95,7 +95,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.description).toBeTruthy();
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
-      expect(subagent.model).toBe("anthropic:claude-haiku-4-5-latest");
+      expect(subagent.model).toBe("anthropic:claude-haiku-4-5");
     });
 
     it("should have system prompt about GM reference", async () => {
@@ -114,7 +114,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.description).toBeTruthy();
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
-      expect(subagent.model).toBe("anthropic:claude-haiku-4-5-latest");
+      expect(subagent.model).toBe("anthropic:claude-haiku-4-5");
     });
 
     it("should have system prompt about not revealing secrets", async () => {
@@ -134,7 +134,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
       // Uses Sonnet for dramatic performance
-      expect(subagent.model).toBe("anthropic:claude-sonnet-4-5-latest");
+      expect(subagent.model).toBe("anthropic:claude-sonnet-4-5");
     });
 
     it("should have system prompt about method acting", async () => {
@@ -154,7 +154,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
       // Uses Sonnet for character decisions
-      expect(subagent.model).toBe("anthropic:claude-sonnet-4-5-latest");
+      expect(subagent.model).toBe("anthropic:claude-sonnet-4-5");
     });
 
     it("should have system prompt about staying in character", async () => {

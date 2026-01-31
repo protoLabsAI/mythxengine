@@ -1,0 +1,17 @@
+{
+  "node_version": "20",
+  "dockerfile_lines": [],
+  "dependencies": [
+    ".",
+    "../../packages/agents",
+    "../../packages/mcp-server",
+    "../../packages/tools",
+    "../../packages/types",
+    "../../packages/engine",
+    "../../packages/prompts"
+  ],
+  "graphs": {
+    "rpgAgent": "./src/agent.ts:graph"
+  },
+  "env": ".env"
+}

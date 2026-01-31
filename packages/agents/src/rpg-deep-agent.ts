@@ -178,7 +178,7 @@ export async function createRPGDeepAgent(
   // Create the deep agent configuration
   // Note: We pass subagents which extend SubAgent with required tools property
   const agentConfig = {
-    model: config.orchestratorModel ?? "anthropic:claude-sonnet-4-5-latest",
+    model: config.orchestratorModel ?? "anthropic:claude-sonnet-4-5",
     systemPrompt,
     tools: structuredTools,
     subagents,
