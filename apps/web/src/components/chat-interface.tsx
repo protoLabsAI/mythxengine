@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
@@ -175,9 +177,51 @@ function ChatMessage({ message }: { message: AgentMessage }) {
             Game Master
           </div>
         )}
-        <div className="whitespace-pre-wrap text-sm">
-          {message.content}
-        </div>
+        {isUser ? (
+          <div className="whitespace-pre-wrap text-sm">
+            {message.content}
+          </div>
+        ) : (
+          <div className="prose prose-sm prose-invert max-w-none">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                // Headings
+                h1: ({ children }) => <h1 className="text-xl font-bold text-purple-300 mt-4 mb-2 first:mt-0">{children}</h1>,
+                h2: ({ children }) => <h2 className="text-lg font-bold text-purple-300 mt-3 mb-2 first:mt-0">{children}</h2>,
+                h3: ({ children }) => <h3 className="text-base font-semibold text-purple-300 mt-2 mb-1 first:mt-0">{children}</h3>,
+                // Paragraphs
+                p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>,
+                // Lists
+                ul: ({ children }) => <ul className="list-disc list-inside mb-2 space-y-1">{children}</ul>,
+                ol: ({ children }) => <ol className="list-decimal list-inside mb-2 space-y-1">{children}</ol>,
+                li: ({ children }) => <li className="text-gray-100">{children}</li>,
+                // Emphasis
+                strong: ({ children }) => <strong className="font-bold text-purple-200">{children}</strong>,
+                em: ({ children }) => <em className="italic text-gray-300">{children}</em>,
+                // Code
+                code: ({ children }) => <code className="bg-gray-900 px-1 py-0.5 rounded text-purple-300 text-xs">{children}</code>,
+                pre: ({ children }) => <pre className="bg-gray-900 p-2 rounded mb-2 overflow-x-auto">{children}</pre>,
+                // Horizontal rule
+                hr: () => <hr className="border-gray-600 my-3" />,
+                // Blockquote
+                blockquote: ({ children }) => (
+                  <blockquote className="border-l-2 border-purple-500 pl-3 italic text-gray-300 my-2">
+                    {children}
+                  </blockquote>
+                ),
+                // Links
+                a: ({ href, children }) => (
+                  <a href={href} className="text-purple-400 hover:text-purple-300 underline" target="_blank" rel="noopener noreferrer">
+                    {children}
+                  </a>
+                ),
+              }}
+            >
+              {message.content}
+            </ReactMarkdown>
+          </div>
+        )}
       </div>
     </div>
   );
