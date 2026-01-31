@@ -78,9 +78,11 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
       {/* Phase Progress */}
       <div className="space-y-3">
         {PHASES.map((phase, index) => {
-          const isComplete = index < currentPhaseIndex;
-          const isCurrent = phase.id === status.phase;
-          const isPending = index > currentPhaseIndex;
+          // Treat "complete" phase as completed, not current (shows checkmark not spinner)
+          const isComplete = index < currentPhaseIndex ||
+            (status.phase === "complete" && phase.id === "complete");
+          const isCurrent = phase.id === status.phase && status.phase !== "complete";
+          const isPending = index > currentPhaseIndex && status.phase !== "complete";
 
           return (
             <div

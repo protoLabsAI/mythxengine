@@ -65,7 +65,7 @@ Adopt **hybrid architecture**:
 
 ### Reference Implementation
 
-From `~/downloads/tutorial/README.md` (rogue-borg pattern):
+Based on the rogue-borg event bus pattern:
 
 ```
 Browser (GM/Player/Shared)
@@ -256,6 +256,4 @@ For this architecture to be considered complete:
 ## Related Documents
 
 - Previous handoff: `handoffs/003-world-gen-orchestration-agent.md`
-- Event bus tutorial: `~/downloads/tutorial/README.md`
-- Plan file: `/Users/kj/.claude/plans/stateful-stargazing-hollerith.md`
 - CopilotKit docs: https://docs.copilotkit.ai/langgraph/concepts/langgraph

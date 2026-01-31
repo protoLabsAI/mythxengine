@@ -20,9 +20,10 @@ import { buildRulesPromptSection } from "./rules-prompt.js";
  * Input schema for generate_world_seed
  */
 export const GenerateWorldSeedInputSchema = z.object({
-  sessionId: z.string().describe("Session ID"),
+  sessionId: z.string().min(1, "Session ID is required").describe("Session ID"),
   campaignSeed: z
     .string()
+    .min(1, "Campaign seed prompt is required")
     .describe(
       "The creative prompt for world generation (e.g., 'noir detective in a steampunk city')"
     ),
@@ -110,6 +111,23 @@ export const generateWorldSeedTool = defineSharedTool({
     if (session.generation.worldSeed) {
       throw new Error(
         "World already seeded. Create a new session to generate a different world."
+      );
+    }
+
+    // Check for concurrent seeding attempt
+    if (session.generation.status === "seeding") {
+      throw new Error(
+        "World seeding already in progress. Wait for it to complete or create a new session."
+      );
+    }
+
+    // Also check history for in-progress seed step (belt and suspenders)
+    const inProgressSeed = session.generation.history.find(
+      (step) => step.type === "seed" && step.status === "in_progress"
+    );
+    if (inProgressSeed) {
+      throw new Error(
+        `World seeding already in progress (step ${inProgressSeed.id}). Wait for it to complete.`
       );
     }
 

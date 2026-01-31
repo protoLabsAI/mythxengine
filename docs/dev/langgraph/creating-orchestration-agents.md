@@ -54,17 +54,22 @@ When building multi-agent systems, distinguish between **coordinators** and **su
 
 ### Coordinators
 - Orchestrate workflow, delegate tasks to subagents
-- **Restricted tool access**: Only task management, file I/O, delegation tools
+- **Restricted tool access**: Only task management, session, delegation tools
 - Route between phases, handle errors, assemble final outputs
 
 ```typescript
-// Coordinator tools - no domain-specific operations
+// Coordinator tools - delegation and session management only
 const COORDINATOR_TOOLS = [
+  // Session management
   "load_session",
   "create_session",
-  "assemble_world_pack",
-  "validate_world_pack",
+  // Task delegation (for subagent dispatch)
+  "delegate_task",
+  // Result persistence (coordinator saves what subagents produce)
+  "save_generation_result",
 ] as const;
+
+// Domain-specific tools like generate_*, assemble_* belong to subagents
 ```
 
 ### Subagents
