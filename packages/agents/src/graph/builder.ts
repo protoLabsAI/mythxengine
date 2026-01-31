@@ -5,6 +5,7 @@
  * for the RPG deep agent system.
  */
 
+import { z } from "zod";
 import { RunnableConfig } from "@langchain/core/runnables";
 import { AIMessage, type BaseMessageLike } from "@langchain/core/messages";
 import { MemorySaver, START, StateGraph, END } from "@langchain/langgraph";
@@ -26,6 +27,28 @@ import type { RPGDeepAgent } from "../rpg-deep-agent.js";
 // ============================================================================
 // Graph Builder Configuration
 // ============================================================================
+
+/**
+ * Zod schema for RPGGraphConfig validation
+ * Note: We can't fully validate interface implementations with Zod,
+ * but we can verify the required properties exist
+ */
+export const RPGGraphConfigSchema = z.object({
+  sessionManager: z.object({
+    get: z.function(),
+    getOrCreate: z.function(),
+    save: z.function(),
+  }).passthrough(),
+  worldPackManager: z.object({
+    get: z.function(),
+    list: z.function(),
+  }).passthrough(),
+  deepAgent: z.any().optional(),
+  getAgent: z.function().optional(),
+}).refine(
+  (config) => config.deepAgent || config.getAgent,
+  { message: "Either deepAgent or getAgent must be provided" }
+);
 
 export interface RPGGraphConfig {
   sessionManager: ISessionManager;
@@ -273,9 +296,21 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       if (sessionId) console.log("[initializeNode] Session ID from config.thread_id:", sessionId);
     }
     if (!sessionId) {
-      console.warn("[initializeNode] WARNING: No session ID found, generating new one");
+      // In production, this indicates a configuration issue - the frontend should always provide session ID
+      const errorMsg = "[initializeNode] CRITICAL: No session ID found from any source. " +
+        "This indicates a configuration issue - session ID should be provided via context message, " +
+        "CopilotKit context, or LangGraph thread_id.";
+
+      if (process.env.NODE_ENV === "production") {
+        console.error(errorMsg);
+        throw new Error("Session ID not provided. Please ensure the frontend injects session context.");
+      }
+
+      // In development, generate a UUID but log prominently
+      console.warn("⚠️ " + errorMsg);
+      console.warn("⚠️ [initializeNode] Generating fallback session ID for development");
       sessionId = crypto.randomUUID();
-      console.log("[initializeNode] Generated new session ID:", sessionId);
+      console.log("[initializeNode] Generated fallback session ID:", sessionId);
     }
 
     // Get worldPackId (same priority order)
@@ -553,8 +588,17 @@ function routeFromStart(state: RPGAgentState): string {
  *
  * @param graphConfig - Configuration including session manager and deep agent
  * @returns Compiled LangGraph StateGraph
+ * @throws Error if config validation fails
  */
 export function buildRPGStateGraph(graphConfig: RPGGraphConfig) {
+  // Validate config at boundary
+  const validationResult = RPGGraphConfigSchema.safeParse(graphConfig);
+  if (!validationResult.success) {
+    throw new Error(
+      `Invalid RPGGraphConfig: ${validationResult.error.errors.map(e => e.message).join(", ")}`
+    );
+  }
+
   const workflow = new StateGraph(RPGAgentStateAnnotation)
     // Add nodes
     .addNode("initialize", createInitializeNode(graphConfig))
@@ -583,8 +627,17 @@ export function buildRPGStateGraph(graphConfig: RPGGraphConfig) {
  *
  * @param graphConfig - Configuration
  * @returns Object with compiled graph and agent cache
+ * @throws Error if config validation fails
  */
 export function createRPGGraph(graphConfig: RPGGraphConfig) {
+  // Validate config at boundary
+  const validationResult = RPGGraphConfigSchema.safeParse(graphConfig);
+  if (!validationResult.success) {
+    throw new Error(
+      `Invalid RPGGraphConfig: ${validationResult.error.errors.map(e => e.message).join(", ")}`
+    );
+  }
+
   const agentCache = new Map<string, RPGDeepAgent>();
 
   // Wrap getAgent with caching

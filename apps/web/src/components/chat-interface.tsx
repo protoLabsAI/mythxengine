@@ -7,6 +7,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { isToolResult } from "@/lib/tool-result-detector";
 import { Send, Loader2 } from "lucide-react";
 import { useRpgAgent } from "@/hooks";
 
@@ -93,27 +94,6 @@ export function ChatInterface({
       return textPart && "text" in textPart ? textPart.text : null;
     }
     return null;
-  };
-
-  // Check if content looks like a raw tool result (JSON object)
-  const isToolResult = (content: string): boolean => {
-    const trimmed = content.trim();
-    // Tool results are typically JSON objects starting with { and containing known keys
-    if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return false;
-    try {
-      const parsed = JSON.parse(trimmed);
-      // Known tool result patterns
-      const toolResultKeys = [
-        "expression", "rolls", "total",           // dice rolls
-        "character", "changes", "currentState",   // character updates
-        "session", "characters", "combat",        // session loads
-        "worldPack", "archetypes", "locations",   // world pack loads
-        "success", "result", "error",             // generic tool results
-      ];
-      return toolResultKeys.some((key) => key in parsed);
-    } catch {
-      return false;
-    }
   };
 
   // Filter to only show text messages with content (exclude system and tool results)

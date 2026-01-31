@@ -1,7 +1,7 @@
 "use client";
 
 import type { AgentSubscriber } from "@ag-ui/client";
-import { useParams } from "next/navigation";
+import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useState, useCallback } from "react";
 import { CopilotProvider, useNewSession } from "../../../../providers";
@@ -19,13 +19,47 @@ import type {
 type RPGAgentState = AgentState;
 
 // ============================================================================
+// Route Param Validation
+// ============================================================================
+
+/**
+ * Validate and extract route params
+ * Returns null if params are invalid, triggering 404
+ */
+function validateRouteParams(params: ReturnType<typeof useParams>): {
+  sessionId: string;
+  worldId: string;
+} | null {
+  const sessionId = params.sessionId;
+  const worldId = params.worldId;
+
+  // Validate both params exist and are non-empty strings
+  if (
+    typeof sessionId !== "string" ||
+    typeof worldId !== "string" ||
+    !sessionId.trim() ||
+    !worldId.trim()
+  ) {
+    return null;
+  }
+
+  return { sessionId, worldId };
+}
+
+// ============================================================================
 // Main Page Component
 // ============================================================================
 
 export default function GameSessionPage() {
   const params = useParams();
-  const sessionId = params.sessionId as string;
-  const worldId = params.worldId as string;
+  const validated = validateRouteParams(params);
+
+  // Trigger 404 for invalid params
+  if (!validated) {
+    notFound();
+  }
+
+  const { sessionId, worldId } = validated;
 
   return (
     <CopilotProvider sessionId={sessionId}>
@@ -52,10 +86,10 @@ function GameInterface({
   const [sessionName, setSessionName] = useState<string | null>(null);
 
   // Function to load session state from API
-  const loadSession = useCallback(async () => {
+  const loadSession = useCallback(async (signal?: AbortSignal) => {
     try {
       console.log("[GameInterface] Loading session from API...");
-      const response = await fetch(`/api/sessions/${sessionId}`);
+      const response = await fetch(`/api/sessions/${sessionId}`, { signal });
       if (response.ok) {
         const data = await response.json();
         console.log("[GameInterface] Loaded session:", data.gameSnapshot?.characters?.length ?? 0, "characters");
@@ -67,13 +101,22 @@ function GameInterface({
         }
       }
     } catch (err) {
+      // Ignore abort errors (component unmounted)
+      if (err instanceof Error && err.name === "AbortError") {
+        return;
+      }
       console.error("Failed to load session:", err);
     }
   }, [sessionId]);
 
-  // Load session data on mount
+  // Load session data on mount with cleanup
   useEffect(() => {
-    loadSession();
+    const abortController = new AbortController();
+    loadSession(abortController.signal);
+
+    return () => {
+      abortController.abort();
+    };
   }, [loadSession]);
 
   // Access the RPG agent with session binding
@@ -88,6 +131,7 @@ function GameInterface({
       onRunFinalized: () => {
         console.log("[GameInterface] Agent run finalized, refetching state from API...");
         // Always refetch from API - most reliable pattern
+        // No signal needed here since this is event-driven, not mount-driven
         loadSession();
       },
     };
