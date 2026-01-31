@@ -39,16 +39,36 @@ export interface GenerateEncountersOutput {
   message: string;
 }
 
-interface WorldSeedForEncounters {
-  name: string;
-  tagline: string;
-  aesthetic: { visualStyle: string; tone: string; themes: string[] };
-  settings: { lethality: string; supernaturalPresence: string };
-  coreConflict: string;
-  locationSeeds: Array<{ name: string; concept: string }>;
-  monsterSeeds: Array<{ name: string; concept: string; threat: string }>;
-  npcSeeds: Array<{ name: string; concept: string }>;
-  rules?: WorldRulesConfig;
+/** Schema for validating worldSeed has the required properties */
+const WorldSeedForEncountersSchema = z.object({
+  name: z.string(),
+  tagline: z.string(),
+  aesthetic: z.object({
+    visualStyle: z.string(),
+    tone: z.string(),
+    themes: z.array(z.string()),
+  }),
+  settings: z.object({
+    lethality: z.string(),
+    supernaturalPresence: z.string(),
+  }),
+  coreConflict: z.string(),
+  locationSeeds: z.array(z.object({ name: z.string(), concept: z.string() })),
+  monsterSeeds: z.array(z.object({ name: z.string(), concept: z.string(), threat: z.string() })),
+  npcSeeds: z.array(z.object({ name: z.string(), concept: z.string() })),
+  rules: z.custom<WorldRulesConfig>().optional(),
+});
+
+/** Format a seed array or return fallback text if empty */
+function formatSeedList<T extends { name: string; concept: string }>(
+  seeds: T[],
+  formatter: (seed: T) => string,
+  emptyText: string
+): string {
+  if (!seeds || seeds.length === 0) {
+    return emptyText;
+  }
+  return seeds.map(formatter).join("\n");
 }
 
 export const generateEncountersTool = defineSharedTool({
@@ -67,7 +87,14 @@ export const generateEncountersTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
-    const worldSeed = session.generation.worldSeed as WorldSeedForEncounters;
+    // Validate worldSeed shape before use
+    const parseResult = WorldSeedForEncountersSchema.safeParse(session.generation.worldSeed);
+    if (!parseResult.success) {
+      throw new Error(
+        `Invalid world seed structure: ${parseResult.error.issues.map((i) => i.message).join(", ")}`
+      );
+    }
+    const worldSeed = parseResult.data;
 
     const stepId = randomUUID();
     // Schema provides defaults: count=12, types=["combat", "event", "social"]
@@ -123,13 +150,25 @@ Lethality: ${worldSeed.settings.lethality}
 Supernatural Presence: ${worldSeed.settings.supernaturalPresence}
 
 Locations where encounters might occur:
-${worldSeed.locationSeeds.map((l) => `- ${l.name}: ${l.concept}`).join("\n")}
+${formatSeedList(
+  worldSeed.locationSeeds,
+  (l) => `- ${l.name}: ${l.concept}`,
+  "(No specific locations defined - create generic encounter locations)"
+)}
 
 Monsters available:
-${worldSeed.monsterSeeds.map((m) => `- ${m.name} (${m.threat}): ${m.concept}`).join("\n")}
+${formatSeedList(
+  worldSeed.monsterSeeds,
+  (m) => `- ${m.name} (${m.threat}): ${m.concept}`,
+  "(No monsters defined yet - create generic threat encounters)"
+)}
 
 NPCs available:
-${worldSeed.npcSeeds.map((n) => `- ${n.name}: ${n.concept}`).join("\n")}
+${formatSeedList(
+  worldSeed.npcSeeds,
+  (n) => `- ${n.name}: ${n.concept}`,
+  "(No NPCs defined yet - create generic social encounters)"
+)}
 
 Encounter distribution:
 ${Object.entries(distribution).map(([type, n]) => `- ${type}: ${n} encounters`).join("\n")}

@@ -68,6 +68,22 @@ export interface SaveGenerationResultOutput {
 }
 
 /**
+ * Parse a result, handling both objects and JSON strings
+ */
+function normalizeResult(result: unknown): unknown {
+  // If result is a string but not XML, try to parse it as JSON
+  if (typeof result === "string" && !isXML(result)) {
+    try {
+      return JSON.parse(result);
+    } catch {
+      // If parsing fails, return as-is for schema validation to catch
+      return result;
+    }
+  }
+  return result;
+}
+
+/**
  * Detect if input is XML and parse accordingly
  */
 function parseResultByType(
@@ -81,6 +97,9 @@ function parseResultByType(
   // Check if result is a string that looks like XML
   const isXmlInput = typeof result === "string" && isXML(result);
 
+  // Normalize JSON strings to objects
+  const normalizedResult = isXmlInput ? result : normalizeResult(result);
+
   switch (stepType) {
     case "seed": {
       let seed: WorldSeed;
@@ -88,7 +107,7 @@ function parseResultByType(
         // For XML, we need campaignSeed - it should be embedded in the XML
         seed = parseSeedXML(result as string, campaignSeed || "");
       } else {
-        seed = WorldSeedSchema.parse(result);
+        seed = WorldSeedSchema.parse(normalizedResult);
       }
       return { parsed: seed, ids: [seed.id] };
     }
@@ -98,9 +117,9 @@ function parseResultByType(
       if (isXmlInput) {
         archetypes = parseArchetypesXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         archetypes = z.array(WorldArchetypeSchema).parse(
-          jsonResult.archetypes || result
+          jsonResult.archetypes || normalizedResult
         );
       }
       return { parsed: archetypes, ids: archetypes.map((a) => a.id) };
@@ -111,9 +130,9 @@ function parseResultByType(
       if (isXmlInput) {
         monsters = parseMonstersXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         monsters = z.array(WorldMonsterSchema).parse(
-          jsonResult.monsters || result
+          jsonResult.monsters || normalizedResult
         );
       }
       return { parsed: monsters, ids: monsters.map((m) => m.id) };
@@ -124,9 +143,9 @@ function parseResultByType(
       if (isXmlInput) {
         items = parseItemsXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         items = z.array(WorldItemSchema).parse(
-          jsonResult.items || result
+          jsonResult.items || normalizedResult
         );
       }
       return { parsed: items, ids: items.map((i) => i.id) };
@@ -137,9 +156,9 @@ function parseResultByType(
       if (isXmlInput) {
         encounters = parseEncountersXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         encounters = z.array(WorldEncounterSchema).parse(
-          jsonResult.encounters || result
+          jsonResult.encounters || normalizedResult
         );
       }
       return { parsed: encounters, ids: encounters.map((e) => e.id) };
@@ -150,9 +169,9 @@ function parseResultByType(
       if (isXmlInput) {
         locations = parseLocationsXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         locations = z.array(WorldLocationSchema).parse(
-          jsonResult.locations || result
+          jsonResult.locations || normalizedResult
         );
       }
       return { parsed: locations, ids: locations.map((l) => l.id) };
@@ -163,9 +182,9 @@ function parseResultByType(
       if (isXmlInput) {
         npcs = parseNPCsXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         npcs = z.array(WorldNPCSchema).parse(
-          jsonResult.npcs || result
+          jsonResult.npcs || normalizedResult
         );
       }
       return { parsed: npcs, ids: npcs.map((n) => n.id) };
@@ -176,9 +195,9 @@ function parseResultByType(
       if (isXmlInput) {
         narrative = parseNarrativeXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         narrative = NarrativeGuidanceSchema.parse(
-          jsonResult.narrative || result
+          jsonResult.narrative || normalizedResult
         );
       }
       return { parsed: narrative, ids: ["narrative"] };
@@ -189,9 +208,9 @@ function parseResultByType(
       if (isXmlInput) {
         situations = parseSituationsXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         situations = z.array(WorldSituationSchema).parse(
-          jsonResult.situations || result
+          jsonResult.situations || normalizedResult
         );
       }
       return { parsed: situations, ids: situations.map((s) => s.id) };
@@ -202,9 +221,9 @@ function parseResultByType(
       if (isXmlInput) {
         arcs = parseArcsXML(result as string);
       } else {
-        const jsonResult = result as Record<string, unknown>;
+        const jsonResult = normalizedResult as Record<string, unknown>;
         arcs = z.array(WorldArcSchema).parse(
-          jsonResult.arcs || result
+          jsonResult.arcs || normalizedResult
         );
       }
       return { parsed: arcs, ids: arcs.map((a) => a.id) };
@@ -212,33 +231,33 @@ function parseResultByType(
 
     case "expand_location": {
       // Expansion types currently only support JSON
-      const jsonResult = result as Record<string, unknown>;
+      const jsonResult = normalizedResult as Record<string, unknown>;
       const expanded = ExpandedLocationSchema.parse(
-        jsonResult.expandedLocation || result
+        jsonResult.expandedLocation || normalizedResult
       );
       return { parsed: expanded, ids: [expanded.id] };
     }
 
     case "expand_archetype": {
-      const jsonResult = result as Record<string, unknown>;
+      const jsonResult = normalizedResult as Record<string, unknown>;
       const expanded = ExpandedArchetypeSchema.parse(
-        jsonResult.expandedArchetype || result
+        jsonResult.expandedArchetype || normalizedResult
       );
       return { parsed: expanded, ids: [expanded.id] };
     }
 
     case "expand_npc": {
-      const jsonResult = result as Record<string, unknown>;
+      const jsonResult = normalizedResult as Record<string, unknown>;
       const expanded = ExpandedNPCSchema.parse(
-        jsonResult.expandedNPC || result
+        jsonResult.expandedNPC || normalizedResult
       );
       return { parsed: expanded, ids: [expanded.id] };
     }
 
     case "expand_monster": {
-      const jsonResult = result as Record<string, unknown>;
+      const jsonResult = normalizedResult as Record<string, unknown>;
       const expanded = ExpandedMonsterSchema.parse(
-        jsonResult.expandedMonster || result
+        jsonResult.expandedMonster || normalizedResult
       );
       return { parsed: expanded, ids: [expanded.id] };
     }

@@ -27,7 +27,11 @@ export async function GET(
 
   try {
     // Load world info
-    let world: WorldInfo = { id: worldId, name: worldId };
+    let world: WorldInfo & { exists: boolean } = {
+      id: worldId,
+      name: worldId,
+      exists: false,
+    };
 
     try {
       const worldPath = path.join(WORLDS_DIR, `${worldId}.world.json`);
@@ -39,9 +43,11 @@ export async function GET(
         id: meta.id ?? worldId,
         name: meta.name ?? worldId,
         description: meta.tagline ?? meta.description,
+        exists: true,
       };
     } catch {
-      // World file doesn't exist, use default
+      // World file doesn't exist
+      console.log(`[/api/worlds/${worldId}/sessions] World pack not found`);
     }
 
     // Read session files that belong to this world

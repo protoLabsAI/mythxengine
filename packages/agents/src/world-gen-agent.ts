@@ -14,8 +14,15 @@
 import { createAgent, todoListMiddleware } from "langchain";
 // Import subagent middleware from deepagents (but NOT filesystem middleware)
 import { createSubAgentMiddleware } from "deepagents";
-// @ts-expect-error - CopilotKit SDK has incomplete type exports
+// Ambient module declaration in src/copilotkit-sdk.d.ts
 import { copilotkitMiddleware } from "@copilotkit/sdk-js/langgraph";
+
+// ============================================================================
+// Constants
+// ============================================================================
+
+/** Default model for world generation orchestration */
+const DEFAULT_ORCHESTRATOR_MODEL = "anthropic:claude-sonnet-4-5";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
 import type {
@@ -201,13 +208,24 @@ export async function createWorldGenAgent(
     threadId: config.threadId,
   });
 
-  if (!config.sessions || typeof config.sessions.get !== "function") {
-    throw new Error("Invalid sessions manager: must implement ISessionManager");
+  // Validate sessions manager implements required ISessionManager methods
+  const requiredSessionMethods = ["get", "save", "list"] as const;
+  for (const method of requiredSessionMethods) {
+    if (!config.sessions || typeof config.sessions[method] !== "function") {
+      throw new Error(
+        `Invalid sessions manager: must implement ISessionManager.${method}()`
+      );
+    }
   }
-  if (!config.worldPacks || typeof config.worldPacks.get !== "function") {
-    throw new Error(
-      "Invalid worldPacks manager: must implement IWorldPackManager"
-    );
+
+  // Validate worldPacks manager implements required IWorldPackManager methods
+  const requiredWorldPackMethods = ["get", "save", "list"] as const;
+  for (const method of requiredWorldPackMethods) {
+    if (!config.worldPacks || typeof config.worldPacks[method] !== "function") {
+      throw new Error(
+        `Invalid worldPacks manager: must implement IWorldPackManager.${method}()`
+      );
+    }
   }
 
   // Create tool context
@@ -260,7 +278,7 @@ export async function createWorldGenAgent(
   // - createSubAgentMiddleware: For delegating to content-generator subagents
   // - copilotkitMiddleware: For CopilotKit frontend integration
   const subagentMiddleware = createSubAgentMiddleware({
-    defaultModel: "anthropic:claude-sonnet-4-5",
+    defaultModel: DEFAULT_ORCHESTRATOR_MODEL,
     defaultTools: [],
     subagents,
   });
@@ -273,7 +291,7 @@ export async function createWorldGenAgent(
 
   // Create agent using langchain's createAgent for fine-grained control
   const agent = createAgent({
-    model: config.orchestratorModel ?? "anthropic:claude-sonnet-4-5",
+    model: config.orchestratorModel ?? DEFAULT_ORCHESTRATOR_MODEL,
     systemPrompt,
     tools: coordinatorTools,
     middleware,

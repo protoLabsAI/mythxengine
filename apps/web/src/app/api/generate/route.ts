@@ -92,13 +92,20 @@ export async function POST(req: NextRequest) {
           });
 
           if (!response.ok) {
-            // If agent is not available, use simulation mode
+            // Agent is not available - report error to user
             console.log(
-              `[/api/generate] Agent not available (${response.status}), using simulation mode`
+              `[/api/generate] Agent not available (${response.status})`
             );
 
-            // Simulate the generation process
-            await simulateGeneration(controller, encoder, sessionId, campaignSeed);
+            controller.enqueue(
+              encoder.encode(
+                sendSSE({
+                  phase: "error",
+                  message: "World generation service unavailable",
+                  error: `The LangGraph agent server is not running or not accessible at ${deploymentUrl}. Please start the agent server with 'pnpm dev' in the apps/agent directory.`,
+                })
+              )
+            );
             return;
           }
 
@@ -215,48 +222,3 @@ function mapAgentEventToStatus(
   return null;
 }
 
-/**
- * Simulate the generation process when the agent is not available
- */
-async function simulateGeneration(
-  controller: ReadableStreamDefaultController,
-  encoder: TextEncoder,
-  sessionId: string,
-  campaignSeed: string
-): Promise<void> {
-  const phases: Array<{
-    phase: GenerationStatus["phase"];
-    message: string;
-    progress: number;
-    duration: number;
-  }> = [
-    { phase: "seed", message: "Creating world foundation...", progress: 15, duration: 1500 },
-    { phase: "wave1", message: "Generating archetypes...", progress: 25, duration: 1000 },
-    { phase: "wave1", message: "Generating monsters...", progress: 35, duration: 1000 },
-    { phase: "wave1", message: "Generating items...", progress: 45, duration: 800 },
-    { phase: "wave1", message: "Generating locations...", progress: 55, duration: 1200 },
-    { phase: "wave1", message: "Generating NPCs...", progress: 65, duration: 1000 },
-    { phase: "wave2", message: "Generating situations...", progress: 75, duration: 1200 },
-    { phase: "wave2", message: "Generating story arcs...", progress: 85, duration: 1000 },
-    { phase: "assembly", message: "Assembling world pack...", progress: 95, duration: 800 },
-  ];
-
-  for (const { phase, message, progress, duration } of phases) {
-    controller.enqueue(encoder.encode(sendSSE({ phase, message, progress })));
-    await new Promise((resolve) => setTimeout(resolve, duration));
-  }
-
-  // Generate a world ID based on the campaign seed
-  const worldId = `world-${sessionId.slice(0, 8)}`;
-
-  controller.enqueue(
-    encoder.encode(
-      sendSSE({
-        phase: "complete",
-        message: "World generation complete!",
-        progress: 100,
-        worldId,
-      })
-    )
-  );
-}

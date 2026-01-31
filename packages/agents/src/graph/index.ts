@@ -6,3 +6,4 @@
 
 export * from "./state.js";
 export * from "./builder.js";
+export * from "./world-gen-builder.js";

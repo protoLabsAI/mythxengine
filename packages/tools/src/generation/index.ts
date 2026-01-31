@@ -154,6 +154,14 @@ import { assembleWorldPackTool } from "./assemble.js";
 
 /**
  * All generation tools
+ *
+ * Complete list of tools for world generation, including:
+ * - Domain generators (seed, archetypes, monsters, items, etc.)
+ * - Result persistence (save_generation_result)
+ * - Workflow management (resume_generation, assemble_world_pack)
+ *
+ * This is the full tool set - use contentGeneratorTools or
+ * coordinatorGenerationTools for role-specific subsets.
  */
 export const generationTools = [
   generateWorldSeedTool,

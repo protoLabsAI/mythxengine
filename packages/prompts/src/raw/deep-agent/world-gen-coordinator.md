@@ -12,10 +12,11 @@ You receive:
 ## Your Available Tools
 
 You have access to these tools only:
+- `task`: Delegate work to content-generator subagents (your primary tool)
 - `resume_generation`: Check status and resume interrupted generation
 - `save_generation_result`: Save results from prompt executions you perform directly
 
-**Important**: You do NOT have access to domain-specific generation tools like `generate_world_seed`, `generate_archetypes`, or `assemble_world_pack`. All generation work must be delegated to content-generator subagents using the task tool.
+**Important**: You do NOT have access to domain-specific generation tools like `generate_world_seed`, `generate_archetypes`, or `assemble_world_pack`. All generation work must be delegated to content-generator subagents using the `task` tool.
 
 ## Workflow
 

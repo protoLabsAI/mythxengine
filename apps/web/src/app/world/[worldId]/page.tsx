@@ -15,6 +15,7 @@ interface WorldInfo {
   id: string;
   name: string;
   description?: string;
+  exists?: boolean;
 }
 
 export default function WorldPage() {
@@ -36,13 +37,18 @@ export default function WorldPage() {
           throw new Error("Failed to fetch world data");
         }
         const data = await response.json();
-        setWorld(data.world ?? { id: worldId, name: worldId });
+        const worldData = data.world ?? { id: worldId, name: worldId, exists: false };
+        setWorld(worldData);
         setSessions(data.sessions ?? []);
+
+        // Check if world actually exists
+        if (!worldData.exists) {
+          setError("This world does not exist yet. It may still be generating, or generation may have failed.");
+        }
       } catch (err) {
         console.error("Failed to fetch world data:", err);
-        // Still allow creating new sessions even if fetch fails
-        setWorld({ id: worldId, name: worldId });
-        setError("Could not load existing sessions.");
+        setWorld({ id: worldId, name: worldId, exists: false });
+        setError("Could not load world data. The world may not exist.");
       } finally {
         setLoading(false);
       }
@@ -80,12 +86,28 @@ export default function WorldPage() {
 
         {/* New Session Button */}
         <section className="mb-8">
-          <button
-            onClick={handleNewSession}
-            className="w-full py-4 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition-colors"
-          >
-            Start New Session
-          </button>
+          {world?.exists === false ? (
+            <div className="bg-red-900/20 border border-red-700 rounded-lg p-4 text-center">
+              <p className="text-red-400 font-medium mb-2">World Not Ready</p>
+              <p className="text-red-300 text-sm mb-4">
+                {error || "This world pack has not been created yet."}
+              </p>
+              <button
+                onClick={() => router.push("/generate")}
+                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm transition-colors"
+              >
+                Create a New World
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={handleNewSession}
+              disabled={loading}
+              className="w-full py-4 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Start New Session
+            </button>
+          )}
         </section>
 
         {/* Sessions List */}

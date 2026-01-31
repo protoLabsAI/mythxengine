@@ -163,7 +163,7 @@ Return ONLY the JSON object, no markdown formatting.`;
       prompt: {
         system: systemPrompt,
         user: userPrompt,
-        outputSchemaName: "WorldItem[]",
+        outputSchemaName: "{ items: WorldItem[] }",
       },
       stepId,
       message: `Item generation initiated for ${count} items. Execute the prompt and call save_generation_result.`,

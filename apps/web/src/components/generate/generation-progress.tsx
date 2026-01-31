@@ -19,16 +19,40 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
   const currentPhaseIndex = PHASES.findIndex((p) => p.id === status.phase);
 
   if (status.phase === "error") {
+    const isServiceUnavailable = status.error?.includes("unavailable") || status.error?.includes("not running");
+
     return (
-      <div className="bg-red-900/20 border border-red-700 rounded-lg p-6 text-center">
-        <div className="text-red-400 font-medium mb-2">Generation Failed</div>
-        <div className="text-red-300 text-sm">{status.error || status.message}</div>
-        <button
-          onClick={() => window.location.reload()}
-          className="mt-4 px-4 py-2 bg-red-700 hover:bg-red-600 rounded-lg text-sm transition-colors"
-        >
-          Try Again
-        </button>
+      <div className="bg-red-900/20 border border-red-700 rounded-lg p-6">
+        <div className="text-center mb-4">
+          <div className="text-red-400 font-medium mb-2">Generation Failed</div>
+          <div className="text-red-300 text-sm">{status.message}</div>
+        </div>
+
+        {isServiceUnavailable && (
+          <div className="bg-gray-800/50 rounded-lg p-4 mb-4">
+            <p className="text-gray-300 text-sm mb-2">
+              To generate worlds, you need to start the LangGraph agent server:
+            </p>
+            <code className="block bg-gray-900 text-green-400 p-2 rounded text-xs font-mono">
+              cd apps/agent && pnpm dev
+            </code>
+          </div>
+        )}
+
+        {status.error && !isServiceUnavailable && (
+          <div className="text-gray-400 text-xs mb-4 text-center">
+            {status.error}
+          </div>
+        )}
+
+        <div className="text-center">
+          <button
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 bg-red-700 hover:bg-red-600 rounded-lg text-sm transition-colors"
+          >
+            Try Again
+          </button>
+        </div>
       </div>
     );
   }

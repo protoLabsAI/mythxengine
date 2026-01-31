@@ -9,7 +9,7 @@ import { z } from "zod";
 import { RunnableConfig } from "@langchain/core/runnables";
 import { AIMessage, type BaseMessageLike } from "@langchain/core/messages";
 import { MemorySaver, START, StateGraph, END } from "@langchain/langgraph";
-// @ts-expect-error - CopilotKit SDK has incomplete type exports
+// Ambient module declaration in src/copilotkit-sdk.d.ts
 import { copilotkitEmitState } from "@copilotkit/sdk-js/langgraph";
 import type { ISessionManager, IWorldPackManager, SessionState, Character, Player } from "@rpg-mcp/types";
 

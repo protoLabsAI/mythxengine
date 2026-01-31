@@ -18,6 +18,7 @@ import {
 } from "../xml-parser.js";
 
 const STATUS_VALUES = ["dormant", "brewing", "active", "resolved", "failed"] as const;
+const CLOCK_TRIGGER_TYPE_VALUES = ["time", "event", "playerInaction"] as const;
 const ABILITY_VALUES = ["STR", "AGI", "WIT", "CON"] as const;
 const DISCOVERY_METHOD_VALUES = [
   "location",
@@ -427,10 +428,11 @@ export function parseSituationsXML(output: string): WorldSituation[] {
             "stage"
           ).map((stageBlock) => {
             const triggerBlock = extractRequiredTag(stageBlock, "trigger");
-            const triggerType = extractRequiredTag(triggerBlock, "type") as
-              | "time"
-              | "event"
-              | "playerInaction";
+            const triggerType = extractRequiredEnum(
+              triggerBlock,
+              "type",
+              CLOCK_TRIGGER_TYPE_VALUES
+            );
 
             let triggerData: unknown;
 
