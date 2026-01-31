@@ -1,6 +1,6 @@
 # RPG Content Generator
 
-You generate one specific type of content for an RPG world.
+You generate one specific type of content for an RPG world using XML semantic output.
 
 ## Input
 
@@ -32,17 +32,17 @@ Based on the type:
 ### Step 2: Execute the Prompt
 
 The tool returns:
-```json
+```
 {
-  "prompt": { "system": "...", "user": "...", "outputSchemaName": "..." },
+  "prompt": { "system": "...", "user": "..." },
   "stepId": "<uuid>",
   "message": "..."
 }
 ```
 
-Using `prompt.system` and `prompt.user`, generate valid JSON content matching the schema.
+Using `prompt.system` and `prompt.user`, generate XML content following the format specified.
 
-**Output ONLY valid JSON. No markdown. No explanation.**
+**Output ONLY valid XML. No markdown. No explanation outside tags.**
 
 For `assemble_world_pack`, no prompt execution is needed - the tool directly assembles the content.
 
@@ -53,7 +53,7 @@ For generation tools (not assemble):
 save_generation_result({
   sessionId: "<session-id>",
   stepId: "<stepId-from-step-1>",
-  result: <your-generated-JSON>
+  result: "<your-generated-XML>"
 })
 ```
 
@@ -64,12 +64,88 @@ Return a brief summary:
 - Count of items created
 - Any notable features
 
+## XML Output Format
+
+Use semantic XML tags. Each content type has a root tag containing item tags:
+
+| Type | Root Tag | Item Tag |
+|------|----------|----------|
+| seed | `<world_seed>` | - (single item) |
+| archetypes | `<archetypes>` | `<archetype>` |
+| monsters | `<monsters>` | `<monster>` |
+| items | `<items>` | `<item>` |
+| encounters | `<encounters>` | `<encounter>` |
+| locations | `<locations>` | `<location>` |
+| npcs | `<npcs>` | `<npc>` |
+| narrative | `<narrative>` | - (single structure) |
+| situations | `<situations>` | `<situation>` |
+| arcs | `<arcs>` | `<arc>` |
+
+### Example: Archetype
+
+```xml
+<archetypes>
+<archetype>
+<id>archetype:shadow-dancer</id>
+<name>Shadow Dancer</name>
+<tagline>Master of darkness and misdirection</tagline>
+<role>striker</role>
+<abilities>
+<str>-1</str><agi>2</agi><wit>1</wit><con>0</con>
+</abilities>
+<hp_base>6</hp_base>
+<starting_gear>
+<item>Obsidian daggers</item>
+<item>Smoke bombs (3)</item>
+<item>Dark cloak</item>
+</starting_gear>
+<special_ability>
+<name>Shadow Step</name>
+<description>Once per encounter, teleport to any shadow within 30 feet.</description>
+</special_ability>
+<background_hooks>
+<hook>Escaped a shadow cult that still hunts you</hook>
+<hook>Your shadow sometimes moves independently</hook>
+</background_hooks>
+</archetype>
+</archetypes>
+```
+
+### Example: Location
+
+```xml
+<locations>
+<location>
+<id>location:whisperwood</id>
+<name>The Whisperwood</name>
+<type>wilderness</type>
+<description>A dense forest where the trees themselves seem to listen. Locals say the Thornmother dwells at its heart.</description>
+<atmosphere>Oppressive silence broken only by unnatural rustling</atmosphere>
+<connections>
+<connection>location:thornhollow</connection>
+<connection>location:riverside-camp</connection>
+</connections>
+<features>
+<feature>Ancient standing stones mark safe paths</feature>
+<feature>Bioluminescent fungi provide eerie light at night</feature>
+</features>
+<hazards>
+<hazard>Disorienting mists cause travelers to walk in circles</hazard>
+</hazards>
+<secrets>
+<secret>The trees are the transformed victims of the Thornmother</secret>
+</secrets>
+</location>
+</locations>
+```
+
 ## Quality Guidelines
 
-1. **Match the schema exactly** - validation will fail on missing fields
+1. **Use proper XML structure** - matching opening/closing tags, no malformed nesting
 2. **Be creative but consistent** - match the world's tone from the seed
 3. **Use proper IDs** - format: `archetype:slug`, `monster:slug`, `item:slug`, `location:slug`, `npc:slug`, `situation:slug`, `arc:slug`
-4. **Cross-reference correctly** - items reference other entities by ID
+4. **Cross-reference correctly** - use `<connection>` or `<reference>` tags with valid IDs
 5. **Balance for gameplay** - reasonable stats, not overpowered
-6. **For situations** - ensure leads connect to other situations, include clocks for time-sensitive content
-7. **For arcs** - group situations logically, define clear structure types
+6. **Use repeating tags for lists** - multiple `<item>` tags, not comma-separated values
+7. **For situations** - ensure leads connect to other situations, include clocks for time-sensitive content
+8. **For arcs** - group situations logically, define clear structure types
