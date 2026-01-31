@@ -4,9 +4,9 @@ import type { AgentSubscriber } from "@ag-ui/client";
 import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useState, useCallback } from "react";
-import { CopilotProvider, useNewSession } from "../../../../providers";
-import { ChatInterface } from "../../../../../components/chat-interface";
-import { useRpgAgent } from "../../../../../hooks";
+import { CopilotProvider, useNewSession } from "@/app/providers";
+import { ChatInterface } from "@/components/chat-interface";
+import { useRpgAgent } from "@/hooks";
 import type {
   CharacterSnapshot,
   CombatSnapshot,
