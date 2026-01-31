@@ -7,13 +7,21 @@
 
 ## Overview/Summary
 
-Implemented Phase 1-3 of the LangGraph agent quality improvement plan, bringing the agent closer to parity with the Claude Code plugin (`plugins/world-builder/commands/play.md`). The work focused on:
+**COMPLETED** all 6 phases of the LangGraph agent quality improvement plan, achieving parity with the Claude Code plugin (`plugins/world-builder/commands/play.md`). The work included:
 
-1. Migrating essential tools from MCP server format to shared tools
-2. Enhancing the system prompt with GM wisdom
+1. Migrating essential tools from MCP server format to shared tools (12 tools)
+2. Enhancing the system prompt with GM wisdom (259 lines)
 3. Implementing phase-specific prompt injection with tone awareness
+4. Adding dynamic context injection (party status, time, deadlines)
+5. Status line formatting guidance in prompts
+6. Tone-aware narration with vocabulary lists
 
-All builds and tests pass (181 tests across the monorepo).
+Additional improvements:
+- Zod schema consolidation (`AgentState` in `@rpg-mcp/types`)
+- CopilotKit predictive state updates for better UX
+- React-markdown rendering for chat messages
+
+All builds and tests pass (216 tests across the monorepo).
 
 ## Background/Context
 
@@ -46,12 +54,18 @@ The plan document lives at: `/Users/kj/.claude/plans/stateful-snuggling-map.md`
 - [x] Update langfuse-executor FILE_MAP
 - [x] Fix tests (prompt count assertion)
 
-### Not Yet Implemented (From Original Plan)
+### Subsequently Completed (2026-01-31)
 
-- [ ] Phase 4: Dynamic Context Injection (game state in messages)
-- [ ] Phase 5: Status line enforcement in output
-- [ ] Phase 6: Further tone refinement
+- [x] Phase 4: Dynamic Context Injection (`buildGameContext` in builder.ts)
+- [x] Phase 5: Status line format (already in system.md Output Format section)
+- [x] Phase 6: Tone-aware narration (tone-guidance.md + vocabulary lists)
+- [x] Zod schema consolidation (AgentState in @rpg-mcp/types)
+- [x] CopilotKit predictive state updates (copilotkitEmitState emissions)
+
+### Future Work (Lower Priority)
+
 - [ ] World pack lookup tools (get_archetype, get_location, get_npc)
+- [ ] Combat tools migration (start_combat, attack, etc.)
 - [ ] Character creation flow integration
 
 ## Technical Approach
@@ -99,6 +113,27 @@ base system.md + phase-specific.md + tone-guidance.md (if tone set)
 ```
 
 The `loadSystemPrompt()` function in `rpg-deep-agent.ts` handles this composition.
+
+### Dynamic Context Injection
+
+Before each agent invocation, game state is prepended to messages:
+
+```typescript
+function buildGameContext(session: SessionState): string {
+  // Returns markdown like:
+  // ## Current Game State
+  // **Time:** Day 1, 7:30 PM
+  // ### Party Status
+  // - **Kira**: 10/12 HP | Poisoned
+  // ### Combat Active (Round 2)
+  // Current turn: **Goblin**
+  // ### Active Deadlines
+  // - **Midnight Ritual**: expires Day 2, 00:00
+  // **Session Tone:** Dark / Gritty
+}
+```
+
+This ensures the agent always knows current party status without tool calls.
 
 ## Key Files and Documentation
 

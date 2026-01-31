@@ -154,6 +154,66 @@ function buildGameSnapshot(
   };
 }
 
+/**
+ * Build dynamic game context string for agent injection
+ * Provides current state summary so agent knows party status, time, etc.
+ */
+function buildGameContext(session: SessionState): string {
+  const lines: string[] = [];
+  lines.push("## Current Game State");
+
+  // Time (12-hour format with AM/PM)
+  const { day, hour, minute } = session.gameTime;
+  const period = hour >= 12 ? "PM" : "AM";
+  const hour12 = hour % 12 || 12;
+  lines.push(`**Time:** Day ${day}, ${hour12}:${String(minute).padStart(2, "0")} ${period}`);
+
+  // Party status
+  const characters = Object.values(session.characters);
+  if (characters.length > 0) {
+    lines.push("");
+    lines.push("### Party Status");
+    for (const char of characters) {
+      const conditions = char.conditions.length > 0
+        ? ` | ${char.conditions.map((c: { name: string }) => c.name).join(", ")}`
+        : "";
+      lines.push(`- **${char.name}**: ${char.hp.current}/${char.hp.max} HP${conditions}`);
+    }
+  }
+
+  // Combat state
+  if (session.combat?.active) {
+    lines.push("");
+    lines.push(`### Combat Active (Round ${session.combat.round})`);
+    const currentId = session.combat.currentTurnId;
+    const allCombatants = { ...session.characters, ...session.enemies };
+    const current = currentId ? allCombatants[currentId] : null;
+    if (current) {
+      lines.push(`Current turn: **${current.name}**`);
+    }
+  }
+
+  // Deadlines
+  if (session.deadlines && session.deadlines.length > 0) {
+    lines.push("");
+    lines.push("### Active Deadlines");
+    for (const deadline of session.deadlines) {
+      const exp = deadline.expiresAt;
+      const expTime = `Day ${exp.day}, ${String(exp.hour).padStart(2, "0")}:${String(exp.minute ?? 0).padStart(2, "0")}`;
+      lines.push(`- **${deadline.name}**: expires ${expTime}`);
+    }
+  }
+
+  // Tone (from session notes)
+  const toneNote = session.notes?.find((n: { tags?: string[] }) => n.tags?.includes("tone"));
+  if (toneNote) {
+    lines.push("");
+    lines.push(`**Session Tone:** ${(toneNote as { content: string }).content.replace("Session tone: ", "")}`);
+  }
+
+  return lines.join("\n");
+}
+
 // ============================================================================
 // Graph Node Factories
 // ============================================================================
@@ -317,7 +377,26 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
         return { role: "user", content: msg };
       }
       const typedMsg = msg as { _getType?: () => string; content: unknown };
-      const role = typedMsg._getType?.() === "human" ? "user" : "assistant";
+      const msgType = typedMsg._getType?.();
+
+      // Map LangChain message types to standard roles
+      let role: string;
+      switch (msgType) {
+        case "human":
+          role = "user";
+          break;
+        case "system":
+          role = "system";
+          break;
+        case "tool":
+          role = "tool";
+          break;
+        case "ai":
+        default:
+          role = "assistant";
+          break;
+      }
+
       const content =
         typeof typedMsg.content === "string"
           ? typedMsg.content
@@ -342,9 +421,32 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
         currentActivity: "The GM is thinking...",
       });
 
+      // Load session for dynamic context injection
+      const session = await sessionManager.get(state.sessionId);
+
+      // Build context-aware messages
+      // Inject game context as a user message prefix (not system - that breaks Anthropic API)
+      let contextMessages = messages;
+      if (session && messages.length > 0) {
+        const gameContext = buildGameContext(session);
+        const lastMessage = messages[messages.length - 1];
+
+        // Only inject if the last message is from the user
+        if (lastMessage.role === "user") {
+          // Prepend context to the user's message
+          const enhancedMessages = [...messages.slice(0, -1)];
+          enhancedMessages.push({
+            role: "user",
+            content: `[GAME STATE]\n${gameContext}\n\n[PLAYER MESSAGE]\n${lastMessage.content}`,
+          });
+          contextMessages = enhancedMessages;
+          console.log("[rpgAgentNode] Injected game context into user message");
+        }
+      }
+
       console.log("[rpgAgentNode] Invoking deep agent");
       const startTime = Date.now();
-      const result = await agent.invoke({ messages });
+      const result = await agent.invoke({ messages: contextMessages });
       console.log("[rpgAgentNode] Deep agent returned in", Date.now() - startTime, "ms");
 
       // Extract the response content
@@ -366,10 +468,10 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
         currentActivity: "Updating game state...",
       });
 
-      // Update game snapshot from session
-      const session = await sessionManager.get(state.sessionId);
-      const gameSnapshot = session
-        ? buildGameSnapshot(session, state.worldPackId)
+      // Update game snapshot from session (reload to get any changes from agent)
+      const updatedSession = await sessionManager.get(state.sessionId);
+      const gameSnapshot = updatedSession
+        ? buildGameSnapshot(updatedSession, state.worldPackId)
         : state.gameSnapshot;
 
       // Emit state to CopilotKit frontend (clear activity)

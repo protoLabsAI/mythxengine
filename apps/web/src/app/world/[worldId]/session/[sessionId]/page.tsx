@@ -12,15 +12,11 @@ import type {
   CombatSnapshot,
   TimeSnapshot,
   GameSnapshot,
+  AgentState,
 } from "@rpg-mcp/types";
 
-// Types
-interface RPGAgentState {
-  sessionId: string | null;
-  worldPackId: string | null;
-  gameSnapshot: GameSnapshot | null;
-  initialized: boolean;
-}
+// Re-export from shared types (avoid duplicate interface)
+type RPGAgentState = AgentState;
 
 // ============================================================================
 // Main Page Component
@@ -81,12 +77,12 @@ function GameInterface({
   }, [loadSession]);
 
   // Access the RPG agent with session binding
-  const { agent } = useRpgAgent(sessionId, worldId);
+  const { agent, error } = useRpgAgent(sessionId, worldId);
 
   // Subscribe to agent runs - ALWAYS refetch state from API after run completes
   // This is more reliable than CopilotKit's state sync (see known-issues.md)
   useEffect(() => {
-    if (!agent) return;
+    if (!agent || error) return;
 
     const subscriber: AgentSubscriber = {
       onRunFinalized: () => {
@@ -100,10 +96,22 @@ function GameInterface({
     console.log("[GameInterface] Subscribed to agent onRunFinalized");
 
     return unsubscribe;
-  }, [agent, loadSession]);
+  }, [agent, error, loadSession]);
 
   // Use API-loaded snapshot (not agent.state - unreliable for custom fields)
   const gameSnapshot = preloadedSnapshot;
+
+  // Show error state if validation failed
+  if (error) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center bg-gray-900">
+        <div className="text-center">
+          <h1 className="text-xl font-bold text-red-400 mb-2">Error</h1>
+          <p className="text-red-300">{error.message}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full flex flex-col">
@@ -139,7 +147,6 @@ function GameInterface({
           <ChatInterface
             worldId={worldId}
             sessionId={sessionId}
-            sessionName={sessionName}
           />
         </div>
       </div>
@@ -195,6 +202,7 @@ function GameHeader({
             </div>
           </div>
           <button
+            type="button"
             onClick={newSession}
             className="px-3 py-1.5 text-sm bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors"
             title="Start a new session"
@@ -355,9 +363,19 @@ function CombatTracker({ combat }: { combat: CombatSnapshot }) {
               >
                 {combatant.name}
               </span>
-              <span className="text-xs">
-                {combatant.hp}/{combatant.maxHp}
-              </span>
+              <div className="flex items-center gap-1">
+                <span className="text-xs w-12 text-right">
+                  {combatant.hp}/{combatant.maxHp}
+                </span>
+                <div className="w-12 h-1.5 bg-gray-600 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      hpPercent > 50 ? "bg-green-500" : hpPercent > 25 ? "bg-yellow-500" : "bg-red-500"
+                    }`}
+                    style={{ width: `${hpPercent}%` }}
+                  />
+                </div>
+              </div>
             </div>
           );
         })}

@@ -13,14 +13,12 @@ import { useRpgAgent } from "@/hooks";
 interface ChatInterfaceProps {
   worldId: string;
   sessionId: string;
-  sessionName: string | null;
   hasExistingSession?: boolean;
 }
 
 export function ChatInterface({
   worldId,
   sessionId,
-  sessionName,
   hasExistingSession = false,
 }: ChatInterfaceProps) {
   const [inputValue, setInputValue] = useState("");
@@ -28,17 +26,17 @@ export function ChatInterface({
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Access the RPG agent with session binding
-  const { agent, agentState, runAgentWithContext } = useRpgAgent(sessionId, worldId);
+  const { agent, agentState, runAgentWithContext, error } = useRpgAgent(sessionId, worldId);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
-    if (scrollAreaRef.current) {
+    if (scrollAreaRef.current && agent) {
       scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
     }
-  }, [agent.messages]);
+  }, [agent?.messages]);
 
   const handleSend = useCallback(() => {
-    if (!inputValue.trim() || agent.isRunning) return;
+    if (!inputValue.trim() || !agent || agent.isRunning) return;
 
     // Add the user message and run the agent with context injection
     agent.addMessage({
@@ -61,6 +59,30 @@ export function ChatInterface({
     },
     [handleSend]
   );
+
+  // Show error state if validation failed
+  if (error) {
+    return (
+      <div className="flex flex-col h-full bg-gray-900 rounded-lg border border-gray-700">
+        <div className="px-4 py-3 border-b border-gray-700">
+          <h2 className="text-lg font-semibold text-red-400">Error</h2>
+        </div>
+        <div className="flex-1 p-4 flex items-center justify-center">
+          <p className="text-red-300">{error.message}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!agent) {
+    return (
+      <div className="flex flex-col h-full bg-gray-900 rounded-lg border border-gray-700">
+        <div className="flex-1 p-4 flex items-center justify-center">
+          <p className="text-gray-400">Loading agent...</p>
+        </div>
+      </div>
+    );
+  }
 
   // Helper to extract string content from message
   const getMessageContent = (msg: (typeof agent.messages)[number]): string | null => {
@@ -229,8 +251,16 @@ function ChatMessage({ message }: { message: AgentMessage }) {
                 // Emphasis
                 strong: ({ children }) => <strong className="font-bold text-purple-200">{children}</strong>,
                 em: ({ children }) => <em className="italic text-gray-300">{children}</em>,
-                // Code
-                code: ({ children }) => <code className="bg-gray-900 px-1 py-0.5 rounded text-purple-300 text-xs">{children}</code>,
+                // Code - handle inline vs block
+                code: ({ children, className }) => {
+                  // Block code has className like "language-xxx", inline code has no className
+                  const isBlock = className?.startsWith("language-");
+                  return isBlock ? (
+                    <code className="text-purple-300 text-xs">{children}</code>
+                  ) : (
+                    <code className="bg-gray-900 px-1 py-0.5 rounded text-purple-300 text-xs">{children}</code>
+                  );
+                },
                 pre: ({ children }) => <pre className="bg-gray-900 p-2 rounded mb-2 overflow-x-auto">{children}</pre>,
                 // Horizontal rule
                 hr: () => <hr className="border-gray-600 my-3" />,

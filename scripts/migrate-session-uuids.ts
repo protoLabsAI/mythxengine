@@ -10,6 +10,18 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
+import { z } from "zod";
+
+// Zod schema for session JSON structure (minimal for migration)
+const SessionSchema = z.object({
+  metadata: z.object({
+    id: z.string().optional(),
+    name: z.string().optional(),
+    legacyId: z.string().optional(),
+  }).optional(),
+}).passthrough(); // Allow additional fields
+
+type Session = z.infer<typeof SessionSchema>;
 
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR ?? "./data";
 
@@ -32,15 +44,25 @@ async function migrateSession(filePath: string): Promise<void> {
 
   // Read session
   const content = await fs.readFile(filePath, "utf-8");
-  const session = JSON.parse(content);
+  const rawSession = JSON.parse(content);
+
+  // Validate session structure
+  const parseResult = SessionSchema.safeParse(rawSession);
+  if (!parseResult.success) {
+    console.log(`  ⚠️ ${oldId}: invalid session structure, skipping`);
+    return;
+  }
+
+  const session: Session = parseResult.data;
 
   // Generate new UUID
   const newId = randomUUID();
 
-  // Update metadata
-  const originalName = session.metadata?.name ?? oldId;
+  // Update metadata (initialize safely if missing)
+  const existingMetadata = session.metadata ?? {};
+  const originalName = existingMetadata.name ?? oldId;
   session.metadata = {
-    ...session.metadata,
+    ...existingMetadata,
     id: newId,
     name: originalName,
     legacyId: oldId, // Keep reference to old ID

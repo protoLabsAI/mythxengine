@@ -10,6 +10,19 @@
 
 import { readFile, writeFile, readdir } from "fs/promises";
 import { join } from "path";
+import { z } from "zod";
+
+// Zod schema for session JSON structure (minimal for migration)
+const SessionSchema = z.object({
+  worldPackId: z.string().optional(),
+  metadata: z.object({
+    id: z.string(),
+    name: z.string().optional(),
+    updatedAt: z.string().optional(),
+  }).optional(),
+}).passthrough(); // Allow additional fields
+
+type Session = z.infer<typeof SessionSchema>;
 
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
 const WORLDS_DIR = join(DATA_DIR, "worlds");
@@ -91,7 +104,17 @@ async function main() {
 
     try {
       const content = await readFile(sessionPath, "utf-8");
-      const session = JSON.parse(content);
+      const rawSession = JSON.parse(content);
+
+      // Validate session structure
+      const parseResult = SessionSchema.safeParse(rawSession);
+      if (!parseResult.success) {
+        console.log(`⚠️  ${sessionId}: invalid session structure, skipping`);
+        skipped++;
+        continue;
+      }
+
+      const session: Session = parseResult.data;
 
       // Skip if already has worldPackId
       if (session.worldPackId) {
@@ -113,7 +136,13 @@ async function main() {
 
       if (!dryRun) {
         session.worldPackId = inferredWorldPackId;
-        session.metadata.updatedAt = new Date().toISOString();
+        // Initialize metadata if missing, then update
+        session.metadata = {
+          id: session.metadata?.id ?? sessionId,
+          name: session.metadata?.name,
+          ...session.metadata,
+          updatedAt: new Date().toISOString(),
+        };
         await writeFile(sessionPath, JSON.stringify(session, null, 2), "utf-8");
       }
 
