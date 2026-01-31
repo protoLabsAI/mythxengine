@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
+import { getCombatant } from "./helpers.js";
 
 /**
  * Input schema for start_combat
@@ -32,19 +33,6 @@ export interface StartCombatOutput {
     enemies: string[];
   };
   hint: string;
-}
-
-/**
- * Helper to get a combatant by ID
- */
-function getCombatant(
-  session: {
-    characters: Record<string, { id: string; name: string }>;
-    enemies: Record<string, { id: string; name: string }>;
-  },
-  id: string
-): { id: string; name: string } | null {
-  return session.characters[id] || session.enemies[id] || null;
 }
 
 /**

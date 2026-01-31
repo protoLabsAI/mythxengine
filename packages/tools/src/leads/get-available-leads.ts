@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool, type GameTime } from "@rpg-mcp/types";
+import { type Lead, getSituations, getAllLeads } from "./helpers.js";
 
 /**
  * Input schema for get_available_leads
@@ -23,44 +24,6 @@ export const GetAvailableLeadsInputSchema = z.object({
 export type GetAvailableLeadsInput = z.infer<
   typeof GetAvailableLeadsInputSchema
 >;
-
-/**
- * Lead type from generated content
- */
-interface Lead {
-  id: string;
-  information: string;
-  targetSituationId: string;
-  discovery: {
-    method: string;
-    sourceId?: string;
-    description: string;
-    test?: {
-      ability: string;
-      difficulty: number;
-      skill?: string;
-    };
-  };
-  prominence: "obvious" | "available" | "hidden" | "obscured";
-  prerequisites?: {
-    requiredFlags?: string[];
-    blockedByFlags?: string[];
-    timeWindow?: {
-      after?: { day: number; hour: number };
-      before?: { day: number; hour: number };
-    };
-  };
-  gmNotes?: string;
-}
-
-/**
- * Situation type from generated content
- */
-interface Situation {
-  id: string;
-  name: string;
-  outgoingLeads: Lead[];
-}
 
 /**
  * Output type for get_available_leads
@@ -89,31 +52,6 @@ export interface GetAvailableLeadsOutput {
   }>;
   discoveredCount: number;
   totalCount: number;
-}
-
-/**
- * Get all situations from generated content
- */
-function getSituations(session: {
-  generation?: { generatedContent: { situations: unknown[] } };
-}): Situation[] {
-  if (!session.generation?.generatedContent?.situations) {
-    return [];
-  }
-  return session.generation.generatedContent.situations as Situation[];
-}
-
-/**
- * Get all leads across all situations
- */
-function getAllLeads(situations: Situation[]): Lead[] {
-  const leads: Lead[] = [];
-  for (const situation of situations) {
-    if (situation.outgoingLeads) {
-      leads.push(...situation.outgoingLeads);
-    }
-  }
-  return leads;
 }
 
 /**
@@ -228,22 +166,22 @@ export const getAvailableLeadsTool = defineSharedTool({
         return false;
       }
 
-      if (input.locationId && lead.discovery.sourceId !== input.locationId) {
-        if (
-          lead.discovery.method !== "location" ||
-          lead.discovery.sourceId !== input.locationId
-        ) {
-          return false;
-        }
+      // Filter by location - simplified single conditional
+      if (
+        input.locationId &&
+        (lead.discovery.method !== "location" ||
+          lead.discovery.sourceId !== input.locationId)
+      ) {
+        return false;
       }
 
-      if (input.npcId && lead.discovery.sourceId !== input.npcId) {
-        if (
-          lead.discovery.method !== "npc" ||
-          lead.discovery.sourceId !== input.npcId
-        ) {
-          return false;
-        }
+      // Filter by NPC - simplified single conditional
+      if (
+        input.npcId &&
+        (lead.discovery.method !== "npc" ||
+          lead.discovery.sourceId !== input.npcId)
+      ) {
+        return false;
       }
 
       return true;

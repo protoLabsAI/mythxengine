@@ -4,6 +4,13 @@
  * Tools for tracking NPC attitudes and interaction history.
  */
 
+// Shared types and helpers (exported for potential reuse)
+export {
+  ATTITUDES,
+  type Attitude,
+  getAttitudeSummary,
+} from "./helpers.js";
+
 export {
   getRelationshipTool,
   type GetRelationshipInput,

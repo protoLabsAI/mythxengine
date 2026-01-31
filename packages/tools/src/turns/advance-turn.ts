@@ -78,10 +78,17 @@ export const advanceTurnTool = defineSharedTool({
 
     const newPlayer = players[session.turns.currentPlayerId];
 
+    // Critical null check - player must exist in the session
+    if (!newPlayer) {
+      throw new Error(
+        `Player not found: ${session.turns.currentPlayerId}. Turn order may be stale.`
+      );
+    }
+
     let character:
       | { id: string; name: string; hp: { current: number; max: number } }
       | undefined;
-    if (newPlayer?.characterId && session.characters[newPlayer.characterId]) {
+    if (newPlayer.characterId && session.characters[newPlayer.characterId]) {
       const c = session.characters[newPlayer.characterId];
       character = {
         id: c.id,

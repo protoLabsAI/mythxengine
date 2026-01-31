@@ -106,7 +106,7 @@ export const getAIPlayerContextTool = defineSharedTool({
               characterId: c.id,
               characterName: c.name,
               hp: c.hp,
-              conditions: c.conditions.map((cond) => cond.name),
+              conditions: (c.conditions ?? []).map((cond) => cond.name),
             }
           : null;
       })
@@ -115,7 +115,7 @@ export const getAIPlayerContextTool = defineSharedTool({
     // Get combat state if active
     let combat: GetAIPlayerContextOutput["combat"] = null;
     if (session.combat?.active) {
-      const enemies = session.combat.turnOrder
+      const enemies = (session.combat.turnOrder ?? [])
         .filter((id) => session.enemies[id])
         .map((id) => {
           const e = session.enemies[id];
@@ -123,7 +123,7 @@ export const getAIPlayerContextTool = defineSharedTool({
             id: e.id,
             name: e.name,
             hp: e.hp,
-            conditions: e.conditions.map((c) => c.name),
+            conditions: (e.conditions ?? []).map((c) => c.name),
           };
         });
 
@@ -135,8 +135,8 @@ export const getAIPlayerContextTool = defineSharedTool({
       };
     }
 
-    // Get recent notes for context
-    const recentNotes = session.notes.slice(-5).map((n) => ({
+    // Get recent notes for context (guard against undefined)
+    const recentNotes = (session.notes ?? []).slice(-5).map((n) => ({
       content: n.content,
       tags: n.tags,
     }));

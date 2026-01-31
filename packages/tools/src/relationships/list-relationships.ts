@@ -5,19 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type GameTime } from "@rpg-mcp/types";
-
-/**
- * Attitude levels
- */
-const ATTITUDES = [
-  "hostile",
-  "unfriendly",
-  "neutral",
-  "friendly",
-  "allied",
-] as const;
-type Attitude = (typeof ATTITUDES)[number];
+import { defineSharedTool } from "@rpg-mcp/types";
+import { ATTITUDES, type Attitude, getAttitudeSummary, formatGameTime } from "./helpers.js";
 
 /**
  * Input schema for list_relationships
@@ -33,34 +22,6 @@ export const ListRelationshipsInputSchema = z.object({
 export type ListRelationshipsInput = z.infer<
   typeof ListRelationshipsInputSchema
 >;
-
-/**
- * Format game time as human-readable string
- */
-function formatGameTime(time: GameTime): string {
-  const hour12 = time.hour % 12 || 12;
-  const ampm = time.hour < 12 ? "AM" : "PM";
-  const min = time.minute.toString().padStart(2, "0");
-  return `Day ${time.day}, ${hour12}:${min} ${ampm}`;
-}
-
-/**
- * Get relationship summary text
- */
-function getAttitudeSummary(attitude: Attitude): string {
-  switch (attitude) {
-    case "hostile":
-      return "Actively antagonistic, may attack or sabotage";
-    case "unfriendly":
-      return "Distrustful, uncooperative, may withhold help";
-    case "neutral":
-      return "No strong feelings, will deal fairly";
-    case "friendly":
-      return "Positive disposition, inclined to help";
-    case "allied":
-      return "Strong bond, will go out of their way to assist";
-  }
-}
 
 /**
  * Output type for list_relationships

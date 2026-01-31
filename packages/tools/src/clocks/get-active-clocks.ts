@@ -7,10 +7,10 @@
 import { z } from "zod";
 import {
   defineSharedTool,
-  type GameTime,
   gameTimeToMinutes,
   formatDuration,
 } from "@rpg-mcp/types";
+import { formatGameTime } from "./helpers.js";
 
 /**
  * Input schema for get_active_clocks
@@ -41,16 +41,6 @@ export interface GetActiveClocksOutput {
     stagesRemaining: number;
     paused: boolean;
   }>;
-}
-
-/**
- * Format game time as human-readable string
- */
-function formatGameTime(time: GameTime): string {
-  const hour12 = time.hour % 12 || 12;
-  const ampm = time.hour < 12 ? "AM" : "PM";
-  const min = time.minute.toString().padStart(2, "0");
-  return `Day ${time.day}, ${hour12}:${min} ${ampm}`;
 }
 
 /**

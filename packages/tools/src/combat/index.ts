@@ -4,6 +4,9 @@
  * Tools for combat tracking and resolution.
  */
 
+// Shared helpers
+export { getCombatant, type CombatSession } from "./helpers.js";
+
 export {
   startCombatTool,
   type StartCombatInput,

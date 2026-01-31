@@ -7,10 +7,10 @@
 import { z } from "zod";
 import {
   defineSharedTool,
-  type GameTime,
   gameTimeToMinutes,
   formatDuration,
 } from "@rpg-mcp/types";
+import { formatGameTime } from "./helpers.js";
 
 /**
  * Input schema for check_clock_triggers
@@ -48,13 +48,22 @@ export interface CheckClockTriggersOutput {
 }
 
 /**
- * Format game time as human-readable string
+ * Time-based trigger type for clock stages
  */
-function formatGameTime(time: GameTime): string {
-  const hour12 = time.hour % 12 || 12;
-  const ampm = time.hour < 12 ? "AM" : "PM";
-  const min = time.minute.toString().padStart(2, "0");
-  return `Day ${time.day}, ${hour12}:${min} ${ampm}`;
+interface TimeTrigger {
+  type: "time";
+  minutesFromStart: number;
+}
+
+/**
+ * Type guard to check if a trigger is time-based
+ */
+function isTimeTrigger(trigger: unknown): trigger is TimeTrigger {
+  if (typeof trigger !== "object" || trigger === null) {
+    return false;
+  }
+  const obj = trigger as Record<string, unknown>;
+  return obj.type === "time" && typeof obj.minutesFromStart === "number";
 }
 
 /**
@@ -92,19 +101,16 @@ export const checkClockTriggersTool = defineSharedTool({
       const elapsedMinutes = currentMinutes - startMinutes;
 
       // Check stages beyond current
+      if (!clock.stages) continue;
+
       for (let i = clock.currentStage + 1; i < clock.stages.length; i++) {
         const stage = clock.stages[i];
-        const trigger = stage.trigger as {
-          type: string;
-          minutesFromStart?: number;
-        };
+        if (!stage) continue;
 
-        if (
-          trigger.type === "time" &&
-          trigger.minutesFromStart !== undefined
-        ) {
+        // Use type guard instead of unsafe cast
+        if (isTimeTrigger(stage.trigger)) {
           const minutesUntilTrigger =
-            trigger.minutesFromStart - elapsedMinutes;
+            stage.trigger.minutesFromStart - elapsedMinutes;
 
           if (minutesUntilTrigger <= 0) {
             // This stage has triggered!

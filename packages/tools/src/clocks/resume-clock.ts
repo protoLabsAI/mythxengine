@@ -49,7 +49,7 @@ export const resumeClockTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    if (!session.activeClocks) {
+    if (!session.activeClocks || session.activeClocks.length === 0) {
       throw new Error("No active clocks in session");
     }
 

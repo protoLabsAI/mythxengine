@@ -5,9 +5,10 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type GameTime, type DiscoveredLead } from "@rpg-mcp/types";
+import { defineSharedTool, type DiscoveredLead } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
+import { getSituations, getAllLeads, formatGameTime } from "./helpers.js";
 
 /**
  * Input schema for reveal_lead
@@ -23,24 +24,6 @@ export const RevealLeadInputSchema = z.object({
 });
 
 export type RevealLeadInput = z.infer<typeof RevealLeadInputSchema>;
-
-/**
- * Lead type from generated content
- */
-interface Lead {
-  id: string;
-  information: string;
-  targetSituationId: string;
-}
-
-/**
- * Situation type from generated content
- */
-interface Situation {
-  id: string;
-  name: string;
-  outgoingLeads: Lead[];
-}
 
 /**
  * Output type for reveal_lead
@@ -59,41 +42,6 @@ export interface RevealLeadOutput {
   discoveryMethod?: string;
   totalDiscovered?: number;
   alreadyDiscovered?: boolean;
-}
-
-/**
- * Format game time as human-readable string
- */
-function formatGameTime(time: GameTime): string {
-  const hour12 = time.hour % 12 || 12;
-  const ampm = time.hour < 12 ? "AM" : "PM";
-  const min = time.minute.toString().padStart(2, "0");
-  return `Day ${time.day}, ${hour12}:${min} ${ampm}`;
-}
-
-/**
- * Get all situations from generated content
- */
-function getSituations(session: {
-  generation?: { generatedContent: { situations: unknown[] } };
-}): Situation[] {
-  if (!session.generation?.generatedContent?.situations) {
-    return [];
-  }
-  return session.generation.generatedContent.situations as Situation[];
-}
-
-/**
- * Get all leads across all situations
- */
-function getAllLeads(situations: Situation[]): Lead[] {
-  const leads: Lead[] = [];
-  for (const situation of situations) {
-    if (situation.outgoingLeads) {
-      leads.push(...situation.outgoingLeads);
-    }
-  }
-  return leads;
 }
 
 /**

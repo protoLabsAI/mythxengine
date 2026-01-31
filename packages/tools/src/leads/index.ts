@@ -4,6 +4,16 @@
  * Tools for managing leads/clues during gameplay.
  */
 
+// Shared types and helpers (exported for potential reuse)
+export {
+  type Lead,
+  type Situation,
+  type LeadsSession,
+  isSituation,
+  getSituations,
+  getAllLeads,
+} from "./helpers.js";
+
 export {
   getAvailableLeadsTool,
   type GetAvailableLeadsInput,

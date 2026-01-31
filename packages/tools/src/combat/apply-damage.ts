@@ -5,9 +5,10 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Character, type Enemy } from "@rpg-mcp/types";
+import { defineSharedTool } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
+import { getCombatant } from "./helpers.js";
 
 /**
  * Input schema for apply_damage
@@ -15,7 +16,7 @@ import { emitCombatEvent } from "../events/emitters.js";
 export const ApplyDamageInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   targetId: z.string().describe("Target combatant ID"),
-  amount: z.number().describe("Damage amount"),
+  amount: z.number().nonnegative().describe("Damage amount (must be >= 0)"),
 });
 
 export type ApplyDamageInput = z.infer<typeof ApplyDamageInputSchema>;
@@ -32,19 +33,6 @@ export interface ApplyDamageOutput {
     max: number;
   };
   defeated: boolean;
-}
-
-/**
- * Helper to get a combatant by ID
- */
-function getCombatant(
-  session: {
-    characters: Record<string, Character>;
-    enemies: Record<string, Enemy>;
-  },
-  id: string
-): Character | Enemy | null {
-  return session.characters[id] || session.enemies[id] || null;
 }
 
 /**

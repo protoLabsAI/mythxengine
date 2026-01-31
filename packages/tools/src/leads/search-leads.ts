@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
+import { getSituations, getAllLeads } from "./helpers.js";
 
 /**
  * Input schema for search_leads
@@ -16,30 +17,6 @@ export const SearchLeadsInputSchema = z.object({
 });
 
 export type SearchLeadsInput = z.infer<typeof SearchLeadsInputSchema>;
-
-/**
- * Lead type from generated content
- */
-interface Lead {
-  id: string;
-  information: string;
-  targetSituationId: string;
-  discovery: {
-    method: string;
-    description: string;
-  };
-  prominence: string;
-  gmNotes?: string;
-}
-
-/**
- * Situation type from generated content
- */
-interface Situation {
-  id: string;
-  name: string;
-  outgoingLeads: Lead[];
-}
 
 /**
  * Output type for search_leads
@@ -57,31 +34,6 @@ export interface SearchLeadsOutput {
     discoveryMethod: string;
     alreadyDiscovered: boolean;
   }>;
-}
-
-/**
- * Get all situations from generated content
- */
-function getSituations(session: {
-  generation?: { generatedContent: { situations: unknown[] } };
-}): Situation[] {
-  if (!session.generation?.generatedContent?.situations) {
-    return [];
-  }
-  return session.generation.generatedContent.situations as Situation[];
-}
-
-/**
- * Get all leads across all situations
- */
-function getAllLeads(situations: Situation[]): Lead[] {
-  const leads: Lead[] = [];
-  for (const situation of situations) {
-    if (situation.outgoingLeads) {
-      leads.push(...situation.outgoingLeads);
-    }
-  }
-  return leads;
 }
 
 /**

@@ -84,6 +84,20 @@ export const startTurnsTool = defineSharedTool({
           throw new Error(`Player not found: ${id}`);
         }
       }
+
+      // Check for duplicate IDs
+      const uniqueIds = new Set(input.playerIds);
+      if (uniqueIds.size !== input.playerIds.length) {
+        // Find the first duplicate
+        const seen = new Set<string>();
+        for (const id of input.playerIds) {
+          if (seen.has(id)) {
+            throw new Error(`Duplicate player ID in custom turn order: ${id}`);
+          }
+          seen.add(id);
+        }
+      }
+
       turnOrder = input.playerIds;
     } else {
       // Default to all PC players
