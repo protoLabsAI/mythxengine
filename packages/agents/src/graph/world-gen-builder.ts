@@ -19,6 +19,7 @@ import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { toStructuredTools, filterTools } from "../tools/adapter.js";
 import { ChatAnthropic } from "@langchain/anthropic";
 import { ToolNode } from "@langchain/langgraph/prebuilt";
+import { DEFAULT_MODELS } from "../config/llm-config.js";
 
 // ============================================================================
 // State Definition
@@ -98,8 +99,6 @@ export interface WorldGenGraphConfig {
 // ============================================================================
 // Constants
 // ============================================================================
-
-const DEFAULT_MODEL = "claude-sonnet-4-5-20250514";
 
 /**
  * All tools the world gen agent can use
@@ -192,9 +191,9 @@ function createWorldGenAgentNode(
   _toolContext: ToolContext,
   tools: ReturnType<typeof toStructuredTools>
 ) {
-  // Create the LLM with tools
+  // Create the LLM with tools - use smart model from centralized config
   const model = new ChatAnthropic({
-    model: DEFAULT_MODEL,
+    model: DEFAULT_MODELS.smart,
     temperature: 0.7,
   }).bindTools(tools);
 
@@ -306,9 +305,15 @@ Always save each generation result before moving to the next step.`;
 }
 
 /**
- * Route after agent node - continue if tool calls, end otherwise
+ * Route after agent node - continue if tool calls, end on error/completion
  */
 function routeAfterAgent(state: WorldGenState): string {
+  // Check for error state first - don't continue on errors
+  if (state.phase === "error" || state.error) {
+    console.log("[routeAfterAgent] Error detected, ending graph");
+    return END;
+  }
+
   const lastMessage = state.messages[state.messages.length - 1];
   const aiMessage = lastMessage as { tool_calls?: unknown[] };
 
@@ -329,6 +334,46 @@ function routeAfterAgent(state: WorldGenState): string {
  */
 function routeAfterTools(_state: WorldGenState): string {
   return "agent";
+}
+
+/**
+ * Create a tool execution node that wraps ToolNode for StateGraph compatibility
+ *
+ * ToolNode expects { messages: BaseMessage[] } but StateGraph passes full state.
+ * This wrapper extracts messages, invokes tools, and returns state update.
+ */
+function createToolExecutionNode(tools: ReturnType<typeof toStructuredTools>) {
+  const toolNode = new ToolNode(tools);
+
+  return async function toolExecutionNode(
+    state: WorldGenState,
+    config: RunnableConfig
+  ): Promise<Partial<WorldGenState>> {
+    console.log("[toolExecutionNode] Executing tools");
+
+    try {
+      // ToolNode expects { messages: BaseMessage[] }
+      const result = await toolNode.invoke(
+        { messages: state.messages },
+        config
+      );
+
+      // Result contains the tool response messages
+      const resultMessages = result.messages || [];
+      console.log("[toolExecutionNode] Tool execution complete, got", resultMessages.length, "messages");
+
+      return {
+        messages: resultMessages,
+      };
+    } catch (error) {
+      console.error("[toolExecutionNode] Error:", error);
+      return {
+        messages: [new AIMessage(`Tool execution error: ${error instanceof Error ? error.message : "Unknown error"}`)],
+        phase: "error",
+        error: error instanceof Error ? error.message : "Unknown error",
+      };
+    }
+  };
 }
 
 // ============================================================================
@@ -361,13 +406,10 @@ export function buildWorldGenStateGraph(graphConfig: WorldGenGraphConfig) {
 
   console.log(`[buildWorldGenStateGraph] Filtered ${worldGenTools.length} tools from ${structuredTools.length}`);
 
-  // Create tool node
-  const toolNode = new ToolNode(worldGenTools);
-
-  // Build the graph
+  // Build the graph - use wrapped tool node for state compatibility
   const workflow = new StateGraph(WorldGenStateAnnotation)
     .addNode("agent", createWorldGenAgentNode(graphConfig, toolContext, worldGenTools))
-    .addNode("tools", toolNode)
+    .addNode("tools", createToolExecutionNode(worldGenTools))
     .addEdge(START, "agent")
     .addConditionalEdges("agent", routeAfterAgent, {
       tools: "tools",

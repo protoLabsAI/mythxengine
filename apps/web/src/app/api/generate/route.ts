@@ -118,6 +118,8 @@ export async function POST(req: NextRequest) {
           const decoder = new TextDecoder();
           let buffer = "";
           let lastPhase = "seed";
+          let hasError = false;
+          let errorMessage = "";
 
           while (true) {
             const { done, value } = await reader.read();
@@ -137,6 +139,12 @@ export async function POST(req: NextRequest) {
                   if (status) {
                     lastPhase = status.phase;
                     controller.enqueue(encoder.encode(sendSSE(status)));
+
+                    // Track errors
+                    if (status.phase === "error") {
+                      hasError = true;
+                      errorMessage = status.error || status.message;
+                    }
                   }
                 } catch {
                   // Ignore parse errors
@@ -145,17 +153,30 @@ export async function POST(req: NextRequest) {
             }
           }
 
-          // Final completion
-          controller.enqueue(
-            encoder.encode(
-              sendSSE({
-                phase: "complete",
-                message: "World generation complete!",
-                progress: 100,
-                worldId: sessionId,
-              })
-            )
-          );
+          // Only send completion if no errors occurred
+          if (hasError) {
+            console.log(`[/api/generate] Generation ended with error: ${errorMessage}`);
+            controller.enqueue(
+              encoder.encode(
+                sendSSE({
+                  phase: "error",
+                  message: "World generation failed",
+                  error: errorMessage,
+                })
+              )
+            );
+          } else {
+            controller.enqueue(
+              encoder.encode(
+                sendSSE({
+                  phase: "complete",
+                  message: "World generation complete!",
+                  progress: 100,
+                  worldId: sessionId,
+                })
+              )
+            );
+          }
         } catch (error) {
           console.error("[/api/generate] Error:", error);
           controller.enqueue(
@@ -198,6 +219,34 @@ function mapAgentEventToStatus(
   event: Record<string, unknown>,
   lastPhase: string
 ): GenerationStatus | null {
+  // Check for state updates from LangGraph (contains our WorldGenState)
+  const stateData = event.data as Record<string, unknown> | undefined;
+  const state = stateData?.state as Record<string, unknown> | undefined;
+
+  // Check for error in state
+  if (state?.phase === "error" || state?.error) {
+    const errorMsg = (state.error as string) || "Unknown error during generation";
+    console.log("[mapAgentEventToStatus] Error in state:", errorMsg);
+    return {
+      phase: "error",
+      message: "Generation failed",
+      error: errorMsg,
+    };
+  }
+
+  // Check for error messages in the message content
+  const messages = state?.messages as Array<{ content?: string }> | undefined;
+  if (messages && messages.length > 0) {
+    const lastMsg = messages[messages.length - 1];
+    if (typeof lastMsg?.content === "string" && lastMsg.content.startsWith("Error:")) {
+      return {
+        phase: "error",
+        message: "Generation failed",
+        error: lastMsg.content,
+      };
+    }
+  }
+
   // Parse different event types from the agent
   if (event.type === "tool_call") {
     const toolName = event.tool as string;
@@ -215,8 +264,10 @@ function mapAgentEventToStatus(
     }
   }
 
+  // Check for completion - but only if not in error state
   if (event.type === "end" || event.event === "on_chain_end") {
-    return { phase: "complete", message: "World generation complete!", progress: 100 };
+    // Don't return complete here - let the stream handler check for errors first
+    return null;
   }
 
   return null;
