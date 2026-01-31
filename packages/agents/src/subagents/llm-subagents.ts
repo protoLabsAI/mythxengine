@@ -44,12 +44,13 @@ export function filterToolsByName(
  *   - Dice: roll_dice, roll_test, roll_custom_test
  *   - Sessions: list_sessions, create_session, load_session
  *   - World: list_world_packs, load_world_summary
+ *   - World lookup: get_location, get_npc, get_monster, get_archetype,
+ *       get_situation, get_arc, get_item, get_encounter, get_condition, get_faction
  *   - Characters: get_character, create_character, update_character, list_characters
  *   - Time: get_time, advance_time
  *   - Notes: add_note, search_notes
  *
  * Missing tools that need migration (still in MCP server):
- *   - World lookup: get_location, get_npc, get_monster, get_situation, get_arc
  *   - Leads/clues: search_leads, get_discovered_leads, get_unrevealed_clues
  *   - Relationships: get_relationship
  *   - GM guidance: get_gm_guidance
@@ -57,8 +58,19 @@ export function filterToolsByName(
  */
 
 export const GM_RESEARCHER_TOOLS = [
-  // World lookups
+  // World pack summary
   "load_world_summary",
+  // World entity lookups (full details)
+  "get_location",
+  "get_npc",
+  "get_monster",
+  "get_archetype",
+  "get_situation",
+  "get_arc",
+  "get_item",
+  "get_encounter",
+  "get_condition",
+  "get_faction",
   // Session state
   "load_session",
   "list_characters",
@@ -66,23 +78,31 @@ export const GM_RESEARCHER_TOOLS = [
   // Notes (for campaign history)
   "search_notes",
   // These need migration from MCP server:
-  // "get_location", "get_npc", "get_monster", "get_situation", "get_arc",
   // "search_leads", "get_relationship", "get_unrevealed_clues",
 ] as const;
 
 export const PLAYER_RESEARCHER_TOOLS = [
   "load_world_summary",
+  // World lookups (player-safe details only)
+  "get_location",
+  "get_npc",
+  "get_archetype",
+  "get_item",
+  // Session state
   "search_notes",
   "list_characters",
   "get_character",
   // These need migration:
-  // "get_location", "get_npc", "get_discovered_leads", "get_relationship",
+  // "get_discovered_leads", "get_relationship",
 ] as const;
 
 export const DEEP_ROLEPLAY_TOOLS = [
-  "load_world_summary", // Available - can look up NPC details from world pack
+  "load_world_summary",
+  // NPC details for dramatic performance
+  "get_npc",
+  "get_location",
   // These need migration:
-  // "get_npc", "get_relationship", "personalize_content",
+  // "get_relationship", "personalize_content",
 ] as const;
 
 export const AI_PLAYER_TOOLS = [
@@ -103,7 +123,7 @@ export const AI_PLAYER_TOOLS = [
  * It should NOT discover or list sessions/worlds - it uses what it's given.
  *
  * Tool access pattern:
- * - World pack: READ-ONLY (lookup via load_world_summary)
+ * - World pack: READ-ONLY (lookup via load_world_summary + entity lookups)
  * - Session: READ-WRITE (state management via tools)
  * - Dice: Available for all rolls
  * - Characters: Full CRUD operations
@@ -115,8 +135,13 @@ export const AI_PLAYER_TOOLS = [
 export const COORDINATOR_TOOLS = [
   // Session: read current state (session ID is provided by context)
   "load_session",
-  // World pack: read-only lookup (world pack ID is provided by context)
+  // World pack: summary and key entity lookups
   "load_world_summary",
+  "get_archetype",
+  "get_location",
+  "get_npc",
+  "get_monster",
+  "get_encounter",
   // Dice (needed for all rolls)
   "roll_dice",
   "roll_test",

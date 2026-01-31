@@ -125,6 +125,20 @@ const DEFAULT_PROMPTS = [
     tags: ['rpg-mcp', 'deep-agent', 'phase'],
   },
   {
+    name: 'RPG MCP Phase World Creation',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'phase'],
+  },
+  {
+    name: 'RPG MCP Phase Character Creation',
+    version: 1,
+    type: 'text',
+    labels: ['production'],
+    tags: ['rpg-mcp', 'deep-agent', 'phase'],
+  },
+  {
     name: 'RPG MCP Phase Gameplay',
     version: 1,
     type: 'text',
