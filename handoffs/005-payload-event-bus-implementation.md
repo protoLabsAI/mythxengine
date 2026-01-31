@@ -86,6 +86,13 @@ CopilotKit has a known ToolMessage format incompatibility with LangGraph.js (`to
 - [x] 30 sessions migrated successfully
 - [x] 5 world packs migrated successfully
 
+### World Pack Import API ✅ COMPLETE
+
+- [x] `POST /api/worlds/import` - Import world pack JSON
+- [x] Supports raw JSON body or multipart file upload
+- [x] Query params: `upsert`, `packId`, `status`
+- [x] Shared importer module (`lib/world-pack-importer.ts`)
+
 ### Game Session State ✅ COMPLETE
 
 - [x] Session page fetches from `/api/sessions/${sessionId}` (not CopilotKit state)
@@ -157,6 +164,8 @@ Custom `server.ts` wraps Next.js and handles `/ws/game/:sessionId`:
 | `apps/web/src/lib/payload-tool-context.ts` | ToolContext adapter for Payload |
 | `apps/web/src/hooks/useEventBus.ts` | React hook for WebSocket state |
 | `apps/web/src/scripts/migrate-json-to-payload.ts` | Migration script |
+| `apps/web/src/lib/world-pack-importer.ts` | Shared world pack import logic |
+| `apps/web/src/app/api/worlds/import/route.ts` | World pack import API endpoint |
 | `packages/agents/src/tools/payload-executor.ts` | HTTP tool executor |
 | `packages/agents/src/tools/cms-workflow-tools.ts` | LangChain CMS tools |
 | `apps/web/QA-CHECKLIST.md` | Testing guide |

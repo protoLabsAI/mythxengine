@@ -16,6 +16,7 @@ import fs from 'fs/promises'
 import path from 'path'
 import { getPayload } from 'payload'
 import config from '../payload.config'
+import { importWorldPack, type WorldPackFile } from '../lib/world-pack-importer'
 
 /**
  * Session file structure - matches SessionState from @rpg-mcp/types
@@ -39,27 +40,6 @@ interface SessionFile {
   gameTime: { day: number; hour: number; minute: number }
   deadlines: unknown[]
   worldPackId?: string
-}
-
-interface WorldPackFile {
-  meta: {
-    id: string
-    name: string
-    tagline?: string
-    tier?: string
-    [key: string]: unknown
-  }
-  aesthetic?: unknown
-  settings?: unknown
-  archetypes?: unknown[]
-  monsters?: unknown[]
-  items?: unknown[]
-  encounters?: unknown[]
-  locations?: unknown[]
-  npcs?: unknown[]
-  narrative?: unknown
-  situations?: unknown[]
-  arcs?: unknown[]
 }
 
 async function migrateSessionFile(
@@ -140,44 +120,18 @@ async function migrateWorldPackFile(
     return { success: true, packId }
   }
 
-  try {
-    // Check if world pack already exists
-    const existing = await payload.find({
-      collection: 'worlds',
-      where: { packId: { equals: packId } },
-      limit: 1,
-    })
+  // Use shared importer (upsert: false to skip existing)
+  const result = await importWorldPack(payload, data, { upsert: false })
 
-    if (existing.docs.length > 0) {
-      console.log(`    Skipping - world pack already exists`)
-      return { success: true, packId }
-    }
-
-    // Create the world pack
-    await payload.create({
-      collection: 'worlds',
-      data: {
-        packId,
-        name: data.meta.name,
-        tagline: data.meta.tagline,
-        tier: data.meta.tier || 'medium',
-        aesthetic: data.aesthetic,
-        settings: data.settings,
-        compiled: data,
-        status: 'published',
-        generationPhase: 'complete',
-        generationProgress: 100,
-        createdAt: new Date(),
-      },
-    })
-
+  if (result.action === 'skipped' && !result.error) {
+    console.log(`    Skipping - world pack already exists`)
+  } else if (result.success) {
     console.log(`    Created world pack successfully`)
-    return { success: true, packId }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    console.error(`    Error: ${message}`)
-    return { success: false, packId, error: message }
+  } else {
+    console.error(`    Error: ${result.error}`)
   }
+
+  return { success: result.success, packId, error: result.error }
 }
 
 async function main() {

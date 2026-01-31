@@ -173,6 +173,54 @@ Verify migrated data in Admin:
 
 ---
 
+## 7b. World Pack Import API Test
+
+### Get Usage Instructions:
+```bash
+curl http://localhost:3000/api/worlds/import
+```
+
+- [ ] Returns JSON with usage instructions and examples
+
+### Import World Pack (Raw JSON):
+```bash
+curl -X POST http://localhost:3000/api/worlds/import \
+  -H "Content-Type: application/json" \
+  -d '{"meta":{"id":"test-import","name":"Test Import World"}}'
+```
+
+- [ ] Returns `{"success": true, "packId": "test-import", "action": "created"}`
+- [ ] World appears in Admin UI under Worlds collection
+
+### Import World Pack (File Upload):
+```bash
+curl -X POST http://localhost:3000/api/worlds/import \
+  -F "file=@path/to/world.json"
+```
+
+- [ ] Returns success with packId from file
+
+### Import with Upsert:
+```bash
+curl -X POST "http://localhost:3000/api/worlds/import?upsert=true" \
+  -H "Content-Type: application/json" \
+  -d '{"meta":{"id":"test-import","name":"Test Import World Updated"}}'
+```
+
+- [ ] Returns `{"action": "updated"}` for existing world
+- [ ] World name updated in Admin UI
+
+### Error Handling:
+```bash
+curl -X POST http://localhost:3000/api/worlds/import \
+  -H "Content-Type: application/json" \
+  -d '{"invalid": "data"}'
+```
+
+- [ ] Returns 400 with error message about missing meta.id
+
+---
+
 ## 8. Collection Hooks Test
 
 ### Sessions Hook (STATE_UPDATE):
