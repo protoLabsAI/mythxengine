@@ -116,9 +116,16 @@ export const Sessions: CollectionConfig = {
         if (operation === 'create') {
           data.metadata.createdAt = new Date()
         }
-        if (operation === 'update') {
-          // Increment seq for optimistic locking
-          data.seq = (originalDoc?.seq || 0) + 1
+        if (operation === 'update' && originalDoc) {
+          // Optimistic locking: if client provides seq, validate it matches
+          if (data.seq !== undefined && data.seq !== originalDoc.seq) {
+            throw new Error(
+              `Optimistic lock conflict: expected seq=${originalDoc.seq}, got seq=${data.seq}. ` +
+              'Reload and retry.'
+            )
+          }
+          // Increment seq for next update
+          data.seq = (originalDoc.seq || 0) + 1
         }
         return data
       },

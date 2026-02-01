@@ -118,7 +118,7 @@ export async function importWorldPack(
       return { success: true, packId, action: 'updated' }
     }
 
-    // Create new world pack
+    // Create new world pack (createdAt set by collection hook)
     await payload.create({
       collection: 'worlds',
       data: {
@@ -132,7 +132,6 @@ export async function importWorldPack(
         status,
         generationPhase: 'complete',
         generationProgress: 100,
-        createdAt: new Date(),
       },
     })
 

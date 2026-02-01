@@ -18,6 +18,8 @@ import { parse } from 'url'
 import next from 'next'
 import { WebSocketServer, WebSocket } from 'ws'
 import { z } from 'zod'
+import { getPayload } from 'payload'
+import config from './src/payload.config'
 import { getEventBus, closeEventBus, Channels } from './src/server/eventBus'
 
 // Schema for incoming WebSocket messages
@@ -77,7 +79,7 @@ app.prepare().then(async () => {
   })
 
   // Game WebSocket connection handler
-  function handleGameWebSocketConnection(ws: WebSocket, sessionId: string) {
+  async function handleGameWebSocketConnection(ws: WebSocket, sessionId: string) {
     console.log(`[Game-WS] Client connected: session=${sessionId}`)
 
     // Mark as alive for ping/pong
@@ -93,6 +95,23 @@ app.prepare().then(async () => {
     }
     sessionConnections.get(sessionId)!.add(ws)
 
+    // Look up session to get worldPackId for proper channel subscription
+    let worldPackId: string | null = null
+    try {
+      const payload = await getPayload({ config })
+      const sessions = await payload.find({
+        collection: 'sessions',
+        where: { sessionId: { equals: sessionId } },
+        limit: 1,
+      })
+      if (sessions.docs.length > 0 && sessions.docs[0].worldPackId) {
+        worldPackId = sessions.docs[0].worldPackId
+        console.log(`[Game-WS] Session ${sessionId} has worldPackId: ${worldPackId}`)
+      }
+    } catch (err) {
+      console.warn('[Game-WS] Could not look up session worldPackId:', err)
+    }
+
     // Subscribe to session events and forward to WebSocket
     const unsubState = eventBus.subscribe(Channels.state(sessionId), (event) => {
       if (ws.readyState === WebSocket.OPEN) {
@@ -100,11 +119,14 @@ app.prepare().then(async () => {
       }
     })
 
-    const unsubWorldGen = eventBus.subscribe(Channels.worldGen(sessionId), (event) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify(event))
-      }
-    })
+    // Subscribe to worldGen with the correct packId (not sessionId)
+    const unsubWorldGen = worldPackId
+      ? eventBus.subscribe(Channels.worldGen(worldPackId), (event) => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(event))
+          }
+        })
+      : () => {} // No-op if no worldPackId
 
     const unsubChat = eventBus.subscribe(Channels.chat(sessionId), (event) => {
       if (ws.readyState === WebSocket.OPEN) {
@@ -126,16 +148,15 @@ app.prepare().then(async () => {
         const message = result.data
         console.log(`[Game-WS] Received message from ${sessionId}:`, message.type)
 
-        // Only allow publishing to this session's channels (security)
+        // Only allow publishing to specific client-safe channels (security)
+        // Clients can only publish to chat and interrupt - NOT state (server-only)
         if (message.channel) {
-          const allowedPrefixes = [
-            `session:${sessionId}:`,
-            Channels.state(sessionId),
+          const allowedChannels = [
             Channels.chat(sessionId),
+            `session:${sessionId}:interrupt`,
+            `session:${sessionId}:action`,
           ]
-          const isAllowed = allowedPrefixes.some(
-            (prefix) => message.channel === prefix || message.channel?.startsWith(prefix)
-          )
+          const isAllowed = allowedChannels.includes(message.channel)
 
           if (!isAllowed) {
             console.warn(`[Game-WS] Blocked publish to unauthorized channel: ${message.channel}`)

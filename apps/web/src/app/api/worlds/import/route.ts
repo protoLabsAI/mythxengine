@@ -13,22 +13,48 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
+import { z } from 'zod'
 import config from '@payload-config'
 import {
   importWorldPackFromJson,
-  validateWorldPack,
   type ImportOptions,
 } from '@/lib/world-pack-importer'
 
+// Query params schema
+const ImportQuerySchema = z.object({
+  upsert: z.enum(['true', 'false']).optional().transform(v => v === 'true'),
+  packId: z.string().min(1).optional(),
+  status: z.enum(['draft', 'published', 'generating']).optional().default('published'),
+})
+
 export async function POST(req: NextRequest) {
   try {
+    // Validate query params
+    const queryParams = {
+      upsert: req.nextUrl.searchParams.get('upsert') ?? undefined,
+      packId: req.nextUrl.searchParams.get('packId') ?? undefined,
+      status: req.nextUrl.searchParams.get('status') ?? undefined,
+    }
+
+    const queryResult = ImportQuerySchema.safeParse(queryParams)
+    if (!queryResult.success) {
+      return NextResponse.json(
+        {
+          error: 'Invalid query parameters',
+          details: queryResult.error.format(),
+        },
+        { status: 400 }
+      )
+    }
+
+    const { upsert, packId, status } = queryResult.data
+
     const payload = await getPayload({ config })
 
-    // Parse options from query params
     const options: ImportOptions = {
-      upsert: req.nextUrl.searchParams.get('upsert') === 'true',
-      overridePackId: req.nextUrl.searchParams.get('packId') || undefined,
-      status: (req.nextUrl.searchParams.get('status') as ImportOptions['status']) || 'published',
+      upsert,
+      overridePackId: packId,
+      status,
     }
 
     // Get JSON content - handle both raw JSON and multipart form
