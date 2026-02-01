@@ -18,9 +18,15 @@ export const Users: CollectionConfig = {
     create: ({ req }) => {
       // Allow first user creation (for initial setup)
       // After that, only admins can create
-      return true // Simplify for now, add admin check later
+      // TODO: Production - check if any users exist, then require admin
+      return true
     },
-    update: ({ req }) => Boolean(req.user),
+    update: ({ req, id }) => {
+      // Users can update themselves, admins can update anyone
+      if (!req.user) return false
+      if (req.user.roles?.includes('admin')) return true
+      return req.user.id === id
+    },
     delete: ({ req }) =>
       Boolean(req.user?.roles?.includes('admin')),
   },
@@ -37,6 +43,10 @@ export const Users: CollectionConfig = {
         { label: 'GM', value: 'gm' },
         { label: 'Player', value: 'player' },
       ],
+      // Only admins can modify roles - prevents privilege escalation
+      access: {
+        update: ({ req }) => Boolean(req.user?.roles?.includes('admin')),
+      },
     },
   ],
 }

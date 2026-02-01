@@ -17,7 +17,15 @@ import { createServer } from 'http'
 import { parse } from 'url'
 import next from 'next'
 import { WebSocketServer, WebSocket } from 'ws'
+import { z } from 'zod'
 import { getEventBus, closeEventBus, Channels } from './src/server/eventBus'
+
+// Schema for incoming WebSocket messages
+const ClientMessageSchema = z.object({
+  type: z.string(),
+  channel: z.string().optional(),
+  payload: z.unknown().optional(),
+})
 
 const dev = process.env.NODE_ENV !== 'production'
 const hostname = process.env.HOSTNAME || 'localhost'
@@ -107,12 +115,42 @@ app.prepare().then(async () => {
     // Handle incoming messages from client
     ws.on('message', (data) => {
       try {
-        const message = JSON.parse(data.toString())
+        const parsed = JSON.parse(data.toString())
+        const result = ClientMessageSchema.safeParse(parsed)
+
+        if (!result.success) {
+          console.warn('[Game-WS] Invalid message format:', result.error.message)
+          return
+        }
+
+        const message = result.data
         console.log(`[Game-WS] Received message from ${sessionId}:`, message.type)
-        // Messages from clients can be published to the event bus
-        // for other systems to handle
+
+        // Only allow publishing to this session's channels (security)
         if (message.channel) {
-          eventBus.publish(message.channel, message)
+          const allowedPrefixes = [
+            `session:${sessionId}:`,
+            Channels.state(sessionId),
+            Channels.chat(sessionId),
+          ]
+          const isAllowed = allowedPrefixes.some(
+            (prefix) => message.channel === prefix || message.channel?.startsWith(prefix)
+          )
+
+          if (!isAllowed) {
+            console.warn(`[Game-WS] Blocked publish to unauthorized channel: ${message.channel}`)
+            return
+          }
+
+          eventBus.publish(message.channel, {
+            id: `client_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            type: message.type,
+            channel: message.channel,
+            timestamp: Date.now(),
+            source: { type: 'client', role: 'player' }, // TODO: Get role from auth
+            sessionId,
+            payload: message.payload,
+          })
         }
       } catch (err) {
         console.error('[Game-WS] Message handling error:', err)
@@ -142,14 +180,15 @@ app.prepare().then(async () => {
 
   // Ping interval to keep connections alive
   const pingInterval = setInterval(() => {
-    wss.clients.forEach((ws) => {
+    for (const ws of wss.clients) {
       if ((ws as any).isAlive === false) {
         console.log('[Game-WS] Terminating inactive connection')
-        return ws.terminate()
+        ws.terminate()
+        continue
       }
       ;(ws as any).isAlive = false
       ws.ping()
-    })
+    }
   }, 30000)
 
   wss.on('close', () => {

@@ -6,28 +6,44 @@
  *
  * POST /api/tools/execute?persist=true
  * Body: { sessionId: string, toolName: string, params: object }
+ *
+ * TODO: Add auth/authorization for production (currently open for dev)
+ * TODO: Implement persist=false to skip saving (currently always persists)
  */
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
+import { z } from 'zod'
 import config from '@payload-config'
 import { allSharedTools } from '@rpg-mcp/tools'
 import { createPayloadToolContext } from '@/lib/payload-tool-context'
 
+// Request body schema
+const ExecuteRequestSchema = z.object({
+  sessionId: z.string().optional(),
+  toolName: z.string().min(1, 'toolName is required'),
+  params: z.record(z.unknown()).optional().default({}),
+})
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { sessionId, toolName, params } = body
 
-    // Validate required fields
-    if (!toolName) {
+    // Validate request body
+    const parseResult = ExecuteRequestSchema.safeParse(body)
+    if (!parseResult.success) {
       return NextResponse.json(
-        { error: 'Missing required field: toolName' },
+        {
+          error: 'Invalid request body',
+          details: parseResult.error.format(),
+        },
         { status: 400 }
       )
     }
 
-    // Get persist flag from query params
+    const { sessionId, toolName, params } = parseResult.data
+
+    // Get persist flag from query params (currently always persists - TODO: implement)
     const persist = req.nextUrl.searchParams.get('persist') !== 'false'
 
     // Initialize Payload
@@ -45,22 +61,22 @@ export async function POST(req: NextRequest) {
     // Create tool context with Payload backend
     const ctx = createPayloadToolContext(payload)
 
-    // Validate input against tool schema
-    const parseResult = tool.inputSchema.safeParse(params ?? {})
-    if (!parseResult.success) {
+    // Validate input against tool's input schema
+    const toolInputResult = tool.inputSchema.safeParse(params)
+    if (!toolInputResult.success) {
       return NextResponse.json(
         {
           error: 'Invalid input parameters',
-          details: parseResult.error.format(),
+          details: toolInputResult.error.format(),
         },
         { status: 400 }
       )
     }
 
-    // Execute the tool - cast to satisfy TypeScript since we validated with the schema
+    // Execute the tool
     console.log(`[ToolExecute] Executing ${toolName} for session ${sessionId}`)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await (tool.handler as any)(parseResult.data, ctx)
+    const result = await (tool.handler as any)(toolInputResult.data, ctx)
 
     // If persist is enabled and there's a session, the changes are already saved
     // via the session manager in the context

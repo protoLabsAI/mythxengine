@@ -13,6 +13,7 @@ export const Messages: CollectionConfig = {
     defaultColumns: ['sessionId', 'actorId', 'type', 'timestamp'],
     group: 'Game',
   },
+  // TODO: Production - scope to session participants, restrict update/delete
   access: {
     read: () => true,
     create: () => true,

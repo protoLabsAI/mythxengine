@@ -19,6 +19,7 @@ export const Sessions: CollectionConfig = {
     defaultColumns: ['sessionId', 'worldPackId', 'status', 'seq', 'updatedAt'],
     group: 'Game',
   },
+  // TODO: Production - add auth and scope to session ownership
   access: {
     read: () => true,
     create: () => true,
@@ -110,10 +111,14 @@ export const Sessions: CollectionConfig = {
   ],
   hooks: {
     beforeChange: [
-      ({ data, operation }) => {
+      ({ data, operation, originalDoc }) => {
         if (!data.metadata) data.metadata = {}
         if (operation === 'create') {
           data.metadata.createdAt = new Date()
+        }
+        if (operation === 'update') {
+          // Increment seq for optimistic locking
+          data.seq = (originalDoc?.seq || 0) + 1
         }
         return data
       },

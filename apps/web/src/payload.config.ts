@@ -22,6 +22,20 @@ import { Media } from './collections/Media'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+// Fail fast if PAYLOAD_SECRET is missing in production
+const getPayloadSecret = (): string => {
+  const secret = process.env.PAYLOAD_SECRET
+  if (secret) return secret
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('PAYLOAD_SECRET environment variable is required in production')
+  }
+
+  // Dev-only fallback
+  console.warn('[Payload] Using default secret - set PAYLOAD_SECRET for production')
+  return 'DEV_ONLY_SECRET_CHANGE_IN_PRODUCTION'
+}
+
 export default buildConfig({
   admin: {
     user: Users.slug,
@@ -34,7 +48,7 @@ export default buildConfig({
   },
   collections: [Users, Sessions, Characters, Worlds, Messages, Media],
   editor: lexicalEditor(),
-  secret: process.env.PAYLOAD_SECRET || 'CHANGE_ME_IN_PRODUCTION_MIN_32_CHARS',
+  secret: getPayloadSecret(),
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },

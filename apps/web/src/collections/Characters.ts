@@ -13,6 +13,7 @@ export const Characters: CollectionConfig = {
     defaultColumns: ['name', 'sessionId', 'archetypeId', 'isPlayer', 'updatedAt'],
     group: 'Game',
   },
+  // TODO: Production - restrict to session participants and owners
   access: {
     read: () => true,
     create: () => true,

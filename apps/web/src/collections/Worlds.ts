@@ -33,6 +33,7 @@ export const Worlds: CollectionConfig = {
     defaultColumns: ['name', 'packId', 'generationPhase', 'status', 'updatedAt'],
     group: 'Game',
   },
+  // TODO: Production - restrict write access to authenticated users
   access: {
     read: () => true,
     create: () => true,

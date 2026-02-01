@@ -238,7 +238,12 @@ export function matchesPattern(pattern: string, channel: string): boolean {
   // Convert Redis pattern to regex
   // * matches any sequence of characters except :
   // ** matches any sequence including :
-  const regexPattern = pattern
+
+  // First, escape regex metacharacters except * (which we handle specially)
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+
+  // Then convert glob patterns to regex
+  const regexPattern = escaped
     .replace(/\*\*/g, '<<<DOUBLESTAR>>>')
     .replace(/\*/g, '[^:]*')
     .replace(/<<<DOUBLESTAR>>>/g, '.*')

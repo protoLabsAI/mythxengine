@@ -11,6 +11,7 @@ export const Media: CollectionConfig = {
     useAsTitle: 'filename',
     group: 'System',
   },
+  // TODO: Production - require auth for create/update/delete (prevent spam)
   access: {
     read: () => true,
     create: () => true,
