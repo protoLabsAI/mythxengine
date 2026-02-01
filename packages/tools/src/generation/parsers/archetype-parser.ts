@@ -10,6 +10,7 @@ import {
   extractTag,
   extractAllTags,
   extractRequiredInt,
+  extractClampedInt,
 } from "../xml-parser.js";
 
 /**
@@ -64,12 +65,13 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
     const startingBlock = extractRequiredTag(block, "starting");
     const abilitiesBlock = extractRequiredTag(startingBlock, "abilities");
 
+    // Clamp abilities to valid range [-3, 3] since LLMs may generate out-of-bounds values
     const starting = {
       abilities: {
-        STR: extractRequiredInt(abilitiesBlock, "str"),
-        AGI: extractRequiredInt(abilitiesBlock, "agi"),
-        WIT: extractRequiredInt(abilitiesBlock, "wit"),
-        CON: extractRequiredInt(abilitiesBlock, "con"),
+        STR: extractClampedInt(abilitiesBlock, "str", -3, 3),
+        AGI: extractClampedInt(abilitiesBlock, "agi", -3, 3),
+        WIT: extractClampedInt(abilitiesBlock, "wit", -3, 3),
+        CON: extractClampedInt(abilitiesBlock, "con", -3, 3),
       },
       hp: extractRequiredInt(startingBlock, "hp"),
       maxHp: extractRequiredInt(startingBlock, "max_hp"),

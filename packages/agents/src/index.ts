@@ -4,6 +4,9 @@
  * Deep Agents SDK integration for RPG MCP.
  */
 
+// Re-export commonly used LangChain types for consumers
+export { HumanMessage, AIMessage, ToolMessage } from "@langchain/core/messages";
+
 // Configuration
 export * from "./config/index.js";
 

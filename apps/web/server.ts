@@ -79,8 +79,9 @@ app.prepare().then(async () => {
   })
 
   // Game WebSocket connection handler
+  // The sessionId param may be either a session ID or a packId (for world generation)
   async function handleGameWebSocketConnection(ws: WebSocket, sessionId: string) {
-    console.log(`[Game-WS] Client connected: session=${sessionId}`)
+    console.log(`[Game-WS] Client connected: id=${sessionId}`)
 
     // Mark as alive for ping/pong
     ;(ws as any).isAlive = true
@@ -96,34 +97,64 @@ app.prepare().then(async () => {
     sessionConnections.get(sessionId)!.add(ws)
 
     // Look up session to get worldPackId for proper channel subscription
+    // If not found as session, it might be a packId directly (for world generation)
     let worldPackId: string | null = null
+    let isWorldGenConnection = false
+
     try {
       const payload = await getPayload({ config })
+
+      // First, try to find a session with this ID
       const sessions = await payload.find({
         collection: 'sessions',
         where: { sessionId: { equals: sessionId } },
         limit: 1,
       })
+
       if (sessions.docs.length > 0 && sessions.docs[0].worldPackId) {
         worldPackId = sessions.docs[0].worldPackId
         console.log(`[Game-WS] Session ${sessionId} has worldPackId: ${worldPackId}`)
+      } else {
+        // Not a session - check if it's a packId directly (world generation)
+        const worlds = await payload.find({
+          collection: 'worlds',
+          where: { packId: { equals: sessionId } },
+          limit: 1,
+        })
+
+        if (worlds.docs.length > 0) {
+          worldPackId = sessionId
+          isWorldGenConnection = true
+          console.log(`[Game-WS] World generation connection for packId: ${worldPackId}`)
+        }
       }
     } catch (err) {
-      console.warn('[Game-WS] Could not look up session worldPackId:', err)
+      console.warn('[Game-WS] Could not look up session/world:', err)
     }
 
-    // Subscribe to session events and forward to WebSocket
-    const unsubState = eventBus.subscribe(Channels.state(sessionId), (event) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify(event))
-      }
-    })
-
-    // Subscribe to worldGen with the correct packId (not sessionId)
-    const unsubWorldGen = worldPackId
-      ? eventBus.subscribe(Channels.worldGen(worldPackId), (event) => {
+    // Subscribe to session events (only if this is a session connection)
+    const unsubState = !isWorldGenConnection
+      ? eventBus.subscribe(Channels.state(sessionId), (event) => {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify(event))
+          }
+        })
+      : () => {} // No-op for world gen connections
+
+    // Subscribe to worldGen with the correct packId
+    // For world gen connections, use the packId directly
+    // For session connections, use the looked-up worldPackId
+    const worldGenChannel = worldPackId ? Channels.worldGen(worldPackId) : null
+    console.log(`[Game-WS] Subscribing to worldGen channel: ${worldGenChannel}`)
+
+    const unsubWorldGen = worldPackId
+      ? eventBus.subscribe(Channels.worldGen(worldPackId), (event) => {
+          console.log(`[Game-WS] Received worldGen event: ${event.type}`)
+          if (ws.readyState === WebSocket.OPEN) {
+            console.log(`[Game-WS] Forwarding to WebSocket: ${event.type}`)
+            ws.send(JSON.stringify(event))
+          } else {
+            console.log(`[Game-WS] WebSocket not open (state: ${ws.readyState})`)
           }
         })
       : () => {} // No-op if no worldPackId

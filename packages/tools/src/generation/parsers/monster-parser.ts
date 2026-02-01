@@ -12,6 +12,7 @@ import {
   extractRequiredInt,
   extractOptionalInt,
   extractRequiredEnum,
+  extractClampedInt,
 } from "../xml-parser.js";
 
 const THREAT_VALUES = ["minion", "standard", "elite", "boss"] as const;
@@ -83,13 +84,13 @@ export function parseMonstersXML(output: string): WorldMonster[] {
   const monsterBlocks = extractAllTags(monstersBlock, "monster");
 
   return monsterBlocks.map((block) => {
-    // Parse abilities
+    // Parse abilities - clamp to valid range [-3, 3]
     const abilitiesBlock = extractRequiredTag(block, "abilities");
     const abilities = {
-      STR: extractRequiredInt(abilitiesBlock, "str"),
-      AGI: extractRequiredInt(abilitiesBlock, "agi"),
-      WIT: extractRequiredInt(abilitiesBlock, "wit"),
-      CON: extractRequiredInt(abilitiesBlock, "con"),
+      STR: extractClampedInt(abilitiesBlock, "str", -3, 3),
+      AGI: extractClampedInt(abilitiesBlock, "agi", -3, 3),
+      WIT: extractClampedInt(abilitiesBlock, "wit", -3, 3),
+      CON: extractClampedInt(abilitiesBlock, "con", -3, 3),
     };
 
     // Parse attacks

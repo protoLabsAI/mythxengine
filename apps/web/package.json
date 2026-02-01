@@ -26,6 +26,8 @@
     "@payloadcms/db-mongodb": "^3.74.0",
     "@payloadcms/next": "^3.74.0",
     "@payloadcms/richtext-lexical": "^3.74.0",
+    "@rpg-mcp/agents": "workspace:^",
+    "@rpg-mcp/mcp-server": "workspace:^",
     "@rpg-mcp/tools": "workspace:^",
     "@rpg-mcp/types": "workspace:*",
     "class-variance-authority": "^0.7.1",

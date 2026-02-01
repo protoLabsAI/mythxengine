@@ -68,17 +68,77 @@ export interface SaveGenerationResultOutput {
 }
 
 /**
+ * Clamp ability values to valid range [-3, 3]
+ */
+function clampAbilities(
+  abilities: Record<string, number>
+): Record<string, number> {
+  const clamped: Record<string, number> = {};
+  for (const [key, value] of Object.entries(abilities)) {
+    if (typeof value === "number") {
+      clamped[key] = Math.max(-3, Math.min(3, value));
+    } else {
+      clamped[key] = 0;
+    }
+  }
+  return clamped;
+}
+
+/**
+ * Recursively clamp ability values in content arrays/objects
+ */
+function clampAbilitiesInContent(content: unknown): unknown {
+  if (Array.isArray(content)) {
+    return content.map((item) => clampAbilitiesInContent(item));
+  }
+  if (content && typeof content === "object") {
+    const obj = content as Record<string, unknown>;
+    const result: Record<string, unknown> = {};
+
+    for (const [key, value] of Object.entries(obj)) {
+      if (key === "abilities" && value && typeof value === "object") {
+        result[key] = clampAbilities(value as Record<string, number>);
+      } else if (
+        key === "starting" &&
+        value &&
+        typeof value === "object" &&
+        (value as Record<string, unknown>).abilities
+      ) {
+        // Handle archetype starting.abilities
+        const starting = value as Record<string, unknown>;
+        result[key] = {
+          ...starting,
+          abilities: clampAbilities(
+            starting.abilities as Record<string, number>
+          ),
+        };
+      } else {
+        result[key] = clampAbilitiesInContent(value);
+      }
+    }
+    return result;
+  }
+  return content;
+}
+
+/**
  * Parse a result, handling both objects and JSON strings
  */
 function normalizeResult(result: unknown): unknown {
   // If result is a string but not XML, try to parse it as JSON
   if (typeof result === "string" && !isXML(result)) {
     try {
-      return JSON.parse(result);
+      const parsed = JSON.parse(result);
+      // Clamp any ability values to valid range
+      return clampAbilitiesInContent(parsed);
     } catch {
       // If parsing fails, return as-is for schema validation to catch
       return result;
     }
+  }
+  // Clamp abilities in object results too
+  if (result && typeof result === "object") {
+    return clampAbilitiesInContent(result);
   }
   return result;
 }
@@ -117,10 +177,13 @@ function parseResultByType(
       if (isXmlInput) {
         archetypes = parseArchetypesXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
-        archetypes = z.array(WorldArchetypeSchema).parse(
-          jsonResult.archetypes || normalizedResult
-        );
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
+        archetypes = z
+          .array(WorldArchetypeSchema)
+          .parse(jsonResult.archetypes || normalizedResult);
       }
       return { parsed: archetypes, ids: archetypes.map((a) => a.id) };
     }
@@ -130,10 +193,13 @@ function parseResultByType(
       if (isXmlInput) {
         monsters = parseMonstersXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
-        monsters = z.array(WorldMonsterSchema).parse(
-          jsonResult.monsters || normalizedResult
-        );
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
+        monsters = z
+          .array(WorldMonsterSchema)
+          .parse(jsonResult.monsters || normalizedResult);
       }
       return { parsed: monsters, ids: monsters.map((m) => m.id) };
     }
@@ -143,10 +209,13 @@ function parseResultByType(
       if (isXmlInput) {
         items = parseItemsXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
-        items = z.array(WorldItemSchema).parse(
-          jsonResult.items || normalizedResult
-        );
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
+        items = z
+          .array(WorldItemSchema)
+          .parse(jsonResult.items || normalizedResult);
       }
       return { parsed: items, ids: items.map((i) => i.id) };
     }
@@ -156,10 +225,13 @@ function parseResultByType(
       if (isXmlInput) {
         encounters = parseEncountersXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
-        encounters = z.array(WorldEncounterSchema).parse(
-          jsonResult.encounters || normalizedResult
-        );
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
+        encounters = z
+          .array(WorldEncounterSchema)
+          .parse(jsonResult.encounters || normalizedResult);
       }
       return { parsed: encounters, ids: encounters.map((e) => e.id) };
     }
@@ -169,10 +241,13 @@ function parseResultByType(
       if (isXmlInput) {
         locations = parseLocationsXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
-        locations = z.array(WorldLocationSchema).parse(
-          jsonResult.locations || normalizedResult
-        );
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
+        locations = z
+          .array(WorldLocationSchema)
+          .parse(jsonResult.locations || normalizedResult);
       }
       return { parsed: locations, ids: locations.map((l) => l.id) };
     }
@@ -182,10 +257,11 @@ function parseResultByType(
       if (isXmlInput) {
         npcs = parseNPCsXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
-        npcs = z.array(WorldNPCSchema).parse(
-          jsonResult.npcs || normalizedResult
-        );
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
+        npcs = z.array(WorldNPCSchema).parse(jsonResult.npcs || normalizedResult);
       }
       return { parsed: npcs, ids: npcs.map((n) => n.id) };
     }
@@ -195,7 +271,10 @@ function parseResultByType(
       if (isXmlInput) {
         narrative = parseNarrativeXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
         narrative = NarrativeGuidanceSchema.parse(
           jsonResult.narrative || normalizedResult
         );
@@ -208,10 +287,13 @@ function parseResultByType(
       if (isXmlInput) {
         situations = parseSituationsXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
-        situations = z.array(WorldSituationSchema).parse(
-          jsonResult.situations || normalizedResult
-        );
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
+        situations = z
+          .array(WorldSituationSchema)
+          .parse(jsonResult.situations || normalizedResult);
       }
       return { parsed: situations, ids: situations.map((s) => s.id) };
     }
@@ -221,10 +303,11 @@ function parseResultByType(
       if (isXmlInput) {
         arcs = parseArcsXML(result as string);
       } else {
-        const jsonResult = normalizedResult as Record<string, unknown>;
-        arcs = z.array(WorldArcSchema).parse(
-          jsonResult.arcs || normalizedResult
-        );
+        const jsonResult =
+          normalizedResult && typeof normalizedResult === "object"
+            ? (normalizedResult as Record<string, unknown>)
+            : {};
+        arcs = z.array(WorldArcSchema).parse(jsonResult.arcs || normalizedResult);
       }
       return { parsed: arcs, ids: arcs.map((a) => a.id) };
     }
