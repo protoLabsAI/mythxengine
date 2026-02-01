@@ -113,7 +113,7 @@ function createPayloadSessionManager(payload: Payload): ISessionManager {
               metadata: {
                 ...(doc.metadata as object),
                 lastToolCall: new Date(),
-                totalToolCalls: ((doc.metadata as any)?.totalToolCalls || 0) + 1,
+                totalToolCalls: ((doc.metadata as { totalToolCalls?: number })?.totalToolCalls || 0) + 1,
               },
             },
           })
