@@ -1,0 +1,195 @@
+{/* GettingStarted.mdx */}
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Docs/Getting Started" />
+
+# Getting Started with Storybook
+
+Quick reference for developers working with the GlyphKit theme system.
+
+## Running Storybook
+
+```bash
+# From repo root
+pnpm storybook
+
+# Opens at http://localhost:6006
+```
+
+## Project Structure
+
+```
+stories/
+├── Introduction.mdx         # Overview of the theme system
+├── Docs/
+│   └── GettingStarted.mdx  # This file
+├── Theme/
+│   ├── ColorPalette.stories.tsx
+│   ├── GenreEffects.stories.tsx
+│   └── ThemeShowcase.stories.tsx
+├── Motion/                  # Framer Motion animations
+│   ├── Overview.mdx
+│   ├── PixelMotion.stories.tsx
+│   ├── Buttons.stories.tsx
+│   ├── Cards.stories.tsx
+│   ├── Dialogs.stories.tsx
+│   ├── StatusBars.stories.tsx
+│   ├── Cursors.stories.tsx
+│   └── GenreMotion.stories.tsx
+├── Components/             # UI components
+├── Fantasy/               # Kingdom Quest theme demos
+├── SciFi/                 # Neon Terminal theme demos
+└── Paranoia/              # Alpha Complex theme demos
+```
+
+## Theme Switching
+
+Use the **paintbrush icon** in the toolbar to switch between themes:
+
+| Theme | Description |
+|-------|-------------|
+| Kingdom Quest | Fantasy RPG - purples, golds, ornate borders |
+| Neon Terminal | Sci-Fi - cyan, magenta, CRT effects |
+| Alpha Complex | Paranoia - red/yellow, clinical, clearance levels |
+| Shadow Realm | Horror - crimson, green, dark vignette |
+| Deep Dungeon | Dungeon Crawl - stone gray, torchlight |
+
+## Creating Stories
+
+### Basic Component Story
+
+```tsx
+import type { Meta, StoryObj } from "@storybook/react";
+
+const meta: Meta = {
+  title: "Category/ComponentName",
+  parameters: {
+    layout: "centered", // or "padded", "fullscreen"
+  },
+};
+
+export default meta;
+
+export const Default: StoryObj = {
+  render: () => (
+    <div>Your component here</div>
+  ),
+};
+```
+
+### With Theme CSS Variables
+
+```tsx
+export const Themed: StoryObj = {
+  render: () => (
+    <div
+      style={{
+        backgroundColor: "var(--surface)",
+        color: "var(--foreground)",
+        border: "4px solid var(--foreground)",
+        fontFamily: "var(--font-pixel)",
+        padding: "16px",
+      }}
+    >
+      Uses theme variables
+    </div>
+  ),
+};
+```
+
+### Motion Component Story
+
+```tsx
+import { PixelButton } from "../../packages/mythx-theme/src/motion/index.js";
+
+export const AnimatedButton: StoryObj = {
+  render: () => (
+    <PixelButton variant="pixel">
+      PRESS START
+    </PixelButton>
+  ),
+};
+```
+
+## Package Imports
+
+When importing from packages in stories, use relative paths:
+
+```tsx
+// Theme utilities
+import { themeRegistry } from "../../packages/mythx-theme/src/index.js";
+
+// Motion components
+import {
+  PixelButton,
+  PixelCard,
+  usePixelAnimation,
+} from "../../packages/mythx-theme/src/motion/index.js";
+```
+
+## CSS Classes Available
+
+### Pixel Utilities
+```css
+.font-pixel       /* Press Start 2P font */
+.font-terminal    /* VT323 terminal font */
+.border-pixel     /* 2px solid border */
+.shadow-pixel-raised  /* Raised button effect */
+```
+
+### Theme Effects
+```css
+.effect-scanlines  /* Sci-Fi CRT lines */
+.effect-crt        /* Neon text glow */
+.effect-vignette   /* Horror dark edges */
+.effect-torch      /* Dungeon flicker */
+```
+
+## Key Files
+
+| File | Purpose |
+|------|---------|
+| `.storybook/main.ts` | Storybook configuration |
+| `.storybook/preview.tsx` | Global decorators, theme provider |
+| `stories/storybook.css` | Global story styles |
+| `packages/mythx-theme/` | Theme system source |
+
+## Common Tasks
+
+### Add a New Story Category
+
+1. Create folder in `stories/`
+2. Add `.stories.tsx` file
+3. Set `title: "Category/Name"` in meta
+
+### Test Theme Compatibility
+
+1. Create story with theme CSS variables
+2. Switch through all 5 themes using toolbar
+3. Verify colors adapt correctly
+
+### Test Motion Accessibility
+
+1. Open OS settings → Accessibility → Reduce motion
+2. Verify animations skip gracefully
+3. Check that state changes still occur
+
+## Troubleshooting
+
+### Stories Not Appearing
+- Check file ends in `.stories.tsx` or `.stories.ts`
+- Verify `export default meta` exists
+- Restart Storybook if config changed
+
+### Import Errors
+- Use `.js` extension for relative imports
+- Check package is built: `pnpm build`
+
+### Theme Not Applying
+- Ensure component uses CSS variables
+- Check ThemeProvider is in preview.tsx
+
+### MDX Import Errors (Storybook 10)
+- Use `@storybook/addon-docs/blocks` for MDX doc blocks (not `@storybook/blocks`)
+- Use `storybook/manager-api` for manager config (not `@storybook/manager-api`)
+- Use `storybook/theming/create` for custom themes (not `@storybook/theming/create`)

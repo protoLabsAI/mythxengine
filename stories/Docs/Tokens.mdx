@@ -1,0 +1,208 @@
+{/* Tokens.mdx */}
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="GlyphKit/Tokens" />
+
+# Design Tokens
+
+CSS custom properties available in GlyphKit themes.
+
+---
+
+## Colors
+
+### Semantic Colors
+
+| Variable | Description |
+|----------|-------------|
+| `--color-primary-500` | Primary brand color |
+| `--color-accent-500` | Accent/highlight color |
+| `--color-secondary-500` | Secondary color |
+| `--color-success-500` | Success states |
+| `--color-error-500` | Error states |
+| `--color-warning-500` | Warning states |
+| `--color-info-500` | Info states |
+
+Each color supports shades 50 (lightest) to 950 (darkest).
+
+### Backgrounds
+
+| Variable | Description |
+|----------|-------------|
+| `--background-primary` | Main page background |
+| `--background-secondary` | Subtle contrast areas |
+| `--background-tertiary` | Deep sections |
+
+### Foregrounds
+
+| Variable | Description |
+|----------|-------------|
+| `--foreground-primary` | Main text |
+| `--foreground-secondary` | Secondary text |
+| `--foreground-muted` | Disabled/hint text |
+
+### Surfaces
+
+| Variable | Description |
+|----------|-------------|
+| `--surface-primary` | Card/panel backgrounds |
+| `--surface-elevated` | Raised elements |
+| `--surface-overlay` | Modal overlays |
+
+### Paranoia Clearances
+
+Only in `alpha-complex` theme:
+
+| Variable | Level |
+|----------|-------|
+| `--clearance-infrared` | Infrared (lowest) |
+| `--clearance-red` | Red |
+| `--clearance-orange` | Orange |
+| `--clearance-yellow` | Yellow |
+| `--clearance-green` | Green |
+| `--clearance-blue` | Blue |
+| `--clearance-indigo` | Indigo |
+| `--clearance-violet` | Violet |
+| `--clearance-ultraviolet` | Ultraviolet (highest) |
+
+---
+
+## Spacing
+
+Based on 8px grid:
+
+| Variable | Value |
+|----------|-------|
+| `--grid-unit` | 8px |
+| `--spacing-0_5` | 4px |
+| `--spacing-1` | 8px |
+| `--spacing-1_5` | 12px |
+| `--spacing-2` | 16px |
+| `--spacing-3` | 24px |
+| `--spacing-4` | 32px |
+| `--spacing-6` | 48px |
+| `--spacing-8` | 64px |
+
+---
+
+## Borders
+
+| Variable | Value | Use |
+|----------|-------|-----|
+| `--border-thin` | 1px | Subtle dividers |
+| `--border-medium` | 2px | Standard borders |
+| `--border-thick` | 4px | Emphasis, pixel art |
+
+---
+
+## Shadows
+
+| Variable | Description |
+|----------|-------------|
+| `--shadow-inset` | Pressed/inset effect |
+| `--shadow-raised` | Elevated element |
+| `--shadow-glow` | Focus/highlight glow |
+
+---
+
+## Typography
+
+### Font Families
+
+| Variable | Stack |
+|----------|-------|
+| `--font-pixel` | "Press Start 2P", monospace |
+| `--font-terminal` | "VT323", monospace |
+| `--font-body` | "Georgia", serif |
+
+### Font Sizes
+
+| Variable | Value |
+|----------|-------|
+| `--text-xs` | 8px |
+| `--text-sm` | 12px |
+| `--text-base` | 16px |
+| `--text-lg` | 20px |
+| `--text-xl` | 24px |
+
+---
+
+## Animation
+
+### Timing Functions
+
+| Variable | Value |
+|----------|-------|
+| `--timing-function` | steps(4, end) |
+| `--timing-pixel` | steps(4, end) |
+| `--timing-smooth` | steps(8, end) |
+| `--timing-instant` | steps(1, end) |
+
+### Durations
+
+| Variable | Value |
+|----------|-------|
+| `--duration-fast` | 100ms |
+| `--duration-normal` | 200ms |
+| `--duration-slow` | 400ms |
+
+---
+
+## Usage Examples
+
+### Button
+
+```css
+.glyph-button {
+  background: var(--color-primary-500);
+  color: var(--background-primary);
+  border: var(--border-medium) solid var(--color-accent-500);
+  padding: var(--spacing-2) var(--spacing-4);
+  font-family: var(--font-pixel);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-raised);
+  transition: box-shadow var(--duration-fast) var(--timing-function);
+}
+
+.glyph-button:hover {
+  box-shadow: var(--shadow-glow);
+}
+
+.glyph-button:active {
+  box-shadow: var(--shadow-inset);
+}
+```
+
+### Card
+
+```css
+.glyph-card {
+  background: var(--surface-primary);
+  border: var(--border-thick) solid var(--color-primary-700);
+  padding: var(--spacing-4);
+}
+
+.glyph-card-title {
+  color: var(--color-accent-500);
+  font-family: var(--font-pixel);
+  font-size: var(--text-base);
+  margin-bottom: var(--spacing-2);
+}
+```
+
+### With Tailwind
+
+```html
+<button class="
+  bg-[var(--color-primary-500)]
+  text-[var(--background-primary)]
+  border-[length:var(--border-medium)]
+  border-[var(--color-accent-500)]
+  px-[var(--spacing-4)]
+  py-[var(--spacing-2)]
+  font-[family-name:var(--font-pixel)]
+  shadow-[var(--shadow-raised)]
+">
+  Click Me
+</button>
+```

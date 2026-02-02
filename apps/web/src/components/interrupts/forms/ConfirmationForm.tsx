@@ -1,0 +1,71 @@
+"use client";
+
+import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
+import type { InterruptFormProps } from "../InterruptRouter";
+
+/**
+ * ConfirmationForm - Simple yes/no confirmation
+ *
+ * Used for CONFIRMATION interrupt type.
+ * Shows the prompt with Yes/No buttons.
+ */
+export function ConfirmationForm({
+  interrupt,
+  onSubmit,
+  onCancel,
+}: InterruptFormProps) {
+  const defaultAnswer = interrupt.context?.defaultAnswer ?? false;
+
+  const handleYes = () => {
+    onSubmit({ confirmed: true });
+  };
+
+  const handleNo = () => {
+    onSubmit({ confirmed: false });
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* The prompt is shown in the overlay header */}
+
+      {/* Buttons */}
+      <div className="flex gap-3 justify-center">
+        <PixelButton
+          type="button"
+          variant={defaultAnswer ? "ghost" : "pixel"}
+          onClick={handleNo}
+          className={
+            defaultAnswer
+              ? "px-6 py-3 text-gray-300"
+              : "px-6 py-3 bg-red-600 text-white"
+          }
+        >
+          No
+        </PixelButton>
+        <PixelButton
+          type="button"
+          variant={defaultAnswer ? "pixel" : "ghost"}
+          onClick={handleYes}
+          className={
+            defaultAnswer
+              ? "px-6 py-3 bg-green-600 text-white"
+              : "px-6 py-3 text-gray-300"
+          }
+        >
+          Yes
+        </PixelButton>
+      </div>
+
+      {/* Cancel hint */}
+      <div className="text-center">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="text-xs text-gray-500 hover:text-gray-400"
+        >
+          or press ESC to cancel
+        </button>
+      </div>
+    </div>
+  );
+}

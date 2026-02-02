@@ -1,0 +1,13 @@
+import { defineConfig } from "tsup";
+
+export default defineConfig({
+  entry: ["src/index.ts", "src/motion/index.ts"],
+  format: ["esm"],
+  dts: true,
+  clean: true,
+  sourcemap: true,
+  external: ["react", "react-dom", "framer-motion"],
+  esbuildOptions(options) {
+    options.jsx = "automatic";
+  },
+});

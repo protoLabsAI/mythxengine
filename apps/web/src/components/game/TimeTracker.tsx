@@ -1,0 +1,201 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import type { TimeSnapshot } from "@rpg-mcp/types";
+import { cn } from "@/lib/utils";
+
+/**
+ * Props for TimeTracker component
+ */
+export interface TimeTrackerProps {
+  /** Time state */
+  time: TimeSnapshot;
+  /** Visual variant */
+  variant?: "default" | "compact" | "detailed";
+  /** Whether to animate time changes */
+  animate?: boolean;
+  /** Additional CSS classes */
+  className?: string;
+}
+
+/**
+ * Get time of day period
+ */
+function getTimePeriod(hour: number): {
+  label: string;
+  icon: string;
+  color: string;
+} {
+  if (hour >= 5 && hour < 7) {
+    return { label: "Dawn", icon: "🌅", color: "text-orange-400" };
+  }
+  if (hour >= 7 && hour < 12) {
+    return { label: "Morning", icon: "☀️", color: "text-yellow-400" };
+  }
+  if (hour >= 12 && hour < 14) {
+    return { label: "Midday", icon: "🌞", color: "text-yellow-300" };
+  }
+  if (hour >= 14 && hour < 18) {
+    return { label: "Afternoon", icon: "🌤️", color: "text-amber-400" };
+  }
+  if (hour >= 18 && hour < 20) {
+    return { label: "Dusk", icon: "🌇", color: "text-orange-500" };
+  }
+  if (hour >= 20 && hour < 23) {
+    return { label: "Evening", icon: "🌙", color: "text-indigo-400" };
+  }
+  return { label: "Night", icon: "🌑", color: "text-slate-400" };
+}
+
+/**
+ * Format time as HH:MM
+ */
+function formatTime(hour: number, minute: number): string {
+  return `${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}`;
+}
+
+/**
+ * TimeTracker - Game time display with day/night indication
+ *
+ * Shows current game time with period-of-day icon.
+ * Animates on time changes.
+ *
+ * @example
+ * ```tsx
+ * <TimeTracker time={gameState.time} variant="default" />
+ * ```
+ */
+export function TimeTracker({
+  time,
+  variant = "default",
+  animate = true,
+  className,
+}: TimeTrackerProps) {
+  const { day, hour, minute } = time;
+  const period = getTimePeriod(hour);
+
+  // Track previous time for animation
+  const [prevTime, setPrevTime] = useState({ day, hour, minute });
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  useEffect(() => {
+    if (day !== prevTime.day || hour !== prevTime.hour || minute !== prevTime.minute) {
+      setIsAnimating(true);
+      const timer = setTimeout(() => {
+        setIsAnimating(false);
+        setPrevTime({ day, hour, minute });
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [day, hour, minute, prevTime]);
+
+  if (variant === "compact") {
+    return (
+      <PixelMotion
+        steps={4}
+        duration="fast"
+        animate={animate && isAnimating ? { scale: [1, 1.05, 1] } : { scale: 1 }}
+        className={cn(
+          "inline-flex items-center gap-1.5 px-2 py-1 rounded",
+          "bg-gray-800/50 border border-gray-700",
+          className
+        )}
+      >
+        <span>{period.icon}</span>
+        <span className="text-sm text-gray-300">
+          Day {day}, {formatTime(hour, minute)}
+        </span>
+      </PixelMotion>
+    );
+  }
+
+  if (variant === "detailed") {
+    return (
+      <PixelMotion
+        steps={4}
+        duration="fast"
+        animate={animate && isAnimating ? { y: [0, -2, 0] } : { y: 0 }}
+        className={cn(
+          "p-3 rounded-lg bg-gray-800/50 border border-gray-700",
+          className
+        )}
+      >
+        {/* Day display */}
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-gray-500 text-xs uppercase">Day</span>
+          <span className="text-xl font-bold text-gray-200">{day}</span>
+        </div>
+
+        {/* Time display */}
+        <div className="flex items-center justify-center gap-2 mb-2">
+          <span className="text-3xl">{period.icon}</span>
+          <span className="text-2xl font-mono text-gray-200">
+            {formatTime(hour, minute)}
+          </span>
+        </div>
+
+        {/* Period label */}
+        <div className="text-center">
+          <span className={cn("text-sm font-medium", period.color)}>
+            {period.label}
+          </span>
+        </div>
+      </PixelMotion>
+    );
+  }
+
+  // Default variant
+  return (
+    <PixelMotion
+      steps={4}
+      duration="fast"
+      animate={animate && isAnimating ? { scale: [1, 1.02, 1] } : { scale: 1 }}
+      className={cn(
+        "flex items-center gap-3 p-2 rounded-lg",
+        "bg-gray-800/50 border border-gray-700",
+        className
+      )}
+    >
+      {/* Period icon */}
+      <div className="text-2xl">{period.icon}</div>
+
+      {/* Time info */}
+      <div className="flex flex-col">
+        <div className="flex items-baseline gap-2">
+          <span className="text-lg font-mono text-gray-200">
+            {formatTime(hour, minute)}
+          </span>
+          <span className={cn("text-xs font-medium", period.color)}>
+            {period.label}
+          </span>
+        </div>
+        <span className="text-xs text-gray-500">Day {day}</span>
+      </div>
+    </PixelMotion>
+  );
+}
+
+/**
+ * TimeTrackerInline - Minimal inline time display
+ */
+export function TimeTrackerInline({
+  time,
+  className,
+}: Pick<TimeTrackerProps, "time" | "className">) {
+  const period = getTimePeriod(time.hour);
+
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 text-sm text-gray-400",
+        className
+      )}
+    >
+      <span>{period.icon}</span>
+      <span>
+        Day {time.day}, {formatTime(time.hour, time.minute)}
+      </span>
+    </span>
+  );
+}

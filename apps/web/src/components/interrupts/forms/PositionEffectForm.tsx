@@ -1,0 +1,137 @@
+"use client";
+
+import { useState } from "react";
+import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
+import type { InterruptFormProps } from "../InterruptRouter";
+import {
+  PositionSelector,
+  EffectSelector,
+} from "@/components/game/PositionSelector";
+import { PositionEffectBadge } from "@/components/game/OutcomeBadge";
+import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
+
+/**
+ * Context for position/effect interrupt
+ */
+interface PositionEffectContext {
+  /** The action being framed */
+  action: string;
+  /** Character attempting the action */
+  characterName?: string;
+  /** Suggested position */
+  suggestedPosition?: Position;
+  /** Suggested effect */
+  suggestedEffect?: EffectLevel;
+}
+
+/**
+ * PositionEffectForm - GM sets position and effect before a roll
+ *
+ * Allows the GM to frame the stakes and potential impact of
+ * an action before the player rolls. This is a key FitD mechanic.
+ *
+ * @example
+ * Context:
+ * ```json
+ * {
+ *   "action": "Sneak past the guards",
+ *   "characterName": "Vex",
+ *   "suggestedPosition": "risky",
+ *   "suggestedEffect": "standard"
+ * }
+ * ```
+ */
+export function PositionEffectForm({
+  interrupt,
+  onSubmit,
+  onCancel,
+}: InterruptFormProps) {
+  const context = interrupt.context as unknown as PositionEffectContext;
+  const {
+    action = "Perform action",
+    characterName,
+    suggestedPosition = "risky",
+    suggestedEffect = "standard",
+  } = context ?? {};
+
+  const [position, setPosition] = useState<Position>(suggestedPosition);
+  const [effect, setEffect] = useState<EffectLevel>(suggestedEffect);
+
+  const handleSubmit = () => {
+    onSubmit({
+      position,
+      effect,
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Action being framed */}
+      <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+        <div className="text-xs text-gray-500 uppercase mb-1">
+          Framing Action
+        </div>
+        <div className="text-lg font-medium text-gray-200">
+          {characterName && (
+            <span className="text-blue-400">{characterName}: </span>
+          )}
+          {action}
+        </div>
+      </div>
+
+      {/* Position selector */}
+      <div>
+        <label className="block text-xs text-gray-500 uppercase mb-2">
+          Position (Risk Level)
+        </label>
+        <PositionSelector
+          value={position}
+          onChange={setPosition}
+          showDescriptions
+        />
+      </div>
+
+      {/* Effect selector */}
+      <div>
+        <label className="block text-xs text-gray-500 uppercase mb-2">
+          Effect (Impact Level)
+        </label>
+        <EffectSelector
+          value={effect}
+          onChange={setEffect}
+          showDescriptions
+        />
+      </div>
+
+      {/* Preview */}
+      <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-700">
+        <div className="text-xs text-gray-500 uppercase mb-2">
+          Selected Framing
+        </div>
+        <div className="flex items-center justify-center">
+          <PositionEffectBadge position={position} effect={effect} />
+        </div>
+      </div>
+
+      {/* Buttons */}
+      <div className="flex gap-2 justify-end">
+        <PixelButton
+          type="button"
+          variant="ghost"
+          onClick={onCancel}
+          className="px-4 py-2"
+        >
+          Cancel
+        </PixelButton>
+        <PixelButton
+          type="button"
+          variant="pixel"
+          onClick={handleSubmit}
+          className="px-4 py-2 bg-blue-600 text-white"
+        >
+          Set Position & Effect
+        </PixelButton>
+      </div>
+    </div>
+  );
+}

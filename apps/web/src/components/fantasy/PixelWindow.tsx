@@ -1,0 +1,80 @@
+import React from "react";
+import { cn } from "@/lib/utils";
+
+export interface PixelWindowProps {
+  /** Window title */
+  title?: string;
+  /** Child content */
+  children: React.ReactNode;
+  /** Additional class names */
+  className?: string;
+  /** Border style variant */
+  variant?: "default" | "ornate" | "simple";
+  /** Accent color override */
+  accentColor?: string;
+}
+
+/**
+ * PixelWindow - Fantasy-themed container with ornate borders
+ *
+ * A classic RPG-style window frame with pixel-perfect borders and
+ * optional title bar. Perfect for dialogue boxes, inventory panels,
+ * and status displays.
+ *
+ * @example
+ * ```tsx
+ * <PixelWindow title="Inventory">
+ *   <ul>
+ *     <li>Iron Sword</li>
+ *     <li>Health Potion x3</li>
+ *   </ul>
+ * </PixelWindow>
+ * ```
+ */
+export function PixelWindow({
+  title,
+  children,
+  className,
+  variant = "default",
+  accentColor,
+}: PixelWindowProps) {
+  const borderStyles = {
+    default: "border-4 border-[var(--primary)]",
+    ornate: "border-4 border-double border-[var(--accent)]",
+    simple: "border-2 border-[var(--foreground-muted)]",
+  };
+
+  return (
+    <div
+      className={cn(
+        "shadow-pixel-raised",
+        borderStyles[variant],
+        className
+      )}
+      style={{
+        background: "var(--surface)",
+        ...(accentColor && { borderColor: accentColor }),
+      }}
+    >
+      {title && (
+        <div
+          className="px-4 py-2 border-b-2"
+          style={{
+            background: "var(--primary)",
+            borderColor: "var(--accent)",
+          }}
+        >
+          <h3
+            className="font-pixel text-[10px] uppercase tracking-wider"
+            style={{ color: "var(--primary-foreground)" }}
+          >
+            {title}
+          </h3>
+        </div>
+      )}
+      <div className="p-4">{children}</div>
+    </div>
+  );
+}
+
+export default PixelWindow;

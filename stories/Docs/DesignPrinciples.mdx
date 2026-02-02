@@ -1,0 +1,183 @@
+{/* DesignPrinciples.mdx */}
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="GlyphKit/Design Principles" />
+
+# Design Principles
+
+GlyphKit is built on three foundational principles that guide every component and decision.
+
+---
+
+## 1. Mobile-First
+
+TTRPG players increasingly use phones and tablets at the table. GlyphKit designs for mobile first, then enhances for larger screens.
+
+### Touch Targets
+
+- **Minimum size**: 44x44px (Apple HIG / WCAG recommendation)
+- **Spacing**: 8px minimum between interactive elements
+- **Hit areas**: Extend beyond visible boundaries when needed
+
+### Responsive Patterns
+
+```css
+/* Mobile-first: base styles for small screens */
+.glyph-button {
+  padding: 12px 16px;  /* Comfortable touch target */
+  font-size: 14px;
+  width: 100%;         /* Full-width on mobile */
+}
+
+/* Tablet and up */
+@media (min-width: 768px) {
+  .glyph-button {
+    width: auto;       /* Shrink to content */
+    padding: 8px 16px; /* Tighter on desktop */
+  }
+}
+```
+
+### Testing Checklist
+
+- [ ] Test with touch simulator (Chrome DevTools)
+- [ ] Verify on actual mobile device
+- [ ] Check landscape and portrait orientations
+- [ ] Ensure no hover-only interactions
+
+---
+
+## 2. Accessible
+
+GlyphKit aims for WCAG 2.1 AA compliance. Accessibility isn't optional—it's a core feature.
+
+### Color Contrast
+
+All text meets minimum contrast ratios:
+
+| Element | Ratio | Requirement |
+|---------|-------|-------------|
+| Body text | 4.5:1+ | AA Normal |
+| Large text (18px+) | 3:1+ | AA Large |
+| UI components | 3:1+ | AA UI |
+
+**Tool**: Use browser DevTools or [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/)
+
+### No Strobing Effects
+
+Flashing content can trigger seizures. GlyphKit prohibits:
+
+- ❌ Animations faster than 3Hz
+- ❌ Large flashing areas (>25% of screen)
+- ❌ Red flash sequences
+
+The `torch-flicker` effect was removed from Deep Dungeon theme for this reason.
+
+### Keyboard Navigation
+
+All interactive elements must be:
+
+- Focusable via Tab key
+- Activatable via Enter/Space
+- Visually indicated when focused (`:focus-visible`)
+
+```css
+.glyph-button:focus-visible {
+  outline: 2px solid var(--color-accent-500);
+  outline-offset: 2px;
+}
+```
+
+### Screen Readers
+
+- Use semantic HTML (`<button>`, `<nav>`, `<main>`)
+- Add `aria-label` for icon-only buttons
+- Include `aria-live` regions for dynamic content
+- Test with VoiceOver (Mac) or NVDA (Windows)
+
+### Reduced Motion
+
+Respect user preferences:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+```
+
+---
+
+## 3. Pixel-Perfect
+
+GlyphKit embraces the 16-bit aesthetic with precision.
+
+### 8px Grid
+
+All spacing and sizing aligns to an 8px grid:
+
+| Token | Value | Use |
+|-------|-------|-----|
+| `--spacing-1` | 8px | Base unit |
+| `--spacing-2` | 16px | Common padding |
+| `--spacing-3` | 24px | Section gaps |
+| `--spacing-4` | 32px | Large spacing |
+
+**Why 8px?** Divides evenly (4, 2, 1), scales well, and matches common icon sizes.
+
+### Steps Timing
+
+All animations use CSS `steps()` for authentic retro feel:
+
+```css
+/* Good: Discrete steps */
+animation: pulse 200ms steps(4, end);
+
+/* Bad: Smooth easing */
+animation: pulse 200ms ease-in-out;
+```
+
+Common patterns:
+- `steps(2, end)` - Binary flash
+- `steps(4, end)` - Standard pixel animation
+- `steps(8, end)` - Smoother pixel motion
+
+### Pixel Fonts
+
+Fonts render without anti-aliasing for crisp pixels:
+
+```css
+:root {
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  image-rendering: pixelated;
+}
+```
+
+**Primary font**: "Press Start 2P" (Google Fonts)
+
+### Border Sizing
+
+Borders use whole pixels only:
+
+| Token | Value |
+|-------|-------|
+| `--border-thin` | 1px |
+| `--border-medium` | 2px |
+| `--border-thick` | 4px |
+
+No fractional pixels, no borders that would blur.
+
+---
+
+## Applying These Principles
+
+When building components, ask:
+
+1. **Mobile**: Does this work with a thumb on a phone?
+2. **Accessible**: Can someone navigate this without seeing it?
+3. **Pixel-Perfect**: Does this align to the 8px grid?
+
+If any answer is "no," iterate before shipping.

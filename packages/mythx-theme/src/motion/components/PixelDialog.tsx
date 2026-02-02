@@ -1,0 +1,154 @@
+/**
+ * PixelDialog - Animated modal/dialog with entry/exit effects
+ */
+
+import React from "react";
+import { motion, AnimatePresence, type HTMLMotionProps } from "framer-motion";
+import { dialogVariantPresets, overlayVariants, type DialogVariantPreset } from "../variants/dialog.js";
+import { useReducedMotion } from "../hooks/useReducedMotion.js";
+
+/**
+ * Props for PixelDialog component
+ */
+export interface PixelDialogProps extends Omit<HTMLMotionProps<"div">, "variants"> {
+  /** Whether the dialog is open */
+  open: boolean;
+  /** Called when the dialog should close */
+  onClose?: () => void;
+  /** Animation variant preset */
+  variant?: DialogVariantPreset;
+  /** Whether to show the overlay backdrop */
+  showOverlay?: boolean;
+  /** Whether clicking overlay closes the dialog */
+  closeOnOverlayClick?: boolean;
+  /** Children */
+  children?: React.ReactNode;
+}
+
+/**
+ * PixelDialog - A modal with pixel-perfect entry/exit animations
+ *
+ * @example
+ * ```tsx
+ * <PixelDialog
+ *   open={isOpen}
+ *   onClose={() => setIsOpen(false)}
+ *   variant="slideTop"
+ * >
+ *   <h2>Dialog Title</h2>
+ *   <p>Dialog content here</p>
+ * </PixelDialog>
+ * ```
+ */
+export function PixelDialog({
+  open,
+  onClose,
+  variant = "scale",
+  showOverlay = true,
+  closeOnOverlayClick = true,
+  children,
+  className,
+  style,
+  ...props
+}: PixelDialogProps) {
+  const shouldReduceMotion = useReducedMotion();
+  const variants = dialogVariantPresets[variant];
+
+  const handleOverlayClick = () => {
+    if (closeOnOverlayClick && onClose) {
+      onClose();
+    }
+  };
+
+  // Reduced motion versions
+  const reducedVariants = shouldReduceMotion
+    ? {
+        hidden: { opacity: 0 },
+        visible: { opacity: 1 },
+        exit: { opacity: 0 },
+      }
+    : variants;
+
+  const reducedOverlayVariants = shouldReduceMotion
+    ? {
+        hidden: { opacity: 0 },
+        visible: { opacity: 1 },
+        exit: { opacity: 0 },
+      }
+    : overlayVariants;
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          {showOverlay && (
+            <motion.div
+              key="overlay"
+              variants={reducedOverlayVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              onClick={handleOverlayClick}
+              style={{
+                position: "fixed",
+                inset: 0,
+                backgroundColor: "rgba(0, 0, 0, 0.7)",
+                zIndex: 999,
+              }}
+            />
+          )}
+          <motion.div
+            key="dialog"
+            variants={reducedVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className={className}
+            style={{
+              position: "fixed",
+              zIndex: 1000,
+              ...style,
+            }}
+            {...props}
+          >
+            {children}
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * PixelAlert - Positioned alert notification
+ */
+export interface PixelAlertProps extends Omit<PixelDialogProps, "variant" | "showOverlay"> {
+  /** Position of the alert */
+  position?: "top" | "bottom";
+}
+
+export function PixelAlert({
+  position = "top",
+  children,
+  style,
+  ...props
+}: PixelAlertProps) {
+  const positionStyles: React.CSSProperties = {
+    top: position === "top" ? "20px" : "auto",
+    bottom: position === "bottom" ? "20px" : "auto",
+    left: "50%",
+    transform: "translateX(-50%)",
+  };
+
+  return (
+    <PixelDialog
+      variant="alert"
+      showOverlay={false}
+      closeOnOverlayClick={false}
+      style={{ ...positionStyles, ...style }}
+      {...props}
+    >
+      {children}
+    </PixelDialog>
+  );
+}

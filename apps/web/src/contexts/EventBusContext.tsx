@@ -1,0 +1,330 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  ReactNode,
+} from "react";
+import type { BusEvent, EventSource } from "@/server/eventBus/types";
+
+// ============================================================================
+// Types
+// ============================================================================
+
+/**
+ * Handler for bus events
+ */
+export type EventBusHandler<T = unknown> = (event: BusEvent<T>) => void;
+
+
+/**
+ * WebSocket connection state
+ */
+export type ConnectionState = "connecting" | "connected" | "disconnected" | "error";
+
+/**
+ * Context value exposed to consumers
+ */
+export interface EventBusContextValue {
+  /** Subscribe to events on a channel. Returns unsubscribe function. */
+  subscribe: <T = unknown>(
+    channel: string,
+    handler: EventBusHandler<T>
+  ) => () => void;
+  /** Publish an event to a channel */
+  publish: <T = unknown>(channel: string, type: string, payload: T) => void;
+  /** Current connection state */
+  connectionState: ConnectionState;
+  /** Whether WebSocket is connected */
+  isConnected: boolean;
+  /** Last received event (for debugging) */
+  lastEvent: BusEvent | null;
+  /** Manually reconnect */
+  reconnect: () => void;
+}
+
+// ============================================================================
+// Context
+// ============================================================================
+
+const EventBusContext = createContext<EventBusContextValue | null>(null);
+
+// ============================================================================
+// Provider
+// ============================================================================
+
+interface EventBusProviderProps {
+  children: ReactNode;
+  sessionId: string;
+  /** Auto-reconnect on disconnect (default: true) */
+  autoReconnect?: boolean;
+  /** Reconnect delay in ms (default: 1000, uses exponential backoff) */
+  reconnectDelay?: number;
+  /** Max reconnect attempts (default: 5) */
+  maxReconnectAttempts?: number;
+}
+
+export function EventBusProvider({
+  children,
+  sessionId,
+  autoReconnect = true,
+  reconnectDelay = 1000,
+  maxReconnectAttempts = 5,
+}: EventBusProviderProps) {
+  const [connectionState, setConnectionState] = useState<ConnectionState>("disconnected");
+  const [lastEvent, setLastEvent] = useState<BusEvent | null>(null);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const subscriptionsRef = useRef<Map<string, Set<EventBusHandler>>>(new Map());
+  const reconnectAttemptsRef = useRef(0);
+  const reconnectTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  /**
+   * Get or create subscription set for a channel
+   */
+  const getChannelSubscriptions = useCallback((channel: string) => {
+    let subs = subscriptionsRef.current.get(channel);
+    if (!subs) {
+      subs = new Set();
+      subscriptionsRef.current.set(channel, subs);
+    }
+    return subs;
+  }, []);
+
+  /**
+   * Connect to WebSocket
+   */
+  const connect = useCallback(() => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      return;
+    }
+
+    // Build WebSocket URL
+    const protocol =
+      typeof window !== "undefined" && window.location.protocol === "https:"
+        ? "wss:"
+        : "ws:";
+    const host =
+      typeof window !== "undefined" ? window.location.host : "localhost:3000";
+    const url = `${protocol}//${host}/ws/game/${sessionId}`;
+
+    console.log("[EventBusContext] Connecting to:", url);
+    setConnectionState("connecting");
+
+    const ws = new WebSocket(url);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      console.log("[EventBusContext] Connected");
+      setConnectionState("connected");
+      reconnectAttemptsRef.current = 0;
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data) as BusEvent;
+        setLastEvent(data);
+
+        // Dispatch to channel subscribers
+        const channelSubs = subscriptionsRef.current.get(data.channel);
+        if (channelSubs) {
+          channelSubs.forEach((handler) => {
+            try {
+              handler(data);
+            } catch (err) {
+              console.error("[EventBusContext] Handler error:", err);
+            }
+          });
+        }
+
+        // Also dispatch to wildcard subscribers (pattern matching)
+        subscriptionsRef.current.forEach((handlers, pattern) => {
+          if (pattern.includes("*") && matchesPattern(pattern, data.channel)) {
+            handlers.forEach((handler) => {
+              try {
+                handler(data);
+              } catch (err) {
+                console.error("[EventBusContext] Pattern handler error:", err);
+              }
+            });
+          }
+        });
+      } catch (err) {
+        console.error("[EventBusContext] Failed to parse message:", err);
+      }
+    };
+
+    ws.onclose = (event) => {
+      console.log("[EventBusContext] Disconnected:", event.code, event.reason);
+      setConnectionState("disconnected");
+      wsRef.current = null;
+
+      // Auto-reconnect with exponential backoff
+      if (autoReconnect && reconnectAttemptsRef.current < maxReconnectAttempts) {
+        const delay = reconnectDelay * Math.pow(2, reconnectAttemptsRef.current);
+        console.log(
+          `[EventBusContext] Reconnecting in ${delay}ms (attempt ${reconnectAttemptsRef.current + 1})`
+        );
+
+        reconnectTimerRef.current = setTimeout(() => {
+          reconnectAttemptsRef.current++;
+          connect();
+        }, delay);
+      }
+    };
+
+    ws.onerror = (error) => {
+      console.error("[EventBusContext] Error:", error);
+      setConnectionState("error");
+    };
+  }, [sessionId, autoReconnect, reconnectDelay, maxReconnectAttempts]);
+
+  /**
+   * Disconnect from WebSocket
+   */
+  const disconnect = useCallback(() => {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    reconnectAttemptsRef.current = maxReconnectAttempts; // Prevent auto-reconnect
+    wsRef.current?.close();
+  }, [maxReconnectAttempts]);
+
+  /**
+   * Manual reconnect
+   */
+  const reconnect = useCallback(() => {
+    reconnectAttemptsRef.current = 0;
+    disconnect();
+    setTimeout(connect, 100);
+  }, [connect, disconnect]);
+
+  /**
+   * Subscribe to a channel
+   */
+  const subscribe = useCallback(
+    <T = unknown>(channel: string, handler: EventBusHandler<T>) => {
+      const subs = getChannelSubscriptions(channel);
+      const typedHandler = handler as EventBusHandler;
+      subs.add(typedHandler);
+
+      // Return unsubscribe function
+      return () => {
+        subs.delete(typedHandler);
+        if (subs.size === 0) {
+          subscriptionsRef.current.delete(channel);
+        }
+      };
+    },
+    [getChannelSubscriptions]
+  );
+
+  /**
+   * Publish an event
+   */
+  const publish = useCallback(
+    <T = unknown>(channel: string, type: string, payload: T) => {
+      if (wsRef.current?.readyState !== WebSocket.OPEN) {
+        console.warn("[EventBusContext] Cannot publish - not connected");
+        return;
+      }
+
+      const event: BusEvent<T> = {
+        id: `${type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        type,
+        channel,
+        timestamp: Date.now(),
+        source: { type: "client", role: "player" } as EventSource,
+        sessionId,
+        payload,
+      };
+
+      wsRef.current.send(JSON.stringify(event));
+    },
+    [sessionId]
+  );
+
+  // Connect on mount
+  useEffect(() => {
+    if (!sessionId) return;
+
+    connect();
+
+    return () => {
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+      }
+      wsRef.current?.close();
+    };
+  }, [connect, sessionId]);
+
+  const value: EventBusContextValue = {
+    subscribe,
+    publish,
+    connectionState,
+    isConnected: connectionState === "connected",
+    lastEvent,
+    reconnect,
+  };
+
+  return (
+    <EventBusContext.Provider value={value}>
+      {children}
+    </EventBusContext.Provider>
+  );
+}
+
+// ============================================================================
+// Hook
+// ============================================================================
+
+/**
+ * Hook to access event bus context
+ * @throws if used outside of EventBusProvider
+ */
+export function useEventBusContext(): EventBusContextValue {
+  const context = useContext(EventBusContext);
+  if (!context) {
+    throw new Error("useEventBusContext must be used within an EventBusProvider");
+  }
+  return context;
+}
+
+/**
+ * Hook to subscribe to events on a channel
+ * Automatically handles subscription cleanup
+ */
+export function useEventListener<T = unknown>(
+  channel: string,
+  handler: EventBusHandler<T>,
+  deps: React.DependencyList = []
+) {
+  const { subscribe } = useEventBusContext();
+
+  useEffect(() => {
+    const unsubscribe = subscribe(channel, handler);
+    return unsubscribe;
+  }, [channel, subscribe, handler, ...deps]);
+}
+
+// ============================================================================
+// Utilities
+// ============================================================================
+
+/**
+ * Check if a channel matches a pattern (supports * wildcard)
+ */
+function matchesPattern(pattern: string, channel: string): boolean {
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+  const regexPattern = escaped
+    .replace(/\*\*/g, "<<<DOUBLESTAR>>>")
+    .replace(/\*/g, "[^:]*")
+    .replace(/<<<DOUBLESTAR>>>/g, ".*");
+  const regex = new RegExp(`^${regexPattern}$`);
+  return regex.test(channel);
+}

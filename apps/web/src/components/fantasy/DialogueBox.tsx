@@ -1,0 +1,156 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { cn } from "@/lib/utils";
+
+export interface DialogueBoxProps {
+  /** Speaker name */
+  speaker?: string;
+  /** Dialogue text */
+  text: string;
+  /** Speaker portrait (emoji or image URL) */
+  portrait?: string;
+  /** Typing speed in ms per character */
+  typingSpeed?: number;
+  /** Show continue indicator */
+  showContinue?: boolean;
+  /** Callback when text is fully revealed */
+  onComplete?: () => void;
+  /** Skip animation and show full text */
+  instant?: boolean;
+  /** Additional class names */
+  className?: string;
+}
+
+/**
+ * DialogueBox - NPC dialogue with typewriter effect
+ *
+ * Classic RPG dialogue box with character portrait, speaker name,
+ * and typewriter text animation. Pixel-perfect styling.
+ *
+ * @example
+ * ```tsx
+ * <DialogueBox
+ *   speaker="Elder Sage"
+ *   portrait="\uD83E\uDDD9"
+ *   text="Welcome, brave adventurer. The kingdom needs your help..."
+ *   onComplete={() => console.log("Done")}
+ * />
+ * ```
+ */
+export function DialogueBox({
+  speaker,
+  text,
+  portrait,
+  typingSpeed = 30,
+  showContinue = true,
+  onComplete,
+  instant = false,
+  className,
+}: DialogueBoxProps) {
+  const [displayedText, setDisplayedText] = useState(instant ? text : "");
+  const [isComplete, setIsComplete] = useState(instant);
+
+  useEffect(() => {
+    if (instant) {
+      setDisplayedText(text);
+      setIsComplete(true);
+      return;
+    }
+
+    setDisplayedText("");
+    setIsComplete(false);
+
+    let index = 0;
+    const intervalId = setInterval(() => {
+      if (index < text.length) {
+        setDisplayedText(text.slice(0, index + 1));
+        index++;
+      } else {
+        clearInterval(intervalId);
+        setIsComplete(true);
+        onComplete?.();
+      }
+    }, typingSpeed);
+
+    return () => clearInterval(intervalId);
+  }, [text, typingSpeed, instant, onComplete]);
+
+  return (
+    <div
+      className={cn(
+        "border-4 border-double shadow-pixel-raised",
+        className
+      )}
+      style={{
+        background: "var(--surface)",
+        borderColor: "var(--accent)",
+      }}
+    >
+      <div className="flex gap-4 p-4">
+        {/* Portrait */}
+        {portrait && (
+          <div
+            className="w-16 h-16 flex items-center justify-center border-2 flex-shrink-0"
+            style={{
+              background: "var(--surface-elevated)",
+              borderColor: "var(--primary)",
+            }}
+          >
+            {portrait.startsWith("http") ? (
+              <img
+                src={portrait}
+                alt={speaker || "Speaker"}
+                className="w-full h-full object-cover"
+                style={{ imageRendering: "pixelated" }}
+              />
+            ) : (
+              <span className="text-3xl">{portrait}</span>
+            )}
+          </div>
+        )}
+
+        {/* Content */}
+        <div className="flex-1 min-w-0">
+          {/* Speaker name */}
+          {speaker && (
+            <div
+              className="font-pixel text-[10px] uppercase mb-2"
+              style={{ color: "var(--accent)" }}
+            >
+              {speaker}
+            </div>
+          )}
+
+          {/* Dialogue text */}
+          <div
+            className="text-sm leading-relaxed"
+            style={{ color: "var(--foreground)" }}
+          >
+            {displayedText}
+            {!isComplete && (
+              <span
+                className="inline-block w-2 h-4 ml-1 animate-pulse"
+                style={{ background: "var(--foreground)" }}
+              />
+            )}
+          </div>
+
+          {/* Continue indicator */}
+          {showContinue && isComplete && (
+            <div className="mt-3 flex justify-end">
+              <span
+                className="font-pixel text-[8px] animate-bounce"
+                style={{ color: "var(--foreground-muted)" }}
+              >
+                \u25BC CONTINUE
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default DialogueBox;

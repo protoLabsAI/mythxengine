@@ -2,26 +2,93 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+/**
+ * Button variants using CSS variables for theming
+ * Supports pixel-perfect shadow styles for retro aesthetic
+ */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gray-400 disabled:pointer-events-none disabled:opacity-50",
+  [
+    "inline-flex items-center justify-center whitespace-nowrap text-sm font-medium",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
+    "disabled:pointer-events-none disabled:opacity-50",
+    "border-0", // Reset border for pixel shadow
+  ].join(" "),
   {
     variants: {
       variant: {
-        default:
-          "bg-purple-600 text-white shadow hover:bg-purple-700",
-        destructive:
-          "bg-red-600 text-white shadow-sm hover:bg-red-700",
-        outline:
-          "border border-gray-600 bg-transparent shadow-sm hover:bg-gray-800 hover:text-gray-100",
-        secondary:
-          "bg-gray-700 text-gray-100 shadow-sm hover:bg-gray-600",
-        ghost: "hover:bg-gray-800 hover:text-gray-100",
-        link: "text-purple-400 underline-offset-4 hover:underline",
+        // Primary action - uses theme primary color
+        default: [
+          "bg-[var(--primary)] text-[var(--primary-foreground,#0a0a0c)]",
+          "hover:brightness-110",
+          "shadow-pixel-raised",
+        ].join(" "),
+
+        // Destructive action - uses theme error color
+        destructive: [
+          "bg-[var(--error)] text-white",
+          "hover:brightness-110",
+          "shadow-pixel-raised",
+        ].join(" "),
+
+        // Outline button with pixel border
+        outline: [
+          "border-pixel border-[var(--primary)]",
+          "bg-transparent text-[var(--foreground)]",
+          "hover:bg-[var(--surface-elevated)]",
+        ].join(" "),
+
+        // Secondary button - uses surface color
+        secondary: [
+          "bg-[var(--surface-elevated)] text-[var(--foreground)]",
+          "border-pixel border-[var(--foreground-muted,#808090)]",
+          "hover:border-[var(--primary)]",
+          "shadow-pixel-inset",
+        ].join(" "),
+
+        // Ghost button - minimal styling
+        ghost: [
+          "bg-transparent text-[var(--foreground)]",
+          "hover:bg-[var(--surface)]",
+        ].join(" "),
+
+        // Link button - text only
+        link: [
+          "text-[var(--primary)] underline-offset-4",
+          "hover:underline",
+        ].join(" "),
+
+        // Pixel button - retro game style with hard shadow
+        pixel: [
+          "bg-[var(--primary)] text-[var(--primary-foreground,#0a0a0c)]",
+          "border-pixel-thick border-[var(--accent)]",
+          "shadow-pixel-hard",
+          "hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none",
+          "active:translate-x-[4px] active:translate-y-[4px] active:shadow-none",
+          "transition-none",
+        ].join(" "),
+
+        // Neon button - glowing sci-fi style
+        neon: [
+          "bg-transparent text-[var(--primary)]",
+          "border-pixel border-[var(--primary)]",
+          "shadow-pixel-glow",
+          "hover:shadow-pixel-neon",
+          "effect-crt",
+        ].join(" "),
+
+        // Clearance button - for Paranoia theme
+        clearance: [
+          "bg-[var(--color-red,#cc0000)] text-white",
+          "border-pixel border-white",
+          "hover:brightness-110",
+          "shadow-pixel-raised",
+        ].join(" "),
       },
       size: {
         default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-8",
+        sm: "h-8 px-3 text-xs",
+        lg: "h-10 px-8",
+        xl: "h-12 px-10 text-base",
         icon: "h-9 w-9",
       },
     },
@@ -34,13 +101,34 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+    VariantProps<typeof buttonVariants> {
+  /** Apply pixel font to button text */
+  pixelFont?: boolean;
+}
 
+/**
+ * Button component with pixel-perfect theming support
+ *
+ * @example
+ * ```tsx
+ * // Default themed button
+ * <Button>Click me</Button>
+ *
+ * // Pixel-style retro button
+ * <Button variant="pixel" pixelFont>START GAME</Button>
+ *
+ * // Neon sci-fi button
+ * <Button variant="neon">INITIATE</Button>
+ * ```
+ */
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, ...props }, ref) => {
+  ({ className, variant, size, pixelFont, ...props }, ref) => {
     return (
       <button
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(
+          buttonVariants({ variant, size, className }),
+          pixelFont && "font-pixel text-[var(--text-xs)] tracking-wider"
+        )}
         ref={ref}
         {...props}
       />

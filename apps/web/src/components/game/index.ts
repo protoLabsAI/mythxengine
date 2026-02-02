@@ -1,0 +1,113 @@
+/**
+ * Game component exports
+ *
+ * UI components for game session display and interaction.
+ * Uses GlyphKit motion components for pixel-perfect animations.
+ */
+
+// HP/Health display
+export { HPBar, HPBarSimple, type HPBarProps } from "./HPBar";
+
+// Dice rolling
+export {
+  DiceDisplay,
+  DiceRollInline,
+  type DiceDisplayProps,
+} from "./DiceDisplay";
+
+// Status conditions
+export {
+  ConditionBadge,
+  ConditionList,
+  type ConditionBadgeProps,
+  type ConditionListProps,
+} from "./ConditionBadge";
+
+// Character cards
+export {
+  CharacterCard,
+  CharacterCardList,
+  type CharacterCardProps,
+  type CharacterCardListProps,
+} from "./CharacterCard";
+
+// Combat tracker
+export {
+  CombatStatus,
+  CombatStatusCompact,
+  type CombatStatusProps,
+} from "./CombatStatus";
+
+// Time display
+export {
+  TimeTracker,
+  TimeTrackerInline,
+  type TimeTrackerProps,
+} from "./TimeTracker";
+
+// Progress clocks
+export {
+  ClockDisplay,
+  ClockList,
+  type ClockDisplayProps,
+  type ClockListProps,
+} from "./ClockDisplay";
+
+// Stress tracking (FitD mechanics)
+export {
+  StressBar,
+  StressBarCompact,
+  StressControl,
+  type StressBarProps,
+  type StressControlProps,
+  type StressTracker,
+} from "./StressBar";
+
+// Outcome display (three-tier resolution)
+export {
+  OutcomeBadge,
+  PositionBadge,
+  EffectBadge,
+  PositionEffectBadge,
+  isSuccessful,
+  isPartialOrBetter,
+  type OutcomeBadgeProps,
+  type PositionBadgeProps,
+  type EffectBadgeProps,
+  type PositionEffectBadgeProps,
+  type OutcomeType,
+  type Position,
+  type EffectLevel,
+} from "./OutcomeBadge";
+
+// Position/Effect selectors (GM tools)
+export {
+  PositionSelector,
+  EffectSelector,
+  PositionEffectSelector,
+  type PositionSelectorProps,
+  type EffectSelectorProps,
+  type PositionEffectSelectorProps,
+} from "./PositionSelector";
+
+// GM moves and guidance
+export {
+  GMMoveBadge,
+  GMMovesSuggestion,
+  GMGuidancePanel,
+  getSuggestedMoves,
+  type GMMove,
+  type GMMoveBadgeProps,
+  type GMMovesSuggestionProps,
+  type GMGuidancePanelProps,
+} from "./GMMovesSuggestion";
+
+// Full outcome display
+export {
+  OutcomeDisplay,
+  OutcomeDisplayInline,
+  type OutcomeDisplayProps,
+  type OutcomeDisplayInlineProps,
+  type TestOutcome,
+  type RollResult,
+} from "./OutcomeDisplay";

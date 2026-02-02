@@ -1,10 +1,41 @@
 # Frontend UI Patterns for apps/web
 
-Research and patterns from comp exploration to apply to `apps/web` once the design system branch lands.
+Research and patterns from comp exploration for `apps/web`.
 
-## Status: Blocked on Design System
+## Status: In Progress
 
-The `inciomi` branch contains a design system that will significantly change styling and component foundations. This document captures patterns to apply after that branch merges.
+### Done
+- [x] **GlyphKit Design System** (`@rpg-mcp/mythx-theme`)
+  - 5 genre themes (Fantasy, Sci-Fi, Paranoia, Horror, Dungeon)
+  - Motion module with Framer Motion integration
+  - Pixel-perfect animations with step-based easing
+  - Accessibility support (prefers-reduced-motion)
+- [x] **Server-side EventBus** (`apps/web/src/server/eventBus/`)
+  - Memory provider implemented
+  - Redis provider stubbed
+  - Publish/subscribe with patterns
+- [x] **Genre Components** (`apps/web/src/components/`)
+  - Fantasy: DialogueBox, PixelWindow, StatBar
+  - Paranoia: ClearancePanel, FriendComputerMessage
+  - Sci-Fi: HologramPanel, TerminalWindow
+- [x] **Basic Chat Interface**
+
+### Not Started
+- [ ] **Frontend React Contexts**
+  - GameStateContext (session data, characters, combat)
+  - EventBusContext (WebSocket, real-time events)
+  - DialogContext (modal/dialog queue)
+  - InterruptContext (player input requests)
+- [ ] **Game Components**
+  - HPBar, DiceDisplay, ConditionBadge
+  - CharacterCard, CombatStatus, TimeTracker
+- [ ] **Interrupt System**
+  - InterruptFormWrapper, InterruptRouter
+  - PlayerActionForm, CombatActionForm, RollTestForm, etc.
+- [ ] **Role-Based Views**
+  - GMView, PlayerView, SharedView
+
+**Next Phase:** Event-driven UI integration (see [Event-UI Mapping](./event-ui-mapping.md))
 
 ## Quick Links
 
@@ -13,6 +44,7 @@ The `inciomi` branch contains a design system that will significantly change sty
 | [State Management](./state-management.md) | Multi-context architecture from rogue-borg |
 | [Game Components](./game-components.md) | UI components: HPBar, DiceDisplay, etc. |
 | [Interrupt System](./interrupt-system.md) | Player input forms and dialog handling |
+| [Event-UI Mapping](./event-ui-mapping.md) | Maps EventBus events to UI components/animations |
 | [Reference Files](./reference-files.md) | Key files from comps to reference |
 
 ## Source Comps Analyzed
@@ -61,15 +93,18 @@ Key paths:
 **Has:**
 - Next.js 15, React 19, Tailwind 4
 - CopilotKit + LangGraph agent integration
-- WebSocket infrastructure
+- Server-side EventBus (Memory provider)
 - Payload CMS for persistence
 - Basic game session: chat + character sidebar
+- GlyphKit theme system + motion module
+- Genre-specific UI components (Fantasy, Paranoia, Sci-Fi)
 
 **Missing:**
-- Rich game components (HPBar, DiceDisplay, etc.)
+- Frontend EventBus integration (React context + WebSocket bridge)
+- Game components (HPBar, DiceDisplay, ConditionBadge, etc.)
 - Interrupt/dialog system for player input
-- Role-based views
-- Combat tracker enhancements
+- Role-based views (GM, Player, Shared)
+- Combat tracker with turn highlighting
 - Character sheet detail view
 
 ## Architecture Overview
@@ -132,7 +167,14 @@ Separate concerns into focused contexts that compose together:
 - EventBusContext: WebSocket, real-time events, interrupts
 - DialogContext: Modal/dialog queue with resolver pattern
 
-### 2. Semantic Color System
+### 2. Event-Driven UI Updates
+Events flow from backend tools through EventBus to UI components:
+- Channel-based routing: `session:{id}:combat`, `session:{id}:dice`, etc.
+- Each event type maps to specific UI animations
+- GlyphKit motion variants provide genre-appropriate effects
+- See [Event-UI Mapping](./event-ui-mapping.md) for complete mapping
+
+### 3. Semantic Color System
 From rogue-borg's `styles.css`:
 ```css
 --color-success-500: hsl(142 76% 36%);  /* Green: healthy/positive */
@@ -141,29 +183,29 @@ From rogue-borg's `styles.css`:
 --color-info-500: hsl(199 89% 48%);     /* Cyan: info/PC highlight */
 ```
 
-### 3. HPBar Color Logic
+### 4. HPBar Color Logic
 ```typescript
 const getColor = (pct: number) =>
   pct > 75 ? 'bg-success-500' : pct > 25 ? 'bg-warning-500' : 'bg-error-500';
 ```
 
-### 4. Interrupt Flow
+### 5. Interrupt Flow
 1. Agent sends `INTERRUPT_REQUEST` via WebSocket
 2. DialogContext displays form via InterruptRouter
 3. Form collects player input
 4. `onResolve()` sends response back
 5. Agent continues with response
 
-### 5. Role-Based Views
+### 6. Role-Based Views
 - **GMView**: Full control, all combatants, NPC controls
 - **PlayerView**: Own character focus, action forms only
 - **SharedView**: Narrative display, no controls
 
-## Next Steps (When Design System Ready)
+## Next Steps
 
-1. Review design system tokens and component primitives
-2. Adapt semantic color variables to design system
-3. Build game components using design system foundations
-4. Implement context providers
-5. Wire interrupt system to agent flow
-6. Add role-based view switching
+1. **Create Frontend EventBusContext** - Bridge server EventBus to React via WebSocket
+2. **Build Game Components** - HPBar, DiceDisplay, ConditionBadge using GlyphKit motion
+3. **Implement DialogContext** - Modal queue with resolver pattern
+4. **Add Interrupt System** - Forms that respond to agent requests
+5. **Wire Role-Based Views** - GM/Player/Shared view switching
+6. **Connect Events to Animations** - Map EventTypes to motion variants (see [Event-UI Mapping](./event-ui-mapping.md))

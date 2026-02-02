@@ -11,6 +11,9 @@ pnpm install
 # Build all packages
 pnpm build
 
+# Type check (uses tsgo for fast type checking)
+pnpm tsgo --noEmit
+
 # Run tests
 pnpm test
 

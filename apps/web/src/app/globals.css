@@ -1,24 +1,526 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ============================================
+   MythxEngine 16-Bit TTRPG Theme System
+   ============================================ */
+
+/* Genre Color Palettes */
+@theme {
+  /* Fantasy - Royal purples and golds */
+  --color-gold-50: #fdf9eb;
+  --color-gold-100: #f9efc8;
+  --color-gold-200: #f3dc8e;
+  --color-gold-300: #ecc650;
+  --color-gold-400: #e4b02b;
+  --color-gold-500: #d4a72c;
+  --color-gold-600: #b37f1a;
+  --color-gold-700: #8f5c18;
+  --color-gold-800: #774a1b;
+  --color-gold-900: #653e1c;
+
+  --color-purple-50: #f5f3f7;
+  --color-purple-100: #e8e4ed;
+  --color-purple-200: #d4cce0;
+  --color-purple-300: #b8a9c8;
+  --color-purple-400: #a795b9;
+  --color-purple-500: #9686ab;
+  --color-purple-600: #7a6a8f;
+  --color-purple-700: #645574;
+  --color-purple-800: #534661;
+  --color-purple-900: #453b50;
+
+  /* Sci-Fi - Cyans, magentas, neon greens */
+  --color-cyan-50: #e6faff;
+  --color-cyan-100: #b3f0ff;
+  --color-cyan-200: #80e6ff;
+  --color-cyan-300: #4dddff;
+  --color-cyan-400: #26d6ff;
+  --color-cyan-500: #00d4ff;
+  --color-cyan-600: #00aacc;
+  --color-cyan-700: #008099;
+  --color-cyan-800: #005566;
+  --color-cyan-900: #002b33;
+
+  --color-magenta-50: #ffe6ff;
+  --color-magenta-100: #ffb3ff;
+  --color-magenta-200: #ff80ff;
+  --color-magenta-300: #ff4dff;
+  --color-magenta-400: #ff26ff;
+  --color-magenta-500: #ff00ff;
+  --color-magenta-600: #cc00cc;
+  --color-magenta-700: #990099;
+  --color-magenta-800: #660066;
+  --color-magenta-900: #330033;
+
+  --color-neon-green: #00ff66;
+  --color-neon-yellow: #ffff00;
+  --color-hot-pink: #ff3366;
+
+  /* Paranoia - Clearance levels */
+  --color-infrared: #1a1a1a;
+  --color-red: #cc0000;
+  --color-orange: #ff6600;
+  --color-yellow: #ffcc00;
+  --color-green: #00cc00;
+  --color-blue: #0066cc;
+  --color-indigo: #4b0082;
+  --color-violet: #8b00ff;
+  --color-ultraviolet: #ffffff;
+
+  /* Horror - Blood crimsons and sickly greens */
+  --color-crimson-500: #8b2942;
+  --color-sickly-green-500: #4a8b2a;
+
+  /* Dungeon - Stone grays and torchlight */
+  --color-stone-500: #4a4a58;
+  --color-torchlight-500: #e07020;
+
+  /* Fonts */
+  --font-pixel: "Press Start 2P", monospace;
+  --font-terminal: "VT323", "Courier New", monospace;
+  --font-body: Arial, Helvetica, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ============================================
+   Force Dark Mode (POC - user must find setting)
+   ============================================ */
+:root {
+  color-scheme: dark;
+  image-rendering: pixelated;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+
+  /* Grid unit for pixel-perfect spacing */
+  --grid-unit: 8px;
+
+  /* Default spacing scale */
+  --spacing-0: 0px;
+  --spacing-px: 1px;
+  --spacing-0_5: 4px;
+  --spacing-1: 8px;
+  --spacing-1_5: 12px;
+  --spacing-2: 16px;
+  --spacing-2_5: 20px;
+  --spacing-3: 24px;
+  --spacing-4: 32px;
+  --spacing-5: 40px;
+  --spacing-6: 48px;
+  --spacing-8: 64px;
+  --spacing-10: 80px;
+  --spacing-12: 96px;
+  --spacing-16: 128px;
+
+  /* Border widths */
+  --border-thin: 1px;
+  --border-medium: 2px;
+  --border-thick: 4px;
+  --border-chunky: 8px;
+
+  /* Pixel shadows (no blur for crisp edges) */
+  --shadow-inset: inset 2px 2px 0 rgba(0, 0, 0, 0.5), inset -1px -1px 0 rgba(255, 255, 255, 0.1);
+  --shadow-raised: 2px 2px 0 rgba(0, 0, 0, 0.8), -1px -1px 0 rgba(255, 255, 255, 0.2);
+  --shadow-hard: 4px 4px 0 #000000;
+  --shadow-glow: 0 0 8px currentColor, 0 0 16px currentColor;
+  --shadow-neon: 0 0 4px currentColor, 0 0 8px currentColor, 0 0 16px currentColor;
+
+  /* Font sizes (pixel-perfect) */
+  --text-xs: 8px;
+  --text-sm: 12px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --text-3xl: 40px;
+  --text-4xl: 48px;
+
+  /* Animation timing (retro step-based) */
+  --timing-retro2: steps(2, end);
+  --timing-retro4: steps(4, end);
+  --timing-retro8: steps(8, end);
+  --timing-instant: steps(1, end);
+
+  /* Durations */
+  --duration-instant: 0ms;
+  --duration-fast: 100ms;
+  --duration-normal: 200ms;
+  --duration-slow: 400ms;
+  --duration-very-slow: 800ms;
+}
+
+/* Dark mode colors (default) */
+:root,
+.dark,
+[data-color-scheme="dark"] {
+  --background: #0a0a0c;
+  --background-secondary: #12121a;
+  --background-tertiary: #1a1a24;
+  --foreground: #f0f0f5;
+  --foreground-secondary: #c0c0d0;
+  --foreground-muted: #808090;
+  --surface: #16161e;
+  --surface-elevated: #1e1e28;
+  --surface-overlay: rgba(10, 10, 12, 0.9);
+
+  /* Default to fantasy theme colors */
+  --primary: #9686ab;
+  --primary-foreground: #0a0a0c;
+  --accent: #d4a72c;
+  --accent-foreground: #0a0a0c;
+  --secondary: #8b6914;
+  --success: #2d7a30;
+  --error: #c73030;
+  --warning: #d4a72c;
+  --info: #6686ab;
+}
+
+/* Light mode colors (hidden setting) */
+.light,
+[data-color-scheme="light"] {
+  --background: #f5f0e6;
+  --background-secondary: #ebe5d8;
+  --background-tertiary: #e0d8c8;
+  --foreground: #1a1815;
+  --foreground-secondary: #3a3530;
+  --foreground-muted: #6a6560;
+  --surface: #ffffff;
+  --surface-elevated: #faf8f4;
+  --surface-overlay: rgba(245, 240, 230, 0.95);
+
+  --primary: #9686ab;
+  --primary-foreground: #f5f0e6;
+  --accent: #d4a72c;
+  --accent-foreground: #f5f0e6;
+}
+
+/* ============================================
+   Base Styles
+   ============================================ */
+html {
+  font-family: var(--font-body);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
 }
 
-body,
-html {
-  height: 100%;
+/* ============================================
+   Genre-Specific Effects
+   ============================================ */
+
+/* Scanlines overlay (Sci-Fi) */
+.effect-scanlines {
+  position: relative;
+}
+
+.effect-scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.15),
+    rgba(0, 0, 0, 0.15) 1px,
+    transparent 1px,
+    transparent 2px
+  );
+  pointer-events: none;
+  z-index: 100;
+}
+
+/* CRT glow effect (Sci-Fi) */
+.effect-crt {
+  text-shadow: 0 0 2px currentColor;
+}
+
+.effect-crt-strong {
+  text-shadow: 0 0 4px currentColor, 0 0 8px currentColor;
+}
+
+/* Neon glow borders */
+.effect-glow {
+  box-shadow: 0 0 8px currentColor, 0 0 16px currentColor;
+}
+
+/* Vignette overlay (Horror) */
+.effect-vignette {
+  position: relative;
+}
+
+.effect-vignette::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 50%,
+    rgba(0, 0, 0, 0.5) 100%
+  );
+  pointer-events: none;
+  z-index: 99;
+}
+
+/* Torch flicker animation (Dungeon) */
+@keyframes torch-flicker {
+  0%, 100% { opacity: 1; filter: brightness(1); }
+  25% { opacity: 0.95; filter: brightness(0.95); }
+  50% { opacity: 1; filter: brightness(1.05); }
+  75% { opacity: 0.97; filter: brightness(0.98); }
+}
+
+.effect-torch {
+  animation: torch-flicker 0.5s steps(4, end) infinite;
+}
+
+/* Glitch effect (Sci-Fi) */
+@keyframes glitch {
+  0% { transform: translate(0); }
+  20% { transform: translate(-2px, 2px); }
+  40% { transform: translate(-2px, -2px); }
+  60% { transform: translate(2px, 2px); }
+  80% { transform: translate(2px, -2px); }
+  100% { transform: translate(0); }
+}
+
+.effect-glitch {
+  animation: glitch 0.3s steps(2, end) infinite;
+}
+
+.effect-glitch-hover:hover {
+  animation: glitch 0.3s steps(2, end);
+}
+
+/* ============================================
+   Paranoia Clearance System
+   ============================================ */
+
+/* Full clearance spectrum bar */
+.clearance-bar {
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--color-infrared) 0%,
+    var(--color-red) 14%,
+    var(--color-orange) 28%,
+    var(--color-yellow) 42%,
+    var(--color-green) 57%,
+    var(--color-blue) 71%,
+    var(--color-indigo) 85%,
+    var(--color-violet) 100%
+  );
+}
+
+/* Individual clearance level badges */
+.clearance-infrared { background-color: var(--color-infrared); color: #666; }
+.clearance-red { background-color: var(--color-red); color: white; }
+.clearance-orange { background-color: var(--color-orange); color: black; }
+.clearance-yellow { background-color: var(--color-yellow); color: black; }
+.clearance-green { background-color: var(--color-green); color: black; }
+.clearance-blue { background-color: var(--color-blue); color: white; }
+.clearance-indigo { background-color: var(--color-indigo); color: white; }
+.clearance-violet { background-color: var(--color-violet); color: white; }
+.clearance-ultraviolet { background-color: var(--color-ultraviolet); color: black; }
+
+/* ============================================
+   Pixel Transition Animations
+   ============================================ */
+
+/* Scanline transition */
+@keyframes scanline-in {
+  0% { clip-path: polygon(0 0, 100% 0, 100% 0%, 0 0%); }
+  25% { clip-path: polygon(0 0, 100% 0, 100% 25%, 0 25%); }
+  50% { clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%); }
+  75% { clip-path: polygon(0 0, 100% 0, 100% 75%, 0 75%); }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+
+@keyframes scanline-out {
+  0% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+  25% { clip-path: polygon(0 25%, 100% 25%, 100% 100%, 0 100%); }
+  50% { clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0 100%); }
+  75% { clip-path: polygon(0 75%, 100% 75%, 100% 100%, 0 100%); }
+  100% { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); }
+}
+
+/* Flash transition */
+@keyframes flash-in {
+  0% { opacity: 0; filter: brightness(3); }
+  50% { opacity: 1; filter: brightness(2); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+@keyframes flash-out {
+  0% { opacity: 1; filter: brightness(1); }
+  50% { opacity: 1; filter: brightness(2); }
+  100% { opacity: 0; filter: brightness(3); }
+}
+
+/* Wipe left transition */
+@keyframes wipe-left-in {
+  0% { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); }
+  25% { clip-path: polygon(75% 0, 100% 0, 100% 100%, 75% 100%); }
+  50% { clip-path: polygon(50% 0, 100% 0, 100% 100%, 50% 100%); }
+  75% { clip-path: polygon(25% 0, 100% 0, 100% 100%, 25% 100%); }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+
+/* Pixelate transition */
+@keyframes pixelate-in {
+  0% { opacity: 0; filter: blur(8px); transform: scale(1.1); }
+  25% { opacity: 0.3; filter: blur(6px); transform: scale(1.075); }
+  50% { opacity: 0.6; filter: blur(4px); transform: scale(1.05); }
+  75% { opacity: 0.8; filter: blur(2px); transform: scale(1.025); }
+  100% { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+
+/* Glitch transition */
+@keyframes glitch-in {
+  0% { opacity: 0; transform: translate(0); filter: hue-rotate(0deg); }
+  20% { opacity: 0.4; transform: translate(-4px, 2px); filter: hue-rotate(90deg); }
+  40% { opacity: 0.6; transform: translate(4px, -2px); filter: hue-rotate(180deg); }
+  60% { opacity: 0.8; transform: translate(-2px, -2px); filter: hue-rotate(270deg); }
+  80% { opacity: 0.9; transform: translate(2px, 2px); filter: hue-rotate(360deg); }
+  100% { opacity: 1; transform: translate(0); filter: hue-rotate(0deg); }
+}
+
+/* Transition utility classes */
+.transition-pixel-scanline-in { animation: scanline-in 200ms steps(4, end) forwards; }
+.transition-pixel-scanline-out { animation: scanline-out 200ms steps(4, end) forwards; }
+.transition-pixel-flash-in { animation: flash-in 150ms steps(2, end) forwards; }
+.transition-pixel-flash-out { animation: flash-out 150ms steps(2, end) forwards; }
+.transition-pixel-wipe-in { animation: wipe-left-in 200ms steps(4, end) forwards; }
+.transition-pixel-pixelate-in { animation: pixelate-in 300ms steps(4, end) forwards; }
+.transition-pixel-glitch-in { animation: glitch-in 200ms steps(5, end) forwards; }
+
+/* ============================================
+   Pixel UI Utilities
+   ============================================ */
+
+/* Pixel-perfect borders */
+.border-pixel { border-width: var(--border-medium); border-style: solid; }
+.border-pixel-thin { border-width: var(--border-thin); border-style: solid; }
+.border-pixel-thick { border-width: var(--border-thick); border-style: solid; }
+.border-pixel-chunky { border-width: var(--border-chunky); border-style: solid; }
+
+/* Pixel shadows */
+.shadow-pixel-inset { box-shadow: var(--shadow-inset); }
+.shadow-pixel-raised { box-shadow: var(--shadow-raised); }
+.shadow-pixel-hard { box-shadow: var(--shadow-hard); }
+.shadow-pixel-glow { box-shadow: var(--shadow-glow); }
+.shadow-pixel-neon { box-shadow: var(--shadow-neon); }
+
+/* Font utilities */
+.font-pixel { font-family: var(--font-pixel); }
+.font-terminal { font-family: var(--font-terminal); }
+
+/* No anti-aliasing for crisp pixel text */
+.text-pixel {
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  image-rendering: pixelated;
+}
+
+/* ============================================
+   Accessibility
+   ============================================ */
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Disable specific effects */
+  .effect-glitch,
+  .effect-glitch-hover:hover,
+  .effect-torch {
+    animation: none !important;
+  }
+}
+
+/* Focus-visible styles for keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--accent, #d4a72c);
+  outline-offset: 2px;
+}
+
+/* Remove default focus for mouse users */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Skip link for screen readers */
+.skip-link {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  background: var(--accent);
+  color: var(--background);
+  padding: 8px 16px;
+  z-index: 1000;
+  font-family: var(--font-pixel);
+  font-size: var(--text-sm);
+}
+
+.skip-link:focus {
+  top: 0;
+}
+
+/* Screen reader only content */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* ============================================
+   Mobile-First Utilities
+   ============================================ */
+
+/* Minimum touch target (44x44px per WCAG/Apple HIG) */
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Comfortable tap spacing */
+.tap-spacing {
+  padding: 12px 16px;
+}
+
+/* Full-width on mobile, auto on tablet+ */
+.mobile-full {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .mobile-full {
+    width: auto;
+  }
+}
+
+/* Stack on mobile, row on tablet+ */
+.mobile-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+@media (min-width: 768px) {
+  .mobile-stack {
+    flex-direction: row;
+  }
 }

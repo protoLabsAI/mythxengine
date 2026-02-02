@@ -1,0 +1,321 @@
+"use client";
+
+import { useState } from "react";
+import { PixelButton, PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import type { InterruptFormProps } from "../InterruptRouter";
+import { StressBar } from "@/components/game/StressBar";
+import { OutcomeBadge, type OutcomeType } from "@/components/game/OutcomeBadge";
+import { DiceDisplay } from "@/components/game/DiceDisplay";
+import { cn } from "@/lib/utils";
+
+/**
+ * Context for push roll interrupt
+ */
+interface PushRollContext {
+  /** Current outcome before push */
+  currentOutcome: OutcomeType;
+  /** Original roll total */
+  originalRoll: number;
+  /** Target difficulty */
+  difficulty: number;
+  /** Skill/ability being tested */
+  skill?: string;
+  /** Current stress level */
+  currentStress: number;
+  /** Max stress */
+  maxStress: number;
+  /** Cost to push (usually 2) */
+  pushCost: number;
+  /** Bonus dice expression (usually "1d6") */
+  bonusDice: string;
+}
+
+/**
+ * PushRollForm - Allows player to push a failed/partial roll
+ *
+ * Shows the current outcome and offers the option to spend stress
+ * for bonus dice. Used when a player wants to push their luck.
+ *
+ * @example
+ * Context:
+ * ```json
+ * {
+ *   "currentOutcome": "partial",
+ *   "originalRoll": 12,
+ *   "difficulty": 15,
+ *   "skill": "Stealth",
+ *   "currentStress": 3,
+ *   "maxStress": 9,
+ *   "pushCost": 2,
+ *   "bonusDice": "1d6"
+ * }
+ * ```
+ */
+export function PushRollForm({
+  interrupt,
+  onSubmit,
+  onCancel,
+}: InterruptFormProps) {
+  const [isPushing, setIsPushing] = useState(false);
+  const [pushResult, setPushResult] = useState<{
+    bonusRoll: number;
+    newTotal: number;
+    newOutcome: OutcomeType;
+    traumaTriggered: boolean;
+  } | null>(null);
+
+  const context = interrupt.context as unknown as PushRollContext;
+  const {
+    currentOutcome,
+    originalRoll,
+    difficulty,
+    skill = "Test",
+    currentStress,
+    maxStress = 9,
+    pushCost = 2,
+    bonusDice = "1d6",
+  } = context ?? {};
+
+  const newStressLevel = currentStress + pushCost;
+  const wouldTriggerTrauma = newStressLevel > maxStress;
+  const canAffordPush = currentStress + pushCost <= maxStress + 1; // Can go 1 over to trigger trauma
+
+  // Calculate new outcome based on bonus roll
+  const calculateOutcome = (total: number): OutcomeType => {
+    const margin = total - difficulty;
+    if (margin >= 10) return "critical_success";
+    if (margin >= 0) return "success";
+    if (margin >= -4) return "partial";
+    return "failure";
+  };
+
+  const handlePush = () => {
+    // Roll bonus dice (simplified d6 roll)
+    const diceMatch = bonusDice.match(/(\d+)?d(\d+)/);
+    const numDice = diceMatch ? parseInt(diceMatch[1] || "1") : 1;
+    const dieSize = diceMatch ? parseInt(diceMatch[2]) : 6;
+
+    let bonusRoll = 0;
+    for (let i = 0; i < numDice; i++) {
+      bonusRoll += Math.floor(Math.random() * dieSize) + 1;
+    }
+
+    const newTotal = originalRoll + bonusRoll;
+    const newOutcome = calculateOutcome(newTotal);
+    const traumaTriggered = newStressLevel > maxStress;
+
+    setPushResult({
+      bonusRoll,
+      newTotal,
+      newOutcome,
+      traumaTriggered,
+    });
+    setIsPushing(true);
+  };
+
+  const handleAccept = () => {
+    onSubmit({
+      pushed: true,
+      bonusRoll: pushResult?.bonusRoll ?? 0,
+      newTotal: pushResult?.newTotal ?? originalRoll,
+      newOutcome: pushResult?.newOutcome ?? currentOutcome,
+      stressSpent: pushCost,
+      traumaTriggered: pushResult?.traumaTriggered ?? false,
+    });
+  };
+
+  const handleDecline = () => {
+    onSubmit({
+      pushed: false,
+      bonusRoll: 0,
+      newTotal: originalRoll,
+      newOutcome: currentOutcome,
+      stressSpent: 0,
+      traumaTriggered: false,
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Current result */}
+      <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <span className="text-xs text-gray-500 uppercase">
+              {skill} vs DC {difficulty}
+            </span>
+            <div className="text-2xl font-bold text-gray-200 mt-1">
+              {originalRoll}
+            </div>
+          </div>
+          <OutcomeBadge outcome={currentOutcome} />
+        </div>
+
+        <div className="text-sm text-gray-400">
+          {currentOutcome === "partial"
+            ? "Partial success - you can push for a full success"
+            : currentOutcome === "failure"
+              ? "Failed - you can push to try for success"
+              : "You can still push for a better result"}
+        </div>
+      </div>
+
+      {/* Stress tracker */}
+      <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs text-gray-500 uppercase">Current Stress</span>
+          <span className="text-xs text-gray-500">
+            Push cost: <span className="text-amber-400">+{pushCost}</span>
+          </span>
+        </div>
+        <StressBar
+          current={currentStress}
+          max={maxStress}
+          variant="default"
+        />
+        {wouldTriggerTrauma && (
+          <div className="mt-2 text-xs text-red-400 flex items-center gap-1">
+            <span>⚠</span>
+            <span>Pushing will trigger trauma!</span>
+          </div>
+        )}
+      </div>
+
+      {/* Push action area */}
+      {!isPushing ? (
+        <div className="flex flex-col items-center gap-4 py-4">
+          <div className="text-center">
+            <p className="text-gray-300 mb-2">
+              Spend <span className="text-amber-400 font-bold">{pushCost} stress</span> to roll{" "}
+              <span className="text-blue-400 font-bold">{bonusDice}</span> and add to your total?
+            </p>
+            {wouldTriggerTrauma && (
+              <p className="text-red-400 text-sm">
+                Warning: This will exceed your stress limit!
+              </p>
+            )}
+          </div>
+
+          <div className="flex gap-3">
+            <PixelButton
+              type="button"
+              variant="ghost"
+              onClick={handleDecline}
+              className="px-6 py-3"
+            >
+              Accept Result
+            </PixelButton>
+            <PixelButton
+              type="button"
+              variant="pixel"
+              onClick={handlePush}
+              disabled={!canAffordPush}
+              className={cn(
+                "px-6 py-3",
+                wouldTriggerTrauma
+                  ? "bg-red-600 hover:bg-red-500"
+                  : "bg-amber-600 hover:bg-amber-500"
+              )}
+            >
+              Push It!
+            </PixelButton>
+          </div>
+        </div>
+      ) : (
+        <PixelMotion
+          initial={{ scale: 0.9, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="flex flex-col items-center gap-4 py-4"
+        >
+          {/* Bonus dice result */}
+          <div className="text-center">
+            <span className="text-xs text-gray-500 uppercase mb-2 block">
+              Bonus Roll
+            </span>
+            <DiceDisplay
+              expression={bonusDice}
+              rolls={[pushResult?.bonusRoll ?? 0]}
+              total={pushResult?.bonusRoll ?? 0}
+              variant="default"
+              animate
+            />
+          </div>
+
+          {/* New total and outcome */}
+          <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700 w-full">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs text-gray-500">New Total</span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-gray-200">
+                    {pushResult?.newTotal}
+                  </span>
+                  <span className="text-sm text-gray-500">
+                    ({originalRoll} + {pushResult?.bonusRoll})
+                  </span>
+                </div>
+              </div>
+              {pushResult && (
+                <OutcomeBadge outcome={pushResult.newOutcome} />
+              )}
+            </div>
+          </div>
+
+          {/* Stress cost display */}
+          <div className="text-center">
+            <StressBar
+              current={newStressLevel > maxStress ? maxStress : newStressLevel}
+              max={maxStress}
+              stressed
+              traumaTriggered={pushResult?.traumaTriggered}
+            />
+            {pushResult?.traumaTriggered && (
+              <p className="text-red-400 text-sm mt-2 font-bold">
+                TRAUMA TRIGGERED!
+              </p>
+            )}
+          </div>
+
+          {/* Comparison */}
+          <div className="flex items-center gap-4 text-sm">
+            <div className="text-center">
+              <span className="text-gray-500 block">Before</span>
+              <OutcomeBadge outcome={currentOutcome} variant="compact" />
+            </div>
+            <span className="text-gray-600">→</span>
+            <div className="text-center">
+              <span className="text-gray-500 block">After</span>
+              {pushResult && (
+                <OutcomeBadge outcome={pushResult.newOutcome} variant="compact" />
+              )}
+            </div>
+          </div>
+
+          {/* Accept button */}
+          <PixelButton
+            type="button"
+            variant="pixel"
+            onClick={handleAccept}
+            className="px-6 py-3 bg-blue-600 hover:bg-blue-500"
+          >
+            Continue
+          </PixelButton>
+        </PixelMotion>
+      )}
+
+      {/* Cancel button */}
+      {!isPushing && (
+        <div className="flex justify-end">
+          <PixelButton
+            type="button"
+            variant="ghost"
+            onClick={onCancel}
+            className="text-sm"
+          >
+            Cancel
+          </PixelButton>
+        </div>
+      )}
+    </div>
+  );
+}
