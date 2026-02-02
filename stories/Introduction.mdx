@@ -1,0 +1,111 @@
+{/* Introduction.mdx */}
+import { Meta } from "@storybook/blocks";
+
+<Meta title="Introduction" />
+
+# MythxEngine Theme System
+
+Welcome to the **MythxEngine 16-Bit TTRPG Theme System** - a pixel-perfect theming pipeline for tabletop RPG games.
+
+## Genre Themes
+
+MythxEngine supports 5 distinct visual themes, each designed for a specific TTRPG genre:
+
+| Theme | Genre | Mood |
+|-------|-------|------|
+| **Kingdom Quest** | Fantasy | Royal purples and golds, ornate borders |
+| **Neon Terminal** | Sci-Fi | Cyan and magenta, CRT scanlines, glowing effects |
+| **Alpha Complex** | Paranoia | Red and yellow, clinical aesthetic, clearance levels |
+| **Shadow Realm** | Horror | Blood crimson and sickly green, dark vignette |
+| **Deep Dungeon** | Dungeon Crawl | Stone gray and torchlight, flickering effects |
+
+## Using the Theme Selector
+
+Use the **paintbrush icon** in the Storybook toolbar to switch between themes and see how components adapt to each visual style.
+
+## Design Principles
+
+### Pixel-Perfect Rendering
+- 8px grid unit for all spacing
+- No anti-aliasing on pixel fonts
+- `image-rendering: pixelated` for crisp edges
+- Step-based animations (`steps(4, end)`)
+
+### Dark Mode First
+- Dark mode is forced by default
+- Light mode exists but is hidden (POC only)
+- System preference (`prefers-color-scheme`) is ignored
+
+### Genre-Specific Effects
+- **Sci-Fi**: CRT scanlines, neon glow, glitch animations
+- **Horror**: Vignette overlay, slow transitions
+- **Dungeon**: Torch flicker animation, stone textures
+- **Paranoia**: Clinical flat design, clearance color coding
+
+## Quick Start
+
+```tsx
+import { ThemeProvider, themeRegistry } from "@rpg-mcp/mythx-theme";
+
+function App() {
+  return (
+    <ThemeProvider themes={themeRegistry} defaultTheme="kingdom-quest">
+      <YourGame />
+    </ThemeProvider>
+  );
+}
+```
+
+## CSS Variables
+
+All theme colors are exposed as CSS custom properties:
+
+```css
+/* Primary colors */
+var(--primary)
+var(--accent)
+var(--secondary)
+
+/* Background layers */
+var(--background)
+var(--surface)
+var(--surface-elevated)
+
+/* Text colors */
+var(--foreground)
+var(--foreground-secondary)
+var(--foreground-muted)
+
+/* Semantic colors */
+var(--success)
+var(--error)
+var(--warning)
+var(--info)
+```
+
+## Pixel Utilities
+
+```css
+/* Shadows */
+.shadow-pixel-raised  /* Button/card raised effect */
+.shadow-pixel-inset   /* Pressed/input field effect */
+.shadow-pixel-hard    /* Hard drop shadow */
+.shadow-pixel-glow    /* Neon glow effect */
+
+/* Borders */
+.border-pixel         /* Standard 2px border */
+.border-pixel-thick   /* Heavy 4px border */
+.border-pixel-chunky  /* Extra heavy 8px border */
+
+/* Fonts */
+.font-pixel           /* Press Start 2P */
+.font-terminal        /* VT323 */
+.text-pixel           /* Pixel font + no anti-aliasing */
+
+/* Effects */
+.effect-scanlines     /* Sci-Fi CRT lines */
+.effect-crt           /* Text glow */
+.effect-vignette      /* Horror darkened edges */
+.effect-torch         /* Dungeon flicker */
+.effect-glitch        /* Sci-Fi glitch */
+```
