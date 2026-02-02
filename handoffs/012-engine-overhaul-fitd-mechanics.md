@@ -135,5 +135,5 @@ pnpm tsgo --noEmit
 
 ## Related Documents
 
-- Plan file: `/Users/kj/.claude/plans/velvety-yawning-seahorse.md`
+- Working plan: `velvety-yawning-seahorse.md` (local Claude plan file, not committed)
 - API spec reviewed during Phase 3 (stress tools match expected interface)

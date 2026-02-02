@@ -1,5 +1,5 @@
 /**
- * Tests for three-tier outcome system
+ * Tests for five-tier outcome system
  */
 
 import { describe, it, expect } from "vitest";
@@ -24,6 +24,47 @@ const defaultCriticalRolls = {
   success: [20],
   failure: [1],
 };
+
+/**
+ * Module-scope factory for creating test characters with optional overrides
+ */
+function createTestCharacter(overrides: Partial<Character> = {}): Character {
+  return {
+    id: "test-char",
+    name: "Test Character",
+    abilities: { STR: 2, AGI: 1, WIT: 3, CON: 1 },
+    hp: { current: 20, max: 20 },
+    skills: [
+      { id: "athletics", name: "Athletics", ability: "STR", bonus: 2, description: "Physical" },
+    ],
+    specialAbilities: [],
+    conditions: [],
+    flags: [],
+    background: "Test background",
+    personality: [],
+    psychology: { fears: [], goals: [], ambitions: [], bonds: [], flaws: [] },
+    archetypeId: "test",
+    equipment: { weapons: [], armor: null, gear: [] },
+    ...overrides,
+  };
+}
+
+/**
+ * Factory for creating test enemies
+ */
+function createTestEnemy() {
+  return {
+    id: "test-enemy",
+    name: "Test Enemy",
+    description: "A test enemy",
+    abilities: { STR: 1, AGI: 2, WIT: -1, CON: 0 },
+    hp: { current: 15, max: 15 },
+    conditions: [],
+    attacks: [{ name: "Claw", damage: "d6", ability: "STR" as const }],
+    armor: 1,
+    threat: "standard" as const,
+  };
+}
 
 describe("determineOutcome", () => {
   describe("margin-based outcomes", () => {
@@ -171,26 +212,6 @@ describe("outcome helper functions", () => {
 });
 
 describe("resolveTest returns outcome", () => {
-  function createTestCharacter(): Character {
-    return {
-      id: "test-char",
-      name: "Test Character",
-      abilities: { STR: 2, AGI: 1, WIT: 3, CON: 1 },
-      hp: { current: 20, max: 20 },
-      skills: [
-        { id: "athletics", name: "Athletics", ability: "STR", bonus: 2, description: "Physical" },
-      ],
-      specialAbilities: [],
-      conditions: [],
-      flags: [],
-      background: "Test background",
-      personality: [],
-      psychology: { fears: [], goals: [], ambitions: [], bonds: [], flaws: [] },
-      archetypeId: "test",
-      equipment: { weapons: [], armor: null, gear: [] },
-    };
-  }
-
   it("includes outcome field in result", () => {
     const character = createTestCharacter();
     const rng = createRNG(42);
@@ -261,42 +282,10 @@ describe("resolveTest returns outcome", () => {
 });
 
 describe("resolveAttack returns outcome with graze damage", () => {
-  function createTestCharacter(): Character {
-    return {
-      id: "test-char",
-      name: "Test Character",
-      abilities: { STR: 2, AGI: 1, WIT: 0, CON: 1 },
-      hp: { current: 20, max: 20 },
-      skills: [],
-      specialAbilities: [],
-      conditions: [],
-      flags: [],
-      background: "Test",
-      personality: [],
-      psychology: { fears: [], goals: [], ambitions: [], bonds: [], flaws: [] },
-      archetypeId: "test",
-      equipment: { weapons: [], armor: null, gear: [] },
-    };
-  }
-
-  function createTestEnemy() {
-    return {
-      id: "test-enemy",
-      name: "Test Enemy",
-      description: "A test enemy",
-      abilities: { STR: 1, AGI: 2, WIT: -1, CON: 0 },
-      hp: { current: 15, max: 15 },
-      conditions: [],
-      attacks: [{ name: "Claw", damage: "d6", ability: "STR" as const }],
-      armor: 1,
-      threat: "standard" as const,
-    };
-  }
-
   const weapon: Weapon = { name: "Sword", damage: "d8", ability: "STR" };
 
   it("includes outcome field in attack result", () => {
-    const attacker = createTestCharacter();
+    const attacker = createTestCharacter({ abilities: { STR: 2, AGI: 1, WIT: 0, CON: 1 } });
     const defender = createTestEnemy();
     const rng = createRNG(42);
 
@@ -314,7 +303,7 @@ describe("resolveAttack returns outcome with graze damage", () => {
   });
 
   it("hit boolean is consistent with outcome (backwards compat)", () => {
-    const attacker = createTestCharacter();
+    const attacker = createTestCharacter({ abilities: { STR: 2, AGI: 1, WIT: 0, CON: 1 } });
     const defender = createTestEnemy();
 
     for (let seed = 1; seed <= 100; seed++) {
@@ -332,7 +321,7 @@ describe("resolveAttack returns outcome with graze damage", () => {
   });
 
   it("returns grazeDamage on partial outcomes (50% of full)", () => {
-    const attacker = createTestCharacter();
+    const attacker = createTestCharacter({ abilities: { STR: 2, AGI: 1, WIT: 0, CON: 1 } });
     const defender = createTestEnemy();
 
     // Find a seed that produces a partial outcome
@@ -352,16 +341,16 @@ describe("resolveAttack returns outcome with graze damage", () => {
       }
     }
 
-    if (partialResult) {
-      expect(partialResult.grazeDamage).toBeDefined();
-      expect(partialResult.grazeDamage).toBeGreaterThan(0);
-      expect(partialResult.hit).toBe(false); // Partial is not a "hit" for backwards compat
-      expect(partialResult.damage).toBeUndefined(); // Full damage not present on partial
-    }
+    // Explicitly fail if no partial outcome was found
+    expect(partialResult).not.toBeNull();
+    expect(partialResult!.grazeDamage).toBeDefined();
+    expect(partialResult!.grazeDamage).toBeGreaterThan(0);
+    expect(partialResult!.hit).toBe(false); // Partial is not a "hit" for backwards compat
+    expect(partialResult!.damage).toBeUndefined(); // Full damage not present on partial
   });
 
   it("returns full damage on success outcomes", () => {
-    const attacker = createTestCharacter();
+    const attacker = createTestCharacter({ abilities: { STR: 2, AGI: 1, WIT: 0, CON: 1 } });
     const defender = createTestEnemy();
 
     // Find a seed that produces a success
@@ -381,11 +370,11 @@ describe("resolveAttack returns outcome with graze damage", () => {
       }
     }
 
-    if (successResult) {
-      expect(successResult.damage).toBeDefined();
-      expect(successResult.damage).toBeGreaterThan(0);
-      expect(successResult.grazeDamage).toBeUndefined();
-      expect(successResult.hit).toBe(true);
-    }
+    // Explicitly fail if no success outcome was found
+    expect(successResult).not.toBeNull();
+    expect(successResult!.damage).toBeDefined();
+    expect(successResult!.damage).toBeGreaterThan(0);
+    expect(successResult!.grazeDamage).toBeUndefined();
+    expect(successResult!.hit).toBe(true);
   });
 });
