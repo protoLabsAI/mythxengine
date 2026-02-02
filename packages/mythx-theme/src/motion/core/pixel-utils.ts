@@ -1,0 +1,145 @@
+/**
+ * Utility functions for pixel-perfect animations
+ * Ensures all values snap to integers for crisp rendering
+ */
+
+import type { Transition } from "framer-motion";
+import { pixelEasing, pixelDurations, type PixelDuration, type PixelSteps } from "./pixel-easing.js";
+
+/**
+ * Snap a numeric value to the nearest integer
+ */
+export function snapToPixel(value: number): number {
+  return Math.round(value);
+}
+
+/**
+ * Snap an object's numeric properties to integers
+ */
+export function snapObjectToPixels<T extends Record<string, unknown>>(obj: T): T {
+  const result = { ...obj };
+  for (const key in result) {
+    const value = result[key];
+    if (typeof value === "number") {
+      (result as Record<string, unknown>)[key] = snapToPixel(value);
+    }
+  }
+  return result;
+}
+
+/**
+ * Properties that should be snapped to pixel values
+ */
+const PIXEL_PROPERTIES = new Set([
+  "x",
+  "y",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "width",
+  "height",
+  "translateX",
+  "translateY",
+]);
+
+/**
+ * Properties that should NOT be snapped (stay as floats)
+ * @internal Reserved for future use when we need to explicitly check float properties
+ */
+export const FLOAT_PROPERTIES = new Set([
+  "opacity",
+  "scale",
+  "scaleX",
+  "scaleY",
+  "rotate",
+  "rotateX",
+  "rotateY",
+  "rotateZ",
+]);
+
+/**
+ * Snap animation target values to pixels where appropriate
+ */
+export function snapAnimationTarget<T extends Record<string, unknown>>(target: T): T {
+  const result = { ...target };
+  for (const key in result) {
+    const value = result[key];
+    if (typeof value === "number" && PIXEL_PROPERTIES.has(key)) {
+      (result as Record<string, unknown>)[key] = snapToPixel(value);
+    }
+  }
+  return result;
+}
+
+/**
+ * Create a pixel-perfect transition configuration
+ */
+export function createPixelTransition(
+  stepsOrPreset: number | PixelSteps = 4,
+  durationOrPreset: number | PixelDuration = "normal"
+): Transition {
+  const steps = typeof stepsOrPreset === "number"
+    ? stepsOrPreset
+    : { retro2: 2, retro4: 4, retro8: 8, instant: 1 }[stepsOrPreset];
+
+  const duration = typeof durationOrPreset === "number"
+    ? durationOrPreset
+    : pixelDurations[durationOrPreset];
+
+  return {
+    duration,
+    ease: pixelEasing[`retro${steps}` as PixelSteps] ?? pixelEasing.retro4,
+  };
+}
+
+/**
+ * Create a spring transition with pixel constraints
+ * Note: Springs don't support step easing, so we use tight parameters
+ * for snappy, retro-feeling motion
+ */
+export function createPixelSpring(options?: {
+  stiffness?: number;
+  damping?: number;
+  mass?: number;
+}): Transition {
+  return {
+    type: "spring",
+    stiffness: options?.stiffness ?? 500,
+    damping: options?.damping ?? 30,
+    mass: options?.mass ?? 1,
+    // High stiffness + damping creates snappy motion
+  };
+}
+
+/**
+ * Default pixel transition preset
+ */
+export const defaultPixelTransition = createPixelTransition(4, "normal");
+
+/**
+ * Animation state type for pixel animations
+ */
+export interface PixelAnimationState {
+  x?: number;
+  y?: number;
+  scale?: number;
+  scaleX?: number;
+  scaleY?: number;
+  rotate?: number;
+  opacity?: number;
+  filter?: string;
+  boxShadow?: string;
+  [key: string]: number | string | undefined;
+}
+
+/**
+ * Merge pixel transitions, preferring the second argument's values
+ */
+export function mergeTransitions(
+  base: Transition,
+  override?: Partial<Transition>
+): Transition {
+  if (!override) return base;
+  return { ...base, ...override };
+}

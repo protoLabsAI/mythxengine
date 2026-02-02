@@ -35,6 +35,7 @@ const config: StorybookConfig = {
           "react-dom": join(__dirname, "../node_modules/react-dom"),
 
           // Package aliases
+          "@rpg-mcp/mythx-theme/motion": join(__dirname, "../packages/mythx-theme/src/motion"),
           "@rpg-mcp/mythx-theme": join(__dirname, "../packages/mythx-theme/src"),
           "@/": join(__dirname, "../apps/web/src/"),
         },

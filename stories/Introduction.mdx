@@ -109,3 +109,28 @@ var(--info)
 .effect-torch         /* Dungeon flicker */
 .effect-glitch        /* Sci-Fi glitch */
 ```
+
+## Motion Module (Framer Motion)
+
+For rich animations, the optional `/motion` submodule provides pixel-perfect Framer Motion integration:
+
+```tsx
+import { PixelButton, PixelCard, usePixelAnimation } from "@rpg-mcp/mythx-theme/motion";
+
+// Pre-built animated components
+<PixelButton variant="pixel">Press Start</PixelButton>
+
+// Custom animations
+<PixelMotion
+  as="div"
+  steps={4}
+  duration="fast"
+  whileHover={{ y: -2 }}
+>
+  Hover Me
+</PixelMotion>
+```
+
+**Requires**: `framer-motion` (optional peer dependency)
+
+See the **Motion** section in the sidebar for interactive demos.

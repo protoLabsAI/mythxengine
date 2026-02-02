@@ -1,0 +1,182 @@
+import { Meta } from '@storybook/blocks';
+
+<Meta title="Motion/Overview" />
+
+# GlyphKit Motion
+
+Framer Motion integration for pixel-perfect, retro 16-bit style animations.
+
+## Installation
+
+The motion module requires `framer-motion` as a peer dependency:
+
+```bash
+npm install framer-motion
+# or
+pnpm add framer-motion
+```
+
+## Import
+
+```tsx
+// Import from the motion submodule
+import {
+  PixelButton,
+  PixelCard,
+  usePixelAnimation,
+  pixelEasing,
+} from '@rpg-mcp/mythx-theme/motion';
+```
+
+## Key Concepts
+
+### Step-Based Easing
+
+All animations use `steps(N)` easing to match the retro aesthetic:
+
+| Preset | Steps | Feel |
+|--------|-------|------|
+| `retro2` | 2 | NES-style, very choppy |
+| `retro4` | 4 | SNES-style, classic |
+| `retro8` | 8 | Smoother but still pixelated |
+| `instant` | 1 | Single frame snap |
+
+### Duration Presets
+
+| Preset | Duration | Use Case |
+|--------|----------|----------|
+| `instant` | 0ms | Immediate state change |
+| `fast` | 100ms | Button press, quick feedback |
+| `normal` | 200ms | Standard transitions |
+| `slow` | 400ms | Bar fills, deliberate motion |
+| `verySlow` | 800ms | Dramatic effects |
+
+### Pixel Snapping
+
+Position values (x, y, width, height) are automatically snapped to integers
+to prevent subpixel antialiasing blur.
+
+## Core Components
+
+### PixelMotion
+
+The base wrapper component for any animated element:
+
+```tsx
+<PixelMotion
+  as="button"
+  steps={4}
+  duration="fast"
+  whileHover={{ y: -2 }}
+  whileTap={{ y: 2 }}
+>
+  Press Start
+</PixelMotion>
+```
+
+### PixelButton
+
+Pre-configured button with press effects:
+
+```tsx
+<PixelButton variant="pixel" onClick={handleClick}>
+  Click Me
+</PixelButton>
+```
+
+Variants: `default`, `pixel`, `neon`, `ghost`, `icon`
+
+### PixelCard
+
+Animated cards for selection and hover:
+
+```tsx
+<PixelCard variant="selectable" selected={isSelected}>
+  Card Content
+</PixelCard>
+```
+
+Variants: `default`, `selectable`, `fan`, `flip`, `stack`, `grid`
+
+### PixelDialog
+
+Modal with entry/exit animations:
+
+```tsx
+<PixelDialog open={isOpen} onClose={onClose} variant="slideTop">
+  Dialog Content
+</PixelDialog>
+```
+
+Variants: `slideTop`, `slideBottom`, `slideLeft`, `slideRight`, `scale`, `scaleY`, `fade`
+
+### PixelStatusBar
+
+Health bars and progress indicators:
+
+```tsx
+<PixelStatusBar value={75} max={100} variant="fill" />
+```
+
+Variants: `fill`, `segment`, `damage`, `lowHealth`, `progress`, `countdown`
+
+### PixelIcon
+
+Animated icons and cursors:
+
+```tsx
+<PixelIcon animation="bob">
+  <span>▶</span>
+</PixelIcon>
+```
+
+Animations: `blink`, `bob`, `pulse`, `spin`, `arrow`, `attention`, `wiggle`
+
+## Hooks
+
+### usePixelAnimation
+
+Imperative animation control:
+
+```tsx
+const controls = usePixelAnimation({ steps: 4 });
+
+await controls.animatePixel({ y: -16, opacity: 1 });
+await controls.animatePixel({ y: -32, opacity: 0 });
+```
+
+### usePixelSpring
+
+Spring physics with pixel constraints:
+
+```tsx
+const { value, set } = usePixelSpring({
+  initial: 0,
+  spring: "bouncy",
+});
+```
+
+### useReducedMotion
+
+Accessibility check for prefers-reduced-motion:
+
+```tsx
+const shouldReduceMotion = useReducedMotion();
+```
+
+## Genre Variants
+
+Each theme has specialized animation variants:
+
+- **Fantasy**: chest open, sparkle, magic cast, scroll unfurl
+- **Sci-Fi**: hologram flicker, terminal scan, power up, data stream
+- **Paranoia**: computer eye, violation shake, clearance glow
+- **Horror**: blood drip, shadow creep, heartbeat, flicker
+- **Dungeon**: torch glow, stone rumble, loot drop, door slide
+
+## Accessibility
+
+All motion components automatically respect `prefers-reduced-motion`:
+- Animations are skipped when reduced motion is preferred
+- State changes still occur, just without the visual transition
+- Use `useReducedMotion()` hook for custom behavior
