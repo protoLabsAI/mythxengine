@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
 import { Input } from "../../apps/web/src/components/ui/input";
+import { Label } from "../../apps/web/src/components/ui/label";
 
 /**
- * Input is a basic text input component with consistent styling.
- * Supports all standard HTML input attributes.
+ * Input is a text input component with GlyphKit pixel-perfect theming.
+ * Supports all standard HTML input attributes plus pixel variant styling.
  */
 const meta: Meta<typeof Input> = {
   title: "Components/Input",
@@ -14,7 +15,7 @@ const meta: Meta<typeof Input> = {
   },
   decorators: [
     (Story) => (
-      <div className="w-[300px]">
+      <div className="w-[300px] bg-[var(--background)] p-4">
         <Story />
       </div>
     ),
@@ -24,7 +25,12 @@ const meta: Meta<typeof Input> = {
       control: "select",
       options: ["text", "password", "email", "number", "search", "tel", "url"],
     },
+    variant: {
+      control: "select",
+      options: ["default", "pixel"],
+    },
     disabled: { control: "boolean" },
+    pixelFont: { control: "boolean" },
     placeholder: { control: "text" },
   },
 };
@@ -33,7 +39,7 @@ export default meta;
 type Story = StoryObj<typeof Input>;
 
 /**
- * Default text input
+ * Default text input with GlyphKit theming
  */
 export const Default: Story = {
   args: {
@@ -43,15 +49,39 @@ export const Default: Story = {
 };
 
 /**
- * Input with label
+ * Pixel-perfect retro variant with sharp edges and 2px border
+ */
+export const PixelVariant: Story = {
+  args: {
+    type: "text",
+    variant: "pixel",
+    pixelFont: true,
+    placeholder: "ENTER NAME...",
+  },
+};
+
+/**
+ * Input with label using GlyphKit components
  */
 export const WithLabel: Story = {
   render: () => (
     <div className="space-y-2">
-      <label htmlFor="name" className="text-sm text-gray-300">
-        Character Name
-      </label>
+      <Label htmlFor="name">Character Name</Label>
       <Input id="name" placeholder="Enter your character's name" />
+    </div>
+  ),
+};
+
+/**
+ * Pixel-style input with pixel-style label
+ */
+export const PixelWithLabel: Story = {
+  render: () => (
+    <div className="space-y-2">
+      <Label htmlFor="char" variant="pixel" required>
+        Character Name
+      </Label>
+      <Input id="char" variant="pixel" pixelFont placeholder="ARAGORN" />
     </div>
   ),
 };
@@ -123,11 +153,11 @@ export const Controlled: Story = {
           onChange={(e) => setValue(e.target.value)}
           placeholder="Type something..."
         />
-        <div className="text-sm text-gray-400">
-          Value: <span className="text-gray-200">{value || "(empty)"}</span>
+        <div className="text-sm text-[var(--foreground-muted)]">
+          Value: <span className="text-[var(--foreground)]">{value || "(empty)"}</span>
         </div>
-        <div className="text-sm text-gray-400">
-          Length: <span className="text-gray-200">{value.length}</span>
+        <div className="text-sm text-[var(--foreground-muted)]">
+          Length: <span className="text-[var(--foreground)]">{value.length}</span>
         </div>
       </div>
     );
@@ -135,51 +165,51 @@ export const Controlled: Story = {
 };
 
 /**
- * Form with multiple inputs
+ * Form with multiple inputs using GlyphKit styling
  */
 export const FormExample: Story = {
   render: () => (
-    <form className="w-[350px] space-y-4 p-4 bg-gray-800 rounded-lg">
+    <form className="w-[350px] space-y-4 p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
       <div className="space-y-2">
-        <label htmlFor="char-name" className="text-sm text-gray-300">
+        <Label htmlFor="char-name" variant="pixel">
           Character Name
-        </label>
-        <Input id="char-name" placeholder="Aragorn" />
+        </Label>
+        <Input id="char-name" variant="pixel" placeholder="Aragorn" />
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="char-class" className="text-sm text-gray-300">
+        <Label htmlFor="char-class" variant="pixel">
           Class
-        </label>
-        <Input id="char-class" placeholder="Ranger" />
+        </Label>
+        <Input id="char-class" variant="pixel" placeholder="Ranger" />
       </div>
 
       <div className="grid grid-cols-3 gap-2">
         <div className="space-y-2">
-          <label htmlFor="str" className="text-xs text-gray-400">
+          <Label htmlFor="str" variant="pixel" className="text-[10px]">
             STR
-          </label>
-          <Input id="str" type="number" placeholder="10" />
+          </Label>
+          <Input id="str" type="number" variant="pixel" placeholder="10" />
         </div>
         <div className="space-y-2">
-          <label htmlFor="dex" className="text-xs text-gray-400">
+          <Label htmlFor="dex" variant="pixel" className="text-[10px]">
             DEX
-          </label>
-          <Input id="dex" type="number" placeholder="10" />
+          </Label>
+          <Input id="dex" type="number" variant="pixel" placeholder="10" />
         </div>
         <div className="space-y-2">
-          <label htmlFor="con" className="text-xs text-gray-400">
+          <Label htmlFor="con" variant="pixel" className="text-[10px]">
             CON
-          </label>
-          <Input id="con" type="number" placeholder="10" />
+          </Label>
+          <Input id="con" type="number" variant="pixel" placeholder="10" />
         </div>
       </div>
 
       <button
         type="button"
-        className="w-full py-2 bg-purple-600 text-white rounded hover:bg-purple-700"
+        className="w-full py-2 bg-[var(--primary)] text-white rounded-none border-2 border-[var(--primary)] font-pixel text-sm hover:brightness-110 transition-all"
       >
-        Create Character
+        CREATE CHARACTER
       </button>
     </form>
   ),
@@ -192,15 +222,15 @@ export const Sizes: Story = {
   render: () => (
     <div className="space-y-4">
       <div className="space-y-1">
-        <div className="text-xs text-gray-500">Default (h-9)</div>
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel">Default (h-9)</div>
         <Input placeholder="Default size" className="w-[300px]" />
       </div>
       <div className="space-y-1">
-        <div className="text-xs text-gray-500">Small (h-8)</div>
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel">Small (h-8)</div>
         <Input placeholder="Small size" className="w-[300px] h-8 text-xs" />
       </div>
       <div className="space-y-1">
-        <div className="text-xs text-gray-500">Large (h-11)</div>
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel">Large (h-11)</div>
         <Input placeholder="Large size" className="w-[300px] h-11 text-base" />
       </div>
     </div>
@@ -213,7 +243,7 @@ export const Sizes: Story = {
 export const WithIcon: Story = {
   render: () => (
     <div className="relative">
-      <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+      <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--foreground-muted)]">
         🔍
       </span>
       <Input placeholder="Search characters..." className="pl-10" aria-label="Search" />
@@ -227,17 +257,15 @@ export const WithIcon: Story = {
 export const ErrorState: Story = {
   render: () => (
     <div className="space-y-2">
-      <label htmlFor="error-input" className="text-sm text-gray-300">
-        Email Address
-      </label>
+      <Label htmlFor="error-input">Email Address</Label>
       <Input
         id="error-input"
         type="email"
         placeholder="email@example.com"
         defaultValue="invalid-email"
-        className="border-red-500 focus:border-red-500 focus:ring-red-500"
+        className="border-[var(--error)] focus:border-[var(--error)] focus:ring-[var(--error)]"
       />
-      <p className="text-xs text-red-500">Please enter a valid email address</p>
+      <p className="text-xs text-[var(--error)]">Please enter a valid email address</p>
     </div>
   ),
 };
@@ -248,9 +276,9 @@ export const ErrorState: Story = {
 export const Required: Story = {
   render: () => (
     <div className="space-y-2">
-      <label htmlFor="required-input" className="text-sm text-gray-300">
-        Character Name <span className="text-red-500">*</span>
-      </label>
+      <Label htmlFor="required-input" required>
+        Character Name
+      </Label>
       <Input
         id="required-input"
         placeholder="Enter your character's name"
@@ -266,16 +294,14 @@ export const Required: Story = {
 export const ReadOnly: Story = {
   render: () => (
     <div className="space-y-2">
-      <label htmlFor="readonly-input" className="text-sm text-gray-300">
-        Session ID
-      </label>
+      <Label htmlFor="readonly-input">Session ID</Label>
       <Input
         id="readonly-input"
         value="abc-123-xyz-789"
         readOnly
-        className="bg-gray-800 cursor-default"
+        className="bg-[var(--surface-elevated)] cursor-default"
       />
-      <p className="text-xs text-gray-500">This value can be selected and copied but not edited</p>
+      <p className="text-xs text-[var(--foreground-muted)]">This value can be selected and copied but not edited</p>
     </div>
   ),
 };

@@ -3,8 +3,8 @@ import React from "react";
 import { ScrollArea } from "../../apps/web/src/components/ui/scroll-area";
 
 /**
- * ScrollArea is a simple scrollable container component.
- * Provides consistent scrolling behavior with minimal styling.
+ * ScrollArea is a scrollable container with GlyphKit pixel-perfect theming.
+ * Provides consistent scrolling behavior with optional pixel-style scrollbars.
  */
 const meta: Meta<typeof ScrollArea> = {
   title: "Components/ScrollArea",
@@ -13,6 +13,11 @@ const meta: Meta<typeof ScrollArea> = {
     layout: "centered",
   },
   argTypes: {
+    variant: {
+      control: "select",
+      options: ["default", "pixel"],
+    },
+    pixelScrollbar: { control: "boolean" },
     className: {
       control: "text",
       description: "Additional CSS classes for styling",
@@ -28,30 +33,62 @@ export default meta;
 type Story = StoryObj<typeof ScrollArea>;
 
 /**
- * Default scroll area with text content
+ * Default scroll area with GlyphKit theming
  */
 export const Default: Story = {
   render: () => (
-    <ScrollArea className="h-[200px] w-[350px] rounded-lg border border-gray-700 p-4 bg-gray-800">
+    <ScrollArea className="h-[200px] w-[350px] rounded-none border-2 border-[var(--foreground-muted)]/30 p-4 bg-[var(--surface)]">
       <div className="space-y-4">
-        <h4 className="text-sm font-medium text-gray-200">Scroll Content</h4>
-        <p className="text-sm text-gray-400">
+        <h4 className="text-sm font-pixel text-[var(--foreground)]">Scroll Content</h4>
+        <p className="text-sm text-[var(--foreground-muted)]">
           Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do
           eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad
           minim veniam, quis nostrud exercitation ullamco laboris.
         </p>
-        <p className="text-sm text-gray-400">
+        <p className="text-sm text-[var(--foreground-muted)]">
           Duis aute irure dolor in reprehenderit in voluptate velit esse cillum
           dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non
           proident.
         </p>
-        <p className="text-sm text-gray-400">
+        <p className="text-sm text-[var(--foreground-muted)]">
           Sunt in culpa qui officia deserunt mollit anim id est laborum. Sed ut
           perspiciatis unde omnis iste natus error sit voluptatem accusantium.
         </p>
-        <p className="text-sm text-gray-400">
+        <p className="text-sm text-[var(--foreground-muted)]">
           Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut
           fugit, sed quia consequuntur magni dolores eos qui ratione.
+        </p>
+      </div>
+    </ScrollArea>
+  ),
+};
+
+/**
+ * Pixel variant with custom scrollbar styling
+ */
+export const PixelVariant: Story = {
+  render: () => (
+    <ScrollArea
+      variant="pixel"
+      pixelScrollbar
+      className="h-[200px] w-[350px] border-2 border-[var(--foreground-muted)]/30 p-4 bg-[var(--surface)]"
+    >
+      <div className="space-y-4">
+        <h4 className="text-sm font-pixel text-[var(--foreground)]">SCROLL CONTENT</h4>
+        <p className="text-sm text-[var(--foreground-muted)] font-pixel">
+          This scroll area uses the pixel variant with custom scrollbar styling
+          that matches the retro 16-bit aesthetic.
+        </p>
+        <p className="text-sm text-[var(--foreground-muted)] font-pixel">
+          The scrollbar has a chunky appearance with themed colors from CSS
+          variables for full whitelabel support.
+        </p>
+        <p className="text-sm text-[var(--foreground-muted)] font-pixel">
+          Scroll down to see more content and test the scrollbar behavior.
+        </p>
+        <p className="text-sm text-[var(--foreground-muted)] font-pixel">
+          Works across all five genre themes: Fantasy, Sci-Fi, Horror, Modern,
+          and Steampunk.
         </p>
       </div>
     </ScrollArea>
@@ -69,14 +106,18 @@ export const ListContent: Story = {
     }));
 
     return (
-      <ScrollArea className="h-[300px] w-[250px] rounded-lg border border-gray-700 bg-gray-800">
+      <ScrollArea
+        variant="pixel"
+        pixelScrollbar
+        className="h-[300px] w-[250px] border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)]"
+      >
         <div className="p-4">
-          <h4 className="text-sm font-medium text-gray-200 mb-3">Item List</h4>
+          <h4 className="text-sm font-pixel text-[var(--foreground)] mb-3">ITEM LIST</h4>
           <div className="space-y-2">
             {items.map((item) => (
               <div
                 key={item.id}
-                className="p-2 rounded bg-gray-700/50 text-sm text-gray-300 hover:bg-gray-700 cursor-pointer"
+                className="p-2 rounded-none border-2 border-[var(--foreground-muted)]/20 bg-[var(--surface-elevated)] text-sm text-[var(--foreground-secondary)] hover:border-[var(--accent)]/50 hover:text-[var(--foreground)] cursor-pointer transition-colors"
               >
                 {item.name}
               </div>
@@ -105,23 +146,27 @@ export const CharacterList: Story = {
     ];
 
     return (
-      <ScrollArea className="h-[280px] w-[320px] rounded-lg border border-gray-700 bg-gray-800">
+      <ScrollArea
+        variant="pixel"
+        pixelScrollbar
+        className="h-[280px] w-[320px] border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)]"
+      >
         <div className="p-3 space-y-2">
           {characters.map((char) => (
             <div
               key={char.name}
-              className="p-3 rounded bg-gray-700/50 border border-gray-600"
+              className="p-3 rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface-elevated)]"
             >
               <div className="flex justify-between items-start">
                 <div>
-                  <div className="text-sm font-medium text-gray-200">
+                  <div className="text-sm font-pixel text-[var(--foreground)]">
                     {char.name}
                   </div>
-                  <div className="text-xs text-gray-400">
+                  <div className="text-xs text-[var(--foreground-muted)]">
                     Level {char.level} {char.class}
                   </div>
                 </div>
-                <div className="text-xs text-green-400">{char.hp}</div>
+                <div className="text-xs text-green-400 font-mono">{char.hp}</div>
               </div>
             </div>
           ))}
@@ -139,12 +184,16 @@ export const HorizontalScroll: Story = {
     const items = Array.from({ length: 10 }, (_, i) => i + 1);
 
     return (
-      <ScrollArea className="w-[400px] rounded-lg border border-gray-700 bg-gray-800 overflow-x-auto">
+      <ScrollArea
+        variant="pixel"
+        pixelScrollbar
+        className="w-[400px] border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)] overflow-x-auto"
+      >
         <div className="flex gap-3 p-4" style={{ width: "max-content" }}>
           {items.map((item) => (
             <div
               key={item}
-              className="w-24 h-24 flex items-center justify-center rounded-lg bg-gray-700 border border-gray-600 text-gray-300 flex-shrink-0"
+              className="w-24 h-24 flex items-center justify-center rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface-elevated)] text-[var(--foreground-secondary)] font-pixel flex-shrink-0"
             >
               Card {item}
             </div>
@@ -174,6 +223,7 @@ export const LogEntries: Story = {
       { time: "14:33:15", type: "status", message: "Orc Grunt is defeated!" },
     ];
 
+    // Keep semantic colors for log types - these indicate game state
     const typeColors: Record<string, string> = {
       combat: "text-red-400",
       roll: "text-yellow-400",
@@ -183,12 +233,16 @@ export const LogEntries: Story = {
     };
 
     return (
-      <ScrollArea className="h-[250px] w-[450px] rounded-lg border border-gray-700 bg-gray-900">
+      <ScrollArea
+        variant="pixel"
+        pixelScrollbar
+        className="h-[250px] w-[450px] border-2 border-[var(--foreground-muted)]/30 bg-[var(--background)]"
+      >
         <div className="p-2 space-y-1 font-mono text-xs">
           {logs.map((log, i) => (
             <div key={`${log.time}-${i}`} className="flex gap-2">
-              <span className="text-gray-600">[{log.time}]</span>
-              <span className={typeColors[log.type] || "text-gray-400"}>{log.message}</span>
+              <span className="text-[var(--foreground-muted)]/50">[{log.time}]</span>
+              <span className={typeColors[log.type] || "text-[var(--foreground-muted)]"}>{log.message}</span>
             </div>
           ))}
         </div>
@@ -202,14 +256,18 @@ export const LogEntries: Story = {
  */
 export const NestedScroll: Story = {
   render: () => (
-    <ScrollArea className="h-[300px] w-[400px] rounded-lg border border-gray-700 bg-gray-800 p-4">
-      <h3 className="text-sm font-medium text-gray-200 mb-3">Party Members</h3>
+    <ScrollArea
+      variant="pixel"
+      pixelScrollbar
+      className="h-[300px] w-[400px] border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)] p-4"
+    >
+      <h3 className="text-sm font-pixel text-[var(--foreground)] mb-3">PARTY MEMBERS</h3>
 
       <div className="space-y-4">
-        <div className="p-3 rounded bg-gray-700/50 border border-gray-600">
-          <div className="text-sm font-medium text-gray-200 mb-2">Elara - Inventory</div>
-          <ScrollArea className="h-[80px] bg-gray-800 rounded p-2">
-            <div className="space-y-1 text-xs text-gray-400">
+        <div className="p-3 rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface-elevated)]">
+          <div className="text-sm font-pixel text-[var(--foreground)] mb-2">Elara - Inventory</div>
+          <ScrollArea pixelScrollbar className="h-[80px] bg-[var(--background)] rounded-none border border-[var(--foreground-muted)]/20 p-2">
+            <div className="space-y-1 text-xs text-[var(--foreground-muted)]">
               <div>Shortsword +1</div>
               <div>Leather Armor</div>
               <div>Thieves Tools</div>
@@ -220,10 +278,10 @@ export const NestedScroll: Story = {
           </ScrollArea>
         </div>
 
-        <div className="p-3 rounded bg-gray-700/50 border border-gray-600">
-          <div className="text-sm font-medium text-gray-200 mb-2">Theron - Inventory</div>
-          <ScrollArea className="h-[80px] bg-gray-800 rounded p-2">
-            <div className="space-y-1 text-xs text-gray-400">
+        <div className="p-3 rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface-elevated)]">
+          <div className="text-sm font-pixel text-[var(--foreground)] mb-2">Theron - Inventory</div>
+          <ScrollArea pixelScrollbar className="h-[80px] bg-[var(--background)] rounded-none border border-[var(--foreground-muted)]/20 p-2">
+            <div className="space-y-1 text-xs text-[var(--foreground-muted)]">
               <div>Longsword</div>
               <div>Shield</div>
               <div>Chain Mail</div>
@@ -234,10 +292,10 @@ export const NestedScroll: Story = {
           </ScrollArea>
         </div>
 
-        <div className="p-3 rounded bg-gray-700/50 border border-gray-600">
-          <div className="text-sm font-medium text-gray-200 mb-2">Grimrok - Inventory</div>
-          <ScrollArea className="h-[80px] bg-gray-800 rounded p-2">
-            <div className="space-y-1 text-xs text-gray-400">
+        <div className="p-3 rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface-elevated)]">
+          <div className="text-sm font-pixel text-[var(--foreground)] mb-2">Grimrok - Inventory</div>
+          <ScrollArea pixelScrollbar className="h-[80px] bg-[var(--background)] rounded-none border border-[var(--foreground-muted)]/20 p-2">
+            <div className="space-y-1 text-xs text-[var(--foreground-muted)]">
               <div>Staff of Fire</div>
               <div>Robes of Protection</div>
               <div>Spellbook</div>
@@ -257,8 +315,12 @@ export const NestedScroll: Story = {
  */
 export const SmallScroll: Story = {
   render: () => (
-    <ScrollArea className="h-[100px] w-[200px] rounded border border-gray-700 bg-gray-800 p-2">
-      <div className="space-y-1 text-xs text-gray-400">
+    <ScrollArea
+      variant="pixel"
+      pixelScrollbar
+      className="h-[100px] w-[200px] border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)] p-2"
+    >
+      <div className="space-y-1 text-xs text-[var(--foreground-muted)]">
         <div>Potion of Healing</div>
         <div>Potion of Strength</div>
         <div>Scroll of Fireball</div>
