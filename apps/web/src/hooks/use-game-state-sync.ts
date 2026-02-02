@@ -29,6 +29,59 @@ interface ClockPayload {
 }
 
 /**
+ * GM channel event types
+ */
+interface GMEventPayload {
+  type: "gm_only";
+  message?: string;
+}
+
+/**
+ * Type guard for TimePayload
+ */
+function isTimePayload(payload: unknown): payload is TimePayload {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "time" in payload &&
+    typeof (payload as TimePayload).time === "object"
+  );
+}
+
+/**
+ * Type guard for ClockPayload
+ */
+function isClockPayload(payload: unknown): payload is ClockPayload {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "id" in payload &&
+    "name" in payload &&
+    "segments" in payload &&
+    "filled" in payload
+  );
+}
+
+/**
+ * Type guard for snapshot payload
+ */
+function isSnapshotPayload(payload: unknown): payload is {
+  worldPackId: string | null;
+  characters: CharacterSnapshot[];
+  combat: CombatSnapshot | null;
+  time: TimeSnapshot;
+  lastUpdated: string;
+} {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "characters" in payload &&
+    "time" in payload &&
+    "lastUpdated" in payload
+  );
+}
+
+/**
  * useGameStateSync - Subscribes to EventBus for real-time game state updates
  *
  * This hook connects the WebSocket EventBus to the GameStateContext reducer.
@@ -75,24 +128,22 @@ export function useGameStateSync(sessionId: string) {
       subscribe<unknown>(`session:${sessionId}:state`, (event) => {
         switch (event.type) {
           case "TIME_ADVANCED": {
-            const timePayload = event.payload as TimePayload;
-            if (timePayload?.time) {
-              dispatch({ type: "UPDATE_TIME", payload: timePayload.time });
+            if (isTimePayload(event.payload)) {
+              dispatch({ type: "UPDATE_TIME", payload: event.payload.time });
             }
             break;
           }
           case "CLOCK_TICKED":
           case "CLOCK_STARTED": {
-            const clockPayload = event.payload as ClockPayload;
-            if (clockPayload?.id) {
+            if (isClockPayload(event.payload)) {
               dispatch({
                 type: "UPDATE_CLOCK",
                 payload: {
-                  id: clockPayload.id,
-                  name: clockPayload.name,
-                  segments: clockPayload.segments,
-                  filled: clockPayload.filled,
-                  type: clockPayload.type,
+                  id: event.payload.id,
+                  name: event.payload.name,
+                  segments: event.payload.segments,
+                  filled: event.payload.filled,
+                  type: event.payload.type,
                 },
               });
             }
@@ -100,15 +151,8 @@ export function useGameStateSync(sessionId: string) {
           }
           case "SNAPSHOT_UPDATED": {
             // Full snapshot sync
-            const snapshot = event.payload as {
-              worldPackId: string | null;
-              characters: CharacterSnapshot[];
-              combat: CombatSnapshot | null;
-              time: TimeSnapshot;
-              lastUpdated: string;
-            };
-            if (snapshot) {
-              dispatch({ type: "SET_SNAPSHOT", payload: { ...snapshot, sessionId } });
+            if (isSnapshotPayload(event.payload)) {
+              dispatch({ type: "SET_SNAPSHOT", payload: { ...event.payload, sessionId } });
             }
             break;
           }
@@ -118,9 +162,9 @@ export function useGameStateSync(sessionId: string) {
 
     // Subscribe to GM-specific updates
     unsubscribes.push(
-      subscribe<unknown>(`session:${sessionId}:gm`, (event) => {
+      subscribe<GMEventPayload>(`session:${sessionId}:gm`, (event) => {
         // Handle GM-specific events if needed
-        console.log("[useGameStateSync] GM event:", event.type);
+        console.log("[useGameStateSync] GM event:", event.type, event.payload);
       })
     );
 

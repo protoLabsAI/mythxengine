@@ -32,13 +32,13 @@ export function useAgentEventConsumer(agentName = "rpgAgent") {
     if (!events || events.length === 0) return;
 
     // Process new events
-    for (const event of events) {
-      // Create a unique key for this event
-      const eventKey = `${event.type}-${event.timestamp}`;
+    events.forEach((event, index) => {
+      // Create a unique key for this event using timestamp and index to ensure uniqueness
+      const eventKey = `${event.type}-${event.timestamp}-${index}`;
 
       // Skip already processed events
       if (processedEventsRef.current.has(eventKey)) {
-        continue;
+        return;
       }
 
       // Mark as processed
@@ -46,7 +46,7 @@ export function useAgentEventConsumer(agentName = "rpgAgent") {
 
       // Dispatch based on event type
       dispatchEventToGameState(event, dispatch);
-    }
+    });
 
     // Clean up old processed events (keep last 100)
     if (processedEventsRef.current.size > 200) {
@@ -110,17 +110,29 @@ function dispatchEventToGameState(
       break;
 
     case "DAMAGE_TAKEN":
-      // Could update character HP from this event
+      // Update character HP from damage event
       if (hasDamageTakenPayload(payload)) {
-        // Need to fetch full character to update
-        console.log("[AgentEventConsumer] DAMAGE_TAKEN:", payload);
+        dispatch({
+          type: "UPDATE_CHARACTER_HP",
+          payload: {
+            characterId: payload.characterId,
+            hp: payload.hpRemaining,
+          },
+        });
       }
       break;
 
     case "STRESS_CHANGED":
-      // Could update character stress from this event
-      if (hasCharacterId(payload)) {
-        console.log("[AgentEventConsumer] STRESS_CHANGED:", payload);
+      // Update character stress from stress change event
+      if (hasStressChangedPayload(payload)) {
+        dispatch({
+          type: "UPDATE_CHARACTER_STRESS",
+          payload: {
+            characterId: payload.characterId,
+            stress: payload.newStress,
+            maxStress: payload.maxStress,
+          },
+        });
       }
       break;
 
@@ -205,14 +217,6 @@ function isClockPayload(payload: unknown): payload is {
   );
 }
 
-function hasCharacterId(payload: unknown): payload is { characterId: string } {
-  return (
-    typeof payload === "object" &&
-    payload !== null &&
-    "characterId" in payload
-  );
-}
-
 function hasDamageTakenPayload(payload: unknown): payload is {
   characterId: string;
   hpRemaining: number;
@@ -222,5 +226,19 @@ function hasDamageTakenPayload(payload: unknown): payload is {
     payload !== null &&
     "characterId" in payload &&
     "hpRemaining" in payload
+  );
+}
+
+function hasStressChangedPayload(payload: unknown): payload is {
+  characterId: string;
+  newStress: number;
+  maxStress: number;
+} {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "characterId" in payload &&
+    "newStress" in payload &&
+    "maxStress" in payload
   );
 }

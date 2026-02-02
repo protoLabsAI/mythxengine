@@ -74,7 +74,7 @@ export default function GameSessionClient() {
           <GameEventActionsRegistrar sessionId={sessionId} />
           <main className="h-screen bg-[var(--background)]">
             <ViewRouter
-              role="gm" // Hardcoded for now until auth is added
+              viewRole="gm" // Hardcoded for now until auth is added
               sessionId={sessionId}
               worldId={worldId}
               chatComponent={

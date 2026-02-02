@@ -7,6 +7,29 @@ import type { GMMove } from "@/components/game/GMMovesSuggestion";
 import { cn } from "@/lib/utils";
 
 /**
+ * Valid GM move values for type guard
+ */
+const VALID_GM_MOVES: Set<string> = new Set([
+  "reveal_unwelcome_truth",
+  "show_signs_of_doom",
+  "offer_hard_bargain",
+  "tick_clock",
+  "separate_party",
+  "put_someone_in_spot",
+  "use_their_flaw",
+  "drain_resources",
+  "turn_move_against_them",
+  "inflict_harm",
+]);
+
+/**
+ * Type guard for GMMove
+ */
+function isGMMove(value: string): value is GMMove {
+  return VALID_GM_MOVES.has(value);
+}
+
+/**
  * Props for TestOutcomeCard component
  */
 export interface TestOutcomeCardProps {
@@ -80,24 +103,28 @@ export function TestOutcomeCard({
     );
   }
 
-  // suggestedMoves should already be GMMove strings
-  const gmMoves: GMMove[] | undefined = suggestedMoves as GMMove[] | undefined;
+  // Filter and validate suggested moves using type guard
+  const gmMoves: GMMove[] | undefined = suggestedMoves
+    ?.filter(isGMMove);
 
   // Build the TestOutcome object for OutcomeDisplay
+  // Only include roll object if we have actual roll data
   const testOutcome: TestOutcome = {
     outcome,
-    roll: {
-      expression,
-      rolls: roll ? [roll] : [],
-      total: roll ?? 0,
-    },
-    difficulty: difficulty ?? 0,
+    roll: roll !== undefined
+      ? {
+          expression,
+          rolls: [roll],
+          total: roll,
+        }
+      : undefined,
+    difficulty,
     margin,
     position,
     effectLevel: effect,
     skill,
     characterName,
-    suggestedMoves: gmMoves,
+    suggestedMoves: gmMoves && gmMoves.length > 0 ? gmMoves : undefined,
   };
 
   return (

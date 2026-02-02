@@ -13,8 +13,8 @@ export type UserRole = "gm" | "player" | "shared";
  * Props for ViewRouter component
  */
 export interface ViewRouterProps {
-  /** Current user's role */
-  role: UserRole;
+  /** Current user's view role (renamed from 'role' to avoid ARIA collision) */
+  viewRole: UserRole;
   /** Session ID */
   sessionId: string;
   /** World pack ID for agent context */
@@ -35,7 +35,7 @@ export interface ViewRouterProps {
  * @example
  * ```tsx
  * <ViewRouter
- *   role={currentUserRole}
+ *   viewRole={currentUserRole}
  *   sessionId={sessionId}
  *   characterId={assignedCharacterId}
  *   chatComponent={<ChatInterface />}
@@ -43,14 +43,14 @@ export interface ViewRouterProps {
  * ```
  */
 export function ViewRouter({
-  role,
+  viewRole,
   sessionId,
   worldId,
   characterId,
   chatComponent,
   className,
 }: ViewRouterProps) {
-  switch (role) {
+  switch (viewRole) {
     case "gm":
       return (
         <GMView

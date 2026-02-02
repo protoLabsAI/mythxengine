@@ -123,8 +123,8 @@ export function CharacterUpdateCard({
       {changes.length > 0 && (
         <div className="mb-2">
           <ul className="space-y-1">
-            {changes.map((change, index) => (
-              <li key={index} className="text-sm text-[var(--foreground-secondary)] flex items-start gap-2">
+            {changes.map((change) => (
+              <li key={change} className="text-sm text-[var(--foreground-secondary)] flex items-start gap-2">
                 <span className="text-[var(--accent)]">&bull;</span>
                 {change}
               </li>

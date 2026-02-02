@@ -85,6 +85,8 @@ type GameStateAction =
   | { type: "SET_SNAPSHOT"; payload: GameSnapshot }
   | { type: "UPDATE_CHARACTERS"; payload: CharacterSnapshot[] }
   | { type: "UPDATE_CHARACTER"; payload: CharacterSnapshot }
+  | { type: "UPDATE_CHARACTER_HP"; payload: { characterId: string; hp: number } }
+  | { type: "UPDATE_CHARACTER_STRESS"; payload: { characterId: string; stress: number; maxStress: number } }
   | { type: "UPDATE_COMBAT"; payload: CombatSnapshot | null }
   | { type: "UPDATE_TIME"; payload: TimeSnapshot }
   | { type: "SET_CLOCKS"; payload: Clock[] }
@@ -174,6 +176,32 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
         ...state,
         characters: state.characters.map((c) =>
           c.id === action.payload.id ? action.payload : c
+        ),
+      };
+
+    case "UPDATE_CHARACTER_HP":
+      return {
+        ...state,
+        characters: state.characters.map((c) =>
+          c.id === action.payload.characterId
+            ? { ...c, hp: action.payload.hp }
+            : c
+        ),
+      };
+
+    case "UPDATE_CHARACTER_STRESS":
+      return {
+        ...state,
+        characters: state.characters.map((c) =>
+          c.id === action.payload.characterId
+            ? {
+                ...c,
+                stress: {
+                  current: action.payload.stress,
+                  max: action.payload.maxStress,
+                },
+              }
+            : c
         ),
       };
 

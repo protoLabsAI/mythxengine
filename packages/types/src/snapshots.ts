@@ -109,17 +109,155 @@ export type GameSnapshot = z.infer<typeof GameSnapshotSchema>;
 // ============================================================================
 
 /**
- * Game event for frontend synchronization.
- * These are emitted by tools and synced to the frontend for rendering.
+ * Event type constants for type safety
  */
-export const GameEventForSyncSchema = z.object({
-  /** Event type identifier */
-  type: z.string(),
-  /** Timestamp when the event occurred */
+export const GameEventTypes = {
+  CHARACTER_UPDATED: "CHARACTER_UPDATED",
+  COMBAT_STARTED: "COMBAT_STARTED",
+  COMBAT_ENDED: "COMBAT_ENDED",
+  TURN_ADVANCED: "TURN_ADVANCED",
+  TIME_ADVANCED: "TIME_ADVANCED",
+  CLOCK_TICKED: "CLOCK_TICKED",
+  CLOCK_STARTED: "CLOCK_STARTED",
+  DAMAGE_TAKEN: "DAMAGE_TAKEN",
+  STRESS_CHANGED: "STRESS_CHANGED",
+  DICE_ROLLED: "DICE_ROLLED",
+  TEST_RESOLVED: "TEST_RESOLVED",
+} as const;
+
+/**
+ * Base event schema with common fields
+ */
+const BaseEventSchema = z.object({
   timestamp: z.string(),
-  /** Event payload (specific to event type) */
+});
+
+/**
+ * Character updated event
+ */
+const CharacterUpdatedEventSchema = BaseEventSchema.extend({
+  type: z.literal(GameEventTypes.CHARACTER_UPDATED),
+  payload: CharacterSnapshotSchema,
+});
+
+/**
+ * Combat events
+ */
+const CombatEventSchema = BaseEventSchema.extend({
+  type: z.enum([
+    GameEventTypes.COMBAT_STARTED,
+    GameEventTypes.COMBAT_ENDED,
+    GameEventTypes.TURN_ADVANCED,
+  ]),
+  payload: z.object({
+    combat: CombatSnapshotSchema.nullable(),
+  }),
+});
+
+/**
+ * Time advanced event
+ */
+const TimeAdvancedEventSchema = BaseEventSchema.extend({
+  type: z.literal(GameEventTypes.TIME_ADVANCED),
+  payload: z.object({
+    time: TimeSnapshotSchema,
+  }),
+});
+
+/**
+ * Clock events
+ */
+const ClockEventSchema = BaseEventSchema.extend({
+  type: z.enum([GameEventTypes.CLOCK_TICKED, GameEventTypes.CLOCK_STARTED]),
+  payload: z.object({
+    clockId: z.string(),
+    clockName: z.string(),
+    totalSegments: z.number(),
+    filled: z.number(),
+    clockType: z.enum(["countdown", "progress"]),
+  }),
+});
+
+/**
+ * Damage taken event
+ */
+const DamageTakenEventSchema = BaseEventSchema.extend({
+  type: z.literal(GameEventTypes.DAMAGE_TAKEN),
+  payload: z.object({
+    characterId: z.string(),
+    characterName: z.string().optional(),
+    damage: z.number(),
+    hpRemaining: z.number(),
+  }),
+});
+
+/**
+ * Stress changed event
+ */
+const StressChangedEventSchema = BaseEventSchema.extend({
+  type: z.literal(GameEventTypes.STRESS_CHANGED),
+  payload: z.object({
+    characterId: z.string(),
+    characterName: z.string().optional(),
+    previousStress: z.number(),
+    newStress: z.number(),
+    maxStress: z.number(),
+    reason: z.string().optional(),
+  }),
+});
+
+/**
+ * Dice rolled event
+ */
+const DiceRolledEventSchema = BaseEventSchema.extend({
+  type: z.literal(GameEventTypes.DICE_ROLLED),
+  payload: z.object({
+    expression: z.string(),
+    rolls: z.array(z.number()),
+    total: z.number(),
+    critical: z.enum(["success", "failure"]).nullable().optional(),
+  }),
+});
+
+/**
+ * Test resolved event
+ */
+const TestResolvedEventSchema = BaseEventSchema.extend({
+  type: z.literal(GameEventTypes.TEST_RESOLVED),
+  payload: z.object({
+    characterId: z.string().optional(),
+    characterName: z.string(),
+    skill: z.string(),
+    outcome: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+    margin: z.number(),
+    roll: z.number().optional(),
+    difficulty: z.number().optional(),
+  }),
+});
+
+/**
+ * Generic event for unknown/extension types (backwards compatibility)
+ */
+const GenericEventSchema = BaseEventSchema.extend({
+  type: z.string(),
   payload: z.record(z.unknown()),
 });
+
+/**
+ * Game event for frontend synchronization.
+ * Discriminated union of known event types with fallback for extensions.
+ */
+export const GameEventForSyncSchema = z.union([
+  CharacterUpdatedEventSchema,
+  CombatEventSchema,
+  TimeAdvancedEventSchema,
+  ClockEventSchema,
+  DamageTakenEventSchema,
+  StressChangedEventSchema,
+  DiceRolledEventSchema,
+  TestResolvedEventSchema,
+  GenericEventSchema, // Fallback for unknown types
+]);
 
 export type GameEventForSync = z.infer<typeof GameEventForSyncSchema>;
 

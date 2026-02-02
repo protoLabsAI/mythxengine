@@ -69,9 +69,14 @@ export function ClockTickCard({
           "my-2 p-4 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none",
           className
         )}
+        role="status"
+        aria-live="polite"
       >
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+          <div
+            className="w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"
+            aria-hidden="true"
+          />
           <span className="text-sm font-pixel text-[var(--foreground-muted)]">
             Clock ticking...
           </span>

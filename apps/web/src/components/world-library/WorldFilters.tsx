@@ -122,7 +122,9 @@ export function WorldFilters({
     });
   }, [onFiltersChange]);
 
-  const hasActiveFilters = filters.search || filters.genre || filters.tier;
+  // Default sort is "name" - consider filters active if sort differs
+  const DEFAULT_SORT = "name" as const;
+  const hasActiveFilters = filters.search || filters.genre || filters.tier || filters.sortBy !== DEFAULT_SORT;
 
   return (
     <div className={cn("space-y-4", className)}>

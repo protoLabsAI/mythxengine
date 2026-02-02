@@ -40,15 +40,20 @@ export interface DashboardStatsProps {
 }
 
 /**
+ * Accent type - matches StatCardData.accent
+ */
+type Accent = NonNullable<StatCardData["accent"]>;
+
+/**
  * Accent color mappings
  */
-const accentColors: Record<string, string> = {
+const accentColors: Record<Accent, string> = {
   primary: "text-[var(--primary)]",
   success: "text-[var(--success)]",
   warning: "text-[var(--warning)]",
   destructive: "text-[var(--destructive)]",
   info: "text-[var(--info)]",
-};
+} as const;
 
 /**
  * Single stat card

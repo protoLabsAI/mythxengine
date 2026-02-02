@@ -125,8 +125,14 @@ export const RPGAgentStateAnnotation = Annotation.Root({
 
   // Pending events for frontend consumption
   // Accumulates events during agent execution, cleared after frontend processing
+  // To reset, pass an empty array: { pendingEvents: [] }
+  // To append, pass the new events: { pendingEvents: [newEvent] }
   pendingEvents: Annotation<GameEventForSync[]>({
     reducer: (current, incoming) => {
+      // If incoming is empty array, this is a reset signal
+      if (Array.isArray(incoming) && incoming.length === 0) {
+        return [];
+      }
       // Append new events to existing ones (accumulator pattern)
       if (!incoming) return current;
       return [...(current || []), ...incoming];
@@ -134,5 +140,13 @@ export const RPGAgentStateAnnotation = Annotation.Root({
     default: () => [],
   }),
 });
+
+/**
+ * Helper to create a state update that resets pendingEvents
+ * Use this at the end of an agent turn to clear processed events
+ */
+export function createPendingEventsReset(): { pendingEvents: GameEventForSync[] } {
+  return { pendingEvents: [] };
+}
 
 export type RPGAgentState = typeof RPGAgentStateAnnotation.State;

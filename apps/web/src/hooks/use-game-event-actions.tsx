@@ -1,6 +1,7 @@
 "use client";
 
 import { useCopilotAction } from "@copilotkit/react-core";
+import { z } from "zod";
 import {
   DiceRollCard,
   TestOutcomeCard,
@@ -10,6 +11,16 @@ import {
   ClockTickCard,
 } from "@/components/game-events";
 import type { OutcomeType, Position, EffectLevel } from "@/components/game/OutcomeBadge";
+
+/**
+ * Zod schema for DiceRollCard validation
+ */
+const DiceRollArgsSchema = z.object({
+  expression: z.string(),
+  rolls: z.union([z.array(z.number()), z.string()]),
+  total: z.number(),
+  critical: z.enum(["success", "failure"]).nullable().optional(),
+});
 
 /**
  * Parse an array parameter that may come as JSON string or actual array
@@ -74,14 +85,22 @@ export function useGameEventActions() {
       },
     ],
     render: ({ args, status }) => {
-      const critical = args.critical as "success" | "failure" | null | undefined;
-      return DiceRollCard({
-        expression: args.expression as string,
-        rolls: parseArrayParam<number>(args.rolls),
-        total: args.total as number,
-        critical: critical ?? null,
-        status: status as "complete" | "executing" | "inProgress",
-      });
+      // Validate args with Zod for runtime safety
+      const parsed = DiceRollArgsSchema.safeParse(args);
+      if (!parsed.success) {
+        console.warn("[showDiceRoll] Invalid args:", parsed.error);
+        return null;
+      }
+      const { expression, rolls, total, critical } = parsed.data;
+      return (
+        <DiceRollCard
+          expression={expression}
+          rolls={parseArrayParam<number>(rolls)}
+          total={total}
+          critical={critical ?? null}
+          status={status as "complete" | "executing" | "inProgress"}
+        />
+      );
     },
   });
 
@@ -148,20 +167,20 @@ export function useGameEventActions() {
         required: false,
       },
     ],
-    render: ({ args, status }) => {
-      return TestOutcomeCard({
-        characterName: args.characterName as string,
-        skill: args.skill as string,
-        outcome: args.outcome as OutcomeType,
-        margin: args.margin as number,
-        roll: args.roll as number | undefined,
-        difficulty: args.difficulty as number | undefined,
-        position: args.position as Position | undefined,
-        effect: args.effect as EffectLevel | undefined,
-        suggestedMoves: args.suggestedMoves ? parseArrayParam<string>(args.suggestedMoves) : undefined,
-        status: status as "complete" | "executing" | "inProgress",
-      });
-    },
+    render: ({ args, status }) => (
+      <TestOutcomeCard
+        characterName={args.characterName as string}
+        skill={args.skill as string}
+        outcome={args.outcome as OutcomeType}
+        margin={args.margin as number}
+        roll={args.roll as number | undefined}
+        difficulty={args.difficulty as number | undefined}
+        position={args.position as Position | undefined}
+        effect={args.effect as EffectLevel | undefined}
+        suggestedMoves={args.suggestedMoves ? parseArrayParam<string>(args.suggestedMoves) : undefined}
+        status={status as "complete" | "executing" | "inProgress"}
+      />
+    ),
   });
 
   // ============================================================================
@@ -227,20 +246,20 @@ export function useGameEventActions() {
         required: false,
       },
     ],
-    render: ({ args, status }) => {
-      return AttackResultCard({
-        attackerName: args.attackerName as string,
-        defenderName: args.defenderName as string,
-        hit: args.hit as boolean,
-        damage: args.damage as number,
-        outcome: args.outcome as OutcomeType,
-        defenderHp: args.defenderHp as number,
-        defenderMaxHp: args.defenderMaxHp as number,
-        conditionsApplied: args.conditionsApplied ? parseArrayParam<string>(args.conditionsApplied) : undefined,
-        defeated: args.defeated as boolean | undefined,
-        status: status as "complete" | "executing" | "inProgress",
-      });
-    },
+    render: ({ args, status }) => (
+      <AttackResultCard
+        attackerName={args.attackerName as string}
+        defenderName={args.defenderName as string}
+        hit={args.hit as boolean}
+        damage={args.damage as number}
+        outcome={args.outcome as OutcomeType}
+        defenderHp={args.defenderHp as number}
+        defenderMaxHp={args.defenderMaxHp as number}
+        conditionsApplied={args.conditionsApplied ? parseArrayParam<string>(args.conditionsApplied) : undefined}
+        defeated={args.defeated as boolean | undefined}
+        status={status as "complete" | "executing" | "inProgress"}
+      />
+    ),
   });
 
   // ============================================================================
@@ -306,20 +325,20 @@ export function useGameEventActions() {
         required: false,
       },
     ],
-    render: ({ args, status }) => {
-      return CharacterUpdateCard({
-        characterName: args.characterName as string,
-        changes: parseArrayParam<string>(args.changes),
-        hpChange: args.hpChange as number | undefined,
-        currentHp: args.currentHp as number | undefined,
-        maxHp: args.maxHp as number | undefined,
-        conditionsAdded: args.conditionsAdded ? parseArrayParam<string>(args.conditionsAdded) : undefined,
-        conditionsRemoved: args.conditionsRemoved ? parseArrayParam<string>(args.conditionsRemoved) : undefined,
-        itemsAdded: args.itemsAdded ? parseArrayParam<string>(args.itemsAdded) : undefined,
-        itemsRemoved: args.itemsRemoved ? parseArrayParam<string>(args.itemsRemoved) : undefined,
-        status: status as "complete" | "executing" | "inProgress",
-      });
-    },
+    render: ({ args, status }) => (
+      <CharacterUpdateCard
+        characterName={args.characterName as string}
+        changes={parseArrayParam<string>(args.changes)}
+        hpChange={args.hpChange as number | undefined}
+        currentHp={args.currentHp as number | undefined}
+        maxHp={args.maxHp as number | undefined}
+        conditionsAdded={args.conditionsAdded ? parseArrayParam<string>(args.conditionsAdded) : undefined}
+        conditionsRemoved={args.conditionsRemoved ? parseArrayParam<string>(args.conditionsRemoved) : undefined}
+        itemsAdded={args.itemsAdded ? parseArrayParam<string>(args.itemsAdded) : undefined}
+        itemsRemoved={args.itemsRemoved ? parseArrayParam<string>(args.itemsRemoved) : undefined}
+        status={status as "complete" | "executing" | "inProgress"}
+      />
+    ),
   });
 
   // ============================================================================
@@ -373,18 +392,18 @@ export function useGameEventActions() {
         required: false,
       },
     ],
-    render: ({ args, status }) => {
-      return StressChangeCard({
-        characterName: args.characterName as string,
-        previousStress: args.previousStress as number,
-        newStress: args.newStress as number,
-        maxStress: args.maxStress as number,
-        reason: args.reason as string,
-        traumaTriggered: args.traumaTriggered as boolean | undefined,
-        traumaType: args.traumaType as string | undefined,
-        status: status as "complete" | "executing" | "inProgress",
-      });
-    },
+    render: ({ args, status }) => (
+      <StressChangeCard
+        characterName={args.characterName as string}
+        previousStress={args.previousStress as number}
+        newStress={args.newStress as number}
+        maxStress={args.maxStress as number}
+        reason={args.reason as string}
+        traumaTriggered={args.traumaTriggered as boolean | undefined}
+        traumaType={args.traumaType as string | undefined}
+        status={status as "complete" | "executing" | "inProgress"}
+      />
+    ),
   });
 
   // ============================================================================
@@ -444,18 +463,18 @@ export function useGameEventActions() {
         required: false,
       },
     ],
-    render: ({ args, status }) => {
-      return ClockTickCard({
-        clockName: args.clockName as string,
-        previousFilled: args.previousFilled as number,
-        newFilled: args.newFilled as number,
-        totalSegments: args.totalSegments as number,
-        type: args.type as "countdown" | "progress",
-        reason: args.reason as string | undefined,
-        completed: args.completed as boolean | undefined,
-        triggerEffect: args.triggerEffect as string | undefined,
-        status: status as "complete" | "executing" | "inProgress",
-      });
-    },
+    render: ({ args, status }) => (
+      <ClockTickCard
+        clockName={args.clockName as string}
+        previousFilled={args.previousFilled as number}
+        newFilled={args.newFilled as number}
+        totalSegments={args.totalSegments as number}
+        type={args.type as "countdown" | "progress"}
+        reason={args.reason as string | undefined}
+        completed={args.completed as boolean | undefined}
+        triggerEffect={args.triggerEffect as string | undefined}
+        status={status as "complete" | "executing" | "inProgress"}
+      />
+    ),
   });
 }

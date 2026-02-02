@@ -16,7 +16,7 @@ const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-mute
  */
 export interface JoinCodeInputProps {
   /** Callback when a valid code is submitted */
-  onJoin?: (code: string) => void;
+  onJoin?: (code: string) => void | Promise<void>;
   /** Whether to navigate automatically on submit */
   autoNavigate?: boolean;
   /** Placeholder text */
@@ -75,15 +75,16 @@ export function JoinCodeInput({
       setLoading(true);
 
       try {
-        // Call the onJoin callback if provided
-        onJoin?.(code);
+        // Call the onJoin callback if provided (await in case it's async)
+        await onJoin?.(code);
 
         // Navigate to session if autoNavigate is enabled
         if (autoNavigate) {
           // In a real app, we'd look up the session by code first
-          router.push(`/world/default/session/${code.toLowerCase()}`);
+          await router.push(`/world/default/session/${code.toLowerCase()}`);
         }
-      } catch {
+      } catch (err) {
+        console.error("[JoinCodeInput] Failed to join session:", err);
         setLocalError("Failed to join session");
       } finally {
         setLoading(false);

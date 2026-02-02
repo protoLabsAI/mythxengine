@@ -89,6 +89,7 @@ export function DashboardTabs({
               key={tab.id}
               as="button"
               type="button"
+              id={`tab-${tab.id}`}
               role="tab"
               aria-selected={isActive}
               aria-controls={`panel-${tab.id}`}
