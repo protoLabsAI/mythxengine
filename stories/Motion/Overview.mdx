@@ -23,9 +23,21 @@ pnpm add framer-motion
 import {
   PixelButton,
   PixelCard,
+  PixelMotion,
   usePixelAnimation,
   pixelEasing,
 } from '@rpg-mcp/mythx-theme/motion';
+
+// Using pixelEasing for custom transitions
+<PixelMotion
+  animate={{ y: -8 }}
+  transition={{
+    duration: 0.2,
+    ease: pixelEasing.retro4  // SNES-style 4-step easing
+  }}
+>
+  Custom eased content
+</PixelMotion>
 ```
 
 ## Key Concepts
@@ -173,6 +185,24 @@ Each theme has specialized animation variants:
 - **Paranoia**: computer eye, violation shake, clearance glow
 - **Horror**: blood drip, shadow creep, heartbeat, flicker
 - **Dungeon**: torch glow, stone rumble, loot drop, door slide
+
+**Example: Using a Fantasy Genre Variant**
+
+```tsx
+import { PixelCard } from '@rpg-mcp/mythx-theme/motion';
+
+// Fantasy-themed card with chest-open animation
+<PixelCard
+  variant="selectable"
+  whileHover={{ scale: 1.02 }}
+  whileTap={{ scale: 0.98 }}
+  className="fantasy-loot-card"
+>
+  <div className="treasure-content">
+    You found a legendary sword!
+  </div>
+</PixelCard>
+```
 
 ## Accessibility
 

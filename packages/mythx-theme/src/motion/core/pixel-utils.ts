@@ -4,7 +4,24 @@
  */
 
 import type { Transition } from "framer-motion";
+import { z } from "zod";
 import { pixelEasing, pixelDurations, type PixelDuration, type PixelSteps } from "./pixel-easing.js";
+
+/**
+ * Schema for validating PixelSteps parameter (preset name or number)
+ */
+const PixelStepsParamSchema = z.union([
+  z.enum(["instant", "retro2", "retro4", "retro8"]),
+  z.number().int().positive(),
+]);
+
+/**
+ * Schema for validating PixelDuration parameter (preset name or number)
+ */
+const PixelDurationParamSchema = z.union([
+  z.enum(["instant", "fast", "normal", "slow", "verySlow"]),
+  z.number().nonnegative(),
+]);
 
 /**
  * Snap a numeric value to the nearest integer
@@ -91,19 +108,25 @@ function mapStepsToPreset(steps: number): PixelSteps {
  * Supported step presets: `instant` (1 step), `retro2` (2 steps),
  * `retro4` (4 steps), `retro8` (8 steps). Numeric values are mapped
  * to the nearest supported preset.
+ *
+ * @throws {ZodError} if parameters are invalid
  */
 export function createPixelTransition(
   stepsOrPreset: number | PixelSteps = 4,
   durationOrPreset: number | PixelDuration = "normal"
 ): Transition {
-  // Map numeric steps to nearest preset, or use preset name directly
-  const presetKey: PixelSteps = typeof stepsOrPreset === "number"
-    ? mapStepsToPreset(stepsOrPreset)
-    : stepsOrPreset;
+  // Validate inputs at package boundary
+  const validatedSteps = PixelStepsParamSchema.parse(stepsOrPreset);
+  const validatedDuration = PixelDurationParamSchema.parse(durationOrPreset);
 
-  const duration = typeof durationOrPreset === "number"
-    ? durationOrPreset
-    : pixelDurations[durationOrPreset];
+  // Map numeric steps to nearest preset, or use preset name directly
+  const presetKey: PixelSteps = typeof validatedSteps === "number"
+    ? mapStepsToPreset(validatedSteps)
+    : validatedSteps;
+
+  const duration = typeof validatedDuration === "number"
+    ? validatedDuration
+    : pixelDurations[validatedDuration];
 
   return {
     duration,

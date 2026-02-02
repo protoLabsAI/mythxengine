@@ -25,7 +25,10 @@ export type InterruptType =
   | "ROLL_TEST"
   | "CONFIRMATION"
   | "SELECTION"
-  | "FREE_TEXT";
+  | "FREE_TEXT"
+  | "PUSH_ROLL"
+  | "RESIST_CONSEQUENCE"
+  | "SET_POSITION_EFFECT";
 
 /**
  * Option for selection-type interrupts

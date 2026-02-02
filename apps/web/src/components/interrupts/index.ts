@@ -22,3 +22,6 @@ export { RollTestForm } from "./forms/RollTestForm";
 export { ConfirmationForm } from "./forms/ConfirmationForm";
 export { SelectionForm } from "./forms/SelectionForm";
 export { FreeTextForm } from "./forms/FreeTextForm";
+export { PushRollForm } from "./forms/PushRollForm";
+export { ResistConsequenceForm } from "./forms/ResistConsequenceForm";
+export { PositionEffectForm } from "./forms/PositionEffectForm";

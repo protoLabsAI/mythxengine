@@ -178,7 +178,10 @@ export function PixelSegmentBar({
   className,
 }: PixelSegmentBarProps) {
   const shouldReduceMotion = useReducedMotion();
-  const segments = Array.from({ length: max }, (_, i) => i < value);
+  // Clamp max to non-negative to prevent Array.from errors
+  const safeMax = Math.max(0, max);
+  const safeValue = Math.max(0, Math.min(value, safeMax));
+  const segments = Array.from({ length: safeMax }, (_, i) => i < safeValue);
 
   const defaultSegment = ({ filled, index }: { filled: boolean; index: number }) => (
     <motion.div

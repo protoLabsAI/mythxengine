@@ -52,3 +52,62 @@ export {
   type ClockDisplayProps,
   type ClockListProps,
 } from "./ClockDisplay";
+
+// Stress tracking (FitD mechanics)
+export {
+  StressBar,
+  StressBarCompact,
+  StressControl,
+  type StressBarProps,
+  type StressControlProps,
+  type StressTracker,
+} from "./StressBar";
+
+// Outcome display (three-tier resolution)
+export {
+  OutcomeBadge,
+  PositionBadge,
+  EffectBadge,
+  PositionEffectBadge,
+  isSuccessful,
+  isPartialOrBetter,
+  type OutcomeBadgeProps,
+  type PositionBadgeProps,
+  type EffectBadgeProps,
+  type PositionEffectBadgeProps,
+  type OutcomeType,
+  type Position,
+  type EffectLevel,
+} from "./OutcomeBadge";
+
+// Position/Effect selectors (GM tools)
+export {
+  PositionSelector,
+  EffectSelector,
+  PositionEffectSelector,
+  type PositionSelectorProps,
+  type EffectSelectorProps,
+  type PositionEffectSelectorProps,
+} from "./PositionSelector";
+
+// GM moves and guidance
+export {
+  GMMoveBadge,
+  GMMovesSuggestion,
+  GMGuidancePanel,
+  getSuggestedMoves,
+  type GMMove,
+  type GMMoveBadgeProps,
+  type GMMovesSuggestionProps,
+  type GMGuidancePanelProps,
+} from "./GMMovesSuggestion";
+
+// Full outcome display
+export {
+  OutcomeDisplay,
+  OutcomeDisplayInline,
+  type OutcomeDisplayProps,
+  type OutcomeDisplayInlineProps,
+  type TestOutcome,
+  type RollResult,
+} from "./OutcomeDisplay";

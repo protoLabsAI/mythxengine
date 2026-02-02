@@ -224,7 +224,7 @@ The `@rpg-mcp/mythx-theme/motion` subpackage provides Framer Motion integration 
 Framer Motion is an optional peer dependency:
 
 ```bash
-pnpm add framer-motion
+pnpm add framer-motion@^11.0.0
 ```
 
 ### Quick Start

@@ -5,6 +5,7 @@
 
 import { useCallback } from "react";
 import { useSpring, useTransform, type SpringOptions, type MotionValue } from "framer-motion";
+import { z } from "zod";
 import { snapToPixel } from "../core/pixel-utils.js";
 import { useReducedMotion } from "./useReducedMotion.js";
 
@@ -25,6 +26,33 @@ export const pixelSpringPresets = {
 } as const;
 
 export type PixelSpringPreset = keyof typeof pixelSpringPresets;
+
+/**
+ * Zod schema for SpringOptions-like objects
+ */
+const SpringOptionsSchema = z.object({
+  stiffness: z.number().positive().optional(),
+  damping: z.number().nonnegative().optional(),
+  mass: z.number().positive().optional(),
+  velocity: z.number().optional(),
+  restSpeed: z.number().nonnegative().optional(),
+  restDelta: z.number().nonnegative().optional(),
+}).passthrough(); // Allow additional framer-motion SpringOptions
+
+/**
+ * Zod schema for validating UsePixelSpringOptions
+ */
+const PixelSpringOptionsSchema = z.object({
+  /** Initial value */
+  initial: z.number().optional(),
+  /** Spring preset or custom options */
+  spring: z.union([
+    z.enum(["instant", "snappy", "normal", "slow", "bouncy"]),
+    SpringOptionsSchema,
+  ]).optional(),
+  /** Whether to snap to integer values */
+  pixelSnap: z.boolean().optional(),
+}).strict();
 
 /**
  * Options for usePixelSpring hook
@@ -78,11 +106,14 @@ export interface UsePixelSpringReturn {
 export function usePixelSpring(
   options: UsePixelSpringOptions = {}
 ): UsePixelSpringReturn {
+  // Validate options at hook entry point
+  const validatedOptions = PixelSpringOptionsSchema.parse(options);
+
   const {
     initial = 0,
     spring: springOption = "snappy",
     pixelSnap = true,
-  } = options;
+  } = validatedOptions;
 
   const shouldReduceMotion = useReducedMotion();
 

@@ -5,9 +5,28 @@
 
 import { useCallback, useRef } from "react";
 import { useAnimation, type AnimationControls, type TargetAndTransition } from "framer-motion";
+import { z } from "zod";
 import { snapAnimationTarget, createPixelTransition, type PixelAnimationState } from "../core/pixel-utils.js";
 import { type PixelDuration, type PixelSteps, getStepCount, pixelDurations } from "../core/pixel-easing.js";
 import { useReducedMotion } from "./useReducedMotion.js";
+
+/**
+ * Zod schema for validating UsePixelAnimationOptions
+ */
+const PixelAnimationOptionsSchema = z.object({
+  /** Number of animation steps or preset name */
+  steps: z.union([
+    z.number().int().positive(),
+    z.enum(["instant", "retro2", "retro4", "retro8"]),
+  ]).optional(),
+  /** Default duration for animations */
+  duration: z.union([
+    z.number().nonnegative(),
+    z.enum(["instant", "fast", "normal", "slow", "verySlow"]),
+  ]).optional(),
+  /** Whether to snap position values to integers */
+  pixelSnap: z.boolean().optional(),
+}).strict();
 
 /**
  * Options for usePixelAnimation hook
@@ -63,11 +82,14 @@ export interface PixelAnimationControls extends AnimationControls {
 export function usePixelAnimation(
   options: UsePixelAnimationOptions = {}
 ): PixelAnimationControls {
+  // Validate options at hook entry point
+  const validatedOptions = PixelAnimationOptionsSchema.parse(options);
+
   const {
     steps: defaultSteps = 4,
     duration: defaultDuration = "normal",
     pixelSnap = true,
-  } = options;
+  } = validatedOptions;
 
   const controls = useAnimation();
   const shouldReduceMotion = useReducedMotion();

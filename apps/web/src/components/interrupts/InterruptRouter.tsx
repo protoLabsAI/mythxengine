@@ -11,6 +11,9 @@ import { RollTestForm } from "./forms/RollTestForm";
 import { ConfirmationForm } from "./forms/ConfirmationForm";
 import { SelectionForm } from "./forms/SelectionForm";
 import { FreeTextForm } from "./forms/FreeTextForm";
+import { PushRollForm } from "./forms/PushRollForm";
+import { ResistConsequenceForm } from "./forms/ResistConsequenceForm";
+import { PositionEffectForm } from "./forms/PositionEffectForm";
 
 /**
  * Common props for all interrupt form components
@@ -34,6 +37,9 @@ const INTERRUPT_FORMS: Record<InterruptType, ComponentType<InterruptFormProps>> 
   CONFIRMATION: ConfirmationForm,
   SELECTION: SelectionForm,
   FREE_TEXT: FreeTextForm,
+  PUSH_ROLL: PushRollForm,
+  RESIST_CONSEQUENCE: ResistConsequenceForm,
+  SET_POSITION_EFFECT: PositionEffectForm,
 };
 
 /**

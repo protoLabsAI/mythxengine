@@ -41,6 +41,7 @@ export function PixelButton({
 
   return (
     <motion.button
+      type="button"
       className={className}
       variants={shouldReduceMotion ? undefined : variants}
       initial="initial"

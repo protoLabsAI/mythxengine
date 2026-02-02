@@ -4,12 +4,24 @@
  */
 
 import type { Easing } from "framer-motion";
+import { z } from "zod";
+
+/**
+ * Schema for validating pixel steps parameter
+ */
+const PixelStepsSchema = z.number().int().positive({
+  message: "pixelSteps requires a positive integer, received invalid value",
+});
 
 /**
  * Creates a step-based easing function that mimics CSS steps(N, end)
  * Returns an array of [time, value] pairs that Framer Motion can use
+ * @throws {ZodError} if steps is not a positive integer
  */
 export function pixelSteps(steps: number): Easing {
+  // Validate input at package boundary
+  PixelStepsSchema.parse(steps);
+
   // Framer Motion accepts easing as a cubic-bezier array or named string
   // For true stepping, we use the "anticipate" workaround with custom keyframes
   // However, for better control, we return a function that snaps values
