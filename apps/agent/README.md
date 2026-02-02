@@ -49,7 +49,7 @@ LangGraph Server (localhost:8123)
     │     └── packages/agents/src/graph/builder.ts
     │
     └── worldGenAgent (world generation)
-          └── packages/agents/src/graph/world-gen-builder.ts
+          └── packages/agents/src/graph/world-gen-workflow.ts
 ```
 
 ## Configuration
@@ -103,7 +103,7 @@ See [Creating Orchestration Agents](../../docs/dev/langgraph/creating-orchestrat
 
 Quick steps:
 
-1. Create graph builder in `packages/agents/src/graph/my-agent-builder.ts`
+1. Create workflow in `packages/agents/src/graph/my-agent-workflow.ts`
 2. Export from `packages/agents/src/graph/index.ts`
 3. Create entry point `apps/agent/src/my-agent.ts`
 4. Register in `langgraph.json`

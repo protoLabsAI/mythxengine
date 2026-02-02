@@ -1,21 +1,11 @@
 /**
- * World Generation Agent Graph
+ * World Generation Workflow
  *
- * LangGraph-compatible agent for world generation.
- * Uses the graph builder from @rpg-mcp/agents library.
+ * LangGraph-compatible workflow for world generation.
+ * Uses the deterministic workflow from @rpg-mcp/agents.
  */
 
-import { createWorldGenGraph } from "@rpg-mcp/agents";
-import { sessionManager, worldPackManager } from "./storage.js";
+import { createWorldGenWorkflow } from "@rpg-mcp/agents";
 
-// ============================================================================
-// Compile Graph
-// ============================================================================
-
-const { graph } = createWorldGenGraph({
-  sessionManager,
-  worldPackManager,
-});
-
-// Export for LangGraph server
-export { graph };
+// Create and export workflow for LangGraph server
+export const graph = createWorldGenWorkflow();

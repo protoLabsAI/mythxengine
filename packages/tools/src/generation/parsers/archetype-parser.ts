@@ -2,6 +2,7 @@
  * Archetype XML Parser
  *
  * Parses XML output for archetypes into WorldArchetype schema.
+ * Aligned with world-generator.md prompt format.
  */
 
 import { WorldArchetypeSchema, type WorldArchetype } from "@rpg-mcp/worlds";
@@ -9,50 +10,27 @@ import {
   extractRequiredTag,
   extractTag,
   extractAllTags,
-  extractRequiredInt,
+  extractOptionalInt,
   extractClampedInt,
 } from "../xml-parser.js";
 
 /**
  * Parse archetypes from XML output.
  *
- * Expected format:
+ * Expected format (from world-generator.md prompt):
  * ```xml
  * <archetypes>
- *   <archetype>
- *     <id>archetype:shadow-dancer</id>
- *     <name>Shadow Dancer</name>
- *     <tagline>Master of darkness and misdirection</tagline>
- *     <description>A nimble warrior who uses shadows as both weapon and shield.</description>
- *
- *     <starting>
- *       <abilities>
- *         <str>-1</str>
- *         <agi>2</agi>
- *         <wit>1</wit>
- *         <con>0</con>
- *       </abilities>
- *       <hp>6</hp>
- *       <max_hp>6</max_hp>
- *     </starting>
- *
- *     <starting_items>
- *       <item>item:obsidian-daggers</item>
- *       <item>item:smoke-bombs</item>
- *     </starting_items>
- *
- *     <features>
- *       <feature>
- *         <id>feature:shadow-step</id>
- *         <name>Shadow Step</name>
- *         <description>Once per encounter, teleport to any shadow within 30 feet.</description>
- *       </feature>
- *     </features>
- *
- *     <playstyle>Hit-and-run tactics, exploiting darkness and positioning.</playstyle>
- *     <background>Shadow dancers train in secret monasteries...</background>
- *     <flavor>The darkness is not your enemy—it is your ally.</flavor>
- *   </archetype>
+ * <archetype>
+ * <id>archetype:slug-name</id>
+ * <name>Display Name</name>
+ * <tagline>One-line concept</tagline>
+ * <role>striker|defender|support|controller</role>
+ * <abilities><str>0</str><agi>0</agi><wit>0</wit><con>0</con></abilities>
+ * <hp_base>6</hp_base>
+ * <starting_gear><item>Item 1</item><item>Item 2</item></starting_gear>
+ * <special_ability><name>Ability Name</name><description>What it does</description></special_ability>
+ * <background_hooks><hook>Hook 1</hook><hook>Hook 2</hook></background_hooks>
+ * </archetype>
  * </archetypes>
  * ```
  */
@@ -61,49 +39,82 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
   const archetypeBlocks = extractAllTags(archetypesBlock, "archetype");
 
   return archetypeBlocks.map((block) => {
-    // Parse starting stats
-    const startingBlock = extractRequiredTag(block, "starting");
-    const abilitiesBlock = extractRequiredTag(startingBlock, "abilities");
+    // Parse abilities - can be at top level or nested in <starting>
+    let abilitiesBlock = extractTag(block, "abilities");
+    if (!abilitiesBlock) {
+      const startingBlock = extractTag(block, "starting");
+      if (startingBlock) {
+        abilitiesBlock = extractTag(startingBlock, "abilities");
+      }
+    }
 
-    // Clamp abilities to valid range [-3, 3] since LLMs may generate out-of-bounds values
+    // Default abilities if not found
+    const abilities = abilitiesBlock
+      ? {
+          STR: extractClampedInt(abilitiesBlock, "str", -3, 3),
+          AGI: extractClampedInt(abilitiesBlock, "agi", -3, 3),
+          WIT: extractClampedInt(abilitiesBlock, "wit", -3, 3),
+          CON: extractClampedInt(abilitiesBlock, "con", -3, 3),
+        }
+      : { STR: 0, AGI: 0, WIT: 0, CON: 0 };
+
+    // Parse HP - try hp_base, then hp, then max_hp, then default
+    const hpBase = extractOptionalInt(block, "hp_base") ?? extractOptionalInt(block, "hp") ?? 6;
+
     const starting = {
-      abilities: {
-        STR: extractClampedInt(abilitiesBlock, "str", -3, 3),
-        AGI: extractClampedInt(abilitiesBlock, "agi", -3, 3),
-        WIT: extractClampedInt(abilitiesBlock, "wit", -3, 3),
-        CON: extractClampedInt(abilitiesBlock, "con", -3, 3),
-      },
-      hp: extractRequiredInt(startingBlock, "hp"),
-      maxHp: extractRequiredInt(startingBlock, "max_hp"),
+      abilities,
+      hp: hpBase,
+      maxHp: hpBase,
     };
 
-    // Parse starting items
-    const startingItemsBlock = extractTag(block, "starting_items");
+    // Parse starting items - try starting_gear first, then starting_items
+    let startingItemsBlock = extractTag(block, "starting_gear");
+    if (!startingItemsBlock) {
+      startingItemsBlock = extractTag(block, "starting_items");
+    }
     const startingItems = startingItemsBlock
       ? extractAllTags(startingItemsBlock, "item")
       : [];
 
-    // Parse features
+    // Parse features - try special_ability first, then features
+    const specialAbilityBlock = extractTag(block, "special_ability");
     const featuresBlock = extractTag(block, "features");
-    const features = featuresBlock
-      ? extractAllTags(featuresBlock, "feature").map((featureBlock) => ({
-          id: extractRequiredTag(featureBlock, "id"),
-          name: extractRequiredTag(featureBlock, "name"),
-          description: extractRequiredTag(featureBlock, "description"),
-        }))
-      : [];
 
+    let features: { id: string; name: string; description: string }[] = [];
+
+    if (specialAbilityBlock) {
+      const name = extractTag(specialAbilityBlock, "name") ?? "Special Ability";
+      const description = extractTag(specialAbilityBlock, "description") ?? "";
+      const id = extractTag(block, "id") ?? "archetype:unknown";
+      features = [{
+        id: `feature:${id.replace("archetype:", "")}-special`,
+        name,
+        description,
+      }];
+    } else if (featuresBlock) {
+      features = extractAllTags(featuresBlock, "feature").map((featureBlock) => ({
+        id: extractTag(featureBlock, "id") ?? `feature:unknown-${Math.random().toString(36).slice(2, 8)}`,
+        name: extractTag(featureBlock, "name") ?? "Unknown Feature",
+        description: extractTag(featureBlock, "description") ?? "",
+      }));
+    }
+
+    // Parse background hooks
+    const hooksBlock = extractTag(block, "background_hooks");
+    const hooks = hooksBlock ? extractAllTags(hooksBlock, "hook") : [];
+
+    // Build archetype with flexible field extraction
     const archetype: WorldArchetype = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
-      tagline: extractRequiredTag(block, "tagline"),
-      description: extractRequiredTag(block, "description"),
+      tagline: extractTag(block, "tagline") ?? extractTag(block, "role") ?? "",
+      description: extractTag(block, "description") ?? "",
       starting,
       startingItems,
       features,
-      playstyle: extractRequiredTag(block, "playstyle"),
-      background: extractRequiredTag(block, "background"),
-      flavor: extractRequiredTag(block, "flavor"),
+      playstyle: extractTag(block, "playstyle") ?? extractTag(block, "role") ?? "",
+      background: extractTag(block, "background") ?? hooks.join(" "),
+      flavor: extractTag(block, "flavor") ?? "",
     };
 
     // Validate against Zod schema

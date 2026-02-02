@@ -139,10 +139,20 @@ export default function GeneratePage() {
           </div>
         )}
 
-        {/* Connection Status (only show when connecting) */}
+        {/* Connection Status */}
         {packId && connectionState === "connecting" && (
           <div className="mb-4 text-center text-gray-500 text-sm">
             Connecting to progress updates...
+          </div>
+        )}
+        {packId && connectionState === "error" && (
+          <div className="mb-4 text-center text-yellow-500 text-sm">
+            Connection error - attempting to reconnect...
+          </div>
+        )}
+        {packId && connectionState === "disconnected" && progress.phase !== "complete" && progress.phase !== "error" && (
+          <div className="mb-4 text-center text-yellow-500 text-sm">
+            Reconnecting...
           </div>
         )}
 

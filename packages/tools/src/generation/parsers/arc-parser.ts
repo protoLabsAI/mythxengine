@@ -2,7 +2,7 @@
  * Arc XML Parser
  *
  * Parses XML output for arcs into WorldArc schema.
- * Arcs group related situations around a central tension.
+ * Aligned with world-generator.md prompt format.
  */
 
 import { WorldArcSchema, type WorldArc } from "@rpg-mcp/worlds";
@@ -10,114 +10,25 @@ import {
   extractRequiredTag,
   extractTag,
   extractAllTags,
-  extractRequiredEnum,
-  extractRequiredInt,
 } from "../xml-parser.js";
 
-const STATUS_VALUES = ["dormant", "foreshadowed", "active", "climax", "resolved"] as const;
-const STRUCTURE_TYPE_VALUES = [
-  "funnel",
-  "layer_cake",
-  "hub_spoke",
-  "chain",
-  "web",
-] as const;
+type Status = "dormant" | "foreshadowed" | "active" | "climax" | "resolved";
+type StructureType = "funnel" | "layer_cake" | "hub_spoke" | "chain" | "web";
 
 /**
  * Parse arcs from XML output.
  *
- * Expected format:
+ * Expected format (from world-generator.md prompt):
  * ```xml
  * <arcs>
- *   <arc>
- *     <id>arc:cult-conspiracy</id>
- *     <name>The Cult Conspiracy</name>
- *     <description>A dark cult seeks to awaken an ancient evil beneath the city.</description>
- *     <status>active</status>
- *
- *     <tension>
- *       <central_conflict>The cult races to complete their ritual before the party stops them.</central_conflict>
- *       <source>The cult's discovery of the ancient temple</source>
- *       <opposing_forces>
- *         <force>
- *           <name>The Shadow Cult</name>
- *           <goal>Awaken the Elder God</goal>
- *           <faction_id>faction:shadow-cult</faction_id>
- *         </force>
- *         <force>
- *           <name>The City Watch</name>
- *           <goal>Maintain order and protect citizens</goal>
- *         </force>
- *       </opposing_forces>
- *       <urgency>The stars align in seven days</urgency>
- *     </tension>
- *
- *     <situation_ids>
- *       <situation_id>situation:missing-heiress</situation_id>
- *       <situation_id>situation:cult-hideout</situation_id>
- *       <situation_id>situation:final-ritual</situation_id>
- *     </situation_ids>
- *
- *     <structure>
- *       <type>funnel</type>
- *       <entry_points>
- *         <entry>situation:missing-heiress</entry>
- *         <entry>situation:strange-disappearances</entry>
- *       </entry_points>
- *       <climax>situation:final-ritual</climax>
- *       <layers>
- *         <layer>
- *           <situation_id>situation:missing-heiress</situation_id>
- *           <layer_num>1</layer_num>
- *         </layer>
- *         <layer>
- *           <situation_id>situation:cult-hideout</situation_id>
- *           <layer_num>2</layer_num>
- *         </layer>
- *       </layers>
- *       <suggested_order>
- *         <situation_id>situation:missing-heiress</situation_id>
- *         <situation_id>situation:cult-hideout</situation_id>
- *         <situation_id>situation:final-ritual</situation_id>
- *       </suggested_order>
- *     </structure>
- *
- *     <resolution>
- *       <patterns>
- *         <pattern>
- *           <name>Complete Victory</name>
- *           <description>The cult is destroyed and the ritual prevented.</description>
- *           <trigger_conditions>
- *             <condition>Cult leader defeated</condition>
- *             <condition>Ritual components destroyed</condition>
- *           </trigger_conditions>
- *         </pattern>
- *       </patterns>
- *       <unlocks_arcs>
- *         <arc_id>arc:aftermath</arc_id>
- *       </unlocks_arcs>
- *       <world_changes>
- *         <change>The cult's influence is broken</change>
- *         <change>The temple is sealed</change>
- *       </world_changes>
- *     </resolution>
- *
- *     <themes>
- *       <theme>Hidden evil</theme>
- *       <theme>Race against time</theme>
- *       <theme>Corruption of power</theme>
- *     </themes>
- *
- *     <gm_guidance>
- *       <introduction>Start with rumors of disappearances, then the noble's plea.</introduction>
- *       <pacing>Escalate tension with each discovered clue. The clock is always ticking.</pacing>
- *       <key_npcs>
- *         <npc>npc:cult-leader</npc>
- *         <npc>npc:lord-vance</npc>
- *       </key_npcs>
- *       <atmosphere>Mounting dread punctuated by moments of revelation.</atmosphere>
- *     </gm_guidance>
- *   </arc>
+ * <arc>
+ * <id>arc:slug-name</id>
+ * <name>Display Name</name>
+ * <structure_type>linear|branching|sandbox</structure_type>
+ * <theme>Central theme</theme>
+ * <situations><situation_ref>situation:id-1</situation_ref><situation_ref>situation:id-2</situation_ref></situations>
+ * <climax>situation:final-situation</climax>
+ * </arc>
  * </arcs>
  * ```
  */
@@ -126,109 +37,190 @@ export function parseArcsXML(output: string): WorldArc[] {
   const arcBlocks = extractAllTags(arcsBlock, "arc");
 
   return arcBlocks.map((block) => {
-    // Parse tension
-    const tensionBlock = extractRequiredTag(block, "tension");
-    const opposingForcesBlock = extractRequiredTag(tensionBlock, "opposing_forces");
+    // Parse status - default to active
+    let statusRaw = extractTag(block, "status") ?? "active";
+    statusRaw = statusRaw.toLowerCase().trim();
+    const statusMap: Record<string, Status> = {
+      dormant: "dormant",
+      foreshadowed: "foreshadowed",
+      active: "active",
+      climax: "climax",
+      resolved: "resolved",
+    };
+    const status: Status = statusMap[statusRaw] ?? "active";
 
-    const tension = {
-      centralConflict: extractRequiredTag(tensionBlock, "central_conflict"),
-      source: extractRequiredTag(tensionBlock, "source"),
-      opposingForces: extractAllTags(opposingForcesBlock, "force").map((forceBlock) => ({
-        name: extractRequiredTag(forceBlock, "name"),
-        goal: extractRequiredTag(forceBlock, "goal"),
-        factionId: extractTag(forceBlock, "faction_id"),
-      })),
-      urgency: extractTag(tensionBlock, "urgency"),
+    // Parse structure type - map prompt values to schema values
+    let structureTypeRaw = extractTag(block, "structure_type") ?? extractTag(block, "type") ?? "chain";
+    structureTypeRaw = structureTypeRaw.toLowerCase().trim();
+    const structureTypeMap: Record<string, StructureType> = {
+      linear: "chain",
+      branching: "funnel",
+      sandbox: "hub_spoke",
+      funnel: "funnel",
+      layer_cake: "layer_cake",
+      hub_spoke: "hub_spoke",
+      chain: "chain",
+      web: "web",
+    };
+    const structureType: StructureType = structureTypeMap[structureTypeRaw] ?? "chain";
+
+    // Parse situation IDs - try multiple formats
+    let situationIds: string[] = [];
+    const situationsBlock = extractTag(block, "situations");
+    const situationIdsBlock = extractTag(block, "situation_ids");
+
+    if (situationIdsBlock) {
+      situationIds = extractAllTags(situationIdsBlock, "situation_id");
+    } else if (situationsBlock) {
+      // Try situation_ref format
+      const refs = extractAllTags(situationsBlock, "situation_ref");
+      if (refs.length > 0) {
+        situationIds = refs;
+      } else {
+        // Try plain situation format
+        situationIds = extractAllTags(situationsBlock, "situation");
+      }
+    }
+
+    // Parse climax
+    const climax = extractTag(block, "climax");
+
+    // Parse theme(s)
+    const themeTag = extractTag(block, "theme");
+    const themesBlock = extractTag(block, "themes");
+    let themes: string[] = [];
+    if (themesBlock) {
+      themes = extractAllTags(themesBlock, "theme");
+    } else if (themeTag) {
+      themes = [themeTag];
+    }
+
+    // Parse tension - try explicit block or create from theme
+    const tensionBlock = extractTag(block, "tension");
+    let tension: {
+      centralConflict: string;
+      source: string;
+      opposingForces: { name: string; goal: string; factionId?: string }[];
+      urgency?: string;
     };
 
-    // Parse situation IDs
-    const situationIdsBlock = extractRequiredTag(block, "situation_ids");
-    const situationIds = extractAllTags(situationIdsBlock, "situation_id");
+    if (tensionBlock && extractTag(tensionBlock, "central_conflict")) {
+      const opposingForcesBlock = extractTag(tensionBlock, "opposing_forces");
+      tension = {
+        centralConflict: extractTag(tensionBlock, "central_conflict") ?? "",
+        source: extractTag(tensionBlock, "source") ?? "",
+        opposingForces: opposingForcesBlock
+          ? extractAllTags(opposingForcesBlock, "force").map((forceBlock) => ({
+              name: extractTag(forceBlock, "name") ?? "Unknown",
+              goal: extractTag(forceBlock, "goal") ?? "",
+              factionId: extractTag(forceBlock, "faction_id"),
+            }))
+          : [],
+        urgency: extractTag(tensionBlock, "urgency"),
+      };
+    } else {
+      // Create tension from theme/description
+      const description = extractTag(block, "description") ?? themes[0] ?? "";
+      tension = {
+        centralConflict: description,
+        source: "Story events",
+        opposingForces: [
+          { name: "Protagonists", goal: "Achieve their goals" },
+          { name: "Antagonists", goal: "Oppose the protagonists" },
+        ],
+        urgency: undefined,
+      };
+    }
 
-    // Parse structure
-    const structureBlock = extractRequiredTag(block, "structure");
-    const structureType = extractRequiredEnum(structureBlock, "type", STRUCTURE_TYPE_VALUES);
-
-    const layersBlock = extractTag(structureBlock, "layers");
-    const layers = layersBlock
-      ? extractAllTags(layersBlock, "layer").reduce(
-          (acc, layerBlock) => {
-            const sitId = extractRequiredTag(layerBlock, "situation_id");
-            acc[sitId] = extractRequiredInt(layerBlock, "layer_num");
-            return acc;
-          },
-          {} as Record<string, number>
-        )
-      : undefined;
-
-    const entryPointsBlock = extractTag(structureBlock, "entry_points");
-    const entryPoints = entryPointsBlock
-      ? extractAllTags(entryPointsBlock, "entry")
-      : undefined;
-
-    const suggestedOrderBlock = extractTag(structureBlock, "suggested_order");
-    const suggestedOrder = suggestedOrderBlock
-      ? extractAllTags(suggestedOrderBlock, "situation_id")
-      : undefined;
-
+    // Parse structure - create from available data
+    const entryPointsBlock = extractTag(block, "entry_points");
     const structure = {
       type: structureType,
-      layers,
-      entryPoints,
-      climax: extractTag(structureBlock, "climax"),
-      hub: extractTag(structureBlock, "hub"),
-      suggestedOrder,
+      layers: undefined,
+      entryPoints: entryPointsBlock ? extractAllTags(entryPointsBlock, "entry") : undefined,
+      climax,
+      hub: undefined,
+      suggestedOrder: situationIds.length > 0 ? situationIds : undefined,
     };
 
-    // Parse resolution
-    const resolutionBlock = extractRequiredTag(block, "resolution");
-    const patternsBlock = extractRequiredTag(resolutionBlock, "patterns");
-
-    const resolution = {
-      patterns: extractAllTags(patternsBlock, "pattern").map((patternBlock) => ({
-        name: extractRequiredTag(patternBlock, "name"),
-        description: extractRequiredTag(patternBlock, "description"),
-        triggerConditions: extractAllTags(
-          extractRequiredTag(patternBlock, "trigger_conditions"),
-          "condition"
-        ),
-      })),
-      unlocksArcs: (() => {
-        const unlocksBlock = extractTag(resolutionBlock, "unlocks_arcs");
-        return unlocksBlock ? extractAllTags(unlocksBlock, "arc_id") : undefined;
-      })(),
-      worldChanges: extractAllTags(
-        extractRequiredTag(resolutionBlock, "world_changes"),
-        "change"
-      ),
+    // Parse resolution - try explicit block or create default
+    const resolutionBlock = extractTag(block, "resolution");
+    let resolution: {
+      patterns: { name: string; description: string; triggerConditions: string[] }[];
+      unlocksArcs?: string[];
+      worldChanges: string[];
     };
 
-    // Parse themes
-    const themesBlock = extractRequiredTag(block, "themes");
-    const themes = extractAllTags(themesBlock, "theme");
+    if (resolutionBlock && extractTag(resolutionBlock, "patterns")) {
+      const patternsBlock = extractTag(resolutionBlock, "patterns");
+      const worldChangesBlock = extractTag(resolutionBlock, "world_changes");
+      const unlocksBlock = extractTag(resolutionBlock, "unlocks_arcs");
 
-    // Parse GM guidance
-    const gmGuidanceBlock = extractRequiredTag(block, "gm_guidance");
-    const keyNpcsBlock = extractRequiredTag(gmGuidanceBlock, "key_npcs");
+      resolution = {
+        patterns: patternsBlock
+          ? extractAllTags(patternsBlock, "pattern").map((patternBlock) => ({
+              name: extractTag(patternBlock, "name") ?? "Resolution",
+              description: extractTag(patternBlock, "description") ?? "",
+              triggerConditions: (() => {
+                const condBlock = extractTag(patternBlock, "trigger_conditions");
+                return condBlock ? extractAllTags(condBlock, "condition") : [];
+              })(),
+            }))
+          : [],
+        unlocksArcs: unlocksBlock ? extractAllTags(unlocksBlock, "arc_id") : undefined,
+        worldChanges: worldChangesBlock ? extractAllTags(worldChangesBlock, "change") : [],
+      };
+    } else {
+      resolution = {
+        patterns: [
+          {
+            name: "Resolution",
+            description: "The arc reaches its conclusion",
+            triggerConditions: ["Arc goals achieved"],
+          },
+        ],
+        unlocksArcs: undefined,
+        worldChanges: ["World state changes based on outcome"],
+      };
+    }
 
-    const gmGuidance = {
-      introduction: extractRequiredTag(gmGuidanceBlock, "introduction"),
-      pacing: extractRequiredTag(gmGuidanceBlock, "pacing"),
-      keyNpcs: extractAllTags(keyNpcsBlock, "npc"),
-      atmosphere: extractRequiredTag(gmGuidanceBlock, "atmosphere"),
+    // Parse GM guidance - try explicit block or create default
+    const gmGuidanceBlock = extractTag(block, "gm_guidance");
+    let gmGuidance: {
+      introduction: string;
+      pacing: string;
+      keyNpcs: string[];
+      atmosphere: string;
     };
+
+    if (gmGuidanceBlock && extractTag(gmGuidanceBlock, "introduction")) {
+      const keyNpcsBlock = extractTag(gmGuidanceBlock, "key_npcs");
+      gmGuidance = {
+        introduction: extractTag(gmGuidanceBlock, "introduction") ?? "",
+        pacing: extractTag(gmGuidanceBlock, "pacing") ?? "",
+        keyNpcs: keyNpcsBlock ? extractAllTags(keyNpcsBlock, "npc") : [],
+        atmosphere: extractTag(gmGuidanceBlock, "atmosphere") ?? "",
+      };
+    } else {
+      gmGuidance = {
+        introduction: "Introduce the arc through its entry situations",
+        pacing: "Let players drive the investigation",
+        keyNpcs: [],
+        atmosphere: themes[0] ?? "Tense",
+      };
+    }
 
     const arc: WorldArc = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
-      description: extractRequiredTag(block, "description"),
+      description: extractTag(block, "description") ?? tension.centralConflict,
       tension,
       situationIds,
       structure,
       resolution,
       themes,
       gmGuidance,
-      status: extractRequiredEnum(block, "status", STATUS_VALUES),
+      status,
     };
 
     // Validate against Zod schema

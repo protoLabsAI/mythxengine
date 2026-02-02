@@ -2,6 +2,7 @@
  * NPC XML Parser
  *
  * Parses XML output for NPCs into WorldNPC schema.
+ * Aligned with world-generator.md prompt format.
  */
 
 import { WorldNPCSchema, type WorldNPC } from "@rpg-mcp/worlds";
@@ -9,61 +10,28 @@ import {
   extractRequiredTag,
   extractTag,
   extractAllTags,
-  extractRequiredEnum,
 } from "../xml-parser.js";
 
-const ATTITUDE_VALUES = ["friendly", "neutral", "hostile", "unknown"] as const;
-const NARRATIVE_ROLE_VALUES = [
-  "quest_giver",
-  "ally",
-  "obstacle",
-  "information",
-  "antagonist",
-  "merchant",
-  "background",
-] as const;
+type Attitude = "friendly" | "neutral" | "hostile" | "unknown";
+type NarrativeRole = "quest_giver" | "ally" | "obstacle" | "information" | "antagonist" | "merchant" | "background";
 
 /**
  * Parse NPCs from XML output.
  *
- * Expected format:
+ * Expected format (from world-generator.md prompt):
  * ```xml
  * <npcs>
- *   <npc>
- *     <id>npc:one-eyed-jack</id>
- *     <name>One-Eyed Jack</name>
- *     <description>A grizzled bartender with a patch over his left eye and a knowing smile.</description>
- *     <personality>Gruff but fair, with a soft spot for underdogs.</personality>
- *     <motivation>To protect his establishment and the people who depend on it.</motivation>
- *     <attitude>neutral</attitude>
- *     <narrative_role>information</narrative_role>
- *
- *     <dialogue_hints>
- *       <hint>"What'll it be, stranger?"</hint>
- *       <hint>"I've seen things in this bar you wouldn't believe."</hint>
- *       <hint>"Keep your voice down - walls have ears."</hint>
- *     </dialogue_hints>
- *
- *     <locations>
- *       <location>location:rusty-anchor</location>
- *     </locations>
- *
- *     <relationships>
- *       <relationship>
- *         <id>npc:mysterious-stranger</id>
- *         <description>Old friend from his pirate days</description>
- *       </relationship>
- *       <relationship>
- *         <id>npc:crime-boss</id>
- *         <description>Uneasy truce after past conflict</description>
- *       </relationship>
- *     </relationships>
- *
- *     <secrets>
- *       <secret>He was once a notorious pirate captain</secret>
- *       <secret>He knows where the cult holds their meetings</secret>
- *     </secrets>
- *   </npc>
+ * <npc>
+ * <id>npc:slug-name</id>
+ * <name>Full Name</name>
+ * <role>Their function in the world</role>
+ * <description>Physical appearance</description>
+ * <personality>How they act</personality>
+ * <motivation>What they want</motivation>
+ * <location>location:where-found</location>
+ * <secrets><secret>Hidden information</secret></secrets>
+ * <connections><connection>npc:other-id</connection></connections>
+ * </npc>
  * </npcs>
  * ```
  */
@@ -72,33 +40,100 @@ export function parseNPCsXML(output: string): WorldNPC[] {
   const npcBlocks = extractAllTags(npcsBlock, "npc");
 
   return npcBlocks.map((block) => {
-    // Parse dialogue hints
+    // Parse attitude - try explicit tag, then infer from role
+    let attitudeRaw = extractTag(block, "attitude");
+    if (!attitudeRaw) {
+      const role = extractTag(block, "role") ?? "";
+      // Infer attitude from role/personality
+      const roleLower = role.toLowerCase();
+      if (roleLower.includes("enemy") || roleLower.includes("villain") || roleLower.includes("antagonist")) {
+        attitudeRaw = "hostile";
+      } else if (roleLower.includes("ally") || roleLower.includes("friend") || roleLower.includes("helper")) {
+        attitudeRaw = "friendly";
+      } else {
+        attitudeRaw = "neutral";
+      }
+    }
+    const attitude: Attitude = (["friendly", "neutral", "hostile", "unknown"].includes(attitudeRaw)
+      ? attitudeRaw
+      : "neutral") as Attitude;
+
+    // Parse narrative role - try explicit tag, then infer from role description
+    let narrativeRoleRaw = extractTag(block, "narrative_role");
+    if (!narrativeRoleRaw) {
+      const role = (extractTag(block, "role") ?? "").toLowerCase();
+      if (role.includes("quest") || role.includes("mission")) {
+        narrativeRoleRaw = "quest_giver";
+      } else if (role.includes("merchant") || role.includes("shop") || role.includes("vendor")) {
+        narrativeRoleRaw = "merchant";
+      } else if (role.includes("ally") || role.includes("friend")) {
+        narrativeRoleRaw = "ally";
+      } else if (role.includes("enemy") || role.includes("villain") || role.includes("antagonist")) {
+        narrativeRoleRaw = "antagonist";
+      } else if (role.includes("info") || role.includes("knowledge") || role.includes("sage")) {
+        narrativeRoleRaw = "information";
+      } else if (role.includes("obstacle") || role.includes("guard") || role.includes("blocker")) {
+        narrativeRoleRaw = "obstacle";
+      } else {
+        narrativeRoleRaw = "background";
+      }
+    }
+    const narrativeRole: NarrativeRole = (["quest_giver", "ally", "obstacle", "information", "antagonist", "merchant", "background"].includes(narrativeRoleRaw)
+      ? narrativeRoleRaw
+      : "background") as NarrativeRole;
+
+    // Parse dialogue hints - try explicit tag or generate from personality
     const dialogueHintsBlock = extractTag(block, "dialogue_hints");
-    const dialogueHints = dialogueHintsBlock
+    let dialogueHints = dialogueHintsBlock
       ? extractAllTags(dialogueHintsBlock, "hint")
       : [];
 
-    // Parse locations (optional)
+    if (dialogueHints.length === 0) {
+      const personality = extractTag(block, "personality") ?? "";
+      if (personality) {
+        dialogueHints = [`*${personality}*`];
+      }
+    }
+
+    // Parse locations - try both location (singular) and locations
     const locationsBlock = extractTag(block, "locations");
-    const locations = locationsBlock
-      ? extractAllTags(locationsBlock, "location")
-      : undefined;
+    const singleLocation = extractTag(block, "location");
+    let locations: string[] | undefined;
+    if (locationsBlock) {
+      locations = extractAllTags(locationsBlock, "location");
+    } else if (singleLocation) {
+      locations = [singleLocation];
+    }
 
-    // Parse relationships (optional)
+    // Parse relationships/connections
     const relationshipsBlock = extractTag(block, "relationships");
-    const relationships = relationshipsBlock
-      ? extractAllTags(relationshipsBlock, "relationship").reduce(
-          (acc, relBlock) => {
-            const id = extractRequiredTag(relBlock, "id");
-            const description = extractRequiredTag(relBlock, "description");
-            acc[id] = description;
-            return acc;
-          },
-          {} as Record<string, string>
-        )
-      : undefined;
+    const connectionsBlock = extractTag(block, "connections");
+    let relationships: Record<string, string> | undefined;
 
-    // Parse secrets (optional)
+    if (relationshipsBlock) {
+      relationships = extractAllTags(relationshipsBlock, "relationship").reduce(
+        (acc, relBlock) => {
+          const id = extractTag(relBlock, "id");
+          const description = extractTag(relBlock, "description");
+          if (id && description) {
+            acc[id] = description;
+          }
+          return acc;
+        },
+        {} as Record<string, string>
+      );
+    } else if (connectionsBlock) {
+      const connections = extractAllTags(connectionsBlock, "connection");
+      relationships = connections.reduce(
+        (acc, conn) => {
+          acc[conn] = "Connected";
+          return acc;
+        },
+        {} as Record<string, string>
+      );
+    }
+
+    // Parse secrets
     const secretsBlock = extractTag(block, "secrets");
     const secrets = secretsBlock
       ? extractAllTags(secretsBlock, "secret")
@@ -107,19 +142,15 @@ export function parseNPCsXML(output: string): WorldNPC[] {
     const npc: WorldNPC = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
-      description: extractRequiredTag(block, "description"),
-      personality: extractRequiredTag(block, "personality"),
-      motivation: extractRequiredTag(block, "motivation"),
-      attitude: extractRequiredEnum(block, "attitude", ATTITUDE_VALUES),
+      description: extractTag(block, "description") ?? "",
+      personality: extractTag(block, "personality") ?? "",
+      motivation: extractTag(block, "motivation") ?? "",
+      attitude,
       dialogueHints,
-      narrativeRole: extractRequiredEnum(
-        block,
-        "narrative_role",
-        NARRATIVE_ROLE_VALUES
-      ),
+      narrativeRole,
       locations,
-      relationships,
-      secrets,
+      relationships: relationships && Object.keys(relationships).length > 0 ? relationships : undefined,
+      secrets: secrets && secrets.length > 0 ? secrets : undefined,
     };
 
     // Validate against Zod schema

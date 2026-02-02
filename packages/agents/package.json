@@ -40,6 +40,7 @@
     "@rpg-mcp/prompts": "workspace:*",
     "@rpg-mcp/tools": "workspace:*",
     "@rpg-mcp/types": "workspace:*",
+    "@rpg-mcp/worlds": "workspace:*",
     "deepagents": "^1.6.1",
     "langchain": "^1.2.16",
     "zod": "^3.24.0"

@@ -1,40 +1,33 @@
 /**
- * /api/generate/run - Trigger world generation agent
+ * /api/generate/run - Trigger world generation workflow
  *
  * POST: { packId: string, campaignSeed: string, tier?: string }
  * Returns: { success: true }
  *
- * This endpoint triggers the world generation agent in a "fire and forget" manner.
- * The agent updates the Worlds document as it progresses, which triggers
- * WebSocket events via the event bus.
+ * This endpoint triggers the deterministic world generation workflow.
+ * The workflow uses parallel execution via LangGraph's Send API for efficiency.
+ * Progress updates are published to the event bus and Payload CMS.
  */
 import { NextResponse } from "next/server";
 import { getPayload } from "payload";
 import config from "@/payload.config";
 import {
-  HumanMessage,
-  buildWorldGenStateGraph,
-  type WorldGenGraphConfig,
+  createWorldGenWorkflow,
+  setProgressPublisher,
 } from "@rpg-mcp/agents";
-import {
-  SessionManager,
-  WorldPackManager,
-} from "@rpg-mcp/mcp-server/state";
 
 // Import event bus for progress updates
 import { getEventBus, Channels, EventTypes, getActiveChannels } from "@/server/eventBus";
 
 /**
  * Publish progress update to event bus
- * The Worlds collection hook will also publish, but we publish directly
- * for immediate feedback
  */
 async function publishProgress(
   packId: string,
   phase: string,
   progress: number,
   message: string,
-  error?: string
+  details?: Record<string, unknown>
 ) {
   const eventBus = getEventBus();
   const channel = Channels.worldGen(packId);
@@ -53,7 +46,8 @@ async function publishProgress(
       progress,
       message,
       worldId: packId,
-      error,
+      error: details?.error as string | undefined,
+      ...details,
     },
   });
 
@@ -97,132 +91,114 @@ async function updateWorldsDoc(
 }
 
 /**
- * Run the world generation graph
+ * Run the world generation workflow
  */
 async function runWorldGeneration(
   packId: string,
   campaignSeed: string,
   tier: "small" | "medium" | "large"
 ) {
-  console.log(`[generate/run] Starting generation for ${packId}`);
+  console.log(`[generate/run] Starting workflow for ${packId}`);
 
   // Debug: Check event bus state
   const eventBus = getEventBus();
   const channels = getActiveChannels();
   const targetChannel = Channels.worldGen(packId);
-  console.log(`[generate/run] Active channels: ${channels.join(', ') || '(none)'}`);
+  console.log(`[generate/run] Active channels: ${channels.join(", ") || "(none)"}`);
   console.log(`[generate/run] Target channel: ${targetChannel}`);
   console.log(`[generate/run] Subscribers on target: ${eventBus.getSubscriberCount(targetChannel)}`);
 
-  // Create storage managers
-  const sessionManager = new SessionManager();
-  const worldPackManager = new WorldPackManager();
+  // Set up progress publisher for the workflow nodes
+  setProgressPublisher(async (pId, phase, progress, message, details) => {
+    await publishProgress(pId, phase, progress, message, details);
+    // Also update Payload on significant phase changes
+    if (["seed", "wave1", "wave2", "assembly", "complete", "error"].includes(phase)) {
+      await updateWorldsDoc(pId, {
+        generationPhase: phase,
+        generationProgress: progress,
+        generationError: details?.error as string | undefined,
+      });
+    }
+  });
 
-  const graphConfig: WorldGenGraphConfig = {
-    sessionManager,
-    worldPackManager,
-  };
-
-  // Build the graph
-  const graph = buildWorldGenStateGraph(graphConfig);
+  // Create a new workflow instance
+  const workflow = createWorldGenWorkflow();
 
   try {
-    // Initial state
+    // Initial state update
     await publishProgress(packId, "seed", 5, "Initializing world generation...");
     await updateWorldsDoc(packId, {
       generationPhase: "seed",
       generationProgress: 5,
     });
 
-    // Use packId as sessionId/threadId for determinism
-    const threadId = packId;
-
-    // Stream through the graph with progress tracking
-    let lastPhase = "seed";
-
-    const stream = await graph.stream(
+    // Single invocation - workflow handles everything deterministically
+    const result = await workflow.invoke(
       {
-        messages: [
-          new HumanMessage(
-            `Generate a complete world pack from this concept: ${campaignSeed}\n\nSession ID: ${packId}\nTier: ${tier}`
-          ),
-        ],
-        sessionId: packId,
-        campaignSeed,
-        tier,
-        phase: "idle",
-        progress: 0,
-        initialized: false,
+        input: {
+          campaignSeed,
+          tier,
+          packId,
+        },
       },
       {
         configurable: {
-          thread_id: threadId,
-          campaign_seed: campaignSeed,
-          tier,
+          thread_id: packId,
         },
       }
     );
 
-    for await (const event of stream) {
-      // Extract state updates from stream events
-      if (event && typeof event === "object") {
-        const state = event as Record<string, unknown>;
+    // Handle result
+    if (result.phase === "error") {
+      console.error(`[generate/run] Workflow error for ${packId}:`, result.error);
+      await publishProgress(packId, "error", 0, "Generation failed", { error: result.error });
+      await updateWorldsDoc(packId, {
+        generationPhase: "error",
+        generationProgress: 0,
+        generationError: result.error ?? "Unknown error",
+        status: "generating", // Keep as generating so user can retry
+      });
+    } else if (result.worldPack) {
+      // Success - save the world pack
+      console.log(`[generate/run] Workflow completed for ${packId}`);
 
-        // Check for phase changes
-        const phase = state.phase as string | undefined;
-        const progress = state.progress as number | undefined;
-        const worldId = state.worldId as string | undefined;
-        const error = state.error as string | undefined;
+      await updateWorldsDoc(packId, {
+        name: result.worldPack.meta.name,
+        tagline: result.worldPack.meta.tagline,
+        generationPhase: "complete",
+        generationProgress: 100,
+        status: "draft",
+        compiled: result.worldPack,
+      });
 
-        if (phase && phase !== lastPhase) {
-          lastPhase = phase;
-
-          const messages: Record<string, string> = {
-            seed: "Creating world foundation...",
-            wave1: "Generating core content...",
-            wave2: "Building narrative elements...",
-            assembly: "Assembling world pack...",
-            complete: "World generation complete!",
-            error: "Generation failed",
-          };
-
-          await publishProgress(
-            packId,
-            phase,
-            progress ?? 50,
-            messages[phase] || "Generating...",
-            error
-          );
-
-          await updateWorldsDoc(packId, {
-            generationPhase: phase,
-            generationProgress: progress ?? 50,
-            generationError: error,
-          });
-        }
-      }
+      await publishProgress(packId, "complete", 100, "World generation complete!", {
+        name: result.worldPack.meta.name,
+        contentCounts: result.worldPack.meta.contentCounts,
+      });
+    } else {
+      // Unexpected state
+      console.error(`[generate/run] Unexpected result state for ${packId}:`, result.phase);
+      await updateWorldsDoc(packId, {
+        generationPhase: "error",
+        generationProgress: 0,
+        generationError: "Unexpected workflow state",
+        status: "generating",
+      });
     }
-
-    // Mark as complete
-    await publishProgress(packId, "complete", 100, "World generation complete!");
-    await updateWorldsDoc(packId, {
-      generationPhase: "complete",
-      generationProgress: 100,
-      status: "draft",
-    });
-
-    console.log(`[generate/run] Completed generation for ${packId}`);
   } catch (error) {
-    console.error(`[generate/run] Error generating ${packId}:`, error);
+    console.error(`[generate/run] Error in workflow ${packId}:`, error);
 
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    await publishProgress(packId, "error", 0, "Generation failed", errorMessage);
+    await publishProgress(packId, "error", 0, "Generation failed", { error: errorMessage });
     await updateWorldsDoc(packId, {
       generationPhase: "error",
       generationProgress: 0,
       generationError: errorMessage,
       status: "generating", // Keep as generating so user can retry
     });
+  } finally {
+    // Clean up progress publisher
+    setProgressPublisher(null);
   }
 }
 

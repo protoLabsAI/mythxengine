@@ -132,18 +132,35 @@ export function useEventBus(sessionId: string, options: UseEventBusOptions = {})
 
         // Handle specific event types
         switch (data.type) {
-          case 'WORLDGEN_PROGRESS':
-            setWorldGenProgress(data.payload as WorldGenProgress)
-            eventHandlersRef.current.onWorldGenProgress?.(data.payload as WorldGenProgress)
+          case 'WORLDGEN_PROGRESS': {
+            // Safely extract and validate payload
+            const payload = data.payload as WorldGenProgress | undefined
+            if (payload && typeof payload === 'object') {
+              // Ensure required fields have defaults
+              const safePayload: WorldGenProgress = {
+                phase: payload.phase ?? 'idle',
+                progress: typeof payload.progress === 'number' ? payload.progress : 0,
+                message: payload.message ?? '',
+                worldId: payload.worldId,
+                error: payload.error,
+              }
+              setWorldGenProgress(safePayload)
+              eventHandlersRef.current.onWorldGenProgress?.(safePayload)
+            }
             break
+          }
 
           case 'STATE_UPDATE':
-            setSessionState(data.payload as SessionStateUpdate)
-            eventHandlersRef.current.onStateUpdate?.(data.payload as SessionStateUpdate)
+            if (data.payload) {
+              setSessionState(data.payload as SessionStateUpdate)
+              eventHandlersRef.current.onStateUpdate?.(data.payload as SessionStateUpdate)
+            }
             break
 
           case 'CHAT_MESSAGE':
-            eventHandlersRef.current.onChatMessage?.(data.payload as ChatMessage)
+            if (data.payload) {
+              eventHandlersRef.current.onChatMessage?.(data.payload as ChatMessage)
+            }
             break
         }
       } catch (err) {
@@ -200,8 +217,12 @@ export function useEventBus(sessionId: string, options: UseEventBusOptions = {})
     []
   )
 
-  // Connect on mount
+  // Connect on mount (only if sessionId is not empty)
   useEffect(() => {
+    if (!sessionId) {
+      // Don't connect with empty sessionId
+      return
+    }
     connect()
     return () => {
       if (reconnectTimer.current) {
@@ -209,7 +230,7 @@ export function useEventBus(sessionId: string, options: UseEventBusOptions = {})
       }
       wsRef.current?.close()
     }
-  }, [connect])
+  }, [connect, sessionId])
 
   return {
     // Connection state

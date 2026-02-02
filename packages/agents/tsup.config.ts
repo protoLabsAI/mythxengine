@@ -24,6 +24,7 @@ export default defineConfig({
     "@rpg-mcp/prompts",
     "@rpg-mcp/tools",
     "@rpg-mcp/types",
+    "@rpg-mcp/worlds",
     "zod",
   ],
 });
