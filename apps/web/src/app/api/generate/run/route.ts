@@ -17,6 +17,8 @@ import {
   registerProgressPublisher,
   unregisterProgressPublisher,
 } from "@rpg-mcp/agents";
+import type { WorldContentPack } from "@rpg-mcp/worlds";
+
 // Request body validation schema
 const RunRequestSchema = z.object({
   packId: z.string().min(1, "packId is required"),
@@ -181,19 +183,20 @@ async function runWorldGeneration(
     } else if (result.worldPack) {
       // Success - save the world pack
       console.log(`[generate/run] Workflow completed for ${packId}`);
+      const worldPack = result.worldPack as WorldContentPack;
 
       await updateWorldsDoc(packId, {
-        name: result.worldPack.meta.name,
-        tagline: result.worldPack.meta.tagline,
+        name: worldPack.meta.name,
+        tagline: worldPack.meta.tagline,
         generationPhase: "complete",
         generationProgress: 100,
         status: "draft",
-        compiled: result.worldPack,
+        compiled: worldPack,
       });
 
       await publishProgress(packId, "complete", 100, "World generation complete!", {
-        name: result.worldPack.meta.name,
-        contentCounts: result.worldPack.meta.contentCounts,
+        name: worldPack.meta.name,
+        contentCounts: worldPack.meta.contentCounts,
       });
     } else {
       // Unexpected state

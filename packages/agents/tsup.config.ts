@@ -1,4 +1,5 @@
 import { defineConfig } from "tsup";
+import { copyFileSync } from "fs";
 
 export default defineConfig({
   entry: {
@@ -8,7 +9,7 @@ export default defineConfig({
   },
   format: ["esm"],
   // Skip dts in tsup - workers don't respect NODE_OPTIONS memory limits
-  // Declaration files generated via separate tsc --emitDeclarationOnly
+  // Manual type declarations in src/types.d.ts copied to dist on build
   dts: false,
   sourcemap: true,
   clean: true,
@@ -24,4 +25,8 @@ export default defineConfig({
     "@rpg-mcp/worlds",
     "zod",
   ],
+  onSuccess: async () => {
+    // Copy manual type declarations to dist
+    copyFileSync("src/types.d.ts", "dist/types.d.ts");
+  },
 });
