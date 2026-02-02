@@ -87,7 +87,7 @@ export function createInitialGameTime(): GameTime {
  */
 export function advanceGameTime(time: GameTime, minutes: number): GameTime {
   let totalMinutes = time.hour * 60 + time.minute + minutes;
-  let days = Math.floor(totalMinutes / (24 * 60));
+  const days = Math.floor(totalMinutes / (24 * 60));
   totalMinutes = totalMinutes % (24 * 60);
 
   return {

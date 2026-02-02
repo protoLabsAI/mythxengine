@@ -12,14 +12,14 @@ import {
   extractAllTags,
 } from "../xml-parser.js";
 
-const LOCATION_TYPE_VALUES = [
+const _LOCATION_TYPE_VALUES = [
   "settlement",
   "dungeon",
   "wilderness",
   "landmark",
   "building",
 ] as const;
-type LocationType = (typeof LOCATION_TYPE_VALUES)[number];
+type LocationType = (typeof _LOCATION_TYPE_VALUES)[number];
 
 /**
  * Parse locations from XML output.

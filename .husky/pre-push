@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+
+echo "Running pre-push checks..."
+pnpm turbo typecheck test --filter="...[origin/main...HEAD]"

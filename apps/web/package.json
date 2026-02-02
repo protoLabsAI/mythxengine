@@ -7,7 +7,7 @@
     "dev:next": "next dev",
     "build": "next build",
     "start": "node --import=tsx server.ts",
-    "lint": "next lint",
+    "lint": "eslint src/",
     "generate:types": "payload generate:types",
     "generate:importmap": "payload generate:importmap",
     "migrate": "tsx src/scripts/migrate-json-to-payload.ts",
@@ -46,7 +46,6 @@
     "zod": "^3.24.4"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

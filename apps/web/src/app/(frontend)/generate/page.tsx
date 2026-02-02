@@ -27,7 +27,7 @@ export default function GeneratePage() {
   const [error, setError] = useState<string | null>(null);
 
   // Subscribe to WebSocket for progress updates when packId is set
-  const { progress, isConnected, connectionState } = useWorldGenProgress(packId ?? "");
+  const { progress, isConnected: _isConnected, connectionState } = useWorldGenProgress(packId ?? "");
 
   // Convert WorldGenProgress to GenerationStatus for the component
   const status: GenerationStatus = packId

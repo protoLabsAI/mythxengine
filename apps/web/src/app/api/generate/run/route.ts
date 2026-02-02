@@ -84,7 +84,7 @@ async function updateWorldsDoc(
       return;
     }
 
-    const updateResult = await payload.update({
+    await payload.update({
       collection: "worlds",
       id: existing.docs[0].id,
       data,
@@ -189,6 +189,10 @@ async function runWorldGeneration(
     } else {
       // Unexpected state
       console.error(`[generate/run] Unexpected result state for ${packId}:`, result.phase);
+      await publishProgress(packId, "error", 0, "Unexpected workflow state", {
+        error: "Unexpected workflow state",
+        phase: result.phase
+      });
       await updateWorldsDoc(packId, {
         generationPhase: "error",
         generationProgress: 0,

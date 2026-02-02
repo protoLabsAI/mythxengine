@@ -42,7 +42,7 @@ export function zodToJsonSchema(
 
   // Remove $schema if requested (MCP doesn't need it)
   if (options?.removeSchema !== false) {
-    const { $schema, ...rest } = converted as Record<string, unknown>;
+    const { $schema: _$schema, ...rest } = converted as Record<string, unknown>;
     return rest as JsonSchema;
   }
 

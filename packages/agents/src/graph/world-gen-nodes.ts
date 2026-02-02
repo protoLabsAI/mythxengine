@@ -49,17 +49,40 @@ export type ProgressPublisher = (
   details?: Record<string, unknown>
 ) => Promise<void>;
 
-let progressPublisher: ProgressPublisher | null = null;
+/**
+ * Per-packId publisher registry to handle concurrent requests safely.
+ * Each workflow invocation registers its own publisher by packId.
+ */
+const progressPublishers = new Map<string, ProgressPublisher>();
 
 /**
- * Set the progress publisher from the API route
+ * Register a progress publisher for a specific packId.
+ * Use this instead of the old global setProgressPublisher.
  */
-export function setProgressPublisher(publisher: ProgressPublisher | null): void {
-  progressPublisher = publisher;
+export function registerProgressPublisher(packId: string, publisher: ProgressPublisher): void {
+  progressPublishers.set(packId, publisher);
 }
 
 /**
- * Publish progress if publisher is configured
+ * Unregister a progress publisher for a specific packId.
+ * Call this when workflow completes or errors.
+ */
+export function unregisterProgressPublisher(packId: string): void {
+  progressPublishers.delete(packId);
+}
+
+/**
+ * @deprecated Use registerProgressPublisher instead for concurrent safety
+ * Kept for backwards compatibility - sets publisher for all packIds
+ */
+export function setProgressPublisher(publisher: ProgressPublisher | null): void {
+  // For backwards compatibility, this is now a no-op
+  // Use registerProgressPublisher(packId, publisher) instead
+  console.warn("[world-gen] setProgressPublisher is deprecated, use registerProgressPublisher(packId, publisher)");
+}
+
+/**
+ * Publish progress if publisher is configured for the given packId
  */
 async function publishProgress(
   packId: string,
@@ -68,8 +91,9 @@ async function publishProgress(
   message: string,
   details?: Record<string, unknown>
 ): Promise<void> {
-  if (progressPublisher) {
-    await progressPublisher(packId, phase, progress, message, details);
+  const publisher = progressPublishers.get(packId);
+  if (publisher) {
+    await publisher(packId, phase, progress, message, details);
   }
   console.log(`[world-gen] ${packId} - ${phase} (${progress}%): ${message}`);
 }

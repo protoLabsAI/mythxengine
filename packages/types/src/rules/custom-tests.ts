@@ -221,7 +221,6 @@ export function parseFormula(
     }
 
     // Evaluate (safe because we validated the expression)
-    // eslint-disable-next-line no-new-func
     return Function(`"use strict"; return (${expr})`)() as number;
   };
 }

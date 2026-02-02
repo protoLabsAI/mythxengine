@@ -20,7 +20,7 @@ interface ChatInterfaceProps {
 export function ChatInterface({
   worldId,
   sessionId,
-  hasExistingSession = false,
+  hasExistingSession: _hasExistingSession = false,
 }: ChatInterfaceProps) {
   const [inputValue, setInputValue] = useState("");
   const scrollAreaRef = useRef<HTMLDivElement>(null);

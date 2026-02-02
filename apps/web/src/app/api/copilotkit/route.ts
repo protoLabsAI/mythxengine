@@ -34,7 +34,7 @@ export const POST = async (req: NextRequest) => {
         console.log(`    - ${c.description}: ${c.value}`);
       });
     }
-  } catch (e) {
+  } catch {
     console.log("[/api/copilotkit] Could not parse request body for debugging");
   }
 

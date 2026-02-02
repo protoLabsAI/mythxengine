@@ -17,6 +17,8 @@
   },
   "scripts": {
     "build": "tsc",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist"
   },
   "dependencies": {

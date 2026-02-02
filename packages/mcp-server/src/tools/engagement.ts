@@ -10,7 +10,7 @@ import type { MCPToolEntry } from "@rpg-mcp/types";
 import { sessionManager } from "../state/manager.js";
 
 // Hook types
-const HOOK_TYPES = ["personal", "treasure", "mystery", "threat"] as const;
+const _HOOK_TYPES = ["personal", "treasure", "mystery", "threat"] as const;
 
 // Input schemas
 const PersonalizeContentInput = z.object({
@@ -504,7 +504,7 @@ export const generateEngagementHooksTool: MCPToolEntry = {
     const location = input.locationId ? locations.find(l => l.id === input.locationId) : null;
 
     const hooks: Array<{
-      type: typeof HOOK_TYPES[number];
+      type: typeof _HOOK_TYPES[number];
       description: string;
       delivery: string;
       forCharacter?: string;
