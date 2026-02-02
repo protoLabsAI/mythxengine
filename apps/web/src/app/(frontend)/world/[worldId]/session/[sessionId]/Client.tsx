@@ -6,6 +6,7 @@ import { ChatInterface } from "@/components/chat-interface";
 import { ViewRouter } from "@/components/views";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
+import { useGameEventActions, useAgentEventConsumer, useGameStateSync } from "@/hooks";
 
 // ============================================================================
 // Route Param Validation
@@ -70,7 +71,8 @@ export default function GameSessionClient() {
     <CopilotProvider sessionId={sessionId}>
       <EventBusProvider sessionId={sessionId}>
         <GameStateProvider sessionId={sessionId}>
-          <main className="h-screen bg-gray-900">
+          <GameEventActionsRegistrar sessionId={sessionId} />
+          <main className="h-screen bg-[var(--background)]">
             <ViewRouter
               role="gm" // Hardcoded for now until auth is added
               sessionId={sessionId}
@@ -84,4 +86,18 @@ export default function GameSessionClient() {
       </EventBusProvider>
     </CopilotProvider>
   );
+}
+
+/**
+ * Registers CopilotKit frontend actions and event consumer.
+ * Must be rendered inside CopilotProvider, EventBusProvider, and GameStateProvider.
+ */
+function GameEventActionsRegistrar({ sessionId }: { sessionId: string }) {
+  // Register frontend actions for the agent to call
+  useGameEventActions();
+  // Consume pendingEvents from agent state and dispatch to GameStateContext
+  useAgentEventConsumer();
+  // Subscribe to WebSocket events for real-time state sync
+  useGameStateSync(sessionId);
+  return null;
 }

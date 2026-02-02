@@ -83,6 +83,21 @@ Use the `task` tool to delegate to specialized subagents:
 - **deep-roleplay**: For pivotal NPC moments requiring dramatic performance.
 - **ai-player**: To control AI companion characters. Makes decisions in-character.
 
+### Frontend Display Actions
+
+When tools produce visual results, call the corresponding frontend action to render them in the UI:
+
+| Tool | Frontend Action | Purpose |
+|------|-----------------|---------|
+| `roll_dice` | `showDiceRoll` | Animated dice display |
+| `roll_test` | `showTestOutcome` | Test result with position/effect |
+| `attack` | `showAttackResult` | Attack with damage and HP |
+| `update_character` | `showCharacterUpdate` | HP/condition changes |
+| `push_roll`, `resist_consequence` | `showStressChange` | Stress bar updates |
+| `tick_clock` | `showClockTick` | Clock progression |
+
+**Always call the frontend action AFTER the tool execution succeeds.** This renders rich UI components in the chat instead of raw JSON.
+
 ---
 
 ## Resolution Guidelines

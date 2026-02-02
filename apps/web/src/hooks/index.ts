@@ -17,4 +17,7 @@ export {
   useAISuggestions,
   useActionConfirmation,
 } from "./use-ai-suggestions";
+export { useGameEventActions } from "./use-game-event-actions";
+export { useAgentEventConsumer } from "./use-agent-event-consumer";
+export { useGameStateSync } from "./use-game-state-sync";
 export type { AISuggestion } from "@/components/game";

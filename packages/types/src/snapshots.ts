@@ -109,6 +109,21 @@ export type GameSnapshot = z.infer<typeof GameSnapshotSchema>;
 // ============================================================================
 
 /**
+ * Game event for frontend synchronization.
+ * These are emitted by tools and synced to the frontend for rendering.
+ */
+export const GameEventForSyncSchema = z.object({
+  /** Event type identifier */
+  type: z.string(),
+  /** Timestamp when the event occurred */
+  timestamp: z.string(),
+  /** Event payload (specific to event type) */
+  payload: z.record(z.unknown()),
+});
+
+export type GameEventForSync = z.infer<typeof GameEventForSyncSchema>;
+
+/**
  * Agent state synced from the LangGraph backend to the frontend.
  * Used by useCoAgent to access current game state and activity.
  */
@@ -123,6 +138,8 @@ export const AgentStateSchema = z.object({
   gameSnapshot: GameSnapshotSchema.nullable(),
   /** Whether the agent has been initialized */
   initialized: z.boolean().optional(),
+  /** Pending events for frontend consumption (cleared after processing) */
+  pendingEvents: z.array(GameEventForSyncSchema).optional(),
 });
 
 export type AgentState = z.infer<typeof AgentStateSchema>;

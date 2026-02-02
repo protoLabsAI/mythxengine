@@ -51,26 +51,26 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <main className="min-h-screen p-8">
+    <main className="min-h-screen p-8 bg-[var(--background)]">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <header className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-purple-400 mb-2">RPG MCP</h1>
-          <p className="text-gray-400 text-lg">AI-Powered Game Master</p>
+          <h1 className="text-4xl font-pixel font-bold text-[var(--accent)] mb-2">RPG MCP</h1>
+          <p className="text-[var(--foreground-muted)] text-lg">AI-Powered Game Master</p>
         </header>
 
         {/* Quick Start */}
         <section className="mb-12">
-          <div className="bg-gray-800 rounded-lg p-6 text-center">
-            <h2 className="text-xl font-semibold mb-4">Quick Start</h2>
-            <p className="text-gray-400 mb-4">
+          <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none p-6 text-center">
+            <h2 className="text-xl font-pixel font-semibold text-[var(--foreground)] mb-4">Quick Start</h2>
+            <p className="text-[var(--foreground-muted)] mb-4">
               Create a new world with AI, or jump into an existing one.
             </p>
             <div className="flex gap-4 justify-center flex-wrap">
               <button
                 type="button"
                 onClick={handleNewWorld}
-                className="px-6 py-3 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition-colors flex items-center gap-2"
+                className="px-6 py-3 bg-[var(--primary)] hover:bg-[var(--primary)]/80 text-[var(--primary-foreground)] rounded-none font-pixel font-semibold transition-colors flex items-center gap-2 border-2 border-[var(--primary)]"
               >
                 <SparklesIcon />
                 Create New World
@@ -78,7 +78,7 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={handleQuickStart}
-                className="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg font-semibold transition-colors"
+                className="px-6 py-3 bg-[var(--surface-elevated)] hover:bg-[var(--surface-elevated)]/80 text-[var(--foreground)] rounded-none font-pixel font-semibold transition-colors border-2 border-[var(--foreground-muted)]/30"
               >
                 Quick Play
               </button>
@@ -88,30 +88,30 @@ export default function LandingPage() {
 
         {/* World List */}
         <section>
-          <h2 className="text-2xl font-semibold mb-6 text-purple-300">Available Worlds</h2>
+          <h2 className="text-2xl font-pixel font-semibold mb-6 text-[var(--accent)]">Available Worlds</h2>
 
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-pulse text-gray-400">Loading worlds...</div>
+              <div className="animate-pulse text-[var(--foreground-muted)] font-pixel">Loading worlds...</div>
             </div>
           ) : error ? (
-            <div className="bg-gray-800 rounded-lg p-6 text-center">
-              <p className="text-gray-400 mb-4">{error}</p>
+            <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none p-6 text-center">
+              <p className="text-[var(--foreground-muted)] mb-4">{error}</p>
               <button
                 type="button"
                 onClick={handleNewWorld}
-                className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+                className="px-4 py-2 bg-[var(--surface-elevated)] hover:bg-[var(--surface-elevated)]/80 rounded-none font-pixel transition-colors border-2 border-[var(--foreground-muted)]/30"
               >
                 Create New World
               </button>
             </div>
           ) : worlds.length === 0 ? (
-            <div className="bg-gray-800 rounded-lg p-6 text-center">
-              <p className="text-gray-400 mb-4">No worlds found. Create your first world!</p>
+            <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none p-6 text-center">
+              <p className="text-[var(--foreground-muted)] mb-4">No worlds found. Create your first world!</p>
               <button
                 type="button"
                 onClick={handleNewWorld}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors"
+                className="px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary)]/80 text-[var(--primary-foreground)] rounded-none font-pixel transition-colors border-2 border-[var(--primary)]"
               >
                 Create World
               </button>
@@ -147,14 +147,14 @@ function WorldCard({ world }: { world: WorldPack }) {
   return (
     <Link
       href={`/world/${world.id}`}
-      className="block bg-gray-800 rounded-lg p-5 hover:bg-gray-750 hover:ring-1 hover:ring-purple-500 transition-all"
+      className="block bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none p-5 hover:bg-[var(--surface-elevated)] hover:border-[var(--accent)]/50 transition-all"
     >
-      <h3 className="text-lg font-semibold text-purple-300 mb-2">{world.name}</h3>
+      <h3 className="text-lg font-pixel font-semibold text-[var(--accent)] mb-2">{world.name}</h3>
       {world.description && (
-        <p className="text-gray-400 text-sm line-clamp-2">{world.description}</p>
+        <p className="text-[var(--foreground-muted)] text-sm line-clamp-2">{world.description}</p>
       )}
       {world.tier && (
-        <span className="inline-block mt-3 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">
+        <span className="inline-block mt-3 text-xs font-pixel bg-[var(--surface-elevated)] text-[var(--foreground-secondary)] px-2 py-1 rounded-none border border-[var(--foreground-muted)]/30">
           {world.tier}
         </span>
       )}

@@ -11,6 +11,7 @@ import type {
   CombatSnapshot,
   TimeSnapshot,
   GameSnapshot,
+  GameEventForSync,
 } from "@rpg-mcp/types";
 
 // Re-export snapshot types for convenience
@@ -19,6 +20,7 @@ export type {
   CombatSnapshot,
   TimeSnapshot,
   GameSnapshot,
+  GameEventForSync,
 };
 
 // ============================================================================
@@ -119,6 +121,17 @@ export const RPGAgentStateAnnotation = Annotation.Root({
   currentActivity: Annotation<string | null>({
     reducer: (_, val) => val,
     default: () => null,
+  }),
+
+  // Pending events for frontend consumption
+  // Accumulates events during agent execution, cleared after frontend processing
+  pendingEvents: Annotation<GameEventForSync[]>({
+    reducer: (current, incoming) => {
+      // Append new events to existing ones (accumulator pattern)
+      if (!incoming) return current;
+      return [...(current || []), ...incoming];
+    },
+    default: () => [],
   }),
 });
 

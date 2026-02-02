@@ -35,6 +35,8 @@ export interface HPBarProps {
   variant?: "default" | "compact" | "mini";
   /** Whether damage was just taken */
   damaged?: boolean;
+  /** Whether healing was just received */
+  healed?: boolean;
   /** Whether critical damage was taken */
   criticalDamage?: boolean;
   /** Whether to show numeric value */
@@ -62,6 +64,7 @@ export function HPBar({
   temp = 0,
   variant = "default",
   damaged = false,
+  healed = false,
   criticalDamage = false,
   showValue = true,
   className,
@@ -79,14 +82,14 @@ export function HPBar({
   };
 
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative", healed && "ring-2 ring-green-400/50", className)}>
       {/* Main HP bar */}
       <PixelHealthBar
         value={current}
         max={max}
         damaged={damaged}
         criticalDamage={criticalDamage}
-        fillColor={fillColor}
+        fillColor={healed ? "#22c55e" : fillColor}
         backgroundColor="rgba(0, 0, 0, 0.4)"
         className={cn(
           "border border-gray-700",
