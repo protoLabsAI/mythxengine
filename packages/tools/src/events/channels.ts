@@ -110,6 +110,10 @@ export const EventTypes = {
   HYPOTHESIS_ADDED: "HYPOTHESIS_ADDED",
   CLUE_REVEALED: "CLUE_REVEALED",
 
+  // Stress events
+  STRESS_CHANGED: "STRESS_CHANGED",
+  TRAUMA_GAINED: "TRAUMA_GAINED",
+
   // Error events
   ERROR: "ERROR",
 } as const;

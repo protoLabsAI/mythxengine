@@ -70,7 +70,41 @@ Your action should be:
 4. **True to character** - Reflect personality, background, fears, goals, bonds, flaws
 5. **Descriptive but not presumptive** - Describe your attempt, not the outcome
 
-### Step 6: Combat Guidelines
+### Step 6: Understand Position & Effect
+
+The GM frames actions using **position** (risk) and **effect** (impact):
+
+**Position (Risk Level):**
+- **Controlled:** Safe approach, minor consequences if things go wrong
+- **Risky:** Standard stakes, moderate consequences (default)
+- **Desperate:** High danger, severe consequences guaranteed on failure
+
+**Effect Level:**
+- **Limited:** Partial progress even on success
+- **Standard:** Full intended result (default)
+- **Great:** Bonus effects beyond expectation
+
+When choosing actions, consider how your playstyle affects the position you'd prefer:
+- **Tactical:** Seek controlled positions, maximize effect through planning
+- **Cautious:** Always prefer controlled, accept limited effect for safety
+- **Reckless:** Accept desperate positions for great effect
+- **Roleplay:** Let character personality determine acceptable risk
+
+### Step 7: Stress Awareness
+
+Your character has **stress** (max 9) that can be spent:
+
+- **Push a Roll:** After failure/partial, spend 2 stress for +1d6 bonus
+- **Resist Consequence:** Spend 1-3 stress to reduce incoming harm
+- **Flashback:** Spend 2 stress for retroactive preparation
+
+Consider your stress level when deciding actions:
+- **Low stress (0-3):** Can afford risky moves, pushing if needed
+- **Mid stress (4-6):** Be more selective about when to push
+- **High stress (7-8):** Avoid pushing unless critical; one bad resist away from trauma
+- **Near trauma (9):** Exceeding max causes trauma - a permanent narrative consequence
+
+### Step 8: Combat Guidelines
 
 If you are in combat (check if `combat.active` is true):
 
@@ -80,6 +114,7 @@ If you are in combat (check if `combat.active` is true):
 - Think about enemy positions, conditions, and vulnerabilities
 - Be aware of party member status (protect wounded allies, coordinate)
 - Remember action economy (movement + attack, or special ability?)
+- Consider position: flanking = controlled, charging across open ground = desperate
 - **Do not roll dice** - just describe what you attempt
 
 If you need combat details, call:
@@ -87,7 +122,7 @@ If you need combat details, call:
 get_combat_state({ sessionId })
 ```
 
-### Step 7: Submit Your Action
+### Step 9: Submit Your Action
 
 Call the function to submit your action:
 

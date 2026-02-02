@@ -5,7 +5,12 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Character, type Enemy } from "@rpg-mcp/types";
+import {
+  defineSharedTool,
+  type Character,
+  type Enemy,
+  type OutcomeType,
+} from "@rpg-mcp/types";
 import {
   createRNG,
   resolveAttack,
@@ -46,7 +51,10 @@ export interface AttackOutput {
   attacker: string;
   defender: string;
   weapon: string;
+  /** @deprecated Use outcome instead */
   hit: boolean;
+  /** Five-tier outcome */
+  outcome: OutcomeType;
   advantageState: "advantage" | "disadvantage" | "normal";
   roll: {
     natural: number;
@@ -57,7 +65,10 @@ export interface AttackOutput {
     };
   };
   critical?: "hit" | "miss";
+  /** Full damage on success/critical_success */
   damage?: number;
+  /** Graze damage on partial (50% of full) */
+  grazeDamage?: number;
   damageModification?: {
     reason: "resistance" | "vulnerability";
     originalDamage: number;
@@ -146,17 +157,23 @@ export const attackTool = defineSharedTool({
       rules,
     });
 
-    // Apply damage if hit
+    // Apply damage based on outcome
+    // Full damage on success/critical_success
     if (result.hit && result.damage !== undefined) {
       defender.hp.current = Math.max(0, defender.hp.current - result.damage);
+    }
+    // Graze damage on partial
+    if (result.outcome === "partial" && result.grazeDamage !== undefined) {
+      defender.hp.current = Math.max(0, defender.hp.current - result.grazeDamage);
     }
 
     // Update RNG state
     session.rng = rng.getState();
     await ctx.sessions.save(session);
 
-    // Emit damage event if damage was dealt
-    if (result.hit && result.damage !== undefined) {
+    // Emit damage event if damage was dealt (full hit or graze)
+    const damageDealt = result.damage ?? result.grazeDamage;
+    if (damageDealt !== undefined && damageDealt > 0) {
       emitCombatEvent(
         ctx.eventBus,
         input.sessionId,
@@ -166,9 +183,11 @@ export const attackTool = defineSharedTool({
           attackerName: attacker.name,
           defenderId: input.defenderId,
           defenderName: defender.name,
-          damage: result.damage,
+          damage: damageDealt,
           weapon: weapon.name,
           critical: result.critical,
+          outcome: result.outcome,
+          isGraze: result.outcome === "partial",
           defeated: defender.hp.current <= 0,
         },
         "attack"
@@ -193,10 +212,12 @@ export const attackTool = defineSharedTool({
       defender: defender.name,
       weapon: weapon.name,
       hit: result.hit,
+      outcome: result.outcome,
       advantageState: result.advantageState,
       roll: rollInfo,
       critical: result.critical,
       damage: result.damage,
+      grazeDamage: result.grazeDamage,
       defenderHp: {
         current: defender.hp.current,
         max: defender.hp.max,

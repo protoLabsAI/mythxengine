@@ -75,6 +75,58 @@ export interface AdvantageConfig {
 }
 
 /**
+ * Outcome thresholds for three-tier resolution (FitD/PbtA style)
+ */
+export interface OutcomeThresholdsConfig {
+  /** Margin >= this is critical success (default: 10) */
+  criticalSuccess: number;
+  /** Margin >= this is success (default: 0) */
+  success: number;
+  /** Margin >= this is partial success (default: -4) */
+  partial: number;
+}
+
+/**
+ * Stress mechanics configuration (FitD style)
+ */
+export interface StressConfig {
+  /** Maximum stress before trauma (default: 9) */
+  maxStress: number;
+  /** Stress cost to push a roll (default: 2) */
+  pushCost: number;
+  /** Dice to roll for push bonus (default: "1d6") */
+  pushBonus: string;
+  /** Base stress cost to resist a consequence (default: 2) */
+  resistCost: number;
+  /** Stress recovered per short rest (default: 2) */
+  recoveryPerShortRest: number;
+  /** Stress recovered per long rest (default: "all") */
+  recoveryPerLongRest: "all" | number;
+}
+
+/**
+ * Base outcome thresholds
+ * Partial range of -4 to -1 means ~20% of failures become partial
+ */
+export const BASE_OUTCOME_THRESHOLDS: OutcomeThresholdsConfig = {
+  criticalSuccess: 10,
+  success: 0,
+  partial: -4,
+};
+
+/**
+ * Base stress configuration (Blades in the Dark defaults)
+ */
+export const BASE_STRESS: StressConfig = {
+  maxStress: 9,
+  pushCost: 2,
+  pushBonus: "1d6",
+  resistCost: 2,
+  recoveryPerShortRest: 2,
+  recoveryPerLongRest: "all",
+};
+
+/**
  * Full mechanics configuration for a world pack
  */
 export interface MechanicsConfig {
@@ -92,6 +144,10 @@ export interface MechanicsConfig {
   resistanceMultiplier?: number;
   /** Default vulnerability multiplier (default: 2.0) */
   vulnerabilityMultiplier?: number;
+  /** Outcome thresholds for three-tier resolution */
+  outcomeThresholds?: Partial<OutcomeThresholdsConfig>;
+  /** Stress mechanics configuration */
+  stressConfig?: Partial<StressConfig>;
 }
 
 /**
@@ -141,6 +197,8 @@ export interface ResolvedMechanics {
   advantage: AdvantageConfig;
   resistanceMultiplier: number;
   vulnerabilityMultiplier: number;
+  outcomeThresholds: OutcomeThresholdsConfig;
+  stressConfig: StressConfig;
 }
 
 /**
@@ -155,6 +213,8 @@ export function resolveMechanics(config?: MechanicsConfig): ResolvedMechanics {
     advantage: { ...BASE_ADVANTAGE, ...config?.advantage },
     resistanceMultiplier: config?.resistanceMultiplier ?? 0.5,
     vulnerabilityMultiplier: config?.vulnerabilityMultiplier ?? 2.0,
+    outcomeThresholds: { ...BASE_OUTCOME_THRESHOLDS, ...config?.outcomeThresholds },
+    stressConfig: { ...BASE_STRESS, ...config?.stressConfig },
   };
 }
 

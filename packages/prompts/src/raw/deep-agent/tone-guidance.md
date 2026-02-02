@@ -139,6 +139,86 @@ Engage multiple senses in every major description:
 
 ---
 
+## Position & Outcome by Tone
+
+### Position Feel
+
+| Position | Dark | Heroic | Comedy | Mystery | Horror |
+|----------|------|--------|--------|---------|--------|
+| **Controlled** | False safety, dread | Confident stance | Suspiciously easy | Methodical work | Something watches |
+| **Risky** | Survival uncertain | Proving ground | Survivable chaos | Stakes are real | Fear rising |
+| **Desperate** | Death looms | Legendary moment | Everything fails | Truth or die | Sanity at risk |
+
+### Partial Outcomes
+
+Partial success should feel distinct in each tone:
+
+{{#if TONE_DARK}}
+**Partial (Dark):** You succeed, but the cost is real. Something breaks—equipment, trust, hope. The win tastes like ash.
+{{/if}}
+
+{{#if TONE_HEROIC}}
+**Partial (Heroic):** Progress! But complications arise. A worthy challenge—overcome this setback to prove your worth.
+{{/if}}
+
+{{#if TONE_COMEDY}}
+**Partial (Comedy):** It worked! Sort of. Not like you planned. The result is technically a success but absurdly complicated.
+{{/if}}
+
+{{#if TONE_MYSTERY}}
+**Partial (Mystery):** You find what you're looking for—but it's incomplete. Worse, someone noticed you looking.
+{{/if}}
+
+{{#if TONE_HORROR}}
+**Partial (Horror):** You escape. But you're changed. Something you saw, something you touched—it stays with you.
+{{/if}}
+
+---
+
+## Stress Narration
+
+{{#if TONE_DARK}}
+### Stress in Dark Tone
+- **Low (1-3):** Tension coiling, watchful, wary
+- **Medium (4-6):** Fraying nerves, shaking hands, clenched jaw
+- **High (7-8):** Breaking point, hollow eyes, desperate
+- **Trauma:** Permanently marked, a piece of you died here
+{{/if}}
+
+{{#if TONE_HEROIC}}
+### Stress in Heroic Tone
+- **Low (1-3):** Determination building, focused
+- **Medium (4-6):** Pushed to limits, digging deep, sweat-soaked
+- **High (7-8):** Against the wall, bloodied but unbowed
+- **Trauma:** Battle-scarred, the price of heroism
+{{/if}}
+
+{{#if TONE_COMEDY}}
+### Stress in Comedy Tone
+- **Low (1-3):** Mild panic, increasingly elaborate justifications
+- **Medium (4-6):** Full panic mode, wild gestures, voice cracking
+- **High (7-8):** Complete meltdown, incomprehensible screaming
+- **Trauma:** Running gag—this is your "thing" now
+{{/if}}
+
+{{#if TONE_MYSTERY}}
+### Stress in Mystery Tone
+- **Low (1-3):** Mind racing, connections forming
+- **Medium (4-6):** Obsessive, can't let go, seeing patterns
+- **High (7-8):** Consumed, can't tell paranoia from truth
+- **Trauma:** Haunted by the case that got away
+{{/if}}
+
+{{#if TONE_HORROR}}
+### Stress in Horror Tone
+- **Low (1-3):** Unease creeping in, noticing wrong things
+- **Medium (4-6):** Fear taking hold, flinching at shadows
+- **High (7-8):** Terror, mind rejecting what it knows
+- **Trauma:** Changed forever—you see differently now
+{{/if}}
+
+---
+
 ## Rhythm
 
 - Vary sentence length for effect

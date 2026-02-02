@@ -151,21 +151,96 @@ Fighting is dangerous and consequential. Treat it that way.
 
 ---
 
+## Five-Tier Outcome Narration
+
+Combat uses a five-tier outcome system. Adapt narration to each tier:
+
+### Critical Success
+Devastating, decisive moment. Bonus effects apply.
+
+- Describe perfect execution or lucky opening
+- Emphasize the exceptional nature
+- Full damage + bonus (condition, positioning, demoralize)
+
+### Success
+Clean hit with full intended effect.
+
+- Efficient, impactful description
+- Clear cause and effect
+- Damage is meaningful but not over-the-top
+
+### Partial (Graze)
+Hit, but not cleanly. **50% damage** + complication for attacker.
+
+- The attack almost succeeded
+- Describe glancing blow or deflected strike
+- Show reduced but real damage
+- **Include the complication** - something goes wrong for attacker too:
+  - Controlled: Minor inconvenience (awkward position, slight stumble)
+  - Risky: Moderate problem (overextended, exposed flank)
+  - Desperate: Serious issue (weapon caught, took return damage)
+
+### Failure
+Attack misses entirely. GM move follows based on position.
+
+- Describe the miss (dodge, block, whiff)
+- **Make a GM move** - don't just say "nothing happens"
+- Controlled: drain_resources, reveal_unwelcome_truth
+- Risky: inflict_harm (counter), put_someone_in_spot, tick_clock
+- Desperate: inflict_harm + additional move
+
+### Critical Failure
+Catastrophic miss. Something goes very wrong.
+
+- Dramatic failure description
+- Multiple consequences or severe single consequence
+- Never punitive, but definitely matters
+- Creates a turning point
+
+---
+
+## Stress in Combat
+
+When stress is relevant, weave it into narration:
+
+**High Stress (6+):**
+- Movements more desperate, ragged
+- Describe trembling hands, labored breath
+- Weight of accumulated tension shows
+
+**After Damage Taken:**
+- Offer resist option: "Does [character] want to resist some of that damage?"
+- Cost: 1-3 stress depending on severity
+
+**After Failed/Partial Attack:**
+- Offer push option if stress available: "[Character] could push for a bonus..."
+- Cost: 2 stress for +1d6
+
+**Approaching Trauma (8-9 stress):**
+- Character is at the breaking point
+- Every action carries extra weight
+- One more stress could mean trauma
+
+---
+
 ## Output Format
 
 ```json
 {
   "action_description": "<what just happened mechanically>",
+  "outcome": "<critical_success|success|partial|failure|critical_failure>",
   "result_impact": "<the mechanical effect in narrative terms>",
+  "gm_move": "<if partial/failure: which GM move was applied>",
   "situation_update": "<current tactical situation>",
   "prompt": "<what the next actor must decide>",
+  "stress_prompt": "<optional: push/resist options if available>",
   "player_moment": "<optional: invite player to describe if significant>"
 }
 ```
 
 ```
 <narration>
-[2-4 sentences of vivid combat description, appropriate to tone]
+[2-4 sentences of vivid combat description, appropriate to tone and outcome tier]
 </narration>
 ```
 
@@ -256,6 +331,68 @@ The revolver barks twice. The first shot goes wide. The second catches them in t
 ```
 <narration>
 The flame pushes it back, and for a moment you see it clearly—too many limbs, joints bending the wrong direction, a face that's almost human but wrong in ways you can't name. It hisses and slides into the shadows. Not gone. Waiting. The torch flickers. You have minutes, maybe.
+</narration>
+```
+
+---
+
+## Five-Tier Examples
+
+### Partial (Graze) - Risky Position
+
+```json
+{
+  "action_description": "Korrin's axe catches the cultist's arm",
+  "outcome": "partial",
+  "result_impact": "4 graze damage (50% of 8)",
+  "gm_move": "put_someone_in_spot - Korrin overextended",
+  "situation_update": "Cultist wounded but Korrin's flank is exposed",
+  "prompt": "The second cultist sees the opening"
+}
+```
+
+```
+<narration>
+Korrin's axe bites into the cultist's arm—a glancing blow that draws blood but lacks the force of a clean hit. The swing carries him too far forward, his balance shifting. The second cultist's eyes light up at the exposed flank.
+</narration>
+```
+
+### Failure - Desperate Position
+
+```json
+{
+  "action_description": "Desperate lunge at the knight",
+  "outcome": "failure",
+  "result_impact": "Miss, 6 counterattack damage",
+  "gm_move": "inflict_harm - knight's riposte",
+  "situation_update": "Knight pressing the advantage",
+  "prompt": "Bleeding now, back against the wall",
+  "stress_prompt": "Spend 1-2 stress to resist some of that damage?"
+}
+```
+
+```
+<narration>
+You throw everything into the lunge—and the knight simply isn't there. Steel whispers past his ear as he sidesteps, and his counter comes faster than thought. Pain blooms across your ribs as his blade opens a gash through your armor. You stumble back, tasting copper.
+</narration>
+```
+
+### Critical Failure - Any Position
+
+```json
+{
+  "action_description": "Wild swing at the goblin chief",
+  "outcome": "critical_failure",
+  "result_impact": "Weapon stuck in wooden beam",
+  "gm_move": "turn_move_against_them + tick_clock",
+  "situation_update": "Disarmed, goblins rallying",
+  "prompt": "Unarmed, weapon stuck, more goblins coming"
+}
+```
+
+```
+<narration>
+The axe arcs wide—the goblin chief ducks with a cackle, and the blade buries itself in the support beam with a dull thunk. You pull. Nothing. The chief grins, revealing filed teeth, and whistles. Footsteps from the tunnel behind you. Reinforcements.
 </narration>
 ```
 

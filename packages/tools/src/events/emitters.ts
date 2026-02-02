@@ -201,3 +201,54 @@ export function emitGMEvent(
   });
   eventBus.publish(channel, event);
 }
+
+/**
+ * Emit a stress changed event
+ */
+export function emitStressChanged(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    characterId: string;
+    characterName: string;
+    previousStress: number;
+    newStress: number;
+    maxStress: number;
+    reason: "push" | "resist" | "flashback" | "recovery" | "other";
+    cost?: number;
+    recovered?: number;
+  },
+  toolId: string
+): void {
+  const channel = GameChannels.character(sessionId);
+  const event = createEvent(EventTypes.STRESS_CHANGED, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
+ * Emit a trauma gained event
+ */
+export function emitTraumaGained(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    characterId: string;
+    characterName: string;
+    trauma: string;
+    totalTraumas: number;
+    triggerReason: "push" | "resist" | "flashback";
+  },
+  toolId: string
+): void {
+  const channel = GameChannels.character(sessionId);
+  const event = createEvent(EventTypes.TRAUMA_GAINED, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}

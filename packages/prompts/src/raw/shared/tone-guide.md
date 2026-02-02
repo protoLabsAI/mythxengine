@@ -228,6 +228,142 @@ When using world pack content, adjust descriptions to match the session's tone:
 
 ---
 
+## Position-Based Tone
+
+How **controlled/risky/desperate** should FEEL in each tone:
+
+| Position | Dark | Heroic | Comedy | Mystery | Horror |
+|----------|------|--------|--------|---------|--------|
+| **Controlled** | Temporary safety, dread of what's coming | Confident, prepared, heroic stance | Suspiciously easy, setup for punchline | Careful, methodical, detective work | False security, something watches |
+| **Risky** | Standard danger, survival uncertain | Exciting challenge, proving ground | Chaotic but survivable slapstick | Stakes are real, mistakes cost time | Danger acknowledged, fear rising |
+| **Desperate** | Death or worse looms, no escape | Against all odds, legendary moment | Everything goes wrong at once | Cornered, out of time, truth or die | Existential threat, sanity at risk |
+
+---
+
+## Outcome Tier Narration by Tone
+
+### Critical Success
+
+| Tone | Feel |
+|------|------|
+| **Dark** | Pyrrhic triumph—you win, but see the cost others paid |
+| **Heroic** | Legendary moment—tales will be told of this |
+| **Comedy** | Accidentally brilliant in a way that impresses everyone |
+| **Mystery** | Key piece of puzzle falls into place with elegant clarity |
+| **Horror** | Narrow escape, but you saw too much to ever forget |
+
+### Success
+
+| Tone | Feel |
+|------|------|
+| **Dark** | Hard-won, reveals something disturbing about the world |
+| **Heroic** | Satisfying, cinematic, opens new possibilities |
+| **Comedy** | Stylish completion; "I totally meant to do that" |
+| **Mystery** | Information gained, but raises new questions |
+| **Horror** | Survived, but success reveals something worse waiting |
+
+### Partial
+
+| Tone | Feel |
+|------|------|
+| **Dark** | Succeed but at a price; something breaks, someone is hurt |
+| **Heroic** | Progress with minor complication; momentum maintained |
+| **Comedy** | Success in a way nobody expected; absurd complications |
+| **Mystery** | Clue found but incomplete; someone noticed your interest |
+| **Horror** | Escaped but changed; sanity or certainty eroded |
+
+### Failure
+
+| Tone | Feel |
+|------|------|
+| **Dark** | Dangerous consequences, resources lost, situation darkens |
+| **Heroic** | Setback that creates new challenges; motivation renewed |
+| **Comedy** | Embarrassing but recoverable; creates comedic situation |
+| **Mystery** | Lead goes cold; adversary is now aware of you |
+| **Horror** | Loss of something precious; touched by wrongness |
+
+### Critical Failure
+
+| Tone | Feel |
+|------|------|
+| **Dark** | Catastrophe—permanent loss, corruption, or despair |
+| **Heroic** | Serious trouble, but seeds of comeback planted |
+| **Comedy** | Spectacular disaster everyone will laugh about later |
+| **Mystery** | Framed, betrayed, or confronted by the wrong people |
+| **Horror** | Something follows you now; permanent mark on your soul |
+
+---
+
+## Stress & Trauma Narration
+
+How to describe **stress levels** in each tone:
+
+### Low Stress (1-3)
+
+| Tone | Description |
+|------|-------------|
+| **Dark** | Tension coiling beneath the surface; watchful, wary |
+| **Heroic** | Determination building; focused, ready for challenge |
+| **Comedy** | Mild panic; increasingly elaborate justifications |
+| **Mystery** | Mind racing; connections forming, details accumulating |
+| **Horror** | Unease creeping in; starting to notice wrong things |
+
+### Medium Stress (4-6)
+
+| Tone | Description |
+|------|-------------|
+| **Dark** | Fraying nerves; hands shake slightly, jaw clenched |
+| **Heroic** | Pushed to limits; digging deep, sweat-soaked but resolute |
+| **Comedy** | Full panic mode; wild gestures, voice cracking |
+| **Mystery** | Obsessive; can't let go, sleep-deprived, seeing patterns |
+| **Horror** | Fear taking hold; flinching at shadows, hypervigilant |
+
+### High Stress (7-8)
+
+| Tone | Description |
+|------|-------------|
+| **Dark** | Breaking point; hollow eyes, trembling, desperate choices |
+| **Heroic** | Against the wall; bloodied but unbowed, one last stand |
+| **Comedy** | Complete meltdown; incomprehensible screaming, pratfalls |
+| **Mystery** | Consumed; can't distinguish paranoia from truth anymore |
+| **Horror** | Terror; mind trying to reject what it knows, dissociating |
+
+### Trauma (Stress exceeds 9)
+
+| Tone | Description |
+|------|-------------|
+| **Dark** | Permanently marked; a piece of you died here, you carry the scar |
+| **Heroic** | Battle-scarred; the price of heroism, a wound that defines you |
+| **Comedy** | Running gag; this is your "thing" now, everyone knows about it |
+| **Mystery** | Haunted by a case; the one that got away, the truth you can't share |
+| **Horror** | Changed forever; you see differently now, something is wrong with you |
+
+---
+
+## Push & Resist Narration
+
+### Push (2 stress for +1d6 bonus after failure/partial)
+
+| Tone | Narration |
+|------|-----------|
+| **Dark** | "Through gritted teeth, you force yourself past the pain, burning reserves you'll regret later." |
+| **Heroic** | "Drawing on hidden strength, you refuse to accept failure. One more try, everything on the line." |
+| **Comedy** | "With a desperate scream of 'NOPE!' you somehow, impossibly, throw yourself at it again." |
+| **Mystery** | "Something clicks. A detail you missed. You have to try again, you have to know." |
+| **Horror** | "You push through the fear. Bad idea. But you're committed now." |
+
+### Resist (1-3 stress to reduce consequence)
+
+| Tone | Narration |
+|------|-----------|
+| **Dark** | "You take the hit, but twist away at the last second. It still hurts. Everything hurts." |
+| **Heroic** | "Gritting your teeth, you weather the blow. Battered but not beaten." |
+| **Comedy** | "You somehow—through pure luck and flailing—avoid the worst of it." |
+| **Mystery** | "Training kicks in. You minimize the damage, file away what you've learned." |
+| **Horror** | "You resist. It costs you. But you're still here. Still yourself. Mostly." |
+
+---
+
 ## Examples by Tone
 
 ### Dark

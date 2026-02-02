@@ -5,7 +5,16 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, DIFFICULTY, type Modifier } from "@rpg-mcp/types";
+import {
+  defineSharedTool,
+  DIFFICULTY,
+  type Modifier,
+  type Position,
+  type EffectLevel,
+  type OutcomeType,
+  type GMMove,
+  getGMMoves,
+} from "@rpg-mcp/types";
 import { createRNG, resolveTest, type RulesContext } from "@rpg-mcp/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitTestResolved } from "../events/emitters.js";
@@ -43,6 +52,16 @@ export const RollTestInputSchema = z.object({
     .array(z.string())
     .optional()
     .describe("Sources granting disadvantage (e.g., 'darkness', 'wounded')"),
+  position: z
+    .enum(["controlled", "risky", "desperate"])
+    .optional()
+    .default("risky")
+    .describe("Position (risk level): controlled, risky (default), desperate"),
+  effectLevel: z
+    .enum(["limited", "standard", "great"])
+    .optional()
+    .default("standard")
+    .describe("Effect level (impact): limited, standard (default), great"),
 });
 
 export type RollTestInput = z.infer<typeof RollTestInputSchema>;
@@ -71,9 +90,22 @@ export interface RollTestOutput {
     other: number;
     total: number;
   };
+  /** @deprecated Use outcome instead */
   success: boolean;
   margin: number;
   critical: boolean;
+  /** Five-tier outcome */
+  outcome: OutcomeType;
+  /** Position used for this test */
+  position: Position;
+  /** Effect level for this test */
+  effectLevel: EffectLevel;
+  /** Suggested GM moves on partial/failure */
+  suggestedMoves?: GMMove[];
+  /** Human-readable consequence guidance */
+  consequenceGuidance?: string;
+  /** Whether push is available (failure/partial outcome) */
+  pushAvailable: boolean;
 }
 
 /**
@@ -120,6 +152,8 @@ export const rollTestTool = defineSharedTool({
       advantageSources: input.advantageSources,
       disadvantageSources: input.disadvantageSources,
       rules,
+      position: input.position,
+      effectLevel: input.effectLevel,
     });
 
     // Update session RNG
@@ -151,6 +185,36 @@ export const rollTestTool = defineSharedTool({
       critical: result.roll.critical,
     });
 
+    // Determine suggested GM moves for partial/failure outcomes
+    const suggestedMoves =
+      result.outcome === "partial" ||
+      result.outcome === "failure" ||
+      result.outcome === "critical_failure"
+        ? getGMMoves(result.outcome, result.position)
+        : undefined;
+
+    // Generate human-readable consequence guidance
+    let consequenceGuidance: string | undefined;
+    if (suggestedMoves && suggestedMoves.length > 0) {
+      const positionDesc =
+        result.position === "controlled"
+          ? "minor"
+          : result.position === "risky"
+            ? "moderate"
+            : "severe";
+      const outcomeDesc =
+        result.outcome === "partial"
+          ? "Partial success"
+          : result.outcome === "critical_failure"
+            ? "Critical failure"
+            : "Failure";
+      consequenceGuidance = `${outcomeDesc} at ${result.position} position. Apply a ${positionDesc} consequence: ${suggestedMoves.slice(0, 2).join(" or ")}.`;
+    }
+
+    // Push is available for failure and partial outcomes
+    const pushAvailable =
+      result.outcome === "failure" || result.outcome === "partial";
+
     return {
       character: character.name,
       skill: result.skill || null,
@@ -167,6 +231,13 @@ export const rollTestTool = defineSharedTool({
       success: result.success,
       margin: result.margin,
       critical: result.critical,
+      // Three-tier outcome fields
+      outcome: result.outcome,
+      position: result.position ?? "risky",
+      effectLevel: result.effectLevel ?? "standard",
+      suggestedMoves,
+      consequenceGuidance,
+      pushAvailable,
     };
   },
 });

@@ -92,6 +92,55 @@ Use the `task` tool to delegate to specialized subagents:
 - **Auto-Fail:** Physically impossible, violates world rules, lacks required resources
 - **Roll Required:** Outcome uncertain, stakes meaningful, opposition exists
 
+### Position & Effect (Set Before Rolling)
+
+**Position** (risk level) determines consequences on partial/failure:
+
+| Position | Description | On Partial/Failure |
+|----------|-------------|-------------------|
+| **Controlled** | Safe approach, fallback ready | Minor consequence |
+| **Risky** | Standard stakes (default) | Moderate consequence |
+| **Desperate** | High danger, no safety net | Severe consequence |
+
+**Effect** (impact level) determines success scope:
+
+| Effect | Description | On Success |
+|--------|-------------|------------|
+| **Limited** | Minimal impact | Partial progress |
+| **Standard** | Normal impact (default) | Full result |
+| **Great** | Significant impact | Bonus effects |
+
+### Five-Tier Outcomes
+
+Every roll produces one of five outcomes:
+
+| Outcome | Result |
+|---------|--------|
+| **Critical Success** | Full success + bonus effect |
+| **Success** | Intended effect achieved |
+| **Partial** | "Yes, but..." - effect + complication |
+| **Failure** | No success + GM move |
+| **Critical Failure** | Disaster, severe consequences |
+
+### GM Moves (On Partial/Failure)
+
+Choose based on position:
+
+| Move | When to Use |
+|------|-------------|
+| `inflict_harm` | Deal damage (scale by position) |
+| `drain_resources` | Deplete equipment, stress, HP, time |
+| `tick_clock` | Advance a threat or progress clock |
+| `reveal_unwelcome_truth` | Share complicating information |
+| `offer_hard_bargain` | Success possible at a cost |
+| `put_someone_in_spot` | Endanger NPC or PC |
+| `use_their_flaw` | Leverage character weakness |
+| `turn_move_against_them` | Action backfires |
+
+**Controlled failures:** Minor moves (drain_resources, reveal_unwelcome_truth)
+**Risky failures:** Moderate moves + possible harm
+**Desperate failures:** Severe moves, harm almost guaranteed
+
 ### Difficulty Levels
 | Level | DC | When to Use |
 |-------|-----|-------------|
@@ -107,6 +156,19 @@ Use the `task` tool to delegate to specialized subagents:
 | **AGI** | Ranged, dodging, stealth, acrobatics, initiative |
 | **WIT** | Investigation, perception, knowledge, magic, social reading |
 | **CON** | Endurance, resistance, concentration, willpower |
+
+### Stress Mechanics
+
+Characters have **stress** (max 9) as a universal currency:
+
+**Push a Roll:** After failure/partial, player can spend 2 stress for +1d6 bonus
+**Resist Consequence:** Spend 1-3 stress to reduce or avoid consequence
+**Flashback:** Spend 2 stress to establish retroactive preparation
+
+When stress exceeds max, character gains **trauma** (narrative consequence).
+
+**Stress Display:** When relevant, add to status line:
+**HP:** X/Y | **Stress:** S/9 | **Time:** HH:MM | **Location:** [Place]
 
 ---
 

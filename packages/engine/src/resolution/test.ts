@@ -8,6 +8,8 @@ import type {
   Modifier,
   TestResult,
   Effect,
+  Position,
+  EffectLevel,
 } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
@@ -18,6 +20,7 @@ import {
   checkCriticalFailure,
   getTestDice,
 } from "../rules/context.js";
+import { determineOutcomeFromConfig, isSuccessful } from "./outcome.js";
 
 export interface TestOptions {
   character: Character;
@@ -32,6 +35,10 @@ export interface TestOptions {
   disadvantageSources?: string[];
   /** Rules context (uses defaults if not provided) */
   rules?: RulesContext;
+  /** Position (risk level) for consequence framing (default: "risky") */
+  position?: Position;
+  /** Effect level (impact) for success interpretation (default: "standard") */
+  effectLevel?: EffectLevel;
 }
 
 /**
@@ -148,6 +155,8 @@ export function resolveTest(options: TestOptions): TestResult {
     advantageSources = [],
     disadvantageSources = [],
     rules = getDefaultRulesContext(),
+    position,
+    effectLevel,
   } = options;
 
   // Determine which ability to use
@@ -194,11 +203,20 @@ export function resolveTest(options: TestOptions): TestResult {
   const isCritSuccess = checkCriticalSuccess(rules, roll.natural);
   const isCritFail = checkCriticalFailure(rules, roll.natural);
 
-  // Determine success using rules context
-  const { criticals } = rules.rules.mechanics;
-  const autoSucceeds = isCritSuccess && criticals.autoSuccess;
-  const autoFails = isCritFail && criticals.autoFailure;
-  const success = autoSucceeds || (!autoFails && total >= difficulty);
+  // Calculate margin
+  const margin = total - difficulty;
+
+  // Determine three-tier outcome
+  const { criticals, outcomeThresholds } = rules.rules.mechanics;
+  const outcome = determineOutcomeFromConfig(
+    margin,
+    roll.natural,
+    outcomeThresholds,
+    criticals
+  );
+
+  // Derive success boolean for backwards compatibility
+  const success = isSuccessful(outcome);
 
   return {
     skill: skill ?? "",
@@ -214,8 +232,12 @@ export function resolveTest(options: TestOptions): TestResult {
       critical: isCritSuccess ? "success" : isCritFail ? "failure" : undefined,
     },
     success,
-    margin: total - difficulty,
+    margin,
     critical: isCritSuccess || isCritFail,
     advantageState,
+    // Three-tier outcome fields
+    outcome,
+    position,
+    effectLevel,
   };
 }

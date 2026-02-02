@@ -36,6 +36,8 @@ export const UpdateCharacterInputSchema = z.object({
   addGear: z.string().optional().describe("Add gear item"),
   removeGear: z.string().optional().describe("Remove gear item"),
   setArmor: z.string().nullable().optional().describe("Set armor (or null to remove)"),
+  addTrauma: z.string().optional().describe("Add permanent trauma (e.g., 'Paranoid')"),
+  removeTrauma: z.string().optional().describe("Remove trauma by name"),
 });
 
 export type UpdateCharacterInput = z.infer<typeof UpdateCharacterInputSchema>;
@@ -49,6 +51,7 @@ export interface UpdateCharacterOutput {
   currentState: {
     hp: { current: number; max: number };
     conditions: string[];
+    trauma: string[];
     flags: string[];
   };
 }
@@ -158,6 +161,26 @@ export const updateCharacterTool = defineSharedTool({
       }
     }
 
+    if (input.addTrauma) {
+      if (!character.trauma) {
+        character.trauma = [];
+      }
+      if (!character.trauma.includes(input.addTrauma)) {
+        character.trauma.push(input.addTrauma);
+        changes.push(`Added trauma: ${input.addTrauma}`);
+      }
+    }
+
+    if (input.removeTrauma) {
+      if (character.trauma) {
+        const idx = character.trauma.indexOf(input.removeTrauma);
+        if (idx >= 0) {
+          character.trauma.splice(idx, 1);
+          changes.push(`Removed trauma: ${input.removeTrauma}`);
+        }
+      }
+    }
+
     await ctx.sessions.save(session);
 
     return {
@@ -166,6 +189,7 @@ export const updateCharacterTool = defineSharedTool({
       currentState: {
         hp: character.hp,
         conditions: character.conditions.map((c) => c.name),
+        trauma: character.trauma ?? [],
         flags: character.flags,
       },
     };
