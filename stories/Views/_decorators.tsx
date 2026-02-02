@@ -105,18 +105,21 @@ export const mockTime: TimeSnapshot = {
   day: 3,
   hour: 14,
   minute: 30,
+  formatted: "Day 3, 14:30",
 };
 
 export const mockTimeEvening: TimeSnapshot = {
   day: 5,
   hour: 20,
   minute: 45,
+  formatted: "Day 5, 20:45",
 };
 
 export const mockTimeNight: TimeSnapshot = {
   day: 7,
   hour: 2,
   minute: 15,
+  formatted: "Day 7, 02:15",
 };
 
 export const mockClocks: Clock[] = [

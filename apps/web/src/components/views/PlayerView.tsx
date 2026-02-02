@@ -9,6 +9,8 @@ import {
   TimeTrackerInline,
   ConditionList,
   HPBar,
+  StressBarCompact,
+  OutcomePanel,
 } from "@/components/game";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
@@ -29,13 +31,16 @@ export interface PlayerViewProps {
 
 /**
  * Character detail panel for player's own character
+ * Shows HP, stress (for own character), and conditions
  */
 export function CharacterDetailPanel({
   character,
   isMyTurn,
+  showStress = false,
 }: {
   character: CharacterSnapshot;
   isMyTurn: boolean;
+  showStress?: boolean;
 }) {
   return (
     <div className="p-4 bg-gray-800/50 rounded-lg border border-gray-700">
@@ -55,6 +60,14 @@ export function CharacterDetailPanel({
         <HPBar current={character.hp} max={character.maxHp} />
       </div>
 
+      {/* Stress (own character only) */}
+      {showStress && character.stress && (
+        <div className="mb-3">
+          <div className="text-xs text-gray-500 mb-1">Stress</div>
+          <StressBarCompact current={character.stress.current} max={character.stress.max} />
+        </div>
+      )}
+
       {/* Conditions */}
       {character.conditions.length > 0 && (
         <div>
@@ -68,6 +81,7 @@ export function CharacterDetailPanel({
 
 /**
  * Party view showing other player characters
+ * Note: Does NOT show stress (private information)
  */
 function PartyPanel({
   characters,
@@ -95,6 +109,7 @@ function PartyPanel({
           character={character}
           isCurrentTurn={character.id === currentTurnId}
           variant="mini"
+          showStress={false} // Stress is private - don't show for party members
         />
       ))}
     </div>
@@ -108,13 +123,15 @@ function PartyPanel({
  * of other characters and no NPC controls.
  *
  * Features:
- * - Own character in detail
- * - Party members visible (limited info)
+ * - Own character in detail with stress
+ * - Party members visible (limited info, no stress)
  * - Combat status (own actions only)
  * - Interrupt forms for input
  * - Full chat participation
+ * - Right sidebar with own outcomes
  */
 export function PlayerView({
+  sessionId,
   characterId,
   chatComponent,
   className,
@@ -150,16 +167,20 @@ export function PlayerView({
 
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
-          {/* Own character */}
+          {/* Own character with stress */}
           {ownCharacter ? (
-            <CharacterDetailPanel character={ownCharacter} isMyTurn={isMyTurn} />
+            <CharacterDetailPanel
+              character={ownCharacter}
+              isMyTurn={isMyTurn}
+              showStress={true}
+            />
           ) : (
             <div className="text-center py-4 text-gray-500 text-sm">
               No character assigned
             </div>
           )}
 
-          {/* Party members */}
+          {/* Party members (no stress shown) */}
           <PartyPanel
             characters={characters}
             ownCharacterId={characterId}
@@ -176,6 +197,17 @@ export function PlayerView({
           </div>
         )}
       </main>
+
+      {/* Right sidebar - Player's own outcomes */}
+      <aside className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col overflow-hidden">
+        <OutcomePanel
+          sessionId={sessionId}
+          mode="player"
+          playerId={characterId}
+          maxOutcomes={5}
+          className="flex-1"
+        />
+      </aside>
 
       {/* Interrupt overlay */}
       <InterruptOverlay />

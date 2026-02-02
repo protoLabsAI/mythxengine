@@ -111,3 +111,17 @@ export {
   type TestOutcome,
   type RollResult,
 } from "./OutcomeDisplay";
+
+// Outcome panel (event-driven display)
+export {
+  OutcomePanel,
+  type OutcomePanelProps,
+  type OutcomePanelMode,
+} from "./OutcomePanel";
+
+// GM tools panel
+export {
+  GMToolsPanel,
+  type GMToolsPanelProps,
+  type GMQuickAction,
+} from "./GMToolsPanel";

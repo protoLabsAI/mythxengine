@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import {
@@ -7,9 +8,13 @@ import {
   CombatStatus,
   TimeTracker,
   ClockList,
+  OutcomePanel,
+  GMToolsPanel,
+  type GMQuickAction,
 } from "@/components/game";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
+import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
 
 /**
  * Props for GMView component
@@ -30,24 +35,36 @@ export interface GMViewProps {
  * Has access to all game controls.
  *
  * Features:
- * - All characters visible (players + NPCs)
+ * - All characters visible (players + NPCs) with stress
  * - Full combat management
  * - Clock controls
  * - Interrupt forms for testing
  * - Full chat with all messages
+ * - Right sidebar with OutcomePanel and GMToolsPanel
  */
 export function GMView({
+  sessionId,
   chatComponent,
   className,
 }: GMViewProps) {
   const { state } = useGameState();
   const { isConnected, connectionState } = useEventBusContext();
 
+  // Position/Effect framing state for GM tools
+  const [position, setPosition] = useState<Position>("risky");
+  const [effect, setEffect] = useState<EffectLevel>("standard");
+
   const { characters, combat, time, clocks } = state;
 
   // Split characters into players and NPCs
   const playerCharacters = characters.filter((c) => c.isPlayer);
   const npcCharacters = characters.filter((c) => !c.isPlayer);
+
+  // Handle quick actions from GM tools
+  const handleQuickAction = (action: GMQuickAction) => {
+    // TODO: Implement quick action handlers
+    console.log("[GMView] Quick action:", action, { position, effect });
+  };
 
   return (
     <div className={cn("flex h-full", className)}>
@@ -80,7 +97,7 @@ export function GMView({
             </section>
           )}
 
-          {/* Player characters */}
+          {/* Player characters with stress */}
           <section>
             <h3 className="text-xs text-gray-500 uppercase mb-2">
               Players ({playerCharacters.length})
@@ -89,10 +106,11 @@ export function GMView({
               characters={playerCharacters}
               currentTurnId={combat?.currentTurnId}
               variant="compact"
+              showStress={true}
             />
           </section>
 
-          {/* NPCs */}
+          {/* NPCs with stress */}
           {npcCharacters.length > 0 && (
             <section>
               <h3 className="text-xs text-gray-500 uppercase mb-2">
@@ -102,6 +120,7 @@ export function GMView({
                 characters={npcCharacters}
                 currentTurnId={combat?.currentTurnId}
                 variant="compact"
+                showStress={true}
               />
             </section>
           )}
@@ -133,6 +152,30 @@ export function GMView({
           </div>
         )}
       </main>
+
+      {/* Right sidebar - Outcomes & GM Tools */}
+      <aside className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col overflow-hidden">
+        {/* Outcome Panel (top section) */}
+        <div className="h-2/5 border-b border-gray-700 flex flex-col min-h-0">
+          <OutcomePanel
+            sessionId={sessionId}
+            mode="gm"
+            maxOutcomes={5}
+            className="flex-1 min-h-0"
+          />
+        </div>
+
+        {/* GM Tools Panel (bottom section) */}
+        <div className="flex-1 overflow-y-auto min-h-0">
+          <GMToolsPanel
+            position={position}
+            effect={effect}
+            onPositionChange={setPosition}
+            onEffectChange={setEffect}
+            onQuickAction={handleQuickAction}
+          />
+        </div>
+      </aside>
 
       {/* Interrupt overlay */}
       <InterruptOverlay />

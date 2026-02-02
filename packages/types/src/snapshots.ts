@@ -27,6 +27,10 @@ export const CharacterSnapshotSchema = z.object({
   maxHp: z.number(),
   conditions: z.array(z.string()),
   isPlayer: z.boolean(),
+  stress: z.object({
+    current: z.number(),
+    max: z.number(),
+  }).optional(),
 });
 
 export type CharacterSnapshot = z.infer<typeof CharacterSnapshotSchema>;

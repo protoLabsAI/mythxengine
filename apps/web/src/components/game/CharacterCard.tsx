@@ -5,6 +5,7 @@ import type { CharacterSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
 import { HPBar, HPBarSimple } from "./HPBar";
 import { ConditionList } from "./ConditionBadge";
+import { StressBarCompact } from "./StressBar";
 
 /**
  * Props for CharacterCard component
@@ -18,6 +19,8 @@ export interface CharacterCardProps {
   isSelected?: boolean;
   /** Visual variant */
   variant?: "default" | "compact" | "mini";
+  /** Whether to show stress bar (when character has stress data) */
+  showStress?: boolean;
   /** Click handler */
   onClick?: () => void;
   /** Additional CSS classes */
@@ -43,10 +46,11 @@ export function CharacterCard({
   isCurrentTurn = false,
   isSelected = false,
   variant = "default",
+  showStress = false,
   onClick,
   className,
 }: CharacterCardProps) {
-  const { name, hp, maxHp, conditions, isPlayer } = character;
+  const { name, hp, maxHp, conditions, isPlayer, stress } = character;
   const isDead = hp <= 0;
 
   if (variant === "mini") {
@@ -109,6 +113,13 @@ export function CharacterCard({
           className="mb-1.5"
         />
 
+        {/* Stress bar (compact variant) */}
+        {showStress && stress && (
+          <div className="mb-1.5">
+            <StressBarCompact current={stress.current} max={stress.max} />
+          </div>
+        )}
+
         {conditions.length > 0 && (
           <ConditionList conditions={conditions} variant="icon-only" />
         )}
@@ -168,6 +179,14 @@ export function CharacterCard({
       {/* HP Bar */}
       <HPBar current={hp} max={maxHp} className="mb-2" />
 
+      {/* Stress bar (default variant) */}
+      {showStress && stress && (
+        <div className="mb-2">
+          <div className="text-xs text-gray-500 mb-1">Stress</div>
+          <StressBarCompact current={stress.current} max={stress.max} />
+        </div>
+      )}
+
       {/* Conditions */}
       {conditions.length > 0 && (
         <ConditionList conditions={conditions} variant="compact" />
@@ -188,6 +207,8 @@ export interface CharacterCardListProps {
   currentTurnId?: string | null;
   /** Visual variant for all cards */
   variant?: CharacterCardProps["variant"];
+  /** Whether to show stress bars on cards */
+  showStress?: boolean;
   /** Click handler */
   onCharacterClick?: (character: CharacterSnapshot) => void;
   /** Additional CSS classes */
@@ -199,6 +220,7 @@ export function CharacterCardList({
   selectedId,
   currentTurnId,
   variant = "default",
+  showStress = false,
   onCharacterClick,
   className,
 }: CharacterCardListProps) {
@@ -219,6 +241,7 @@ export function CharacterCardList({
           isSelected={selectedId === character.id}
           isCurrentTurn={currentTurnId === character.id}
           variant={variant}
+          showStress={showStress}
           onClick={onCharacterClick ? () => onCharacterClick(character) : undefined}
         />
       ))}
