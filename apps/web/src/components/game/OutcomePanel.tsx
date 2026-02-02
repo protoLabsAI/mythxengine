@@ -85,7 +85,7 @@ export function OutcomePanel({
   // Suppress unused variable warning - sessionId reserved for future use
   void _sessionId;
   const [outcomes, setOutcomes] = useState<OutcomeEvent[]>([]);
-  const { setEventHandlers } = useEventBusContext();
+  const { subscribe } = useEventBusContext();
 
   // Filter outcomes based on mode
   const filterOutcome = useCallback(
@@ -131,10 +131,9 @@ export function OutcomePanel({
 
   // Subscribe to events
   useEffect(() => {
-    setEventHandlers({
-      onEvent: handleDiceEvent,
-    });
-  }, [setEventHandlers, handleDiceEvent]);
+    const unsubscribe = subscribe("game", handleDiceEvent);
+    return () => unsubscribe();
+  }, [subscribe, handleDiceEvent]);
 
   // Note: latestOutcome could be passed up to parent via callback if needed
   // for GM guidance panel integration

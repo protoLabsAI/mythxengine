@@ -108,7 +108,6 @@ export function ActionInput({
             <PixelMotion
               key={action.id}
               as="button"
-              type="button"
               steps={4}
               duration="fast"
               whileHover={{ scale: 1.02 }}

@@ -16,5 +16,5 @@ export {
 export {
   useAISuggestions,
   useActionConfirmation,
-  type AISuggestion,
 } from "./use-ai-suggestions";
+export type { AISuggestion } from "@/components/game";

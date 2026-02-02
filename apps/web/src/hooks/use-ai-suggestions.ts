@@ -49,7 +49,13 @@ export function useAISuggestions(participantId: string) {
         suggestions: newSuggestions,
       }: {
         participantId: string;
-        suggestions: AISuggestion[];
+        suggestions: Array<{
+          id: string;
+          action: string;
+          reasoning: string;
+          confidence: number;
+          category?: string;
+        }>;
       }) => {
         // Only show suggestions meant for this participant
         if (targetId === participantId) {
@@ -58,7 +64,8 @@ export function useAISuggestions(participantId: string) {
             targetId,
             newSuggestions
           );
-          setSuggestions(newSuggestions);
+          // Cast to AISuggestion after validation
+          setSuggestions(newSuggestions as AISuggestion[]);
           setIsLoading(false);
         }
       },

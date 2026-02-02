@@ -65,7 +65,7 @@ export function AIPartyMemberCard({
 
   return (
     <PixelCard
-      variant={onClick ? "selectable" : "interactive"}
+      variant={onClick ? "selectable" : "default"}
       onClick={onClick}
       className={cn(
         "p-2 rounded-none",
