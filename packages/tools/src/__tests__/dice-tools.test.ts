@@ -192,6 +192,8 @@ describe("rollTestTool", () => {
         characterId: "hero",
         ability: "STR",
         difficulty: 12,
+        position: "risky",
+        effectLevel: "standard",
       },
       ctx
     );
@@ -215,6 +217,8 @@ describe("rollTestTool", () => {
         characterId: "hero",
         skill: "athletics",
         difficulty: "STANDARD",
+        position: "risky",
+        effectLevel: "standard",
       },
       ctx
     );
@@ -236,6 +240,8 @@ describe("rollTestTool", () => {
         ability: "STR",
         difficulty: 12,
         advantageSources: ["flanking"],
+        position: "risky",
+        effectLevel: "standard",
       },
       ctx
     );
@@ -254,6 +260,8 @@ describe("rollTestTool", () => {
           sessionId: "nonexistent",
           characterId: "hero",
           difficulty: 12,
+          position: "risky",
+          effectLevel: "standard",
         },
         ctx
       )
@@ -271,6 +279,8 @@ describe("rollTestTool", () => {
           sessionId: "test-session",
           characterId: "nonexistent",
           difficulty: 12,
+          position: "risky",
+          effectLevel: "standard",
         },
         ctx
       )
