@@ -44,9 +44,9 @@ What has been completed:
 
 ### Type Checking Strategy
 
-1. **Separate typecheck from build**: `next.config.ts` now has `typescript.ignoreBuildErrors: true`
-2. **Use tsgo for memory-heavy packages**: Packages that OOM with tsc now use tsgo
-3. **Keep tsc for simple packages**: packages/types, engine, tools, worlds still use tsc (works fine)
+1. **Separate typecheck from build**: `next.config.ts` has `typescript.ignoreBuildErrors: true`, but `turbo.json` enforces typecheck via `"dependsOn": ["^typecheck"]` on the build task
+2. **Use tsgo for memory-heavy packages**: apps/web uses `npx tsgo` to invoke the workspace-level tsgo installation (resolved via pnpm hoisting)
+3. **Per-package scripts use tsc**: packages/types, engine, tools, worlds, mcp-server, and apps/agent use standard `tsc --noEmit`. The root-level `typecheck:fast` script uses tsgo for faster parallel checking
 4. **Parallel execution via turbo**: `pnpm typecheck` runs all packages in parallel
 
 ### Performance Results
@@ -68,9 +68,10 @@ What has been completed:
 | File | Purpose |
 |------|---------|
 | `apps/web/next.config.ts` | Added `typescript.ignoreBuildErrors: true` |
-| `apps/web/package.json` | Changed typecheck to `tsgo --noEmit` |
-| `packages/mcp-server/package.json` | Changed from skip to `tsgo --noEmit` |
-| `apps/agent/package.json` | Changed from skip to `tsgo --noEmit` |
+| `apps/web/package.json` | Changed typecheck to `npx tsgo --noEmit` |
+| `packages/mcp-server/package.json` | Changed to `tsc --noEmit` |
+| `apps/agent/package.json` | Changed to `tsc --noEmit` |
+| `turbo.json` | Added `"^typecheck"` dependency to build task |
 | `package.json` | Added `typecheck:fast` script, installed tsgo |
 | `apps/web/src/app/api/generate/run/route.ts` | Fixed WorldGenState type annotation |
 

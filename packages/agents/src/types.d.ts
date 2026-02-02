@@ -70,7 +70,7 @@ export function createWorldGenWorkflow(): WorldGenWorkflow;
 
 export type ProgressPublisher = (
   packId: string,
-  phase: string,
+  phase: WorldGenPhase,
   progress: number,
   message: string,
   details?: Record<string, unknown>

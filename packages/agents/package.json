@@ -12,10 +12,12 @@
       "default": "./dist/index.js"
     },
     "./config": {
+      "types": "./dist/types.d.ts",
       "import": "./dist/config/index.js",
       "default": "./dist/config/index.js"
     },
     "./subagents": {
+      "types": "./dist/types.d.ts",
       "import": "./dist/subagents/index.js",
       "default": "./dist/subagents/index.js"
     }

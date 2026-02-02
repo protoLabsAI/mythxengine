@@ -7,8 +7,8 @@
     "dev": "npx @langchain/langgraph-cli dev --port 8123",
     "build": "tsc --noEmit",
     "lint": "eslint src/",
-    "typecheck": "tsgo --noEmit",
-    "type-check": "tsgo --noEmit"
+    "typecheck": "tsc --noEmit",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "@copilotkit/sdk-js": "^1.50.0",
