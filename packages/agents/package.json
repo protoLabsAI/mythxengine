@@ -24,7 +24,7 @@
   },
   "files": ["dist"],
   "scripts": {
-    "build": "tsup && cross-env NODE_OPTIONS=\"--max-old-space-size=8192\" tsc --emitDeclarationOnly --declaration --outDir dist",
+    "build": "tsup",
     "dev": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
