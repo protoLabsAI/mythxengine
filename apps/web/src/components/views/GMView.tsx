@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import { useAISuggestions } from "@/hooks/use-ai-suggestions";
+import { useAISuggestions, useParticipantContext, useRpgAgent } from "@/hooks";
 import {
   CharacterCardList,
   CombatStatus,
@@ -25,6 +25,8 @@ import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
 export interface GMViewProps {
   /** Session ID */
   sessionId: string;
+  /** World pack ID for agent context */
+  worldId?: string;
   /** Chat component to render */
   chatComponent?: React.ReactNode;
   /** Additional CSS classes */
@@ -47,6 +49,7 @@ export interface GMViewProps {
  */
 export function GMView({
   sessionId,
+  worldId = "",
   chatComponent,
   className,
 }: GMViewProps) {
@@ -59,6 +62,12 @@ export function GMView({
 
   // AI suggestions via CopilotKit frontend tools
   const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions("gm");
+
+  // Participant context - exposes control modes to the agent
+  useParticipantContext();
+
+  // Agent access for sending messages
+  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
 
   const { characters, combat, time, clocks, participants } = state;
 
@@ -75,6 +84,34 @@ export function GMView({
     // TODO: Implement quick action handlers
     console.log("[GMView] Quick action:", action, { position, effect });
   };
+
+  /**
+   * Send accepted/modified suggestion to the agent as a user message.
+   * The agent will process this as a player action.
+   */
+  const handleAcceptSuggestion = useCallback(
+    (suggestionId: string, actionText?: string) => {
+      const suggestion = suggestions.find((s) => s.id === suggestionId);
+      if (!suggestion || !agent) return;
+
+      const action = actionText ?? suggestion.action;
+      console.log("[GMView] Sending accepted suggestion to agent:", action);
+
+      // Add the action as a user message
+      agent.addMessage({
+        id: crypto.randomUUID(),
+        role: "user" as const,
+        content: `[GM Action] ${action}`,
+      });
+
+      // Run the agent to process the action
+      runAgentWithContext();
+
+      // Clear suggestions after sending
+      clearSuggestions();
+    },
+    [suggestions, agent, runAgentWithContext, clearSuggestions]
+  );
 
   return (
     <div className={cn("flex h-full", className)}>
@@ -164,13 +201,11 @@ export function GMView({
               isLoading={suggestionsLoading}
               onAccept={(id) => {
                 console.log("[GMView] Accept suggestion:", id);
-                clearSuggestions();
-                // TODO: Send accepted suggestion to agent
+                handleAcceptSuggestion(id);
               }}
               onModify={(id, modified) => {
                 console.log("[GMView] Modify suggestion:", id, modified);
-                clearSuggestions();
-                // TODO: Send modified suggestion to agent
+                handleAcceptSuggestion(id, modified);
               }}
               onIgnore={() => {
                 console.log("[GMView] Ignore suggestions");

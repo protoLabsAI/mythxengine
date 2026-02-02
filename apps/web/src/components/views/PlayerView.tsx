@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
@@ -14,7 +15,7 @@ import {
   ControlModeSelector,
   AISuggestionsPanel,
 } from "@/components/game";
-import { useAISuggestions } from "@/hooks/use-ai-suggestions";
+import { useAISuggestions, useParticipantContext, useRpgAgent } from "@/hooks";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,8 @@ import { cn } from "@/lib/utils";
 export interface PlayerViewProps {
   /** Session ID */
   sessionId: string;
+  /** World pack ID for agent context */
+  worldId?: string;
   /** Player's character ID (if assigned) */
   characterId?: string;
   /** Chat component to render */
@@ -135,6 +138,7 @@ function PartyPanel({
  */
 export function PlayerView({
   sessionId,
+  worldId = "",
   characterId,
   chatComponent,
   className,
@@ -144,6 +148,12 @@ export function PlayerView({
 
   // AI suggestions via CopilotKit frontend tools
   const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions(characterId ?? "player");
+
+  // Participant context - exposes control modes to the agent
+  useParticipantContext();
+
+  // Agent access for sending messages
+  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
 
   const { characters, combat, time, participants } = state;
   const ownCharacter = characterId ? getCharacter(characterId) : undefined;
@@ -156,6 +166,35 @@ export function PlayerView({
     : undefined;
   const controlMode = myParticipant?.controlMode ?? "manual";
   const participantId = myParticipant?.participantId ?? characterId ?? "player";
+
+  /**
+   * Send accepted/modified suggestion to the agent as a user message.
+   * The agent will process this as a player action.
+   */
+  const handleAcceptSuggestion = useCallback(
+    (suggestionId: string, actionText?: string) => {
+      const suggestion = suggestions.find((s) => s.id === suggestionId);
+      if (!suggestion || !agent) return;
+
+      const action = actionText ?? suggestion.action;
+      const charName = ownCharacter?.name ?? "Player";
+      console.log("[PlayerView] Sending accepted suggestion to agent:", action);
+
+      // Add the action as a user message
+      agent.addMessage({
+        id: crypto.randomUUID(),
+        role: "user" as const,
+        content: `[${charName} Action] ${action}`,
+      });
+
+      // Run the agent to process the action
+      runAgentWithContext();
+
+      // Clear suggestions after sending
+      clearSuggestions();
+    },
+    [suggestions, agent, runAgentWithContext, clearSuggestions, ownCharacter?.name]
+  );
 
   return (
     <div className={cn("flex h-full", className)}>
@@ -213,13 +252,11 @@ export function PlayerView({
               isLoading={suggestionsLoading}
               onAccept={(id) => {
                 console.log("[PlayerView] Accept suggestion:", id);
-                clearSuggestions();
-                // TODO: Send accepted suggestion to agent
+                handleAcceptSuggestion(id);
               }}
               onModify={(id, modified) => {
                 console.log("[PlayerView] Modify suggestion:", id, modified);
-                clearSuggestions();
-                // TODO: Send modified suggestion to agent
+                handleAcceptSuggestion(id, modified);
               }}
               onIgnore={() => {
                 console.log("[PlayerView] Ignore suggestions");

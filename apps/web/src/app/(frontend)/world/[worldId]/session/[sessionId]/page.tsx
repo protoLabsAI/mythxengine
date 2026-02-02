@@ -69,6 +69,7 @@ export default function GameSessionPage() {
             <ViewRouter
               role="gm" // Hardcoded for now until auth is added
               sessionId={sessionId}
+              worldId={worldId}
               chatComponent={
                 <ChatInterface worldId={worldId} sessionId={sessionId} />
               }

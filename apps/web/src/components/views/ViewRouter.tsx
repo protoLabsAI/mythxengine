@@ -17,6 +17,8 @@ export interface ViewRouterProps {
   role: UserRole;
   /** Session ID */
   sessionId: string;
+  /** World pack ID for agent context */
+  worldId?: string;
   /** Player's character ID (for player role) */
   characterId?: string;
   /** Chat/narrative component to pass to views */
@@ -43,6 +45,7 @@ export interface ViewRouterProps {
 export function ViewRouter({
   role,
   sessionId,
+  worldId,
   characterId,
   chatComponent,
   className,
@@ -52,6 +55,7 @@ export function ViewRouter({
       return (
         <GMView
           sessionId={sessionId}
+          worldId={worldId}
           chatComponent={chatComponent}
           className={className}
         />
@@ -61,6 +65,7 @@ export function ViewRouter({
       return (
         <PlayerView
           sessionId={sessionId}
+          worldId={worldId}
           characterId={characterId}
           chatComponent={chatComponent}
           className={className}

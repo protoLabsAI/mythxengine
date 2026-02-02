@@ -200,7 +200,7 @@ async function loadToneGuidance(tone: string | null): Promise<string | null> {
 
 /**
  * Load and compile the system prompt from @rpg-mcp/prompts
- * Composes: base system + phase prompt + tone guidance (if applicable)
+ * Composes: base system + phase prompt + tone guidance + assist mode (if applicable)
  */
 async function loadSystemPrompt(
   sessionId: string,
@@ -230,6 +230,10 @@ async function loadSystemPrompt(
       systemPrompt += "\n\n---\n\n" + toneGuidance;
     }
   }
+
+  // Always add assist mode instructions (enables AI collaboration)
+  const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
+  systemPrompt += "\n\n---\n\n" + assistModePrompt;
 
   return systemPrompt;
 }

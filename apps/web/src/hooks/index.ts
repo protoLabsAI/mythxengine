@@ -9,3 +9,12 @@ export {
   type EventBusEvent,
   type ConnectionState,
 } from "./useEventBus";
+export {
+  useParticipantContext,
+  type ParticipantContext,
+} from "./use-participant-context";
+export {
+  useAISuggestions,
+  useActionConfirmation,
+  type AISuggestion,
+} from "./use-ai-suggestions";
