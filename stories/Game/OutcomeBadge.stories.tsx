@@ -8,7 +8,16 @@ import {
   type OutcomeType,
   type Position,
   type EffectLevel,
-} from "../../apps/web/src/components/game/OutcomeBadge";
+} from "@/components/game/OutcomeBadge";
+
+// Shared constant for all outcome types
+const ALL_OUTCOMES: OutcomeType[] = [
+  "critical_success",
+  "success",
+  "partial",
+  "failure",
+  "critical_failure",
+];
 
 /**
  * OutcomeBadge displays the five-tier outcome system from FitD-inspired mechanics.
@@ -39,7 +48,13 @@ const meta: Meta<typeof OutcomeBadge> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof OutcomeBadge>;
+
+// Component-specific story types
+type OutcomeBadgeStory = StoryObj<typeof OutcomeBadge>;
+type RenderOnlyStory = StoryObj<Record<string, never>>;
+
+// Keep Story alias for backwards compatibility with OutcomeBadge stories
+type Story = OutcomeBadgeStory;
 
 /**
  * Default outcome badge with controls
@@ -57,26 +72,16 @@ export const Default: Story = {
  * All five outcome types
  */
 export const AllOutcomes: Story = {
-  render: () => {
-    const outcomes: OutcomeType[] = [
-      "critical_success",
-      "success",
-      "partial",
-      "failure",
-      "critical_failure",
-    ];
-
-    return (
-      <div className="space-y-4">
-        <h3 className="text-sm text-gray-400 mb-2">Five-Tier Outcome System</h3>
-        <div className="flex flex-wrap gap-2">
-          {outcomes.map((outcome) => (
-            <OutcomeBadge key={outcome} outcome={outcome} />
-          ))}
-        </div>
+  render: () => (
+    <div className="space-y-4">
+      <h3 className="text-sm text-gray-400 mb-2">Five-Tier Outcome System</h3>
+      <div className="flex flex-wrap gap-2">
+        {ALL_OUTCOMES.map((outcome) => (
+          <OutcomeBadge key={outcome} outcome={outcome} />
+        ))}
       </div>
-    );
-  },
+    </div>
+  ),
 };
 
 /**
@@ -109,46 +114,26 @@ export const Variants: Story = {
  * Badges without icons
  */
 export const WithoutIcons: Story = {
-  render: () => {
-    const outcomes: OutcomeType[] = [
-      "critical_success",
-      "success",
-      "partial",
-      "failure",
-      "critical_failure",
-    ];
-
-    return (
-      <div className="flex flex-wrap gap-2">
-        {outcomes.map((outcome) => (
-          <OutcomeBadge key={outcome} outcome={outcome} showIcon={false} />
-        ))}
-      </div>
-    );
-  },
+  render: () => (
+    <div className="flex flex-wrap gap-2">
+      {ALL_OUTCOMES.map((outcome) => (
+        <OutcomeBadge key={outcome} outcome={outcome} showIcon={false} />
+      ))}
+    </div>
+  ),
 };
 
 /**
  * Static badges (no animation)
  */
 export const NoAnimation: Story = {
-  render: () => {
-    const outcomes: OutcomeType[] = [
-      "critical_success",
-      "success",
-      "partial",
-      "failure",
-      "critical_failure",
-    ];
-
-    return (
-      <div className="flex flex-wrap gap-2">
-        {outcomes.map((outcome) => (
-          <OutcomeBadge key={outcome} outcome={outcome} animate={false} />
-        ))}
-      </div>
-    );
-  },
+  render: () => (
+    <div className="flex flex-wrap gap-2">
+      {ALL_OUTCOMES.map((outcome) => (
+        <OutcomeBadge key={outcome} outcome={outcome} animate={false} />
+      ))}
+    </div>
+  ),
 };
 
 /**
@@ -210,7 +195,7 @@ export const CriticalFailureAnimated: Story = {
 /**
  * Position badges (FitD risk levels)
  */
-export const PositionBadges: Story = {
+export const PositionBadges: RenderOnlyStory = {
   render: () => {
     const positions: Position[] = ["controlled", "risky", "desperate"];
 
@@ -238,7 +223,7 @@ export const PositionBadges: Story = {
 /**
  * Effect badges (FitD impact levels)
  */
-export const EffectBadges: Story = {
+export const EffectBadges: RenderOnlyStory = {
   render: () => {
     const effects: EffectLevel[] = ["limited", "standard", "great"];
 
@@ -266,7 +251,7 @@ export const EffectBadges: Story = {
 /**
  * Combined position and effect display
  */
-export const PositionEffectCombined: Story = {
+export const PositionEffectCombined: RenderOnlyStory = {
   render: () => {
     const combinations: Array<{ position: Position; effect: EffectLevel }> = [
       { position: "controlled", effect: "standard" },

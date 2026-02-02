@@ -109,14 +109,12 @@ interface AutoModeDisplayProps {
 
 ```typescript
 interface ControlModeSelectorProps {
-  participantId: string;
   currentMode: "manual" | "assist" | "auto";
   onChange: (mode: "manual" | "assist" | "auto") => void;
   canChangeMode: boolean;  // Only GM can change others' modes
 }
 
 function ControlModeSelector({
-  participantId,
   currentMode,
   onChange,
   canChangeMode,
@@ -178,7 +176,7 @@ function AISuggestionsPanel({ suggestions, onAccept, onModify, onIgnore }) {
               <PixelButton
                 variant="ghost"
                 className="text-xs"
-                onClick={() => onModify(suggestion.id, "")}
+                onClick={() => onModify(suggestion.id, suggestion.action)}
               >
                 Modify
               </PixelButton>

@@ -91,6 +91,8 @@ export default function SessionPage({ params }) {
   );
 }
 
+"use client";
+
 function SessionClient({ sessionId }) {
   // Load session, determine role
   const { session, snapshot } = useSessionData(sessionId);

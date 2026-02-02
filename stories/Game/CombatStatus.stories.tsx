@@ -5,6 +5,7 @@ import {
   CombatStatusCompact,
 } from "../../apps/web/src/components/game/CombatStatus";
 import type { CombatSnapshot, CombatantSnapshot } from "@rpg-mcp/types";
+import { createCombatant } from "../Views/_decorators";
 
 /**
  * CombatStatus shows combat tracker with initiative order and turn indicator.
@@ -26,23 +27,6 @@ const meta: Meta<typeof CombatStatus> = {
 
 export default meta;
 type Story = StoryObj<typeof CombatStatus>;
-
-// Helper to create combatant snapshots
-const createCombatant = (
-  id: string,
-  name: string,
-  hp: number,
-  maxHp: number,
-  initiative: number,
-  isEnemy: boolean
-): CombatantSnapshot => ({
-  id,
-  name,
-  hp,
-  maxHp,
-  initiative,
-  isEnemy,
-});
 
 // Helper to create combat snapshot
 const createCombat = (

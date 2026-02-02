@@ -36,7 +36,14 @@ const meta: Meta<typeof PositionSelector> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof PositionSelector>;
+
+// Component-specific story types
+type PositionStory = StoryObj<typeof PositionSelector>;
+type EffectStory = StoryObj<typeof EffectSelector>;
+type CombinedStory = StoryObj<typeof PositionEffectSelector>;
+
+// Keep Story alias for backwards compatibility with PositionSelector stories
+type Story = PositionStory;
 
 /**
  * Default position selector
@@ -186,7 +193,7 @@ export const Disabled: Story = {
 /**
  * Effect selector (impact level)
  */
-export const EffectSelectorStory: Story = {
+export const EffectSelectorStory: EffectStory = {
   render: () => {
     const [effect, setEffect] = useState<EffectLevel>("standard");
 
@@ -230,7 +237,7 @@ export const EffectSelectorStory: Story = {
 /**
  * Combined position and effect selector
  */
-export const CombinedSelector: Story = {
+export const CombinedSelector: CombinedStory = {
   render: () => {
     const [position, setPosition] = useState<Position>("risky");
     const [effect, setEffect] = useState<EffectLevel>("standard");
@@ -251,7 +258,7 @@ export const CombinedSelector: Story = {
 /**
  * Combined selector - compact variant
  */
-export const CombinedCompact: Story = {
+export const CombinedCompact: CombinedStory = {
   render: () => {
     const [position, setPosition] = useState<Position>("risky");
     const [effect, setEffect] = useState<EffectLevel>("standard");
@@ -271,7 +278,7 @@ export const CombinedCompact: Story = {
 /**
  * Roll setup panel with position/effect
  */
-export const RollSetupPanel: Story = {
+export const RollSetupPanel: CombinedStory = {
   render: () => {
     const [position, setPosition] = useState<Position>("risky");
     const [effect, setEffect] = useState<EffectLevel>("standard");
@@ -415,7 +422,7 @@ export const CombinationsGrid: Story = {
               {effects.map((eff) => (
                 <div
                   key={`${pos}-${eff}`}
-                  className="p-2 bg-gray-900/50 rounded text-gray-500 text-[10px]"
+                  className="p-2 bg-gray-900/50 rounded text-gray-500 text-xs"
                   title={getDescription(pos, eff)}
                 >
                   {getDescription(pos, eff)}

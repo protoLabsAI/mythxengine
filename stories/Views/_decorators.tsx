@@ -2,6 +2,9 @@ import React from "react";
 import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, CombatantSnapshot } from "@rpg-mcp/types";
 import type { Clock } from "../../apps/web/src/contexts/GameStateContext";
 
+// Re-export Clock type for use in story files
+export type { Clock };
+
 /**
  * Mock data for View stories
  */

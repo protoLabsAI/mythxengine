@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { action } from "@storybook/addon-actions";
 import React, { useState, useEffect, useRef } from "react";
 import { GenerateInput } from "../../apps/web/src/components/generate/generate-input";
 
-const onSubmitAction = action("onSubmit");
+// No-op handler for stories - see Interactive story for actual submission feedback
+const onSubmitAction = () => {};
 
 /**
  * GenerateInput is the main text input for world generation.
@@ -152,8 +152,8 @@ export const WorldPromptExamples: Story = {
     return (
       <div className="w-[600px] space-y-4">
         <div className="text-sm text-gray-400 mb-2">Example world prompts:</div>
-        {examples.map((example, i) => (
-          <div key={i} className="p-3 bg-gray-800/50 rounded border border-gray-700 text-sm text-gray-300">
+        {examples.map((example) => (
+          <div key={example} className="p-3 bg-gray-800/50 rounded border border-gray-700 text-sm text-gray-300">
             {example}
           </div>
         ))}

@@ -107,9 +107,9 @@ export const CharacterList: Story = {
     return (
       <ScrollArea className="h-[280px] w-[320px] rounded-lg border border-gray-700 bg-gray-800">
         <div className="p-3 space-y-2">
-          {characters.map((char, i) => (
+          {characters.map((char) => (
             <div
-              key={i}
+              key={char.name}
               className="p-3 rounded bg-gray-700/50 border border-gray-600"
             >
               <div className="flex justify-between items-start">
@@ -186,9 +186,9 @@ export const LogEntries: Story = {
       <ScrollArea className="h-[250px] w-[450px] rounded-lg border border-gray-700 bg-gray-900">
         <div className="p-2 space-y-1 font-mono text-xs">
           {logs.map((log, i) => (
-            <div key={i} className="flex gap-2">
+            <div key={`${log.time}-${i}`} className="flex gap-2">
               <span className="text-gray-600">[{log.time}]</span>
-              <span className={typeColors[log.type]}>{log.message}</span>
+              <span className={typeColors[log.type] || "text-gray-400"}>{log.message}</span>
             </div>
           ))}
         </div>

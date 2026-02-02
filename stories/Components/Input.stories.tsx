@@ -12,6 +12,13 @@ const meta: Meta<typeof Input> = {
   parameters: {
     layout: "centered",
   },
+  decorators: [
+    (Story) => (
+      <div className="w-[300px]">
+        <Story />
+      </div>
+    ),
+  ],
   argTypes: {
     type: {
       control: "select",
@@ -33,11 +40,6 @@ export const Default: Story = {
     type: "text",
     placeholder: "Enter text...",
   },
-  render: (args) => (
-    <div className="w-[300px]">
-      <Input {...args} />
-    </div>
-  ),
 };
 
 /**
@@ -45,7 +47,7 @@ export const Default: Story = {
  */
 export const WithLabel: Story = {
   render: () => (
-    <div className="w-[300px] space-y-2">
+    <div className="space-y-2">
       <label htmlFor="name" className="text-sm text-gray-300">
         Character Name
       </label>
@@ -62,11 +64,6 @@ export const Password: Story = {
     type: "password",
     placeholder: "Enter password",
   },
-  render: (args) => (
-    <div className="w-[300px]">
-      <Input {...args} />
-    </div>
-  ),
 };
 
 /**
@@ -78,11 +75,6 @@ export const Disabled: Story = {
     value: "Cannot edit this",
     placeholder: "Disabled input",
   },
-  render: (args) => (
-    <div className="w-[300px]">
-      <Input {...args} />
-    </div>
-  ),
 };
 
 /**
@@ -95,11 +87,6 @@ export const NumberInput: Story = {
     min: 0,
     max: 100,
   },
-  render: (args) => (
-    <div className="w-[300px]">
-      <Input {...args} />
-    </div>
-  ),
 };
 
 /**
@@ -110,11 +97,6 @@ export const Search: Story = {
     type: "search",
     placeholder: "Search...",
   },
-  render: (args) => (
-    <div className="w-[300px]">
-      <Input {...args} />
-    </div>
-  ),
 };
 
 /**
@@ -125,11 +107,6 @@ export const Email: Story = {
     type: "email",
     placeholder: "email@example.com",
   },
-  render: (args) => (
-    <div className="w-[300px]">
-      <Input {...args} />
-    </div>
-  ),
 };
 
 /**
@@ -140,7 +117,7 @@ export const Controlled: Story = {
     const [value, setValue] = useState("");
 
     return (
-      <div className="w-[300px] space-y-4">
+      <div className="space-y-4">
         <Input
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -199,9 +176,8 @@ export const FormExample: Story = {
       </div>
 
       <button
-        type="submit"
+        type="button"
         className="w-full py-2 bg-purple-600 text-white rounded hover:bg-purple-700"
-        onClick={(e) => e.preventDefault()}
       >
         Create Character
       </button>
@@ -236,11 +212,70 @@ export const Sizes: Story = {
  */
 export const WithIcon: Story = {
   render: () => (
-    <div className="w-[300px] relative">
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+    <div className="relative">
+      <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
         🔍
       </span>
-      <Input placeholder="Search characters..." className="pl-10" />
+      <Input placeholder="Search characters..." className="pl-10" aria-label="Search" />
+    </div>
+  ),
+};
+
+/**
+ * Input with error state
+ */
+export const Error: Story = {
+  render: () => (
+    <div className="space-y-2">
+      <label htmlFor="error-input" className="text-sm text-gray-300">
+        Email Address
+      </label>
+      <Input
+        id="error-input"
+        type="email"
+        placeholder="email@example.com"
+        defaultValue="invalid-email"
+        className="border-red-500 focus:border-red-500 focus:ring-red-500"
+      />
+      <p className="text-xs text-red-500">Please enter a valid email address</p>
+    </div>
+  ),
+};
+
+/**
+ * Required input with indicator
+ */
+export const Required: Story = {
+  render: () => (
+    <div className="space-y-2">
+      <label htmlFor="required-input" className="text-sm text-gray-300">
+        Character Name <span className="text-red-500">*</span>
+      </label>
+      <Input
+        id="required-input"
+        placeholder="Enter your character's name"
+        required
+      />
+    </div>
+  ),
+};
+
+/**
+ * Read-only input (selectable but not editable)
+ */
+export const ReadOnly: Story = {
+  render: () => (
+    <div className="space-y-2">
+      <label htmlFor="readonly-input" className="text-sm text-gray-300">
+        Session ID
+      </label>
+      <Input
+        id="readonly-input"
+        value="abc-123-xyz-789"
+        readOnly
+        className="bg-gray-800 cursor-default"
+      />
+      <p className="text-xs text-gray-500">This value can be selected and copied but not edited</p>
     </div>
   ),
 };

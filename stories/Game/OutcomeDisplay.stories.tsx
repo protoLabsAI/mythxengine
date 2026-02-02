@@ -14,6 +14,7 @@ import type { OutcomeType, Position, EffectLevel } from "../../apps/web/src/comp
 const meta: Meta<typeof OutcomeDisplay> = {
   title: "Game/OutcomeDisplay",
   component: OutcomeDisplay,
+  subcomponents: { OutcomeDisplayInline },
   parameters: {
     layout: "centered",
   },
@@ -40,18 +41,26 @@ const createOutcome = (
   roll: number,
   difficulty: number,
   opts: Partial<TestOutcome> = {}
-): TestOutcome => ({
-  outcome,
-  roll: {
-    expression: "d20",
-    rolls: [roll - (opts.roll?.modifier ?? 0)],
-    total: roll,
-    modifier: opts.roll?.modifier,
-  },
-  difficulty,
-  margin: roll - difficulty,
-  ...opts,
-});
+): TestOutcome => {
+  // Merge values to ensure margin is consistent with final roll/difficulty
+  const mergedTotal = opts.roll?.total ?? roll;
+  const mergedDifficulty = opts.difficulty ?? difficulty;
+  const mergedModifier = opts.roll?.modifier ?? 0;
+
+  return {
+    outcome,
+    roll: {
+      expression: "d20",
+      rolls: [mergedTotal - mergedModifier],
+      total: mergedTotal,
+      modifier: mergedModifier || undefined,
+      ...opts.roll,
+    },
+    difficulty: mergedDifficulty,
+    margin: mergedTotal - mergedDifficulty,
+    ...opts,
+  };
+};
 
 /**
  * Default outcome display

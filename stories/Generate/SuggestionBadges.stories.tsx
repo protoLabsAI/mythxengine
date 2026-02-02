@@ -12,6 +12,10 @@ const meta: Meta<typeof SuggestionBadges> = {
   parameters: {
     layout: "centered",
   },
+  args: {
+    // Default no-op handler - see Interactive story for selection feedback
+    onSelect: () => {},
+  },
   argTypes: {
     disabled: { control: "boolean" },
   },
@@ -37,7 +41,6 @@ const defaultSuggestions = [
 export const Default: Story = {
   args: {
     suggestions: defaultSuggestions,
-    onSelect: (seed) => console.log("Selected:", seed),
     disabled: false,
   },
 };
@@ -48,7 +51,6 @@ export const Default: Story = {
 export const Disabled: Story = {
   args: {
     suggestions: defaultSuggestions,
-    onSelect: (seed) => console.log("Selected:", seed),
     disabled: true,
   },
 };
@@ -64,7 +66,6 @@ export const GenreSuggestions: Story = {
       { label: "🏛️ Ancient Greece", seed: "Mythological Greece with gods, heroes, and monsters" },
       { label: "🧛 Gothic Horror", seed: "Victorian gothic setting with vampires and secret societies" },
     ],
-    onSelect: (seed) => console.log("Selected:", seed),
   },
 };
 
@@ -79,7 +80,6 @@ export const ToneSuggestions: Story = {
       { label: "🎭 Whimsical", seed: "A fantastical land of wonder and absurdity" },
       { label: "💀 Grimdark", seed: "A nihilistic world where suffering is constant" },
     ],
-    onSelect: (seed) => console.log("Selected:", seed),
   },
 };
 
@@ -92,7 +92,6 @@ export const FewSuggestions: Story = {
       { label: "🏰 Fantasy", seed: "Classic fantasy with magic and monsters" },
       { label: "🔬 Sci-Fi", seed: "Futuristic science fiction setting" },
     ],
-    onSelect: (seed) => console.log("Selected:", seed),
   },
 };
 
@@ -111,7 +110,6 @@ export const ManySuggestions: Story = {
       { label: "🌵 Weird West", seed: "Supernatural Wild West" },
       { label: "🧛 Gothic Horror", seed: "Victorian gothic setting" },
     ],
-    onSelect: (seed) => console.log("Selected:", seed),
   },
 };
 
@@ -149,7 +147,6 @@ export const LongLabels: Story = {
       { label: "⚙️ Clockwork & Steam", seed: "A steampunk world" },
       { label: "🌌 Far Future Space Exploration", seed: "A space opera setting" },
     ],
-    onSelect: (seed) => console.log("Selected:", seed),
   },
 };
 
@@ -164,6 +161,5 @@ export const PlainLabels: Story = {
       { label: "Horror", seed: "A horror setting" },
       { label: "Mystery", seed: "A mystery setting" },
     ],
-    onSelect: (seed) => console.log("Selected:", seed),
   },
 };

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   DiceDisplay,
   DiceRollInline,
@@ -20,7 +20,7 @@ const meta: Meta<typeof DiceDisplay> = {
       control: "text",
     },
     total: {
-      control: { type: "number", min: 1, max: 100 },
+      control: { type: "number", min: 0, max: 100 },
     },
     variant: {
       control: "select",
@@ -238,12 +238,25 @@ export const InteractiveRoller: Story = {
       critical?: "success" | "failure";
     } | null>(null);
     const [rolling, setRolling] = useState(false);
+    const timerRef = useRef<number | null>(null);
+
+    useEffect(() => {
+      return () => {
+        if (timerRef.current !== null) {
+          clearTimeout(timerRef.current);
+        }
+      };
+    }, []);
 
     const rollDice = (sides: number, count: number = 1, modifier: number = 0) => {
+      // Clear any existing timer
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+      }
       setRolling(true);
 
       // Simulate delay for animation
-      setTimeout(() => {
+      timerRef.current = window.setTimeout(() => {
         const rolls = Array.from({ length: count }, () =>
           Math.floor(Math.random() * sides) + 1
         );

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot } from "@rpg-mcp/types";
 import React from "react";
 import {
   CharacterCardList,
@@ -16,6 +17,7 @@ import {
   mockClocks,
   MockChat,
   createClock,
+  type Clock,
 } from "./_decorators";
 
 /**
@@ -45,11 +47,11 @@ const GMViewLayout = ({
   npcs = mockNPCs,
   clocks = mockClocks,
 }: {
-  time?: typeof mockTime;
-  combat?: typeof mockCombat;
-  party?: typeof mockParty;
-  npcs?: typeof mockNPCs;
-  clocks?: typeof mockClocks;
+  time?: TimeSnapshot;
+  combat?: CombatSnapshot;
+  party?: CharacterSnapshot[];
+  npcs?: CharacterSnapshot[];
+  clocks?: Clock[];
 }) => (
   <div className="flex h-screen bg-gray-900">
     {/* Left sidebar - Characters & Combat */}

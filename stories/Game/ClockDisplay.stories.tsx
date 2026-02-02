@@ -4,7 +4,7 @@ import {
   ClockDisplay,
   ClockList,
 } from "../../apps/web/src/components/game/ClockDisplay";
-import { createClock } from "../Views/_decorators";
+import { createClock, type Clock } from "../Views/_decorators";
 
 /**
  * ClockDisplay shows segment-based progress/countdown clocks (FitD-style).

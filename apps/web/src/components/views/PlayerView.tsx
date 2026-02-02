@@ -30,7 +30,7 @@ export interface PlayerViewProps {
 /**
  * Character detail panel for player's own character
  */
-function CharacterDetailPanel({
+export function CharacterDetailPanel({
   character,
   isMyTurn,
 }: {

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   ConditionBadge,
   ConditionList,
@@ -12,6 +12,7 @@ import {
 const meta: Meta<typeof ConditionBadge> = {
   title: "Game/ConditionBadge",
   component: ConditionBadge,
+  subcomponents: { ConditionList },
   parameters: {
     layout: "centered",
   },
@@ -37,6 +38,7 @@ const meta: Meta<typeof ConditionBadge> = {
 
 export default meta;
 type Story = StoryObj<typeof ConditionBadge>;
+type ConditionListStory = StoryObj<typeof ConditionList>;
 
 /**
  * Default condition badge with controls
@@ -206,6 +208,15 @@ export const EnteringAnimation: Story = {
 export const RemovingAnimation: Story = {
   render: () => {
     const [removing, setRemoving] = useState(false);
+    const timeoutRef = useRef<number | null>(null);
+
+    useEffect(() => {
+      return () => {
+        if (timeoutRef.current !== null) {
+          clearTimeout(timeoutRef.current);
+        }
+      };
+    }, []);
 
     return (
       <div className="space-y-4">
@@ -213,7 +224,7 @@ export const RemovingAnimation: Story = {
         <button type="button"
           onClick={() => {
             setRemoving(true);
-            setTimeout(() => setRemoving(false), 500);
+            timeoutRef.current = window.setTimeout(() => setRemoving(false), 500);
           }}
           disabled={removing}
           className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50"
@@ -281,7 +292,7 @@ export const CustomConditions: Story = {
 /**
  * ConditionList for multiple conditions
  */
-export const ConditionListDefault: Story = {
+export const ConditionListDefault: ConditionListStory = {
   render: () => (
     <div className="space-y-4">
       <h3 className="text-sm text-gray-400 mb-2">Condition List</h3>
@@ -295,7 +306,7 @@ export const ConditionListDefault: Story = {
 /**
  * ConditionList with duration objects
  */
-export const ConditionListWithDuration: Story = {
+export const ConditionListWithDuration: ConditionListStory = {
   render: () => (
     <div className="space-y-4">
       <h3 className="text-sm text-gray-400 mb-2">With Durations</h3>
@@ -313,7 +324,7 @@ export const ConditionListWithDuration: Story = {
 /**
  * ConditionList variants
  */
-export const ConditionListVariants: Story = {
+export const ConditionListVariants: ConditionListStory = {
   render: () => {
     const conditions = ["poisoned", "stunned", "blessed"];
 
@@ -339,7 +350,7 @@ export const ConditionListVariants: Story = {
 /**
  * Interactive condition management
  */
-export const InteractiveConditionList: Story = {
+export const InteractiveConditionList: ConditionListStory = {
   render: () => {
     const [conditions, setConditions] = useState([
       { name: "blessed", duration: 5 },
@@ -349,14 +360,14 @@ export const InteractiveConditionList: Story = {
     const addCondition = () => {
       const options = ["poisoned", "stunned", "frightened", "burning", "frozen"];
       const random = options[Math.floor(Math.random() * options.length)];
-      setConditions([
-        ...conditions,
+      setConditions((prev) => [
+        ...prev,
         { name: random, duration: Math.floor(Math.random() * 5) + 1 },
       ]);
     };
 
     const removeCondition = (name: string) => {
-      setConditions(conditions.filter((c) => c.name !== name));
+      setConditions((prev) => prev.filter((c) => c.name !== name));
     };
 
     return (

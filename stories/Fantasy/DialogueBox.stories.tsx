@@ -228,25 +228,16 @@ export const DialogueSequence: Story = {
       }
     };
 
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleClick();
-      }
-    };
-
     return (
       <div className="w-[500px]">
         <div className="text-xs text-gray-500 mb-2">
           Dialogue {currentIndex + 1} of {dialogues.length}
           {!isTyping && currentIndex < dialogues.length - 1 && " - Click or press Enter to continue"}
         </div>
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={handleClick}
-          onKeyDown={handleKeyDown}
-          className="cursor-pointer"
+          className="cursor-pointer w-full text-left"
         >
           <DialogueBox
             key={currentIndex}
@@ -254,7 +245,7 @@ export const DialogueSequence: Story = {
             onComplete={handleComplete}
             typingSpeed={25}
           />
-        </div>
+        </button>
       </div>
     );
   },
