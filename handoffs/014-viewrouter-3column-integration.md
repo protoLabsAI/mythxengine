@@ -131,7 +131,7 @@ See `projects/web-app-architecture/solo-mode.md`:
 
 ---
 
-## Files Changed (Uncommitted)
+## Files Changed
 
 ```
 M  apps/web/src/app/(frontend)/world/[worldId]/session/[sessionId]/page.tsx

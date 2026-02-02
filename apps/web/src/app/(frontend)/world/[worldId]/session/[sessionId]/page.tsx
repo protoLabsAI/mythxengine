@@ -1,82 +1,38 @@
-"use client";
-
-import { useParams, notFound } from "next/navigation";
-import { CopilotProvider } from "@/app/providers";
-import { ChatInterface } from "@/components/chat-interface";
-import { ViewRouter } from "@/components/views";
-import { GameStateProvider } from "@/contexts/GameStateContext";
-import { EventBusProvider } from "@/contexts/EventBusContext";
+import { Suspense } from "react";
+import Client from "./Client";
 
 // ============================================================================
-// Route Param Validation
+// Loading Fallback
 // ============================================================================
 
 /**
- * Validate and extract route params
- * Returns null if params are invalid, triggering 404
+ * Loading skeleton for the game session page
  */
-function validateRouteParams(params: ReturnType<typeof useParams>): {
-  sessionId: string;
-  worldId: string;
-} | null {
-  const sessionId = params.sessionId;
-  const worldId = params.worldId;
-
-  // Validate both params exist and are non-empty strings
-  if (
-    typeof sessionId !== "string" ||
-    typeof worldId !== "string" ||
-    !sessionId.trim() ||
-    !worldId.trim()
-  ) {
-    return null;
-  }
-
-  return { sessionId, worldId };
+function SessionLoadingFallback() {
+  return (
+    <main className="h-screen bg-gray-900 flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
+        <span className="text-gray-400 text-sm">Loading session...</span>
+      </div>
+    </main>
+  );
 }
 
 // ============================================================================
-// Main Page Component
+// Server Component Page
 // ============================================================================
 
 /**
- * GameSessionPage - Main session page using ViewRouter
+ * GameSessionPage - Server component entry point
  *
- * Renders the appropriate view (GM, Player, Shared) based on role.
- * Currently hardcoded to "gm" role until auth is implemented.
- *
- * Layout:
- * - Left sidebar: Characters, combat, clocks
- * - Center: Chat interface
- * - Right sidebar: OutcomePanel + GMToolsPanel (or just OutcomePanel for player/shared)
+ * This is a server component that wraps the client component in Suspense.
+ * All client-only logic (providers, hooks, ViewRouter) is in Client.tsx.
  */
 export default function GameSessionPage() {
-  const params = useParams();
-  const validated = validateRouteParams(params);
-
-  // Trigger 404 for invalid params
-  if (!validated) {
-    notFound();
-  }
-
-  const { sessionId, worldId } = validated;
-
   return (
-    <CopilotProvider sessionId={sessionId}>
-      <EventBusProvider sessionId={sessionId}>
-        <GameStateProvider sessionId={sessionId}>
-          <main className="h-screen bg-gray-900">
-            <ViewRouter
-              role="gm" // Hardcoded for now until auth is added
-              sessionId={sessionId}
-              worldId={worldId}
-              chatComponent={
-                <ChatInterface worldId={worldId} sessionId={sessionId} />
-              }
-            />
-          </main>
-        </GameStateProvider>
-      </EventBusProvider>
-    </CopilotProvider>
+    <Suspense fallback={<SessionLoadingFallback />}>
+      <Client />
+    </Suspense>
   );
 }

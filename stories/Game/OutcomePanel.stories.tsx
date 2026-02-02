@@ -53,8 +53,13 @@ const createOutcome = (
   ...opts,
 });
 
+// Extended outcome type with visibility info
+interface MockOutcome extends TestOutcome {
+  isPublic?: boolean;
+}
+
 // Mock outcomes for display
-const mockOutcomes: TestOutcome[] = [
+const mockOutcomes: MockOutcome[] = [
   createOutcome("success", 18, 15, {
     skill: "Stealth",
     characterName: "Elara",
@@ -98,13 +103,20 @@ const MockOutcomePanel = ({
   mode?: OutcomePanelMode;
   playerId?: string;
   maxOutcomes?: number;
-  outcomes?: TestOutcome[];
+  outcomes?: MockOutcome[];
 }) => {
   // Filter outcomes based on mode (simulating the real component's behavior)
-  // In player mode, filter to only show outcomes for the specified player
-  const filteredOutcomes = mode === "player" && playerId
-    ? outcomes.filter(o => o.characterName === playerId).slice(0, maxOutcomes)
-    : outcomes.slice(0, maxOutcomes);
+  let filteredOutcomes: MockOutcome[];
+  if (mode === "player" && playerId) {
+    // Player mode: filter to only show outcomes for the specified player
+    filteredOutcomes = outcomes.filter(o => o.characterName === playerId).slice(0, maxOutcomes);
+  } else if (mode === "shared") {
+    // Shared mode: filter to only show public outcomes
+    filteredOutcomes = outcomes.filter(o => o.isPublic === true).slice(0, maxOutcomes);
+  } else {
+    // GM mode: show all outcomes
+    filteredOutcomes = outcomes.slice(0, maxOutcomes);
+  }
 
   return (
     <div className="w-80 h-96 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
@@ -207,7 +219,15 @@ export const PlayerMode: Story = {
  * Shared mode - sees public outcomes only
  */
 export const SharedMode: Story = {
-  render: () => <MockOutcomePanel mode="shared" outcomes={mockOutcomes} />,
+  render: () => {
+    // For shared mode, only show outcomes that are explicitly public
+    const publicOutcomes = mockOutcomes.map((o, i) => ({
+      ...o,
+      // Mark some outcomes as public for demonstration
+      isPublic: i % 2 === 0,
+    }));
+    return <MockOutcomePanel mode="shared" outcomes={publicOutcomes} />;
+  },
 };
 
 /**

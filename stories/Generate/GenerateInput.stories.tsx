@@ -3,7 +3,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { GenerateInput } from "../../apps/web/src/components/generate/generate-input";
 
 // No-op handler for stories - see Interactive story for actual submission feedback
-const onSubmitAction = () => {};
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const onSubmitAction = (value: string) => {};
 
 /**
  * GenerateInput is the main text input for world generation.

@@ -146,26 +146,26 @@ export function PlayerView({
   const { state, getCharacter, getParticipant, setControlMode } = useGameState();
   const { isConnected } = useEventBusContext();
 
-  // AI suggestions via CopilotKit frontend tools
-  const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions(characterId ?? "player");
-
-  // Participant context - exposes control modes to the agent
-  useParticipantContext();
-
-  // Agent access for sending messages
-  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
-
   const { characters, combat, time, participants } = state;
   const ownCharacter = characterId ? getCharacter(characterId) : undefined;
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
 
-  // Find this player's participant settings
+  // Find this player's participant settings - compute before hooks that depend on it
   // Use characterId as participantId, fallback to finding by character
   const myParticipant = characterId
     ? getParticipant(characterId) ?? participants.find((p) => p.characterId === characterId)
     : undefined;
   const controlMode = myParticipant?.controlMode ?? "manual";
   const participantId = myParticipant?.participantId ?? characterId ?? "player";
+
+  // AI suggestions via CopilotKit frontend tools
+  const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions(participantId);
+
+  // Participant context - exposes control modes to the agent
+  useParticipantContext();
+
+  // Agent access for sending messages
+  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
 
   /**
    * Send accepted/modified suggestion to the agent as a user message.

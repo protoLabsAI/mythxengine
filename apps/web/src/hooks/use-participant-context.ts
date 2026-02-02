@@ -5,6 +5,15 @@ import { useGameState, type ControlMode } from "@/contexts/GameStateContext";
 import { useEffect, useRef } from "react";
 
 /**
+ * Debug logging helper - only logs in development mode
+ */
+const debugLog = (message: string, ...args: unknown[]) => {
+  if (process.env.NODE_ENV === "development") {
+    console.log(`[useParticipantContext] ${message}`, ...args);
+  }
+};
+
+/**
  * Serialized participant info for the agent
  */
 export interface ParticipantContext {
@@ -60,24 +69,36 @@ export function useParticipantContext() {
   useEffect(() => {
     const prevModes = prevModesRef.current;
 
+    // Build set of current participant IDs for pruning stale entries
+    const currentParticipantIds = new Set(
+      state.participants.map((p) => p.participantId)
+    );
+
+    // Track mode changes for current participants
     for (const participant of state.participants) {
       const prevMode = prevModes.get(participant.participantId);
       const newMode = participant.controlMode;
 
       if (prevMode !== undefined && prevMode !== newMode) {
-        console.log(
-          `[useParticipantContext] ${participant.participantId} mode changed: ${prevMode} → ${newMode}`
+        debugLog(
+          `${participant.participantId} mode changed: ${prevMode} → ${newMode}`
         );
 
         // When switching TO assist mode, the agent should generate suggestions
         if (newMode === "assist") {
-          console.log(
-            `[useParticipantContext] ${participant.participantId} now needs suggestions`
-          );
+          debugLog(`${participant.participantId} now needs suggestions`);
         }
       }
 
       prevModes.set(participant.participantId, newMode);
+    }
+
+    // Prune stale participant IDs that are no longer in the current state
+    for (const prevId of prevModes.keys()) {
+      if (!currentParticipantIds.has(prevId)) {
+        prevModes.delete(prevId);
+        debugLog(`Pruned stale participant: ${prevId}`);
+      }
     }
   }, [state.participants]);
 

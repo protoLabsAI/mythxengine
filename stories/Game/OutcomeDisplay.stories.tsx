@@ -47,7 +47,9 @@ const createOutcome = (
   const mergedDifficulty = opts.difficulty ?? difficulty;
   const mergedModifier = opts.roll?.modifier ?? 0;
 
+  // Spread opts first, then override with computed values to ensure consistency
   return {
+    ...opts,
     outcome,
     roll: {
       expression: "d20",
@@ -58,7 +60,6 @@ const createOutcome = (
     },
     difficulty: mergedDifficulty,
     margin: mergedTotal - mergedDifficulty,
-    ...opts,
   };
 };
 

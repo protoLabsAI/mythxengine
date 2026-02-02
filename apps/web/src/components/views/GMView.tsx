@@ -60,8 +60,15 @@ export function GMView({
   const [position, setPosition] = useState<Position>("risky");
   const [effect, setEffect] = useState<EffectLevel>("standard");
 
+  const { characters, combat, time, clocks, participants } = state;
+
+  // Get GM participant settings - compute before hooks that depend on it
+  const gmSettings = participants.find((p) => p.role === "gm");
+  const controlMode = gmSettings?.controlMode ?? "manual";
+  const gmParticipantId = gmSettings?.participantId ?? "gm";
+
   // AI suggestions via CopilotKit frontend tools
-  const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions("gm");
+  const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions(gmParticipantId);
 
   // Participant context - exposes control modes to the agent
   useParticipantContext();
@@ -69,20 +76,47 @@ export function GMView({
   // Agent access for sending messages
   const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
 
-  const { characters, combat, time, clocks, participants } = state;
-
-  // Get GM participant settings
-  const gmSettings = participants.find((p) => p.role === "gm");
-  const controlMode = gmSettings?.controlMode ?? "manual";
-
   // Split characters into players and NPCs
   const playerCharacters = characters.filter((c) => c.isPlayer);
   const npcCharacters = characters.filter((c) => !c.isPlayer);
 
-  // Handle quick actions from GM tools
+  /**
+   * Handle quick actions from GM tools panel.
+   *
+   * TODO: Implement actual tool execution for each action type.
+   * Tracked in: https://github.com/anthropics/rpg-mcp/issues/TBD
+   *
+   * Each action should call the appropriate MCP tool:
+   * - add_stress: Call stress/push_roll or update character stress directly
+   * - tick_clock: Call clocks/tick_clock with clock ID
+   * - add_condition: Call characters/update_character to add condition
+   * - inflict_harm: Call characters/update_character to reduce HP
+   */
   const handleQuickAction = (action: GMQuickAction) => {
-    // TODO: Implement quick action handlers
-    console.log("[GMView] Quick action:", action, { position, effect });
+    switch (action) {
+      case "add_stress":
+        // TODO: Open stress target selector, call stress tool
+        break;
+      case "tick_clock":
+        // TODO: Open clock selector, call tick_clock tool
+        break;
+      case "add_condition":
+        // TODO: Open condition selector + target, call update_character
+        break;
+      case "inflict_harm":
+        // TODO: Open damage input + target, call update_character
+        break;
+      default: {
+        // Exhaustive check - TypeScript will error if a case is missing
+        const _exhaustive: never = action;
+        return _exhaustive;
+      }
+    }
+
+    // Log for development visibility (will be replaced with actual implementation)
+    if (process.env.NODE_ENV === "development") {
+      console.log("[GMView] Quick action (not yet implemented):", action, { position, effect });
+    }
   };
 
   /**

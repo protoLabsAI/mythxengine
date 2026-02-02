@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * AISuggestionsPanel - Display AI-generated action suggestions
  *
@@ -5,6 +7,7 @@
  * The human can accept, modify, or ignore suggestions.
  */
 
+import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -149,21 +152,66 @@ interface SuggestionCardProps {
 }
 
 function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedAction, setEditedAction] = useState(suggestion.action);
+
   const confidenceClasses = getConfidenceClasses(suggestion.confidence);
   const categoryIcon = getCategoryIcon(suggestion.category);
 
+  const handleStartEdit = useCallback(() => {
+    setEditedAction(suggestion.action);
+    setIsEditing(true);
+  }, [suggestion.action]);
+
+  const handleCancelEdit = useCallback(() => {
+    setEditedAction(suggestion.action);
+    setIsEditing(false);
+  }, [suggestion.action]);
+
+  const handleSubmitEdit = useCallback(() => {
+    if (editedAction.trim()) {
+      onModify(editedAction.trim());
+      setIsEditing(false);
+    }
+  }, [editedAction, onModify]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleSubmitEdit();
+      } else if (e.key === "Escape") {
+        handleCancelEdit();
+      }
+    },
+    [handleSubmitEdit, handleCancelEdit]
+  );
+
   return (
     <div className="p-2 rounded border border-gray-700 bg-gray-800/30">
-      {/* Action text */}
+      {/* Action text or edit input */}
       <div className="flex items-start gap-2">
         <span className="text-sm">{categoryIcon}</span>
-        <p className="flex-1 text-sm text-gray-200">{suggestion.action}</p>
+        {isEditing ? (
+          <textarea
+            value={editedAction}
+            onChange={(e) => setEditedAction(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="flex-1 text-sm text-gray-200 bg-gray-900 border border-gray-600 rounded px-2 py-1 resize-none focus:outline-none focus:border-purple-500"
+            rows={2}
+            autoFocus
+          />
+        ) : (
+          <p className="flex-1 text-sm text-gray-200">{suggestion.action}</p>
+        )}
       </div>
 
       {/* Reasoning */}
-      <p className="text-[10px] text-gray-500 mt-1 ml-6">
-        {suggestion.reasoning}
-      </p>
+      {!isEditing && (
+        <p className="text-[10px] text-gray-500 mt-1 ml-6">
+          {suggestion.reasoning}
+        </p>
+      )}
 
       {/* Footer with confidence and actions */}
       <div className="flex items-center justify-between mt-2 ml-6">
@@ -172,20 +220,41 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
         </span>
 
         <div className="flex gap-1">
-          <button
-            type="button"
-            onClick={onAccept}
-            className="px-2 py-0.5 text-[10px] rounded border border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
-          >
-            Accept
-          </button>
-          <button
-            type="button"
-            onClick={() => onModify(suggestion.action)}
-            className="px-2 py-0.5 text-[10px] rounded border border-gray-600 text-gray-400 hover:bg-gray-700/50 transition-colors"
-          >
-            Modify
-          </button>
+          {isEditing ? (
+            <>
+              <button
+                type="button"
+                onClick={handleSubmitEdit}
+                className="px-2 py-0.5 text-[10px] rounded border border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
+              >
+                Send
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                className="px-2 py-0.5 text-[10px] rounded border border-gray-600 text-gray-400 hover:bg-gray-700/50 transition-colors"
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onAccept}
+                className="px-2 py-0.5 text-[10px] rounded border border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
+              >
+                Accept
+              </button>
+              <button
+                type="button"
+                onClick={handleStartEdit}
+                className="px-2 py-0.5 text-[10px] rounded border border-gray-600 text-gray-400 hover:bg-gray-700/50 transition-colors"
+              >
+                Modify
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

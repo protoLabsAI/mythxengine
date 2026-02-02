@@ -224,7 +224,7 @@ export const WithIcon: Story = {
 /**
  * Input with error state
  */
-export const Error: Story = {
+export const ErrorState: Story = {
   render: () => (
     <div className="space-y-2">
       <label htmlFor="error-input" className="text-sm text-gray-300">

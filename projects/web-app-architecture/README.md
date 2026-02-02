@@ -98,25 +98,14 @@ Full site architecture for MythxEngine web application including world generatio
 
 ## Architecture Overview
 
-### Current Route (existing)
+### Current Architecture (Phase 1 Complete)
 ```
 /world/[worldId]/session/[sessionId]
        │
        ▼
 ┌─────────────────┐
-│  Session Page   │  Inline GameInterface layout
-│  (Client)       │  NOT using ViewRouter
-└─────────────────┘
-```
-
-### Target Architecture (Phase 1)
-```
-/world/[worldId]/session/[sessionId]
-       │
-       ▼
-┌─────────────────┐
-│  Session Page   │  Load session, use ViewRouter
-│  (Client)       │
+│  Session Page   │  Server Component with Suspense
+│  (Server)       │  → Client.tsx (ViewRouter-based)
 └────────┬────────┘
          │
          ▼
@@ -128,6 +117,17 @@ Full site architecture for MythxEngine web application including world generatio
 ▼        ▼        ▼
 GMView  PlayerView  SharedView
 (3-col)  (3-col)    (3-col)
+```
+
+### Original Architecture (before Phase 1)
+```
+/world/[worldId]/session/[sessionId]
+       │
+       ▼
+┌─────────────────┐
+│  Session Page   │  Inline GameInterface layout
+│  (Client)       │  NOT using ViewRouter
+└─────────────────┘
 ```
 
 ### Target Layout (3-column)

@@ -2,17 +2,7 @@
 
 import { useCopilotAction } from "@copilotkit/react-core";
 import { useState, useCallback } from "react";
-
-/**
- * AI suggestion pushed from the agent
- */
-export interface AISuggestion {
-  id: string;
-  action: string;
-  reasoning: string;
-  confidence: number;
-  category?: "action" | "dialogue" | "exploration" | "combat";
-}
+import type { AISuggestion } from "@/components/game";
 
 /**
  * Hook to receive AI suggestions from the agent via CopilotKit.
@@ -169,9 +159,20 @@ export function useActionConfirmation() {
     ],
     // Note: renderAndWaitForResponse should be used here for interactive confirmation
     // This is a placeholder - implement the dialog when needed
-    handler: ({ action, consequences }: { action: string; consequences: string }) => {
+    handler: ({
+      action,
+      consequences,
+      severity,
+    }: {
+      action: string;
+      consequences: string;
+      severity?: string;
+    }) => {
       console.log("[useActionConfirmation] Action:", action);
       console.log("[useActionConfirmation] Consequences:", consequences);
+      if (severity) {
+        console.log("[useActionConfirmation] Severity:", severity);
+      }
       // Return value goes back to agent
       return "confirmed";
     },

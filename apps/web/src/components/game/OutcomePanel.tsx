@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { z } from "zod";
 import { cn } from "@/lib/utils";
-import { OutcomeDisplay, type TestOutcome } from "./OutcomeDisplay";
+import { OutcomeDisplay } from "./OutcomeDisplay";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 
 /**
@@ -14,8 +15,8 @@ export type OutcomePanelMode = "gm" | "player" | "shared";
  * Props for OutcomePanel component
  */
 export interface OutcomePanelProps {
-  /** Session ID for event subscription */
-  sessionId: string;
+  /** Session ID for event subscription (optional, reserved for future channel-based subscription) */
+  sessionId?: string;
   /** View mode - determines visibility filtering */
   mode: OutcomePanelMode;
   /** Player's character ID (for player mode filtering) */
@@ -27,14 +28,35 @@ export interface OutcomePanelProps {
 }
 
 /**
+ * Zod schema for validating outcome events from the event bus
+ */
+const OutcomeEventSchema = z.object({
+  outcome: z.object({
+    outcome: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+    roll: z.object({
+      expression: z.string(),
+      rolls: z.array(z.number()),
+      total: z.number(),
+      modifier: z.number().optional(),
+      natural: z.number().optional(),
+    }),
+    difficulty: z.number(),
+    margin: z.number(),
+    skill: z.string().optional(),
+    characterName: z.string().optional(),
+    position: z.enum(["controlled", "risky", "desperate"]).optional(),
+    effectLevel: z.enum(["limited", "standard", "great"]).optional(),
+    context: z.string().optional(),
+  }),
+  characterId: z.string().optional(),
+  isPublic: z.boolean().optional(),
+  timestamp: z.number(),
+});
+
+/**
  * Outcome event payload from the event bus
  */
-interface OutcomeEvent {
-  outcome: TestOutcome;
-  characterId?: string;
-  isPublic?: boolean;
-  timestamp: number;
-}
+type OutcomeEvent = z.infer<typeof OutcomeEventSchema>;
 
 /**
  * OutcomePanel - Displays recent dice roll outcomes
@@ -51,12 +73,14 @@ interface OutcomeEvent {
  * ```
  */
 export function OutcomePanel({
-  sessionId: _sessionId, // Reserved for future channel-based subscription
+  sessionId: _sessionId = "", // Reserved for future channel-based subscription
   mode,
   playerId,
   maxOutcomes = 5,
   className,
 }: OutcomePanelProps) {
+  // Suppress unused variable warning - sessionId reserved for future use
+  void _sessionId;
   const [outcomes, setOutcomes] = useState<OutcomeEvent[]>([]);
   const { setEventHandlers } = useEventBusContext();
 
@@ -84,7 +108,13 @@ export function OutcomePanel({
   const handleDiceEvent = useCallback(
     (event: { type: string; payload: unknown }) => {
       if (event.type === "TEST_RESOLVED" || event.type === "DICE_ROLLED") {
-        const outcomeEvent = event.payload as OutcomeEvent;
+        // Validate the payload with Zod
+        const parseResult = OutcomeEventSchema.safeParse(event.payload);
+        if (!parseResult.success) {
+          console.warn("[OutcomePanel] Invalid outcome event payload:", parseResult.error);
+          return;
+        }
+        const outcomeEvent = parseResult.data;
         if (filterOutcome(outcomeEvent)) {
           setOutcomes((prev) => {
             const updated = [outcomeEvent, ...prev].slice(0, maxOutcomes);
