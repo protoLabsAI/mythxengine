@@ -86,8 +86,8 @@ Framer Motion's types are extremely complex, causing "union type too complex" er
 - [x] Motion module exports work: `import { PixelButton } from '@rpg-mcp/mythx-theme/motion'`
 - [x] Type definitions generated for all exports
 - [x] Framer-motion is an optional peer dependency
-- [ ] Storybook stories render correctly (verify with `pnpm storybook`)
-- [ ] Animations visible in all 5 genre themes
+- [x] Storybook build succeeds (`pnpm build-storybook`)
+- [ ] Animations visible in all 5 genre themes (verify with `pnpm storybook`)
 - [ ] Reduced motion preference skips animations gracefully
 
 ## Open Questions/Considerations
@@ -104,6 +104,8 @@ Framer Motion's types are extremely complex, causing "union type too complex" er
    - Stagger children for lists
 
 5. **Server Components**: The motion components require 'use client' in Next.js App Router. This is handled by framer-motion itself but worth noting.
+
+6. **Storybook 10 Imports**: MDX files must import from `@storybook/addon-docs/blocks` (not `@storybook/blocks`). Manager config uses `storybook/manager-api` and `storybook/theming/create` (without the `@` prefix).
 
 ## Next Steps
 

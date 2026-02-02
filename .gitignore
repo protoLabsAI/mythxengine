@@ -41,3 +41,4 @@ packages/agents/vitest.config.ts.timestamp*
 
 # Payload CMS generated files
 **/importMap.js
+storybook-static/

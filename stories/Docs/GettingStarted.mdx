@@ -1,5 +1,5 @@
 {/* GettingStarted.mdx */}
-import { Meta } from "@storybook/blocks";
+import { Meta } from "@storybook/addon-docs/blocks";
 
 <Meta title="Docs/Getting Started" />
 
@@ -188,3 +188,8 @@ import {
 ### Theme Not Applying
 - Ensure component uses CSS variables
 - Check ThemeProvider is in preview.tsx
+
+### MDX Import Errors (Storybook 10)
+- Use `@storybook/addon-docs/blocks` for MDX doc blocks (not `@storybook/blocks`)
+- Use `storybook/manager-api` for manager config (not `@storybook/manager-api`)
+- Use `storybook/theming/create` for custom themes (not `@storybook/theming/create`)
