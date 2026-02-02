@@ -3,7 +3,6 @@
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
-import { useState } from "react";
 import {
   CharacterCard,
   CombatStatusCompact,
@@ -14,8 +13,8 @@ import {
   OutcomePanel,
   ControlModeSelector,
   AISuggestionsPanel,
-  type AISuggestion,
 } from "@/components/game";
+import { useAISuggestions } from "@/hooks/use-ai-suggestions";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
 
@@ -143,8 +142,8 @@ export function PlayerView({
   const { state, getCharacter, getParticipant, setControlMode } = useGameState();
   const { isConnected } = useEventBusContext();
 
-  // Mock AI suggestions for assist mode (TODO: wire to actual AI)
-  const [suggestions] = useState<AISuggestion[]>([]);
+  // AI suggestions via CopilotKit frontend tools
+  const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions(characterId ?? "player");
 
   const { characters, combat, time, participants } = state;
   const ownCharacter = characterId ? getCharacter(characterId) : undefined;
@@ -207,15 +206,25 @@ export function PlayerView({
       {/* Main content - Chat */}
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* AI Suggestions Panel (visible in assist mode) */}
-        {controlMode === "assist" && suggestions.length > 0 && (
+        {controlMode === "assist" && (suggestions.length > 0 || suggestionsLoading) && (
           <div className="p-3 border-b border-gray-800">
             <AISuggestionsPanel
               suggestions={suggestions}
-              onAccept={(id) => console.log("[PlayerView] Accept suggestion:", id)}
-              onModify={(id, modified) =>
-                console.log("[PlayerView] Modify suggestion:", id, modified)
-              }
-              onIgnore={() => console.log("[PlayerView] Ignore suggestions")}
+              isLoading={suggestionsLoading}
+              onAccept={(id) => {
+                console.log("[PlayerView] Accept suggestion:", id);
+                clearSuggestions();
+                // TODO: Send accepted suggestion to agent
+              }}
+              onModify={(id, modified) => {
+                console.log("[PlayerView] Modify suggestion:", id, modified);
+                clearSuggestions();
+                // TODO: Send modified suggestion to agent
+              }}
+              onIgnore={() => {
+                console.log("[PlayerView] Ignore suggestions");
+                clearSuggestions();
+              }}
             />
           </div>
         )}

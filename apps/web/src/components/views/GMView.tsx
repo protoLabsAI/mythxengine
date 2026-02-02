@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
+import { useAISuggestions } from "@/hooks/use-ai-suggestions";
 import {
   CharacterCardList,
   CombatStatus,
@@ -13,7 +14,6 @@ import {
   ControlModeSelector,
   AISuggestionsPanel,
   type GMQuickAction,
-  type AISuggestion,
 } from "@/components/game";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
@@ -57,8 +57,8 @@ export function GMView({
   const [position, setPosition] = useState<Position>("risky");
   const [effect, setEffect] = useState<EffectLevel>("standard");
 
-  // Mock AI suggestions for assist mode (TODO: wire to actual AI)
-  const [suggestions] = useState<AISuggestion[]>([]);
+  // AI suggestions via CopilotKit frontend tools
+  const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions("gm");
 
   const { characters, combat, time, clocks, participants } = state;
 
@@ -157,15 +157,25 @@ export function GMView({
       {/* Main content area - Chat */}
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* AI Suggestions Panel (visible in assist mode) */}
-        {controlMode === "assist" && suggestions.length > 0 && (
+        {controlMode === "assist" && (suggestions.length > 0 || suggestionsLoading) && (
           <div className="p-3 border-b border-gray-800">
             <AISuggestionsPanel
               suggestions={suggestions}
-              onAccept={(id) => console.log("[GMView] Accept suggestion:", id)}
-              onModify={(id, modified) =>
-                console.log("[GMView] Modify suggestion:", id, modified)
-              }
-              onIgnore={() => console.log("[GMView] Ignore suggestions")}
+              isLoading={suggestionsLoading}
+              onAccept={(id) => {
+                console.log("[GMView] Accept suggestion:", id);
+                clearSuggestions();
+                // TODO: Send accepted suggestion to agent
+              }}
+              onModify={(id, modified) => {
+                console.log("[GMView] Modify suggestion:", id, modified);
+                clearSuggestions();
+                // TODO: Send modified suggestion to agent
+              }}
+              onIgnore={() => {
+                console.log("[GMView] Ignore suggestions");
+                clearSuggestions();
+              }}
             />
           </div>
         )}
