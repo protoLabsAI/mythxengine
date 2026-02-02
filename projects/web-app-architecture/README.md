@@ -2,11 +2,12 @@
 
 Full site architecture for MythxEngine web application including world generation, documentation, blog, multiplayer game sessions, and solo mode.
 
-## Status: Ready for Implementation (Phase 1)
+## Status: Phase 2 In Progress (AI Control Modes)
 
-Components have been built. Integration work is ready to begin.
+- **Phase 1 Complete:** ViewRouter integration, 3-column layout, OutcomePanel, GMToolsPanel
+- **Phase 2 In Progress:** AI Control Modes with CopilotKit frontend tools integration
 
-**Last Audit:** 2026-02-02
+**Last Updated:** 2026-02-02
 
 ## Quick Links
 
@@ -32,22 +33,27 @@ Components have been built. Integration work is ready to begin.
 | Design system | GlyphKit/mythx-theme with 5 genre themes |
 | Current route | Keep `/world/[worldId]/session/[sessionId]` for now |
 
-## Current State (Audited 2026-02-02)
+## Current State (Updated 2026-02-02)
 
-### Already Built
+### Phase 1 Complete
+
+**Types Updated:**
+- `CharacterSnapshotSchema` - Added optional `stress` field
+- `EventTypes` - Added `DICE_ROLLED`, `TEST_RESOLVED`
+- `Channels` - Added `dice(sessionId)` channel
 
 **Contexts** (`apps/web/src/contexts/`):
-- `GameStateContext` - characters, combat, time, clocks state
+- `GameStateContext` - characters, combat, time, clocks, **participants** (with control modes)
 - `EventBusContext` - WebSocket pub/sub with Channels helper
 - `DialogContext` - modal queue management
 - `InterruptContext` - agent interrupt requests
 
 **Game Components** (`apps/web/src/components/game/`):
-- CharacterCard, CharacterCardList (with variants: default, compact, mini)
+- CharacterCard, CharacterCardList (with `showStress` prop)
 - HPBar, HPBarSimple
-- StressBar, StressBarCompact, StressControl (interactive)
+- StressBar, StressBarCompact, StressControl
 - OutcomeBadge, PositionBadge, EffectBadge, PositionEffectBadge
-- OutcomeDisplay, OutcomeDisplayInline (with TestOutcome type)
+- OutcomeDisplay, OutcomeDisplayInline
 - PositionSelector, EffectSelector, PositionEffectSelector
 - GMMovesSuggestion, GMMoveBadge, GMGuidancePanel
 - CombatStatus, CombatStatusCompact
@@ -55,50 +61,38 @@ Components have been built. Integration work is ready to begin.
 - TimeTracker, TimeTrackerInline
 - DiceDisplay, DiceRollInline
 - ConditionBadge, ConditionList
+- **OutcomePanel** - Subscribes to dice events, displays recent outcomes by mode
+- **GMToolsPanel** - Position/Effect selector, quick actions, GM guidance
 
 **Views** (`apps/web/src/components/views/`):
-- GMView - 2-column (left sidebar + chat)
-- PlayerView - 2-column (left sidebar + chat)
-- SharedView - 2-column (left sidebar + narrative)
+- GMView - **3-column** (left sidebar + chat + right sidebar with OutcomePanel/GMToolsPanel)
+- PlayerView - **3-column** (left sidebar + chat + right sidebar with OutcomePanel)
+- SharedView - **3-column** (left sidebar + narrative + right sidebar with OutcomePanel)
 - ViewRouter - routes by role (gm/player/shared)
 
-**Interrupt Forms** (`apps/web/src/components/interrupts/forms/`):
-- PushRollForm, ResistConsequenceForm, PositionEffectForm
-- RollTestForm, CombatActionForm, PlayerActionForm
-- SelectionForm, ConfirmationForm, FreeTextForm
+**Session Page:**
+- Rewrote to use ViewRouter instead of inline GameInterface
+- Role hardcoded to "gm" (auth required for dynamic roles)
 
-### Integration Gap
+### Phase 2 In Progress (AI Control Modes)
 
-| Gap | Details |
-|-----|---------|
-| **Session page doesn't use ViewRouter** | Uses inline `GameInterface` with custom CharactersPanel, CombatTracker |
-| **Views are 2-column, need 3-column** | Missing right sidebar for OutcomePanel + GMToolsPanel |
-| **OutcomePanel doesn't exist** | Need to create - subscribes to dice events, shows recent outcomes |
-| **GMToolsPanel doesn't exist** | Need to create - Position/Effect, quick actions, GM moves |
-| **CharacterCard lacks stress** | StressBar component exists but not wired into CharacterCard |
-| **CharacterSnapshot lacks stress** | Type at `packages/types/src/snapshots.ts` missing stress field |
-| **No dice event channel** | Need to add `Channels.dice()` and `EventTypes.TEST_RESOLVED` |
+**Components Created:**
+- `ControlModeSelector` - Manual/Assist/Auto toggle with color-coded buttons
+- `ControlModeBadge` - Inline badge showing current mode
+- `AISuggestionsPanel` - Displays agent-pushed suggestions
 
-### Type Issues Found
+**State Updates:**
+- `GameStateContext` - Added `participants: ParticipantSettings[]`
+- Added `getParticipant()`, `updateParticipant()`, `setControlMode()` hooks
 
-`packages/types/src/snapshots.ts` - CharacterSnapshot missing:
-```typescript
-// Current (line 23-30):
-{ id, name, hp, maxHp, conditions, isPlayer }
+**CopilotKit Integration:**
+- `useAISuggestions` hook - Receives suggestions via `useCopilotAction`
+- Agent can call `showSuggestions`, `startGeneratingSuggestions`, `clearSuggestions`
+- Views updated to use the hook instead of mock data
 
-// Needed:
-stress?: { current: number; max: number }
-```
-
-`apps/web/src/server/eventBus/types.ts` - Missing:
-```typescript
-// Channels (add after line 156):
-dice: (sessionId: string) => `session:${sessionId}:dice`
-
-// EventTypes (add):
-DICE_ROLLED: 'DICE_ROLLED',
-TEST_RESOLVED: 'TEST_RESOLVED',
-```
+**Remaining (Phase 2):**
+- Wire agent to call frontend tools when participant is in assist mode
+- Implement feedback loop (user accepts/modifies → agent receives)
 
 ## Architecture Overview
 
@@ -150,48 +144,60 @@ GMView  PlayerView  SharedView
 
 ## Implementation Order
 
-### Phase 1: Core Game Integration (Current Focus)
-1. Update CharacterSnapshot type (add stress field)
-2. Add Channels.dice() and EventTypes.TEST_RESOLVED
-3. Create OutcomePanel component
-4. Create GMToolsPanel component
-5. Update CharacterCard with showStress prop
-6. Update GMView with right sidebar
-7. Update PlayerView with right sidebar
-8. Update SharedView with right sidebar
-9. Rewrite session page to use ViewRouter
+### Phase 1: Core Game Integration ✅ COMPLETE
+1. ✅ Update CharacterSnapshot type (add stress field)
+2. ✅ Add Channels.dice() and EventTypes.TEST_RESOLVED
+3. ✅ Create OutcomePanel component
+4. ✅ Create GMToolsPanel component
+5. ✅ Update CharacterCard with showStress prop
+6. ✅ Update GMView with right sidebar
+7. ✅ Update PlayerView with right sidebar
+8. ✅ Update SharedView with right sidebar
+9. ✅ Rewrite session page to use ViewRouter
 
-### Phase 2: AI Control Modes
-10. ControlModeSelector component
-11. AISuggestionsPanel component
-12. Participant settings in session state
+### Phase 2: AI Control Modes 🔄 IN PROGRESS
+10. ✅ ControlModeSelector component
+11. ✅ AISuggestionsPanel component
+12. ✅ Participant settings in GameStateContext
+13. ✅ CopilotKit frontend tools integration (useAISuggestions hook)
+14. ⬜ Wire agent to call showSuggestions in assist mode
+15. ⬜ Implement user feedback loop to agent
 
 ### Phase 3: Solo Mode
-13. Solo page route (`/solo/[sessionId]`)
-14. SoloView component
-15. AIPartyMemberCard, SituationPanel, ActionInput
+16. Solo page route (`/solo/[sessionId]`)
+17. SoloView component
+18. AIPartyMemberCard, SituationPanel, ActionInput
 
 ### Phase 4: Site Pages
-16. Play hub
-17. Dashboard
-18. World library
+19. Play hub
+20. Dashboard
+21. World library
 
 ### Phase 5: Content
-19. Docs structure
-20. Blog integration (Payload CMS)
+22. Docs structure
+23. Blog integration (Payload CMS)
 
-## Next Steps (Phase 1 Implementation)
+## Next Steps (Phase 2 Completion)
 
-1. **Types**: Update `packages/types/src/snapshots.ts` - add optional stress to CharacterSnapshot
-2. **Events**: Update `apps/web/src/server/eventBus/types.ts` - add dice channel and events
-3. **Create**: `apps/web/src/components/game/OutcomePanel.tsx`
-4. **Create**: `apps/web/src/components/game/GMToolsPanel.tsx`
-5. **Update**: `apps/web/src/components/game/index.ts` - export new panels
-6. **Update**: `apps/web/src/components/game/CharacterCard.tsx` - add showStress prop
-7. **Update**: `apps/web/src/components/views/GMView.tsx` - add right sidebar
-8. **Update**: `apps/web/src/components/views/PlayerView.tsx` - add right sidebar
-9. **Update**: `apps/web/src/components/views/SharedView.tsx` - add right sidebar
-10. **Rewrite**: `apps/web/src/app/(frontend)/world/[worldId]/session/[sessionId]/page.tsx`
+**Frontend (done):**
+- ✅ ControlModeSelector, AISuggestionsPanel components
+- ✅ GameStateContext with participants and control modes
+- ✅ useAISuggestions hook with CopilotKit frontend tools
+- ✅ GMView and PlayerView integration
+
+**Agent (remaining):**
+1. **Add suggestion generation logic** to `@rpg-mcp/agents`:
+   - Check `participant.controlMode === "assist"`
+   - Call `showSuggestions` frontend tool with contextual suggestions
+   - Call `startGeneratingSuggestions` before generating
+
+2. **Add feedback handling**:
+   - When user accepts suggestion, send to agent as input
+   - When user modifies, include modification in message
+
+**Future:**
+3. Phase 3: Solo Mode (`/solo/[sessionId]`)
+4. Phase 4: Site Pages (play hub, dashboard, world library)
 
 ## Open Design Questions
 
