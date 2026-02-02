@@ -66,8 +66,18 @@ export interface CharacterEquipment {
   weapons: string[];
   /** e.g., "Light armor (+1 defense)" */
   armor: string | null;
+  /** Explicit armor value (preferred over parsing from armor string) */
+  armorValue?: number;
   /** e.g., ["Medkit", "Grappling hook"] */
   gear: string[];
+}
+
+/**
+ * Stress tracker for FitD-style push/resist mechanics
+ */
+export interface StressTracker {
+  current: number;
+  max: number; // Default: 9
 }
 
 /**
@@ -99,6 +109,12 @@ export interface Character {
 
   // Psychology (for story weaving)
   psychology: CharacterPsychology;
+
+  // Stress mechanics (FitD-style, optional for backwards compat)
+  /** Current stress level for push/resist mechanics */
+  stress?: StressTracker;
+  /** Permanent narrative consequences from exceeding max stress */
+  trauma?: string[];
 }
 
 /**

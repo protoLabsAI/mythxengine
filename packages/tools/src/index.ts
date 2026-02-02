@@ -41,6 +41,7 @@ export * from "./clocks/index.js";
 export * from "./leads/index.js";
 export * from "./relationships/index.js";
 export * from "./generation/index.js";
+export * from "./stress/index.js";
 
 // Aggregate all tools for convenience
 import { diceTools } from "./dice/index.js";
@@ -55,6 +56,7 @@ import { clocksTools } from "./clocks/index.js";
 import { leadsTools } from "./leads/index.js";
 import { relationshipsTools } from "./relationships/index.js";
 import { generationTools } from "./generation/index.js";
+import { stressTools } from "./stress/index.js";
 
 /**
  * All shared tools
@@ -72,4 +74,5 @@ export const allSharedTools = [
   ...leadsTools,
   ...relationshipsTools,
   ...generationTools,
+  ...stressTools,
 ];

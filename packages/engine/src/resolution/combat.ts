@@ -10,6 +10,7 @@ import type {
   AttackResult,
   Effect,
   DamageModification,
+  OutcomeType,
 } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
@@ -23,6 +24,10 @@ import {
   getResistanceMultiplier,
   getVulnerabilityMultiplier,
 } from "../rules/context.js";
+import { determineOutcomeFromConfig } from "./outcome.js";
+
+/** Graze damage multiplier for partial hits (50%) */
+const GRAZE_DAMAGE_MULTIPLIER = 0.5;
 
 export interface AttackOptions {
   attacker: Character | Enemy;
@@ -165,11 +170,19 @@ function getDamageMultiplier(
  * Get armor value for a defender
  */
 function getArmorValue(defender: Character | Enemy): number {
+  // For enemies, use direct armor field
   if ("armor" in defender && typeof defender.armor === "number") {
     return defender.armor;
   }
-  // Parse armor from equipment description if character
-  const armorStr = (defender as Character).equipment?.armor;
+
+  // For characters, prefer explicit armorValue
+  const equipment = (defender as Character).equipment;
+  if (equipment?.armorValue !== undefined) {
+    return equipment.armorValue;
+  }
+
+  // Fallback: parse from armor string (legacy support)
+  const armorStr = equipment?.armor;
   if (!armorStr) return 0;
 
   // Try to extract number from description like "Light armor (+1 defense)"
@@ -248,19 +261,27 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   const attackRoll = rollWithAdvantage("d20", rng, advantageState);
   const attackTotal = attackRoll.natural + totalAttackMod;
 
+  // Calculate attack margin
+  const attackMargin = attackTotal - defenseTarget;
+
   // Check for critical using rules context
   const criticalHit = checkCriticalSuccess(rules, attackRoll.natural);
   const criticalMiss = checkCriticalFailure(rules, attackRoll.natural);
 
-  // Determine hit (respects autoSuccess/autoFailure from rules)
-  const { criticals } = rules.rules.mechanics;
-  const autoHit = criticalHit && criticals.autoSuccess;
-  const autoMiss = criticalMiss && criticals.autoFailure;
-  const hit = autoHit || (!autoMiss && attackTotal >= defenseTarget);
+  // Determine three-tier outcome
+  const { criticals, outcomeThresholds } = rules.rules.mechanics;
+  const outcome: OutcomeType = determineOutcomeFromConfig(
+    attackMargin,
+    attackRoll.natural,
+    outcomeThresholds,
+    criticals
+  );
 
-  if (!hit) {
+  // Handle miss (failure or critical failure)
+  if (outcome === "failure" || outcome === "critical_failure") {
     return {
       hit: false,
+      outcome,
       roll: { ...attackRoll, total: attackTotal },
       critical: criticalMiss ? "miss" : undefined,
       advantageState,
@@ -270,31 +291,50 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   // Calculate base damage using rules context for damage config
   const armor = getArmorValue(defender);
   const damageResult = calculateDamage(weapon, attackMod, armor, rng, rules);
+
   // Apply critical damage multiplier from rules context
   const critMultiplier = criticalHit ? criticals.damageMultiplier : 1;
-  let finalDamage = Math.floor(damageResult.damage * critMultiplier);
+  let baseDamage = Math.floor(damageResult.damage * critMultiplier);
 
   // Apply resistance/vulnerability using rules context for default multipliers
   const damageMultiplierInfo = getDamageMultiplier(defender, damageType, rules);
-  const originalDamage = finalDamage;
-  finalDamage = Math.floor(finalDamage * damageMultiplierInfo.multiplier);
+  const originalDamage = baseDamage;
+  baseDamage = Math.floor(baseDamage * damageMultiplierInfo.multiplier);
 
   // Build damage modification info if applicable
   let damageModification: DamageModification | undefined;
   if (damageMultiplierInfo.reason) {
     damageModification = {
       originalDamage,
-      finalDamage,
+      finalDamage: baseDamage,
       reason: damageMultiplierInfo.reason,
       damageType,
     };
   }
 
-  // Calculate remaining HP
+  // Handle partial hit (graze damage = 50% of full)
+  if (outcome === "partial") {
+    const grazeDamage = Math.floor(baseDamage * GRAZE_DAMAGE_MULTIPLIER);
+    const defenderHpRemaining = defender.hp.current - grazeDamage;
+
+    return {
+      hit: false, // Backwards compat: partial is not a "hit"
+      outcome,
+      roll: { ...attackRoll, total: attackTotal },
+      grazeDamage,
+      defenderHpRemaining,
+      advantageState,
+      damageModification,
+    };
+  }
+
+  // Full hit (success or critical success)
+  const finalDamage = baseDamage;
   const defenderHpRemaining = defender.hp.current - finalDamage;
 
   return {
     hit: true,
+    outcome,
     roll: { ...attackRoll, total: attackTotal },
     damage: finalDamage,
     critical: criticalHit ? "hit" : undefined,

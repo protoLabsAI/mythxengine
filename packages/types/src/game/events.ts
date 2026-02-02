@@ -21,6 +21,8 @@ export type GameEvent =
   | ConditionRemovedEvent
   | FlagSetEvent
   | RNGAdvancedEvent
+  | StressChangedEvent
+  | TraumaGainedEvent
   | ErrorEvent;
 
 export interface SceneEnteredEvent {
@@ -96,6 +98,27 @@ export interface FlagSetEvent {
 export interface RNGAdvancedEvent {
   type: "RNG_ADVANCED";
   cursor: number;
+}
+
+export interface StressChangedEvent {
+  type: "STRESS_CHANGED";
+  characterId: string;
+  characterName: string;
+  previousStress: number;
+  newStress: number;
+  maxStress: number;
+  reason: "push" | "resist" | "flashback" | "recovery" | "other";
+  cost?: number;
+  recovered?: number;
+}
+
+export interface TraumaGainedEvent {
+  type: "TRAUMA_GAINED";
+  characterId: string;
+  characterName: string;
+  trauma: string;
+  totalTraumas: number;
+  triggerReason: "push" | "resist" | "flashback";
 }
 
 export interface ErrorEvent {

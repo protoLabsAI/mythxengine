@@ -6,6 +6,8 @@
 
 import { z } from "zod";
 import { defineSharedTool, type Condition } from "@rpg-mcp/types";
+import { EventTypes } from "../events/channels.js";
+import { emitCharacterUpdated, emitTraumaGained } from "../events/emitters.js";
 
 /**
  * Input schema for update_character
@@ -36,6 +38,8 @@ export const UpdateCharacterInputSchema = z.object({
   addGear: z.string().optional().describe("Add gear item"),
   removeGear: z.string().optional().describe("Remove gear item"),
   setArmor: z.string().nullable().optional().describe("Set armor (or null to remove)"),
+  addTrauma: z.string().trim().min(1).optional().describe("Add permanent trauma (e.g., 'Paranoid')"),
+  removeTrauma: z.string().trim().min(1).optional().describe("Remove trauma by name"),
 });
 
 export type UpdateCharacterInput = z.infer<typeof UpdateCharacterInputSchema>;
@@ -49,6 +53,7 @@ export interface UpdateCharacterOutput {
   currentState: {
     hp: { current: number; max: number };
     conditions: string[];
+    trauma: string[];
     flags: string[];
   };
 }
@@ -60,6 +65,7 @@ export const updateCharacterTool = defineSharedTool({
   name: "update_character",
   description: "Update a character's HP, conditions, flags, or gear",
   inputSchema: UpdateCharacterInputSchema,
+  emits: [EventTypes.CHARACTER_UPDATED, EventTypes.TRAUMA_GAINED],
 
   handler: async (input, ctx): Promise<UpdateCharacterOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -158,7 +164,55 @@ export const updateCharacterTool = defineSharedTool({
       }
     }
 
+    if (input.addTrauma) {
+      if (!character.trauma) {
+        character.trauma = [];
+      }
+      if (!character.trauma.includes(input.addTrauma)) {
+        character.trauma.push(input.addTrauma);
+        changes.push(`Added trauma: ${input.addTrauma}`);
+
+        // Emit trauma gained event
+        emitTraumaGained(
+          ctx.eventBus,
+          input.sessionId,
+          {
+            characterId: input.characterId,
+            characterName: character.name,
+            trauma: input.addTrauma,
+            totalTraumas: character.trauma.length,
+            triggerReason: "resist", // Manual add via tool
+          },
+          "update_character"
+        );
+      }
+    }
+
+    if (input.removeTrauma) {
+      if (character.trauma) {
+        const idx = character.trauma.indexOf(input.removeTrauma);
+        if (idx >= 0) {
+          character.trauma.splice(idx, 1);
+          changes.push(`Removed trauma: ${input.removeTrauma}`);
+        }
+      }
+    }
+
     await ctx.sessions.save(session);
+
+    // Emit character updated event if changes were made
+    if (changes.length > 0) {
+      emitCharacterUpdated(
+        ctx.eventBus,
+        input.sessionId,
+        {
+          characterId: input.characterId,
+          characterName: character.name,
+          changes: { updates: changes },
+        },
+        "update_character"
+      );
+    }
 
     return {
       character: character.name,
@@ -166,6 +220,7 @@ export const updateCharacterTool = defineSharedTool({
       currentState: {
         hp: character.hp,
         conditions: character.conditions.map((c) => c.name),
+        trauma: character.trauma ?? [],
         flags: character.flags,
       },
     };

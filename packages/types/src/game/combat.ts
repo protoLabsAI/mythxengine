@@ -3,6 +3,7 @@
  */
 
 import type { DiceResult, RollAdvantageState } from "./dice.js";
+import type { OutcomeType } from "./outcome.js";
 
 /**
  * Combat state when combat is active
@@ -41,6 +42,7 @@ export interface DamageModification {
  * Result of an attack
  */
 export interface AttackResult {
+  /** @deprecated Use outcome instead. Kept for backwards compatibility. */
   hit: boolean;
   roll: DiceResult;
   damage?: number;
@@ -50,6 +52,12 @@ export interface AttackResult {
   advantageState: RollAdvantageState;
   /** Damage modification info if resistance/vulnerability applied */
   damageModification?: DamageModification;
+
+  // Three-tier outcome fields (FitD/PbtA style)
+  /** Primary outcome - use this instead of hit boolean */
+  outcome: OutcomeType;
+  /** Graze damage for partial hits (50% of full damage) */
+  grazeDamage?: number;
 }
 
 /**

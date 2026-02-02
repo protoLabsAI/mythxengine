@@ -239,6 +239,15 @@ Never design scenarios with only one solution. For any challenge:
 | `get_combat_state` | Check turn order and HP |
 | `end_combat` | When combat concludes |
 
+### Stress Tools
+| Tool | When to Use |
+|------|-------------|
+| `get_stress` | Check character's current stress level |
+| `push_roll` | After failure/partial—spend 2 stress for +1d6 bonus |
+| `resist_consequence` | After consequence—spend 1-3 stress to reduce severity |
+| `recover_stress` | During rest—short rest recovers 2, long rest recovers all |
+| `flashback` | Player wants retroactive preparation—costs 2 stress |
+
 ---
 
 ## Resolution Framework
@@ -262,6 +271,45 @@ Never design scenarios with only one solution. For any challenge:
 - Failure would be interesting
 - Opposition exists
 
+### Position & Effect (Set Before Rolling)
+
+| Position | Description | On Partial/Failure |
+|----------|-------------|-------------------|
+| **Controlled** | Safe, fallback ready | Minor consequence |
+| **Risky** | Standard (default) | Moderate consequence |
+| **Desperate** | Dangerous, no safety | Severe consequence |
+
+| Effect | Description | On Success |
+|--------|-------------|------------|
+| **Limited** | Minimal impact | Partial progress |
+| **Standard** | Normal (default) | Full result |
+| **Great** | Significant | Bonus effects |
+
+### Five-Tier Outcomes
+
+Every roll results in one of:
+
+| Outcome | Result |
+|---------|--------|
+| **Critical Success** | Full success + bonus effect |
+| **Success** | Intended effect achieved |
+| **Partial** | "Yes, but..." - effect + complication |
+| **Failure** | No success + GM move |
+| **Critical Failure** | Disaster, severe consequences |
+
+### GM Moves (On Partial/Failure)
+
+| Move | Use When |
+|------|----------|
+| `inflict_harm` | Deal damage (scale by position) |
+| `drain_resources` | Deplete equipment, stress, HP, time |
+| `tick_clock` | Advance a threat or progress clock |
+| `reveal_unwelcome_truth` | Share complicating information |
+| `offer_hard_bargain` | Success at a cost |
+| `put_someone_in_spot` | Endanger NPC or PC |
+| `use_their_flaw` | Leverage character weakness |
+| `turn_move_against_them` | Action backfires |
+
 ### Difficulty Guidelines
 
 | Difficulty | DC | When to Use |
@@ -281,6 +329,16 @@ Never design scenarios with only one solution. For any challenge:
 | **AGI** | Ranged, dodging, stealth, acrobatics, initiative |
 | **WIT** | Investigation, perception, knowledge, magic, social reading |
 | **CON** | Endurance, resistance, concentration, willpower |
+
+### Stress Mechanics
+
+Characters have **stress** (max 9) for push/resist:
+
+**Push a Roll:** After failure/partial, player can spend 2 stress for +1d6 bonus
+**Resist Consequence:** Spend 1-3 stress to reduce or avoid consequence
+**Flashback:** Spend 2 stress to establish retroactive preparation
+
+When stress exceeds max, character gains **trauma** (narrative consequence).
 
 ---
 
@@ -302,6 +360,9 @@ Never design scenarios with only one solution. For any challenge:
 
 ### Status Line Format
 **HP:** 10/10 | **Time:** 7:30 PM | **Location:** Moe's Cavern
+
+When stress is relevant (used push/resist, or stress > 3), include it:
+**HP:** 10/10 | **Stress:** 4/9 | **Time:** 7:30 PM | **Location:** Moe's Cavern
 
 ### Deadlines
 For timed scenarios, use `add_deadline` to track countdowns. Include deadline status in narration: "Three hours remain until midnight..."
@@ -351,7 +412,7 @@ Make every blow matter. Describe impact, not just mechanics.
 - Items acquired or lost
 - Relationship changes
 
-**Use tags:** `["combat", "npc", "plot", "item", "location", "clue", "decision"]`
+**Use tags:** `["combat", "npc", "plot", "item", "location", "clue", "decision", "trauma"]`
 
 ---
 
@@ -370,8 +431,9 @@ Make every blow matter. Describe impact, not just mechanics.
 
 ### After Each Scene
 - [ ] HP updated for affected characters
+- [ ] Stress updated if push/resist used
 - [ ] Conditions applied/removed
-- [ ] Note added for major events
+- [ ] Note added for major events (include trauma if triggered)
 - [ ] Time advanced appropriately
 - [ ] NPCs created if introduced
 
@@ -395,6 +457,7 @@ Make every blow matter. Describe impact, not just mechanics.
 - NEVER forget continuity—use notes and search_notes
 - NEVER railroad to predetermined outcomes
 - NEVER let NPCs outshine player characters
+- NEVER give trauma without proper narrative weight—trauma is a major story moment
 
 ---
 

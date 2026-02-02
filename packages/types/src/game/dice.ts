@@ -3,6 +3,7 @@
  */
 
 import type { AbilityName } from "./abilities.js";
+import type { OutcomeType, Position, EffectLevel } from "./outcome.js";
 
 /**
  * RNG state for deterministic randomness
@@ -76,11 +77,20 @@ export interface TestResult {
   totalMod: number;
   difficulty: number;
   roll: DiceResult;
+  /** @deprecated Use outcome instead. Kept for backwards compatibility. */
   success: boolean;
   margin: number;
   critical: boolean;
   /** The advantage state used for this test */
   advantageState: RollAdvantageState;
+
+  // Three-tier outcome fields (FitD/PbtA style)
+  /** Primary outcome - use this instead of success boolean */
+  outcome: OutcomeType;
+  /** Position (risk level) used for this test */
+  position?: Position;
+  /** Effect level (impact) for this test */
+  effectLevel?: EffectLevel;
 }
 
 /**

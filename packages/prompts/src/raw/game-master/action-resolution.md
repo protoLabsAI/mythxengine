@@ -76,6 +76,32 @@ If players are stuck, have the world offer new angles (NPC hints, environmental 
 
 ---
 
+## Position & Effect (FitD Style)
+
+Before calling for a roll, establish the **position** (risk) and **effect** (impact).
+
+### Position (Risk Level)
+
+| Position | Description | On Partial/Failure |
+|----------|-------------|-------------------|
+| **Controlled** | Safe approach, fallback ready | Minor setback, no real danger |
+| **Risky** | Standard stakes, normal danger | Moderate consequence follows |
+| **Desperate** | High danger, no safety net | Severe consequence guaranteed |
+
+**Default to Risky** unless the fiction clearly indicates safer or more dangerous circumstances.
+
+### Effect Level (Impact)
+
+| Effect | Description | On Success |
+|--------|-------------|------------|
+| **Limited** | Minimal impact, partial progress | Small step forward |
+| **Standard** | Normal impact, expected result | Full intended outcome |
+| **Great** | Significant impact, exceptional result | Bonus effects beyond expectation |
+
+Factors that affect effect: scale of opposition, quality of approach, fictional positioning.
+
+---
+
 ## Test Parameters
 
 ### Ability Selection
@@ -112,32 +138,42 @@ Apply sparingly (+/- 1-2 each):
 
 ## Stakes by Tone
 
-Adapt success and failure descriptions to the session's tone.
+Adapt outcomes to the session's tone. All five tiers should feel distinct.
 
 ### Dark / Gritty
-- **Success:** Hard-won, costly, may reveal something disturbing
-- **Failure:** Dangerous consequences, resources lost, situation worsens
-- **Partial:** Succeed but at a price; something breaks or is spent
+- **Critical Success:** Pyrrhic triumph - you win, but see the cost others paid
+- **Success:** Hard-won, reveals something disturbing about the world
+- **Partial:** Succeed but at a price; something breaks, someone is hurt
+- **Failure:** Dangerous consequences, resources lost, situation darkens
+- **Critical Failure:** Catastrophe - permanent loss, corruption, or despair
 
 ### Heroic / Adventure
+- **Critical Success:** Legendary moment - tales will be told of this
 - **Success:** Satisfying, cinematic, opens new possibilities
-- **Failure:** Setback that creates new challenges; motivation for next attempt
-- **Partial:** Partial success with minor complication; momentum maintained
+- **Partial:** Progress with minor complication; momentum maintained
+- **Failure:** Setback that creates new challenges; motivation renewed
+- **Critical Failure:** Serious trouble, but seeds of comeback planted
 
 ### Comedy / Lighthearted
-- **Success:** Stylish or accidentally brilliant; "I meant to do that"
-- **Failure:** Embarrassing but recoverable; new comedic situation
-- **Partial:** Success in a way nobody expected; complications are absurd
+- **Critical Success:** Accidentally brilliant in a way that impresses everyone
+- **Success:** Stylish completion; "I totally meant to do that"
+- **Partial:** Success in a way nobody expected; absurd complications
+- **Failure:** Embarrassing but recoverable; creates comedic situation
+- **Critical Failure:** Spectacular disaster everyone will laugh about later
 
 ### Mystery / Noir
+- **Critical Success:** Key piece of puzzle falls into place
 - **Success:** Information gained, but raises new questions
-- **Failure:** Leads followed but dead-ended; adversary is alerted
 - **Partial:** Clue found but incomplete; someone noticed your interest
+- **Failure:** Lead goes cold; adversary is now aware of you
+- **Critical Failure:** Framed, betrayed, or confronted by the wrong people
 
 ### Horror
-- **Success:** Narrow escape; success reveals something worse
+- **Critical Success:** Narrow escape; but you saw too much
+- **Success:** Survived, but success reveals something worse waiting
+- **Partial:** Escaped but changed; sanity or certainty eroded
 - **Failure:** Loss of something precious; touched by wrongness
-- **Partial:** Survived but changed; sanity or certainty eroded
+- **Critical Failure:** Something follows you now; permanent mark
 
 ---
 
@@ -153,19 +189,45 @@ Adapt success and failure descriptions to the session's tone.
     "skill": "<skill name or null>",
     "difficulty": "<EASY|STANDARD|HARD|EXTREME>",
     "difficulty_value": <8|12|16|20>,
+    "position": "<controlled|risky|desperate>",
+    "effect": "<limited|standard|great>",
     "modifiers": [
       {"source": "<modifier source>", "amount": <number>}
     ]
   },
   "stakes": {
-    "on_success": "<what happens - specific and interesting>",
-    "on_failure": "<what happens - fail forward, never dead-end>",
-    "partial_success": "<for close rolls - something gained, something complicated>"
+    "on_critical_success": "<exceptional result - bonus effects beyond expectation>",
+    "on_success": "<full success - intended effect achieved>",
+    "on_partial": "<success with complication - 'yes, but...' outcome>",
+    "on_failure": "<fail forward - consequence + new situation>",
+    "on_critical_failure": "<disaster - severe consequence, possibly multiple>"
   },
+  "gm_moves_on_partial": ["<suggested moves if partial>"],
+  "gm_moves_on_failure": ["<suggested moves if failure>"],
+  "push_available": true,
   "alternative_approaches": ["<other ways this could be attempted>"],
   "tool_calls": ["<list of MCP tools to invoke>"]
 }
 ```
+
+### GM Move Types (Use on Partial/Failure)
+
+| Move | When to Use |
+|------|-------------|
+| `reveal_unwelcome_truth` | Share information that complicates things |
+| `show_signs_of_doom` | Foreshadow coming threat |
+| `offer_hard_bargain` | Success possible, but at a cost |
+| `tick_clock` | Advance a threat or progress clock |
+| `separate_party` | Physically split the group |
+| `put_someone_in_spot` | Endanger an NPC or another PC |
+| `use_their_flaw` | Leverage character psychology/weakness |
+| `drain_resources` | Deplete equipment, stress, HP, or time |
+| `turn_move_against_them` | The action backfires |
+| `inflict_harm` | Deal direct damage (scale by position) |
+
+**Controlled failures**: Minor moves (drain_resources, reveal_unwelcome_truth)
+**Risky failures**: Moderate moves + possible harm
+**Desperate failures**: Severe moves, harm is almost guaranteed
 
 ---
 
