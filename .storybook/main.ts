@@ -40,6 +40,10 @@ const config: StorybookConfig = {
           "@/": join(__dirname, "../apps/web/src/"),
         },
       },
+      esbuild: {
+        // Use automatic JSX runtime so we don't need "import React" in every file
+        jsx: "automatic",
+      },
     });
   },
 

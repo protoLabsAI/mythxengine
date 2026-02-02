@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent, KeyboardEvent } from "react";
+import React, { useState, FormEvent, KeyboardEvent } from "react";
 import { PixelButton, PixelMotion, PixelSpinner } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 
