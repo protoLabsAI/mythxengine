@@ -18,6 +18,7 @@ import {
 } from "@rpg-mcp/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
+import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
 
 /**
  * Input schema for attack
@@ -40,6 +41,10 @@ export const AttackInputSchema = z.object({
     .optional()
     .default("physical")
     .describe("Damage type for resistance/vulnerability calculation"),
+  autoTickClockIds: z
+    .array(z.string())
+    .optional()
+    .describe("Clock IDs to automatically tick on partial/failure outcomes"),
 });
 
 export type AttackInput = z.infer<typeof AttackInputSchema>;
@@ -79,6 +84,8 @@ export interface AttackOutput {
     max: number;
   };
   defeated: boolean;
+  /** Clocks that were auto-ticked due to partial/failure outcome */
+  clocksTicked?: ClockTickResult[];
 }
 
 /**
@@ -228,6 +235,21 @@ export const attackTool = defineSharedTool({
     // Include damage modification info if resistance/vulnerability applied
     if (result.damageModification) {
       response.damageModification = result.damageModification;
+    }
+
+    // Auto-tick clocks on partial/failure if specified
+    const clocksTicked = autoTickClocks(
+      session,
+      result.outcome,
+      input.autoTickClockIds,
+      ctx.eventBus,
+      input.sessionId,
+      "attack"
+    );
+
+    if (clocksTicked) {
+      await ctx.sessions.save(session);
+      response.clocksTicked = clocksTicked;
     }
 
     return response;

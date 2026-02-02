@@ -40,6 +40,11 @@ export {
   type CheckClockTriggersOutput,
 } from "./check-clock-triggers.js";
 
+export {
+  autoTickClocks,
+  type ClockTickResult,
+} from "./auto-tick.js";
+
 import { startSituationClockTool } from "./start-situation-clock.js";
 import { tickClockTool } from "./tick-clock.js";
 import { getActiveClocksTool } from "./get-active-clocks.js";
