@@ -34,26 +34,26 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
       <PixelMotion
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-red-900/20 border border-red-700 rounded-lg p-6"
+        className="bg-red-900/20 border-2 border-red-700 rounded-none p-6"
       >
         <div className="text-center mb-4">
-          <div className="text-red-400 font-medium mb-2">Generation Failed</div>
+          <div className="text-red-400 font-pixel font-medium mb-2">Generation Failed</div>
           <div className="text-red-300 text-sm">{status.message}</div>
         </div>
 
         {isServiceUnavailable && (
-          <div className="bg-gray-800/50 rounded-lg p-4 mb-4">
-            <p className="text-gray-300 text-sm mb-2">
+          <div className="bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30 p-4 mb-4">
+            <p className="text-[var(--foreground)] text-sm mb-2">
               To generate worlds, you need to start the LangGraph agent server:
             </p>
-            <code className="block bg-gray-900 text-green-400 p-2 rounded text-xs font-mono">
+            <code className="block bg-[var(--background)] text-green-400 p-2 rounded-none border border-[var(--foreground-muted)]/20 text-xs font-mono">
               cd apps/agent && pnpm dev
             </code>
           </div>
         )}
 
         {status.error && !isServiceUnavailable && (
-          <div className="text-gray-400 text-xs mb-4 text-center">
+          <div className="text-[var(--foreground-secondary)] text-xs mb-4 text-center">
             {status.error}
           </div>
         )}
@@ -62,7 +62,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
           <PixelButton
             variant="pixel"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-red-700 text-sm"
+            className="px-4 py-2 bg-red-700 text-sm font-pixel"
           >
             Try Again
           </PixelButton>
@@ -75,40 +75,40 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
     <PixelMotion
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-gray-800/50 border border-gray-700 rounded-xl p-6"
+      className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none p-6"
     >
       {/* Current Status */}
       <div className="text-center mb-6">
         <div className="flex items-center justify-center gap-3 mb-2">
           {status.phase !== "complete" && (
             <PixelIcon animation="pulse" intensity="strong">
-              <span className="inline-flex rounded-full h-3 w-3 bg-purple-500" />
+              <span className="inline-flex rounded-none h-3 w-3 bg-[var(--accent)]" />
             </PixelIcon>
           )}
-          <span className="text-lg font-medium text-purple-300">
+          <span className="text-lg font-pixel font-medium text-[var(--accent)]">
             {status.message}
           </span>
         </div>
         {status.progress !== undefined && (
-          <div className="text-sm text-gray-500">
+          <div className="text-sm font-mono text-[var(--foreground-muted)]">
             {Math.round(status.progress)}% complete
           </div>
         )}
       </div>
 
-      {/* Overall progress bar */}
+      {/* Overall progress bar - use accent color */}
       <div className="mb-6">
         <PixelStatusBar
           value={overallProgress}
           max={100}
           variant="progress"
-          fillColor="#a855f7"
+          fillColor="var(--accent)"
           backgroundColor="rgba(0, 0, 0, 0.3)"
-          className="h-2 rounded-full"
+          className="h-2 rounded-none"
         />
       </div>
 
-      {/* Phase Progress */}
+      {/* Phase Progress - semantic colors for completion states */}
       <div className="space-y-3">
         {PHASES.map((phase, index) => {
           // Treat "complete" phase as completed, not current (shows checkmark not spinner)
@@ -125,9 +125,10 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
                 x: isCurrent ? 4 : 0,
               }}
               className={cn(
-                "flex items-center gap-4 p-3 rounded-lg transition-colors",
+                "flex items-center gap-4 p-3 rounded-none transition-colors",
+                // Semantic colors: green for complete, accent for current
                 isComplete && "bg-green-900/20",
-                isCurrent && "bg-purple-900/20"
+                isCurrent && "bg-[var(--accent)]/10"
               )}
             >
               {/* Status Icon */}
@@ -142,9 +143,9 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
                     <CheckIcon className="w-5 h-5 text-green-400" />
                   </PixelMotion>
                 ) : isCurrent ? (
-                  <PixelSpinner className="w-5 h-5 text-purple-400" />
+                  <PixelSpinner className="w-5 h-5 text-[var(--accent)]" />
                 ) : (
-                  <CircleIcon className="w-5 h-5 text-gray-600" />
+                  <CircleIcon className="w-5 h-5 text-[var(--foreground-muted)]" />
                 )}
               </div>
 
@@ -152,15 +153,15 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
               <div className="flex-1 min-w-0">
                 <div
                   className={cn(
-                    "font-medium",
+                    "font-pixel font-medium",
                     isComplete && "text-green-300",
-                    isCurrent && "text-purple-300",
-                    isPending && "text-gray-500"
+                    isCurrent && "text-[var(--accent)]",
+                    isPending && "text-[var(--foreground-muted)]"
                   )}
                 >
                   {phase.label}
                 </div>
-                <div className="text-xs text-gray-500 truncate">
+                <div className="text-xs text-[var(--foreground-muted)] truncate">
                   {phase.description}
                 </div>
               </div>
@@ -169,17 +170,17 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
         })}
       </div>
 
-      {/* Success Message */}
+      {/* Success Message - semantic green */}
       {status.phase === "complete" && (
         <PixelMotion
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           className="mt-6 text-center"
         >
-          <div className="text-green-400 font-medium mb-2">
+          <div className="text-green-400 font-pixel font-medium mb-2">
             World Created Successfully!
           </div>
-          <div className="text-sm text-gray-400">
+          <div className="text-sm text-[var(--foreground-secondary)]">
             Redirecting to your new world...
           </div>
         </PixelMotion>

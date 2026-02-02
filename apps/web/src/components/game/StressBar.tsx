@@ -35,6 +35,7 @@ export interface StressBarProps {
 
 /**
  * Get stress segment color based on fill state and position
+ * Colors are semantic - indicate stress danger level
  */
 function getSegmentColor(
   index: number,
@@ -46,14 +47,15 @@ function getSegmentColor(
   const isTraumaZone = index >= max - 3; // Last 3 segments are trauma zone
 
   if (!isFilled) {
-    return isTraumaZone ? "bg-red-900/30" : "bg-gray-700/50";
+    // Empty segments use theme surface or semantic red for trauma zone
+    return isTraumaZone ? "bg-red-900/30" : "bg-[var(--surface)]";
   }
 
   if (traumaTriggered) {
     return "bg-red-500";
   }
 
-  // Color progression: blue -> purple -> red
+  // Color progression is semantic: blue -> purple -> orange -> red
   const fillPercent = current / max;
   if (fillPercent <= 0.33) return "bg-blue-500";
   if (fillPercent <= 0.66) return "bg-purple-500";
@@ -110,13 +112,13 @@ export function StressBar({
               transition={shouldPulse ? { duration: 0.3, repeat: 2 } : undefined}
               className={cn(
                 sizes.segment,
-                "rounded-sm border transition-colors duration-200",
+                "rounded-none border-2 transition-colors duration-200",
                 segmentColor,
                 isFilled
-                  ? "border-gray-600"
+                  ? "border-[var(--foreground-muted)]/50"
                   : isTraumaZone
                     ? "border-red-800/50"
-                    : "border-gray-600/50",
+                    : "border-[var(--foreground-muted)]/30",
                 isInteractive && "cursor-pointer hover:opacity-80",
                 traumaTriggered && isFilled && "animate-pulse"
               )}
@@ -126,7 +128,7 @@ export function StressBar({
         })}
       </div>
 
-      {/* Numeric value */}
+      {/* Numeric value - colors are semantic for danger level */}
       {showValue && variant !== "mini" && (
         <span
           className={cn(
@@ -136,7 +138,7 @@ export function StressBar({
               ? "text-red-400 font-bold"
               : current > max * 0.66
                 ? "text-orange-400"
-                : "text-gray-400"
+                : "text-[var(--foreground-secondary)]"
           )}
         >
           {current}/{max}

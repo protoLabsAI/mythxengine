@@ -137,13 +137,13 @@ export function GMToolsPanel({
   return (
     <div className={cn("flex flex-col", className)}>
       {/* Header */}
-      <div className="px-3 py-2 border-b border-gray-800">
-        <h3 className="text-xs text-gray-500 uppercase">GM Tools</h3>
+      <div className={cn("px-3 py-2 border-b-2 border-[var(--foreground-muted)]/30")}>
+        <h3 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">GM Tools</h3>
       </div>
 
       {/* Position/Effect Selector */}
-      <div className="px-3 py-3 border-b border-gray-800">
-        <h4 className="text-xs text-gray-400 mb-2">Next Roll Framing</h4>
+      <div className={cn("px-3 py-3 border-b-2 border-[var(--foreground-muted)]/30")}>
+        <h4 className="text-xs font-pixel text-[var(--foreground-secondary)] mb-2">Next Roll Framing</h4>
         <PositionEffectSelector
           position={position}
           effect={effect}
@@ -153,9 +153,9 @@ export function GMToolsPanel({
         />
       </div>
 
-      {/* Quick Actions */}
-      <div className="px-3 py-3 border-b border-gray-800">
-        <h4 className="text-xs text-gray-400 mb-2">Quick Actions</h4>
+      {/* Quick Actions - keep semantic colors for action types */}
+      <div className={cn("px-3 py-3 border-b-2 border-[var(--foreground-muted)]/30")}>
+        <h4 className="text-xs font-pixel text-[var(--foreground-secondary)] mb-2">Quick Actions</h4>
         <div className="grid grid-cols-2 gap-2">
           {QUICK_ACTIONS.map((config) => (
             <button
@@ -163,7 +163,8 @@ export function GMToolsPanel({
               type="button"
               onClick={() => onQuickAction?.(config.action)}
               className={cn(
-                "flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs transition-colors",
+                "flex items-center gap-2 px-2 py-1.5 rounded-none",
+                "border-2 border-[var(--foreground-muted)]/30 text-xs font-pixel transition-colors",
                 config.color
               )}
               title={config.label}
@@ -178,7 +179,7 @@ export function GMToolsPanel({
       {/* GM Guidance (when outcome needs response) */}
       {showGuidance && latestOutcome.position && (
         <div className="px-3 py-3 flex-1 overflow-y-auto">
-          <h4 className="text-xs text-gray-400 mb-2">GM Guidance</h4>
+          <h4 className="text-xs font-pixel text-[var(--foreground-secondary)] mb-2">GM Guidance</h4>
           <GMGuidancePanel
             outcome={latestOutcome.outcome}
             position={latestOutcome.position}
@@ -188,7 +189,7 @@ export function GMToolsPanel({
 
       {/* Empty state when no guidance needed */}
       {!showGuidance && (
-        <div className="px-3 py-3 flex-1 text-center text-gray-500 text-xs">
+        <div className="px-3 py-3 flex-1 text-center text-[var(--foreground-muted)] text-xs font-pixel">
           <p className="mt-4">
             GM guidance will appear here when rolls need resolution.
           </p>

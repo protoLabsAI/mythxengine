@@ -53,9 +53,9 @@ export function GenerateInput({
           placeholder={placeholder}
           rows={3}
           className={cn(
-            "w-full rounded-xl border-2 border-gray-700 bg-gray-800/50 px-5 py-4",
-            "text-lg text-gray-100 placeholder:text-gray-500",
-            "focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20",
+            "w-full rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)] px-5 py-4",
+            "text-lg font-pixel text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]",
+            "focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20",
             "resize-none transition-all duration-200",
             disabled && "opacity-60 cursor-not-allowed"
           )}
@@ -66,7 +66,7 @@ export function GenerateInput({
           disabled={disabled || !value.trim()}
           className={cn(
             "absolute right-3 bottom-3 px-4 py-2",
-            "bg-purple-600 text-white font-medium",
+            "bg-[var(--primary)] text-white font-pixel font-medium",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             "flex items-center gap-2"
           )}

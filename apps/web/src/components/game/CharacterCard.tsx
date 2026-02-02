@@ -8,6 +8,11 @@ import { ConditionList } from "./ConditionBadge";
 import { StressBarCompact } from "./StressBar";
 
 /**
+ * Pixel-perfect container styles using CSS variables
+ */
+const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
+
+/**
  * Props for CharacterCard component
  */
 export interface CharacterCardProps {
@@ -60,7 +65,8 @@ export function CharacterCard({
         selected={isSelected}
         onClick={onClick}
         className={cn(
-          "p-2 bg-gray-800 rounded border",
+          "p-2 rounded-none",
+          pixelSurface,
           isCurrentTurn && "ring-2 ring-yellow-500",
           isDead && "opacity-50",
           onClick && "cursor-pointer",
@@ -68,7 +74,10 @@ export function CharacterCard({
         )}
       >
         <div className="flex items-center gap-2">
-          <span className={cn("text-sm font-medium", isPlayer ? "text-blue-300" : "text-gray-300")}>
+          <span className={cn(
+            "text-sm font-medium font-pixel",
+            isPlayer ? "text-blue-300" : "text-[var(--foreground)]"
+          )}>
             {name}
           </span>
           <HPBarSimple current={hp} max={maxHp} className="flex-1" />
@@ -84,7 +93,8 @@ export function CharacterCard({
         selected={isSelected}
         onClick={onClick}
         className={cn(
-          "p-2 bg-gray-800 rounded-lg border border-gray-700",
+          "p-2 rounded-none",
+          pixelSurface,
           isCurrentTurn && "ring-2 ring-yellow-500",
           isDead && "opacity-50 grayscale",
           onClick && "cursor-pointer",
@@ -94,13 +104,13 @@ export function CharacterCard({
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <span
             className={cn(
-              "text-sm font-medium truncate",
-              isPlayer ? "text-blue-300" : "text-gray-300"
+              "text-sm font-medium font-pixel truncate",
+              isPlayer ? "text-blue-300" : "text-[var(--foreground)]"
             )}
           >
             {name}
           </span>
-          <span className="text-xs text-gray-400">
+          <span className="text-xs font-mono text-[var(--foreground-secondary)]">
             {hp}/{maxHp}
           </span>
         </div>
@@ -134,8 +144,9 @@ export function CharacterCard({
       selected={isSelected}
       onClick={onClick}
       className={cn(
-        "p-3 bg-gray-800 rounded-lg border border-gray-700",
-        isCurrentTurn && "ring-2 ring-yellow-500 ring-offset-1 ring-offset-gray-900",
+        "p-3 rounded-none",
+        pixelSurface,
+        isCurrentTurn && "ring-2 ring-yellow-500 ring-offset-1 ring-offset-[var(--background)]",
         isDead && "opacity-50 grayscale",
         onClick && "cursor-pointer",
         className
@@ -144,33 +155,33 @@ export function CharacterCard({
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          {/* Player/NPC indicator */}
+          {/* Player/NPC indicator - pixel square instead of circle */}
           <div
             className={cn(
-              "w-2 h-2 rounded-full",
-              isPlayer ? "bg-blue-500" : "bg-gray-500"
+              "w-2 h-2 rounded-none",
+              isPlayer ? "bg-blue-500" : "bg-[var(--foreground-muted)]"
             )}
           />
           <span
             className={cn(
-              "font-medium",
-              isPlayer ? "text-blue-200" : "text-gray-200"
+              "font-medium font-pixel",
+              isPlayer ? "text-blue-200" : "text-[var(--foreground)]"
             )}
           >
             {name}
           </span>
         </div>
 
-        {/* Turn indicator */}
+        {/* Turn indicator - semantic yellow */}
         {isCurrentTurn && (
-          <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded">
+          <span className="text-xs font-pixel bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded-none border border-yellow-500/30">
             TURN
           </span>
         )}
 
-        {/* Dead indicator */}
+        {/* Dead indicator - semantic red */}
         {isDead && (
-          <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded">
+          <span className="text-xs font-pixel bg-red-500/20 text-red-400 px-2 py-0.5 rounded-none border border-red-500/30">
             DEAD
           </span>
         )}
@@ -182,7 +193,7 @@ export function CharacterCard({
       {/* Stress bar (default variant) */}
       {showStress && stress && (
         <div className="mb-2">
-          <div className="text-xs text-gray-500 mb-1">Stress</div>
+          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Stress</div>
           <StressBarCompact current={stress.current} max={stress.max} />
         </div>
       )}
@@ -226,7 +237,7 @@ export function CharacterCardList({
 }: CharacterCardListProps) {
   if (characters.length === 0) {
     return (
-      <div className={cn("text-gray-500 text-sm text-center py-4", className)}>
+      <div className={cn("text-[var(--foreground-muted)] text-sm font-pixel text-center py-4", className)}>
         No characters
       </div>
     );

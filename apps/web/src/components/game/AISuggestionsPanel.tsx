@@ -45,12 +45,12 @@ export interface AISuggestionsPanelProps {
 }
 
 /**
- * Get confidence color classes
+ * Get confidence color classes - semantic colors for confidence levels
  */
 function getConfidenceClasses(confidence: number): string {
-  if (confidence >= 0.8) return "text-green-400";
-  if (confidence >= 0.5) return "text-amber-400";
-  return "text-gray-400";
+  if (confidence >= 0.8) return "text-green-400"; // High confidence - semantic green
+  if (confidence >= 0.5) return "text-amber-400"; // Medium confidence - semantic amber
+  return "text-[var(--foreground-muted)]"; // Low confidence - theme muted
 }
 
 /**
@@ -86,13 +86,13 @@ export function AISuggestionsPanel({
     return (
       <div
         className={cn(
-          "p-4 rounded-lg border border-purple-500/30 bg-purple-500/5",
+          "p-4 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5",
           className
         )}
       >
-        <div className="flex items-center gap-2 text-purple-400">
+        <div className="flex items-center gap-2 text-[var(--accent)]">
           <span className="animate-pulse">✨</span>
-          <span className="text-sm">Generating suggestions...</span>
+          <span className="text-sm font-pixel">Generating suggestions...</span>
         </div>
       </div>
     );
@@ -105,15 +105,15 @@ export function AISuggestionsPanel({
   return (
     <div
       className={cn(
-        "p-3 rounded-lg border border-purple-500/30 bg-purple-500/5",
+        "p-3 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5",
         className
       )}
     >
       {/* Header */}
-      <h3 className="text-xs font-semibold mb-2 flex items-center gap-2 text-purple-400">
+      <h3 className="text-xs font-pixel font-semibold mb-2 flex items-center gap-2 text-[var(--accent)]">
         <span>✨</span>
         <span>AI Suggestions</span>
-        <span className="text-[10px] text-gray-500 font-normal">
+        <span className="text-[10px] text-[var(--foreground-muted)] font-normal">
           ({suggestions.length})
         </span>
       </h3>
@@ -134,7 +134,7 @@ export function AISuggestionsPanel({
       <button
         type="button"
         onClick={onIgnore}
-        className="w-full mt-3 px-3 py-1.5 text-xs text-gray-500 hover:text-gray-400 hover:bg-gray-800/50 rounded transition-colors"
+        className="w-full mt-3 px-3 py-1.5 text-xs font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 rounded-none transition-colors"
       >
         Ignore suggestions
       </button>
@@ -188,7 +188,7 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
   );
 
   return (
-    <div className="p-2 rounded border border-gray-700 bg-gray-800/30">
+    <div className="p-2 rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)]/30">
       {/* Action text or edit input */}
       <div className="flex items-start gap-2">
         <span className="text-sm">{categoryIcon}</span>
@@ -197,25 +197,25 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
             value={editedAction}
             onChange={(e) => setEditedAction(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="flex-1 text-sm text-gray-200 bg-gray-900 border border-gray-600 rounded px-2 py-1 resize-none focus:outline-none focus:border-purple-500"
+            className="flex-1 text-sm text-[var(--foreground)] bg-[var(--background)] border-2 border-[var(--foreground-muted)]/50 rounded-none px-2 py-1 resize-none focus:outline-none focus:border-[var(--accent)]"
             rows={2}
             autoFocus
           />
         ) : (
-          <p className="flex-1 text-sm text-gray-200">{suggestion.action}</p>
+          <p className="flex-1 text-sm text-[var(--foreground)]">{suggestion.action}</p>
         )}
       </div>
 
       {/* Reasoning */}
       {!isEditing && (
-        <p className="text-[10px] text-gray-500 mt-1 ml-6">
+        <p className="text-[10px] font-pixel text-[var(--foreground-muted)] mt-1 ml-6">
           {suggestion.reasoning}
         </p>
       )}
 
       {/* Footer with confidence and actions */}
       <div className="flex items-center justify-between mt-2 ml-6">
-        <span className={cn("text-[10px]", confidenceClasses)}>
+        <span className={cn("text-[10px] font-mono", confidenceClasses)}>
           {Math.round(suggestion.confidence * 100)}% confident
         </span>
 
@@ -225,14 +225,14 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
               <button
                 type="button"
                 onClick={handleSubmitEdit}
-                className="px-2 py-0.5 text-[10px] rounded border border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
               >
                 Send
               </button>
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="px-2 py-0.5 text-[10px] rounded border border-gray-600 text-gray-400 hover:bg-gray-700/50 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--foreground-muted)]/50 text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 transition-colors"
               >
                 Cancel
               </button>
@@ -242,14 +242,14 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
               <button
                 type="button"
                 onClick={onAccept}
-                className="px-2 py-0.5 text-[10px] rounded border border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
               >
                 Accept
               </button>
               <button
                 type="button"
                 onClick={handleStartEdit}
-                className="px-2 py-0.5 text-[10px] rounded border border-gray-600 text-gray-400 hover:bg-gray-700/50 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--foreground-muted)]/50 text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 transition-colors"
               >
                 Modify
               </button>
@@ -280,7 +280,7 @@ export function AISuggestionInline({
       type="button"
       onClick={onAccept}
       className={cn(
-        "flex items-center gap-2 px-2 py-1 rounded border border-purple-500/30 bg-purple-500/5 text-xs text-purple-300 hover:bg-purple-500/10 transition-colors",
+        "flex items-center gap-2 px-2 py-1 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5 text-xs font-pixel text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors",
         className
       )}
       title={suggestion.reasoning}

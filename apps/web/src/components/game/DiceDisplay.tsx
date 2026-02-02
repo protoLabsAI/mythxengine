@@ -86,10 +86,11 @@ function Die({ value, sides, delay, animate }: DieProps) {
         : { rotate: 0, scale: 1 }
       }
       className={cn(
-        "w-8 h-8 rounded flex items-center justify-center",
-        "text-white font-bold text-sm",
+        "w-8 h-8 rounded-none flex items-center justify-center",
+        "text-white font-bold font-mono text-sm",
         "border-2 border-white/20",
-        dieColors[sides] || "bg-gray-600"
+        // Die colors are semantic - indicate die type
+        dieColors[sides] || "bg-[var(--foreground-muted)]"
       )}
     >
       {displayValue}
@@ -158,14 +159,14 @@ export function DiceDisplay({
       animate={{ opacity: 1, y: 0 }}
       duration="normal"
       className={cn(
-        "bg-gray-800/90 rounded-lg border border-gray-600",
+        "bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30",
         "inline-flex flex-col items-center",
         containerClasses[variant],
         className
       )}
     >
       {/* Expression label */}
-      <div className="text-gray-400 text-xs font-mono">{expression}</div>
+      <div className="text-[var(--foreground-secondary)] text-xs font-mono">{expression}</div>
 
       {/* Dice display */}
       <div className="flex gap-1.5 flex-wrap justify-center">
@@ -180,24 +181,24 @@ export function DiceDisplay({
         ))}
       </div>
 
-      {/* Total */}
+      {/* Total - outcome colors are semantic */}
       <div className={cn("flex items-center gap-2", resultClasses)}>
-        <span className={totalClasses[variant]}>{total}</span>
+        <span className={cn(totalClasses[variant], "font-mono")}>{total}</span>
         {critical === "success" && (
-          <span className="text-xs bg-yellow-500/20 px-2 py-0.5 rounded">
+          <span className="text-xs font-pixel bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded-none border border-yellow-500/30">
             CRIT!
           </span>
         )}
         {critical === "failure" && (
-          <span className="text-xs bg-red-500/20 px-2 py-0.5 rounded">
+          <span className="text-xs font-pixel bg-red-500/20 text-red-400 px-2 py-0.5 rounded-none border border-red-500/30">
             FUMBLE
           </span>
         )}
         {success !== undefined && !critical && (
           <span
             className={cn(
-              "text-xs px-2 py-0.5 rounded",
-              success ? "bg-green-500/20" : "bg-red-500/20"
+              "text-xs font-pixel px-2 py-0.5 rounded-none border",
+              success ? "bg-green-500/20 text-green-400 border-green-500/30" : "bg-red-500/20 text-red-400 border-red-500/30"
             )}
           >
             {success ? "SUCCESS" : "FAILURE"}
@@ -219,13 +220,13 @@ export function DiceRollInline({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded",
-        "bg-gray-700/50 text-sm font-mono",
+        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none",
+        "bg-[var(--surface-elevated)] text-sm font-mono border border-[var(--foreground-muted)]/20",
         className
       )}
     >
-      <span className="text-gray-400">{expression}</span>
-      <span className="text-white font-bold">= {total}</span>
+      <span className="text-[var(--foreground-secondary)]">{expression}</span>
+      <span className="text-[var(--foreground)] font-bold">= {total}</span>
     </span>
   );
 }

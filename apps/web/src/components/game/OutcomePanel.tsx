@@ -139,14 +139,14 @@ export function OutcomePanel({
   return (
     <div className={cn("flex flex-col", className)}>
       {/* Header */}
-      <div className="px-3 py-2 border-b border-gray-800">
-        <h3 className="text-xs text-gray-500 uppercase">Recent Outcomes</h3>
+      <div className="px-3 py-2 border-b-2 border-[var(--foreground-muted)]/30">
+        <h3 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">Recent Outcomes</h3>
       </div>
 
       {/* Outcomes list */}
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-3">
         {outcomes.length === 0 ? (
-          <div className="text-center py-4 text-gray-500 text-sm">
+          <div className="text-center py-4 text-[var(--foreground-muted)] text-sm font-pixel">
             No rolls yet
           </div>
         ) : (

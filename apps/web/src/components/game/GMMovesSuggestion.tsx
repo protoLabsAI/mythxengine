@@ -142,6 +142,7 @@ export interface GMMoveBadgeProps {
 
 /**
  * GMMoveBadge - Single GM move display
+ * Severity colors are semantic - indicate consequence level
  */
 export function GMMoveBadge({
   move,
@@ -150,6 +151,7 @@ export function GMMoveBadge({
 }: GMMoveBadgeProps) {
   const config = GM_MOVE_CONFIG[move];
 
+  // Semantic colors for severity levels
   const severityColors = {
     mild: "text-blue-400 bg-blue-500/10 border-blue-500/30",
     moderate: "text-amber-400 bg-amber-500/10 border-amber-500/30",
@@ -159,7 +161,7 @@ export function GMMoveBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded border",
+        "inline-flex items-center gap-1.5 rounded-none border-2 font-pixel",
         variant === "default" ? "px-2 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]",
         severityColors[config.severity],
         className
@@ -229,13 +231,14 @@ export function GMMovesSuggestion({
     return (
       <div className={cn("space-y-2", className)}>
         {showHeader && (
-          <h4 className="text-xs text-gray-500 uppercase font-medium">
+          <h4 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
             Suggested GM Moves
           </h4>
         )}
         <div className="space-y-2">
           {moves.map((move) => {
             const config = GM_MOVE_CONFIG[move];
+            // Semantic colors for severity
             const severityColors = {
               mild: "border-blue-500/30",
               moderate: "border-amber-500/30",
@@ -249,12 +252,12 @@ export function GMMovesSuggestion({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2 }}
                 className={cn(
-                  "p-3 rounded-lg bg-gray-800/50 border",
+                  "p-3 rounded-none bg-[var(--surface)] border-2",
                   severityColors[config.severity]
                 )}
               >
-                <div className="font-medium text-sm">{config.label}</div>
-                <div className="text-xs text-gray-400 mt-1">
+                <div className="font-medium font-pixel text-sm text-[var(--foreground)]">{config.label}</div>
+                <div className="text-xs text-[var(--foreground-secondary)] mt-1">
                   {config.description}
                 </div>
               </PixelMotion>
@@ -269,7 +272,7 @@ export function GMMovesSuggestion({
   return (
     <div className={cn("space-y-2", className)}>
       {showHeader && (
-        <h4 className="text-xs text-gray-500 uppercase font-medium">
+        <h4 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
           GM Moves
         </h4>
       )}
@@ -311,8 +314,8 @@ export function GMGuidancePanel({
   };
 
   return (
-    <div className={cn("p-4 rounded-lg bg-gray-800/50 border border-gray-700", className)}>
-      <div className="text-sm text-gray-300 mb-3">
+    <div className={cn("p-4 rounded-none bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30", className)}>
+      <div className="text-sm text-[var(--foreground)] mb-3">
         {guidance ?? defaultGuidance[outcome]}
       </div>
       {moves.length > 0 && (
