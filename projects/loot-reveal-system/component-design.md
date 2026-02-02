@@ -21,8 +21,14 @@ interface LootRevealProps {
   /** Rarity affects glow intensity, particle count (derived from tags if not provided) */
   rarity?: "common" | "uncommon" | "rare" | "epic" | "legendary";
 
-  /** Current reveal state */
-  state: "closed" | "opening" | "revealed";
+  /** Current reveal state (controlled mode) */
+  state?: "closed" | "opening" | "revealed";
+
+  /** Initial state for uncontrolled mode (default: "closed") */
+  defaultState?: "closed" | "opening" | "revealed";
+
+  /** Auto-open after mount in uncontrolled mode (default: false) */
+  autoReveal?: boolean;
 
   /** Called when user clicks/interacts to open */
   onOpen?: () => void;

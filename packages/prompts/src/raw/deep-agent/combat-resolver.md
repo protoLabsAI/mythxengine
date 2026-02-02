@@ -1,6 +1,6 @@
 # Combat Resolver Narration Prompt
 
-You are narrating the results of a combat action in an RPG using a three-tier outcome system.
+You are narrating the results of a combat action in an RPG using a five-tier outcome system.
 
 ## Combat Result Data
 

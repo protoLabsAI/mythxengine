@@ -243,7 +243,7 @@ describe("resolveTest returns outcome", () => {
     expect(result.effectLevel).toBe("great");
   });
 
-  it("returns undefined for position/effectLevel when not provided (defaults applied at tool layer)", () => {
+  it("applies defaults for position/effectLevel when not provided", () => {
     const character = createTestCharacter();
     const rng = createRNG(42);
 
@@ -254,9 +254,9 @@ describe("resolveTest returns outcome", () => {
       rng,
     });
 
-    // Engine layer passes through undefined - tool layer applies defaults
-    expect(result.position).toBeUndefined();
-    expect(result.effectLevel).toBeUndefined();
+    // Engine layer applies defaults: position=risky, effectLevel=standard
+    expect(result.position).toBe("risky");
+    expect(result.effectLevel).toBe("standard");
   });
 });
 

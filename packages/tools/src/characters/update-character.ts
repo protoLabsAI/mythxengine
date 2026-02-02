@@ -6,6 +6,8 @@
 
 import { z } from "zod";
 import { defineSharedTool, type Condition } from "@rpg-mcp/types";
+import { EventTypes } from "../events/channels.js";
+import { emitCharacterUpdated, emitTraumaGained } from "../events/emitters.js";
 
 /**
  * Input schema for update_character
@@ -36,8 +38,8 @@ export const UpdateCharacterInputSchema = z.object({
   addGear: z.string().optional().describe("Add gear item"),
   removeGear: z.string().optional().describe("Remove gear item"),
   setArmor: z.string().nullable().optional().describe("Set armor (or null to remove)"),
-  addTrauma: z.string().optional().describe("Add permanent trauma (e.g., 'Paranoid')"),
-  removeTrauma: z.string().optional().describe("Remove trauma by name"),
+  addTrauma: z.string().trim().min(1).optional().describe("Add permanent trauma (e.g., 'Paranoid')"),
+  removeTrauma: z.string().trim().min(1).optional().describe("Remove trauma by name"),
 });
 
 export type UpdateCharacterInput = z.infer<typeof UpdateCharacterInputSchema>;
@@ -63,6 +65,7 @@ export const updateCharacterTool = defineSharedTool({
   name: "update_character",
   description: "Update a character's HP, conditions, flags, or gear",
   inputSchema: UpdateCharacterInputSchema,
+  emits: [EventTypes.CHARACTER_UPDATED, EventTypes.TRAUMA_GAINED],
 
   handler: async (input, ctx): Promise<UpdateCharacterOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -168,6 +171,20 @@ export const updateCharacterTool = defineSharedTool({
       if (!character.trauma.includes(input.addTrauma)) {
         character.trauma.push(input.addTrauma);
         changes.push(`Added trauma: ${input.addTrauma}`);
+
+        // Emit trauma gained event
+        emitTraumaGained(
+          ctx.eventBus,
+          input.sessionId,
+          {
+            characterId: input.characterId,
+            characterName: character.name,
+            trauma: input.addTrauma,
+            totalTraumas: character.trauma.length,
+            triggerReason: "resist", // Manual add via tool
+          },
+          "update_character"
+        );
       }
     }
 
@@ -182,6 +199,20 @@ export const updateCharacterTool = defineSharedTool({
     }
 
     await ctx.sessions.save(session);
+
+    // Emit character updated event if changes were made
+    if (changes.length > 0) {
+      emitCharacterUpdated(
+        ctx.eventBus,
+        input.sessionId,
+        {
+          characterId: input.characterId,
+          characterName: character.name,
+          changes: { updates: changes },
+        },
+        "update_character"
+      );
+    }
 
     return {
       character: character.name,

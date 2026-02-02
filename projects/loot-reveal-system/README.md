@@ -21,8 +21,8 @@ Research complete. Item data shapes documented. Component API designed. Ready to
 **Best for:** Item data shape, weapon/armor/consumable properties
 
 Key paths:
-- `packages/worlds/src/schema/world.ts` (lines 156-225) - WorldItem schema
-- `packages/types/src/game/character.ts` (lines 64-73) - CharacterEquipment
+- `packages/worlds/src/schema/world.ts` - `WorldItem` schema
+- `packages/types/src/game/character.ts` - `CharacterEquipment` interface
 
 ### Motion Components (`packages/mythx-theme/src/motion/`)
 **Best for:** Animation patterns, pixel-perfect transitions, genre variants
@@ -38,6 +38,42 @@ Key paths:
 Key paths:
 - `apps/web/src/components/game/OutcomeBadge.tsx` - Badge with animation mapping
 - `apps/web/src/components/game/DiceDisplay.tsx` - Reveal animation pattern
+
+## Integration Context
+
+The Loot Reveal System integrates with the engine's outcome and event systems:
+
+### Outcome-to-Reveal Mapping
+
+| Outcome | Reveal Behavior |
+|---------|-----------------|
+| `critical_success` | Bonus item or upgraded rarity |
+| `success` | Standard reveal animation |
+| `partial` | Reveal with complication (trapped chest, cursed item hint) |
+| `failure` | No reveal, or reveal of decoy/lesser item |
+| `critical_failure` | Trap triggers, mimic activates, etc. |
+
+### Component Integration
+
+- `<LootReveal>` should subscribe to combat/outcome events for automatic triggering
+- `<LootContainer>` state transitions can be driven by position/effect mechanics
+- `<ItemRarityGlow>` intensity can reflect effect level (limited/standard/great)
+
+### Event Coordination
+
+The system emits and responds to these events:
+
+| Event | Direction | Purpose |
+|-------|-----------|---------|
+| `ITEM_REVEALED` | Emit | When item reveal animation completes |
+| `COMBAT_ENDED` | Subscribe | Trigger loot drop after victory |
+| `STRESS_CHANGED` | Subscribe | Visual feedback on stress-related reveals |
+
+### Stress/Trauma Integration
+
+- High stress (6+) can affect reveal animations (shakier, more dramatic)
+- Trauma conditions may unlock special horror-genre reveal variants
+- Resist mechanics can apply to trapped containers
 
 ## Current State Analysis
 

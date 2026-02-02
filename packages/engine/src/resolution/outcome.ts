@@ -67,6 +67,9 @@ export function determineOutcome(
 
 /**
  * Determine outcome from mechanics config
+ *
+ * Respects autoSuccess/autoFailure flags - if false, critical rolls
+ * are not passed through and only margin-based determination is used.
  */
 export function determineOutcomeFromConfig(
   margin: number,
@@ -75,8 +78,8 @@ export function determineOutcomeFromConfig(
   criticals: CriticalsConfig
 ): OutcomeType {
   return determineOutcome(margin, natural, thresholds, {
-    success: criticals.successOn,
-    failure: criticals.failureOn,
+    success: criticals.autoSuccess ? criticals.successOn : [],
+    failure: criticals.autoFailure ? criticals.failureOn : [],
   });
 }
 

@@ -392,6 +392,21 @@ const coinBounceVariants = {
     transition: { duration: 0.5 },
   },
 };
+
+const dungeonItemReveal = {
+  hidden: { y: 50, opacity: 0, scale: 0.6 },
+  visible: {
+    y: -30, // Float above pile
+    opacity: 1,
+    scale: 1,
+    transition: {
+      delay: 0.3,
+      duration: 0.4,
+      type: "spring",
+      stiffness: 250,
+    },
+  },
+};
 ```
 
 ### Special Effects

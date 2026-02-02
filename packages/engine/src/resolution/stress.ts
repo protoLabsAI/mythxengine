@@ -109,8 +109,16 @@ export interface ResistOptions {
   resistAbility: AbilityName;
   severity: ConsequenceSeverity;
   rng: RNG;
-  config?: Partial<StressConfig>;
+  config?: Partial<StressConfig> & {
+    /** Threshold for resistance roll reduction (default: 5) */
+    resistThreshold?: number;
+  };
 }
+
+/**
+ * Default threshold for resistance roll reduction
+ */
+export const DEFAULT_RESIST_THRESHOLD = 5;
 
 /**
  * Resist a consequence by spending stress
@@ -141,8 +149,9 @@ export function resistConsequence(options: ResistOptions): ResistResult {
   const rollResult = rollDice("d6", options.rng);
   const resistTotal = rollResult.total + abilityMod;
 
-  // Reduce cost if roll >= 5
-  const reduced = resistTotal >= 5;
+  // Reduce cost if roll >= threshold (configurable, default 5)
+  const resistThreshold = options.config?.resistThreshold ?? DEFAULT_RESIST_THRESHOLD;
+  const reduced = resistTotal >= resistThreshold;
   const finalCost = reduced ? Math.max(1, baseCost - 1) : baseCost;
 
   const newStress = currentStress + finalCost;
@@ -237,9 +246,11 @@ export interface FlashbackOptions {
  * @returns Flashback result with cost and new stress
  */
 export function executeFlashback(options: FlashbackOptions): FlashbackResult {
-  const config = { ...BASE_STRESS, ...options.config };
   const currentStress = options.character.stress?.current ?? 0;
-  const maxStress = options.character.stress?.max ?? config.maxStress;
+  const maxStress =
+    options.character.stress?.max ??
+    options.config?.maxStress ??
+    BASE_STRESS.maxStress;
 
   const newStress = currentStress + FLASHBACK_COST;
   const traumaTriggered = newStress > maxStress;
@@ -269,7 +280,9 @@ export function ensureStressTracker(
 }
 
 /**
- * Check if character can afford stress cost
+ * Check if character can afford stress cost without triggering trauma
+ *
+ * Returns true if spending the given stress would remain at or below max.
  */
 export function canAffordStress(
   character: Character,
@@ -277,7 +290,5 @@ export function canAffordStress(
 ): boolean {
   const current = character.stress?.current ?? 0;
   const max = character.stress?.max ?? BASE_STRESS.maxStress;
-  // Can always spend stress (trauma triggers if over max)
-  // But this helper checks if it would trigger trauma
   return current + cost <= max;
 }

@@ -59,12 +59,17 @@ const RARITY_TAGS: Record<Rarity, string[]> = {
   common: [], // Default
 };
 
+// Explicit order ensures consistent priority (highest first)
+const RARITY_ORDER: Rarity[] = ["legendary", "epic", "rare", "uncommon", "common"];
+
 function deriveRarity(item: WorldItem): Rarity {
   const itemTags = new Set(item.tags.map(t => t.toLowerCase()));
 
-  for (const [rarity, keywords] of Object.entries(RARITY_TAGS)) {
+  // Check rarities in priority order
+  for (const rarity of RARITY_ORDER) {
+    const keywords = RARITY_TAGS[rarity];
     if (keywords.some(keyword => itemTags.has(keyword))) {
-      return rarity as Rarity;
+      return rarity;
     }
   }
 
@@ -154,16 +159,17 @@ const ITEM_KIND_ICONS: Record<WorldItem["kind"], {
   misc: { icon: "📦", label: "Miscellaneous" },
 };
 
-// Or use a custom icon component
-function ItemKindIcon({ kind }: { kind: WorldItem["kind"] }) {
-  const iconMap = {
+// Custom icon component with fallback for unknown kinds
+function ItemKindIcon({ kind }: { kind: WorldItem["kind"] }): JSX.Element {
+  const iconMap: Record<string, JSX.Element> = {
     weapon: <SwordIcon />,
     armor: <ShieldIcon />,
     consumable: <PotionIcon />,
     special: <StarIcon />,
     misc: <BoxIcon />,
   };
-  return iconMap[kind];
+  // Return fallback icon for unknown kinds
+  return iconMap[kind] ?? <QuestionMarkIcon />;
 }
 ```
 

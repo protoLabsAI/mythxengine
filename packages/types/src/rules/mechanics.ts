@@ -4,6 +4,13 @@
  * Allows world packs to customize fundamental game mechanics.
  */
 
+import { OutcomeThresholds } from "../game/outcome.js";
+
+/**
+ * Alias for OutcomeThresholds (for backwards compatibility)
+ */
+export type OutcomeThresholdsConfig = OutcomeThresholds;
+
 /**
  * Defense calculation configuration
  */
@@ -74,17 +81,7 @@ export interface AdvantageConfig {
   bonusAmount?: number;
 }
 
-/**
- * Outcome thresholds for three-tier resolution (FitD/PbtA style)
- */
-export interface OutcomeThresholdsConfig {
-  /** Margin >= this is critical success (default: 10) */
-  criticalSuccess: number;
-  /** Margin >= this is success (default: 0) */
-  success: number;
-  /** Margin >= this is partial success (default: -4) */
-  partial: number;
-}
+// OutcomeThresholdsConfig is imported from game/outcome.ts and re-exported above
 
 /**
  * Stress mechanics configuration (FitD style)

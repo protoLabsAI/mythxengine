@@ -235,9 +235,9 @@ export function resolveTest(options: TestOptions): TestResult {
     margin,
     critical: isCritSuccess || isCritFail,
     advantageState,
-    // Three-tier outcome fields
+    // Five-tier outcome fields with defaults
     outcome,
-    position,
-    effectLevel,
+    position: position ?? "risky",
+    effectLevel: effectLevel ?? "standard",
   };
 }

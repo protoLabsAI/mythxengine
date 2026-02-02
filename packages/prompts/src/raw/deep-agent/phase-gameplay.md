@@ -59,7 +59,7 @@ Every gameplay response should follow this structure:
 
 Always advance time after actions that would logically take time.
 
-## Three-Tier Outcome System
+## Five-Tier Outcome System
 
 Every roll has five possible outcomes:
 
