@@ -4,9 +4,9 @@ Documentation for developers working on the MythxEngine TTRPG platform.
 
 ## Contents
 
-### Design System
+### GlyphKit Design System
 
-- **[Design System Guide](./design-system.md)** - Architecture, APIs, and creating themes
+- **[GlyphKit Design System Guide](./design-system.md)** - Architecture, APIs, and creating themes
 - **[Theme Tokens Reference](./theme-tokens.md)** - CSS variables and design tokens
 - **[Storybook Guide](./storybook-guide.md)** - Component development and testing
 

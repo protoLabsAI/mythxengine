@@ -1,6 +1,6 @@
-# Theme Token Reference
+# GlyphKit Token Reference
 
-Quick reference for all CSS variables and design tokens in the MythxEngine theme system.
+Quick reference for all CSS variables and design tokens in GlyphKit.
 
 ## Color Tokens
 

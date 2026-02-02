@@ -1,6 +1,6 @@
-# Storybook Development Guide
+# GlyphKit Storybook Guide
 
-Guide for developing and testing MythxEngine components in Storybook.
+Guide for developing and testing GlyphKit components in Storybook.
 
 ## Running Storybook
 

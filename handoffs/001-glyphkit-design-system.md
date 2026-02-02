@@ -1,4 +1,4 @@
-# Handoff: MythxEngine 16-Bit Theme Design System
+# Handoff: GlyphKit 16-Bit Design System
 
 **Date**: 2026-02-02
 **Handoff Number**: 001

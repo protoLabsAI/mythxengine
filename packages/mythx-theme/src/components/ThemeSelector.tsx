@@ -33,6 +33,7 @@ interface ThemeSelectorProps {
  * Theme Selector Component
  *
  * Allows users to switch between the 5 genre themes.
+ * Mobile-first with 44px minimum touch targets.
  *
  * @example
  * ```tsx
@@ -59,14 +60,18 @@ export function ThemeSelector({
       <select
         value={themeId}
         onChange={(e) => handleThemeChange(e.target.value as ThemePresetId)}
+        aria-label="Select theme"
         className={`
           bg-[var(--surface-primary,#16161e)]
           text-[var(--foreground-primary,#f0f0f5)]
           border-2 border-[var(--color-primary-500)]
-          px-3 py-2
+          px-4 py-3
+          min-h-[44px]
           font-[var(--font-pixel)]
           text-sm
           cursor-pointer
+          focus-visible:outline-2 focus-visible:outline-offset-2
+          focus-visible:outline-[var(--color-accent-500)]
           ${className}
         `}
         style={{
@@ -84,17 +89,25 @@ export function ThemeSelector({
   }
 
   return (
-    <div className={`flex flex-wrap gap-2 ${className}`}>
+    <div
+      className={`flex flex-wrap gap-2 ${className}`}
+      role="group"
+      aria-label="Theme selection"
+    >
       {themes.map((theme) => (
         <button
           key={theme.id}
           onClick={() => handleThemeChange(theme.id)}
+          aria-pressed={themeId === theme.id}
           className={`
-            px-4 py-2
+            px-4 py-3
+            min-h-[44px]
             border-2
             font-[var(--font-pixel)]
             text-xs
             transition-none
+            focus-visible:outline-2 focus-visible:outline-offset-2
+            focus-visible:outline-[var(--color-accent-500)]
             ${
               themeId === theme.id
                 ? "bg-[var(--color-primary-500)] text-[var(--background-primary)] border-[var(--color-accent-500)]"
@@ -109,7 +122,7 @@ export function ThemeSelector({
           }}
         >
           {showIcons && (
-            <span className="mr-2">{genreIcons[theme.genre] || ""}</span>
+            <span className="mr-2" aria-hidden="true">{genreIcons[theme.genre] || ""}</span>
           )}
           {theme.displayName}
         </button>
@@ -120,6 +133,7 @@ export function ThemeSelector({
 
 /**
  * Minimal theme toggle (cycles through themes)
+ * Accessible icon button with proper labeling.
  */
 export function ThemeToggle({
   className = "",
@@ -138,21 +152,24 @@ export function ThemeToggle({
   return (
     <button
       onClick={cycleTheme}
+      aria-label={`Current theme: ${theme.displayName}. Click to cycle themes.`}
       className={`
+        min-w-[44px] min-h-[44px]
         px-3 py-2
         border-2 border-[var(--color-primary-500)]
         bg-[var(--surface-primary,#16161e)]
         text-[var(--foreground-primary,#f0f0f5)]
         font-[var(--font-pixel)]
-        text-xs
+        text-base
+        focus-visible:outline-2 focus-visible:outline-offset-2
+        focus-visible:outline-[var(--color-accent-500)]
         ${className}
       `}
       style={{
         boxShadow: "var(--shadow-raised, 2px 2px 0 rgba(0,0,0,0.8))",
       }}
-      title={`Current theme: ${theme.displayName}. Click to cycle.`}
     >
-      {genreIcons[theme.genre] || "\uD83C\uDFA8"}
+      <span aria-hidden="true">{genreIcons[theme.genre] || "\uD83C\uDFA8"}</span>
     </button>
   );
 }

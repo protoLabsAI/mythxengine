@@ -1,10 +1,12 @@
-# MythxEngine Design System
+# GlyphKit Design System
+
+> Package: `@rpg-mcp/mythx-theme`
 
 Developer documentation for the 16-bit pixel-art theming system.
 
 ## Overview
 
-The MythxEngine design system provides a whitelabel theming pipeline for TTRPG applications. It supports multiple genres (fantasy, sci-fi, horror, etc.) with authentic retro aesthetics.
+GlyphKit is a whitelabel theming pipeline for MythxEngine TTRPG applications. It supports multiple genres (fantasy, sci-fi, horror, etc.) with authentic retro aesthetics.
 
 ## Architecture
 

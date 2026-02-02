@@ -1,6 +1,8 @@
-# @rpg-mcp/mythx-theme
+# GlyphKit
 
-16-bit pixel-art theming system for MythxEngine TTRPG applications. Provides dark-mode-first, genre-specific themes with authentic retro aesthetics.
+> `@rpg-mcp/mythx-theme`
+
+16-bit pixel-art design system for MythxEngine TTRPG applications. Provides dark-mode-first, genre-specific themes with authentic retro aesthetics.
 
 ## Installation
 
