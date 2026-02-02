@@ -492,15 +492,11 @@ useCopilotAction({
 | `apps/web/src/components/game/ControlModeSelector.tsx` | Manual/Assist/Auto toggle | ✅ Done |
 | `apps/web/src/components/game/AISuggestionsPanel.tsx` | AI suggestions display | ✅ Done |
 | `apps/web/src/contexts/GameStateContext.tsx` | Added participants + control modes | ✅ Done |
+| `apps/web/src/hooks/use-ai-suggestions.ts` | CopilotKit frontend tools for suggestions | ✅ Done |
+| `apps/web/src/hooks/use-participant-context.ts` | Exposes control modes to agent | ✅ Done |
+| `packages/prompts/src/raw/deep-agent/assist-mode.md` | Agent instructions for assist mode | ✅ Done |
 | `stories/Game/ControlModeSelector.stories.tsx` | Storybook stories | ✅ Done |
 | `stories/Game/AISuggestionsPanel.stories.tsx` | Storybook stories | ✅ Done |
-
-## Files to Create (Phase 2.5 - CopilotKit Integration)
-
-| File | Purpose |
-|------|---------|
-| `apps/web/src/hooks/use-ai-suggestions.ts` | CopilotKit frontend tools for suggestions |
-| `packages/agents/src/nodes/suggest.ts` | Agent node for generating suggestions |
 
 ## State Changes
 
@@ -509,5 +505,15 @@ useCopilotAction({
 | GameStateContext | Add `participants: ParticipantSettings[]` | ✅ Done |
 | GameStateContext | Add participant management hooks | ✅ Done |
 | Views | Add control mode selector | ✅ Done |
-| Views | Add suggestions panel (mock data) | ✅ Done |
-| Agent | Wire suggestions via CopilotKit | TODO |
+| Views | Add suggestions panel | ✅ Done |
+| Views | Wire accepted suggestions to agent | ✅ Done |
+| Agent | Include assist-mode prompt | ✅ Done |
+
+## How the Feedback Loop Works
+
+1. **User sets assist mode**: ControlModeSelector → GameStateContext → useParticipantContext → CopilotKit readable
+2. **Agent detects**: System prompt includes assist-mode.md instructions, agent sees context
+3. **Agent generates**: Calls `startGeneratingSuggestions`, then `showSuggestions` with suggestions
+4. **UI displays**: useAISuggestions hook receives via useCopilotAction, AISuggestionsPanel renders
+5. **User accepts**: `handleAcceptSuggestion` sends action as chat message prefixed with `[GM Action]` or `[Character Name Action]`
+6. **Agent processes**: Treats accepted action like normal user input

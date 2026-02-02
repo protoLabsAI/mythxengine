@@ -2,10 +2,10 @@
 
 Full site architecture for MythxEngine web application including world generation, documentation, blog, multiplayer game sessions, and solo mode.
 
-## Status: Phase 2 In Progress (AI Control Modes)
+## Status: Phase 2 Complete (AI Control Modes)
 
 - **Phase 1 Complete:** ViewRouter integration, 3-column layout, OutcomePanel, GMToolsPanel
-- **Phase 2 In Progress:** AI Control Modes with CopilotKit frontend tools integration
+- **Phase 2 Complete:** AI Control Modes with CopilotKit frontend tools and agent wiring
 
 **Last Updated:** 2026-02-02
 
@@ -74,7 +74,7 @@ Full site architecture for MythxEngine web application including world generatio
 - Rewrote to use ViewRouter instead of inline GameInterface
 - Role hardcoded to "gm" (auth required for dynamic roles)
 
-### Phase 2 In Progress (AI Control Modes)
+### Phase 2 Complete (AI Control Modes)
 
 **Components Created:**
 - `ControlModeSelector` - Manual/Assist/Auto toggle with color-coded buttons
@@ -90,9 +90,11 @@ Full site architecture for MythxEngine web application including world generatio
 - Agent can call `showSuggestions`, `startGeneratingSuggestions`, `clearSuggestions`
 - Views updated to use the hook instead of mock data
 
-**Remaining (Phase 2):**
-- Wire agent to call frontend tools when participant is in assist mode
-- Implement feedback loop (user accepts/modifies → agent receives)
+**Agent Wiring (Completed):**
+- `useParticipantContext` hook exposes control modes to agent
+- `assist-mode.md` prompt instructs agent on assist mode behavior
+- Views wired to send accepted suggestions back to agent as chat messages
+- Agent system prompt includes assist mode instructions automatically
 
 ## Architecture Overview
 
@@ -155,13 +157,15 @@ GMView  PlayerView  SharedView
 8. ✅ Update SharedView with right sidebar
 9. ✅ Rewrite session page to use ViewRouter
 
-### Phase 2: AI Control Modes 🔄 IN PROGRESS
+### Phase 2: AI Control Modes ✅ COMPLETE
 10. ✅ ControlModeSelector component
 11. ✅ AISuggestionsPanel component
 12. ✅ Participant settings in GameStateContext
 13. ✅ CopilotKit frontend tools integration (useAISuggestions hook)
-14. ⬜ Wire agent to call showSuggestions in assist mode
-15. ⬜ Implement user feedback loop to agent
+14. ✅ useParticipantContext hook to expose control modes to agent
+15. ✅ assist-mode.md prompt for agent behavior
+16. ✅ Agent system prompt includes assist mode instructions
+17. ✅ Views wired to send accepted suggestions to agent
 
 ### Phase 3: Solo Mode
 16. Solo page route (`/solo/[sessionId]`)
@@ -177,27 +181,26 @@ GMView  PlayerView  SharedView
 22. Docs structure
 23. Blog integration (Payload CMS)
 
-## Next Steps (Phase 2 Completion)
+## Next Steps (Phase 3: Solo Mode)
 
-**Frontend (done):**
+**Phase 2 Complete - What's Working:**
 - ✅ ControlModeSelector, AISuggestionsPanel components
 - ✅ GameStateContext with participants and control modes
 - ✅ useAISuggestions hook with CopilotKit frontend tools
-- ✅ GMView and PlayerView integration
+- ✅ useParticipantContext hook exposes control modes to agent
+- ✅ Agent system prompt includes assist mode instructions
+- ✅ Views send accepted suggestions to agent as chat messages
 
-**Agent (remaining):**
-1. **Add suggestion generation logic** to `@rpg-mcp/agents`:
-   - Check `participant.controlMode === "assist"`
-   - Call `showSuggestions` frontend tool with contextual suggestions
-   - Call `startGeneratingSuggestions` before generating
+**Phase 3: Solo Mode**
+1. Create `/solo/[sessionId]` route
+2. Create SoloView component (no role toggle needed)
+3. AI GM and AI party members
+4. Different layout optimized for single player
 
-2. **Add feedback handling**:
-   - When user accepts suggestion, send to agent as input
-   - When user modifies, include modification in message
-
-**Future:**
-3. Phase 3: Solo Mode (`/solo/[sessionId]`)
-4. Phase 4: Site Pages (play hub, dashboard, world library)
+**Phase 4: Site Pages**
+1. Play Hub (`/`)
+2. User Dashboard (`/dashboard`)
+3. World Library (`/worlds`)
 
 ## Open Design Questions
 
