@@ -129,7 +129,7 @@ async function runWorldGeneration(
   console.log(`[generate/run] Subscribers on target: ${eventBus.getSubscriberCount(targetChannel)}`);
 
   // Register progress publisher for this specific packId (concurrent-safe)
-  registerProgressPublisher(packId, async (pId, phase, progress, message, details) => {
+  registerProgressPublisher(packId, async (pId: string, phase: string, progress: number, message: string, details?: Record<string, unknown>) => {
     await publishProgress(pId, phase, progress, message, details);
     // Also update Payload on significant phase changes
     if (["seed", "wave1", "wave2", "assembly", "complete", "error"].includes(phase)) {
