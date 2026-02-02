@@ -69,25 +69,36 @@ async function updateWorldsDoc(
     compiled?: unknown;
   }
 ) {
-  const payload = await getPayload({ config });
+  try {
+    const payload = await getPayload({ config });
 
-  // Find the doc by packId
-  const existing = await payload.find({
-    collection: "worlds",
-    where: { packId: { equals: packId } },
-    limit: 1,
-  });
+    // Find the doc by packId
+    const existing = await payload.find({
+      collection: "worlds",
+      where: { packId: { equals: packId } },
+      limit: 1,
+    });
 
-  if (existing.docs.length === 0) {
-    console.error(`[generate/run] Worlds doc not found: ${packId}`);
-    return;
+    if (existing.docs.length === 0) {
+      console.error(`[generate/run] Worlds doc not found: ${packId}`);
+      return;
+    }
+
+    const updateResult = await payload.update({
+      collection: "worlds",
+      id: existing.docs[0].id,
+      data,
+    });
+
+    console.log(`[generate/run] Updated world ${packId}:`, {
+      phase: data.generationPhase,
+      status: data.status,
+      hasCompiled: !!data.compiled,
+      compiledKeys: data.compiled ? Object.keys(data.compiled as Record<string, unknown>) : [],
+    });
+  } catch (err) {
+    console.error(`[generate/run] Failed to update world ${packId}:`, err);
   }
-
-  await payload.update({
-    collection: "worlds",
-    id: existing.docs[0].id,
-    data,
-  });
 }
 
 /**

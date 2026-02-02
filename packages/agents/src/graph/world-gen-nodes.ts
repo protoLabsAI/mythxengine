@@ -131,7 +131,7 @@ Output ONLY valid XML in the <seed> format. No markdown, no explanation.
 
 <seed>
   <id>world:your-world-id</id>
-  <name>Your World Name</name>
+  <name>Creative name matching the campaign concept (NOT generic fantasy)</name>
   <tagline>One-line hook</tagline>
   <core_conflict>The central tension driving the world</core_conflict>
 
@@ -925,6 +925,32 @@ export async function assembleWorldPackNode(
   try {
     if (!state.worldSeed) {
       throw new Error("No world seed available for assembly");
+    }
+
+    // Validate minimum content requirements
+    const contentIssues: string[] = [];
+    if (state.archetypes.length === 0) contentIssues.push("archetypes");
+    if (state.monsters.length === 0) contentIssues.push("monsters");
+    if (state.items.length === 0) contentIssues.push("items");
+    if (state.locations.length === 0) contentIssues.push("locations");
+    if (state.npcs.length === 0) contentIssues.push("NPCs");
+
+    if (contentIssues.length > 0) {
+      const errorMsg = `Generation incomplete: missing ${contentIssues.join(", ")}`;
+      console.error(`[assembleWorldPackNode] ${errorMsg}`);
+      await publishProgress(packId, "error", 0, errorMsg);
+      return {
+        phase: "error",
+        error: errorMsg,
+      };
+    }
+
+    // Log warnings for optional content that may have failed
+    if (state.situations.length === 0) {
+      console.warn("[assembleWorldPackNode] Warning: No situations generated");
+    }
+    if (state.arcs.length === 0) {
+      console.warn("[assembleWorldPackNode] Warning: No arcs generated");
     }
 
     // Build metadata
