@@ -46,6 +46,18 @@ const COMPLICATION_TYPE_VALUES = [
 ] as const;
 type ComplicationType = (typeof COMPLICATION_TYPE_VALUES)[number];
 
+// Valid ability scores for tests
+const ABILITY_VALUES = ["STR", "AGI", "WIT", "CON"] as const;
+type Ability = (typeof ABILITY_VALUES)[number];
+
+function parseAbility(value?: string): Ability {
+  if (!value) return "WIT";
+  const normalized = value.toUpperCase().trim();
+  return ABILITY_VALUES.includes(normalized as Ability)
+    ? (normalized as Ability)
+    : "WIT";
+}
+
 /**
  * Parse situations from XML output with flexible tag handling.
  */
@@ -301,7 +313,7 @@ function parseOutgoingLeads(leadsBlock: string | undefined): WorldSituation["out
     const testBlock = discoveryBlock ? extractTag(discoveryBlock, "test") : null;
     const test = testBlock
       ? {
-          ability: (extractTag(testBlock, "ability") ?? "WIT").toUpperCase() as "STR" | "AGI" | "WIT" | "CON",
+          ability: parseAbility(extractTag(testBlock, "ability")),
           difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
           skill: extractTag(testBlock, "skill"),
         }

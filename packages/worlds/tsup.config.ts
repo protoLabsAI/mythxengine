@@ -6,7 +6,12 @@ export default defineConfig({
     "schema/index": "src/schema/index.ts",
   },
   format: ["esm"],
-  dts: true,
+  dts: {
+    compilerOptions: {
+      composite: false,
+      incremental: false,
+    },
+  },
   sourcemap: true,
   clean: true,
   treeshake: true,

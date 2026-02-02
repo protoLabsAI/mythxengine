@@ -11,7 +11,7 @@ import {
   extractTag,
   extractAllTags,
   extractOptionalInt,
-  extractClampedInt,
+  extractOptionalClampedInt,
 } from "../xml-parser.js";
 
 /**
@@ -48,18 +48,22 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
       }
     }
 
-    // Default abilities if not found
+    // Parse abilities - each stat is optional with default 0, clamped to -3..3
     const abilities = abilitiesBlock
       ? {
-          STR: extractClampedInt(abilitiesBlock, "str", -3, 3),
-          AGI: extractClampedInt(abilitiesBlock, "agi", -3, 3),
-          WIT: extractClampedInt(abilitiesBlock, "wit", -3, 3),
-          CON: extractClampedInt(abilitiesBlock, "con", -3, 3),
+          STR: extractOptionalClampedInt(abilitiesBlock, "str", -3, 3, 0),
+          AGI: extractOptionalClampedInt(abilitiesBlock, "agi", -3, 3, 0),
+          WIT: extractOptionalClampedInt(abilitiesBlock, "wit", -3, 3, 0),
+          CON: extractOptionalClampedInt(abilitiesBlock, "con", -3, 3, 0),
         }
       : { STR: 0, AGI: 0, WIT: 0, CON: 0 };
 
     // Parse HP - try hp_base, then hp, then max_hp, then default
-    const hpBase = extractOptionalInt(block, "hp_base") ?? extractOptionalInt(block, "hp") ?? 6;
+    const hpBase =
+      extractOptionalInt(block, "hp_base") ??
+      extractOptionalInt(block, "hp") ??
+      extractOptionalInt(block, "max_hp") ??
+      6;
 
     const starting = {
       abilities,

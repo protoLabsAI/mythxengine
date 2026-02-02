@@ -11,7 +11,7 @@ import {
   extractTag,
   extractAllTags,
   extractOptionalInt,
-  extractClampedInt,
+  extractOptionalClampedInt,
 } from "../xml-parser.js";
 
 type Threat = "minion" | "standard" | "elite" | "boss";
@@ -41,14 +41,14 @@ export function parseMonstersXML(output: string): WorldMonster[] {
   const monsterBlocks = extractAllTags(monstersBlock, "monster");
 
   return monsterBlocks.map((block) => {
-    // Parse abilities - try explicit block or default
+    // Parse abilities - each stat is optional with default 0, clamped to -3..3
     const abilitiesBlock = extractTag(block, "abilities");
     const abilities = abilitiesBlock
       ? {
-          STR: extractClampedInt(abilitiesBlock, "str", -3, 3),
-          AGI: extractClampedInt(abilitiesBlock, "agi", -3, 3),
-          WIT: extractClampedInt(abilitiesBlock, "wit", -3, 3),
-          CON: extractClampedInt(abilitiesBlock, "con", -3, 3),
+          STR: extractOptionalClampedInt(abilitiesBlock, "str", -3, 3, 0),
+          AGI: extractOptionalClampedInt(abilitiesBlock, "agi", -3, 3, 0),
+          WIT: extractOptionalClampedInt(abilitiesBlock, "wit", -3, 3, 0),
+          CON: extractOptionalClampedInt(abilitiesBlock, "con", -3, 3, 0),
         }
       : { STR: 0, AGI: 0, WIT: 0, CON: 0 };
 

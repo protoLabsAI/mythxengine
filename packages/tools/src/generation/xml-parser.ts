@@ -174,6 +174,31 @@ export function extractOptionalInt(
 }
 
 /**
+ * Extract an optional integer from a tag, clamped to a min/max range.
+ * Returns defaultValue if tag not found.
+ *
+ * @param output - The string to search in
+ * @param tag - The tag name
+ * @param min - Minimum value (inclusive)
+ * @param max - Maximum value (inclusive)
+ * @param defaultValue - Value to return if tag not found
+ * @returns The parsed and clamped integer, or defaultValue
+ */
+export function extractOptionalClampedInt(
+  output: string,
+  tag: string,
+  min: number,
+  max: number,
+  defaultValue: number
+): number {
+  const value = extractOptionalInt(output, tag);
+  if (value === undefined) {
+    return defaultValue;
+  }
+  return Math.max(min, Math.min(max, value));
+}
+
+/**
  * Extract a boolean from a tag.
  * Recognizes: yes/no, true/false, 1/0
  *

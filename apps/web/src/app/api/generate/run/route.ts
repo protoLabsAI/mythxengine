@@ -17,7 +17,6 @@ import {
   registerProgressPublisher,
   unregisterProgressPublisher,
 } from "@rpg-mcp/agents";
-
 // Request body validation schema
 const RunRequestSchema = z.object({
   packId: z.string().min(1, "packId is required"),
@@ -170,12 +169,13 @@ async function runWorldGeneration(
 
     // Handle result
     if (result.phase === "error") {
-      console.error(`[generate/run] Workflow error for ${packId}:`, result.error);
-      await publishProgress(packId, "error", 0, "Generation failed", { error: result.error });
+      const errorMsg = result.error ?? "Unknown error";
+      console.error(`[generate/run] Workflow error for ${packId}:`, errorMsg);
+      await publishProgress(packId, "error", 0, "Generation failed", { error: errorMsg });
       await updateWorldsDoc(packId, {
         generationPhase: "error",
         generationProgress: 0,
-        generationError: result.error ?? "Unknown error",
+        generationError: errorMsg,
         status: "generating", // Keep as generating so user can retry
       });
     } else if (result.worldPack) {
@@ -258,7 +258,11 @@ export async function POST(request: Request) {
 
     console.log(`[generate/run] Triggered generation for ${packId}`);
 
-    return NextResponse.json({ success: true });
+    // Return 202 Accepted to indicate async processing started
+    return NextResponse.json(
+      { accepted: true, packId },
+      { status: 202 }
+    );
   } catch (error) {
     console.error("[generate/run] Error:", error);
     return NextResponse.json(

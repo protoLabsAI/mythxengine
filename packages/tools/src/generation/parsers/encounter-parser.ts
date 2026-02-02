@@ -14,7 +14,32 @@ import {
   extractBoolean,
 } from "../xml-parser.js";
 
-type EncounterType = "combat" | "event" | "social";
+// Derive EncounterType from schema to stay in sync
+type EncounterType = WorldEncounter["type"];
+
+// Valid attitudes for social encounters
+const validAttitudes = ["hostile", "unfriendly", "neutral", "friendly", "allied"] as const;
+type Attitude = (typeof validAttitudes)[number];
+
+function parseAttitude(value?: string): Attitude {
+  if (!value) return "neutral";
+  const normalized = value.toLowerCase().trim();
+  return validAttitudes.includes(normalized as Attitude)
+    ? (normalized as Attitude)
+    : "neutral";
+}
+
+// Valid ability scores
+const validAbilities = ["STR", "AGI", "WIT", "CON"] as const;
+type Ability = (typeof validAbilities)[number];
+
+function parseAbility(value?: string): Ability {
+  if (!value) return "WIT";
+  const normalized = value.toUpperCase().trim();
+  return validAbilities.includes(normalized as Ability)
+    ? (normalized as Ability)
+    : "WIT";
+}
 
 /**
  * Parse encounters from XML output.
@@ -111,12 +136,7 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
             npcIds: socialBlock
               ? extractAllTags(extractTag(socialBlock, "npcs") ?? "", "npc_id")
               : npcIds,
-            initialAttitude: (extractTag(socialBlock ?? "", "initial_attitude") ?? "neutral") as
-              | "hostile"
-              | "unfriendly"
-              | "neutral"
-              | "friendly"
-              | "allied",
+            initialAttitude: parseAttitude(extractTag(socialBlock ?? "", "initial_attitude")),
             negotiable: extractBoolean(socialBlock ?? "", "negotiable", true),
           }
         : undefined;
@@ -134,11 +154,7 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
                       text: extractTag(choiceBlock, "text") ?? "",
                       test: testBlock
                         ? {
-                            ability: (extractTag(testBlock, "ability") ?? "WIT") as
-                              | "STR"
-                              | "AGI"
-                              | "WIT"
-                              | "CON",
+                            ability: parseAbility(extractTag(testBlock, "ability")),
                             difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
                           }
                         : undefined,

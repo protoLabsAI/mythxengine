@@ -79,12 +79,12 @@ export const createCharacterTool: MCPToolEntry = {
       abilities: {
         type: "object",
         properties: {
-          STR: { type: "number", minimum: -3, maximum: 3 },
-          AGI: { type: "number", minimum: -3, maximum: 3 },
-          WIT: { type: "number", minimum: -3, maximum: 3 },
-          CON: { type: "number", minimum: -3, maximum: 3 },
+          STR: { type: "integer", minimum: -5, maximum: 5 },
+          AGI: { type: "integer", minimum: -5, maximum: 5 },
+          WIT: { type: "integer", minimum: -5, maximum: 5 },
+          CON: { type: "integer", minimum: -5, maximum: 5 },
         },
-        description: "Ability modifiers (-3 to +3)",
+        description: "Ability modifiers (-5 to +5)",
       },
       hp: { type: "number", minimum: 1, description: "Starting HP" },
       background: { type: "string", description: "Character background" },

@@ -87,10 +87,10 @@ export type WorldMeta = z.infer<typeof WorldMetaSchema>;
 // ============================================================================
 
 export const AbilitiesSchema = z.object({
-  STR: z.number().min(-5).max(5),
-  AGI: z.number().min(-5).max(5),
-  WIT: z.number().min(-5).max(5),
-  CON: z.number().min(-5).max(5),
+  STR: z.number().int().min(-5).max(5),
+  AGI: z.number().int().min(-5).max(5),
+  WIT: z.number().int().min(-5).max(5),
+  CON: z.number().int().min(-5).max(5),
 });
 
 export const AbilityNameSchema = z.enum(["STR", "AGI", "WIT", "CON"]);
