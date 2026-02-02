@@ -154,6 +154,9 @@ importers:
       '@rpg-mcp/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
+      '@rpg-mcp/mythx-theme':
+        specifier: workspace:*
+        version: link:../../packages/mythx-theme
       '@rpg-mcp/tools':
         specifier: workspace:*
         version: link:../../packages/tools
@@ -169,6 +172,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      framer-motion:
+        specifier: ^11.0.0
+        version: 11.18.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       graphql:
         specifier: ^16.12.0
         version: 16.12.0
