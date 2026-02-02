@@ -25,8 +25,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint src/",
-    "typecheck": "echo 'Skipped: @modelcontextprotocol/sdk causes OOM. Types validated during build.'",
-    "type-check": "echo 'Skipped: @modelcontextprotocol/sdk causes OOM. Types validated during build.'",
+    "typecheck": "tsgo --noEmit",
+    "type-check": "tsgo --noEmit",
     "clean": "rm -rf dist"
   },
   "dependencies": {
