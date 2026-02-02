@@ -15,11 +15,16 @@ import { useReducedMotion } from "../hooks/useReducedMotion.js";
 export type AnimationTarget = Record<string, number | string | number[] | string[] | undefined>;
 
 /**
+ * Supported element types for PixelMotion
+ */
+export type PixelMotionElement = "div" | "button" | "span" | "section" | "article" | "a" | "li" | "ul";
+
+/**
  * Props for PixelMotion component
  */
 export interface PixelMotionProps {
   /** HTML element to render as */
-  as?: "div" | "button" | "span" | "section" | "article" | "a" | "li" | "ul";
+  as?: PixelMotionElement;
   /** Number of animation steps (2, 4, or 8) or preset name */
   steps?: number | PixelSteps;
   /** Animation duration preset or seconds */
@@ -56,6 +61,31 @@ export interface PixelMotionProps {
   onClick?: React.MouseEventHandler;
   /** Disabled state */
   disabled?: boolean;
+}
+
+/**
+ * Motion props that we pass to framer-motion components.
+ *
+ * Note: Framer Motion's types are extremely complex with deeply nested conditional
+ * types that cause "union type too complex" errors. We use a simplified interface
+ * here and cast to the motion component's expected type at the call site.
+ * This is a pragmatic solution that doesn't affect runtime behavior.
+ */
+interface MotionPropsBase {
+  className?: string;
+  style?: React.CSSProperties;
+  onClick?: React.MouseEventHandler;
+  disabled?: boolean;
+  variants?: Variants;
+  initial?: AnimationTarget;
+  animate?: AnimationTarget;
+  whileHover?: AnimationTarget;
+  whileTap?: AnimationTarget;
+  whileFocus?: AnimationTarget;
+  whileDrag?: AnimationTarget;
+  whileInView?: AnimationTarget;
+  exit?: AnimationTarget;
+  transition?: Transition;
 }
 
 /**
@@ -137,8 +167,8 @@ export function PixelMotion({
     ? { duration: 0 }
     : finalTransition;
 
-  // Build motion props - use type assertion to avoid overly complex union types
-  const motionProps = {
+  // Build motion props with our simplified interface
+  const motionProps: MotionPropsBase = {
     className,
     style,
     onClick,
@@ -153,11 +183,11 @@ export function PixelMotion({
     whileInView: processedInView,
     exit: processedExit,
     transition: motionTransition,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } as any;
+  };
 
   // Create the motion component based on 'as' prop
-  const MotionComponent = motion[as];
+  // Cast is needed due to framer-motion's complex union types
+  const MotionComponent = motion[as] as React.ComponentType<MotionPropsBase & { children?: React.ReactNode }>;
 
   return (
     <MotionComponent {...motionProps}>

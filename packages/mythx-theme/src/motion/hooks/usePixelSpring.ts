@@ -4,7 +4,7 @@
  */
 
 import { useCallback } from "react";
-import { useSpring, type SpringOptions, type MotionValue } from "framer-motion";
+import { useSpring, useTransform, type SpringOptions, type MotionValue } from "framer-motion";
 import { snapToPixel } from "../core/pixel-utils.js";
 import { useReducedMotion } from "./useReducedMotion.js";
 
@@ -92,11 +92,19 @@ export function usePixelSpring(
     : springOption;
 
   // Create spring with reduced motion override
-  const motionValue = useSpring(initial, {
+  const springValue = useSpring(initial, {
     ...springConfig,
     // If reduced motion, use very high stiffness for instant movement
     ...(shouldReduceMotion && { stiffness: 10000, damping: 1000 }),
   });
+
+  // Apply pixel snapping to the continuous spring stream
+  const snappedValue = useTransform(springValue, (v) =>
+    pixelSnap ? snapToPixel(v) : v
+  );
+
+  // Choose the value to expose based on pixelSnap setting
+  const motionValue = pixelSnap ? snappedValue : springValue;
 
   /**
    * Set spring target value
@@ -104,18 +112,17 @@ export function usePixelSpring(
   const set = useCallback(
     (target: number) => {
       const snappedTarget = pixelSnap ? snapToPixel(target) : target;
-      motionValue.set(snappedTarget);
+      springValue.set(snappedTarget);
     },
-    [motionValue, pixelSnap]
+    [springValue, pixelSnap]
   );
 
   /**
-   * Get current value
+   * Get current value (from the snapped stream if pixelSnap is enabled)
    */
   const get = useCallback((): number => {
-    const current = motionValue.get();
-    return pixelSnap ? snapToPixel(current) : current;
-  }, [motionValue, pixelSnap]);
+    return motionValue.get();
+  }, [motionValue]);
 
   return {
     value: motionValue,

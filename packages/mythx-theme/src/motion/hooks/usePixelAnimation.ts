@@ -137,11 +137,13 @@ export function usePixelAnimation(
     [pixelSnap]
   );
 
-  // Extend controls with pixel methods
-  const pixelControls = controls as PixelAnimationControls;
-  pixelControls.animatePixel = animatePixel;
-  pixelControls.setPixel = setPixel;
-  pixelControls.isReducedMotion = shouldReduceMotion;
+  // Create new object with pixel methods instead of mutating controls
+  const pixelControls: PixelAnimationControls = {
+    ...controls,
+    animatePixel,
+    setPixel,
+    isReducedMotion: shouldReduceMotion,
+  };
 
   return pixelControls;
 }

@@ -174,6 +174,7 @@ export const DamageFlash: Story = {
 
         <div style={{ display: "flex", gap: "8px" }}>
           <button
+            type="button"
             onClick={() => takeDamage(10)}
             style={{
               padding: "8px 12px",
@@ -187,6 +188,7 @@ export const DamageFlash: Story = {
             -10 DMG
           </button>
           <button
+            type="button"
             onClick={() => takeDamage(25, true)}
             style={{
               padding: "8px 12px",
@@ -200,6 +202,7 @@ export const DamageFlash: Story = {
             -25 CRIT!
           </button>
           <button
+            type="button"
             onClick={heal}
             style={{
               padding: "8px 12px",
@@ -249,6 +252,7 @@ export const SegmentedHealth: Story = {
 
         <div style={{ display: "flex", gap: "8px" }}>
           <button
+            type="button"
             onClick={() => setHearts((h) => Math.max(0, h - 1))}
             disabled={hearts === 0}
             style={{
@@ -264,6 +268,7 @@ export const SegmentedHealth: Story = {
             DAMAGE
           </button>
           <button
+            type="button"
             onClick={() => setHearts((h) => Math.min(maxHearts, h + 1))}
             disabled={hearts === maxHearts}
             style={{
@@ -324,6 +329,7 @@ export const LoadingProgress: Story = {
           style={{ ...barStyle, marginBottom: "16px" }}
         />
         <button
+          type="button"
           onClick={startLoading}
           disabled={isLoading}
           style={{
@@ -391,6 +397,7 @@ export const BossHealthBar: Story = {
 
         <div style={{ marginTop: "16px", display: "flex", gap: "8px" }}>
           <button
+            type="button"
             onClick={() => setBossHp((h) => Math.max(0, h - 50))}
             style={{
               padding: "8px 12px",
@@ -404,6 +411,7 @@ export const BossHealthBar: Story = {
             ATTACK!
           </button>
           <button
+            type="button"
             onClick={() => setBossHp(maxHp)}
             style={{
               padding: "8px 12px",

@@ -7,7 +7,22 @@ import type { Variants } from "framer-motion";
 import { pixelEasing, pixelDurations } from "../../core/pixel-easing.js";
 
 /**
- * Treasure chest open animation
+ * Treasure chest open animation.
+ *
+ * **Note**: The rotateX transforms require a CSS `perspective` on a parent element
+ * for the 3D effect to be visible. Without perspective, the rotateX animations
+ * will appear flattened.
+ *
+ * @example
+ * ```tsx
+ * <div style={{ perspective: "1000px" }}>
+ *   <motion.div variants={chestOpenVariants} animate="opening">
+ *     <ChestLid />
+ *   </motion.div>
+ * </div>
+ * ```
+ *
+ * Optionally add `transform-style: preserve-3d` for nested 3D transforms.
  */
 export const chestOpenVariants: Variants = {
   closed: {

@@ -117,6 +117,7 @@ export const Fantasy: StoryObj = {
             <div style={labelStyle}>
               Item sparkle
               <button
+                type="button"
                 onClick={() => setShowSparkle(!showSparkle)}
                 style={{ marginLeft: "8px", fontSize: "8px" }}
               >
@@ -148,7 +149,7 @@ export const Fantasy: StoryObj = {
               </AnimatePresence>
             </div>
             <div style={labelStyle}>
-              <button onClick={() => setCasting(true)} style={{ fontSize: "8px" }}>
+              <button type="button" onClick={() => setCasting(true)} style={{ fontSize: "8px" }}>
                 CAST SPELL
               </button>
             </div>
@@ -280,6 +281,7 @@ export const Paranoia: StoryObj = {
             </motion.div>
             <div style={labelStyle}>
               <button
+                type="button"
                 onClick={() => setViolation(true)}
                 style={{
                   fontSize: "8px",
@@ -462,6 +464,7 @@ export const Dungeon: StoryObj = {
             </div>
             <div style={labelStyle}>
               <button
+                type="button"
                 onClick={() => setShowLoot(true)}
                 disabled={showLoot}
                 style={{ fontSize: "8px" }}

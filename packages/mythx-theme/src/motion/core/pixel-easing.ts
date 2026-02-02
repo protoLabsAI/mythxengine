@@ -20,17 +20,29 @@ export function pixelSteps(steps: number): Easing {
 }
 
 /**
+ * Configuration for pixel easing presets
+ * Single source of truth for step counts and easing functions
+ */
+export const pixelEasingConfig = {
+  /** NES-style, very choppy (2 frames) */
+  retro2: { steps: 2, easing: pixelSteps(2) },
+  /** SNES-style, classic (4 frames) */
+  retro4: { steps: 4, easing: pixelSteps(4) },
+  /** Smoother but still pixelated (8 frames) */
+  retro8: { steps: 8, easing: pixelSteps(8) },
+  /** Single frame snap */
+  instant: { steps: 1, easing: pixelSteps(1) },
+} as const;
+
+/**
  * Pre-built step easing functions
+ * Derived from pixelEasingConfig for backwards compatibility
  */
 export const pixelEasing = {
-  /** NES-style, very choppy (2 frames) */
-  retro2: pixelSteps(2),
-  /** SNES-style, classic (4 frames) */
-  retro4: pixelSteps(4),
-  /** Smoother but still pixelated (8 frames) */
-  retro8: pixelSteps(8),
-  /** Single frame snap */
-  instant: pixelSteps(1),
+  retro2: pixelEasingConfig.retro2.easing,
+  retro4: pixelEasingConfig.retro4.easing,
+  retro8: pixelEasingConfig.retro8.easing,
+  instant: pixelEasingConfig.instant.easing,
 } as const;
 
 /**
@@ -63,13 +75,7 @@ export type PixelSteps = keyof typeof pixelEasing;
  * Get numeric step count from preset name
  */
 export function getStepCount(preset: PixelSteps): number {
-  const counts: Record<PixelSteps, number> = {
-    retro2: 2,
-    retro4: 4,
-    retro8: 8,
-    instant: 1,
-  };
-  return counts[preset];
+  return pixelEasingConfig[preset].steps;
 }
 
 /**

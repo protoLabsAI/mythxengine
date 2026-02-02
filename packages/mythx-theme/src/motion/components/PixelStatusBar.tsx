@@ -53,6 +53,7 @@ export interface PixelStatusBarProps extends Omit<HTMLMotionProps<"div">, "varia
 export function PixelStatusBar({
   value,
   max = 100,
+  variant = "fill",
   showLowWarning = true,
   lowThreshold = 25,
   criticalThreshold = 10,
@@ -65,9 +66,13 @@ export function PixelStatusBar({
 }: PixelStatusBarProps) {
   const shouldReduceMotion = useReducedMotion();
 
-  const percent = Math.min(100, Math.max(0, (value / max) * 100));
+  // Guard against nonpositive max values
+  const percent = max <= 0 ? 0 : Math.min(100, Math.max(0, (value / max) * 100));
   const isLow = percent <= lowThreshold && percent > criticalThreshold;
   const isCritical = percent <= criticalThreshold;
+
+  // Select fill variants based on variant prop
+  const fillVariant = statusBarVariantPresets[variant] ?? fillVariants;
 
   // Get the appropriate low health state
   const getLowHealthState = () => {
@@ -95,9 +100,9 @@ export function PixelStatusBar({
       {...props}
     >
       <motion.div
-        variants={shouldReduceMotion ? undefined : fillVariants}
-        initial="empty"
-        animate="fill"
+        variants={shouldReduceMotion ? undefined : fillVariant}
+        initial={shouldReduceMotion ? undefined : "empty"}
+        animate={shouldReduceMotion ? undefined : "fill"}
         custom={percent}
         style={{
           position: "absolute",
@@ -107,6 +112,8 @@ export function PixelStatusBar({
           width: "100%",
           backgroundColor: fillColor,
           transformOrigin: "left",
+          // Apply direct transform when reduced motion is preferred
+          ...(shouldReduceMotion && { transform: `scaleX(${percent / 100})` }),
         }}
       />
       {children}

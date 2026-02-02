@@ -215,14 +215,94 @@ const vars = generateCSSVariables(theme, "dark");
 4. **Genre authenticity** - Each theme reflects its TTRPG genre
 5. **Accessibility** - No strobing effects, sufficient contrast
 
+## Motion Module
+
+The `@rpg-mcp/mythx-theme/motion` subpackage provides Framer Motion integration with pixel-perfect, retro 16-bit style animations.
+
+### Installation
+
+Framer Motion is an optional peer dependency:
+
+```bash
+pnpm add framer-motion
+```
+
+### Quick Start
+
+```tsx
+import { PixelMotion, PixelButton, pixelEasing } from "@rpg-mcp/mythx-theme/motion";
+
+// Core wrapper for any element
+<PixelMotion
+  as="button"
+  steps={4}              // Animation frames (2, 4, or 8)
+  duration="fast"        // Speed preset
+  pixelSnap={true}       // Integer positions only
+  whileHover={{ y: -2 }}
+  whileTap={{ y: 2 }}
+>
+  Press Start
+</PixelMotion>
+
+// Pre-built animated button
+<PixelButton variant="pixel" onClick={handleClick}>
+  Attack!
+</PixelButton>
+```
+
+### Animation Timing
+
+| Preset | Steps | Duration | Use Case |
+|--------|-------|----------|----------|
+| `instant` | 1 | 0ms | Snaps |
+| `retro2` | 2 | 100ms | NES-style |
+| `retro4` | 4 | 200ms | SNES-style (default) |
+| `retro8` | 8 | 400ms | Smoother retro |
+
+### Components
+
+- **PixelMotion** - Core wrapper for any HTML element
+- **PixelButton** - Animated button with press/hover effects
+- **PixelCard** - Selection card with hover animations
+- **PixelStatusBar** - Animated health/progress bars
+- **PixelDialog** - Modal with slide/scale animations
+- **PixelIcon** - Animated cursors (blink, bob, pulse)
+
+### Hooks
+
+- **usePixelAnimation** - Imperative animation control
+- **usePixelSpring** - Spring physics with pixel snapping
+- **useReducedMotion** - Accessibility: respects `prefers-reduced-motion`
+
+### Genre Variants
+
+Each theme has matching animation presets:
+
+```tsx
+import {
+  chestOpenVariants,    // Fantasy
+  hologramVariants,     // Sci-Fi
+  computerEyeVariants,  // Paranoia
+  bloodDripVariants,    // Horror
+  torchGlowVariants,    // Dungeon
+} from "@rpg-mcp/mythx-theme/motion";
+```
+
+### Accessibility
+
+All motion components respect `prefers-reduced-motion`:
+- Animations skip instantly when reduced motion is preferred
+- Status bars show static fills
+- No strobing or rapid effects
+
 ## Development
 
 ```bash
 # Build
 pnpm build
 
-# Type check
-pnpm typecheck
+# Type check (uses tsgo for fast checking)
+pnpm tsgo --noEmit
 
 # Watch mode
 pnpm dev
@@ -244,6 +324,14 @@ Stories available:
 - Fantasy Components - PixelWindow, StatBar
 - Sci-Fi Components - TerminalWindow, HologramPanel
 - Paranoia Components - ClearancePanel, FriendComputer
+- **Motion/Overview** - Animation API documentation
+- **Motion/PixelMotion** - Core wrapper component
+- **Motion/Buttons** - Button press/hover animations
+- **Motion/Cards** - Card selection animations
+- **Motion/Dialogs** - Modal entry/exit animations
+- **Motion/StatusBars** - Health/progress fill animations
+- **Motion/Cursors** - Blink, bob, pulse cursors
+- **Motion/Genre Variants** - Genre-specific animations
 
 ## License
 

@@ -44,8 +44,8 @@ export function PixelButton({
       className={className}
       variants={shouldReduceMotion ? undefined : variants}
       initial="initial"
-      whileHover={disabled ? undefined : "hover"}
-      whileTap={disabled ? undefined : "tap"}
+      whileHover={shouldReduceMotion ? undefined : (disabled ? undefined : "hover")}
+      whileTap={shouldReduceMotion ? undefined : (disabled ? undefined : "tap")}
       animate={disabled ? "disabled" : "initial"}
       disabled={disabled}
       {...props}

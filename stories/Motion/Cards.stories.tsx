@@ -230,7 +230,7 @@ export const DrawFromDeck: Story = {
       <div style={{ textAlign: "center" }}>
         <div style={{ marginBottom: "24px", minHeight: "180px" }}>
           <AnimatePresence mode="popLayout">
-            <div style={{ display: "flex", justifyContent: "center", gap: "-20px" }}>
+            <div style={{ display: "flex", justifyContent: "center" }}>
               {hand.map((card, i) => (
                 <PixelCard
                   key={`${card}-${i}`}
@@ -253,6 +253,7 @@ export const DrawFromDeck: Story = {
 
         <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
           <button
+            type="button"
             onClick={drawCard}
             disabled={hand.length >= 5}
             style={{
@@ -269,6 +270,7 @@ export const DrawFromDeck: Story = {
             DRAW CARD
           </button>
           <button
+            type="button"
             onClick={resetHand}
             style={{
               padding: "8px 16px",

@@ -90,6 +90,19 @@ export interface PixelCardFanProps {
   className?: string;
 }
 
+// Set display name for type checking in PixelCardFan
+PixelCard.displayName = "PixelCard";
+
+/**
+ * Check if a React element is a PixelCard component
+ */
+function isPixelCard(child: React.ReactElement): child is React.ReactElement<PixelCardProps> {
+  return (
+    child.type === PixelCard ||
+    (typeof child.type === "function" && (child.type as { displayName?: string }).displayName === "PixelCard")
+  );
+}
+
 export function PixelCardFan({ children, className }: PixelCardFanProps) {
   return (
     <motion.div
@@ -105,7 +118,8 @@ export function PixelCardFan({ children, className }: PixelCardFanProps) {
       }}
     >
       {React.Children.map(children, (child, index) => {
-        if (React.isValidElement<PixelCardProps>(child)) {
+        // Only clone PixelCard components, return others unchanged
+        if (React.isValidElement(child) && isPixelCard(child)) {
           return React.cloneElement(child, {
             variant: "fan",
             index,

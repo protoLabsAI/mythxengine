@@ -1,5 +1,5 @@
 // Fantasy/Kingdom Quest variants
-export {
+import {
   chestOpenVariants,
   sparkleVariants,
   magicCastVariants,
@@ -13,7 +13,7 @@ export {
 } from "./fantasy.js";
 
 // Sci-Fi/Neon Terminal variants
-export {
+import {
   hologramVariants,
   terminalScanVariants,
   powerUpVariants,
@@ -27,7 +27,7 @@ export {
 } from "./scifi.js";
 
 // Paranoia/Alpha Complex variants
-export {
+import {
   computerEyeVariants,
   violationShakeVariants,
   clearanceGlowVariants,
@@ -40,7 +40,7 @@ export {
 } from "./paranoia.js";
 
 // Horror/Shadow Realm variants
-export {
+import {
   bloodDripVariants,
   shadowCreepVariants,
   heartbeatVariants,
@@ -54,7 +54,7 @@ export {
 } from "./horror.js";
 
 // Dungeon/Deep Dungeon variants
-export {
+import {
   torchGlowVariants,
   stoneRumbleVariants,
   lootDropVariants,
@@ -67,15 +67,84 @@ export {
   type DungeonVariantPreset,
 } from "./dungeon.js";
 
+// Re-export all Fantasy variants
+export {
+  chestOpenVariants,
+  sparkleVariants,
+  magicCastVariants,
+  scrollVariants,
+  swordSwingVariants,
+  shieldBlockVariants,
+  potionBubbleVariants,
+  levelUpVariants,
+  fantasyVariantPresets,
+  type FantasyVariantPreset,
+};
+
+// Re-export all Sci-Fi variants
+export {
+  hologramVariants,
+  terminalScanVariants,
+  powerUpVariants,
+  dataStreamVariants,
+  neonPulseVariants,
+  circuitTraceVariants,
+  radarSweepVariants,
+  energyShieldVariants,
+  scifiVariantPresets,
+  type SciFiVariantPreset,
+};
+
+// Re-export all Paranoia variants
+export {
+  computerEyeVariants,
+  violationShakeVariants,
+  clearanceGlowVariants,
+  formSubmitVariants,
+  surveillanceVariants,
+  terminationVariants,
+  happinessVariants,
+  paranoiaVariantPresets,
+  type ParanoiaVariantPreset,
+};
+
+// Re-export all Horror variants
+export {
+  bloodDripVariants,
+  shadowCreepVariants,
+  heartbeatVariants,
+  flickerVariants,
+  creepyEyeVariants,
+  mistVariants,
+  decayVariants,
+  jumpScareVariants,
+  horrorVariantPresets,
+  type HorrorVariantPreset,
+};
+
+// Re-export all Dungeon variants
+export {
+  torchGlowVariants,
+  stoneRumbleVariants,
+  lootDropVariants,
+  doorSlideVariants,
+  trapTriggerVariants,
+  treasureGlowVariants,
+  monsterSpawnVariants,
+  ceilingDripVariants,
+  dungeonVariantPresets,
+  type DungeonVariantPreset,
+};
+
 /**
  * All genre variant presets combined
  */
 export const genreVariantPresets = {
-  fantasy: "fantasyVariantPresets",
-  scifi: "scifiVariantPresets",
-  paranoia: "paranoiaVariantPresets",
-  horror: "horrorVariantPresets",
-  dungeon: "dungeonVariantPresets",
+  fantasy: fantasyVariantPresets,
+  scifi: scifiVariantPresets,
+  paranoia: paranoiaVariantPresets,
+  horror: horrorVariantPresets,
+  dungeon: dungeonVariantPresets,
 } as const;
 
 export type GenreVariant = keyof typeof genreVariantPresets;

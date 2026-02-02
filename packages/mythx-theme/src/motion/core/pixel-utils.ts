@@ -45,9 +45,9 @@ const PIXEL_PROPERTIES = new Set([
 
 /**
  * Properties that should NOT be snapped (stay as floats)
- * @internal Reserved for future use when we need to explicitly check float properties
+ * Used internally to determine which animation properties to preserve as decimals.
  */
-export const FLOAT_PROPERTIES = new Set([
+const FLOAT_PROPERTIES = new Set([
   "opacity",
   "scale",
   "scaleX",
@@ -59,13 +59,15 @@ export const FLOAT_PROPERTIES = new Set([
 ]);
 
 /**
- * Snap animation target values to pixels where appropriate
+ * Snap animation target values to pixels where appropriate.
+ * Float properties (opacity, scale, rotate) are preserved as decimals.
  */
 export function snapAnimationTarget<T extends Record<string, unknown>>(target: T): T {
   const result = { ...target };
   for (const key in result) {
     const value = result[key];
-    if (typeof value === "number" && PIXEL_PROPERTIES.has(key)) {
+    // Snap if numeric, is a pixel property, and NOT a float property
+    if (typeof value === "number" && PIXEL_PROPERTIES.has(key) && !FLOAT_PROPERTIES.has(key)) {
       (result as Record<string, unknown>)[key] = snapToPixel(value);
     }
   }
@@ -73,15 +75,31 @@ export function snapAnimationTarget<T extends Record<string, unknown>>(target: T
 }
 
 /**
- * Create a pixel-perfect transition configuration
+ * Map a numeric step count to the nearest supported preset key.
+ * Supported presets: instant (1), retro2 (2), retro4 (4), retro8 (8)
+ */
+function mapStepsToPreset(steps: number): PixelSteps {
+  if (steps <= 1) return "instant";
+  if (steps <= 2) return "retro2";
+  if (steps <= 4) return "retro4";
+  return "retro8";
+}
+
+/**
+ * Create a pixel-perfect transition configuration.
+ *
+ * Supported step presets: `instant` (1 step), `retro2` (2 steps),
+ * `retro4` (4 steps), `retro8` (8 steps). Numeric values are mapped
+ * to the nearest supported preset.
  */
 export function createPixelTransition(
   stepsOrPreset: number | PixelSteps = 4,
   durationOrPreset: number | PixelDuration = "normal"
 ): Transition {
-  const steps = typeof stepsOrPreset === "number"
-    ? stepsOrPreset
-    : { retro2: 2, retro4: 4, retro8: 8, instant: 1 }[stepsOrPreset];
+  // Map numeric steps to nearest preset, or use preset name directly
+  const presetKey: PixelSteps = typeof stepsOrPreset === "number"
+    ? mapStepsToPreset(stepsOrPreset)
+    : stepsOrPreset;
 
   const duration = typeof durationOrPreset === "number"
     ? durationOrPreset
@@ -89,7 +107,7 @@ export function createPixelTransition(
 
   return {
     duration,
-    ease: pixelEasing[`retro${steps}` as PixelSteps] ?? pixelEasing.retro4,
+    ease: pixelEasing[presetKey],
   };
 }
 

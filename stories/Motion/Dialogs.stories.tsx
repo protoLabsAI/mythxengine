@@ -69,7 +69,7 @@ export const Interactive: Story = {
 
     return (
       <div style={{ padding: "48px" }}>
-        <button onClick={() => setIsOpen(true)} style={buttonStyle}>
+        <button type="button" onClick={() => setIsOpen(true)} style={buttonStyle}>
           OPEN DIALOG
         </button>
 
@@ -86,12 +86,13 @@ export const Interactive: Story = {
           </p>
           <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
               style={{ ...buttonStyle, backgroundColor: "var(--surface)" }}
             >
               CANCEL
             </button>
-            <button onClick={() => setIsOpen(false)} style={buttonStyle}>
+            <button type="button" onClick={() => setIsOpen(false)} style={buttonStyle}>
               CONFIRM
             </button>
           </div>
@@ -127,6 +128,7 @@ export const AllVariants: Story = {
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
           {variants.map((variant) => (
             <button
+              type="button"
               key={variant}
               onClick={() => setOpenDialog(variant)}
               style={{ ...buttonStyle, fontSize: "10px" }}
@@ -150,7 +152,7 @@ export const AllVariants: Story = {
             <p style={{ marginBottom: "24px", fontSize: "11px" }}>
               This dialog uses the "{variant}" animation variant.
             </p>
-            <button onClick={() => setOpenDialog(null)} style={buttonStyle}>
+            <button type="button" onClick={() => setOpenDialog(null)} style={buttonStyle}>
               CLOSE
             </button>
           </PixelDialog>
@@ -169,7 +171,7 @@ export const GameConfirmation: Story = {
 
     return (
       <div style={{ padding: "48px" }}>
-        <button onClick={() => setIsOpen(true)} style={buttonStyle}>
+        <button type="button" onClick={() => setIsOpen(true)} style={buttonStyle}>
           QUIT GAME
         </button>
 
@@ -195,12 +197,13 @@ export const GameConfirmation: Story = {
           </p>
           <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
               style={{ ...buttonStyle, backgroundColor: "var(--error)" }}
             >
               QUIT
             </button>
-            <button onClick={() => setIsOpen(false)} style={buttonStyle}>
+            <button type="button" onClick={() => setIsOpen(false)} style={buttonStyle}>
               CANCEL
             </button>
           </div>
@@ -219,7 +222,7 @@ export const AlertNotification: Story = {
 
     return (
       <div style={{ padding: "48px" }}>
-        <button onClick={() => setShowAlert(true)} style={buttonStyle}>
+        <button type="button" onClick={() => setShowAlert(true)} style={buttonStyle}>
           SHOW ALERT
         </button>
 
@@ -239,6 +242,7 @@ export const AlertNotification: Story = {
             <span style={{ fontSize: "20px" }}>✓</span>
             <span>ITEM EQUIPPED SUCCESSFULLY!</span>
             <button
+              type="button"
               onClick={() => setShowAlert(false)}
               style={{
                 background: "none",
@@ -261,7 +265,7 @@ export const AlertNotification: Story = {
               color: "var(--foreground-muted)",
             }}
           >
-            Alert auto-closes on overlay click or X button
+            Alert can be dismissed with the X button
           </div>
         )}
       </div>
@@ -285,7 +289,7 @@ export const ShopDrawer: Story = {
 
     return (
       <div style={{ padding: "48px", minHeight: "400px" }}>
-        <button onClick={() => setIsOpen(true)} style={buttonStyle}>
+        <button type="button" onClick={() => setIsOpen(true)} style={buttonStyle}>
           OPEN SHOP
         </button>
 
@@ -353,6 +357,7 @@ export const ShopDrawer: Story = {
             }}
           >
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
               style={{ ...buttonStyle, width: "100%" }}
             >

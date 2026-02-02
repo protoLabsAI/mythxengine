@@ -144,15 +144,23 @@ export const MenuCursor: Story = {
         }}
       >
         {menuItems.map((item, i) => (
-          <div
+          <button
+            type="button"
             key={i}
             onClick={() => setSelected(i)}
+            aria-pressed={selected === i}
             style={{
               display: "flex",
               alignItems: "center",
               padding: "8px",
               cursor: "pointer",
               color: selected === i ? "var(--accent)" : "var(--foreground)",
+              background: "none",
+              border: "none",
+              fontFamily: "inherit",
+              fontSize: "inherit",
+              width: "100%",
+              textAlign: "left",
             }}
           >
             <span style={{ width: "24px" }}>
@@ -163,7 +171,7 @@ export const MenuCursor: Story = {
               )}
             </span>
             {item}
-          </div>
+          </button>
         ))}
       </div>
     );
