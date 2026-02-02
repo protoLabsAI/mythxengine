@@ -2,6 +2,7 @@
 
 import { useCopilotAction } from "@copilotkit/react-core";
 import { z } from "zod";
+import type { ReactNode } from "react";
 import {
   DiceRollCard,
   TestOutcomeCard,
@@ -10,33 +11,274 @@ import {
   StressChangeCard,
   ClockTickCard,
 } from "@/components/game-events";
-import type { OutcomeType, Position, EffectLevel } from "@/components/game/OutcomeBadge";
+
+// ============================================================================
+// Types
+// ============================================================================
 
 /**
- * Zod schema for DiceRollCard validation
+ * Render status from CopilotKit
  */
-const DiceRollArgsSchema = z.object({
+type RenderStatus = "complete" | "executing" | "inProgress";
+
+/**
+ * CopilotKit parameter type mapping
+ */
+type CopilotParamType = "string" | "number" | "boolean" | "object";
+
+/**
+ * Infer CopilotKit parameter type from Zod schema
+ */
+function zodToCopilotType(schema: z.ZodTypeAny): CopilotParamType {
+  if (schema instanceof z.ZodString) return "string";
+  if (schema instanceof z.ZodNumber) return "number";
+  if (schema instanceof z.ZodBoolean) return "boolean";
+  if (schema instanceof z.ZodEnum) return "string";
+  if (schema instanceof z.ZodLiteral) {
+    const value = schema._def.value;
+    if (typeof value === "string") return "string";
+    if (typeof value === "number") return "number";
+    if (typeof value === "boolean") return "boolean";
+  }
+  // For union types (e.g., z.union([z.string(), z.array()])), default to string
+  if (schema instanceof z.ZodUnion) return "string";
+  // For nullable/optional, unwrap and check inner type
+  if (schema instanceof z.ZodNullable || schema instanceof z.ZodOptional) {
+    return zodToCopilotType(schema.unwrap());
+  }
+  // Default to string for complex types (arrays passed as JSON strings)
+  return "string";
+}
+
+/**
+ * Check if a Zod schema is optional
+ */
+function isOptionalSchema(schema: z.ZodTypeAny): boolean {
+  return schema instanceof z.ZodOptional || schema instanceof z.ZodNullable;
+}
+
+// ============================================================================
+// Validated Array Parser
+// ============================================================================
+
+/**
+ * Parse an array parameter with Zod validation
+ * Handles both JSON strings and actual arrays
+ *
+ * @param value - The value to parse (string or array)
+ * @param itemSchema - Zod schema for validating individual items
+ * @returns Validated array or empty array on failure
+ */
+function parseValidatedArray<T>(
+  value: unknown,
+  itemSchema: z.ZodType<T>
+): T[] {
+  // If already an array, validate each item
+  if (Array.isArray(value)) {
+    const arraySchema = z.array(itemSchema);
+    const result = arraySchema.safeParse(value);
+    if (result.success) {
+      return result.data;
+    }
+    console.warn("[parseValidatedArray] Array validation failed:", result.error);
+    return [];
+  }
+
+  // If string, try to parse as JSON then validate
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+      const arraySchema = z.array(itemSchema);
+      const result = arraySchema.safeParse(parsed);
+      if (result.success) {
+        return result.data;
+      }
+      console.warn("[parseValidatedArray] Parsed array validation failed:", result.error);
+      return [];
+    } catch {
+      return [];
+    }
+  }
+
+  return [];
+}
+
+// ============================================================================
+// Validated Action Wrapper
+// ============================================================================
+
+/**
+ * Configuration for a validated CopilotKit action
+ */
+interface ValidatedActionConfig<TSchema extends z.ZodObject<z.ZodRawShape>> {
+  /** Action name */
+  name: string;
+  /** Action description */
+  description: string;
+  /** Zod schema for validating args */
+  schema: TSchema;
+  /** Parameter descriptions for CopilotKit */
+  paramDescriptions: Partial<Record<keyof z.infer<TSchema>, string>>;
+  /** Render function receiving validated args */
+  render: (args: z.infer<TSchema>, status: RenderStatus) => ReactNode;
+}
+
+/**
+ * Create a validated CopilotKit action
+ *
+ * This wrapper:
+ * 1. Generates CopilotKit parameters from Zod schema
+ * 2. Validates args at runtime before rendering
+ * 3. Provides type-safe render function with validated data
+ *
+ * @param config - Action configuration
+ * @returns Hook registration function
+ */
+function useValidatedAction<TSchema extends z.ZodObject<z.ZodRawShape>>(
+  config: ValidatedActionConfig<TSchema>
+): void {
+  const { name, description, schema, paramDescriptions, render } = config;
+
+  // Generate CopilotKit parameters from Zod schema
+  const shape = schema.shape;
+  const parameters = Object.entries(shape).map(([paramName, paramSchema]) => {
+    const zodSchema = paramSchema as z.ZodTypeAny;
+    return {
+      name: paramName,
+      type: zodToCopilotType(zodSchema),
+      description: paramDescriptions[paramName as keyof z.infer<TSchema>] ?? paramName,
+      required: !isOptionalSchema(zodSchema),
+    };
+  });
+
+  useCopilotAction({
+    name,
+    description,
+    parameters,
+    render: ({ args, status }) => {
+      // Validate args with Zod
+      const result = schema.safeParse(args);
+      if (!result.success) {
+        console.warn(`[${name}] Invalid args:`, result.error.issues);
+        return null;
+      }
+      return render(result.data, status as RenderStatus);
+    },
+  });
+}
+
+// ============================================================================
+// Zod Schemas with JSON Array Transforms
+// ============================================================================
+
+/**
+ * Transform that handles JSON string arrays
+ */
+const jsonArrayString = <T extends z.ZodTypeAny>(itemSchema: T) =>
+  z.preprocess(
+    (val) => {
+      if (Array.isArray(val)) return val;
+      if (typeof val === "string") {
+        try {
+          const parsed = JSON.parse(val);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+      return [];
+    },
+    z.array(itemSchema)
+  );
+
+/**
+ * Schema for DiceRoll action args
+ */
+const DiceRollSchema = z.object({
   expression: z.string(),
-  rolls: z.union([z.array(z.number()), z.string()]),
+  rolls: jsonArrayString(z.number()),
   total: z.number(),
   critical: z.enum(["success", "failure"]).nullable().optional(),
 });
 
 /**
- * Parse an array parameter that may come as JSON string or actual array
+ * Schema for TestOutcome action args
  */
-function parseArrayParam<T>(value: unknown): T[] {
-  if (Array.isArray(value)) return value as T[];
-  if (typeof value === "string") {
-    try {
-      const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
+const TestOutcomeSchema = z.object({
+  characterName: z.string(),
+  skill: z.string(),
+  outcome: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+  margin: z.number(),
+  roll: z.number().optional(),
+  difficulty: z.number().optional(),
+  position: z.enum(["controlled", "risky", "desperate"]).optional(),
+  effect: z.enum(["limited", "standard", "great"]).optional(),
+  suggestedMoves: jsonArrayString(z.string()).optional(),
+});
+
+/**
+ * Schema for AttackResult action args
+ */
+const AttackResultSchema = z.object({
+  attackerName: z.string(),
+  defenderName: z.string(),
+  hit: z.boolean(),
+  damage: z.number(),
+  outcome: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+  defenderHp: z.number(),
+  defenderMaxHp: z.number(),
+  conditionsApplied: jsonArrayString(z.string()).optional(),
+  defeated: z.boolean().optional(),
+});
+
+/**
+ * Schema for CharacterUpdate action args
+ */
+const CharacterUpdateSchema = z.object({
+  characterName: z.string(),
+  changes: jsonArrayString(z.string()),
+  hpChange: z.number().optional(),
+  currentHp: z.number().optional(),
+  maxHp: z.number().optional(),
+  conditionsAdded: jsonArrayString(z.string()).optional(),
+  conditionsRemoved: jsonArrayString(z.string()).optional(),
+  itemsAdded: jsonArrayString(z.string()).optional(),
+  itemsRemoved: jsonArrayString(z.string()).optional(),
+});
+
+/**
+ * Schema for StressChange action args
+ */
+const StressChangeSchema = z.object({
+  characterName: z.string(),
+  previousStress: z.number(),
+  newStress: z.number(),
+  maxStress: z.number(),
+  reason: z.string(),
+  traumaTriggered: z.boolean().optional(),
+  traumaType: z.string().optional(),
+});
+
+/**
+ * Schema for ClockTick action args
+ */
+const ClockTickSchema = z.object({
+  clockName: z.string(),
+  previousFilled: z.number(),
+  newFilled: z.number(),
+  totalSegments: z.number(),
+  type: z.enum(["countdown", "progress"]),
+  reason: z.string().optional(),
+  completed: z.boolean().optional(),
+  triggerEffect: z.string().optional(),
+});
+
+// ============================================================================
+// Hook Implementation
+// ============================================================================
 
 /**
  * useGameEventActions - Registers CopilotKit frontend actions for game events
@@ -45,436 +287,202 @@ function parseArrayParam<T>(value: unknown): T[] {
  * data to the UI for rich rendering. Instead of showing raw JSON tool
  * results, the agent can call these actions to display animated cards.
  *
+ * All actions use Zod schemas for validation, ensuring type safety and
+ * proper error handling when args are malformed.
+ *
  * Usage:
  * Call this hook in your session layout to register all game event actions.
  * The agent can then call actions like "showDiceRoll" or "showTestOutcome"
  * which will render the appropriate component in the chat.
  */
 export function useGameEventActions() {
-  // ============================================================================
   // Dice Roll Action
-  // ============================================================================
-
-  useCopilotAction({
+  useValidatedAction({
     name: "showDiceRoll",
     description: "Display a dice roll result with animation in the chat",
-    parameters: [
-      {
-        name: "expression",
-        type: "string",
-        description: "The dice expression (e.g., '2d6+3')",
-        required: true,
-      },
-      {
-        name: "rolls",
-        type: "string",
-        description: "Individual dice results as JSON array (e.g., '[3, 5]')",
-        required: true,
-      },
-      {
-        name: "total",
-        type: "number",
-        description: "Final total after modifiers",
-        required: true,
-      },
-      {
-        name: "critical",
-        type: "string",
-        description: "Critical result type: 'success', 'failure', or null",
-        required: false,
-      },
-    ],
-    render: ({ args, status }) => {
-      // Validate args with Zod for runtime safety
-      const parsed = DiceRollArgsSchema.safeParse(args);
-      if (!parsed.success) {
-        console.warn("[showDiceRoll] Invalid args:", parsed.error);
-        return null;
-      }
-      const { expression, rolls, total, critical } = parsed.data;
-      return (
-        <DiceRollCard
-          expression={expression}
-          rolls={parseArrayParam<number>(rolls)}
-          total={total}
-          critical={critical ?? null}
-          status={status as "complete" | "executing" | "inProgress"}
-        />
-      );
+    schema: DiceRollSchema,
+    paramDescriptions: {
+      expression: "The dice expression (e.g., '2d6+3')",
+      rolls: "Individual dice results as JSON array (e.g., '[3, 5]')",
+      total: "Final total after modifiers",
+      critical: "Critical result type: 'success', 'failure', or null",
     },
+    render: (args, status) => (
+      <DiceRollCard
+        expression={args.expression}
+        rolls={args.rolls}
+        total={args.total}
+        critical={args.critical ?? null}
+        status={status}
+      />
+    ),
   });
 
-  // ============================================================================
   // Test Outcome Action
-  // ============================================================================
-
-  useCopilotAction({
+  useValidatedAction({
     name: "showTestOutcome",
     description: "Display a skill/ability test outcome with position/effect and GM moves",
-    parameters: [
-      {
-        name: "characterName",
-        type: "string",
-        description: "Name of the character making the test",
-        required: true,
-      },
-      {
-        name: "skill",
-        type: "string",
-        description: "Skill or ability being tested",
-        required: true,
-      },
-      {
-        name: "outcome",
-        type: "string",
-        description: "Outcome tier: critical_success, success, partial, failure, critical_failure",
-        required: true,
-      },
-      {
-        name: "margin",
-        type: "number",
-        description: "Margin (roll - difficulty)",
-        required: true,
-      },
-      {
-        name: "roll",
-        type: "number",
-        description: "The actual roll total",
-        required: false,
-      },
-      {
-        name: "difficulty",
-        type: "number",
-        description: "The target difficulty",
-        required: false,
-      },
-      {
-        name: "position",
-        type: "string",
-        description: "Position: controlled, risky, desperate",
-        required: false,
-      },
-      {
-        name: "effect",
-        type: "string",
-        description: "Effect level: limited, standard, great",
-        required: false,
-      },
-      {
-        name: "suggestedMoves",
-        type: "string",
-        description: "JSON array of suggested GM moves for failures/partials",
-        required: false,
-      },
-    ],
-    render: ({ args, status }) => (
+    schema: TestOutcomeSchema,
+    paramDescriptions: {
+      characterName: "Name of the character making the test",
+      skill: "Skill or ability being tested",
+      outcome: "Outcome tier: critical_success, success, partial, failure, critical_failure",
+      margin: "Margin (roll - difficulty)",
+      roll: "The actual roll total",
+      difficulty: "The target difficulty",
+      position: "Position: controlled, risky, desperate",
+      effect: "Effect level: limited, standard, great",
+      suggestedMoves: "JSON array of suggested GM moves for failures/partials",
+    },
+    render: (args, status) => (
       <TestOutcomeCard
-        characterName={args.characterName as string}
-        skill={args.skill as string}
-        outcome={args.outcome as OutcomeType}
-        margin={args.margin as number}
-        roll={args.roll as number | undefined}
-        difficulty={args.difficulty as number | undefined}
-        position={args.position as Position | undefined}
-        effect={args.effect as EffectLevel | undefined}
-        suggestedMoves={args.suggestedMoves ? parseArrayParam<string>(args.suggestedMoves) : undefined}
-        status={status as "complete" | "executing" | "inProgress"}
+        characterName={args.characterName}
+        skill={args.skill}
+        outcome={args.outcome}
+        margin={args.margin}
+        roll={args.roll}
+        difficulty={args.difficulty}
+        position={args.position}
+        effect={args.effect}
+        suggestedMoves={args.suggestedMoves}
+        status={status}
       />
     ),
   });
 
-  // ============================================================================
   // Attack Result Action
-  // ============================================================================
-
-  useCopilotAction({
+  useValidatedAction({
     name: "showAttackResult",
     description: "Display an attack result with damage and HP bar",
-    parameters: [
-      {
-        name: "attackerName",
-        type: "string",
-        description: "Name of the attacker",
-        required: true,
-      },
-      {
-        name: "defenderName",
-        type: "string",
-        description: "Name of the defender",
-        required: true,
-      },
-      {
-        name: "hit",
-        type: "boolean",
-        description: "Whether the attack hit",
-        required: true,
-      },
-      {
-        name: "damage",
-        type: "number",
-        description: "Damage dealt (0 if miss)",
-        required: true,
-      },
-      {
-        name: "outcome",
-        type: "string",
-        description: "Outcome tier of the attack roll",
-        required: true,
-      },
-      {
-        name: "defenderHp",
-        type: "number",
-        description: "Defender's current HP after damage",
-        required: true,
-      },
-      {
-        name: "defenderMaxHp",
-        type: "number",
-        description: "Defender's maximum HP",
-        required: true,
-      },
-      {
-        name: "conditionsApplied",
-        type: "string",
-        description: "JSON array of conditions applied by the attack",
-        required: false,
-      },
-      {
-        name: "defeated",
-        type: "boolean",
-        description: "Whether the defender was defeated",
-        required: false,
-      },
-    ],
-    render: ({ args, status }) => (
+    schema: AttackResultSchema,
+    paramDescriptions: {
+      attackerName: "Name of the attacker",
+      defenderName: "Name of the defender",
+      hit: "Whether the attack hit",
+      damage: "Damage dealt (0 if miss)",
+      outcome: "Outcome tier of the attack roll",
+      defenderHp: "Defender's current HP after damage",
+      defenderMaxHp: "Defender's maximum HP",
+      conditionsApplied: "JSON array of conditions applied by the attack",
+      defeated: "Whether the defender was defeated",
+    },
+    render: (args, status) => (
       <AttackResultCard
-        attackerName={args.attackerName as string}
-        defenderName={args.defenderName as string}
-        hit={args.hit as boolean}
-        damage={args.damage as number}
-        outcome={args.outcome as OutcomeType}
-        defenderHp={args.defenderHp as number}
-        defenderMaxHp={args.defenderMaxHp as number}
-        conditionsApplied={args.conditionsApplied ? parseArrayParam<string>(args.conditionsApplied) : undefined}
-        defeated={args.defeated as boolean | undefined}
-        status={status as "complete" | "executing" | "inProgress"}
+        attackerName={args.attackerName}
+        defenderName={args.defenderName}
+        hit={args.hit}
+        damage={args.damage}
+        outcome={args.outcome}
+        defenderHp={args.defenderHp}
+        defenderMaxHp={args.defenderMaxHp}
+        conditionsApplied={args.conditionsApplied}
+        defeated={args.defeated}
+        status={status}
       />
     ),
   });
 
-  // ============================================================================
   // Character Update Action
-  // ============================================================================
-
-  useCopilotAction({
+  useValidatedAction({
     name: "showCharacterUpdate",
     description: "Display a character state change (HP, conditions, items)",
-    parameters: [
-      {
-        name: "characterName",
-        type: "string",
-        description: "Name of the character",
-        required: true,
-      },
-      {
-        name: "changes",
-        type: "string",
-        description: "JSON array of changes that occurred",
-        required: true,
-      },
-      {
-        name: "hpChange",
-        type: "number",
-        description: "HP change amount (negative for damage, positive for healing)",
-        required: false,
-      },
-      {
-        name: "currentHp",
-        type: "number",
-        description: "Current HP after change",
-        required: false,
-      },
-      {
-        name: "maxHp",
-        type: "number",
-        description: "Maximum HP",
-        required: false,
-      },
-      {
-        name: "conditionsAdded",
-        type: "string",
-        description: "JSON array of conditions added",
-        required: false,
-      },
-      {
-        name: "conditionsRemoved",
-        type: "string",
-        description: "JSON array of conditions removed",
-        required: false,
-      },
-      {
-        name: "itemsAdded",
-        type: "string",
-        description: "JSON array of items added",
-        required: false,
-      },
-      {
-        name: "itemsRemoved",
-        type: "string",
-        description: "JSON array of items removed",
-        required: false,
-      },
-    ],
-    render: ({ args, status }) => (
+    schema: CharacterUpdateSchema,
+    paramDescriptions: {
+      characterName: "Name of the character",
+      changes: "JSON array of changes that occurred",
+      hpChange: "HP change amount (negative for damage, positive for healing)",
+      currentHp: "Current HP after change",
+      maxHp: "Maximum HP",
+      conditionsAdded: "JSON array of conditions added",
+      conditionsRemoved: "JSON array of conditions removed",
+      itemsAdded: "JSON array of items added",
+      itemsRemoved: "JSON array of items removed",
+    },
+    render: (args, status) => (
       <CharacterUpdateCard
-        characterName={args.characterName as string}
-        changes={parseArrayParam<string>(args.changes)}
-        hpChange={args.hpChange as number | undefined}
-        currentHp={args.currentHp as number | undefined}
-        maxHp={args.maxHp as number | undefined}
-        conditionsAdded={args.conditionsAdded ? parseArrayParam<string>(args.conditionsAdded) : undefined}
-        conditionsRemoved={args.conditionsRemoved ? parseArrayParam<string>(args.conditionsRemoved) : undefined}
-        itemsAdded={args.itemsAdded ? parseArrayParam<string>(args.itemsAdded) : undefined}
-        itemsRemoved={args.itemsRemoved ? parseArrayParam<string>(args.itemsRemoved) : undefined}
-        status={status as "complete" | "executing" | "inProgress"}
+        characterName={args.characterName}
+        changes={args.changes}
+        hpChange={args.hpChange}
+        currentHp={args.currentHp}
+        maxHp={args.maxHp}
+        conditionsAdded={args.conditionsAdded}
+        conditionsRemoved={args.conditionsRemoved}
+        itemsAdded={args.itemsAdded}
+        itemsRemoved={args.itemsRemoved}
+        status={status}
       />
     ),
   });
 
-  // ============================================================================
   // Stress Change Action
-  // ============================================================================
-
-  useCopilotAction({
+  useValidatedAction({
     name: "showStressChange",
     description: "Display a stress change with bar animation and trauma warning",
-    parameters: [
-      {
-        name: "characterName",
-        type: "string",
-        description: "Name of the character",
-        required: true,
-      },
-      {
-        name: "previousStress",
-        type: "number",
-        description: "Previous stress level",
-        required: true,
-      },
-      {
-        name: "newStress",
-        type: "number",
-        description: "New stress level",
-        required: true,
-      },
-      {
-        name: "maxStress",
-        type: "number",
-        description: "Maximum stress",
-        required: true,
-      },
-      {
-        name: "reason",
-        type: "string",
-        description: "Reason for stress change",
-        required: true,
-      },
-      {
-        name: "traumaTriggered",
-        type: "boolean",
-        description: "Whether trauma was triggered",
-        required: false,
-      },
-      {
-        name: "traumaType",
-        type: "string",
-        description: "Type of trauma if triggered",
-        required: false,
-      },
-    ],
-    render: ({ args, status }) => (
+    schema: StressChangeSchema,
+    paramDescriptions: {
+      characterName: "Name of the character",
+      previousStress: "Previous stress level",
+      newStress: "New stress level",
+      maxStress: "Maximum stress",
+      reason: "Reason for stress change",
+      traumaTriggered: "Whether trauma was triggered",
+      traumaType: "Type of trauma if triggered",
+    },
+    render: (args, status) => (
       <StressChangeCard
-        characterName={args.characterName as string}
-        previousStress={args.previousStress as number}
-        newStress={args.newStress as number}
-        maxStress={args.maxStress as number}
-        reason={args.reason as string}
-        traumaTriggered={args.traumaTriggered as boolean | undefined}
-        traumaType={args.traumaType as string | undefined}
-        status={status as "complete" | "executing" | "inProgress"}
+        characterName={args.characterName}
+        previousStress={args.previousStress}
+        newStress={args.newStress}
+        maxStress={args.maxStress}
+        reason={args.reason}
+        traumaTriggered={args.traumaTriggered}
+        traumaType={args.traumaType}
+        status={status}
       />
     ),
   });
 
-  // ============================================================================
   // Clock Tick Action
-  // ============================================================================
-
-  useCopilotAction({
+  useValidatedAction({
     name: "showClockTick",
     description: "Display a clock advancement with before/after visualization",
-    parameters: [
-      {
-        name: "clockName",
-        type: "string",
-        description: "Name of the clock",
-        required: true,
-      },
-      {
-        name: "previousFilled",
-        type: "number",
-        description: "Previous segment count",
-        required: true,
-      },
-      {
-        name: "newFilled",
-        type: "number",
-        description: "New segment count",
-        required: true,
-      },
-      {
-        name: "totalSegments",
-        type: "number",
-        description: "Total segments in the clock",
-        required: true,
-      },
-      {
-        name: "type",
-        type: "string",
-        description: "Clock type: 'countdown' or 'progress'",
-        required: true,
-      },
-      {
-        name: "reason",
-        type: "string",
-        description: "Reason for the tick",
-        required: false,
-      },
-      {
-        name: "completed",
-        type: "boolean",
-        description: "Whether the clock completed",
-        required: false,
-      },
-      {
-        name: "triggerEffect",
-        type: "string",
-        description: "Effect triggered on completion",
-        required: false,
-      },
-    ],
-    render: ({ args, status }) => (
+    schema: ClockTickSchema,
+    paramDescriptions: {
+      clockName: "Name of the clock",
+      previousFilled: "Previous segment count",
+      newFilled: "New segment count",
+      totalSegments: "Total segments in the clock",
+      type: "Clock type: 'countdown' or 'progress'",
+      reason: "Reason for the tick",
+      completed: "Whether the clock completed",
+      triggerEffect: "Effect triggered on completion",
+    },
+    render: (args, status) => (
       <ClockTickCard
-        clockName={args.clockName as string}
-        previousFilled={args.previousFilled as number}
-        newFilled={args.newFilled as number}
-        totalSegments={args.totalSegments as number}
-        type={args.type as "countdown" | "progress"}
-        reason={args.reason as string | undefined}
-        completed={args.completed as boolean | undefined}
-        triggerEffect={args.triggerEffect as string | undefined}
-        status={status as "complete" | "executing" | "inProgress"}
+        clockName={args.clockName}
+        previousFilled={args.previousFilled}
+        newFilled={args.newFilled}
+        totalSegments={args.totalSegments}
+        type={args.type}
+        reason={args.reason}
+        completed={args.completed}
+        triggerEffect={args.triggerEffect}
+        status={status}
       />
     ),
   });
 }
+
+// ============================================================================
+// Exports for testing
+// ============================================================================
+
+export {
+  parseValidatedArray,
+  DiceRollSchema,
+  TestOutcomeSchema,
+  AttackResultSchema,
+  CharacterUpdateSchema,
+  StressChangeSchema,
+  ClockTickSchema,
+};
