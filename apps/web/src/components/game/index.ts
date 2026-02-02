@@ -125,3 +125,21 @@ export {
   type GMToolsPanelProps,
   type GMQuickAction,
 } from "./GMToolsPanel";
+
+// Control mode selector (AI collaboration)
+export {
+  ControlModeSelector,
+  ControlModeBadge,
+  type ControlModeSelectorProps,
+  type ControlModeBadgeProps,
+  type ControlMode,
+} from "./ControlModeSelector";
+
+// AI suggestions panel (Assist mode)
+export {
+  AISuggestionsPanel,
+  AISuggestionInline,
+  type AISuggestionsPanelProps,
+  type AISuggestionInlineProps,
+  type AISuggestion,
+} from "./AISuggestionsPanel";

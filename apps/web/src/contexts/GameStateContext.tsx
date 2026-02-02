@@ -19,6 +19,37 @@ import type {
 // ============================================================================
 
 /**
+ * Control mode for human-AI collaboration
+ */
+export type ControlMode = "manual" | "assist" | "auto";
+
+/**
+ * AI persona for auto mode
+ */
+export interface AIPersona {
+  name: string;
+  description: string;
+  traits: string[];
+  playStyle: "cautious" | "balanced" | "aggressive" | "chaotic";
+}
+
+/**
+ * Participant settings for a session member
+ */
+export interface ParticipantSettings {
+  /** Unique participant ID */
+  participantId: string;
+  /** Role in the session */
+  role: "gm" | "player";
+  /** Control mode for this participant */
+  controlMode: ControlMode;
+  /** Character ID if player role */
+  characterId?: string;
+  /** AI persona for auto mode */
+  aiPersona?: AIPersona;
+}
+
+/**
  * Clock for tracking countdowns/progress
  */
 export interface Clock {
@@ -39,6 +70,7 @@ export interface GameState {
   combat: CombatSnapshot | null;
   time: TimeSnapshot;
   clocks: Clock[];
+  participants: ParticipantSettings[];
   lastUpdated: string | null;
   isLoading: boolean;
   error: string | null;
@@ -57,6 +89,10 @@ type GameStateAction =
   | { type: "UPDATE_TIME"; payload: TimeSnapshot }
   | { type: "SET_CLOCKS"; payload: Clock[] }
   | { type: "UPDATE_CLOCK"; payload: Clock }
+  | { type: "SET_PARTICIPANTS"; payload: ParticipantSettings[] }
+  | { type: "UPDATE_PARTICIPANT"; payload: ParticipantSettings }
+  | { type: "ADD_PARTICIPANT"; payload: ParticipantSettings }
+  | { type: "REMOVE_PARTICIPANT"; payload: string }
   | { type: "RESET" };
 
 /**
@@ -68,6 +104,13 @@ export interface GameStateContextValue {
   refreshState: () => Promise<void>;
   getCharacter: (id: string) => CharacterSnapshot | undefined;
   getCurrentTurnCharacter: () => CharacterSnapshot | undefined;
+  // Participant management
+  getParticipant: (id: string) => ParticipantSettings | undefined;
+  updateParticipant: (
+    id: string,
+    updates: Partial<Omit<ParticipantSettings, "participantId">>
+  ) => void;
+  setControlMode: (participantId: string, mode: ControlMode) => void;
 }
 
 // ============================================================================
@@ -86,6 +129,14 @@ const createInitialState = (sessionId: string): GameState => ({
     formatted: "Day 1, 08:00",
   },
   clocks: [],
+  participants: [
+    // Default GM participant (manual mode)
+    {
+      participantId: "gm",
+      role: "gm",
+      controlMode: "manual",
+    },
+  ],
   lastUpdated: null,
   isLoading: false,
   error: null,
@@ -140,6 +191,31 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
         ...state,
         clocks: state.clocks.map((c) =>
           c.id === action.payload.id ? action.payload : c
+        ),
+      };
+
+    case "SET_PARTICIPANTS":
+      return { ...state, participants: action.payload };
+
+    case "UPDATE_PARTICIPANT":
+      return {
+        ...state,
+        participants: state.participants.map((p) =>
+          p.participantId === action.payload.participantId ? action.payload : p
+        ),
+      };
+
+    case "ADD_PARTICIPANT":
+      return {
+        ...state,
+        participants: [...state.participants, action.payload],
+      };
+
+    case "REMOVE_PARTICIPANT":
+      return {
+        ...state,
+        participants: state.participants.filter(
+          (p) => p.participantId !== action.payload
         ),
       };
 
@@ -230,12 +306,49 @@ export function GameStateProvider({
     return state.characters.find((c) => c.id === state.combat?.currentTurnId);
   }, [state.combat, state.characters]);
 
+  /**
+   * Get a participant by ID
+   */
+  const getParticipant = useCallback(
+    (id: string) => state.participants.find((p) => p.participantId === id),
+    [state.participants]
+  );
+
+  /**
+   * Update a participant's settings
+   */
+  const updateParticipant = useCallback(
+    (id: string, updates: Partial<Omit<ParticipantSettings, "participantId">>) => {
+      const existing = state.participants.find((p) => p.participantId === id);
+      if (existing) {
+        dispatch({
+          type: "UPDATE_PARTICIPANT",
+          payload: { ...existing, ...updates },
+        });
+      }
+    },
+    [state.participants]
+  );
+
+  /**
+   * Set control mode for a participant
+   */
+  const setControlMode = useCallback(
+    (participantId: string, mode: ControlMode) => {
+      updateParticipant(participantId, { controlMode: mode });
+    },
+    [updateParticipant]
+  );
+
   const value: GameStateContextValue = {
     state,
     dispatch,
     refreshState,
     getCharacter,
     getCurrentTurnCharacter,
+    getParticipant,
+    updateParticipant,
+    setControlMode,
   };
 
   return (

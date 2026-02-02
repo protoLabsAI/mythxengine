@@ -3,6 +3,7 @@
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
+import { useState } from "react";
 import {
   CharacterCard,
   CombatStatusCompact,
@@ -11,6 +12,9 @@ import {
   HPBar,
   StressBarCompact,
   OutcomePanel,
+  ControlModeSelector,
+  AISuggestionsPanel,
+  type AISuggestion,
 } from "@/components/game";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
@@ -136,12 +140,23 @@ export function PlayerView({
   chatComponent,
   className,
 }: PlayerViewProps) {
-  const { state, getCharacter } = useGameState();
+  const { state, getCharacter, getParticipant, setControlMode } = useGameState();
   const { isConnected } = useEventBusContext();
 
-  const { characters, combat, time } = state;
+  // Mock AI suggestions for assist mode (TODO: wire to actual AI)
+  const [suggestions] = useState<AISuggestion[]>([]);
+
+  const { characters, combat, time, participants } = state;
   const ownCharacter = characterId ? getCharacter(characterId) : undefined;
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
+
+  // Find this player's participant settings
+  // Use characterId as participantId, fallback to finding by character
+  const myParticipant = characterId
+    ? getParticipant(characterId) ?? participants.find((p) => p.characterId === characterId)
+    : undefined;
+  const controlMode = myParticipant?.controlMode ?? "manual";
+  const participantId = myParticipant?.participantId ?? characterId ?? "player";
 
   return (
     <div className={cn("flex h-full", className)}>
@@ -191,6 +206,19 @@ export function PlayerView({
 
       {/* Main content - Chat */}
       <main className="flex-1 flex flex-col overflow-hidden">
+        {/* AI Suggestions Panel (visible in assist mode) */}
+        {controlMode === "assist" && suggestions.length > 0 && (
+          <div className="p-3 border-b border-gray-800">
+            <AISuggestionsPanel
+              suggestions={suggestions}
+              onAccept={(id) => console.log("[PlayerView] Accept suggestion:", id)}
+              onModify={(id, modified) =>
+                console.log("[PlayerView] Modify suggestion:", id, modified)
+              }
+              onIgnore={() => console.log("[PlayerView] Ignore suggestions")}
+            />
+          </div>
+        )}
         {chatComponent ?? (
           <div className="flex-1 flex items-center justify-center text-gray-500">
             Chat interface goes here
@@ -200,6 +228,17 @@ export function PlayerView({
 
       {/* Right sidebar - Player's own outcomes */}
       <aside className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col overflow-hidden">
+        {/* Control Mode Selector */}
+        <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between">
+          <span className="text-[10px] text-gray-500 uppercase">AI Mode</span>
+          <ControlModeSelector
+            currentMode={controlMode}
+            onChange={(mode) => setControlMode(participantId, mode)}
+            canChangeMode={true}
+            variant="compact"
+          />
+        </div>
+
         <OutcomePanel
           sessionId={sessionId}
           mode="player"

@@ -10,7 +10,10 @@ import {
   ClockList,
   OutcomePanel,
   GMToolsPanel,
+  ControlModeSelector,
+  AISuggestionsPanel,
   type GMQuickAction,
+  type AISuggestion,
 } from "@/components/game";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
@@ -47,14 +50,21 @@ export function GMView({
   chatComponent,
   className,
 }: GMViewProps) {
-  const { state } = useGameState();
+  const { state, setControlMode } = useGameState();
   const { isConnected, connectionState } = useEventBusContext();
 
   // Position/Effect framing state for GM tools
   const [position, setPosition] = useState<Position>("risky");
   const [effect, setEffect] = useState<EffectLevel>("standard");
 
-  const { characters, combat, time, clocks } = state;
+  // Mock AI suggestions for assist mode (TODO: wire to actual AI)
+  const [suggestions] = useState<AISuggestion[]>([]);
+
+  const { characters, combat, time, clocks, participants } = state;
+
+  // Get GM participant settings
+  const gmSettings = participants.find((p) => p.role === "gm");
+  const controlMode = gmSettings?.controlMode ?? "manual";
 
   // Split characters into players and NPCs
   const playerCharacters = characters.filter((c) => c.isPlayer);
@@ -146,6 +156,19 @@ export function GMView({
 
       {/* Main content area - Chat */}
       <main className="flex-1 flex flex-col overflow-hidden">
+        {/* AI Suggestions Panel (visible in assist mode) */}
+        {controlMode === "assist" && suggestions.length > 0 && (
+          <div className="p-3 border-b border-gray-800">
+            <AISuggestionsPanel
+              suggestions={suggestions}
+              onAccept={(id) => console.log("[GMView] Accept suggestion:", id)}
+              onModify={(id, modified) =>
+                console.log("[GMView] Modify suggestion:", id, modified)
+              }
+              onIgnore={() => console.log("[GMView] Ignore suggestions")}
+            />
+          </div>
+        )}
         {chatComponent ?? (
           <div className="flex-1 flex items-center justify-center text-gray-500">
             Chat interface goes here
@@ -155,6 +178,17 @@ export function GMView({
 
       {/* Right sidebar - Outcomes & GM Tools */}
       <aside className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col overflow-hidden">
+        {/* Control Mode Selector */}
+        <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between">
+          <span className="text-[10px] text-gray-500 uppercase">AI Mode</span>
+          <ControlModeSelector
+            currentMode={controlMode}
+            onChange={(mode) => setControlMode("gm", mode)}
+            canChangeMode={true}
+            variant="compact"
+          />
+        </div>
+
         {/* Outcome Panel (top section) */}
         <div className="h-2/5 border-b border-gray-700 flex flex-col min-h-0">
           <OutcomePanel
