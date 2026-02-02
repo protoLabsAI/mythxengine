@@ -24,7 +24,7 @@ function ThemeDemo() {
         className="font-pixel text-2xl mb-8"
         style={{ color: "var(--accent)" }}
       >
-        MythxEngine Theme Demo
+        GlyphKit Theme Demo
       </h1>
 
       {/* Color Palette */}

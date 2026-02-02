@@ -1,50 +1,63 @@
 "use client";
 
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { Icon, getConditionIconId } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
 
 /**
- * Common condition types and their styling
+ * Common condition types and their background colors
  */
-const CONDITION_STYLES: Record<string, { color: string; icon: string }> = {
+const CONDITION_COLORS: Record<string, string> = {
   // Negative conditions
-  poisoned: { color: "bg-green-700", icon: "💀" },
-  stunned: { color: "bg-yellow-700", icon: "⚡" },
-  paralyzed: { color: "bg-purple-700", icon: "🔒" },
-  frightened: { color: "bg-indigo-700", icon: "😱" },
-  blinded: { color: "bg-gray-700", icon: "👁️" },
-  deafened: { color: "bg-gray-600", icon: "👂" },
-  prone: { color: "bg-orange-700", icon: "⬇️" },
-  restrained: { color: "bg-red-700", icon: "⛓️" },
-  grappled: { color: "bg-red-600", icon: "✊" },
-  incapacitated: { color: "bg-red-800", icon: "💫" },
-  unconscious: { color: "bg-gray-800", icon: "😵" },
-  exhausted: { color: "bg-amber-800", icon: "😴" },
-  burning: { color: "bg-orange-600", icon: "🔥" },
-  frozen: { color: "bg-cyan-700", icon: "❄️" },
-  bleeding: { color: "bg-red-700", icon: "🩸" },
+  poisoned: "bg-green-700",
+  stunned: "bg-yellow-700",
+  paralyzed: "bg-purple-700",
+  frightened: "bg-indigo-700",
+  blinded: "bg-gray-700",
+  deafened: "bg-gray-600",
+  prone: "bg-orange-700",
+  restrained: "bg-red-700",
+  grappled: "bg-red-600",
+  incapacitated: "bg-red-800",
+  unconscious: "bg-gray-800",
+  exhausted: "bg-amber-800",
+  burning: "bg-orange-600",
+  frozen: "bg-cyan-700",
+  bleeding: "bg-red-700",
+  charmed: "bg-pink-700",
+  confused: "bg-purple-600",
+  cursed: "bg-red-900",
+  petrified: "bg-stone-600",
+  silenced: "bg-gray-500",
+  slowed: "bg-blue-800",
+  weakened: "bg-amber-700",
 
   // Positive conditions
-  blessed: { color: "bg-yellow-600", icon: "✨" },
-  hasted: { color: "bg-blue-600", icon: "💨" },
-  invisible: { color: "bg-slate-600", icon: "👻" },
-  protected: { color: "bg-blue-700", icon: "🛡️" },
-  empowered: { color: "bg-purple-600", icon: "⚔️" },
-  regenerating: { color: "bg-green-600", icon: "💚" },
-  inspired: { color: "bg-pink-600", icon: "🌟" },
+  blessed: "bg-yellow-600",
+  hasted: "bg-blue-600",
+  invisible: "bg-slate-600",
+  protected: "bg-blue-700",
+  empowered: "bg-purple-600",
+  regenerating: "bg-green-600",
+  inspired: "bg-pink-600",
+  flying: "bg-sky-600",
+  shielded: "bg-blue-700",
+  focused: "bg-indigo-600",
 
   // Neutral conditions
-  concentrating: { color: "bg-indigo-600", icon: "🎯" },
-  hidden: { color: "bg-slate-700", icon: "🫥" },
-  dodging: { color: "bg-cyan-600", icon: "🏃" },
+  concentrating: "bg-indigo-600",
+  hidden: "bg-slate-700",
+  dodging: "bg-cyan-600",
+  raging: "bg-red-600",
+  transformed: "bg-violet-600",
 };
 
 /**
- * Get default styling for unknown conditions
+ * Get the background color for a condition
  */
-function getConditionStyle(condition: string): { color: string; icon: string } {
+function getConditionColor(condition: string): string {
   const normalized = condition.toLowerCase();
-  return CONDITION_STYLES[normalized] ?? { color: "bg-gray-600", icon: "❓" };
+  return CONDITION_COLORS[normalized] ?? "bg-gray-600";
 }
 
 /**
@@ -90,7 +103,8 @@ export function ConditionBadge({
   onClick,
   className,
 }: ConditionBadgeProps) {
-  const { color, icon } = getConditionStyle(name);
+  const color = getConditionColor(name);
+  const iconId = getConditionIconId(name);
 
   // Animation states
   const initial = entering ? { scale: 0, opacity: 0 } : undefined;
@@ -120,7 +134,7 @@ export function ConditionBadge({
             className
           )}
         >
-          <span className="text-sm">{icon}</span>
+          <Icon name={iconId} size="xs" aria-hidden />
         </PixelMotion>
       </span>
     );
@@ -145,7 +159,7 @@ export function ConditionBadge({
         className
       )}
     >
-      <span>{icon}</span>
+      <Icon name={iconId} size="xs" aria-hidden />
       <span>{displayName}</span>
       {duration !== undefined && (
         <span className="text-white/70 text-[10px] ml-0.5">

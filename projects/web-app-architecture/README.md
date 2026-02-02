@@ -2,10 +2,11 @@
 
 Full site architecture for MythxEngine web application including world generation, documentation, blog, multiplayer game sessions, and solo mode.
 
-## Status: Phase 2 Complete (AI Control Modes)
+## Status: Phase 2 Complete, Implementing Batch 0 (Icon System)
 
 - **Phase 1 Complete:** ViewRouter integration, 3-column layout, OutcomePanel, GMToolsPanel
 - **Phase 2 Complete:** AI Control Modes with CopilotKit frontend tools and agent wiring
+- **Batch 0 In Progress:** Pixel icon system (design system completion)
 
 **Last Updated:** 2026-02-02
 
@@ -17,6 +18,7 @@ Full site architecture for MythxEngine web application including world generatio
 | [Game Session](./game-session.md) | Session page architecture, views, and component integration |
 | [AI Control Modes](./ai-control-modes.md) | Manual/Assist/Auto modes for human-AI collaboration |
 | [Solo Mode](./solo-mode.md) | Single-player experience with AI GM and party |
+| [Icon System](./icon-system.md) | Pixel icon system replacing emoji with proper icons |
 | [GlyphKit Theming](./glyphkit-theming.md) | Design system requirements and patterns |
 | [Reference Files](./reference-files.md) | Key files to consult during implementation |
 
@@ -167,19 +169,27 @@ GMView  PlayerView  SharedView
 16. ✅ Agent system prompt includes assist mode instructions
 17. ✅ Views wired to send accepted suggestions to agent
 
+### Batch 0: Icon System (Design System Completion) 🔄 IN PROGRESS
+- Install Pixelarticons package
+- Create icon registry with types
+- Create Icon component with fallback chain
+- Update ConditionBadge to use Icon
+- Update ThemeSelector to use Icon
+- Add Storybook icon gallery stories
+
 ### Phase 3: Solo Mode
-16. Solo page route (`/solo/[sessionId]`)
-17. SoloView component
-18. AIPartyMemberCard, SituationPanel, ActionInput
+- Solo page route (`/solo/[sessionId]`)
+- SoloView component
+- AIPartyMemberCard, SituationPanel, ActionInput
 
 ### Phase 4: Site Pages
-19. Play hub
-20. Dashboard
-21. World library
+- Play hub (`/play`)
+- Dashboard (`/dashboard`)
+- World library (`/worlds`)
 
 ### Phase 5: Content
-22. Docs structure
-23. Blog integration (Payload CMS)
+- Docs structure
+- Blog integration (Payload CMS)
 
 ## Next Steps (Phase 3: Solo Mode)
 

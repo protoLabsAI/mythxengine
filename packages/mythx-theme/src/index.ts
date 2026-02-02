@@ -15,3 +15,6 @@ export * from "./transitions/index.js";
 
 // React components
 export * from "./components/index.js";
+
+// Icon system
+export * from "./icons/index.js";

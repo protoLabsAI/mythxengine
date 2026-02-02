@@ -143,3 +143,26 @@ export {
   type AISuggestionInlineProps,
   type AISuggestion,
 } from "./AISuggestionsPanel";
+
+// Action input (Solo mode)
+export {
+  ActionInput,
+  type ActionInputProps,
+  type QuickAction,
+} from "./ActionInput";
+
+// AI party member card (Solo mode)
+export {
+  AIPartyMemberCard,
+  AIPartyMemberList,
+  type AIPartyMemberCardProps,
+  type AIPartyMemberListProps,
+  type AIPartyMember,
+} from "./AIPartyMemberCard";
+
+// Situation panel (Solo mode)
+export {
+  SituationPanel,
+  SituationPanelCompact,
+  type SituationPanelProps,
+} from "./SituationPanel";
