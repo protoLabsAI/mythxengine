@@ -12,6 +12,22 @@ import {
 import type { OutcomeType, Position, EffectLevel } from "@/components/game/OutcomeBadge";
 
 /**
+ * Parse an array parameter that may come as JSON string or actual array
+ */
+function parseArrayParam<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
  * useGameEventActions - Registers CopilotKit frontend actions for game events
  *
  * These actions allow the LangGraph agent to push structured game event
@@ -40,8 +56,8 @@ export function useGameEventActions() {
       },
       {
         name: "rolls",
-        type: "number[]",
-        description: "Individual dice results",
+        type: "string",
+        description: "Individual dice results as JSON array (e.g., '[3, 5]')",
         required: true,
       },
       {
@@ -61,7 +77,7 @@ export function useGameEventActions() {
       const critical = args.critical as "success" | "failure" | null | undefined;
       return DiceRollCard({
         expression: args.expression as string,
-        rolls: args.rolls as number[],
+        rolls: parseArrayParam<number>(args.rolls),
         total: args.total as number,
         critical: critical ?? null,
         status: status as "complete" | "executing" | "inProgress",
@@ -127,8 +143,8 @@ export function useGameEventActions() {
       },
       {
         name: "suggestedMoves",
-        type: "string[]",
-        description: "Array of suggested GM moves for failures/partials",
+        type: "string",
+        description: "JSON array of suggested GM moves for failures/partials",
         required: false,
       },
     ],
@@ -142,7 +158,7 @@ export function useGameEventActions() {
         difficulty: args.difficulty as number | undefined,
         position: args.position as Position | undefined,
         effect: args.effect as EffectLevel | undefined,
-        suggestedMoves: args.suggestedMoves as string[] | undefined,
+        suggestedMoves: args.suggestedMoves ? parseArrayParam<string>(args.suggestedMoves) : undefined,
         status: status as "complete" | "executing" | "inProgress",
       });
     },
@@ -200,8 +216,8 @@ export function useGameEventActions() {
       },
       {
         name: "conditionsApplied",
-        type: "string[]",
-        description: "Conditions applied by the attack",
+        type: "string",
+        description: "JSON array of conditions applied by the attack",
         required: false,
       },
       {
@@ -220,7 +236,7 @@ export function useGameEventActions() {
         outcome: args.outcome as OutcomeType,
         defenderHp: args.defenderHp as number,
         defenderMaxHp: args.defenderMaxHp as number,
-        conditionsApplied: args.conditionsApplied as string[] | undefined,
+        conditionsApplied: args.conditionsApplied ? parseArrayParam<string>(args.conditionsApplied) : undefined,
         defeated: args.defeated as boolean | undefined,
         status: status as "complete" | "executing" | "inProgress",
       });
@@ -243,8 +259,8 @@ export function useGameEventActions() {
       },
       {
         name: "changes",
-        type: "string[]",
-        description: "List of changes that occurred",
+        type: "string",
+        description: "JSON array of changes that occurred",
         required: true,
       },
       {
@@ -267,40 +283,40 @@ export function useGameEventActions() {
       },
       {
         name: "conditionsAdded",
-        type: "string[]",
-        description: "Conditions added",
+        type: "string",
+        description: "JSON array of conditions added",
         required: false,
       },
       {
         name: "conditionsRemoved",
-        type: "string[]",
-        description: "Conditions removed",
+        type: "string",
+        description: "JSON array of conditions removed",
         required: false,
       },
       {
         name: "itemsAdded",
-        type: "string[]",
-        description: "Items added",
+        type: "string",
+        description: "JSON array of items added",
         required: false,
       },
       {
         name: "itemsRemoved",
-        type: "string[]",
-        description: "Items removed",
+        type: "string",
+        description: "JSON array of items removed",
         required: false,
       },
     ],
     render: ({ args, status }) => {
       return CharacterUpdateCard({
         characterName: args.characterName as string,
-        changes: args.changes as string[],
+        changes: parseArrayParam<string>(args.changes),
         hpChange: args.hpChange as number | undefined,
         currentHp: args.currentHp as number | undefined,
         maxHp: args.maxHp as number | undefined,
-        conditionsAdded: args.conditionsAdded as string[] | undefined,
-        conditionsRemoved: args.conditionsRemoved as string[] | undefined,
-        itemsAdded: args.itemsAdded as string[] | undefined,
-        itemsRemoved: args.itemsRemoved as string[] | undefined,
+        conditionsAdded: args.conditionsAdded ? parseArrayParam<string>(args.conditionsAdded) : undefined,
+        conditionsRemoved: args.conditionsRemoved ? parseArrayParam<string>(args.conditionsRemoved) : undefined,
+        itemsAdded: args.itemsAdded ? parseArrayParam<string>(args.itemsAdded) : undefined,
+        itemsRemoved: args.itemsRemoved ? parseArrayParam<string>(args.itemsRemoved) : undefined,
         status: status as "complete" | "executing" | "inProgress",
       });
     },
