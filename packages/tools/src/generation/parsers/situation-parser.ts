@@ -281,7 +281,7 @@ function parseOutgoingLeads(leadsBlock: string | undefined): WorldSituation["out
     return [];
   }
 
-  return extractAllTags(leadsBlock, "lead").map((leadBlock) => {
+  return extractAllTags(leadsBlock, "lead").map((leadBlock, idx) => {
     // Parse discovery with flexibility
     const discoveryBlock = extractTag(leadBlock, "discovery");
     const methodRaw = discoveryBlock
@@ -323,7 +323,7 @@ function parseOutgoingLeads(leadsBlock: string | undefined): WorldSituation["out
       : undefined;
 
     return {
-      id: extractTag(leadBlock, "id") ?? `lead:${Math.random().toString(36).slice(2, 8)}`,
+      id: extractTag(leadBlock, "id") ?? `lead:unknown-${idx}`,
       information: extractTag(leadBlock, "information") ?? extractTag(leadBlock, "info") ?? "Important clue",
       targetSituationId: extractTag(leadBlock, "target_situation_id") ?? extractTag(leadBlock, "target") ?? "",
       discovery: {
@@ -385,7 +385,7 @@ function parseComplications(complicationsBlock: string | undefined): WorldSituat
     return [];
   }
 
-  return extractAllTags(complicationsBlock, "complication").map((compBlock) => {
+  return extractAllTags(complicationsBlock, "complication").map((compBlock, idx) => {
     // Parse type with flexibility
     const typeRaw = (extractTag(compBlock, "type") ?? "obstacle").toLowerCase().trim();
     const type: ComplicationType = COMPLICATION_TYPE_VALUES.includes(typeRaw as ComplicationType)
@@ -403,7 +403,7 @@ function parseComplications(complicationsBlock: string | undefined): WorldSituat
     }
 
     return {
-      id: extractTag(compBlock, "id") ?? `complication:${Math.random().toString(36).slice(2, 8)}`,
+      id: extractTag(compBlock, "id") ?? `complication:unknown-${idx}`,
       description: extractTag(compBlock, "description") ?? "An unexpected complication",
       type,
       resolutions,
@@ -593,7 +593,7 @@ function parseClock(clockBlock: string): WorldSituation["clock"] | undefined {
       return undefined;
     }
 
-    const stages = extractAllTags(stagesBlock, "stage").map((stageBlock) => {
+    const stages = extractAllTags(stagesBlock, "stage").map((stageBlock, idx) => {
       const triggerBlock = extractTag(stageBlock, "trigger");
       const triggerType = triggerBlock
         ? (extractTag(triggerBlock, "type") ?? "event").toLowerCase()
@@ -666,7 +666,7 @@ function parseClock(clockBlock: string): WorldSituation["clock"] | undefined {
       };
 
       return {
-        id: extractTag(stageBlock, "id") ?? `stage-${Math.random().toString(36).slice(2, 8)}`,
+        id: extractTag(stageBlock, "id") ?? `stage-${idx}`,
         name: extractTag(stageBlock, "name") ?? "Stage",
         description: extractTag(stageBlock, "description") ?? "A stage in the clock",
         trigger,

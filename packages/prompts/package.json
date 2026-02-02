@@ -23,7 +23,8 @@
     "test:coverage": "vitest --coverage",
     "test:prompt": "tsx scripts/test-prompt.ts",
     "lint": "eslint src/",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "@langchain/core": "^0.3.0",

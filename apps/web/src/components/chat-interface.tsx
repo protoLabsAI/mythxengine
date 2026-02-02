@@ -14,13 +14,11 @@ import { useRpgAgent } from "@/hooks";
 interface ChatInterfaceProps {
   worldId: string;
   sessionId: string;
-  hasExistingSession?: boolean;
 }
 
 export function ChatInterface({
   worldId,
   sessionId,
-  hasExistingSession: _hasExistingSession = false,
 }: ChatInterfaceProps) {
   const [inputValue, setInputValue] = useState("");
   const scrollAreaRef = useRef<HTMLDivElement>(null);

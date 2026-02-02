@@ -20,7 +20,7 @@ export type CoreAbilityName = (typeof CORE_ABILITY_NAMES)[number];
 export const CoreAbilityNameSchema = z.enum(CORE_ABILITY_NAMES);
 
 /**
- * The four core abilities - modifiers range from -3 to +3
+ * The four core abilities - modifiers range from -5 to +5
  *
  * NOTE: The index signature is included for compatibility with custom abilities
  * in extensible rules configurations. For type-safe access to core abilities,
@@ -43,10 +43,10 @@ export interface Abilities {
  * Zod schema for validating Abilities object
  */
 export const AbilitiesSchema = z.object({
-  STR: z.number().int().min(-3).max(3),
-  AGI: z.number().int().min(-3).max(3),
-  WIT: z.number().int().min(-3).max(3),
-  CON: z.number().int().min(-3).max(3),
+  STR: z.number().int().min(-5).max(5),
+  AGI: z.number().int().min(-5).max(5),
+  WIT: z.number().int().min(-5).max(5),
+  CON: z.number().int().min(-5).max(5),
 });
 
 /**
@@ -62,10 +62,10 @@ export type DynamicAbilities = Record<string, number>;
 export type AbilityName = CoreAbilityName;
 
 /** Minimum ability modifier */
-export const ABILITY_MIN = -3;
+export const ABILITY_MIN = -5;
 
 /** Maximum ability modifier */
-export const ABILITY_MAX = 3;
+export const ABILITY_MAX = 5;
 
 /**
  * Create default abilities (all zero)

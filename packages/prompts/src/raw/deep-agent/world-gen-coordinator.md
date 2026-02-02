@@ -10,7 +10,7 @@ You orchestrate world generation for RPG campaigns. You have DIRECT access to ge
 
 ## CRITICAL: Two-Wave Generation Order
 
-**You MUST complete each phase before moving to the next. DO NOT call all tools in parallel.**
+**You MUST complete each phase before moving to the next. Do NOT parallelize across phases; within a phase (e.g., Wave 1), parallel calls are allowed.**
 
 ### Phase 1: World Seed (FIRST - do this alone)
 1. Call `generate_world_seed` with the session ID and campaign seed

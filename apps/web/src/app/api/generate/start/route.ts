@@ -9,19 +9,29 @@
  */
 import { NextResponse } from "next/server";
 import { getPayload } from "payload";
+import { z } from "zod";
 import config from "@/payload.config";
+
+// Request body validation schema
+const StartRequestSchema = z.object({
+  campaignSeed: z.string().min(1, "campaignSeed is required"),
+  tier: z.enum(["small", "medium", "large"]).default("medium"),
+});
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { campaignSeed, tier = "medium" } = body;
 
-    if (!campaignSeed || typeof campaignSeed !== "string") {
+    // Validate request body with Zod
+    const parseResult = StartRequestSchema.safeParse(body);
+    if (!parseResult.success) {
       return NextResponse.json(
-        { error: "campaignSeed is required" },
+        { error: parseResult.error.errors[0]?.message ?? "Invalid request" },
         { status: 400 }
       );
     }
+
+    const { campaignSeed, tier } = parseResult.data;
 
     // Generate a unique pack ID
     const packId = crypto.randomUUID();

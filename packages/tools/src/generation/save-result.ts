@@ -390,6 +390,47 @@ export const saveGenerationResultTool = defineSharedTool({
       // Parse the result based on step type and format
       const { parsed, ids } = parseResultByType(input.result, step.type, campaignSeed);
 
+      // Ensure generatedContent arrays are initialized (may be missing from loaded sessions)
+      if (!session.generation.generatedContent) {
+        session.generation.generatedContent = {
+          archetypes: [],
+          monsters: [],
+          items: [],
+          encounters: [],
+          locations: [],
+          npcs: [],
+          conditions: [],
+          factions: [],
+          narrative: null,
+          situations: [],
+          arcs: [],
+        };
+      }
+      const gc = session.generation.generatedContent;
+      gc.archetypes ??= [];
+      gc.monsters ??= [];
+      gc.items ??= [];
+      gc.encounters ??= [];
+      gc.locations ??= [];
+      gc.npcs ??= [];
+      gc.situations ??= [];
+      gc.arcs ??= [];
+
+      // Ensure expansions are initialized
+      if (!session.generation.expansions) {
+        session.generation.expansions = {
+          locations: [],
+          archetypes: [],
+          npcs: [],
+          monsters: [],
+        };
+      }
+      const exp = session.generation.expansions;
+      exp.locations ??= [];
+      exp.archetypes ??= [];
+      exp.npcs ??= [];
+      exp.monsters ??= [];
+
       // Store the parsed result in the appropriate location
       switch (step.type) {
         case "seed":

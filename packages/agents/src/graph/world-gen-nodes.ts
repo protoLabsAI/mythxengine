@@ -75,7 +75,7 @@ export function unregisterProgressPublisher(packId: string): void {
  * @deprecated Use registerProgressPublisher instead for concurrent safety
  * Kept for backwards compatibility - sets publisher for all packIds
  */
-export function setProgressPublisher(publisher: ProgressPublisher | null): void {
+export function setProgressPublisher(_publisher: ProgressPublisher | null): void {
   // For backwards compatibility, this is now a no-op
   // Use registerProgressPublisher(packId, publisher) instead
   console.warn("[world-gen] setProgressPublisher is deprecated, use registerProgressPublisher(packId, publisher)");

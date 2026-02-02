@@ -1,4 +1,20 @@
 #!/usr/bin/env sh
 
 echo "Running pre-push checks..."
-pnpm turbo typecheck test --filter="...[origin/main...HEAD]"
+
+# Determine the base ref for turbo filter
+if git rev-parse --verify origin/main >/dev/null 2>&1; then
+  BASE_REF="origin/main"
+elif git rev-parse --verify origin/HEAD >/dev/null 2>&1; then
+  BASE_REF="origin/HEAD"
+elif git rev-parse --verify main >/dev/null 2>&1; then
+  BASE_REF="main"
+elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+  BASE_REF="HEAD~1"
+else
+  echo "Error: Could not find a suitable base ref (origin/main, origin/HEAD, main, or HEAD~1)"
+  exit 1
+fi
+
+echo "Using base ref: $BASE_REF"
+pnpm turbo typecheck test --filter="...[$BASE_REF...HEAD]"

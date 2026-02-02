@@ -162,7 +162,7 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
     const description = extractTag(block, "description") ?? "";
     const text = extractTag(block, "text") ?? description;
     const gmGuidance =
-      extractTag(block, "gm_guidance") ?? triggers.join(". ") ?? "Run as written.";
+      extractTag(block, "gm_guidance") ?? (triggers.length > 0 ? triggers.join(". ") : "Run as written.");
 
     const encounter: WorldEncounter = {
       id: extractRequiredTag(block, "id"),

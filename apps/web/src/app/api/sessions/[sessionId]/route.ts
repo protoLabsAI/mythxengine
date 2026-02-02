@@ -113,7 +113,7 @@ export async function GET(
     return NextResponse.json({
       session: {
         id: doc.sessionId,
-        name: doc.name ?? `Session ${doc.sessionId.slice(0, 8)}`,
+        name: doc.name ?? `Session ${doc.sessionId?.slice(0, 8) ?? "unknown"}`,
         worldPackId: doc.worldPackId ?? state.worldPackId,
       },
       gameSnapshot,

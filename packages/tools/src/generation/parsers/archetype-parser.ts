@@ -92,8 +92,8 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
         description,
       }];
     } else if (featuresBlock) {
-      features = extractAllTags(featuresBlock, "feature").map((featureBlock) => ({
-        id: extractTag(featureBlock, "id") ?? `feature:unknown-${Math.random().toString(36).slice(2, 8)}`,
+      features = extractAllTags(featuresBlock, "feature").map((featureBlock, idx) => ({
+        id: extractTag(featureBlock, "id") ?? `feature:unknown-${idx}`,
         name: extractTag(featureBlock, "name") ?? "Unknown Feature",
         description: extractTag(featureBlock, "description") ?? "",
       }));

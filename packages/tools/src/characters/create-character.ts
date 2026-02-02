@@ -22,13 +22,13 @@ export const CreateCharacterInputSchema = z.object({
   archetypeId: z.string().optional().default("custom").describe("Archetype ID (optional)"),
   abilities: z
     .object({
-      STR: z.number().min(-3).max(3),
-      AGI: z.number().min(-3).max(3),
-      WIT: z.number().min(-3).max(3),
-      CON: z.number().min(-3).max(3),
+      STR: z.number().min(-5).max(5),
+      AGI: z.number().min(-5).max(5),
+      WIT: z.number().min(-5).max(5),
+      CON: z.number().min(-5).max(5),
     })
     .optional()
-    .describe("Ability modifiers (-3 to +3)"),
+    .describe("Ability modifiers (-5 to +5)"),
   hp: z.number().positive().optional().default(10).describe("Starting HP"),
   background: z.string().optional().default("").describe("Character background"),
   personality: z.array(z.string()).optional().default([]).describe("Personality traits"),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { GenerateInput } from "@/components/generate/generate-input";
 import { SuggestionBadges } from "@/components/generate/suggestion-badges";
@@ -25,9 +25,12 @@ export default function GeneratePage() {
   const [packId, setPackId] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Pending campaign seed - used to trigger run after WebSocket connects
+  const [pendingCampaignSeed, setPendingCampaignSeed] = useState<string | null>(null);
+  const runTriggeredRef = useRef(false);
 
   // Subscribe to WebSocket for progress updates when packId is set
-  const { progress, isConnected: _isConnected, connectionState } = useWorldGenProgress(packId ?? "");
+  const { progress, isConnected, connectionState } = useWorldGenProgress(packId ?? "");
 
   // Convert WorldGenProgress to GenerationStatus for the component
   const status: GenerationStatus = packId
@@ -39,6 +42,48 @@ export default function GeneratePage() {
         error: progress.error,
       }
     : { phase: "idle", message: "" };
+
+  // Trigger run API when WebSocket connects and we have a pending seed
+  useEffect(() => {
+    if (!packId || !pendingCampaignSeed || !isConnected || runTriggeredRef.current) {
+      return;
+    }
+
+    // Mark as triggered to prevent duplicate calls
+    runTriggeredRef.current = true;
+    const campaignSeed = pendingCampaignSeed;
+
+    const triggerRun = async () => {
+      try {
+        console.log("[GeneratePage] WebSocket connected, triggering generation:", packId);
+        const runRes = await fetch("/api/generate/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            packId,
+            campaignSeed,
+          }),
+        });
+
+        if (!runRes.ok) {
+          const data = await runRes.json();
+          throw new Error(data.error || "Failed to start generation");
+        }
+
+        console.log("[GeneratePage] Generation started:", packId);
+        setPendingCampaignSeed(null);
+      } catch (err) {
+        console.error("[GeneratePage] Error triggering run:", err);
+        setError(err instanceof Error ? err.message : "Failed to start generation");
+        setIsStarting(false);
+        setPackId(null);
+        setPendingCampaignSeed(null);
+        runTriggeredRef.current = false;
+      }
+    };
+
+    triggerRun();
+  }, [packId, pendingCampaignSeed, isConnected]);
 
   // Redirect to world page on completion
   useEffect(() => {
@@ -55,6 +100,7 @@ export default function GeneratePage() {
 
     setIsStarting(true);
     setError(null);
+    runTriggeredRef.current = false;
 
     try {
       // Step 1: Create the Worlds doc
@@ -70,24 +116,13 @@ export default function GeneratePage() {
       }
 
       const { packId: newPackId } = await startRes.json();
-      setPackId(newPackId); // This triggers WebSocket subscription
 
-      // Step 2: Trigger the agent (fire and forget)
-      const runRes = await fetch("/api/generate/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          packId: newPackId,
-          campaignSeed: campaignSeed.trim(),
-        }),
-      });
+      // Step 2: Set packId (triggers WebSocket connection) and pending seed
+      // The run API will be called by the useEffect when WebSocket connects
+      setPendingCampaignSeed(campaignSeed.trim());
+      setPackId(newPackId);
 
-      if (!runRes.ok) {
-        const data = await runRes.json();
-        throw new Error(data.error || "Failed to start generation");
-      }
-
-      console.log("[GeneratePage] Generation started:", newPackId);
+      console.log("[GeneratePage] Waiting for WebSocket connection before starting generation:", newPackId);
     } catch (err) {
       console.error("[GeneratePage] Error:", err);
       setError(err instanceof Error ? err.message : "Failed to start generation");

@@ -10,11 +10,20 @@
  */
 import { NextResponse } from "next/server";
 import { getPayload } from "payload";
+import { z } from "zod";
 import config from "@/payload.config";
 import {
   createWorldGenWorkflow,
-  setProgressPublisher,
+  registerProgressPublisher,
+  unregisterProgressPublisher,
 } from "@rpg-mcp/agents";
+
+// Request body validation schema
+const RunRequestSchema = z.object({
+  packId: z.string().min(1, "packId is required"),
+  campaignSeed: z.string().min(1, "campaignSeed is required"),
+  tier: z.enum(["small", "medium", "large"]).default("medium"),
+});
 
 // Import event bus for progress updates
 import { getEventBus, Channels, EventTypes, getActiveChannels } from "@/server/eventBus";
@@ -119,8 +128,8 @@ async function runWorldGeneration(
   console.log(`[generate/run] Target channel: ${targetChannel}`);
   console.log(`[generate/run] Subscribers on target: ${eventBus.getSubscriberCount(targetChannel)}`);
 
-  // Set up progress publisher for the workflow nodes
-  setProgressPublisher(async (pId, phase, progress, message, details) => {
+  // Register progress publisher for this specific packId (concurrent-safe)
+  registerProgressPublisher(packId, async (pId, phase, progress, message, details) => {
     await publishProgress(pId, phase, progress, message, details);
     // Also update Payload on significant phase changes
     if (["seed", "wave1", "wave2", "assembly", "complete", "error"].includes(phase)) {
@@ -212,8 +221,8 @@ async function runWorldGeneration(
       status: "generating", // Keep as generating so user can retry
     });
   } finally {
-    // Clean up progress publisher
-    setProgressPublisher(null);
+    // Clean up progress publisher for this packId
+    unregisterProgressPublisher(packId);
   }
 }
 
@@ -229,29 +238,21 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { packId, campaignSeed, tier = "medium" } = body;
 
-    if (!packId || typeof packId !== "string") {
+    // Validate request body with Zod
+    const parseResult = RunRequestSchema.safeParse(body);
+    if (!parseResult.success) {
       return NextResponse.json(
-        { error: "packId is required" },
+        { error: parseResult.error.errors[0]?.message ?? "Invalid request" },
         { status: 400 }
       );
     }
 
-    if (!campaignSeed || typeof campaignSeed !== "string") {
-      return NextResponse.json(
-        { error: "campaignSeed is required" },
-        { status: 400 }
-      );
-    }
+    const { packId, campaignSeed, tier } = parseResult.data;
 
     // Fire and forget - run in background
     // We don't await this; the agent updates Worlds doc as it progresses
-    runWorldGeneration(
-      packId,
-      campaignSeed,
-      tier as "small" | "medium" | "large"
-    ).catch((error) => {
+    runWorldGeneration(packId, campaignSeed, tier).catch((error) => {
       console.error("[generate/run] Background error:", error);
     });
 
