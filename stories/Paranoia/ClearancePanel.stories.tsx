@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { ClearancePanel } from "../../apps/web/src/components/paranoia/ClearancePanel";
+import { ClearancePanel, type ClearanceLevel } from "../../apps/web/src/components/paranoia/ClearancePanel";
 
 const meta: Meta<typeof ClearancePanel> = {
   title: "Paranoia/ClearancePanel",
@@ -173,7 +173,7 @@ export const AllClearances: Story = {
       ].map((level) => (
         <ClearancePanel
           key={level}
-          clearance={level as any}
+          clearance={level as ClearanceLevel}
           showSpectrum={false}
         />
       ))}

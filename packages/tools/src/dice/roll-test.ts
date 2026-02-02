@@ -18,6 +18,7 @@ import {
 import { createRNG, resolveTest, type RulesContext } from "@rpg-mcp/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitTestResolved } from "../events/emitters.js";
+import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
 
 /**
  * Input schema for roll_test
@@ -62,6 +63,10 @@ export const RollTestInputSchema = z.object({
     .optional()
     .default("standard")
     .describe("Effect level (impact): limited, standard (default), great"),
+  autoTickClockIds: z
+    .array(z.string())
+    .optional()
+    .describe("Clock IDs to automatically tick on partial/failure outcomes"),
 });
 
 export type RollTestInput = z.infer<typeof RollTestInputSchema>;
@@ -106,6 +111,8 @@ export interface RollTestOutput {
   consequenceGuidance?: string;
   /** Whether push is available (failure/partial outcome) */
   pushAvailable: boolean;
+  /** Clocks that were auto-ticked due to partial/failure outcome */
+  clocksTicked?: ClockTickResult[];
 }
 
 /**
@@ -215,6 +222,21 @@ export const rollTestTool = defineSharedTool({
     const pushAvailable =
       result.outcome === "failure" || result.outcome === "partial";
 
+    // Auto-tick clocks on partial/failure if specified
+    const clocksTicked = autoTickClocks(
+      session,
+      result.outcome,
+      input.autoTickClockIds,
+      ctx.eventBus,
+      input.sessionId,
+      "roll_test"
+    );
+
+    // Save session again if clocks were ticked
+    if (clocksTicked) {
+      await ctx.sessions.save(session);
+    }
+
     return {
       character: character.name,
       skill: result.skill || null,
@@ -238,6 +260,7 @@ export const rollTestTool = defineSharedTool({
       suggestedMoves,
       consequenceGuidance,
       pushAvailable,
+      clocksTicked,
     };
   },
 });

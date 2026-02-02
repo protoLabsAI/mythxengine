@@ -65,7 +65,13 @@ rpg-mcp/
 
 ### Dice Tools (2)
 - `roll_dice` - Roll any dice expression (e.g., "2d6+3", "d20")
-- `roll_test` - Perform skill/ability tests against difficulty
+- `roll_test` - Perform skill/ability tests with position/effect framing, returns five-tier outcome and suggested GM moves
+
+### Stress Tools (4) - FitD-Style Mechanics
+- `push_roll` - Spend 2 stress for +1d6 bonus after failure/partial
+- `resist_consequence` - Spend 1-3 stress to reduce consequence severity
+- `recover_stress` - Recover stress during rest (2 per short rest, all on long rest)
+- `flashback` - Spend 2 stress for retroactive preparation
 
 ### Character Tools (5)
 - `create_character` - Create a new character
@@ -263,6 +269,64 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 6. **Alexandrian Principles** - GM tools implement Three Clue Rule, fail forward, node-based design.
 
+7. **FitD-Inspired Mechanics** - Five-tier outcomes, position/effect framing, stress mechanics, and GM move suggestions.
+
+## Core Mechanics
+
+### Five-Tier Outcome System
+
+Every `roll_test` and `attack` returns an outcome:
+
+| Outcome | Margin | Description |
+|---------|--------|-------------|
+| `critical_success` | ≥10 or nat 20 | Full success + bonus effect |
+| `success` | ≥0 | Full intended effect |
+| `partial` | -4 to -1 | "Yes, but..." - effect + complication |
+| `failure` | <-4 | No success + GM move |
+| `critical_failure` | nat 1 | Disaster, severe consequences |
+
+The `success` boolean is kept for backwards compatibility: `true` for critical_success/success, `false` otherwise.
+
+### Position & Effect
+
+Set before rolling to calibrate stakes:
+
+**Position (Risk Level):**
+- `controlled` - Safe approach, minor consequences on failure
+- `risky` - Standard stakes (default)
+- `desperate` - High danger, severe consequences
+
+**Effect Level:**
+- `limited` - Partial progress even on success
+- `standard` - Full intended result (default)
+- `great` - Bonus effects beyond expectation
+
+### GM Moves
+
+On partial/failure, the system suggests contextual GM moves based on position:
+
+| Position | Suggested Moves |
+|----------|-----------------|
+| Controlled | drain_resources, reveal_unwelcome_truth |
+| Risky | inflict_harm, put_someone_in_spot, tick_clock, offer_hard_bargain |
+| Desperate | inflict_harm (severe), use_their_flaw, turn_move_against_them |
+
+### Stress Mechanics
+
+Characters track stress (max 9 by default) for FitD-style meta-currency:
+
+- **Push** - After failure/partial, spend 2 stress for +1d6 bonus
+- **Resist** - Spend 1-3 stress (by severity) to reduce consequence
+- **Flashback** - Spend 2 stress for retroactive preparation
+- **Trauma** - When stress exceeds max, gain trauma (narrative consequence)
+
+### Clock Auto-Tick
+
+Both `roll_test` and `attack` support `autoTickClockIds` parameter:
+- On partial/failure outcomes, specified clocks automatically tick
+- Results include `clocksTicked` array with stage changes
+- Events emitted for real-time sync
+
 ## Development
 
 ### Adding a Shared Tool (Recommended)
@@ -334,22 +398,23 @@ Tools are organized by domain:
 ```
 tools/
 ├── index.ts              # Registry factory, exports all tools
-├── dice.ts               # Dice rolling
-├── characters.ts         # Character CRUD
-├── sessions.ts           # Session management
-├── combat.ts             # Combat tracker
-├── time.ts               # Game time management
-├── players.ts            # Multi-player support
-├── turns.ts              # Turn coordination
-├── clocks.ts             # Situation clocks
-├── leads.ts              # Lead/clue discovery
-├── relationships.ts      # NPC relationships
-├── gm-guidance.ts        # Contextual GM advice
-├── scene-framing.ts      # Scene pacing
-├── encounters.ts         # Encounter generation
-├── investigation.ts      # Mystery tracking
-├── portable-clues.ts     # Flexible clues
-├── engagement.ts         # Engagement hooks
+├── dice/                 # Dice rolling and tests
+├── stress/               # Push, resist, flashback, recover
+├── characters/           # Character CRUD
+├── sessions/             # Session management
+├── combat/               # Combat tracker
+├── time/                 # Game time management
+├── players/              # Multi-player support
+├── turns/                # Turn coordination
+├── clocks/               # Situation clocks + auto-tick
+├── leads/                # Lead/clue discovery
+├── relationships/        # NPC relationships
+├── gm-guidance/          # Contextual GM advice
+├── scene-framing/        # Scene pacing
+├── encounters/           # Encounter generation
+├── investigation/        # Mystery tracking
+├── portable-clues/       # Flexible clues
+├── engagement/           # Engagement hooks
 ├── generation/           # World generation tools
 ├── expansion/            # World expansion tools
 └── worldpack/            # World pack management

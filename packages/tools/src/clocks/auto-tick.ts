@@ -1,0 +1,183 @@
+/**
+ * Auto-tick helper for clocks
+ *
+ * Used by roll_test and attack to automatically tick clocks on partial/failure outcomes.
+ */
+
+import type { SessionState, IEventBus, OutcomeType } from "@rpg-mcp/types";
+import { outcomeShouldTickClock } from "@rpg-mcp/engine";
+import { EventTypes } from "../events/channels.js";
+import { emitGMEvent } from "../events/emitters.js";
+
+/**
+ * Result of an auto-tick operation for a single clock
+ */
+export interface ClockTickResult {
+  clockId: string;
+  clockName: string;
+  previousStage: number;
+  currentStage: number;
+  totalStages: number;
+  stagesRemaining: number;
+  reachedDoom: boolean;
+  flagsSet?: string[];
+  narrative?: string;
+}
+
+/**
+ * Auto-tick clocks based on outcome
+ *
+ * @param session - Session state (will be mutated)
+ * @param outcome - The outcome that may trigger ticking
+ * @param clockIds - Clock IDs to potentially tick
+ * @param eventBus - Event bus for emitting clock events
+ * @param sessionId - Session ID for events
+ * @param source - Source tool for events
+ * @returns Array of tick results, or undefined if no ticking occurred
+ */
+export function autoTickClocks(
+  session: SessionState,
+  outcome: OutcomeType,
+  clockIds: string[] | undefined,
+  eventBus: IEventBus,
+  sessionId: string,
+  source: string
+): ClockTickResult[] | undefined {
+  // Check if outcome warrants ticking
+  if (!outcomeShouldTickClock(outcome)) {
+    return undefined;
+  }
+
+  // Check if there are clocks to tick
+  if (!clockIds || clockIds.length === 0) {
+    return undefined;
+  }
+
+  // Check if session has active clocks
+  if (!session.activeClocks || session.activeClocks.length === 0) {
+    return undefined;
+  }
+
+  const results: ClockTickResult[] = [];
+
+  for (const clockId of clockIds) {
+    const clockIndex = session.activeClocks.findIndex(
+      (c) => c.clockId === clockId
+    );
+    if (clockIndex === -1) {
+      // Clock not found, skip silently
+      continue;
+    }
+
+    const clock = session.activeClocks[clockIndex];
+
+    // Skip paused clocks
+    if (clock.paused) {
+      continue;
+    }
+
+    const previousStage = clock.currentStage;
+
+    // Check if at final stage (doom)
+    if (clock.currentStage >= clock.totalStages - 1) {
+      // Already at doom, process consequences
+      const finalStage = clock.stages[clock.totalStages - 1];
+      const consequences = finalStage.consequences as {
+        setFlags?: string[];
+        narrative?: string;
+      };
+
+      if (consequences.setFlags) {
+        for (const flag of consequences.setFlags) {
+          if (!session.flags.includes(flag)) {
+            session.flags.push(flag);
+          }
+        }
+      }
+
+      // Remove clock from active list
+      session.activeClocks.splice(clockIndex, 1);
+
+      // Emit doom event
+      emitGMEvent(
+        eventBus,
+        sessionId,
+        EventTypes.CLOCK_TICKED,
+        {
+          clockId: clock.clockId,
+          clockName: clock.name,
+          stage: clock.totalStages - 1,
+          doom: true,
+          autoTicked: true,
+          triggerOutcome: outcome,
+        },
+        source
+      );
+
+      results.push({
+        clockId: clock.clockId,
+        clockName: clock.name,
+        previousStage,
+        currentStage: clock.totalStages - 1,
+        totalStages: clock.totalStages,
+        stagesRemaining: 0,
+        reachedDoom: true,
+        flagsSet: consequences.setFlags,
+        narrative: consequences.narrative,
+      });
+    } else {
+      // Advance to next stage
+      clock.currentStage++;
+      const newStage = clock.stages[clock.currentStage];
+      const consequences = newStage.consequences as {
+        setFlags?: string[];
+        removeFlags?: string[];
+        narrative?: string;
+      };
+
+      if (consequences.setFlags) {
+        for (const flag of consequences.setFlags) {
+          if (!session.flags.includes(flag)) {
+            session.flags.push(flag);
+          }
+        }
+      }
+
+      if (consequences.removeFlags) {
+        session.flags = session.flags.filter(
+          (f) => !consequences.removeFlags!.includes(f)
+        );
+      }
+
+      // Emit tick event
+      emitGMEvent(
+        eventBus,
+        sessionId,
+        EventTypes.CLOCK_TICKED,
+        {
+          clockId: clock.clockId,
+          clockName: clock.name,
+          stage: clock.currentStage,
+          stagesRemaining: clock.totalStages - clock.currentStage - 1,
+          autoTicked: true,
+          triggerOutcome: outcome,
+        },
+        source
+      );
+
+      results.push({
+        clockId: clock.clockId,
+        clockName: clock.name,
+        previousStage,
+        currentStage: clock.currentStage,
+        totalStages: clock.totalStages,
+        stagesRemaining: clock.totalStages - clock.currentStage - 1,
+        reachedDoom: false,
+        flagsSet: consequences.setFlags,
+        narrative: consequences.narrative,
+      });
+    }
+  }
+
+  return results.length > 0 ? results : undefined;
+}
