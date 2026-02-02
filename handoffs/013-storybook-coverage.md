@@ -11,7 +11,7 @@ Implemented comprehensive Storybook story coverage for 35+ components across the
 
 ## Background/Context
 
-- A detailed plan existed at `~/.claude/plans/velvety-yawning-seahorse.md` defining 4 phases of story coverage
+- A 4-phase plan guided this implementation: Phase 1 (Game Components), Phase 2 (Interrupt Forms), Phase 3 (Views & Generate), Phase 4 (Low Priority). The plan specified story conventions, mock data patterns, and file organization.
 - The project uses React 19, Tailwind CSS, and the custom `@rpg-mcp/mythx-theme` design system
 - Components follow FitD (Forged in the Dark) game mechanics: five-tier outcomes, position/effect, stress mechanics
 - Many components require context providers (GameStateContext, EventBusContext, ThemeProvider) - stories simulate these with mock data
@@ -101,7 +101,7 @@ View components (GMView, PlayerView, SharedView) require GameStateContext. Stori
 | `stories/Game/*.stories.tsx` | Core game UI component stories |
 | `stories/Interrupts/_mocks.ts` | Shared mock data for interrupt forms |
 | `stories/Views/_decorators.tsx` | Mock character/combat/time data |
-| `~/.claude/plans/velvety-yawning-seahorse.md` | Original coverage plan |
+| `stories/Views/_components.tsx` | Shared React components (CharacterDetailPanel) |
 | `apps/web/src/components/game/` | Source game components |
 | `apps/web/src/components/interrupts/` | Source interrupt components |
 | `apps/web/src/components/views/` | Source view components |

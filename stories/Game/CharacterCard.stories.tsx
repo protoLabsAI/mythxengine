@@ -4,7 +4,7 @@ import {
   CharacterCard,
   CharacterCardList,
 } from "../../apps/web/src/components/game/CharacterCard";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import { createCharacter } from "../Views/_decorators";
 
 /**
  * CharacterCard displays character info with HP bar and conditions.
@@ -32,23 +32,6 @@ const meta: Meta<typeof CharacterCard> = {
 
 export default meta;
 type Story = StoryObj<typeof CharacterCard>;
-
-// Helper to create character snapshots
-const createCharacter = (
-  id: string,
-  name: string,
-  hp: number,
-  maxHp: number,
-  isPlayer: boolean,
-  conditions: string[] = []
-): CharacterSnapshot => ({
-  id,
-  name,
-  hp,
-  maxHp,
-  conditions,
-  isPlayer,
-});
 
 /**
  * Default character card
@@ -336,7 +319,7 @@ export const CombatTracker: Story = {
           variant="compact"
         />
 
-        <button
+        <button type="button"
           onClick={nextTurn}
           className="w-full mt-3 px-3 py-2 text-sm bg-amber-600 text-white rounded hover:bg-amber-700"
         >

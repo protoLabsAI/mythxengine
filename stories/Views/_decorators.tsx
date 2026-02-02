@@ -169,7 +169,7 @@ export const MockChat = ({ readonly = false }: { readonly?: boolean }) => (
             placeholder="Type a message..."
             className="flex-1 px-3 py-2 bg-gray-900 border border-gray-600 rounded text-sm text-gray-200 placeholder-gray-500"
           />
-          <button className="px-4 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700">
+          <button type="button" className="px-4 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700">
             Send
           </button>
         </div>

@@ -130,19 +130,19 @@ export const HPInteractive: Story = {
           criticalDamage={criticalDamage}
         />
         <div className="flex gap-2 mt-4">
-          <button
+          <button type="button"
             onClick={() => takeDamage(10)}
             className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700"
           >
             -10 DMG
           </button>
-          <button
+          <button type="button"
             onClick={() => takeDamage(25, true)}
             className="px-3 py-1 text-xs bg-red-800 text-white rounded hover:bg-red-900"
           >
             -25 CRIT!
           </button>
-          <button
+          <button type="button"
             onClick={() => heal(20)}
             className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
           >
@@ -346,13 +346,13 @@ export const CharacterStatusPanel: Story = {
         </div>
 
         <div className="flex gap-2 mt-4">
-          <button
+          <button type="button"
             onClick={takeDamage}
             className="flex-1 px-2 py-1 text-xs bg-red-600/50 text-red-200 rounded hover:bg-red-600"
           >
             Take Damage
           </button>
-          <button
+          <button type="button"
             onClick={addStress}
             disabled={stress >= 9}
             className="flex-1 px-2 py-1 text-xs bg-purple-600/50 text-purple-200 rounded hover:bg-purple-600 disabled:opacity-50"

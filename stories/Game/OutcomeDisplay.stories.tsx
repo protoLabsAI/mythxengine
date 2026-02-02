@@ -383,7 +383,7 @@ export const GMResolutionPanel: Story = {
       />
 
       <div className="mt-4 pt-4 border-t border-gray-700">
-        <button className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+        <button type="button" className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
           Continue Play
         </button>
       </div>

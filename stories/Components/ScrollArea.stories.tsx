@@ -12,6 +12,16 @@ const meta: Meta<typeof ScrollArea> = {
   parameters: {
     layout: "centered",
   },
+  argTypes: {
+    className: {
+      control: "text",
+      description: "Additional CSS classes for styling",
+    },
+    children: {
+      control: false,
+      description: "Content to render inside the scroll area",
+    },
+  },
 };
 
 export default meta;

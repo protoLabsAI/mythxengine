@@ -228,13 +228,26 @@ export const DialogueSequence: Story = {
       }
     };
 
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleClick();
+      }
+    };
+
     return (
       <div className="w-[500px]">
         <div className="text-xs text-gray-500 mb-2">
           Dialogue {currentIndex + 1} of {dialogues.length}
-          {!isTyping && currentIndex < dialogues.length - 1 && " - Click to continue"}
+          {!isTyping && currentIndex < dialogues.length - 1 && " - Click or press Enter to continue"}
         </div>
-        <div onClick={handleClick} className="cursor-pointer">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
+          className="cursor-pointer"
+        >
           <DialogueBox
             key={currentIndex}
             {...dialogues[currentIndex]}

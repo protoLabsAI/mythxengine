@@ -34,17 +34,22 @@ const createStatus = (
 });
 
 /**
+ * Shared render helper with 500px width wrapper
+ */
+const renderWithWidth = (args: { status: GenerationStatus }) => (
+  <div className="w-[500px]">
+    <GenerationProgress {...args} />
+  </div>
+);
+
+/**
  * Idle state - before generation starts
  */
 export const Idle: Story = {
   args: {
     status: createStatus("idle", "Ready to generate"),
   },
-  render: (args) => (
-    <div className="w-[500px]">
-      <GenerationProgress {...args} />
-    </div>
-  ),
+  render: renderWithWidth,
 };
 
 /**
@@ -54,11 +59,7 @@ export const SeedPhase: Story = {
   args: {
     status: createStatus("seed", "Creating world foundation...", 10),
   },
-  render: (args) => (
-    <div className="w-[500px]">
-      <GenerationProgress {...args} />
-    </div>
-  ),
+  render: renderWithWidth,
 };
 
 /**
@@ -68,11 +69,7 @@ export const Wave1Phase: Story = {
   args: {
     status: createStatus("wave1", "Generating archetypes, monsters, items...", 35),
   },
-  render: (args) => (
-    <div className="w-[500px]">
-      <GenerationProgress {...args} />
-    </div>
-  ),
+  render: renderWithWidth,
 };
 
 /**
@@ -82,11 +79,7 @@ export const Wave2Phase: Story = {
   args: {
     status: createStatus("wave2", "Creating situations and story arcs...", 60),
   },
-  render: (args) => (
-    <div className="w-[500px]">
-      <GenerationProgress {...args} />
-    </div>
-  ),
+  render: renderWithWidth,
 };
 
 /**
@@ -96,11 +89,7 @@ export const AssemblyPhase: Story = {
   args: {
     status: createStatus("assembly", "Assembling world pack...", 85),
   },
-  render: (args) => (
-    <div className="w-[500px]">
-      <GenerationProgress {...args} />
-    </div>
-  ),
+  render: renderWithWidth,
 };
 
 /**
@@ -110,17 +99,14 @@ export const Complete: Story = {
   args: {
     status: createStatus("complete", "World created successfully!", 100),
   },
-  render: (args) => (
-    <div className="w-[500px]">
-      <GenerationProgress {...args} />
-    </div>
-  ),
+  render: renderWithWidth,
 };
 
 /**
  * Error state - generic error
  */
-export const Error: Story = {
+export const ErrorState: Story = {
+  name: "Error",
   args: {
     status: createStatus(
       "error",
@@ -129,11 +115,7 @@ export const Error: Story = {
       "An unexpected error occurred during world generation."
     ),
   },
-  render: (args) => (
-    <div className="w-[500px]">
-      <GenerationProgress {...args} />
-    </div>
-  ),
+  render: renderWithWidth,
 };
 
 /**
@@ -148,11 +130,7 @@ export const ServiceUnavailable: Story = {
       "Service unavailable - the agent server is not running."
     ),
   },
-  render: (args) => (
-    <div className="w-[500px]">
-      <GenerationProgress {...args} />
-    </div>
-  ),
+  render: renderWithWidth,
 };
 
 /**

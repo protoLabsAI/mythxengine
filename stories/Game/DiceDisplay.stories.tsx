@@ -212,7 +212,7 @@ export const WithAnimation: Story = {
           total={12}
           animate
         />
-        <button
+        <button type="button"
           onClick={() => setKey((k) => k + 1)}
           className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
         >
@@ -266,25 +266,25 @@ export const InteractiveRoller: Story = {
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
-          <button
+          <button type="button"
             onClick={() => rollDice(20, 1, 5)}
             className="px-3 py-2 text-xs bg-red-600 text-white rounded hover:bg-red-700"
           >
             d20+5
           </button>
-          <button
+          <button type="button"
             onClick={() => rollDice(6, 2, 3)}
             className="px-3 py-2 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
           >
             2d6+3
           </button>
-          <button
+          <button type="button"
             onClick={() => rollDice(8, 3, 0)}
             className="px-3 py-2 text-xs bg-purple-600 text-white rounded hover:bg-purple-700"
           >
             3d8
           </button>
-          <button
+          <button type="button"
             onClick={() => rollDice(12, 1, 2)}
             className="px-3 py-2 text-xs bg-pink-600 text-white rounded hover:bg-pink-700"
           >

@@ -4,7 +4,7 @@ import {
   ClockDisplay,
   ClockList,
 } from "../../apps/web/src/components/game/ClockDisplay";
-import type { Clock } from "../../apps/web/src/contexts/GameStateContext";
+import { createClock } from "../Views/_decorators";
 
 /**
  * ClockDisplay shows segment-based progress/countdown clocks (FitD-style).
@@ -29,21 +29,6 @@ const meta: Meta<typeof ClockDisplay> = {
 
 export default meta;
 type Story = StoryObj<typeof ClockDisplay>;
-
-// Helper to create clock objects
-const createClock = (
-  id: string,
-  name: string,
-  segments: number,
-  filled: number,
-  type: "countdown" | "progress"
-): Clock => ({
-  id,
-  name,
-  segments,
-  filled,
-  type,
-});
 
 /**
  * Default clock display
@@ -235,14 +220,14 @@ export const InteractiveClock: Story = {
           onClick={tick}
         />
         <div className="flex gap-2">
-          <button
+          <button type="button"
             onClick={tick}
             disabled={filled >= segments}
             className="px-3 py-1 text-xs bg-amber-600 text-white rounded hover:bg-amber-700 disabled:opacity-50"
           >
             Tick Clock
           </button>
-          <button
+          <button type="button"
             onClick={reset}
             className="px-3 py-1 text-xs bg-gray-600 text-white rounded hover:bg-gray-700"
           >
@@ -366,7 +351,7 @@ export const InteractiveClockList: Story = {
       <div className="p-4 bg-gray-800 rounded-lg max-w-md">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm text-gray-300">Active Clocks</h3>
-          <button
+          <button type="button"
             onClick={addClock}
             className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
           >

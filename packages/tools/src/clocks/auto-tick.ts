@@ -21,6 +21,7 @@ export interface ClockTickResult {
   stagesRemaining: number;
   reachedDoom: boolean;
   flagsSet?: string[];
+  flagsRemoved?: string[];
   narrative?: string;
 }
 
@@ -84,6 +85,7 @@ export function autoTickClocks(
       const finalStage = clock.stages[clock.totalStages - 1];
       const consequences = finalStage.consequences as {
         setFlags?: string[];
+        removeFlags?: string[];
         narrative?: string;
       };
 
@@ -93,6 +95,12 @@ export function autoTickClocks(
             session.flags.push(flag);
           }
         }
+      }
+
+      if (consequences.removeFlags) {
+        session.flags = session.flags.filter(
+          (f) => !consequences.removeFlags!.includes(f)
+        );
       }
 
       // Remove clock from active list
@@ -123,6 +131,7 @@ export function autoTickClocks(
         stagesRemaining: 0,
         reachedDoom: true,
         flagsSet: consequences.setFlags,
+        flagsRemoved: consequences.removeFlags,
         narrative: consequences.narrative,
       });
     } else {
@@ -174,6 +183,7 @@ export function autoTickClocks(
         stagesRemaining: clock.totalStages - clock.currentStage - 1,
         reachedDoom: false,
         flagsSet: consequences.setFlags,
+        flagsRemoved: consequences.removeFlags,
         narrative: consequences.narrative,
       });
     }

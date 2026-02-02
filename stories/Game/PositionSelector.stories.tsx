@@ -299,7 +299,7 @@ export const RollSetupPanel: Story = {
           onEffectChange={setEffect}
         />
 
-        <button className="w-full mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+        <button type="button" className="w-full mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
           Roll d20 + 5
         </button>
       </div>

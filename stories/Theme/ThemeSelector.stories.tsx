@@ -41,32 +41,36 @@ const ThemeSelectorButtons = ({
   onSelect?: (id: string) => void;
 }) => {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Theme selection">
-      {themes.map((theme) => (
-        <button
-          key={theme.id}
-          onClick={() => onSelect?.(theme.id)}
-          aria-pressed={selectedId === theme.id}
-          className={`
-            px-4 py-3 min-h-[44px] border-2 text-xs transition-colors
-            ${
-              selectedId === theme.id
-                ? "bg-purple-600 text-white border-purple-400"
-                : "bg-gray-800 text-gray-200 border-gray-600 hover:border-purple-500"
-            }
-          `}
-          style={{
-            boxShadow:
-              selectedId === theme.id
-                ? "2px 2px 0 rgba(0,0,0,0.8)"
-                : "inset 2px 2px 0 rgba(0,0,0,0.5)",
-          }}
-        >
-          {showIcons && <span className="mr-2">{theme.icon}</span>}
-          {theme.displayName}
-        </button>
-      ))}
-    </div>
+    <fieldset className="border-0 p-0 m-0">
+      <legend className="sr-only">Theme selection</legend>
+      <div className="flex flex-wrap gap-2">
+        {themes.map((theme) => (
+          <button
+            type="button"
+            key={theme.id}
+            onClick={() => onSelect?.(theme.id)}
+            aria-pressed={selectedId === theme.id}
+            className={`
+              px-4 py-3 min-h-[44px] border-2 text-xs transition-colors
+              ${
+                selectedId === theme.id
+                  ? "bg-purple-600 text-white border-purple-400"
+                  : "bg-gray-800 text-gray-200 border-gray-600 hover:border-purple-500"
+              }
+            `}
+            style={{
+              boxShadow:
+                selectedId === theme.id
+                  ? "2px 2px 0 rgba(0,0,0,0.8)"
+                  : "inset 2px 2px 0 rgba(0,0,0,0.5)",
+            }}
+          >
+            {showIcons && <span className="mr-2">{theme.icon}</span>}
+            {theme.displayName}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 };
 
@@ -112,7 +116,7 @@ const ThemeToggle = ({
   const theme = themes.find((t) => t.id === selectedId) || themes[0];
 
   return (
-    <button
+    <button type="button"
       onClick={onCycle}
       aria-label={`Current theme: ${theme.displayName}. Click to cycle themes.`}
       className="min-w-[44px] min-h-[44px] px-3 py-2 border-2 border-purple-600 bg-gray-800 text-gray-200 text-base focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -287,13 +291,13 @@ export const ThemePreview: Story = {
             This is how content might look in the {selected} theme.
           </p>
           <div className="flex gap-2">
-            <button
+            <button type="button"
               className="px-4 py-2 rounded text-sm font-medium text-white"
               style={{ backgroundColor: themeColors[selected].primary }}
             >
               Primary Button
             </button>
-            <button
+            <button type="button"
               className="px-4 py-2 rounded text-sm font-medium border-2"
               style={{
                 borderColor: themeColors[selected].accent,

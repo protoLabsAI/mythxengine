@@ -222,14 +222,16 @@ function GMView({ sessionId, chatComponent }) {
       </main>
 
       <aside className="w-80 border-l">
-        <div className="p-2 border-b">
-          <ControlModeSelector
-            participantId={gmSettings?.participantId}
-            currentMode={gmSettings?.controlMode ?? "manual"}
-            onChange={(mode) => updateParticipant(gmSettings.participantId, { controlMode: mode })}
-            canChangeMode={true}
-          />
-        </div>
+        {gmSettings && (
+          <div className="p-2 border-b">
+            <ControlModeSelector
+              participantId={gmSettings.participantId}
+              currentMode={gmSettings.controlMode ?? "manual"}
+              onChange={(mode) => updateParticipant(gmSettings.participantId, { controlMode: mode })}
+              canChangeMode={true}
+            />
+          </div>
+        )}
         <OutcomePanel mode="gm" />
         <GMToolsPanel />
       </aside>

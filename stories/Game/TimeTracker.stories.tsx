@@ -195,25 +195,25 @@ export const InteractiveTime: Story = {
         <TimeTracker time={time} variant="detailed" />
 
         <div className="flex gap-2">
-          <button
+          <button type="button"
             onClick={() => advanceTime(30)}
             className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
           >
             +30 min
           </button>
-          <button
+          <button type="button"
             onClick={() => advanceTime(60)}
             className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
           >
             +1 hour
           </button>
-          <button
+          <button type="button"
             onClick={() => advanceTime(360)}
             className="px-3 py-1 text-xs bg-purple-600 text-white rounded hover:bg-purple-700"
           >
             +6 hours
           </button>
-          <button
+          <button type="button"
             onClick={() => setTime({ day: 1, hour: 8, minute: 0 })}
             className="px-3 py-1 text-xs bg-gray-600 text-white rounded hover:bg-gray-700"
           >
@@ -266,7 +266,7 @@ export const AutoAdvancing: Story = {
       <div className="space-y-4">
         <TimeTracker time={time} variant="detailed" />
 
-        <button
+        <button type="button"
           onClick={() => setRunning(!running)}
           className={`px-4 py-2 text-sm rounded ${
             running

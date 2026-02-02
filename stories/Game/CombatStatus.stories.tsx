@@ -193,13 +193,13 @@ export const InteractiveTurns: Story = {
         />
 
         <div className="flex gap-2 mt-3">
-          <button
+          <button type="button"
             onClick={nextTurn}
             className="flex-1 px-3 py-2 text-sm bg-amber-600 text-white rounded hover:bg-amber-700"
           >
             Next Turn
           </button>
-          <button
+          <button type="button"
             onClick={reset}
             className="px-3 py-2 text-sm bg-gray-600 text-white rounded hover:bg-gray-700"
           >
@@ -346,10 +346,10 @@ export const GMPanelContext: Story = {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-medium text-gray-200">Combat Tracker</h2>
           <div className="flex gap-2">
-            <button className="px-2 py-1 text-xs bg-green-600 text-white rounded">
+            <button type="button" className="px-2 py-1 text-xs bg-green-600 text-white rounded">
               Start
             </button>
-            <button className="px-2 py-1 text-xs bg-red-600 text-white rounded">
+            <button type="button" className="px-2 py-1 text-xs bg-red-600 text-white rounded">
               End
             </button>
           </div>
@@ -359,10 +359,10 @@ export const GMPanelContext: Story = {
 
         <div className="mt-4 pt-4 border-t border-gray-700">
           <div className="flex gap-2">
-            <button className="flex-1 px-3 py-2 text-sm bg-amber-600 text-white rounded">
+            <button type="button" className="flex-1 px-3 py-2 text-sm bg-amber-600 text-white rounded">
               Next Turn
             </button>
-            <button className="px-3 py-2 text-sm bg-blue-600 text-white rounded">
+            <button type="button" className="px-3 py-2 text-sm bg-blue-600 text-white rounded">
               Add Combatant
             </button>
           </div>

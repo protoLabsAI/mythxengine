@@ -183,7 +183,7 @@ export const EnteringAnimation: Story = {
 
     return (
       <div className="space-y-4">
-        <button
+        <button type="button"
           onClick={() => setShow(!show)}
           className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
         >
@@ -210,7 +210,7 @@ export const RemovingAnimation: Story = {
     return (
       <div className="space-y-4">
         <ConditionBadge name="poisoned" duration={1} removing={removing} />
-        <button
+        <button type="button"
           onClick={() => {
             setRemoving(true);
             setTimeout(() => setRemoving(false), 500);
@@ -363,7 +363,7 @@ export const InteractiveConditionList: Story = {
       <div className="space-y-4 p-4 bg-gray-800 rounded-lg">
         <div className="flex items-center justify-between">
           <h3 className="text-sm text-gray-300">Active Conditions</h3>
-          <button
+          <button type="button"
             onClick={addCondition}
             className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
           >

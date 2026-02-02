@@ -216,6 +216,15 @@ interface CreateSoloSessionInput {
 }
 
 async function createSoloSession(input: CreateSoloSessionInput) {
+  // Validate aiPartySize
+  if (
+    !Number.isInteger(input.aiPartySize) ||
+    input.aiPartySize < 0 ||
+    input.aiPartySize > 3
+  ) {
+    throw new Error("aiPartySize must be an integer between 0 and 3");
+  }
+
   const session = await createSession({
     worldPackId: input.worldPackId,
     mode: "solo",

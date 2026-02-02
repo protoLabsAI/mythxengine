@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React, { useState } from "react";
-import { SuggestionBadges } from "../../apps/web/src/components/generate/suggestion-badges";
+import { useState } from "react";
+import { SuggestionBadges } from "@/components/generate/suggestion-badges";
 
 /**
  * SuggestionBadges displays clickable suggestion pills for quick world generation.

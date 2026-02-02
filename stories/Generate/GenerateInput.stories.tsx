@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React, { useState } from "react";
+import { action } from "@storybook/addon-actions";
+import React, { useState, useEffect, useRef } from "react";
 import { GenerateInput } from "../../apps/web/src/components/generate/generate-input";
+
+const onSubmitAction = action("onSubmit");
 
 /**
  * GenerateInput is the main text input for world generation.
@@ -15,6 +18,7 @@ const meta: Meta<typeof GenerateInput> = {
   argTypes: {
     disabled: { control: "boolean" },
     placeholder: { control: "text" },
+    onSubmit: { action: "onSubmit" },
   },
 };
 
@@ -26,7 +30,7 @@ type Story = StoryObj<typeof GenerateInput>;
  */
 export const Default: Story = {
   args: {
-    onSubmit: (value) => console.log("Submitted:", value),
+    onSubmit: onSubmitAction,
     placeholder: "Describe your world...",
     disabled: false,
   },
@@ -42,7 +46,7 @@ export const Default: Story = {
  */
 export const Disabled: Story = {
   args: {
-    onSubmit: (value) => console.log("Submitted:", value),
+    onSubmit: onSubmitAction,
     placeholder: "Describe your world...",
     disabled: true,
   },
@@ -58,7 +62,7 @@ export const Disabled: Story = {
  */
 export const CustomPlaceholder: Story = {
   args: {
-    onSubmit: (value) => console.log("Submitted:", value),
+    onSubmit: onSubmitAction,
     placeholder: "A dark fantasy realm where ancient gods still walk among mortals...",
     disabled: false,
   },
@@ -76,11 +80,21 @@ export const Interactive: Story = {
   render: () => {
     const [submitted, setSubmitted] = useState<string | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
+    const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+      return () => {
+        if (timeoutRef.current) {
+          clearTimeout(timeoutRef.current);
+        }
+      };
+    }, []);
 
     const handleSubmit = (value: string) => {
+      onSubmitAction(value);
       setSubmitted(value);
       setIsGenerating(true);
-      setTimeout(() => {
+      timeoutRef.current = setTimeout(() => {
         setIsGenerating(false);
       }, 2000);
     };
@@ -114,7 +128,7 @@ export const WithExampleText: Story = {
           Try editing and submitting this example:
         </div>
         <GenerateInput
-          onSubmit={(v) => console.log("Submitted:", v)}
+          onSubmit={onSubmitAction}
           placeholder="Describe your world..."
         />
       </div>
@@ -145,7 +159,7 @@ export const WorldPromptExamples: Story = {
         ))}
         <div className="pt-4">
           <GenerateInput
-            onSubmit={(v) => console.log("Submitted:", v)}
+            onSubmit={onSubmitAction}
             placeholder="Or describe your own world..."
           />
         </div>
