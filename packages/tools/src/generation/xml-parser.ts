@@ -134,6 +134,27 @@ export function extractRequiredInt(output: string, tag: string): number {
 }
 
 /**
+ * Extract an integer from a tag, clamped to a min/max range.
+ * Useful for ability scores where LLMs may generate out-of-bounds values.
+ *
+ * @param output - The string to search in
+ * @param tag - The tag name
+ * @param min - Minimum value (inclusive)
+ * @param max - Maximum value (inclusive)
+ * @returns The parsed and clamped integer
+ * @throws Error if tag not found or not a valid integer
+ */
+export function extractClampedInt(
+  output: string,
+  tag: string,
+  min: number,
+  max: number
+): number {
+  const value = extractRequiredInt(output, tag);
+  return Math.max(min, Math.min(max, value));
+}
+
+/**
  * Extract an optional integer from a tag.
  *
  * @param output - The string to search in
@@ -150,6 +171,31 @@ export function extractOptionalInt(
   }
   const parsed = parseInt(content, 10);
   return isNaN(parsed) ? undefined : parsed;
+}
+
+/**
+ * Extract an optional integer from a tag, clamped to a min/max range.
+ * Returns defaultValue if tag not found.
+ *
+ * @param output - The string to search in
+ * @param tag - The tag name
+ * @param min - Minimum value (inclusive)
+ * @param max - Maximum value (inclusive)
+ * @param defaultValue - Value to return if tag not found
+ * @returns The parsed and clamped integer, or defaultValue
+ */
+export function extractOptionalClampedInt(
+  output: string,
+  tag: string,
+  min: number,
+  max: number,
+  defaultValue: number
+): number {
+  const value = extractOptionalInt(output, tag);
+  if (value === undefined) {
+    return defaultValue;
+  }
+  return Math.max(min, Math.min(max, value));
 }
 
 /**

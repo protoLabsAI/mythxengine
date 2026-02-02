@@ -2,6 +2,7 @@
  * Monster XML Parser
  *
  * Parses XML output for monsters into WorldMonster schema.
+ * Aligned with world-generator.md prompt format.
  */
 
 import { WorldMonsterSchema, type WorldMonster } from "@rpg-mcp/worlds";
@@ -9,72 +10,29 @@ import {
   extractRequiredTag,
   extractTag,
   extractAllTags,
-  extractRequiredInt,
   extractOptionalInt,
-  extractRequiredEnum,
+  extractOptionalClampedInt,
 } from "../xml-parser.js";
 
-const THREAT_VALUES = ["minion", "standard", "elite", "boss"] as const;
-const ABILITY_VALUES = ["STR", "AGI", "WIT", "CON"] as const;
-const MORALE_CHECK_VALUES = ["belowHalfHP", "allyDies", "firstHit", "never"] as const;
-const RANGE_VALUES = ["melee", "ranged", "any"] as const;
-const TARGET_PRIORITY_VALUES = ["weakest", "strongest", "nearest", "random"] as const;
+type Threat = "minion" | "standard" | "elite" | "boss";
 
 /**
  * Parse monsters from XML output.
  *
- * Expected format:
+ * Expected format (from world-generator.md prompt):
  * ```xml
  * <monsters>
- *   <monster>
- *     <id>monster:shadow-hound</id>
- *     <name>Shadow Hound</name>
- *     <description>A beast of living darkness, eyes gleaming with malevolent intelligence.</description>
- *
- *     <hp>12</hp>
- *     <armor>1</armor>
- *     <threat>standard</threat>
- *
- *     <abilities>
- *       <str>1</str>
- *       <agi>2</agi>
- *       <wit>-1</wit>
- *       <con>0</con>
- *     </abilities>
- *
- *     <attacks>
- *       <attack>
- *         <name>Shadow Bite</name>
- *         <ability>AGI</ability>
- *         <damage>1d8</damage>
- *         <properties>
- *           <property>reach</property>
- *         </properties>
- *         <flavor>The hound's jaws phase through armor.</flavor>
- *       </attack>
- *     </attacks>
- *
- *     <special_abilities>
- *       <ability>Shadow Meld: Can hide in any shadow as a bonus action.</ability>
- *       <ability>Pack Tactics: Advantage when ally is adjacent to target.</ability>
- *     </special_abilities>
- *
- *     <morale>
- *       <threshold>6</threshold>
- *       <check_when>belowHalfHP</check_when>
- *       <flees_below_hp>3</flees_below_hp>
- *     </morale>
- *
- *     <tactics>
- *       <preferred_range>melee</preferred_range>
- *       <target_priority>weakest</target_priority>
- *       <special_behavior>Attempts to flank with pack members.</special_behavior>
- *     </tactics>
- *
- *     <lore>Shadow hounds are bound to dark masters through blood rituals...</lore>
- *     <encounter_text>Crimson eyes materialize from the darkness, followed by a low growl...</encounter_text>
- *     <death_text>The hound dissolves into wisps of shadow, its eyes fading last.</death_text>
- *   </monster>
+ * <monster>
+ * <id>monster:slug-name</id>
+ * <name>Display Name</name>
+ * <threat_tier>minion|standard|elite|boss</threat_tier>
+ * <hp>8</hp>
+ * <damage>1d6</damage>
+ * <description>Appearance and behavior</description>
+ * <tactics>How it fights</tactics>
+ * <special_abilities><ability><name>Name</name><description>Effect</description></ability></special_abilities>
+ * <loot><item>item:dropped-item</item></loot>
+ * </monster>
  * </monsters>
  * ```
  */
@@ -83,69 +41,127 @@ export function parseMonstersXML(output: string): WorldMonster[] {
   const monsterBlocks = extractAllTags(monstersBlock, "monster");
 
   return monsterBlocks.map((block) => {
-    // Parse abilities
-    const abilitiesBlock = extractRequiredTag(block, "abilities");
-    const abilities = {
-      STR: extractRequiredInt(abilitiesBlock, "str"),
-      AGI: extractRequiredInt(abilitiesBlock, "agi"),
-      WIT: extractRequiredInt(abilitiesBlock, "wit"),
-      CON: extractRequiredInt(abilitiesBlock, "con"),
+    // Parse abilities - each stat is optional with default 0, clamped to -3..3
+    const abilitiesBlock = extractTag(block, "abilities");
+    const abilities = abilitiesBlock
+      ? {
+          STR: extractOptionalClampedInt(abilitiesBlock, "str", -3, 3, 0),
+          AGI: extractOptionalClampedInt(abilitiesBlock, "agi", -3, 3, 0),
+          WIT: extractOptionalClampedInt(abilitiesBlock, "wit", -3, 3, 0),
+          CON: extractOptionalClampedInt(abilitiesBlock, "con", -3, 3, 0),
+        }
+      : { STR: 0, AGI: 0, WIT: 0, CON: 0 };
+
+    // Parse threat - try threat_tier first, then threat
+    let threatRaw = extractTag(block, "threat_tier") ?? extractTag(block, "threat") ?? "standard";
+    threatRaw = threatRaw.toLowerCase().trim();
+    const threatMap: Record<string, Threat> = {
+      minion: "minion",
+      standard: "standard",
+      elite: "elite",
+      boss: "boss",
+      normal: "standard",
+      weak: "minion",
+      strong: "elite",
     };
+    const threat: Threat = threatMap[threatRaw] ?? "standard";
 
-    // Parse attacks
-    const attacksBlock = extractRequiredTag(block, "attacks");
-    const attacks = extractAllTags(attacksBlock, "attack").map((attackBlock) => {
-      const propsBlock = extractTag(attackBlock, "properties");
-      return {
-        name: extractRequiredTag(attackBlock, "name"),
-        ability: extractRequiredEnum(attackBlock, "ability", ABILITY_VALUES),
-        damage: extractRequiredTag(attackBlock, "damage"),
-        properties: propsBlock ? extractAllTags(propsBlock, "property") : undefined,
-        flavor: extractRequiredTag(attackBlock, "flavor"),
-      };
-    });
+    // Parse HP
+    const hp = extractOptionalInt(block, "hp") ?? 8;
 
-    // Parse special abilities
+    // Parse armor (optional, default to 0)
+    const armor = extractOptionalInt(block, "armor") ?? 0;
+
+    // Parse attacks - try explicit block or create from damage
+    const attacksBlock = extractTag(block, "attacks");
+    let attacks: { name: string; ability: "STR" | "AGI" | "WIT" | "CON"; damage: string; properties?: string[]; flavor: string }[];
+
+    if (attacksBlock) {
+      attacks = extractAllTags(attacksBlock, "attack").map((attackBlock) => {
+        const propsBlock = extractTag(attackBlock, "properties");
+        const abilityRaw = (extractTag(attackBlock, "ability") ?? "STR").toUpperCase();
+        return {
+          name: extractTag(attackBlock, "name") ?? "Attack",
+          ability: (["STR", "AGI", "WIT", "CON"].includes(abilityRaw) ? abilityRaw : "STR") as "STR" | "AGI" | "WIT" | "CON",
+          damage: extractTag(attackBlock, "damage") ?? "1d6",
+          properties: propsBlock ? extractAllTags(propsBlock, "property") : undefined,
+          flavor: extractTag(attackBlock, "flavor") ?? "",
+        };
+      });
+    } else {
+      // Create default attack from damage tag
+      const damage = extractTag(block, "damage") ?? "1d6";
+      const name = extractRequiredTag(block, "name");
+      attacks = [{
+        name: `${name} Attack`,
+        ability: "STR" as const,
+        damage,
+        properties: undefined,
+        flavor: "",
+      }];
+    }
+
+    // Parse special abilities - handle both formats
     const specialAbilitiesBlock = extractTag(block, "special_abilities");
-    const specialAbilities = specialAbilitiesBlock
-      ? extractAllTags(specialAbilitiesBlock, "ability")
-      : [];
+    let specialAbilities: string[] = [];
 
-    // Parse morale
-    const moraleBlock = extractRequiredTag(block, "morale");
-    const morale = {
-      threshold: extractRequiredInt(moraleBlock, "threshold"),
-      checkWhen: extractRequiredEnum(moraleBlock, "check_when", MORALE_CHECK_VALUES),
-      fleesBelowHP: extractOptionalInt(moraleBlock, "flees_below_hp"),
-    };
+    if (specialAbilitiesBlock) {
+      // Try structured format first
+      const abilityBlocks = extractAllTags(specialAbilitiesBlock, "ability");
+      specialAbilities = abilityBlocks.map((ab) => {
+        const name = extractTag(ab, "name");
+        const desc = extractTag(ab, "description");
+        if (name && desc) {
+          return `${name}: ${desc}`;
+        }
+        return ab; // Plain text ability
+      });
+    }
 
-    // Parse tactics
-    const tacticsBlock = extractRequiredTag(block, "tactics");
-    const tactics = {
-      preferredRange: extractRequiredEnum(tacticsBlock, "preferred_range", RANGE_VALUES),
-      targetPriority: extractRequiredEnum(
-        tacticsBlock,
-        "target_priority",
-        TARGET_PRIORITY_VALUES
-      ),
-      specialBehavior: extractTag(tacticsBlock, "special_behavior"),
-    };
+    // Parse morale - try explicit block or use defaults
+    const moraleBlock = extractTag(block, "morale");
+    const morale = moraleBlock
+      ? {
+          threshold: extractOptionalInt(moraleBlock, "threshold") ?? 6,
+          checkWhen: (extractTag(moraleBlock, "check_when") ?? "belowHalfHP") as "belowHalfHP" | "allyDies" | "firstHit" | "never",
+          fleesBelowHP: extractOptionalInt(moraleBlock, "flees_below_hp"),
+        }
+      : {
+          threshold: 6,
+          checkWhen: "belowHalfHP" as const,
+          fleesBelowHP: undefined,
+        };
+
+    // Parse tactics - try explicit block or use description
+    const tacticsBlock = extractTag(block, "tactics");
+    const tacticsDesc = extractTag(block, "tactics");
+    const tactics = tacticsBlock && extractTag(tacticsBlock, "preferred_range")
+      ? {
+          preferredRange: (extractTag(tacticsBlock, "preferred_range") ?? "melee") as "melee" | "ranged" | "any",
+          targetPriority: (extractTag(tacticsBlock, "target_priority") ?? "nearest") as "weakest" | "strongest" | "nearest" | "random",
+          specialBehavior: extractTag(tacticsBlock, "special_behavior"),
+        }
+      : {
+          preferredRange: "melee" as const,
+          targetPriority: "nearest" as const,
+          specialBehavior: tacticsDesc || undefined,
+        };
 
     const monster: WorldMonster = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
-      description: extractRequiredTag(block, "description"),
-      hp: extractRequiredInt(block, "hp"),
-      armor: extractRequiredInt(block, "armor"),
+      description: extractTag(block, "description") ?? "",
+      hp,
+      armor,
       abilities,
-      threat: extractRequiredEnum(block, "threat", THREAT_VALUES),
+      threat,
       attacks,
       specialAbilities,
       morale,
       tactics,
-      lore: extractRequiredTag(block, "lore"),
-      encounterText: extractRequiredTag(block, "encounter_text"),
-      deathText: extractRequiredTag(block, "death_text"),
+      lore: extractTag(block, "lore") ?? "",
+      encounterText: extractTag(block, "encounter_text") ?? extractTag(block, "description") ?? "",
+      deathText: extractTag(block, "death_text") ?? "",
     };
 
     // Validate against Zod schema

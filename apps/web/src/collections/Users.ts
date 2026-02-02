@@ -15,7 +15,7 @@ export const Users: CollectionConfig = {
   auth: true,
   access: {
     read: ({ req }) => Boolean(req.user),
-    create: ({ req }) => {
+    create: ({ req: _req }) => {
       // Allow first user creation (for initial setup)
       // After that, only admins can create
       // TODO: Production - check if any users exist, then require admin

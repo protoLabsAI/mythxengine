@@ -6,4 +6,8 @@
 
 export * from "./state.js";
 export * from "./builder.js";
-export * from "./world-gen-builder.js";
+
+// Deterministic world generation workflow
+export * from "./world-gen-state.js";
+export * from "./world-gen-nodes.js";
+export * from "./world-gen-workflow.js";

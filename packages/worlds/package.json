@@ -8,15 +8,21 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
     "./schema": {
       "types": "./dist/schema/index.d.ts",
+      "import": "./dist/schema/index.js",
       "default": "./dist/schema/index.js"
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "type-check": "tsc --noEmit",
     "clean": "rm -rf dist"
   },
   "dependencies": {
@@ -24,6 +30,7 @@
     "zod": "^3.23.0"
   },
   "devDependencies": {
+    "tsup": "^8.5.1",
     "typescript": "^5.7.0"
   }
 }

@@ -160,18 +160,25 @@ describe("parseArchetypesXML", () => {
     expect(archetypes[0].features).toEqual([]);
   });
 
-  it("throws for missing required fields", () => {
+  it("uses fallbacks for missing optional fields", () => {
     const xml = `
       <archetypes>
         <archetype>
           <id>archetype:incomplete</id>
           <name>Incomplete</name>
-          <!-- missing tagline and other required fields -->
+          <!-- missing tagline and other optional fields -->
         </archetype>
       </archetypes>
     `;
 
-    expect(() => parseArchetypesXML(xml)).toThrow();
+    // Parser now uses sensible defaults instead of throwing
+    const archetypes = parseArchetypesXML(xml);
+    expect(archetypes).toHaveLength(1);
+    expect(archetypes[0].id).toBe("archetype:incomplete");
+    expect(archetypes[0].name).toBe("Incomplete");
+    // Missing fields get defaults
+    expect(archetypes[0].tagline).toBe("");
+    expect(archetypes[0].features).toEqual([]);
   });
 });
 

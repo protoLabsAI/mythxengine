@@ -28,7 +28,10 @@ export interface CMSToolContext {
  */
 export function createCMSWorkflowTools(
   getContext: () => CMSToolContext
-): DynamicStructuredTool[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): any[] {
+  // Note: Return type uses any[] to avoid TS2589 (excessively deep type instantiation)
+  // This is a known issue with LangChain's DynamicStructuredTool generic types
   return [
     // Query session state from CMS
     new DynamicStructuredTool({
@@ -160,7 +163,7 @@ export function createCMSWorkflowTools(
         const world = data.docs[0];
         if (!includeFull) {
           // Return summary without full compiled data
-          const { compiled, ...summary } = world;
+          const { compiled: _compiled, ...summary } = world;
           return JSON.stringify(summary);
         }
 

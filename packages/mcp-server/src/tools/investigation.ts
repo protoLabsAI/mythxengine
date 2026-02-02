@@ -13,7 +13,7 @@ import { sessionManager } from "../state/manager.js";
 const INVESTIGATION_STATUS = ["active", "solved", "cold", "abandoned"] as const;
 
 // Hypothesis status
-const HYPOTHESIS_STATUS = ["active", "confirmed", "refuted", "abandoned"] as const;
+const _HYPOTHESIS_STATUS = ["active", "confirmed", "refuted", "abandoned"] as const;
 
 // Test result
 const TEST_RESULTS = ["untested", "supports", "refutes", "inconclusive"] as const;
@@ -47,7 +47,7 @@ interface Investigation {
   hypotheses: Array<{
     id: string;
     statement: string;
-    status: typeof HYPOTHESIS_STATUS[number];
+    status: typeof _HYPOTHESIS_STATUS[number];
     supportingEvidence: string[];
     contradictingEvidence: string[];
     tests: Array<{

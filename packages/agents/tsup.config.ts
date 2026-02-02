@@ -7,12 +7,9 @@ export default defineConfig({
     "subagents/index": "src/subagents/index.ts",
   },
   format: ["esm"],
-  dts: {
-    compilerOptions: {
-      composite: false,
-      incremental: false,
-    },
-  },
+  // Skip dts in tsup - workers don't respect NODE_OPTIONS memory limits
+  // Declaration files generated via separate tsc --emitDeclarationOnly
+  dts: false,
   sourcemap: true,
   clean: true,
   splitting: false,
@@ -24,6 +21,7 @@ export default defineConfig({
     "@rpg-mcp/prompts",
     "@rpg-mcp/tools",
     "@rpg-mcp/types",
+    "@rpg-mcp/worlds",
     "zod",
   ],
 });

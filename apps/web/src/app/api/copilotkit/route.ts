@@ -34,8 +34,8 @@ export const POST = async (req: NextRequest) => {
         console.log(`    - ${c.description}: ${c.value}`);
       });
     }
-  } catch (e) {
-    console.log("[/api/copilotkit] Could not parse request body for debugging");
+  } catch (err) {
+    console.error("[/api/copilotkit] Could not parse request body for debugging:", err);
   }
 
   // Validate environment variables at the API route boundary

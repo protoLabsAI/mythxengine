@@ -254,7 +254,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 3. **File-based Persistence** - Sessions stored as JSON files for simplicity.
 
-4. **Type Safety** - Full TypeScript with Zod validation at boundaries.
+4. **Type Safety** - Full TypeScript with Zod validation at boundaries. **Never use `any` type** - always use proper types from the appropriate packages (e.g., `WorldContentPack` from `@rpg-mcp/worlds`, `SessionState` from `@rpg-mcp/types`). If types are missing, add them to the source package rather than using `any`.
 
 5. **Tiered Access** - World packs accessible via summary (~15KB) or full pack, with on-demand lookup tools.
 

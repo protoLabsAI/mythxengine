@@ -10,13 +10,8 @@ import { useRpgAgent } from "@/hooks";
 import type {
   CharacterSnapshot,
   CombatSnapshot,
-  TimeSnapshot,
   GameSnapshot,
-  AgentState,
 } from "@rpg-mcp/types";
-
-// Re-export from shared types (avoid duplicate interface)
-type RPGAgentState = AgentState;
 
 // ============================================================================
 // Route Param Validation

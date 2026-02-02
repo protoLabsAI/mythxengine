@@ -62,15 +62,16 @@ export const generateArcsTool = defineSharedTool({
 
     const worldSeed = session.generation.worldSeed as WorldSeedForArcs;
 
-    // Get existing situations for references
-    const existingSituations = session.generation.generatedContent.situations as Array<{
+    // Get existing situations for references - be defensive about undefined
+    const existingSituations = (session.generation.generatedContent?.situations ??
+      []) as Array<{
       id: string;
       name: string;
       description: string;
       layer?: number;
     }>;
 
-    if (existingSituations.length === 0) {
+    if (!existingSituations || existingSituations.length === 0) {
       throw new Error(
         "No situations found. Call generate_situations first to create situations to group into arcs."
       );

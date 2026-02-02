@@ -2,6 +2,7 @@
  * Location XML Parser
  *
  * Parses XML output for locations into WorldLocation schema.
+ * Aligned with world-generator.md prompt format.
  */
 
 import { WorldLocationSchema, type WorldLocation } from "@rpg-mcp/worlds";
@@ -9,58 +10,34 @@ import {
   extractRequiredTag,
   extractTag,
   extractAllTags,
-  extractRequiredEnum,
 } from "../xml-parser.js";
 
-const LOCATION_TYPE_VALUES = [
+const _LOCATION_TYPE_VALUES = [
   "settlement",
   "dungeon",
   "wilderness",
   "landmark",
   "building",
 ] as const;
+type LocationType = (typeof _LOCATION_TYPE_VALUES)[number];
 
 /**
  * Parse locations from XML output.
  *
- * Expected format:
+ * Expected format (from world-generator.md prompt):
  * ```xml
  * <locations>
- *   <location>
- *     <id>location:rusty-anchor</id>
- *     <name>The Rusty Anchor</name>
- *     <description>A weathered dockside tavern where sailors trade stories and secrets.</description>
- *     <type>building</type>
- *     <atmosphere>Smoke hangs in the air, mingling with the smell of salt and cheap ale.</atmosphere>
- *
- *     <features>
- *       <feature>A hidden back room for private meetings</feature>
- *       <feature>A trapdoor leading to smuggling tunnels</feature>
- *       <feature>An ancient anchor mounted above the bar</feature>
- *     </features>
- *
- *     <connections>
- *       <connection>location:docks</connection>
- *       <connection>location:smuggler-tunnels</connection>
- *     </connections>
- *
- *     <encounters>
- *       <encounter>encounter:bar-brawl</encounter>
- *       <encounter>encounter:informant-meeting</encounter>
- *     </encounters>
- *
- *     <npcs>
- *       <npc>npc:one-eyed-jack</npc>
- *       <npc>npc:mysterious-stranger</npc>
- *     </npcs>
- *
- *     <secrets>
- *       <secret>The anchor is actually enchanted and points to buried treasure</secret>
- *       <secret>The owner is a retired pirate with a bounty on his head</secret>
- *     </secrets>
- *
- *     <gm_notes>This is a hub for information. Most NPCs here know rumors.</gm_notes>
- *   </location>
+ * <location>
+ * <id>location:slug-name</id>
+ * <name>Display Name</name>
+ * <type>urban|wilderness|dungeon|building</type>
+ * <description>Physical description and atmosphere</description>
+ * <atmosphere>Sensory details</atmosphere>
+ * <connections><connection>location:other-id</connection></connections>
+ * <features><feature>Notable feature</feature></features>
+ * <hazards><hazard>Environmental danger</hazard></hazards>
+ * <secrets><secret>Hidden information</secret></secrets>
+ * </location>
  * </locations>
  * ```
  */
@@ -69,10 +46,42 @@ export function parseLocationsXML(output: string): WorldLocation[] {
   const locationBlocks = extractAllTags(locationsBlock, "location");
 
   return locationBlocks.map((block) => {
+    // Parse type with mapping for prompt values
+    let typeRaw = extractTag(block, "type") ?? "landmark";
+    typeRaw = typeRaw.toLowerCase().trim();
+
+    // Map prompt values to schema values
+    const typeMap: Record<string, LocationType> = {
+      urban: "settlement",
+      city: "settlement",
+      town: "settlement",
+      village: "settlement",
+      settlement: "settlement",
+      dungeon: "dungeon",
+      cave: "dungeon",
+      ruin: "dungeon",
+      wilderness: "wilderness",
+      forest: "wilderness",
+      mountain: "wilderness",
+      plains: "wilderness",
+      landmark: "landmark",
+      building: "building",
+      tavern: "building",
+      shop: "building",
+      temple: "building",
+    };
+    const locationType: LocationType = typeMap[typeRaw] ?? "landmark";
+
     // Parse features
     const featuresBlock = extractTag(block, "features");
     const features = featuresBlock
       ? extractAllTags(featuresBlock, "feature")
+      : [];
+
+    // Parse hazards and add to features
+    const hazardsBlock = extractTag(block, "hazards");
+    const hazards = hazardsBlock
+      ? extractAllTags(hazardsBlock, "hazard").map((h) => `Hazard: ${h}`)
       : [];
 
     // Parse connections
@@ -100,10 +109,10 @@ export function parseLocationsXML(output: string): WorldLocation[] {
     const location: WorldLocation = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
-      description: extractRequiredTag(block, "description"),
-      type: extractRequiredEnum(block, "type", LOCATION_TYPE_VALUES),
-      atmosphere: extractRequiredTag(block, "atmosphere"),
-      features,
+      description: extractTag(block, "description") ?? "",
+      type: locationType,
+      atmosphere: extractTag(block, "atmosphere") ?? "",
+      features: [...features, ...hazards],
       connections,
       encounters,
       npcs,

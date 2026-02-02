@@ -38,6 +38,13 @@ export const Sessions: CollectionConfig = {
       },
     },
     {
+      name: 'name',
+      type: 'text',
+      admin: {
+        description: 'Display name for the session',
+      },
+    },
+    {
       name: 'worldPackId',
       type: 'text',
       index: true,

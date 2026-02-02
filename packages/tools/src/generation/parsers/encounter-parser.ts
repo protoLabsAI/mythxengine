@@ -2,6 +2,7 @@
  * Encounter XML Parser
  *
  * Parses XML output for encounters into WorldEncounter schema.
+ * Aligned with world-generator.md prompt format.
  */
 
 import { WorldEncounterSchema, type WorldEncounter } from "@rpg-mcp/worlds";
@@ -9,116 +10,53 @@ import {
   extractRequiredTag,
   extractTag,
   extractAllTags,
-  extractRequiredInt,
-  extractRequiredEnum,
-  extractOptionalEnum,
+  extractOptionalInt,
   extractBoolean,
 } from "../xml-parser.js";
 
-const ENCOUNTER_TYPE_VALUES = ["combat", "event", "social"] as const;
-const ABILITY_VALUES = ["STR", "AGI", "WIT", "CON"] as const;
-const SURPRISE_VALUES = ["none", "enemies", "party"] as const;
-const LIGHTING_VALUES = ["bright", "dim", "dark"] as const;
-const TERRAIN_VALUES = ["open", "cramped", "hazardous"] as const;
-const ATTITUDE_VALUES = ["hostile", "unfriendly", "neutral", "friendly", "allied"] as const;
+// Derive EncounterType from schema to stay in sync
+type EncounterType = WorldEncounter["type"];
+
+// Valid attitudes for social encounters
+const validAttitudes = ["hostile", "unfriendly", "neutral", "friendly", "allied"] as const;
+type Attitude = (typeof validAttitudes)[number];
+
+function parseAttitude(value?: string): Attitude {
+  if (!value) return "neutral";
+  const normalized = value.toLowerCase().trim();
+  return validAttitudes.includes(normalized as Attitude)
+    ? (normalized as Attitude)
+    : "neutral";
+}
+
+// Valid ability scores
+const validAbilities = ["STR", "AGI", "WIT", "CON"] as const;
+type Ability = (typeof validAbilities)[number];
+
+function parseAbility(value?: string): Ability {
+  if (!value) return "WIT";
+  const normalized = value.toUpperCase().trim();
+  return validAbilities.includes(normalized as Ability)
+    ? (normalized as Ability)
+    : "WIT";
+}
 
 /**
  * Parse encounters from XML output.
  *
- * Expected format:
+ * Expected format (from world-generator.md prompt):
  * ```xml
  * <encounters>
- *   <encounter>
- *     <id>encounter:ambush-at-crossroads</id>
- *     <name>Ambush at the Crossroads</name>
- *     <type>combat</type>
- *     <description>Bandits lurk in the shadows, waiting to spring their trap.</description>
- *     <text>As you round the bend, arrows whistle from the treeline...</text>
- *     <gm_guidance>Let the players spot signs of ambush with a WIT check.</gm_guidance>
- *
- *     <outcomes>
- *       <outcome>Players defeat the bandits and loot their camp</outcome>
- *       <outcome>Players negotiate or intimidate their way out</outcome>
- *       <outcome>Players are captured and must escape</outcome>
- *     </outcomes>
- *
- *     <combat>
- *       <monsters>
- *         <monster>
- *           <monster_id>monster:bandit</monster_id>
- *           <count>1d4+2</count>
- *         </monster>
- *         <monster>
- *           <monster_id>monster:bandit-captain</monster_id>
- *           <count>1</count>
- *         </monster>
- *       </monsters>
- *       <surprise>enemies</surprise>
- *       <environment>
- *         <lighting>dim</lighting>
- *         <terrain>hazardous</terrain>
- *         <hazards>
- *           <hazard>Pit traps along the road</hazard>
- *           <hazard>Fallen logs block retreat</hazard>
- *         </hazards>
- *       </environment>
- *     </combat>
- *   </encounter>
- *
- *   <encounter>
- *     <id>encounter:mysterious-stranger</id>
- *     <name>The Mysterious Stranger</name>
- *     <type>social</type>
- *     <description>A cloaked figure offers cryptic information.</description>
- *     <text>A figure steps from the shadows, face hidden beneath a hood...</text>
- *     <gm_guidance>The stranger knows about the cult but has their own agenda.</gm_guidance>
- *
- *     <outcomes>
- *       <outcome>Players gain valuable information</outcome>
- *       <outcome>Players make an enemy</outcome>
- *     </outcomes>
- *
- *     <social>
- *       <npcs>
- *         <npc_id>npc:mysterious-stranger</npc_id>
- *       </npcs>
- *       <initial_attitude>neutral</initial_attitude>
- *       <negotiable>true</negotiable>
- *     </social>
- *   </encounter>
- *
- *   <encounter>
- *     <id>encounter:collapsing-bridge</id>
- *     <name>The Collapsing Bridge</name>
- *     <type>event</type>
- *     <description>The ancient stone bridge begins to crumble underfoot.</description>
- *     <text>Cracks spider across the stone as the bridge groans ominously...</text>
- *     <gm_guidance>Give players one round to react before collapse.</gm_guidance>
- *
- *     <outcomes>
- *       <outcome>Everyone crosses safely</outcome>
- *       <outcome>Someone falls but is rescued</outcome>
- *       <outcome>Bridge collapses, party separated</outcome>
- *     </outcomes>
- *
- *     <event>
- *       <choices>
- *         <choice>
- *           <text>Sprint across before it collapses</text>
- *           <test>
- *             <ability>AGI</ability>
- *             <difficulty>12</difficulty>
- *           </test>
- *           <success_outcome>You dash across just as stones tumble into the chasm.</success_outcome>
- *           <failure_outcome>You stumble and grab the edge as the bridge falls away.</failure_outcome>
- *         </choice>
- *         <choice>
- *           <text>Find another way around</text>
- *           <success_outcome>You discover a hidden path, but it costs time.</success_outcome>
- *         </choice>
- *       </choices>
- *     </event>
- *   </encounter>
+ * <encounter>
+ * <id>encounter:slug-name</id>
+ * <name>Display Name</name>
+ * <type>combat|social|exploration|puzzle</type>
+ * <description>What happens</description>
+ * <location>location:where</location>
+ * <participants><participant>monster:id or npc:id</participant></participants>
+ * <triggers><trigger>What starts this</trigger></triggers>
+ * <rewards><reward>What players gain</reward></rewards>
+ * </encounter>
  * </encounters>
  * ```
  */
@@ -127,92 +65,129 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
   const encounterBlocks = extractAllTags(encountersBlock, "encounter");
 
   return encounterBlocks.map((block) => {
-    const type = extractRequiredEnum(block, "type", ENCOUNTER_TYPE_VALUES);
+    // Parse type with mapping
+    let typeRaw = extractTag(block, "type") ?? "event";
+    typeRaw = typeRaw.toLowerCase().trim();
 
-    // Parse outcomes
-    const outcomesBlock = extractRequiredTag(block, "outcomes");
-    const outcomes = extractAllTags(outcomesBlock, "outcome");
+    // Map prompt values to schema values
+    const typeMap: Record<string, EncounterType> = {
+      combat: "combat",
+      social: "social",
+      exploration: "event",
+      puzzle: "event",
+      event: "event",
+    };
+    const type: EncounterType = typeMap[typeRaw] ?? "event";
 
-    // Parse combat setup if present
+    // Parse outcomes - try both <outcomes> and <rewards>
+    const outcomesBlock = extractTag(block, "outcomes");
+    const rewardsBlock = extractTag(block, "rewards");
+    let outcomes: string[] = [];
+
+    if (outcomesBlock) {
+      outcomes = extractAllTags(outcomesBlock, "outcome");
+    } else if (rewardsBlock) {
+      outcomes = extractAllTags(rewardsBlock, "reward");
+    }
+
+    // Parse participants for combat/social setup
+    const participantsBlock = extractTag(block, "participants");
+    const participants = participantsBlock
+      ? extractAllTags(participantsBlock, "participant")
+      : [];
+
+    // Separate monsters and NPCs from participants
+    const monsterIds = participants.filter((p) => p.startsWith("monster:"));
+    const npcIds = participants.filter((p) => p.startsWith("npc:"));
+
+    // Parse triggers
+    const triggersBlock = extractTag(block, "triggers");
+    const triggers = triggersBlock
+      ? extractAllTags(triggersBlock, "trigger")
+      : [];
+
+    // Build combat setup if there are monsters or type is combat
     const combatBlock = extractTag(block, "combat");
-    const combat = combatBlock
-      ? {
-          monsters: extractAllTags(
-            extractRequiredTag(combatBlock, "monsters"),
-            "monster"
-          ).map((monsterBlock) => ({
-            monsterId: extractRequiredTag(monsterBlock, "monster_id"),
-            count: (() => {
-              const countStr = extractRequiredTag(monsterBlock, "count");
-              const num = parseInt(countStr, 10);
-              return isNaN(num) ? countStr : num; // Return dice expression or number
-            })(),
-          })),
-          surprise: extractOptionalEnum(combatBlock, "surprise", SURPRISE_VALUES),
-          environment: (() => {
-            const envBlock = extractTag(combatBlock, "environment");
-            if (!envBlock) return undefined;
-            const hazardsBlock = extractTag(envBlock, "hazards");
-            return {
-              lighting: extractRequiredEnum(envBlock, "lighting", LIGHTING_VALUES),
-              terrain: extractRequiredEnum(envBlock, "terrain", TERRAIN_VALUES),
-              hazards: hazardsBlock
-                ? extractAllTags(hazardsBlock, "hazard")
-                : undefined,
-            };
-          })(),
-        }
-      : undefined;
+    const combat =
+      combatBlock || (type === "combat" && monsterIds.length > 0)
+        ? {
+            monsters: combatBlock
+              ? extractAllTags(extractTag(combatBlock, "monsters") ?? "", "monster").map(
+                  (monsterBlock) => ({
+                    monsterId: extractTag(monsterBlock, "monster_id") ?? monsterBlock,
+                    count: (() => {
+                      const countStr = extractTag(monsterBlock, "count") ?? "1";
+                      const num = parseInt(countStr, 10);
+                      return isNaN(num) ? countStr : num;
+                    })(),
+                  })
+                )
+              : monsterIds.map((id) => ({ monsterId: id, count: 1 as number | string })),
+            surprise: undefined,
+            environment: undefined,
+          }
+        : undefined;
 
-    // Parse social setup if present
+    // Build social setup if there are NPCs or type is social
     const socialBlock = extractTag(block, "social");
-    const social = socialBlock
-      ? {
-          npcIds: extractAllTags(
-            extractRequiredTag(socialBlock, "npcs"),
-            "npc_id"
-          ),
-          initialAttitude: extractRequiredEnum(
-            socialBlock,
-            "initial_attitude",
-            ATTITUDE_VALUES
-          ),
-          negotiable: extractBoolean(socialBlock, "negotiable", true),
-        }
-      : undefined;
+    const social =
+      socialBlock || (type === "social" && npcIds.length > 0)
+        ? {
+            npcIds: socialBlock
+              ? extractAllTags(extractTag(socialBlock, "npcs") ?? "", "npc_id")
+              : npcIds,
+            initialAttitude: parseAttitude(extractTag(socialBlock ?? "", "initial_attitude")),
+            negotiable: extractBoolean(socialBlock ?? "", "negotiable", true),
+          }
+        : undefined;
 
-    // Parse event setup if present
+    // Build event setup for non-combat/social
     const eventBlock = extractTag(block, "event");
-    const event = eventBlock
-      ? {
-          choices: extractAllTags(
-            extractRequiredTag(eventBlock, "choices"),
-            "choice"
-          ).map((choiceBlock) => {
-            const testBlock = extractTag(choiceBlock, "test");
-            return {
-              text: extractRequiredTag(choiceBlock, "text"),
-              test: testBlock
-                ? {
-                    ability: extractRequiredEnum(testBlock, "ability", ABILITY_VALUES),
-                    difficulty: extractRequiredInt(testBlock, "difficulty"),
+    const event =
+      eventBlock || (type === "event" && !combat && !social)
+        ? {
+            choices: eventBlock
+              ? extractAllTags(extractTag(eventBlock, "choices") ?? "", "choice").map(
+                  (choiceBlock) => {
+                    const testBlock = extractTag(choiceBlock, "test");
+                    return {
+                      text: extractTag(choiceBlock, "text") ?? "",
+                      test: testBlock
+                        ? {
+                            ability: parseAbility(extractTag(testBlock, "ability")),
+                            difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
+                          }
+                        : undefined,
+                      successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
+                      failureOutcome: extractTag(choiceBlock, "failure_outcome"),
+                    };
                   }
-                : undefined,
-              successOutcome: extractRequiredTag(choiceBlock, "success_outcome"),
-              failureOutcome: extractTag(choiceBlock, "failure_outcome"),
-            };
-          }),
-        }
-      : undefined;
+                )
+              : [
+                  {
+                    text: "Investigate",
+                    test: undefined,
+                    successOutcome: outcomes[0] ?? "You succeed",
+                    failureOutcome: undefined,
+                  },
+                ],
+          }
+        : undefined;
+
+    // Build description and text
+    const description = extractTag(block, "description") ?? "";
+    const text = extractTag(block, "text") ?? description;
+    const gmGuidance =
+      extractTag(block, "gm_guidance") ?? (triggers.length > 0 ? triggers.join(". ") : "Run as written.");
 
     const encounter: WorldEncounter = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
       type,
-      description: extractRequiredTag(block, "description"),
-      text: extractRequiredTag(block, "text"),
-      gmGuidance: extractRequiredTag(block, "gm_guidance"),
-      outcomes,
+      description,
+      text,
+      gmGuidance,
+      outcomes: outcomes.length > 0 ? outcomes : ["Players succeed", "Players fail"],
       combat,
       event,
       social,
