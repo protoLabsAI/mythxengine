@@ -24,76 +24,76 @@ type Story = StoryObj<typeof InterruptRouter>;
 export const AllTypes: Story = {
   render: () => (
     <div className="space-y-8 max-w-md">
-      <h2 className="text-lg font-medium text-gray-200 mb-4">
+      <h2 className="text-lg font-medium text-[var(--foreground)] font-pixel mb-4">
         All Interrupt Types
       </h2>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">CONFIRMATION</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">CONFIRMATION</div>
         <InterruptRouter
           interrupt={interrupts.confirmation}
           {...mockFormProps}
         />
       </div>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">SELECTION</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">SELECTION</div>
         <InterruptRouter
           interrupt={interrupts.selection}
           {...mockFormProps}
         />
       </div>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">FREE_TEXT</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">FREE_TEXT</div>
         <InterruptRouter
           interrupt={interrupts.freeText}
           {...mockFormProps}
         />
       </div>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">PROPOSE_ACTION</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">PROPOSE_ACTION</div>
         <InterruptRouter
           interrupt={interrupts.playerAction}
           {...mockFormProps}
         />
       </div>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">CHOOSE_COMBAT_ACTION</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">CHOOSE_COMBAT_ACTION</div>
         <InterruptRouter
           interrupt={interrupts.combatAction}
           {...mockFormProps}
         />
       </div>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">ROLL_TEST</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">ROLL_TEST</div>
         <InterruptRouter
           interrupt={interrupts.rollTest}
           {...mockFormProps}
         />
       </div>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">SET_POSITION_EFFECT</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">SET_POSITION_EFFECT</div>
         <InterruptRouter
           interrupt={interrupts.positionEffect}
           {...mockFormProps}
         />
       </div>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">PUSH_ROLL</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">PUSH_ROLL</div>
         <InterruptRouter
           interrupt={interrupts.pushRoll}
           {...mockFormProps}
         />
       </div>
 
-      <div className="p-4 bg-gray-800 rounded-lg">
-        <div className="text-xs text-gray-400 mb-2">RESIST_CONSEQUENCE</div>
+      <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">RESIST_CONSEQUENCE</div>
         <InterruptRouter
           interrupt={interrupts.resistMinor}
           {...mockFormProps}
@@ -198,8 +198,8 @@ export const ResistConsequence: Story = {
  */
 export const UnknownTypeFallback: Story = {
   render: () => (
-    <div className="p-4 bg-gray-800 rounded-lg max-w-md">
-      <div className="text-xs text-gray-400 mb-2">Unknown Type (Fallback)</div>
+    <div className="p-4 bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30 max-w-md">
+      <div className="text-xs text-[var(--foreground-muted)] font-pixel mb-2">Unknown Type (Fallback)</div>
       <InterruptRouter
         interrupt={{
           id: "test",

@@ -53,14 +53,14 @@ export function RollTestForm({
   return (
     <div className="space-y-4">
       {/* Test info */}
-      <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700">
+      <div className="bg-[var(--surface)] rounded-none p-3 border-2 border-[var(--foreground-muted)]/30">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm text-gray-400">Skill Test</span>
-          <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded">
+          <span className="text-sm text-[var(--foreground-muted)] font-pixel">Skill Test</span>
+          <span className="text-xs bg-[var(--accent)]/20 text-[var(--accent)] px-2 py-0.5 rounded-none font-pixel">
             DC {difficulty}
           </span>
         </div>
-        <div className="text-lg font-medium text-gray-200">{skill}</div>
+        <div className="text-lg font-medium text-[var(--foreground)]">{skill}</div>
       </div>
 
       {/* Roll area */}
@@ -99,7 +99,7 @@ export function RollTestForm({
             {/* Result label */}
             <div
               className={cn(
-                "text-lg font-bold px-4 py-2 rounded",
+                "text-lg font-pixel font-bold px-4 py-2 rounded-none border-2",
                 rollResult?.success
                   ? "bg-green-500/20 text-green-400"
                   : "bg-red-500/20 text-red-400"

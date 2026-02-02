@@ -9,6 +9,10 @@
 
 import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 /**
  * AI suggestion data structure
@@ -84,9 +88,9 @@ export function AISuggestionsPanel({
 }: AISuggestionsPanelProps) {
   if (isLoading) {
     return (
-      <div
+      <Card
         className={cn(
-          "p-4 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5",
+          "p-4 border-[var(--accent)]/30 bg-[var(--accent)]/5",
           className
         )}
       >
@@ -94,7 +98,7 @@ export function AISuggestionsPanel({
           <span className="animate-pulse">✨</span>
           <span className="text-sm font-pixel">Generating suggestions...</span>
         </div>
-      </div>
+      </Card>
     );
   }
 
@@ -103,20 +107,22 @@ export function AISuggestionsPanel({
   }
 
   return (
-    <div
+    <Card
       className={cn(
-        "p-3 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5",
+        "p-3 border-[var(--accent)]/30 bg-[var(--accent)]/5",
         className
       )}
     >
       {/* Header */}
-      <h3 className="text-xs font-pixel font-semibold mb-2 flex items-center gap-2 text-[var(--accent)]">
-        <span>✨</span>
-        <span>AI Suggestions</span>
-        <span className="text-[10px] text-[var(--foreground-muted)] font-normal">
-          ({suggestions.length})
-        </span>
-      </h3>
+      <div className="flex items-center gap-2 mb-2">
+        <span className="text-sm">✨</span>
+        <Label variant="pixel" className="text-[var(--accent)] font-semibold">
+          AI Suggestions
+        </Label>
+        <Badge variant="secondary" size="sm" className="text-[10px]">
+          {suggestions.length}
+        </Badge>
+      </div>
 
       {/* Suggestions list */}
       <div className="space-y-2">
@@ -138,7 +144,7 @@ export function AISuggestionsPanel({
       >
         Ignore suggestions
       </button>
-    </div>
+    </Card>
   );
 }
 
@@ -188,16 +194,17 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
   );
 
   return (
-    <div className="p-2 rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)]/30">
+    <Card className="p-2 bg-[var(--surface)]/30">
       {/* Action text or edit input */}
       <div className="flex items-start gap-2">
         <span className="text-sm">{categoryIcon}</span>
         {isEditing ? (
-          <textarea
+          <Textarea
             value={editedAction}
             onChange={(e) => setEditedAction(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="flex-1 text-sm text-[var(--foreground)] bg-[var(--background)] border-2 border-[var(--foreground-muted)]/50 rounded-none px-2 py-1 resize-none focus:outline-none focus:border-[var(--accent)]"
+            variant="pixel"
+            className="flex-1 text-sm min-h-[50px]"
             rows={2}
             autoFocus
           />
@@ -257,7 +264,7 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
           )}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 

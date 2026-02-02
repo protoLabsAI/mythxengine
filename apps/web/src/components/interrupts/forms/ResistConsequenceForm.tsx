@@ -135,7 +135,7 @@ export function ResistConsequenceForm({
     <div className="space-y-4">
       {/* Consequence display */}
       <div className={cn(
-        "rounded-lg p-4 border",
+        "rounded-none p-4 border-2",
         severityConfig.color
       )}>
         <div className="flex items-center justify-between mb-2">
@@ -143,7 +143,7 @@ export function ResistConsequenceForm({
             Incoming Consequence
           </span>
           <span className={cn(
-            "px-2 py-0.5 rounded text-xs font-bold",
+            "px-2 py-0.5 rounded-none text-xs font-bold",
             severityConfig.color
           )}>
             {severityConfig.label}
@@ -153,22 +153,22 @@ export function ResistConsequenceForm({
       </div>
 
       {/* Resist option */}
-      <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+      <div className="bg-[var(--surface)] rounded-none p-4 border-2 border-[var(--foreground-muted)]/30">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <span className="text-xs text-gray-500 uppercase">Resist with</span>
+            <span className="text-xs text-[var(--foreground-muted)] uppercase font-pixel">Resist with</span>
             <div className="flex items-center gap-2 mt-1">
               <span className="text-xl">{abilityConfig.icon}</span>
               <span className="font-medium">{abilityConfig.label}</span>
               {abilityModifier !== 0 && (
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-[var(--foreground-muted)]">
                   ({abilityModifier >= 0 ? "+" : ""}{abilityModifier})
                 </span>
               )}
             </div>
           </div>
           <div className="text-right">
-            <span className="text-xs text-gray-500 uppercase">Base Cost</span>
+            <span className="text-xs text-[var(--foreground-muted)] uppercase font-pixel">Base Cost</span>
             <div className="text-lg font-bold text-amber-400">
               {actualBaseCost} stress
             </div>
@@ -177,7 +177,7 @@ export function ResistConsequenceForm({
 
         {/* Stress tracker */}
         <div className="mb-3">
-          <span className="text-xs text-gray-500">Current Stress</span>
+          <span className="text-xs text-[var(--foreground-muted)] font-pixel">Current Stress</span>
           <StressBar
             current={currentStress}
             max={maxStress}
@@ -185,7 +185,7 @@ export function ResistConsequenceForm({
           />
         </div>
 
-        <p className="text-sm text-gray-400">
+        <p className="text-sm text-[var(--foreground-muted)]">
           Roll d6 + {abilityConfig.label} (5+ reduces cost by 1)
         </p>
       </div>
@@ -217,33 +217,33 @@ export function ResistConsequenceForm({
           className="space-y-4"
         >
           {/* Roll result */}
-          <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+          <div className="bg-[var(--background)]/50 rounded-none p-4 border-2 border-[var(--foreground-muted)]/30">
             <div className="flex items-center justify-center gap-4 mb-3">
               <div className="text-center">
-                <span className="text-xs text-gray-500 block">Roll</span>
-                <span className="text-3xl font-bold text-gray-200">
+                <span className="text-xs text-[var(--foreground-muted)] block font-pixel">Roll</span>
+                <span className="text-3xl font-bold text-[var(--foreground)]">
                   {resistResult?.roll}
                 </span>
               </div>
               {abilityModifier !== 0 && (
                 <>
-                  <span className="text-gray-500">+</span>
+                  <span className="text-[var(--foreground-muted)]">+</span>
                   <div className="text-center">
-                    <span className="text-xs text-gray-500 block">Mod</span>
-                    <span className="text-2xl font-bold text-gray-400">
+                    <span className="text-xs text-[var(--foreground-muted)] block font-pixel">Mod</span>
+                    <span className="text-2xl font-bold text-[var(--foreground-secondary)]">
                       {abilityModifier}
                     </span>
                   </div>
                 </>
               )}
-              <span className="text-gray-500">=</span>
+              <span className="text-[var(--foreground-muted)]">=</span>
               <div className="text-center">
-                <span className="text-xs text-gray-500 block">Total</span>
+                <span className="text-xs text-[var(--foreground-muted)] block font-pixel">Total</span>
                 <span className={cn(
                   "text-3xl font-bold",
                   (resistResult?.roll ?? 0) + abilityModifier >= 5
                     ? "text-green-400"
-                    : "text-gray-400"
+                    : "text-[var(--foreground-secondary)]"
                 )}>
                   {(resistResult?.roll ?? 0) + abilityModifier}
                 </span>
@@ -255,16 +255,16 @@ export function ResistConsequenceForm({
                 Cost reduced! (-1 stress)
               </div>
             ) : (
-              <div className="text-center text-gray-400">
+              <div className="text-center text-[var(--foreground-muted)]">
                 Full cost applies
               </div>
             )}
           </div>
 
           {/* Final cost */}
-          <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700">
+          <div className="bg-[var(--surface)] rounded-none p-3 border-2 border-[var(--foreground-muted)]/30">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-gray-400">Stress cost</span>
+              <span className="text-sm text-[var(--foreground-muted)] font-pixel">Stress cost</span>
               <span className={cn(
                 "text-lg font-bold",
                 resistResult?.traumaTriggered ? "text-red-400" : "text-amber-400"

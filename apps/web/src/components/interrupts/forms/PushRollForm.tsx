@@ -138,20 +138,20 @@ export function PushRollForm({
   return (
     <div className="space-y-4">
       {/* Current result */}
-      <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+      <div className="bg-[var(--surface)] rounded-none p-4 border-2 border-[var(--foreground-muted)]/30">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <span className="text-xs text-gray-500 uppercase">
+            <span className="text-xs font-pixel text-[var(--foreground-muted)] uppercase">
               {skill} vs DC {difficulty}
             </span>
-            <div className="text-2xl font-bold text-gray-200 mt-1">
+            <div className="text-2xl font-pixel font-bold text-[var(--foreground)] mt-1">
               {originalRoll}
             </div>
           </div>
           <OutcomeBadge outcome={currentOutcome} />
         </div>
 
-        <div className="text-sm text-gray-400">
+        <div className="text-sm text-[var(--foreground-muted)]">
           {currentOutcome === "partial"
             ? "Partial success - you can push for a full success"
             : currentOutcome === "failure"
@@ -161,10 +161,10 @@ export function PushRollForm({
       </div>
 
       {/* Stress tracker */}
-      <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700">
+      <div className="bg-[var(--surface)] rounded-none p-3 border-2 border-[var(--foreground-muted)]/30">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-gray-500 uppercase">Current Stress</span>
-          <span className="text-xs text-gray-500">
+          <span className="text-xs font-pixel text-[var(--foreground-muted)] uppercase">Current Stress</span>
+          <span className="text-xs font-pixel text-[var(--foreground-muted)]">
             Push cost: <span className="text-amber-400">+{pushCost}</span>
           </span>
         </div>
@@ -174,7 +174,7 @@ export function PushRollForm({
           variant="default"
         />
         {wouldTriggerTrauma && (
-          <div className="mt-2 text-xs text-red-400 flex items-center gap-1">
+          <div className="mt-2 text-xs font-pixel text-red-400 flex items-center gap-1">
             <span>⚠</span>
             <span>Pushing will trigger trauma!</span>
           </div>
@@ -185,12 +185,12 @@ export function PushRollForm({
       {!isPushing ? (
         <div className="flex flex-col items-center gap-4 py-4">
           <div className="text-center">
-            <p className="text-gray-300 mb-2">
+            <p className="text-[var(--foreground)] mb-2">
               Spend <span className="text-amber-400 font-bold">{pushCost} stress</span> to roll{" "}
               <span className="text-blue-400 font-bold">{bonusDice}</span> and add to your total?
             </p>
             {wouldTriggerTrauma && (
-              <p className="text-red-400 text-sm">
+              <p className="text-red-400 text-sm font-pixel">
                 Warning: This will exceed your stress limit!
               </p>
             )}
@@ -229,7 +229,7 @@ export function PushRollForm({
         >
           {/* Bonus dice result */}
           <div className="text-center">
-            <span className="text-xs text-gray-500 uppercase mb-2 block">
+            <span className="text-xs font-pixel text-[var(--foreground-muted)] uppercase mb-2 block">
               Bonus Roll
             </span>
             <DiceDisplay
@@ -242,15 +242,15 @@ export function PushRollForm({
           </div>
 
           {/* New total and outcome */}
-          <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700 w-full">
+          <div className="bg-[var(--background)]/50 rounded-none p-4 border-2 border-[var(--foreground-muted)]/30 w-full">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs text-gray-500">New Total</span>
+                <span className="text-xs font-pixel text-[var(--foreground-muted)]">New Total</span>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-bold text-gray-200">
+                  <span className="text-2xl font-pixel font-bold text-[var(--foreground)]">
                     {pushResult?.newTotal}
                   </span>
-                  <span className="text-sm text-gray-500">
+                  <span className="text-sm font-mono text-[var(--foreground-muted)]">
                     ({originalRoll} + {pushResult?.bonusRoll})
                   </span>
                 </div>
@@ -270,7 +270,7 @@ export function PushRollForm({
               traumaTriggered={pushResult?.traumaTriggered}
             />
             {pushResult?.traumaTriggered && (
-              <p className="text-red-400 text-sm mt-2 font-bold">
+              <p className="text-red-400 text-sm font-pixel mt-2 font-bold">
                 TRAUMA TRIGGERED!
               </p>
             )}
@@ -279,12 +279,12 @@ export function PushRollForm({
           {/* Comparison */}
           <div className="flex items-center gap-4 text-sm">
             <div className="text-center">
-              <span className="text-gray-500 block">Before</span>
+              <span className="text-[var(--foreground-muted)] font-pixel block">Before</span>
               <OutcomeBadge outcome={currentOutcome} variant="compact" />
             </div>
-            <span className="text-gray-600">→</span>
+            <span className="text-[var(--foreground-muted)]">→</span>
             <div className="text-center">
-              <span className="text-gray-500 block">After</span>
+              <span className="text-[var(--foreground-muted)] font-pixel block">After</span>
               {pushResult && (
                 <OutcomeBadge outcome={pushResult.newOutcome} variant="compact" />
               )}

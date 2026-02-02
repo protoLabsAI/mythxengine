@@ -5,6 +5,9 @@ import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { OutcomeDisplay } from "./OutcomeDisplay";
 import { useEventBusContext } from "@/contexts/EventBusContext";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 
 /**
  * Mode for filtering outcomes
@@ -139,28 +142,33 @@ export function OutcomePanel({
   return (
     <div className={cn("flex flex-col", className)}>
       {/* Header */}
-      <div className="px-3 py-2 border-b-2 border-[var(--foreground-muted)]/30">
-        <h3 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">Recent Outcomes</h3>
+      <div className="px-3 py-2">
+        <Label variant="pixel" className="text-[var(--foreground-muted)]">
+          Recent Outcomes
+        </Label>
       </div>
+      <Separator />
 
       {/* Outcomes list */}
-      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-3">
-        {outcomes.length === 0 ? (
-          <div className="text-center py-4 text-[var(--foreground-muted)] text-sm font-pixel">
-            No rolls yet
-          </div>
-        ) : (
-          outcomes.map((event, index) => (
-            <OutcomeDisplay
-              key={`${event.timestamp}-${index}`}
-              outcome={event.outcome}
-              variant="compact"
-              showGMMoves={mode === "gm"}
-              showPositionEffect={mode === "gm" || mode === "player"}
-            />
-          ))
-        )}
-      </div>
+      <ScrollArea variant="pixel" pixelScrollbar className="flex-1 px-3 py-2">
+        <div className="space-y-3">
+          {outcomes.length === 0 ? (
+            <div className="text-center py-4 text-[var(--foreground-muted)] text-sm font-pixel">
+              No rolls yet
+            </div>
+          ) : (
+            outcomes.map((event, index) => (
+              <OutcomeDisplay
+                key={`${event.timestamp}-${index}`}
+                outcome={event.outcome}
+                variant="compact"
+                showGMMoves={mode === "gm"}
+                showPositionEffect={mode === "gm" || mode === "player"}
+              />
+            ))
+          )}
+        </div>
+      </ScrollArea>
     </div>
   );
 }

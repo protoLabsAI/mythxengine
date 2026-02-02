@@ -3,6 +3,7 @@
 import React, { useState, FormEvent, KeyboardEvent } from "react";
 import { PixelButton, PixelMotion, PixelSpinner } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
 
 interface GenerateInputProps {
   onSubmit: (value: string) => void;
@@ -43,7 +44,7 @@ export function GenerateInput({
       className="relative"
     >
       <form onSubmit={handleSubmit}>
-        <textarea
+        <Textarea
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -51,12 +52,11 @@ export function GenerateInput({
           onBlur={() => setIsFocused(false)}
           disabled={disabled}
           placeholder={placeholder}
+          variant="pixel"
+          pixelFont
           rows={3}
           className={cn(
-            "w-full rounded-none border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)] px-5 py-4",
-            "text-lg font-pixel text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]",
-            "focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20",
-            "resize-none transition-all duration-200",
+            "w-full px-5 py-4 text-lg resize-none",
             disabled && "opacity-60 cursor-not-allowed"
           )}
         />

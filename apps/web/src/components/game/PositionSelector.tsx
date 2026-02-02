@@ -3,6 +3,7 @@
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import type { Position, EffectLevel } from "./OutcomeBadge";
+import { Label } from "@/components/ui/label";
 
 /**
  * Position configuration with descriptions
@@ -133,16 +134,16 @@ export function PositionSelector({
           disabled={disabled}
           onClick={() => onChange(option.value)}
           className={cn(
-            "w-full text-left p-3 rounded-lg border transition-all",
+            "w-full text-left p-3 rounded-none border-2 transition-all",
             value === option.value
               ? option.activeColor
-              : cn("bg-gray-800/50", option.color),
+              : cn("bg-[var(--surface)]", option.color),
             disabled && "opacity-50 cursor-not-allowed"
           )}
         >
-          <div className="font-medium">{option.label}</div>
+          <div className="font-pixel font-medium">{option.label}</div>
           {showDescriptions && (
-            <div className="text-xs text-gray-400 mt-1">
+            <div className="text-xs text-[var(--foreground-muted)] mt-1">
               {option.description}
             </div>
           )}
@@ -281,16 +282,16 @@ export function EffectSelector({
           disabled={disabled}
           onClick={() => onChange(option.value)}
           className={cn(
-            "w-full text-left p-3 rounded-lg border transition-all",
+            "w-full text-left p-3 rounded-none border-2 transition-all",
             value === option.value
               ? option.activeColor
-              : cn("bg-gray-800/50", option.color),
+              : cn("bg-[var(--surface)]", option.color),
             disabled && "opacity-50 cursor-not-allowed"
           )}
         >
-          <div className="font-medium">{option.label}</div>
+          <div className="font-pixel font-medium">{option.label}</div>
           {showDescriptions && (
-            <div className="text-xs text-gray-400 mt-1">
+            <div className="text-xs text-[var(--foreground-muted)] mt-1">
               {option.description}
             </div>
           )}
@@ -327,9 +328,9 @@ export function PositionEffectSelector({
   return (
     <div className={cn("space-y-3", className)}>
       <div>
-        <label className="block text-xs text-gray-500 uppercase mb-1">
+        <Label variant="pixel" className="block mb-1 text-[10px]">
           Position (Risk)
-        </label>
+        </Label>
         <PositionSelector
           value={position}
           onChange={onPositionChange}
@@ -338,9 +339,9 @@ export function PositionEffectSelector({
         />
       </div>
       <div>
-        <label className="block text-xs text-gray-500 uppercase mb-1">
+        <Label variant="pixel" className="block mb-1 text-[10px]">
           Effect (Impact)
-        </label>
+        </Label>
         <EffectSelector
           value={effect}
           onChange={onEffectChange}

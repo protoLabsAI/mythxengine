@@ -109,16 +109,16 @@ export function CombatActionForm({
             selected={selectedAction === action.id}
             onClick={() => setSelectedAction(action.id)}
             className={cn(
-              "p-3 bg-gray-800 border border-gray-700 rounded-lg cursor-pointer",
-              selectedAction === action.id && "ring-2 ring-blue-500"
+              "p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none cursor-pointer",
+              selectedAction === action.id && "ring-2 ring-[var(--accent)]"
             )}
           >
             <div className="flex items-center gap-2 mb-1">
               <ActionIcon type={action.icon} />
-              <span className="font-medium text-gray-200">{action.label}</span>
+              <span className="font-medium text-[var(--foreground)] font-pixel">{action.label}</span>
             </div>
             {action.description && (
-              <p className="text-xs text-gray-400">{action.description}</p>
+              <p className="text-xs text-[var(--foreground-muted)]">{action.description}</p>
             )}
           </PixelCard>
         ))}
@@ -131,7 +131,7 @@ export function CombatActionForm({
           animate={{ opacity: 1, height: "auto" }}
           className="overflow-hidden"
         >
-          <label className="block text-sm text-gray-400 mb-1">
+          <label className="block text-sm font-pixel text-[var(--foreground-muted)] mb-1">
             Target (optional)
           </label>
           <input
@@ -140,10 +140,10 @@ export function CombatActionForm({
             onChange={(e) => setTargetInfo(e.target.value)}
             placeholder="Who or what are you targeting?"
             className={cn(
-              "w-full px-3 py-2 rounded",
-              "bg-gray-800 border border-gray-600",
-              "text-white placeholder:text-gray-500",
-              "focus:outline-none focus:ring-2 focus:ring-blue-500"
+              "w-full px-3 py-2 rounded-none border-2",
+              "bg-[var(--surface)] border-[var(--foreground-muted)]/30",
+              "text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]",
+              "focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             )}
           />
         </PixelMotion>

@@ -22,7 +22,7 @@ export default meta;
 type Story = StoryObj;
 
 /**
- * Simulated overlay appearance
+ * Simulated overlay appearance with GlyphKit pixel-perfect styling
  */
 const OverlayContainer = ({
   children,
@@ -32,9 +32,9 @@ const OverlayContainer = ({
   remainingTime?: number;
 }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm min-h-screen">
-    <div className="max-w-lg w-full mx-4 bg-gray-900 border-2 border-gray-700 rounded-lg shadow-2xl">
+    <div className="max-w-lg w-full mx-4 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none shadow-2xl">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-gray-700 flex items-center justify-between">
+      <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-yellow-400 animate-pulse">
             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" aria-label="Warning">
@@ -46,17 +46,17 @@ const OverlayContainer = ({
               />
             </svg>
           </span>
-          <span className="text-sm font-medium text-gray-200">
+          <span className="text-sm font-pixel font-medium text-[var(--foreground)]">
             Action Required
           </span>
         </div>
 
         {remainingTime !== undefined && (
           <div
-            className={`text-xs px-2 py-1 rounded ${
+            className={`text-xs font-pixel px-2 py-1 rounded-none border-2 ${
               remainingTime <= 5
-                ? "bg-red-500/20 text-red-400 animate-pulse"
-                : "bg-gray-700 text-gray-400"
+                ? "bg-red-500/20 text-red-400 border-red-500/30 animate-pulse"
+                : "bg-[var(--surface-elevated)] text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30"
             }`}
           >
             {remainingTime}s
@@ -68,7 +68,7 @@ const OverlayContainer = ({
       <div className="p-4">{children}</div>
 
       {/* Footer */}
-      <div className="px-4 py-2 bg-gray-800/50 border-t border-gray-700 text-xs text-gray-500">
+      <div className="px-4 py-2 bg-[var(--background)]/50 border-t-2 border-[var(--foreground-muted)]/30 text-xs font-pixel text-[var(--foreground-muted)]">
         Press ESC to cancel
       </div>
     </div>
@@ -81,7 +81,7 @@ const OverlayContainer = ({
 export const Default: Story = {
   render: () => (
     <OverlayContainer remainingTime={30}>
-      <p className="text-gray-200 mb-4">{interrupts.confirmation.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.confirmation.prompt}</p>
       <InterruptRouter interrupt={interrupts.confirmation} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -93,7 +93,7 @@ export const Default: Story = {
 export const WithSelection: Story = {
   render: () => (
     <OverlayContainer remainingTime={45}>
-      <p className="text-gray-200 mb-4">{interrupts.selection.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.selection.prompt}</p>
       <InterruptRouter interrupt={interrupts.selection} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -105,7 +105,7 @@ export const WithSelection: Story = {
 export const WithCombatAction: Story = {
   render: () => (
     <OverlayContainer remainingTime={60}>
-      <p className="text-gray-200 mb-4">{interrupts.combatAction.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.combatAction.prompt}</p>
       <InterruptRouter interrupt={interrupts.combatAction} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -117,7 +117,7 @@ export const WithCombatAction: Story = {
 export const WithRollTest: Story = {
   render: () => (
     <OverlayContainer>
-      <p className="text-gray-200 mb-4">{interrupts.rollTest.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.rollTest.prompt}</p>
       <InterruptRouter interrupt={interrupts.rollTest} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -129,7 +129,7 @@ export const WithRollTest: Story = {
 export const WithPositionEffect: Story = {
   render: () => (
     <OverlayContainer remainingTime={90}>
-      <p className="text-gray-200 mb-4">{interrupts.positionEffect.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.positionEffect.prompt}</p>
       <InterruptRouter interrupt={interrupts.positionEffect} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -141,7 +141,7 @@ export const WithPositionEffect: Story = {
 export const WithPushRoll: Story = {
   render: () => (
     <OverlayContainer remainingTime={15}>
-      <p className="text-gray-200 mb-4">{interrupts.pushRoll.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.pushRoll.prompt}</p>
       <InterruptRouter interrupt={interrupts.pushRoll} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -153,7 +153,7 @@ export const WithPushRoll: Story = {
 export const WithResistConsequence: Story = {
   render: () => (
     <OverlayContainer remainingTime={10}>
-      <p className="text-gray-200 mb-4">{interrupts.resistModerate.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.resistModerate.prompt}</p>
       <InterruptRouter interrupt={interrupts.resistModerate} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -165,7 +165,7 @@ export const WithResistConsequence: Story = {
 export const LowTimeoutWarning: Story = {
   render: () => (
     <OverlayContainer remainingTime={5}>
-      <p className="text-gray-200 mb-4">{interrupts.combatAction.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.combatAction.prompt}</p>
       <InterruptRouter interrupt={interrupts.combatAction} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -179,7 +179,7 @@ export const CriticalTimeout: Story = {
     const interrupt = createMockInterrupt("CONFIRMATION", "Quick! Make a decision!");
     return (
       <OverlayContainer remainingTime={2}>
-        <p className="text-gray-200 mb-4">{interrupt.prompt}</p>
+        <p className="text-[var(--foreground)] mb-4">{interrupt.prompt}</p>
         <InterruptRouter interrupt={interrupt} {...mockFormProps} />
       </OverlayContainer>
     );
@@ -192,7 +192,7 @@ export const CriticalTimeout: Story = {
 export const NoTimeout: Story = {
   render: () => (
     <OverlayContainer>
-      <p className="text-gray-200 mb-4">{interrupts.freeText.prompt}</p>
+      <p className="text-[var(--foreground)] mb-4">{interrupts.freeText.prompt}</p>
       <InterruptRouter interrupt={interrupts.freeText} {...mockFormProps} />
     </OverlayContainer>
   ),
@@ -210,7 +210,7 @@ export const LongPrompt: Story = {
 
     return (
       <OverlayContainer remainingTime={120}>
-        <p className="text-gray-200 mb-4">{longInterrupt.prompt}</p>
+        <p className="text-[var(--foreground)] mb-4">{longInterrupt.prompt}</p>
         <InterruptRouter interrupt={longInterrupt} {...mockFormProps} />
       </OverlayContainer>
     );

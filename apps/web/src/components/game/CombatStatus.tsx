@@ -4,6 +4,9 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import type { CombatSnapshot, CombatantSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
 import { HPBarSimple } from "./HPBar";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Label } from "@/components/ui/label";
 
 /**
  * Props for CombatStatus component
@@ -140,13 +143,16 @@ export function CombatStatus({
       )}
     >
       {/* Header */}
-      <div className="flex items-center justify-between mb-2 pb-2 border-b-2 border-[var(--foreground-muted)]/30">
-        <span className="text-sm font-pixel font-medium text-[var(--foreground)]">Combat</span>
+      <div className="flex items-center justify-between mb-2 pb-2">
+        <Label variant="pixel" className="text-[var(--foreground)] font-medium">
+          Combat
+        </Label>
         {/* Round badge - semantic red for combat */}
-        <span className="text-xs font-pixel bg-red-500/20 text-red-400 px-2 py-0.5 rounded-none border border-red-500/30">
+        <Badge variant="error" size="sm">
           Round {round}
-        </span>
+        </Badge>
       </div>
+      <Separator className="mb-2" />
 
       {/* Combatant list */}
       <div className="flex flex-col gap-0.5">
@@ -165,14 +171,15 @@ export function CombatStatus({
 
       {/* Footer with current turn info - semantic yellow for active turn */}
       {currentTurnId && (
-        <div className="mt-2 pt-2 border-t-2 border-[var(--foreground-muted)]/30">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-pixel text-[var(--foreground-muted)]">Current turn:</span>
+        <>
+          <Separator className="mt-2" />
+          <div className="pt-2 flex items-center gap-2">
+            <Label variant="pixel" className="text-[10px]">Current turn:</Label>
             <span className="text-xs font-pixel text-yellow-400 font-medium">
               {combatants.find((c) => c.id === currentTurnId)?.name ?? "Unknown"}
             </span>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

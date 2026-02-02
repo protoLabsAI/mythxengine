@@ -36,7 +36,7 @@ export function ConfirmationForm({
           onClick={handleNo}
           className={
             defaultAnswer
-              ? "px-6 py-3 text-gray-300"
+              ? "px-6 py-3 text-[var(--foreground-secondary)]"
               : "px-6 py-3 bg-red-600 text-white"
           }
         >
@@ -49,7 +49,7 @@ export function ConfirmationForm({
           className={
             defaultAnswer
               ? "px-6 py-3 bg-green-600 text-white"
-              : "px-6 py-3 text-gray-300"
+              : "px-6 py-3 text-[var(--foreground-secondary)]"
           }
         >
           Yes
@@ -61,7 +61,7 @@ export function ConfirmationForm({
         <button
           type="button"
           onClick={onCancel}
-          className="text-xs text-gray-500 hover:text-gray-400"
+          className="text-xs font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"
         >
           or press ESC to cancel
         </button>
