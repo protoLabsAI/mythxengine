@@ -5,6 +5,7 @@ import {
   useContext,
   useReducer,
   useCallback,
+  useEffect,
   ReactNode,
 } from "react";
 import type {
@@ -291,7 +292,8 @@ export function GameStateProvider({
           lastUpdated: initialSnapshot.lastUpdated,
         };
       }
-      return initial;
+      // No initial snapshot - start with isLoading: true since we'll auto-fetch
+      return { ...initial, isLoading: true };
     }
   );
 
@@ -315,6 +317,15 @@ export function GameStateProvider({
       console.error("[GameStateContext] Failed to refresh state:", error);
     }
   }, [sessionId]);
+
+  /**
+   * Auto-load session data on mount if no initialSnapshot provided
+   */
+  useEffect(() => {
+    if (!initialSnapshot) {
+      refreshState();
+    }
+  }, [initialSnapshot, refreshState]);
 
   /**
    * Get a character by ID

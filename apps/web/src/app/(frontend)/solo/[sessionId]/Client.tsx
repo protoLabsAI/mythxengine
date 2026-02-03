@@ -45,12 +45,63 @@ interface SoloSessionContentProps {
  */
 function SoloSessionContent({ sessionId }: SoloSessionContentProps) {
   const { state } = useGameState();
-  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
 
-  // Get the first character as the player's character
-  // In a real app, this would come from auth or session data
-  const characters = Object.values(state.characters);
-  const playerCharacter = characters[0];
+  // All hooks must be called before any conditional returns (Rules of Hooks)
+  const handleAction = useCallback(
+    async (action: string) => {
+      setActionLoading(true);
+      // In a real implementation, this would send to the AI agent
+      console.log("[Solo] Player action:", action);
+      // Simulate async processing
+      setTimeout(() => setActionLoading(false), 1000);
+    },
+    []
+  );
+
+  const handleQuickAction = useCallback(
+    (action: QuickAction) => {
+      setActionLoading(true);
+      console.log("[Solo] Quick action:", action);
+      setTimeout(() => setActionLoading(false), 1000);
+    },
+    []
+  );
+
+  // Show loading state while game state is being fetched
+  if (state.isLoading) {
+    return (
+      <div className="h-screen bg-[var(--background)] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-spin" />
+          <span className="text-[var(--foreground-muted)] text-sm font-pixel">
+            Loading session...
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state if loading failed
+  if (state.error) {
+    return (
+      <div className="h-screen bg-[var(--background)] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4 max-w-md text-center p-6">
+          <span className="text-[var(--destructive)] text-sm font-pixel">
+            Failed to load session
+          </span>
+          <span className="text-[var(--foreground-muted)] text-xs">
+            {state.error}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // Get the first player character (isPlayer: true)
+  // Fall back to first character if no player flag is set
+  const characters = state.characters;
+  const playerCharacter = characters.find(c => c.isPlayer) ?? characters[0];
   const characterId = playerCharacter?.id ?? "";
 
   // Build AI party from other characters
@@ -67,28 +118,6 @@ function SoloSessionContent({ sessionId }: SoloSessionContentProps) {
       stress: char.stress,
       aiPersonality: "helpful", // Default personality
     }));
-
-  // Handle player action submission
-  const handleAction = useCallback(
-    async (action: string) => {
-      setLoading(true);
-      // In a real implementation, this would send to the AI agent
-      console.log("[Solo] Player action:", action);
-      // Simulate async processing
-      setTimeout(() => setLoading(false), 1000);
-    },
-    []
-  );
-
-  // Handle quick action selection
-  const handleQuickAction = useCallback(
-    (action: QuickAction) => {
-      setLoading(true);
-      console.log("[Solo] Quick action:", action);
-      setTimeout(() => setLoading(false), 1000);
-    },
-    []
-  );
 
   // Get current scene info from state (placeholder for now)
   const sceneSummary = undefined; // TODO: Add scene tracking to GameState
@@ -108,7 +137,7 @@ function SoloSessionContent({ sessionId }: SoloSessionContentProps) {
       onQuickAction={handleQuickAction}
       sceneSummary={sceneSummary}
       location={undefined} // TODO: Add location tracking to GameState
-      loading={loading}
+      loading={actionLoading}
     />
   );
 }

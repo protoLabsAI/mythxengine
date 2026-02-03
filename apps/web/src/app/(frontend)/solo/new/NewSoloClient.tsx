@@ -1,0 +1,354 @@
+"use client";
+
+import { useReducer, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
+import { Icon } from "@rpg-mcp/mythx-theme";
+import { cn } from "@/lib/utils";
+import {
+  WizardProgress,
+  WorldSelectionStep,
+  ArchetypeSelectionStep,
+  CharacterNameStep,
+  PartyConfigStep,
+  wizardReducer,
+  initialWizardState,
+  canProceed,
+  type WizardStep,
+} from "@/components/solo-wizard";
+
+/**
+ * Pixel-perfect container styles
+ */
+const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
+
+/**
+ * NewSoloClient - Multi-step wizard for creating solo play sessions
+ *
+ * Steps:
+ * 1. World Selection - Choose a world pack
+ * 2. Archetype Selection - Choose a character class
+ * 3. Character Name - Name your character
+ * 4. Party Configuration - Optional AI companions
+ */
+export default function NewSoloClient() {
+  const router = useRouter();
+  const [state, dispatch] = useReducer(wizardReducer, initialWizardState);
+
+  // Navigation handlers
+  const handleNext = useCallback(() => {
+    if (canProceed(state)) {
+      dispatch({ type: "NEXT" });
+    }
+  }, [state]);
+
+  const handleBack = useCallback(() => {
+    dispatch({ type: "BACK" });
+  }, []);
+
+  const handleStepClick = useCallback((step: WizardStep) => {
+    dispatch({ type: "GO_TO_STEP", step });
+  }, []);
+
+  // Selection handlers
+  const handleWorldSelect = useCallback(
+    (worldId: string, worldName: string) => {
+      dispatch({ type: "SELECT_WORLD", worldId, worldName });
+    },
+    []
+  );
+
+  const handleArchetypeSelect = useCallback(
+    (archetypeId: string, archetypeName: string) => {
+      dispatch({ type: "SELECT_ARCHETYPE", archetypeId, archetypeName });
+    },
+    []
+  );
+
+  const handleNameChange = useCallback((name: string) => {
+    dispatch({ type: "SET_NAME", name });
+  }, []);
+
+  const handleToggleParty = useCallback((enabled: boolean) => {
+    dispatch({ type: "TOGGLE_PARTY", enabled });
+  }, []);
+
+  const handleAddPartyMember = useCallback(
+    (archetypeId: string, archetypeName: string) => {
+      dispatch({ type: "ADD_PARTY_MEMBER", archetypeId, archetypeName });
+    },
+    []
+  );
+
+  const handleRemovePartyMember = useCallback((archetypeId: string) => {
+    dispatch({ type: "REMOVE_PARTY_MEMBER", archetypeId });
+  }, []);
+
+  const handleSetPartyMemberName = useCallback(
+    (archetypeId: string, name: string) => {
+      dispatch({ type: "SET_PARTY_MEMBER_NAME", archetypeId, name });
+    },
+    []
+  );
+
+  // Submit handler
+  const handleSubmit = useCallback(async () => {
+    if (!state.worldId || !state.archetypeId || !state.characterName.trim()) {
+      return;
+    }
+
+    dispatch({ type: "SUBMIT_START" });
+
+    try {
+      // Generate session ID
+      const sessionId = crypto.randomUUID();
+
+      // Create session
+      const sessionResponse = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          name: `${state.characterName}'s Adventure`,
+          worldPackId: state.worldId,
+        }),
+      });
+
+      if (!sessionResponse.ok) {
+        const errorData = await sessionResponse.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to create session");
+      }
+
+      // Create player character
+      const characterResponse = await fetch(
+        `/api/sessions/${sessionId}/characters`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: state.characterName.trim(),
+            archetypeId: state.archetypeId,
+            isPlayer: true,
+          }),
+        }
+      );
+
+      if (!characterResponse.ok) {
+        const errorData = await characterResponse.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to create character");
+      }
+
+      // Create AI party members if enabled
+      if (state.aiParty.enabled && state.aiParty.members.length > 0) {
+        for (const member of state.aiParty.members) {
+          // Use custom name if provided, otherwise use archetype name
+          const aiName = member.customName?.trim() || member.archetypeName;
+
+          const partyResponse = await fetch(
+            `/api/sessions/${sessionId}/characters`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: aiName,
+                archetypeId: member.archetypeId,
+                isPlayer: false,
+              }),
+            }
+          );
+
+          if (!partyResponse.ok) {
+            console.error(
+              `Failed to create party member ${aiName} (${member.archetypeName})`
+            );
+            // Continue with other party members
+          }
+        }
+      }
+
+      dispatch({ type: "SUBMIT_SUCCESS" });
+
+      // Redirect to the new session
+      router.push(`/solo/${sessionId}`);
+    } catch (err) {
+      console.error("[NewSoloClient] Submit error:", err);
+      dispatch({
+        type: "SUBMIT_ERROR",
+        error: err instanceof Error ? err.message : "Failed to start session",
+      });
+    }
+  }, [state, router]);
+
+  // Determine if we can proceed
+  const canContinue = canProceed(state);
+  const isLastStep = state.step === 4;
+
+  return (
+    <main className="min-h-screen bg-(--background)">
+      {/* Header */}
+      <header
+        className={cn(
+          "px-6 py-4",
+          "border-b-2 border-(--foreground-muted)/30",
+          "bg-(--surface)"
+        )}
+      >
+        <div className="max-w-4xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/play"
+              className="text-(--foreground-muted) hover:text-(--foreground)"
+              aria-label="Back to Play Hub"
+            >
+              <Icon name="ui-arrow-left" size="md" />
+            </Link>
+            <h1 className="font-pixel text-lg text-(--foreground)">
+              New Solo Adventure
+            </h1>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-4xl mx-auto px-6 py-8">
+        {/* Progress indicator */}
+        <WizardProgress
+          state={state}
+          onStepClick={handleStepClick}
+          className="mb-8"
+        />
+
+        {/* Error display */}
+        {state.error && (
+          <div
+            className={cn(
+              pixelSurface,
+              "rounded-none p-4 mb-6",
+              "border-(--destructive) bg-(--destructive)/10"
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <Icon name="ui-close" size="md" className="text-(--destructive)" />
+              <div className="flex-1">
+                <p className="font-pixel text-sm text-(--destructive)">
+                  {state.error}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "CLEAR_ERROR" })}
+                className="text-(--destructive) hover:text-(--destructive)/70"
+                aria-label="Dismiss error"
+              >
+                <Icon name="ui-close" size="sm" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step content */}
+        <div className="mb-8">
+          {state.step === 1 && (
+            <WorldSelectionStep
+              selectedWorldId={state.worldId}
+              onSelect={handleWorldSelect}
+            />
+          )}
+
+          {state.step === 2 && state.worldId && (
+            <ArchetypeSelectionStep
+              worldId={state.worldId}
+              selectedArchetypeId={state.archetypeId}
+              onSelect={handleArchetypeSelect}
+            />
+          )}
+
+          {state.step === 3 && (
+            <CharacterNameStep
+              characterName={state.characterName}
+              onNameChange={handleNameChange}
+              worldName={state.worldName}
+              archetypeName={state.archetypeName}
+              worldId={state.worldId}
+            />
+          )}
+
+          {state.step === 4 && state.worldId && state.archetypeId && (
+            <PartyConfigStep
+              worldId={state.worldId}
+              playerArchetypeId={state.archetypeId}
+              partyEnabled={state.aiParty.enabled}
+              partyMembers={state.aiParty.members}
+              onToggleParty={handleToggleParty}
+              onAddMember={handleAddPartyMember}
+              onRemoveMember={handleRemovePartyMember}
+              onSetMemberName={handleSetPartyMemberName}
+            />
+          )}
+        </div>
+
+        {/* Navigation buttons */}
+        <div className="flex items-center justify-between">
+          <PixelButton
+            onClick={handleBack}
+            disabled={state.step === 1 || state.isSubmitting}
+            className={cn(
+              "px-4 py-2 font-pixel text-xs",
+              "border-2 rounded-none",
+              "inline-flex items-center gap-2",
+              state.step === 1
+                ? "bg-(--surface) text-(--foreground-muted) border-(--foreground-muted)/30 cursor-not-allowed"
+                : "bg-(--surface) text-(--foreground) border-(--foreground-muted)/30 hover:border-(--foreground-muted)"
+            )}
+          >
+            <Icon name="ui-arrow-left" size="xs" aria-hidden />
+            Back
+          </PixelButton>
+
+          {isLastStep ? (
+            <PixelButton
+              onClick={handleSubmit}
+              disabled={state.isSubmitting}
+              className={cn(
+                "px-6 py-2 font-pixel text-xs",
+                "bg-(--success) text-(--success-foreground)",
+                "border-2 border-(--success)",
+                "rounded-none",
+                "inline-flex items-center gap-2",
+                state.isSubmitting && "opacity-70 cursor-not-allowed"
+              )}
+            >
+              {state.isSubmitting ? (
+                <>
+                  <div className="w-3 h-3 border-2 border-(--success-foreground) border-t-transparent rounded-none animate-spin" />
+                  Starting...
+                </>
+              ) : (
+                <>
+                  <Icon name="ui-play" size="xs" aria-hidden />
+                  Start Adventure
+                </>
+              )}
+            </PixelButton>
+          ) : (
+            <PixelButton
+              onClick={handleNext}
+              disabled={!canContinue}
+              className={cn(
+                "px-4 py-2 font-pixel text-xs",
+                "border-2 rounded-none",
+                "inline-flex items-center gap-2",
+                canContinue
+                  ? "bg-(--primary) text-(--primary-foreground) border-(--primary)"
+                  : "bg-(--surface) text-(--foreground-muted) border-(--foreground-muted)/30 cursor-not-allowed"
+              )}
+            >
+              Next
+              <Icon name="ui-arrow-right" size="xs" aria-hidden />
+            </PixelButton>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

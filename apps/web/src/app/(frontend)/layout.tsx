@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import "../globals.css";
 import "@copilotkit/react-ui/styles.css";
 
 export const metadata: Metadata = {
@@ -14,10 +13,8 @@ export default function FrontendLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased bg-gray-900 text-gray-100">
-        {children}
-      </body>
-    </html>
+    <div className="antialiased bg-gray-900 text-gray-100 min-h-screen">
+      {children}
+    </div>
   );
 }
