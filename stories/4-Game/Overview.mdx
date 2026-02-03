@@ -1,0 +1,84 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="4-Game/Overview" />
+
+# Game Components
+
+Components for tabletop RPG game mechanics. These are domain-specific components that work with the game engine and state.
+
+## Categories
+
+### Display
+
+Read-only components for showing game state:
+
+- **CharacterCard** - Shows character info with HP bar and conditions
+- **OutcomeDisplay/OutcomeBadge** - Displays dice roll outcomes with FitD five-tier system
+- **OutcomePanel** - Lists recent roll outcomes
+- **CombatStatus** - Combat tracker with initiative order
+- **TimeTracker** - Game time with day/night indication
+- **ClockDisplay** - FitD-style progress/countdown clocks
+- **DiceDisplay** - Animated dice roll results
+- **ConditionBadge** - Status effect indicators
+- **GMMovesSuggestion** - GM move recommendations based on outcome
+- **AISuggestionsPanel** - AI-generated action suggestions
+
+### Bars
+
+Progress and stat bar displays:
+
+- **StatBar** - Generic stat bars (HP, MP, XP) with segment display
+- **StatusBars** - Game-specific HP and Stress bars
+
+### Windows
+
+Genre-specific container components:
+
+- **PixelWindow** - Fantasy-themed frame with ornate borders
+- **DialogueBox** - NPC dialogue with typewriter effect
+- **TerminalWindow** - Sci-Fi terminal with CRT effects
+- **HologramPanel** - Sci-Fi hologram container
+- **ClearancePanel** - Paranoia clearance-gated content
+- **FriendComputer** - Paranoia Friend Computer messages
+
+### Controls
+
+Interactive components for user input:
+
+- **PositionSelector** - FitD position selection (controlled/risky/desperate)
+- **ControlModeSelector** - Manual/Assist/Auto mode toggle
+- **GMToolsPanel** - GM quick actions and roll framing
+
+## Design Guidelines
+
+### State Types
+
+All display components accept snapshots from `@rpg-mcp/types`:
+
+- `CharacterSnapshot` for character displays
+- `CombatSnapshot` for combat state
+- `TimeSnapshot` for game time
+- `Clock` for progress clocks
+
+### Outcome System
+
+The five-tier outcome system from FitD mechanics:
+
+| Outcome | Margin | Description |
+|---------|--------|-------------|
+| `critical_success` | ≥10 or nat 20 | Full success + bonus |
+| `success` | ≥0 | Full intended effect |
+| `partial` | -4 to -1 | Yes, but... |
+| `failure` | &lt;-4 | No success + GM move |
+| `critical_failure` | nat 1 | Disaster |
+
+### Position & Effect
+
+All roll displays can show position and effect context:
+
+- **Position**: `controlled`, `risky`, `desperate`
+- **Effect**: `limited`, `standard`, `great`
+
+### Theme Compatibility
+
+All game components use CSS variables and work across all 5 themes. Windows components adapt their visual style based on the active theme.

@@ -1,0 +1,163 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="6-Layouts/Overview" />
+
+# Layout Components
+
+Layout components handle the structural composition of the game UI. They provide the frame within which screens and views are rendered.
+
+## Layout Hierarchy
+
+The recommended nesting order for game layouts:
+
+```
+GameViewport → ScreenFrame → SplitLayout → content
+```
+
+## Core Components
+
+### GameViewport
+
+Constrains game UI to a maximum size and aspect ratio, preventing layouts from stretching across large displays while maintaining the retro 16-bit aesthetic. Use as the outermost wrapper.
+
+**When to use:**
+- Your game is displayed full-page and needs to not stretch on 4K/ultrawide monitors
+- You want to enforce a specific aspect ratio (4:3 for retro, 16:9 for modern)
+- You want decorative framing around the game area
+
+```tsx
+import { GameViewport, viewportPresets } from "@/components/layouts";
+
+// Standard web layout (1280x720 max, auto aspect)
+<GameViewport {...viewportPresets.standard}>
+  <ScreenFrame>
+    <SplitLayout ... />
+  </ScreenFrame>
+</GameViewport>
+
+// Retro setup with 4:3 aspect ratio and ornate frame
+<GameViewport {...viewportPresets.retro} frameVariant="ornate">
+  <ScreenFrame effect="crt">
+    <YourContent />
+  </ScreenFrame>
+</GameViewport>
+```
+
+**Available presets:**
+
+| Preset | Dimensions | Aspect | Use Case |
+|--------|-----------|--------|----------|
+| `standard` | 1280×720 | auto | Default web experience |
+| `widescreen` | 1920×1080 | 16:9 | Larger displays, cinematic |
+| `retro` | 1024×768 | 4:3 | Authentic 16-bit feel |
+| `compact` | 960×540 | 16:9 | Embedded or windowed |
+
+**Frame variants:**
+
+| Variant | Description |
+|---------|-------------|
+| `none` | No border (default) |
+| `simple` | Subtle border for definition |
+| `ornate` | Decorative border with glow (fantasy) |
+| `terminal` | Neon glow border (sci-fi) |
+
+### ScreenFrame
+
+The main container for all game screens. Provides:
+
+- Full viewport sizing
+- Theme background application
+- Genre-specific effects (scanlines, vignette, etc.)
+- Safe area padding
+
+```tsx
+import { ScreenFrame } from "@/components/layouts/ScreenFrame";
+
+<ScreenFrame>
+  <YourScreen />
+</ScreenFrame>
+```
+
+### SplitLayout
+
+A 3-column layout for the standard game interface:
+
+```
+┌─────────────┬─────────────────────┬──────────────┐
+│  LEFT RAIL  │    MAIN CONTENT     │  RIGHT RAIL  │
+│  (w-56)     │    (flex-1)         │  (drawer)    │
+└─────────────┴─────────────────────┴──────────────┘
+```
+
+```tsx
+import { SplitLayout } from "@/components/layouts/SplitLayout";
+
+<SplitLayout
+  left={<StatusRail />}
+  center={<MainStage />}
+  right={<GameLogDrawer />}
+/>
+```
+
+### GameLogDrawer
+
+Slide-out panel for game log and chat:
+
+- Collapsed by default on mobile
+- Expandable with toggle button
+- Scrollable log area
+- Input field at bottom
+
+## Layout Patterns
+
+### Standard Game Layout
+
+```
+┌────────────────┬─────────────────────────────────┬──────────────┐
+│  STATUS RAIL   │         MAIN STAGE              │  GAME LOG    │
+│  (w-56)        │       (flex-1)                  │  (drawer)    │
+│ ┌────────────┐ │                                 │              │
+│ │ CHARACTER  │ │  WelcomeStage / NarrativeStage  │ ◂ LOG        │
+│ │ HP ████░░  │ │  DialogueStage / MediaStage     │              │
+│ └────────────┘ │  RollStage / CombatStage        │              │
+│ ┌────────────┐ │                                 │              │
+│ │ PARTY      │ │  ┌─────────────────────────┐   │              │
+│ └────────────┘ │  │      COMMAND BAR        │   │              │
+│ ┌────────────┐ │  └─────────────────────────┘   │              │
+│ │ SITUATION  │ │                                 │              │
+│ └────────────┘ │                                 │              │
+└────────────────┴─────────────────────────────────┴──────────────┘
+```
+
+### Mobile Responsive
+
+On mobile devices:
+- Left rail collapses to bottom bar
+- Right drawer becomes overlay
+- Touch targets increase to 44px minimum
+
+## Design Guidelines
+
+### Grid Alignment
+
+- Use 8px (`--grid-unit`) for all spacing
+- Panels snap to grid widths: 56, 64, 72, etc.
+- Use `gap-2` (16px) between panels
+
+### Breakpoints
+
+| Breakpoint | Layout |
+|------------|--------|
+| &lt; 768px | Single column, stacked panels |
+| 768px - 1024px | Two column, drawer hidden |
+| &gt; 1024px | Full three-column layout |
+
+### z-Index Layers
+
+| Layer | z-index | Use |
+|-------|---------|-----|
+| Background | 0 | ScreenFrame, effects |
+| Content | 10 | Main game content |
+| Overlays | 20 | Drawers, menus |
+| Modals | 30 | Interrupt forms |
+| Toasts | 40 | Notifications |

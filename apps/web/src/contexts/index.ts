@@ -50,3 +50,13 @@ export {
   type InterruptType,
   type SelectionOption,
 } from "./InterruptContext";
+
+// Stage
+export {
+  StageProvider,
+  useStage,
+  useCurrentStage,
+  useStageContent,
+  type StageState,
+  type StageContextValue,
+} from "./StageContext";

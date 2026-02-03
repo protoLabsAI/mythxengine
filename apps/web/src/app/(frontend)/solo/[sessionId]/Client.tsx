@@ -8,7 +8,7 @@ import { SoloView } from "@/components/views";
 import { GameStateProvider, useGameState } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
 import { InterruptProvider } from "@/contexts/InterruptContext";
-import type { QuickAction } from "@/components/game";
+import { StageProvider } from "@/contexts/StageContext";
 import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
 
 // ============================================================================
@@ -60,9 +60,9 @@ function SoloSessionContent({ sessionId }: SoloSessionContentProps) {
   );
 
   const handleQuickAction = useCallback(
-    (action: QuickAction) => {
+    (actionId: string) => {
       setActionLoading(true);
-      console.log("[Solo] Quick action:", action);
+      console.log("[Solo] Quick action:", actionId);
       setTimeout(() => setActionLoading(false), 1000);
     },
     []
@@ -174,11 +174,13 @@ export default function SoloSessionClient() {
     <CopilotProvider sessionId={sessionId}>
       <EventBusProvider sessionId={sessionId}>
         <GameStateProvider sessionId={sessionId}>
-          <InterruptProvider sessionId={sessionId}>
-            <main className="h-screen bg-[var(--background)]">
-              <SoloSessionContent sessionId={sessionId} />
-            </main>
-          </InterruptProvider>
+          <StageProvider>
+            <InterruptProvider sessionId={sessionId}>
+              <main className="h-screen bg-[var(--background)]">
+                <SoloSessionContent sessionId={sessionId} />
+              </main>
+            </InterruptProvider>
+          </StageProvider>
         </GameStateProvider>
       </EventBusProvider>
     </CopilotProvider>

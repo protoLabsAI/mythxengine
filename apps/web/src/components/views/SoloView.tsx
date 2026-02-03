@@ -3,22 +3,18 @@
 import { useCallback } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
+import { useStage } from "@/contexts/StageContext";
+import { PixelWindow } from "@/components/fantasy";
 import {
   CharacterCard,
   TimeTrackerInline,
-  OutcomePanel,
-  ActionInput,
   SituationPanel,
-  type QuickAction,
 } from "@/components/game";
 import { AIPartyMemberList, type AIPartyMember } from "@/components/game/AIPartyMemberCard";
+import { MainStage, CommandBar } from "@/components/stage";
+import { GameLogDrawer } from "@/components/game-log";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
-
-/**
- * Pixel-perfect container styles using CSS variables
- */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * Props for SoloView component
@@ -30,12 +26,12 @@ export interface SoloViewProps {
   characterId: string;
   /** AI party members */
   aiParty?: AIPartyMember[];
-  /** Chat/narrative component to render */
+  /** Chat/narrative component to render in the drawer */
   chatComponent?: React.ReactNode;
   /** Callback when player submits an action */
   onAction?: (action: string) => void;
   /** Callback when quick action is clicked */
-  onQuickAction?: (action: QuickAction) => void;
+  onQuickAction?: (actionId: string) => void;
   /** Current scene summary for situation panel */
   sceneSummary?: string;
   /** Current location name */
@@ -47,17 +43,31 @@ export interface SoloViewProps {
 }
 
 /**
- * SoloView - Single-player view with AI GM and party
+ * SoloView - 16-bit RPG-inspired game interface
  *
- * Optimized 2-column layout for solo play:
- * - Left sidebar: Own character, AI party, situation
- * - Right main: Narrative/chat, outcomes, action input
+ * Pixel-perfect layout with classic RPG window composition:
+ * - Status Rail (left): Character, AI party, situation panels in PixelWindows
+ * - Main Stage (center): Dynamic content (narrative, dialogue, combat, etc.)
+ * - Game Log Drawer (right): Collapsible chat history
+ * - Command Bar (bottom): Quick actions and text input
  *
- * Key differences from PlayerView:
- * - No role toggle (always player view)
- * - Prominent action input
- * - AI party members instead of human players
- * - Situation panel for scene context
+ * Layout structure:
+ * ```
+ * ┌────────────────┬─────────────────────────────────┬──────────────┐
+ * │  STATUS RAIL   │         MAIN STAGE              │  GAME LOG    │
+ * │  (PixelWindow) │       (PixelWindow)             │  (drawer)    │
+ * │ ┌────────────┐ │  ┌─────────────────────────┐   │ ┌──────────┐ │
+ * │ │ CHARACTER  │ │  │  NarrativeStage /       │   │ │ GM msgs  │ │
+ * │ │ HP ████░░  │ │  │  DialogueStage /        │   │ │ History  │ │
+ * │ └────────────┘ │  │  MediaStage / Combat    │   │ └──────────┘ │
+ * │ ┌────────────┐ │  └─────────────────────────┘   │              │
+ * │ │ PARTY      │ │  ┌─────────────────────────┐   │              │
+ * │ └────────────┘ │  │      COMMAND BAR        │   │              │
+ * │ ┌────────────┐ │  └─────────────────────────┘   │              │
+ * │ │ SITUATION  │ │                                 │              │
+ * │ └────────────┘ │                                 │              │
+ * └────────────────┴─────────────────────────────────┴──────────────┘
+ * ```
  *
  * @example
  * ```tsx
@@ -65,15 +75,13 @@ export interface SoloViewProps {
  *   sessionId={sessionId}
  *   characterId={myCharacter.id}
  *   aiParty={aiPartyMembers}
- *   chatComponent={<GameChat />}
+ *   chatComponent={<ChatInterface />}
  *   onAction={(action) => sendToAgent(action)}
- *   sceneSummary="You stand at the cave entrance..."
- *   location="Cave Entrance"
  * />
  * ```
  */
 export function SoloView({
-  sessionId,
+  sessionId: _sessionId,
   characterId,
   aiParty = [],
   chatComponent,
@@ -86,6 +94,7 @@ export function SoloView({
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
   const { isConnected } = useEventBusContext();
+  const { setStage } = useStage();
 
   const { combat, time, clocks } = state;
   const myCharacter = getCharacter(characterId);
@@ -94,157 +103,132 @@ export function SoloView({
   // Handle action submission
   const handleAction = useCallback(
     (action: string) => {
+      // When user starts typing, transition from welcome to narrative
+      setStage("narrative", {
+        type: "narrative",
+        data: { text: "Processing your action...", location },
+      });
       onAction?.(action);
     },
-    [onAction]
+    [onAction, setStage, location]
   );
 
   // Handle quick action
   const handleQuickAction = useCallback(
-    (action: QuickAction) => {
-      onQuickAction?.(action);
+    (actionId: string) => {
+      onQuickAction?.(actionId);
     },
     [onQuickAction]
   );
 
+  // Handle dialogue response
+  const handleDialogueResponse = useCallback(
+    (response: string) => {
+      onAction?.(response);
+    },
+    [onAction]
+  );
+
+  // Handle combat command
+  const handleCombatCommand = useCallback(
+    (command: string) => {
+      onAction?.(command);
+    },
+    [onAction]
+  );
+
   return (
     <div className={cn("flex h-full bg-[var(--background)]", className)}>
-      {/* Left sidebar - Character, AI Party, Situation */}
+      {/* Status Rail - Character, AI Party, Situation */}
       <aside
-        className={cn(
-          "w-72 flex flex-col overflow-hidden",
-          "bg-[var(--background)]",
-          "border-r-2 border-[var(--foreground-muted)]/30"
-        )}
+        className="w-56 flex flex-col overflow-hidden bg-[var(--background)]"
+        style={{ gap: "var(--spacing-2, 16px)" }}
       >
         {/* Header */}
         <div
           className={cn(
             "px-3 py-2 flex items-center justify-between",
-            "border-b-2 border-[var(--foreground-muted)]/30"
+            "border-b-4 border-[var(--primary)]"
           )}
         >
-          <span className="font-pixel text-xs text-[var(--primary)]">SOLO</span>
+          <span className="font-pixel text-[10px] text-[var(--primary)]">SOLO</span>
           <TimeTrackerInline time={time} />
           <div
             className={cn(
-              "w-2 h-2 rounded-none",
+              "w-2 h-2",
               isConnected ? "bg-green-500" : "bg-red-500"
             )}
             title={isConnected ? "Connected" : "Disconnected"}
           />
         </div>
 
-        {/* Scrollable content */}
-        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+        {/* Scrollable status panels */}
+        <div
+          className="flex-1 overflow-y-auto px-2 pb-2 flex flex-col"
+          style={{ gap: "var(--spacing-2, 16px)" }}
+        >
           {/* My Character */}
-          <section>
-            <h2
-              className={cn(
-                "text-[10px] font-pixel text-[var(--foreground-muted)] uppercase mb-2"
-              )}
-            >
-              My Character
-            </h2>
+          <PixelWindow title="CHARACTER" variant="default">
             {myCharacter ? (
               <CharacterCard
                 character={myCharacter}
                 isCurrentTurn={isMyTurn}
-                variant="default"
+                variant="compact"
                 showStress={true}
               />
             ) : (
-              <div
-                className={cn(
-                  "text-center py-4 text-[var(--foreground-muted)] text-xs font-pixel",
-                  pixelSurface,
-                  "rounded-none"
-                )}
+              <p
+                className="text-center font-pixel text-[10px]"
+                style={{ color: "var(--foreground-muted)" }}
               >
                 No character assigned
-              </div>
+              </p>
             )}
-          </section>
+          </PixelWindow>
 
           {/* AI Party Members */}
           {aiParty.length > 0 && (
-            <section>
-              <h2
-                className={cn(
-                  "text-[10px] font-pixel text-[var(--foreground-muted)] uppercase mb-2"
-                )}
-              >
-                Party ({aiParty.length})
-              </h2>
+            <PixelWindow title="PARTY" variant="simple">
               <AIPartyMemberList
                 members={aiParty}
                 currentTurnId={combat?.currentTurnId}
               />
-            </section>
+            </PixelWindow>
           )}
 
           {/* Situation Panel */}
-          <section>
-            <h2
-              className={cn(
-                "text-[10px] font-pixel text-[var(--foreground-muted)] uppercase mb-2"
-              )}
-            >
-              Situation
-            </h2>
+          <PixelWindow title="SITUATION" variant="simple">
             <SituationPanel
               combat={combat}
               clocks={clocks}
               sceneSummary={sceneSummary}
               location={location}
-              variant="default"
+              variant="compact"
             />
-          </section>
+          </PixelWindow>
         </div>
       </aside>
 
-      {/* Right main - Narrative, Outcomes, Input */}
-      <main className="flex-1 flex flex-col overflow-hidden">
-        {/* Narrative/Chat area */}
-        <div className="flex-1 overflow-y-auto">
-          {chatComponent ?? (
-            <div
-              className={cn(
-                "flex items-center justify-center h-full",
-                "text-[var(--foreground-muted)] font-pixel text-sm"
-              )}
-            >
-              The story unfolds here...
-            </div>
-          )}
-        </div>
-
-        {/* Outcome panel */}
-        <OutcomePanel
-          sessionId={sessionId}
-          mode="player"
-          playerId={characterId}
-          maxOutcomes={3}
-          className={cn(
-            "border-t-2 border-[var(--foreground-muted)]/30",
-            "max-h-48"
-          )}
+      {/* Main Stage Area */}
+      <main
+        className="flex-1 flex flex-col overflow-hidden"
+        style={{ gap: "var(--spacing-2, 16px)" }}
+      >
+        {/* Stage content */}
+        <MainStage
+          className="flex-1"
+          onDialogueResponse={handleDialogueResponse}
+          onCombatCommand={handleCombatCommand}
         />
 
-        {/* Action input */}
-        <div
-          className={cn(
-            "p-4",
-            "border-t-2 border-[var(--foreground-muted)]/30",
-            "bg-[var(--surface)]"
-          )}
-        >
-          <ActionInput
-            sessionId={sessionId}
-            onSubmit={handleAction}
+        {/* Command Bar */}
+        <div className="px-2 pb-2">
+          <CommandBar
+            onAction={handleAction}
             onQuickAction={handleQuickAction}
             disabled={!myCharacter}
             loading={loading}
+            isMyTurn={isMyTurn}
             placeholder={
               isMyTurn
                 ? "It's your turn! What do you do?"
@@ -255,6 +239,11 @@ export function SoloView({
           />
         </div>
       </main>
+
+      {/* Game Log Drawer */}
+      <GameLogDrawer defaultOpen={false}>
+        {chatComponent}
+      </GameLogDrawer>
 
       {/* Interrupt overlay for forms */}
       <InterruptOverlay />
