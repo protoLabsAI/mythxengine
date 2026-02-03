@@ -18,66 +18,19 @@ import {
 const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
- * Mock data for demonstration
- * In production, this would come from API calls
+ * API response type for sessions
  */
-const MOCK_SESSIONS: SessionData[] = [
-  {
-    id: "dragon-lair-001",
-    name: "The Dragon's Lair",
-    worldName: "Fantasy Realms",
-    playerCount: 3,
-    maxPlayers: 4,
-    status: "active",
-    lastActivity: "2 min ago",
-    joinable: true,
-    joinCode: "DRAGON1",
-  },
-  {
-    id: "space-station-002",
-    name: "Station Omega",
-    worldName: "Sci-Fi Frontier",
-    playerCount: 2,
-    maxPlayers: 5,
-    status: "active",
-    lastActivity: "Just now",
-    joinable: true,
-    joinCode: "OMEGA99",
-  },
-  {
-    id: "haunted-manor-003",
-    name: "Haunted Manor",
-    worldName: "Gothic Horror",
-    playerCount: 4,
-    maxPlayers: 4,
-    status: "active",
-    lastActivity: "5 min ago",
-    joinable: true,
-  },
-];
-
-const MOCK_RECENT_SESSIONS: SessionData[] = [
-  {
-    id: "past-session-001",
-    name: "Dungeon Delve",
-    worldName: "Fantasy Realms",
-    playerCount: 4,
-    maxPlayers: 4,
-    status: "ended",
-    lastActivity: "Yesterday",
-    joinable: false,
-  },
-  {
-    id: "past-session-002",
-    name: "Corporate Espionage",
-    worldName: "Cyberpunk 2150",
-    playerCount: 3,
-    maxPlayers: 5,
-    status: "paused",
-    lastActivity: "2 days ago",
-    joinable: false,
-  },
-];
+interface SessionApiResponse {
+  id: string;
+  name: string;
+  worldName?: string;
+  playerCount?: number;
+  maxPlayers?: number;
+  status?: string;
+  lastActivity?: string;
+  joinable?: boolean;
+  joinCode?: string;
+}
 
 /**
  * PlayPageClient - Session browser and quick join hub (client component)
@@ -94,16 +47,44 @@ export function PlayPageClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
 
-  // Simulate API fetch
+  // Fetch sessions from API
   useEffect(() => {
     const fetchSessions = async () => {
       try {
-        // In production, fetch from API
-        // const response = await fetch('/api/sessions/active');
-        // const data = await response.json();
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        setSessions(MOCK_SESSIONS);
-        setRecentSessions(MOCK_RECENT_SESSIONS);
+        // Fetch active sessions
+        const activeResponse = await fetch("/api/sessions?status=active");
+        if (activeResponse.ok) {
+          const activeData = await activeResponse.json();
+          const activeSessions: SessionData[] = ((activeData.sessions ?? []) as SessionApiResponse[]).map((s) => ({
+            id: s.id,
+            name: s.name,
+            worldName: s.worldName ?? "Unknown World",
+            playerCount: s.playerCount ?? 0,
+            maxPlayers: s.maxPlayers ?? 5,
+            status: (s.status as SessionData["status"]) ?? "active",
+            lastActivity: s.lastActivity ?? "Unknown",
+            joinable: s.joinable ?? false,
+            joinCode: s.joinCode,
+          }));
+          setSessions(activeSessions);
+        }
+
+        // Fetch recent (paused/completed) sessions
+        const recentResponse = await fetch("/api/sessions?status=paused");
+        if (recentResponse.ok) {
+          const recentData = await recentResponse.json();
+          const recentSessionsList: SessionData[] = ((recentData.sessions ?? []) as SessionApiResponse[]).map((s) => ({
+            id: s.id,
+            name: s.name,
+            worldName: s.worldName ?? "Unknown World",
+            playerCount: s.playerCount ?? 0,
+            maxPlayers: s.maxPlayers ?? 5,
+            status: (s.status as SessionData["status"]) ?? "paused",
+            lastActivity: s.lastActivity ?? "Unknown",
+            joinable: false,
+          }));
+          setRecentSessions(recentSessionsList);
+        }
       } catch (err) {
         console.error("[PlayPage] Failed to load sessions:", err);
         setError("Failed to load sessions");
