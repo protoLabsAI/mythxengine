@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { z } from "zod";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
@@ -13,23 +14,37 @@ import {
 } from "@/components/play-hub";
 
 /**
- * Pixel-perfect container styles using CSS variables
+ * Pixel-perfect container styles using CSS variables (Tailwind v4 shorthand)
  */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
+const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
- * API response type for sessions
+ * Zod schema for API response validation
  */
-interface SessionApiResponse {
-  id: string;
-  name: string;
-  worldName?: string;
-  playerCount?: number;
-  maxPlayers?: number;
-  status?: string;
-  lastActivity?: string;
-  joinable?: boolean;
-  joinCode?: string;
+const SessionApiSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  worldName: z.string().optional(),
+  playerCount: z.number().optional(),
+  maxPlayers: z.number().optional(),
+  status: z.string().optional(),
+  lastActivity: z.string().optional(),
+  joinable: z.boolean().optional(),
+  joinCode: z.string().optional(),
+});
+
+const SessionsResponseSchema = z.object({
+  sessions: z.array(SessionApiSchema),
+  total: z.number().optional(),
+});
+
+/**
+ * Valid session status values
+ */
+const VALID_SESSION_STATUSES: SessionData["status"][] = ["active", "paused", "ended"];
+
+function isValidSessionStatus(status: unknown): status is SessionData["status"] {
+  return typeof status === "string" && VALID_SESSION_STATUSES.includes(status as SessionData["status"]);
 }
 
 /**
@@ -49,19 +64,31 @@ export function PlayPageClient() {
 
   // Fetch sessions from API
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchSessions = async () => {
       try {
         // Fetch active sessions
-        const activeResponse = await fetch("/api/sessions?status=active");
-        if (activeResponse.ok) {
-          const activeData = await activeResponse.json();
-          const activeSessions: SessionData[] = ((activeData.sessions ?? []) as SessionApiResponse[]).map((s) => ({
+        const activeResponse = await fetch("/api/sessions?status=active", { signal: controller.signal });
+
+        if (!activeResponse.ok) {
+          const errorText = await activeResponse.text().catch(() => activeResponse.statusText);
+          throw new Error(`Active sessions API error (${activeResponse.status}): ${errorText}`);
+        }
+
+        const activeJson = await activeResponse.json();
+        const activeResult = SessionsResponseSchema.safeParse(activeJson);
+
+        if (!activeResult.success) {
+          console.error("[PlayPage] Active sessions validation failed:", activeResult.error.issues);
+        } else if (!controller.signal.aborted) {
+          const activeSessions: SessionData[] = activeResult.data.sessions.map((s) => ({
             id: s.id,
             name: s.name,
             worldName: s.worldName ?? "Unknown World",
             playerCount: s.playerCount ?? 0,
             maxPlayers: s.maxPlayers ?? 5,
-            status: (s.status as SessionData["status"]) ?? "active",
+            status: isValidSessionStatus(s.status) ? s.status : "active",
             lastActivity: s.lastActivity ?? "Unknown",
             joinable: s.joinable ?? false,
             joinCode: s.joinCode,
@@ -69,31 +96,52 @@ export function PlayPageClient() {
           setSessions(activeSessions);
         }
 
-        // Fetch recent (paused/completed) sessions
-        const recentResponse = await fetch("/api/sessions?status=paused");
-        if (recentResponse.ok) {
-          const recentData = await recentResponse.json();
-          const recentSessionsList: SessionData[] = ((recentData.sessions ?? []) as SessionApiResponse[]).map((s) => ({
+        // Fetch recent (paused) sessions
+        const recentResponse = await fetch("/api/sessions?status=paused", { signal: controller.signal });
+
+        if (!recentResponse.ok) {
+          const errorText = await recentResponse.text().catch(() => recentResponse.statusText);
+          throw new Error(`Recent sessions API error (${recentResponse.status}): ${errorText}`);
+        }
+
+        const recentJson = await recentResponse.json();
+        const recentResult = SessionsResponseSchema.safeParse(recentJson);
+
+        if (!recentResult.success) {
+          console.error("[PlayPage] Recent sessions validation failed:", recentResult.error.issues);
+        } else if (!controller.signal.aborted) {
+          const recentSessionsList: SessionData[] = recentResult.data.sessions.map((s) => ({
             id: s.id,
             name: s.name,
             worldName: s.worldName ?? "Unknown World",
             playerCount: s.playerCount ?? 0,
             maxPlayers: s.maxPlayers ?? 5,
-            status: (s.status as SessionData["status"]) ?? "paused",
+            status: isValidSessionStatus(s.status) ? s.status : "paused",
             lastActivity: s.lastActivity ?? "Unknown",
             joinable: false,
           }));
           setRecentSessions(recentSessionsList);
         }
       } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return; // Ignore abort errors
+        }
         console.error("[PlayPage] Failed to load sessions:", err);
-        setError("Failed to load sessions");
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Failed to load sessions");
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchSessions();
+
+    return () => {
+      controller.abort();
+    };
   }, []);
 
   const handleJoinCode = (code: string) => {
@@ -105,30 +153,30 @@ export function PlayPageClient() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--background)]">
+    <main className="min-h-screen bg-(--background)">
       {/* Header */}
       <header
         className={cn(
           "px-6 py-4",
-          "border-b-2 border-[var(--foreground-muted)]/30",
-          "bg-[var(--surface)]"
+          "border-b-2 border-(--foreground-muted)/30",
+          "bg-(--surface)"
         )}
       >
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Icon name="ui-play" size="md" className="text-[var(--primary)]" />
-            <h1 className="font-pixel text-lg text-[var(--foreground)]">Play</h1>
+            <Icon name="ui-play" size="md" className="text-(--primary)" />
+            <h1 className="font-pixel text-lg text-(--foreground)">Play</h1>
           </div>
           <nav className="flex items-center gap-4">
             <Link
               href="/dashboard"
-              className="font-pixel text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className="font-pixel text-xs text-(--foreground-muted) hover:text-(--foreground)"
             >
               Dashboard
             </Link>
             <Link
               href="/worlds"
-              className="font-pixel text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className="font-pixel text-xs text-(--foreground-muted) hover:text-(--foreground)"
             >
               Worlds
             </Link>
@@ -142,11 +190,11 @@ export function PlayPageClient() {
         <section className={cn(pixelSurface, "rounded-none p-6")}>
           <div className="flex flex-col md:flex-row md:items-center gap-6">
             <div className="flex-1">
-              <h2 className="font-pixel text-sm text-[var(--foreground)] mb-2 flex items-center gap-2">
-                <Icon name="ui-key" size="sm" className="text-[var(--primary)]" aria-hidden />
+              <h2 className="font-pixel text-sm text-(--foreground) mb-2 flex items-center gap-2">
+                <Icon name="ui-key" size="sm" className="text-(--primary)" aria-hidden />
                 Quick Join
               </h2>
-              <p className="text-[10px] font-pixel text-[var(--foreground-muted)]">
+              <p className="text-[10px] font-pixel text-(--foreground-muted)">
                 Enter a session code to join an existing game
               </p>
             </div>
@@ -169,12 +217,12 @@ export function PlayPageClient() {
                 pixelSurface,
                 "rounded-none p-6",
                 "cursor-pointer",
-                "hover:border-[var(--primary)]/50"
+                "hover:border-(--primary)/50"
               )}
             >
-              <Icon name="ui-user" size="lg" className="text-[var(--primary)] mb-3" />
-              <h3 className="font-pixel text-sm text-[var(--foreground)] mb-1">Solo Adventure</h3>
-              <p className="text-[10px] font-pixel text-[var(--foreground-muted)]">
+              <Icon name="ui-user" size="lg" className="text-(--primary) mb-3" />
+              <h3 className="font-pixel text-sm text-(--foreground) mb-1">Solo Adventure</h3>
+              <p className="text-[10px] font-pixel text-(--foreground-muted)">
                 Play solo with AI companions
               </p>
             </PixelMotion>
@@ -191,12 +239,12 @@ export function PlayPageClient() {
                 pixelSurface,
                 "rounded-none p-6",
                 "cursor-pointer",
-                "hover:border-[var(--accent)]/50"
+                "hover:border-(--accent)/50"
               )}
             >
-              <Icon name="ui-star" size="lg" className="text-[var(--accent)] mb-3" />
-              <h3 className="font-pixel text-sm text-[var(--foreground)] mb-1">Create World</h3>
-              <p className="text-[10px] font-pixel text-[var(--foreground-muted)]">
+              <Icon name="ui-star" size="lg" className="text-(--accent) mb-3" />
+              <h3 className="font-pixel text-sm text-(--foreground) mb-1">Create World</h3>
+              <p className="text-[10px] font-pixel text-(--foreground-muted)">
                 Generate a new world and GM a game
               </p>
             </PixelMotion>
@@ -213,12 +261,12 @@ export function PlayPageClient() {
                 pixelSurface,
                 "rounded-none p-6",
                 "cursor-pointer",
-                "hover:border-[var(--secondary)]/50"
+                "hover:border-(--secondary)/50"
               )}
             >
-              <Icon name="ui-globe" size="lg" className="text-[var(--secondary)] mb-3" />
-              <h3 className="font-pixel text-sm text-[var(--foreground)] mb-1">Browse Worlds</h3>
-              <p className="text-[10px] font-pixel text-[var(--foreground-muted)]">
+              <Icon name="ui-globe" size="lg" className="text-(--secondary) mb-3" />
+              <h3 className="font-pixel text-sm text-(--foreground) mb-1">Browse Worlds</h3>
+              <p className="text-[10px] font-pixel text-(--foreground-muted)">
                 Explore existing world packs
               </p>
             </PixelMotion>

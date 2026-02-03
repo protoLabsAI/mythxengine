@@ -150,6 +150,17 @@ const ClockTickSchema = z.object({
 });
 
 // ============================================================================
+// Configuration
+// ============================================================================
+
+/**
+ * Toggle to disable all game event actions for debugging.
+ * When false, actions are still registered (satisfying Rules of Hooks)
+ * but render nothing and don't process.
+ */
+const GAME_EVENT_ACTIONS_ENABLED = false;
+
+// ============================================================================
 // Hook Implementation
 // ============================================================================
 
@@ -160,17 +171,12 @@ const ClockTickSchema = z.object({
  * data to the UI for rich rendering.
  */
 export function useGameEventActions() {
-  // TEMPORARILY DISABLED - debugging "Invalid action configuration" error
-  // The error occurs in CopilotKit's internal validation before any action runs
-  // TODO: Debug why CopilotKit rejects the action configuration
-  console.log("[useGameEventActions] Actions disabled for debugging");
-  return;
-
   // Dice Roll Action
   useCopilotAction(
     {
       name: "showDiceRoll",
       description: "Display a dice roll result with animation in the chat",
+      disabled: !GAME_EVENT_ACTIONS_ENABLED,
       parameters: [
         { name: "expression", type: "string", description: "The dice expression (e.g., '2d6+3')", required: true },
         { name: "rolls", type: "string", description: "Individual dice results as JSON array (e.g., '[3, 5]')", required: true },
@@ -202,6 +208,7 @@ export function useGameEventActions() {
     {
       name: "showTestOutcome",
       description: "Display a skill/ability test outcome with position/effect and GM moves",
+      disabled: !GAME_EVENT_ACTIONS_ENABLED,
       parameters: [
         { name: "characterName", type: "string", description: "Name of the character making the test", required: true },
         { name: "skill", type: "string", description: "Skill or ability being tested", required: true },
@@ -243,6 +250,7 @@ export function useGameEventActions() {
     {
       name: "showAttackResult",
       description: "Display an attack result with damage and HP bar",
+      disabled: !GAME_EVENT_ACTIONS_ENABLED,
       parameters: [
         { name: "attackerName", type: "string", description: "Name of the attacker", required: true },
         { name: "defenderName", type: "string", description: "Name of the defender", required: true },
@@ -284,6 +292,7 @@ export function useGameEventActions() {
     {
       name: "showCharacterUpdate",
       description: "Display a character state change (HP, conditions, items)",
+      disabled: !GAME_EVENT_ACTIONS_ENABLED,
       parameters: [
         { name: "characterName", type: "string", description: "Name of the character", required: true },
         { name: "changes", type: "string", description: "JSON array of changes that occurred", required: true },
@@ -325,6 +334,7 @@ export function useGameEventActions() {
     {
       name: "showStressChange",
       description: "Display a stress change with bar animation and trauma warning",
+      disabled: !GAME_EVENT_ACTIONS_ENABLED,
       parameters: [
         { name: "characterName", type: "string", description: "Name of the character", required: true },
         { name: "previousStress", type: "number", description: "Previous stress level", required: true },
@@ -362,6 +372,7 @@ export function useGameEventActions() {
     {
       name: "showClockTick",
       description: "Display a clock advancement with before/after visualization",
+      disabled: !GAME_EVENT_ACTIONS_ENABLED,
       parameters: [
         { name: "clockName", type: "string", description: "Name of the clock", required: true },
         { name: "previousFilled", type: "number", description: "Previous segment count", required: true },

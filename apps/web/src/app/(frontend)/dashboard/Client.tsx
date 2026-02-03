@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { z } from "zod";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { formatRelativeTime } from "@/lib/date-utils";
 import {
   DashboardStats,
   DashboardTabs,
@@ -21,7 +23,7 @@ import {
 /**
  * Pixel-perfect container styles using CSS variables
  */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
+const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
  * Dashboard tabs
@@ -56,25 +58,43 @@ interface WorldData {
 }
 
 /**
- * API response types
+ * Zod schemas for API response validation
  */
-interface SessionApiResponse {
-  id: string;
-  name: string;
-  worldName?: string;
-  playerCount?: number;
-  maxPlayers?: number;
-  status?: string;
-  lastActivity?: string;
-  joinable?: boolean;
-}
+const SessionApiSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  worldName: z.string().optional(),
+  playerCount: z.number().optional(),
+  maxPlayers: z.number().optional(),
+  status: z.string().optional(),
+  lastActivity: z.string().optional(),
+  joinable: z.boolean().optional(),
+});
 
-interface WorldApiResponse {
-  id: string;
-  name: string;
-  genre?: string;
-  sessionsCount?: number;
-  updatedAt?: string;
+const SessionsResponseSchema = z.object({
+  sessions: z.array(SessionApiSchema),
+  total: z.number().optional(),
+});
+
+const WorldApiSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  genre: z.string().optional(),
+  sessionsCount: z.number().optional(),
+  updatedAt: z.string().optional(),
+});
+
+const WorldsResponseSchema = z.object({
+  worlds: z.array(WorldApiSchema),
+});
+
+/**
+ * Valid session status values
+ */
+const VALID_SESSION_STATUSES: SessionData["status"][] = ["active", "paused", "ended"];
+
+function isValidSessionStatus(status: unknown): status is SessionData["status"] {
+  return typeof status === "string" && VALID_SESSION_STATUSES.includes(status as SessionData["status"]);
 }
 
 /**
@@ -95,108 +115,125 @@ export function DashboardClient() {
 
   // Fetch data from APIs
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchData = async () => {
       try {
         // Fetch sessions
-        const sessionsResponse = await fetch("/api/sessions");
+        const sessionsResponse = await fetch("/api/sessions", { signal: controller.signal });
         let sessionsList: SessionData[] = [];
-        if (sessionsResponse.ok) {
-          const sessionsData = await sessionsResponse.json();
-          sessionsList = ((sessionsData.sessions ?? []) as SessionApiResponse[]).map((s) => ({
-            id: s.id,
-            name: s.name,
-            worldName: s.worldName ?? "Unknown World",
-            playerCount: s.playerCount ?? 0,
-            maxPlayers: s.maxPlayers ?? 5,
-            status: (s.status as SessionData["status"]) ?? "active",
-            lastActivity: s.lastActivity ?? "Unknown",
-            joinable: s.joinable ?? false,
-          }));
+
+        if (!sessionsResponse.ok) {
+          console.error("[Dashboard] Sessions API error:", sessionsResponse.status, sessionsResponse.statusText);
+        } else {
+          const sessionsJson = await sessionsResponse.json();
+          const sessionsResult = SessionsResponseSchema.safeParse(sessionsJson);
+
+          if (!sessionsResult.success) {
+            console.error("[Dashboard] Sessions validation failed:", sessionsResult.error.issues);
+          } else {
+            sessionsList = sessionsResult.data.sessions.map((s) => ({
+              id: s.id,
+              name: s.name,
+              worldName: s.worldName ?? "Unknown World",
+              playerCount: s.playerCount ?? 0,
+              maxPlayers: s.maxPlayers ?? 5,
+              status: isValidSessionStatus(s.status) ? s.status : "active",
+              lastActivity: s.lastActivity ?? "Unknown",
+              joinable: s.joinable ?? false,
+            }));
+          }
+        }
+
+        if (!controller.signal.aborted) {
           setSessions(sessionsList);
         }
 
         // Fetch worlds
-        const worldsResponse = await fetch("/api/worlds");
+        const worldsResponse = await fetch("/api/worlds", { signal: controller.signal });
         let worldsList: WorldData[] = [];
-        if (worldsResponse.ok) {
-          const worldsData = await worldsResponse.json();
-          worldsList = ((worldsData.worlds ?? []) as WorldApiResponse[]).map((w) => ({
-            id: w.id,
-            name: w.name,
-            genre: w.genre ?? "fantasy",
-            sessionsCount: w.sessionsCount ?? 0,
-            lastModified: formatRelativeTime(w.updatedAt),
-          }));
+
+        if (!worldsResponse.ok) {
+          console.error("[Dashboard] Worlds API error:", worldsResponse.status, worldsResponse.statusText);
+        } else {
+          const worldsJson = await worldsResponse.json();
+          const worldsResult = WorldsResponseSchema.safeParse(worldsJson);
+
+          if (!worldsResult.success) {
+            console.error("[Dashboard] Worlds validation failed:", worldsResult.error.issues);
+          } else {
+            worldsList = worldsResult.data.worlds.map((w) => ({
+              id: w.id,
+              name: w.name,
+              genre: w.genre ?? "fantasy",
+              sessionsCount: w.sessionsCount ?? 0,
+              lastModified: formatRelativeTime(w.updatedAt),
+            }));
+          }
+        }
+
+        if (!controller.signal.aborted) {
           setWorlds(worldsList);
         }
 
         // TODO: Fetch characters from API when endpoint exists
         // For now, characters remain empty until character management is implemented
-        setCharacters([]);
+        if (!controller.signal.aborted) {
+          setCharacters([]);
 
-        // Calculate stats from real data
-        const calculatedStats: StatCardData[] = [
-          { label: "Total Sessions", value: sessionsList.length, icon: "ui-play", accent: "primary" },
-          { label: "Characters", value: 0, icon: "ui-users", accent: "success" },
-          { label: "Worlds Created", value: worldsList.length, icon: "ui-globe", accent: "info" },
-          { label: "Hours Played", value: 0, icon: "ui-clock", accent: "warning" },
-        ];
-        setStats(calculatedStats);
+          // Calculate stats from real data
+          const calculatedStats: StatCardData[] = [
+            { label: "Total Sessions", value: sessionsList.length, icon: "ui-play", accent: "primary" },
+            { label: "Characters", value: 0, icon: "ui-users", accent: "success" },
+            { label: "Worlds Created", value: worldsList.length, icon: "ui-globe", accent: "info" },
+            { label: "Hours Played", value: 0, icon: "ui-clock", accent: "warning" },
+          ];
+          setStats(calculatedStats);
+        }
       } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return; // Ignore abort errors
+        }
         console.error("[Dashboard] Failed to fetch data:", err);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchData();
+
+    return () => {
+      controller.abort();
+    };
   }, []);
 
-  /**
-   * Format a date string as relative time
-   */
-  function formatRelativeTime(dateString?: string): string {
-    if (!dateString) return "Unknown";
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins} min ago`;
-    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
-    if (diffDays === 1) return "Yesterday";
-    if (diffDays < 7) return `${diffDays} days ago`;
-    return date.toLocaleDateString();
-  }
-
   return (
-    <main className="min-h-screen bg-[var(--background)]">
+    <main className="min-h-screen bg-(--background)">
       {/* Header */}
       <header
         className={cn(
           "px-6 py-4",
-          "border-b-2 border-[var(--foreground-muted)]/30",
-          "bg-[var(--surface)]"
+          "border-b-2 border-(--foreground-muted)/30",
+          "bg-(--surface)"
         )}
       >
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Icon name="ui-home" size="md" className="text-[var(--primary)]" />
-            <h1 className="font-pixel text-lg text-[var(--foreground)]">Dashboard</h1>
+            <Icon name="ui-home" size="md" className="text-(--primary)" />
+            <h1 className="font-pixel text-lg text-(--foreground)">Dashboard</h1>
           </div>
           <nav className="flex items-center gap-4">
             <Link
               href="/play"
-              className="font-pixel text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className="font-pixel text-xs text-(--foreground-muted) hover:text-(--foreground)"
             >
               Play
             </Link>
             <Link
               href="/worlds"
-              className="font-pixel text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className="font-pixel text-xs text-(--foreground-muted) hover:text-(--foreground)"
             >
               Worlds
             </Link>
@@ -208,7 +245,7 @@ export function DashboardClient() {
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
         {/* Stats */}
         <section>
-          <h2 className="font-pixel text-xs text-[var(--foreground-muted)] mb-4">Overview</h2>
+          <h2 className="font-pixel text-xs text-(--foreground-muted) mb-4">Overview</h2>
           <DashboardStats stats={stats} loading={loading} />
         </section>
 
@@ -221,14 +258,14 @@ export function DashboardClient() {
               whileHover={{ scale: 1.02 }}
               className={cn(
                 pixelSurface,
-                "rounded-none p-4 cursor-pointer hover:border-[var(--primary)]/50"
+                "rounded-none p-4 cursor-pointer hover:border-(--primary)/50"
               )}
             >
               <div className="flex items-center gap-3">
-                <Icon name="ui-play" size="md" className="text-[var(--primary)]" />
+                <Icon name="ui-play" size="md" className="text-(--primary)" />
                 <div>
-                  <h3 className="font-pixel text-sm text-[var(--foreground)]">Find a Game</h3>
-                  <p className="text-[10px] font-pixel text-[var(--foreground-muted)]">
+                  <h3 className="font-pixel text-sm text-(--foreground)">Find a Game</h3>
+                  <p className="text-[10px] font-pixel text-(--foreground-muted)">
                     Browse or join sessions
                   </p>
                 </div>
@@ -243,14 +280,14 @@ export function DashboardClient() {
               whileHover={{ scale: 1.02 }}
               className={cn(
                 pixelSurface,
-                "rounded-none p-4 cursor-pointer hover:border-[var(--accent)]/50"
+                "rounded-none p-4 cursor-pointer hover:border-(--accent)/50"
               )}
             >
               <div className="flex items-center gap-3">
-                <Icon name="ui-star" size="md" className="text-[var(--accent)]" />
+                <Icon name="ui-star" size="md" className="text-(--accent)" />
                 <div>
-                  <h3 className="font-pixel text-sm text-[var(--foreground)]">Create World</h3>
-                  <p className="text-[10px] font-pixel text-[var(--foreground-muted)]">
+                  <h3 className="font-pixel text-sm text-(--foreground)">Create World</h3>
+                  <p className="text-[10px] font-pixel text-(--foreground-muted)">
                     Generate a new world
                   </p>
                 </div>
@@ -265,14 +302,14 @@ export function DashboardClient() {
               whileHover={{ scale: 1.02 }}
               className={cn(
                 pixelSurface,
-                "rounded-none p-4 cursor-pointer hover:border-[var(--success)]/50"
+                "rounded-none p-4 cursor-pointer hover:border-(--success)/50"
               )}
             >
               <div className="flex items-center gap-3">
-                <Icon name="ui-user" size="md" className="text-[var(--success)]" />
+                <Icon name="ui-user" size="md" className="text-(--success)" />
                 <div>
-                  <h3 className="font-pixel text-sm text-[var(--foreground)]">Solo Play</h3>
-                  <p className="text-[10px] font-pixel text-[var(--foreground-muted)]">
+                  <h3 className="font-pixel text-sm text-(--foreground)">Solo Play</h3>
+                  <p className="text-[10px] font-pixel text-(--foreground-muted)">
                     Adventure alone
                   </p>
                 </div>
@@ -317,8 +354,8 @@ export function DashboardClient() {
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {Array.from({ length: 3 }).map((_, i) => (
                     <div key={i} className={cn(pixelSurface, "rounded-none p-4 animate-pulse")}>
-                      <div className="h-5 w-32 bg-[var(--foreground-muted)]/20 rounded-none mb-2" />
-                      <div className="h-3 w-24 bg-[var(--foreground-muted)]/10 rounded-none" />
+                      <div className="h-5 w-32 bg-(--foreground-muted)/20 rounded-none mb-2" />
+                      <div className="h-3 w-24 bg-(--foreground-muted)/10 rounded-none" />
                     </div>
                   ))}
                 </div>
@@ -343,8 +380,8 @@ export function DashboardClient() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   {Array.from({ length: 2 }).map((_, i) => (
                     <div key={i} className={cn(pixelSurface, "rounded-none p-4 animate-pulse")}>
-                      <div className="h-5 w-32 bg-[var(--foreground-muted)]/20 rounded-none mb-2" />
-                      <div className="h-3 w-24 bg-[var(--foreground-muted)]/10 rounded-none" />
+                      <div className="h-5 w-32 bg-(--foreground-muted)/20 rounded-none mb-2" />
+                      <div className="h-3 w-24 bg-(--foreground-muted)/10 rounded-none" />
                     </div>
                   ))}
                 </div>
@@ -383,12 +420,12 @@ function EmptyState({
 }) {
   return (
     <div className={cn(pixelSurface, "rounded-none p-8 text-center")}>
-      <Icon name={icon} size="lg" className="mx-auto mb-3 text-[var(--foreground-muted)]/50" />
-      <p className="font-pixel text-sm text-[var(--foreground-muted)]">{message}</p>
+      <Icon name={icon} size="lg" className="mx-auto mb-3 text-(--foreground-muted)/50" />
+      <p className="font-pixel text-sm text-(--foreground-muted)">{message}</p>
       {action && (
         <Link
           href={action.href}
-          className="mt-4 inline-block font-pixel text-xs text-[var(--primary)] hover:underline"
+          className="mt-4 inline-block font-pixel text-xs text-(--primary) hover:underline"
         >
           {action.label} →
         </Link>
@@ -405,16 +442,16 @@ function CharacterListCard({ character }: { character: CharacterData }) {
   return (
     <div className={cn(pixelSurface, "rounded-none p-4")}>
       <div className="flex items-start justify-between mb-2">
-        <h3 className="font-pixel text-sm text-[var(--foreground)]">{character.name}</h3>
-        <span className="text-[8px] font-pixel px-2 py-0.5 rounded-none bg-[var(--primary)]/20 text-[var(--primary)]">
+        <h3 className="font-pixel text-sm text-(--foreground)">{character.name}</h3>
+        <span className="text-[8px] font-pixel px-2 py-0.5 rounded-none bg-(--primary)/20 text-(--primary)">
           Lv. {character.level}
         </span>
       </div>
-      <p className="text-[10px] font-pixel text-[var(--foreground-muted)] mb-2">
+      <p className="text-[10px] font-pixel text-(--foreground-muted) mb-2">
         {character.archetype} • {character.worldName}
       </p>
       {character.lastPlayed && (
-        <p className="text-[10px] font-pixel text-[var(--foreground-muted)]/70 flex items-center gap-1">
+        <p className="text-[10px] font-pixel text-(--foreground-muted)/70 flex items-center gap-1">
           <Icon name="ui-clock" size="xs" aria-hidden />
           {character.lastPlayed}
         </p>
@@ -433,18 +470,18 @@ function WorldListCard({ world }: { world: WorldData }) {
         steps={4}
         duration="fast"
         whileHover={{ scale: 1.01 }}
-        className={cn(pixelSurface, "rounded-none p-4 cursor-pointer hover:border-[var(--primary)]/50")}
+        className={cn(pixelSurface, "rounded-none p-4 cursor-pointer hover:border-(--primary)/50")}
       >
         <div className="flex items-start justify-between mb-2">
-          <h3 className="font-pixel text-sm text-[var(--foreground)]">{world.name}</h3>
-          <span className="text-[8px] font-pixel px-2 py-0.5 rounded-none bg-[var(--info)]/20 text-[var(--info)]">
+          <h3 className="font-pixel text-sm text-(--foreground)">{world.name}</h3>
+          <span className="text-[8px] font-pixel px-2 py-0.5 rounded-none bg-(--info)/20 text-(--info)">
             {world.genre}
           </span>
         </div>
-        <p className="text-[10px] font-pixel text-[var(--foreground-muted)] mb-2">
+        <p className="text-[10px] font-pixel text-(--foreground-muted) mb-2">
           {world.sessionsCount} session{world.sessionsCount !== 1 ? "s" : ""}
         </p>
-        <p className="text-[10px] font-pixel text-[var(--foreground-muted)]/70 flex items-center gap-1">
+        <p className="text-[10px] font-pixel text-(--foreground-muted)/70 flex items-center gap-1">
           <Icon name="ui-clock" size="xs" aria-hidden />
           Modified {world.lastModified}
         </p>

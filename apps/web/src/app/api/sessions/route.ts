@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
 import { getPayload, type Where } from "payload";
+import { z } from "zod";
 import config from "@/payload.config";
+import { formatRelativeTime } from "@/lib/date-utils";
+
+/**
+ * Query parameter validation schema
+ */
+const QuerySchema = z.object({
+  status: z.enum(["active", "paused", "completed"]).optional(),
+  limit: z.coerce.number().min(1).max(100).default(50),
+});
 
 /**
  * GET /api/sessions
@@ -9,9 +19,21 @@ import config from "@/payload.config";
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const status = url.searchParams.get("status"); // active, paused, completed
-    const limit = parseInt(url.searchParams.get("limit") ?? "50", 10);
 
+    // Validate query parameters
+    const queryResult = QuerySchema.safeParse({
+      status: url.searchParams.get("status") ?? undefined,
+      limit: url.searchParams.get("limit") ?? 50,
+    });
+
+    if (!queryResult.success) {
+      return NextResponse.json(
+        { error: "Invalid query parameters", details: queryResult.error.issues },
+        { status: 400 }
+      );
+    }
+
+    const { status, limit } = queryResult.data;
     const payload = await getPayload({ config });
 
     const where: Where = status ? { status: { equals: status } } : {};
@@ -54,23 +76,4 @@ export async function GET(request: Request) {
       { status: 500 }
     );
   }
-}
-
-/**
- * Format a date string as relative time (e.g., "2 min ago", "Yesterday")
- */
-function formatRelativeTime(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins} min ago`;
-  if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays} days ago`;
-  return date.toLocaleDateString();
 }

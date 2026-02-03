@@ -7,9 +7,9 @@ import { getGenreIconId } from "@rpg-mcp/mythx-theme/icons";
 import { cn } from "@/lib/utils";
 
 /**
- * Pixel-perfect container styles using CSS variables
+ * Pixel-perfect container styles using CSS variables (Tailwind v4 shorthand)
  */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
+const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
  * World tier types
@@ -38,7 +38,7 @@ export interface WorldCardProps {
   isOwned?: boolean;
   /** Tags for filtering */
   tags?: string[];
-  /** Click handler */
+  /** Click handler - attached to Link for keyboard accessibility */
   onClick?: () => void;
   /** Additional CSS classes */
   className?: string;
@@ -49,23 +49,23 @@ export interface WorldCardProps {
  */
 const tierStyles: Record<WorldTier, { bg: string; text: string; label: string }> = {
   starter: {
-    bg: "bg-[var(--success)]/20",
-    text: "text-[var(--success)]",
+    bg: "bg-(--success)/20",
+    text: "text-(--success)",
     label: "STARTER",
   },
   community: {
-    bg: "bg-[var(--info)]/20",
-    text: "text-[var(--info)]",
+    bg: "bg-(--info)/20",
+    text: "text-(--info)",
     label: "COMMUNITY",
   },
   premium: {
-    bg: "bg-[var(--warning)]/20",
-    text: "text-[var(--warning)]",
+    bg: "bg-(--warning)/20",
+    text: "text-(--warning)",
     label: "PREMIUM",
   },
   custom: {
-    bg: "bg-[var(--accent)]/20",
-    text: "text-[var(--accent)]",
+    bg: "bg-(--accent)/20",
+    text: "text-(--accent)",
     label: "CUSTOM",
   },
 };
@@ -74,6 +74,7 @@ const tierStyles: Record<WorldTier, { bg: string; text: string; label: string }>
  * WorldCard - Preview card for a world pack
  *
  * Shows world name, genre, tier, and basic stats.
+ * onClick is attached to Link for keyboard accessibility (Enter/Space).
  *
  * @example
  * ```tsx
@@ -104,122 +105,121 @@ export function WorldCard({
   const tierStyle = tierStyles[tier] ?? tierStyles.community;
   const genreIconId = getGenreIconId(genre);
 
-  const content = (
-    <PixelMotion
-      steps={4}
-      duration="fast"
-      whileHover={{ scale: 1.01 }}
-      whileTap={{ scale: 0.99 }}
-      className={cn(
-        pixelSurface,
-        "rounded-none p-4",
-        "cursor-pointer",
-        "hover:border-[var(--primary)]/50",
-        "transition-none",
-        className
-      )}
+  return (
+    <Link
+      href={`/world/${id}`}
+      className="block group"
       onClick={onClick}
     >
-      {/* Header */}
-      <div className="flex items-start gap-3 mb-3">
-        {/* Genre icon */}
-        <div
-          className={cn(
-            "w-10 h-10 flex items-center justify-center",
-            "bg-[var(--surface-elevated)] border border-[var(--foreground-muted)]/20",
-            "rounded-none"
-          )}
-        >
-          <Icon name={genreIconId} size="md" className="text-[var(--primary)]" />
+      <PixelMotion
+        steps={4}
+        duration="fast"
+        whileHover={{ scale: 1.01 }}
+        whileTap={{ scale: 0.99 }}
+        className={cn(
+          pixelSurface,
+          "rounded-none p-4",
+          "cursor-pointer",
+          "hover:border-(--primary)/50",
+          "transition-none",
+          className
+        )}
+      >
+        {/* Header */}
+        <div className="flex items-start gap-3 mb-3">
+          {/* Genre icon */}
+          <div
+            className={cn(
+              "w-10 h-10 flex items-center justify-center",
+              "bg-(--surface-elevated) border border-(--foreground-muted)/20",
+              "rounded-none"
+            )}
+          >
+            <Icon name={genreIconId} size="md" className="text-(--primary)" />
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <h3 className="font-pixel text-sm text-(--foreground) truncate">
+                {name}
+              </h3>
+              {isOwned && (
+                <Icon
+                  name="ui-check"
+                  size="xs"
+                  className="text-(--success) flex-shrink-0"
+                  aria-label="Owned"
+                />
+              )}
+            </div>
+
+            {/* Tier badge */}
+            <span
+              className={cn(
+                "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
+                tierStyle.bg,
+                tierStyle.text,
+                "border-current/30"
+              )}
+            >
+              {tierStyle.label}
+            </span>
+          </div>
         </div>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <h3 className="font-pixel text-sm text-[var(--foreground)] truncate">
-              {name}
-            </h3>
-            {isOwned && (
-              <Icon
-                name="ui-check"
-                size="xs"
-                className="text-[var(--success)] flex-shrink-0"
-                aria-label="Owned"
-              />
+        {/* Description */}
+        {description && (
+          <p className="text-[10px] text-(--foreground-secondary) mb-3 line-clamp-2">
+            {description}
+          </p>
+        )}
+
+        {/* Tags - use composite key (tag + index) to handle duplicates */}
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-1 mb-3">
+            {tags.slice(0, 3).map((tag, index) => (
+              <span
+                key={`${tag}-${index}`}
+                className="text-[8px] font-pixel px-1.5 py-0.5 bg-(--surface-elevated) text-(--foreground-muted) rounded-none"
+              >
+                {tag}
+              </span>
+            ))}
+            {tags.length > 3 && (
+              <span className="text-[8px] font-pixel text-(--foreground-muted)">
+                +{tags.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Footer */}
+        <div className="flex items-center justify-between text-[10px] font-pixel text-(--foreground-muted)">
+          <div className="flex items-center gap-3">
+            {/* Sessions count */}
+            <span className="flex items-center gap-1">
+              <Icon name="ui-play" size="xs" aria-hidden />
+              {sessionsCount} session{sessionsCount !== 1 ? "s" : ""}
+            </span>
+
+            {/* Author */}
+            {author && (
+              <span className="flex items-center gap-1">
+                <Icon name="ui-user" size="xs" aria-hidden />
+                {author}
+              </span>
             )}
           </div>
 
-          {/* Tier badge */}
-          <span
-            className={cn(
-              "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
-              tierStyle.bg,
-              tierStyle.text,
-              "border-current/30"
-            )}
-          >
-            {tierStyle.label}
-          </span>
+          {/* View indicator */}
+          <Icon
+            name="ui-arrow-right"
+            size="xs"
+            className="text-(--primary) opacity-0 group-hover:opacity-100"
+            aria-hidden
+          />
         </div>
-      </div>
-
-      {/* Description */}
-      {description && (
-        <p className="text-[10px] text-[var(--foreground-secondary)] mb-3 line-clamp-2">
-          {description}
-        </p>
-      )}
-
-      {/* Tags */}
-      {tags.length > 0 && (
-        <div className="flex flex-wrap gap-1 mb-3">
-          {tags.slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="text-[8px] font-pixel px-1.5 py-0.5 bg-[var(--surface-elevated)] text-[var(--foreground-muted)] rounded-none"
-            >
-              {tag}
-            </span>
-          ))}
-          {tags.length > 3 && (
-            <span className="text-[8px] font-pixel text-[var(--foreground-muted)]">
-              +{tags.length - 3}
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Footer */}
-      <div className="flex items-center justify-between text-[10px] font-pixel text-[var(--foreground-muted)]">
-        <div className="flex items-center gap-3">
-          {/* Sessions count */}
-          <span className="flex items-center gap-1">
-            <Icon name="ui-play" size="xs" aria-hidden />
-            {sessionsCount} session{sessionsCount !== 1 ? "s" : ""}
-          </span>
-
-          {/* Author */}
-          {author && (
-            <span className="flex items-center gap-1">
-              <Icon name="ui-user" size="xs" aria-hidden />
-              {author}
-            </span>
-          )}
-        </div>
-
-        {/* View indicator */}
-        <Icon
-          name="ui-arrow-right"
-          size="xs"
-          className="text-[var(--primary)] opacity-0 group-hover:opacity-100"
-          aria-hidden
-        />
-      </div>
-    </PixelMotion>
-  );
-
-  return (
-    <Link href={`/world/${id}`} className="block group">
-      {content}
+      </PixelMotion>
     </Link>
   );
 }
@@ -231,14 +231,14 @@ export function WorldCardSkeleton({ className }: { className?: string }) {
   return (
     <div className={cn(pixelSurface, "rounded-none p-4 animate-pulse", className)}>
       <div className="flex items-start gap-3 mb-3">
-        <div className="w-10 h-10 bg-[var(--foreground-muted)]/20 rounded-none" />
+        <div className="w-10 h-10 bg-(--foreground-muted)/20 rounded-none" />
         <div className="flex-1">
-          <div className="h-4 bg-[var(--foreground-muted)]/20 rounded-none w-3/4 mb-2" />
-          <div className="h-4 w-16 bg-[var(--foreground-muted)]/10 rounded-none" />
+          <div className="h-4 bg-(--foreground-muted)/20 rounded-none w-3/4 mb-2" />
+          <div className="h-4 w-16 bg-(--foreground-muted)/10 rounded-none" />
         </div>
       </div>
-      <div className="h-3 bg-[var(--foreground-muted)]/10 rounded-none w-full mb-2" />
-      <div className="h-3 bg-[var(--foreground-muted)]/10 rounded-none w-2/3" />
+      <div className="h-3 bg-(--foreground-muted)/10 rounded-none w-full mb-2" />
+      <div className="h-3 bg-(--foreground-muted)/10 rounded-none w-2/3" />
     </div>
   );
 }
