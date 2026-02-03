@@ -100,7 +100,8 @@ export function WorldCard({
   onClick,
   className,
 }: WorldCardProps) {
-  const tierStyle = tierStyles[tier];
+  // Fallback to community tier if tier value is not recognized
+  const tierStyle = tierStyles[tier] ?? tierStyles.community;
   const genreIconId = getGenreIconId(genre);
 
   const content = (

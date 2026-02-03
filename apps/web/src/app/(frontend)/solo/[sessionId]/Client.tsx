@@ -7,6 +7,7 @@ import { ChatInterface } from "@/components/chat-interface";
 import { SoloView } from "@/components/views";
 import { GameStateProvider, useGameState } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
+import { InterruptProvider } from "@/contexts/InterruptContext";
 import type { QuickAction } from "@/components/game";
 import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
 
@@ -144,9 +145,11 @@ export default function SoloSessionClient() {
     <CopilotProvider sessionId={sessionId}>
       <EventBusProvider sessionId={sessionId}>
         <GameStateProvider sessionId={sessionId}>
-          <main className="h-screen bg-[var(--background)]">
-            <SoloSessionContent sessionId={sessionId} />
-          </main>
+          <InterruptProvider sessionId={sessionId}>
+            <main className="h-screen bg-[var(--background)]">
+              <SoloSessionContent sessionId={sessionId} />
+            </main>
+          </InterruptProvider>
         </GameStateProvider>
       </EventBusProvider>
     </CopilotProvider>

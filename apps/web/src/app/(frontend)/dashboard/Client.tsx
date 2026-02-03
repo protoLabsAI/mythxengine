@@ -33,7 +33,7 @@ const DASHBOARD_TABS: TabDefinition[] = [
 ];
 
 /**
- * Mock character data
+ * Character data from API
  */
 interface CharacterData {
   id: string;
@@ -44,35 +44,8 @@ interface CharacterData {
   lastPlayed?: string;
 }
 
-const MOCK_CHARACTERS: CharacterData[] = [
-  {
-    id: "char-001",
-    name: "Thorne Ironheart",
-    archetype: "Warrior",
-    level: 5,
-    worldName: "Fantasy Realms",
-    lastPlayed: "Yesterday",
-  },
-  {
-    id: "char-002",
-    name: "Lyra Shadowmend",
-    archetype: "Rogue",
-    level: 3,
-    worldName: "Fantasy Realms",
-    lastPlayed: "3 days ago",
-  },
-  {
-    id: "char-003",
-    name: "Dr. Elena Chen",
-    archetype: "Scientist",
-    level: 2,
-    worldName: "Sci-Fi Frontier",
-    lastPlayed: "1 week ago",
-  },
-];
-
 /**
- * Mock world data
+ * World data from API
  */
 interface WorldData {
   id: string;
@@ -82,52 +55,27 @@ interface WorldData {
   lastModified: string;
 }
 
-const MOCK_WORLDS: WorldData[] = [
-  {
-    id: "world-001",
-    name: "Fantasy Realms",
-    genre: "fantasy",
-    sessionsCount: 8,
-    lastModified: "Today",
-  },
-  {
-    id: "world-002",
-    name: "Sci-Fi Frontier",
-    genre: "scifi",
-    sessionsCount: 3,
-    lastModified: "Last week",
-  },
-];
+/**
+ * API response types
+ */
+interface SessionApiResponse {
+  id: string;
+  name: string;
+  worldName?: string;
+  playerCount?: number;
+  maxPlayers?: number;
+  status?: string;
+  lastActivity?: string;
+  joinable?: boolean;
+}
 
-const MOCK_SESSIONS: SessionData[] = [
-  {
-    id: "session-001",
-    name: "The Dragon's Keep",
-    worldName: "Fantasy Realms",
-    playerCount: 4,
-    maxPlayers: 4,
-    status: "paused",
-    lastActivity: "Yesterday",
-    joinable: false,
-  },
-  {
-    id: "session-002",
-    name: "Station Alpha",
-    worldName: "Sci-Fi Frontier",
-    playerCount: 2,
-    maxPlayers: 5,
-    status: "active",
-    lastActivity: "2 hours ago",
-    joinable: true,
-  },
-];
-
-const MOCK_STATS: StatCardData[] = [
-  { label: "Total Sessions", value: 12, icon: "ui-play", accent: "primary", trend: "up", trendValue: "+3" },
-  { label: "Characters", value: 5, icon: "ui-users", accent: "success" },
-  { label: "Worlds Created", value: 2, icon: "ui-globe", accent: "info" },
-  { label: "Hours Played", value: 48, icon: "ui-clock", accent: "warning", trend: "up", trendValue: "+8h" },
-];
+interface WorldApiResponse {
+  id: string;
+  name: string;
+  genre?: string;
+  sessionsCount?: number;
+  updatedAt?: string;
+}
 
 /**
  * DashboardClient - User's personal hub (client component)
@@ -145,19 +93,84 @@ export function DashboardClient() {
   const [characters, setCharacters] = useState<CharacterData[]>([]);
   const [worlds, setWorlds] = useState<WorldData[]>([]);
 
-  // Simulate API fetch
+  // Fetch data from APIs
   useEffect(() => {
     const fetchData = async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setStats(MOCK_STATS);
-      setSessions(MOCK_SESSIONS);
-      setCharacters(MOCK_CHARACTERS);
-      setWorlds(MOCK_WORLDS);
-      setLoading(false);
+      try {
+        // Fetch sessions
+        const sessionsResponse = await fetch("/api/sessions");
+        let sessionsList: SessionData[] = [];
+        if (sessionsResponse.ok) {
+          const sessionsData = await sessionsResponse.json();
+          sessionsList = ((sessionsData.sessions ?? []) as SessionApiResponse[]).map((s) => ({
+            id: s.id,
+            name: s.name,
+            worldName: s.worldName ?? "Unknown World",
+            playerCount: s.playerCount ?? 0,
+            maxPlayers: s.maxPlayers ?? 5,
+            status: (s.status as SessionData["status"]) ?? "active",
+            lastActivity: s.lastActivity ?? "Unknown",
+            joinable: s.joinable ?? false,
+          }));
+          setSessions(sessionsList);
+        }
+
+        // Fetch worlds
+        const worldsResponse = await fetch("/api/worlds");
+        let worldsList: WorldData[] = [];
+        if (worldsResponse.ok) {
+          const worldsData = await worldsResponse.json();
+          worldsList = ((worldsData.worlds ?? []) as WorldApiResponse[]).map((w) => ({
+            id: w.id,
+            name: w.name,
+            genre: w.genre ?? "fantasy",
+            sessionsCount: w.sessionsCount ?? 0,
+            lastModified: formatRelativeTime(w.updatedAt),
+          }));
+          setWorlds(worldsList);
+        }
+
+        // TODO: Fetch characters from API when endpoint exists
+        // For now, characters remain empty until character management is implemented
+        setCharacters([]);
+
+        // Calculate stats from real data
+        const calculatedStats: StatCardData[] = [
+          { label: "Total Sessions", value: sessionsList.length, icon: "ui-play", accent: "primary" },
+          { label: "Characters", value: 0, icon: "ui-users", accent: "success" },
+          { label: "Worlds Created", value: worldsList.length, icon: "ui-globe", accent: "info" },
+          { label: "Hours Played", value: 0, icon: "ui-clock", accent: "warning" },
+        ];
+        setStats(calculatedStats);
+      } catch (err) {
+        console.error("[Dashboard] Failed to fetch data:", err);
+      } finally {
+        setLoading(false);
+      }
     };
 
     fetchData();
   }, []);
+
+  /**
+   * Format a date string as relative time
+   */
+  function formatRelativeTime(dateString?: string): string {
+    if (!dateString) return "Unknown";
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins} min ago`;
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
+    if (diffDays === 1) return "Yesterday";
+    if (diffDays < 7) return `${diffDays} days ago`;
+    return date.toLocaleDateString();
+  }
 
   return (
     <main className="min-h-screen bg-[var(--background)]">

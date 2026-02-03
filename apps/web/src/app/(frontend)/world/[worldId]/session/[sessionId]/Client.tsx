@@ -6,6 +6,7 @@ import { ChatInterface } from "@/components/chat-interface";
 import { ViewRouter } from "@/components/views";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
+import { InterruptProvider } from "@/contexts/InterruptContext";
 import { useGameEventActions, useAgentEventConsumer, useGameStateSync } from "@/hooks";
 
 // ============================================================================
@@ -71,17 +72,19 @@ export default function GameSessionClient() {
     <CopilotProvider sessionId={sessionId}>
       <EventBusProvider sessionId={sessionId}>
         <GameStateProvider sessionId={sessionId}>
-          <GameEventActionsRegistrar sessionId={sessionId} />
-          <main className="h-screen bg-[var(--background)]">
-            <ViewRouter
-              viewRole="gm" // Hardcoded for now until auth is added
-              sessionId={sessionId}
-              worldId={worldId}
-              chatComponent={
-                <ChatInterface worldId={worldId} sessionId={sessionId} />
-              }
-            />
-          </main>
+          <InterruptProvider sessionId={sessionId}>
+            <GameEventActionsRegistrar sessionId={sessionId} />
+            <main className="h-screen bg-[var(--background)]">
+              <ViewRouter
+                viewRole="gm" // Hardcoded for now until auth is added
+                sessionId={sessionId}
+                worldId={worldId}
+                chatComponent={
+                  <ChatInterface worldId={worldId} sessionId={sessionId} />
+                }
+              />
+            </main>
+          </InterruptProvider>
         </GameStateProvider>
       </EventBusProvider>
     </CopilotProvider>

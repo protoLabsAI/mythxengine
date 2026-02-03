@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
+import { getPayload, type Where } from "payload";
 import config from "@/payload.config";
 
 /**
@@ -14,10 +14,7 @@ export async function GET(request: Request) {
 
     const payload = await getPayload({ config });
 
-    const where: Record<string, unknown> = {};
-    if (status) {
-      where.status = { equals: status };
-    }
+    const where: Where = status ? { status: { equals: status } } : {};
 
     const result = await payload.find({
       collection: "sessions",
