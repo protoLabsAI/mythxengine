@@ -111,3 +111,58 @@ export {
   type TestOutcome,
   type RollResult,
 } from "./OutcomeDisplay";
+
+// Outcome panel (event-driven display)
+export {
+  OutcomePanel,
+  type OutcomePanelProps,
+  type OutcomePanelMode,
+} from "./OutcomePanel";
+
+// GM tools panel
+export {
+  GMToolsPanel,
+  type GMToolsPanelProps,
+  type GMQuickAction,
+} from "./GMToolsPanel";
+
+// Control mode selector (AI collaboration)
+export {
+  ControlModeSelector,
+  ControlModeBadge,
+  type ControlModeSelectorProps,
+  type ControlModeBadgeProps,
+  type ControlMode,
+} from "./ControlModeSelector";
+
+// AI suggestions panel (Assist mode)
+export {
+  AISuggestionsPanel,
+  AISuggestionInline,
+  type AISuggestionsPanelProps,
+  type AISuggestionInlineProps,
+  type AISuggestion,
+} from "./AISuggestionsPanel";
+
+// Action input (Solo mode)
+export {
+  ActionInput,
+  type ActionInputProps,
+  type QuickAction,
+} from "./ActionInput";
+
+// AI party member card (Solo mode)
+export {
+  AIPartyMemberCard,
+  AIPartyMemberList,
+  type AIPartyMemberCardProps,
+  type AIPartyMemberListProps,
+  type AIPartyMember,
+} from "./AIPartyMemberCard";
+
+// Situation panel (Solo mode)
+export {
+  SituationPanel,
+  SituationPanelCompact,
+  type SituationPanelProps,
+} from "./SituationPanel";

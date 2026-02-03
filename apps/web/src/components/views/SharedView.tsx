@@ -6,6 +6,7 @@ import {
   CharacterCardList,
   CombatStatus,
   TimeTracker,
+  OutcomePanel,
 } from "@/components/game";
 import { cn } from "@/lib/utils";
 
@@ -28,13 +29,15 @@ export interface SharedViewProps {
  * No interactive controls, optimized for viewing.
  *
  * Features:
- * - All characters visible (read-only)
+ * - All characters visible (read-only, no stress - private)
  * - Combat status display
  * - Time and clocks visible
  * - Narrative feed (read-only chat)
+ * - Right sidebar with public outcomes
  * - No interrupt handling
  */
 export function SharedView({
+  sessionId,
   narrativeComponent,
   className,
 }: SharedViewProps) {
@@ -68,7 +71,7 @@ export function SharedView({
             </section>
           )}
 
-          {/* Active characters */}
+          {/* Active characters (no stress shown - private) */}
           <section>
             <h3 className="text-sm font-medium text-gray-400 mb-3">
               Heroes
@@ -77,10 +80,11 @@ export function SharedView({
               characters={playerCharacters}
               currentTurnId={combat?.currentTurnId}
               variant="default"
+              showStress={false}
             />
           </section>
 
-          {/* NPCs (if any visible) */}
+          {/* NPCs (if any visible, no stress shown) */}
           {npcCharacters.length > 0 && (
             <section>
               <h3 className="text-sm font-medium text-gray-400 mb-3">
@@ -90,6 +94,7 @@ export function SharedView({
                 characters={npcCharacters}
                 currentTurnId={combat?.currentTurnId}
                 variant="compact"
+                showStress={false}
               />
             </section>
           )}
@@ -160,6 +165,16 @@ export function SharedView({
           </div>
         )}
       </main>
+
+      {/* Right sidebar - Public outcomes */}
+      <aside className="w-80 bg-gray-900/50 border-l border-gray-800 flex flex-col overflow-hidden">
+        <OutcomePanel
+          sessionId={sessionId}
+          mode="shared"
+          maxOutcomes={5}
+          className="flex-1"
+        />
+      </aside>
     </div>
   );
 }

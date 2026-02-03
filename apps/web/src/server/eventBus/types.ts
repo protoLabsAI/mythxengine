@@ -154,6 +154,9 @@ export const Channels = {
 
   /** Global metrics channel */
   metrics: () => 'global:metrics' as const,
+
+  /** Dice roll outcomes for a session */
+  dice: (sessionId: string) => `session:${sessionId}:dice` as const,
 }
 
 /**
@@ -205,6 +208,10 @@ export const EventTypes = {
   SESSION_LOADED: 'SESSION_LOADED',
   ERROR: 'ERROR',
   HEARTBEAT: 'HEARTBEAT',
+
+  // Dice events
+  DICE_ROLLED: 'DICE_ROLLED',
+  TEST_RESOLVED: 'TEST_RESOLVED',
 } as const
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes]

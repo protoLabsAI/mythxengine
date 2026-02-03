@@ -67,11 +67,11 @@ export function PositionEffectForm({
   return (
     <div className="space-y-4">
       {/* Action being framed */}
-      <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
-        <div className="text-xs text-gray-500 uppercase mb-1">
+      <div className="bg-[var(--surface)] rounded-none p-4 border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel uppercase mb-1">
           Framing Action
         </div>
-        <div className="text-lg font-medium text-gray-200">
+        <div className="text-lg font-medium text-[var(--foreground)]">
           {characterName && (
             <span className="text-blue-400">{characterName}: </span>
           )}
@@ -81,7 +81,7 @@ export function PositionEffectForm({
 
       {/* Position selector */}
       <div>
-        <label className="block text-xs text-gray-500 uppercase mb-2">
+        <label className="block text-xs text-[var(--foreground-muted)] font-pixel uppercase mb-2">
           Position (Risk Level)
         </label>
         <PositionSelector
@@ -93,7 +93,7 @@ export function PositionEffectForm({
 
       {/* Effect selector */}
       <div>
-        <label className="block text-xs text-gray-500 uppercase mb-2">
+        <label className="block text-xs text-[var(--foreground-muted)] font-pixel uppercase mb-2">
           Effect (Impact Level)
         </label>
         <EffectSelector
@@ -104,8 +104,8 @@ export function PositionEffectForm({
       </div>
 
       {/* Preview */}
-      <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-700">
-        <div className="text-xs text-gray-500 uppercase mb-2">
+      <div className="bg-[var(--background)]/50 rounded-none p-3 border-2 border-[var(--foreground-muted)]/30">
+        <div className="text-xs text-[var(--foreground-muted)] font-pixel uppercase mb-2">
           Selected Framing
         </div>
         <div className="flex items-center justify-center">

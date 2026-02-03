@@ -1,7 +1,10 @@
+import "./globals.css";
+
 /**
  * Root Layout
  *
- * Minimal wrapper - actual layouts are in route groups:
+ * Required wrapper with html/body tags for Next.js 15.
+ * Route groups provide additional styling/metadata:
  * - (frontend) - Main app with dark theme
  * - (payload) - Payload CMS admin
  */
@@ -10,5 +13,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return children;
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
 }

@@ -5,6 +5,11 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 
 /**
+ * Pixel-perfect container styles using CSS variables
+ */
+const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
+
+/**
  * Props for DiceDisplay component
  */
 export interface DiceDisplayProps {
@@ -36,6 +41,22 @@ interface DieProps {
   animate: boolean;
 }
 
+/**
+ * Die colors using CSS variables with semantic meaning
+ * Each die type has a distinct color for quick visual identification
+ */
+const DIE_STYLES: Record<number, { bg: string; border: string }> = {
+  4: { bg: "bg-[var(--success)]/80", border: "border-[var(--success)]/40" },
+  6: { bg: "bg-[var(--primary)]/80", border: "border-[var(--primary)]/40" },
+  8: { bg: "bg-[var(--accent)]/80", border: "border-[var(--accent)]/40" },
+  10: { bg: "bg-[var(--warning)]/80", border: "border-[var(--warning)]/40" },
+  12: { bg: "bg-[var(--secondary)]/80", border: "border-[var(--secondary)]/40" },
+  20: { bg: "bg-[var(--destructive)]/80", border: "border-[var(--destructive)]/40" },
+  100: { bg: "bg-[var(--info)]/80", border: "border-[var(--info)]/40" },
+};
+
+const DEFAULT_DIE_STYLE = { bg: "bg-[var(--foreground-muted)]/80", border: "border-[var(--foreground-muted)]/40" };
+
 function Die({ value, sides, delay, animate }: DieProps) {
   const [rolling, setRolling] = useState(animate);
   const [displayValue, setDisplayValue] = useState(animate ? 1 : value);
@@ -65,16 +86,7 @@ function Die({ value, sides, delay, animate }: DieProps) {
     return () => clearInterval(interval);
   }, [animate, value, sides, delay]);
 
-  // Die colors based on sides
-  const dieColors: Record<number, string> = {
-    4: "bg-emerald-600",
-    6: "bg-blue-600",
-    8: "bg-purple-600",
-    10: "bg-orange-600",
-    12: "bg-pink-600",
-    20: "bg-red-600",
-    100: "bg-yellow-600",
-  };
+  const dieStyle = DIE_STYLES[sides] || DEFAULT_DIE_STYLE;
 
   return (
     <PixelMotion
@@ -86,10 +98,11 @@ function Die({ value, sides, delay, animate }: DieProps) {
         : { rotate: 0, scale: 1 }
       }
       className={cn(
-        "w-8 h-8 rounded flex items-center justify-center",
-        "text-white font-bold text-sm",
-        "border-2 border-white/20",
-        dieColors[sides] || "bg-gray-600"
+        "w-8 h-8 rounded-none flex items-center justify-center",
+        "text-[var(--foreground)] font-bold font-pixel text-sm",
+        "border-2",
+        dieStyle.bg,
+        dieStyle.border
       )}
     >
       {displayValue}
@@ -104,6 +117,7 @@ function Die({ value, sides, delay, animate }: DieProps) {
  * - Individual dice with rolling animation
  * - Critical hit/miss highlighting
  * - Success/failure indicators
+ * - GlyphKit pixel-perfect theming
  *
  * @example
  * ```tsx
@@ -129,14 +143,14 @@ export function DiceDisplay({
   const diceMatch = expression.match(/(\d*)d(\d+)/);
   const sides = diceMatch ? parseInt(diceMatch[2], 10) : 6;
 
-  // Determine result styling
+  // Determine result styling using CSS variables
   const resultClasses = cn(
     "font-bold",
-    critical === "success" && "text-yellow-400 animate-pulse",
-    critical === "failure" && "text-red-500",
-    success === true && !critical && "text-green-400",
-    success === false && !critical && "text-red-400",
-    success === undefined && !critical && "text-white"
+    critical === "success" && "text-[var(--warning)] animate-pulse",
+    critical === "failure" && "text-[var(--destructive)]",
+    success === true && !critical && "text-[var(--success)]",
+    success === false && !critical && "text-[var(--destructive)]",
+    success === undefined && !critical && "text-[var(--foreground)]"
   );
 
   // Size variants
@@ -158,14 +172,15 @@ export function DiceDisplay({
       animate={{ opacity: 1, y: 0 }}
       duration="normal"
       className={cn(
-        "bg-gray-800/90 rounded-lg border border-gray-600",
+        pixelSurface,
+        "rounded-none",
         "inline-flex flex-col items-center",
         containerClasses[variant],
         className
       )}
     >
       {/* Expression label */}
-      <div className="text-gray-400 text-xs font-mono">{expression}</div>
+      <div className="text-[var(--foreground-secondary)] text-xs font-pixel">{expression}</div>
 
       {/* Dice display */}
       <div className="flex gap-1.5 flex-wrap justify-center">
@@ -180,24 +195,32 @@ export function DiceDisplay({
         ))}
       </div>
 
-      {/* Total */}
+      {/* Total - outcome colors use semantic CSS variables */}
       <div className={cn("flex items-center gap-2", resultClasses)}>
-        <span className={totalClasses[variant]}>{total}</span>
+        <span className={cn(totalClasses[variant], "font-pixel")}>{total}</span>
         {critical === "success" && (
-          <span className="text-xs bg-yellow-500/20 px-2 py-0.5 rounded">
+          <span className={cn(
+            "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
+            "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30"
+          )}>
             CRIT!
           </span>
         )}
         {critical === "failure" && (
-          <span className="text-xs bg-red-500/20 px-2 py-0.5 rounded">
+          <span className={cn(
+            "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
+            "bg-[var(--destructive)]/20 text-[var(--destructive)] border-[var(--destructive)]/30"
+          )}>
             FUMBLE
           </span>
         )}
         {success !== undefined && !critical && (
           <span
             className={cn(
-              "text-xs px-2 py-0.5 rounded",
-              success ? "bg-green-500/20" : "bg-red-500/20"
+              "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
+              success
+                ? "bg-[var(--success)]/20 text-[var(--success)] border-[var(--success)]/30"
+                : "bg-[var(--destructive)]/20 text-[var(--destructive)] border-[var(--destructive)]/30"
             )}
           >
             {success ? "SUCCESS" : "FAILURE"}
@@ -219,13 +242,13 @@ export function DiceRollInline({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded",
-        "bg-gray-700/50 text-sm font-mono",
+        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none",
+        "bg-[var(--surface-elevated)] text-sm font-mono border border-[var(--foreground-muted)]/20",
         className
       )}
     >
-      <span className="text-gray-400">{expression}</span>
-      <span className="text-white font-bold">= {total}</span>
+      <span className="text-[var(--foreground-secondary)]">{expression}</span>
+      <span className="text-[var(--foreground)] font-bold">= {total}</span>
     </span>
   );
 }

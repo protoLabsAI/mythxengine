@@ -108,26 +108,52 @@ Key files from the codebase to consult during implementation.
 
 | File | Purpose |
 |------|---------|
-| `packages/tools/src/events/types.ts` | Event types and channels |
-| `packages/tools/src/events/index.ts` | EventTypes, Channels exports |
+| `apps/web/src/server/eventBus/types.ts` | BusEvent, Channels, EventTypes, createEvent |
+| `apps/web/src/contexts/EventBusContext.tsx` | WebSocket client, useEventListener hook |
 
-### Key Event Types
+### Current Channels (line 130-157)
 
 ```typescript
-EventTypes.TEST_RESOLVED      // Roll outcome
-EventTypes.STRESS_CHANGED     // Stress update
-EventTypes.COMBAT_STATE_CHANGED
-EventTypes.CHARACTER_UPDATED
-EventTypes.CLOCK_TICKED
+Channels.chat(sessionId)        // "session:${id}:chat"
+Channels.state(sessionId)       // "session:${id}:state"
+Channels.worldGen(packId)       // "world:${packId}:gen"
+Channels.interrupt(sessionId)   // "session:${id}:interrupt"
+Channels.agent(sessionId)       // "session:${id}:agent"
+Channels.action(sessionId)      // "session:${id}:action"
+Channels.connection(sessionId)  // "session:${id}:connection"
+Channels.errors()               // "global:errors"
+Channels.metrics()              // "global:metrics"
+// MISSING: Channels.dice() - needs to be added
 ```
 
-### Channel Patterns
+### Current EventTypes (line 162-208)
 
 ```typescript
-Channels.session(sessionId)    // Session-wide events
-Channels.dice(sessionId)       // Dice roll events
-Channels.combat(sessionId)     // Combat events
-Channels.character(characterId) // Character events
+// Chat events
+CHAT_MESSAGE, CHAT_HISTORY, CHAT_CLEARED, CHAT_TYPING
+
+// State events
+STATE_UPDATE, STATE_SYNC
+
+// World generation
+WORLDGEN_PROGRESS, WORLDGEN_COMPLETE, WORLDGEN_ERROR
+
+// Interrupts
+INTERRUPT_REQUEST, INTERRUPT_RESPONSE, INTERRUPT_TIMEOUT, INTERRUPT_CANCEL
+
+// Agent
+AGENT_THINKING, AGENT_ACTION, AGENT_NARRATION, AGENT_ERROR
+
+// Actions
+PLAYER_ACTION, ACTION_QUEUED, ACTION_PROCESSING, ACTION_RESOLVED, ACTION_REJECTED
+
+// Connection
+CLIENT_CONNECTED, CLIENT_DISCONNECTED, CLIENT_RECONNECTED, CONNECTION_STATUS
+
+// System
+SESSION_SAVED, SESSION_LOADED, ERROR, HEARTBEAT
+
+// MISSING: DICE_ROLLED, TEST_RESOLVED - need to be added
 ```
 
 ---
@@ -191,16 +217,38 @@ cat apps/web/src/app/\(frontend\)/world/\[worldId\]/session/\[sessionId\]/page.t
 
 ---
 
-## Files to Create (Implementation)
+## Files to Create (Phase 1)
+
+| File | Purpose | Priority |
+|------|---------|----------|
+| `apps/web/src/components/game/OutcomePanel.tsx` | Fixed panel for outcomes | High |
+| `apps/web/src/components/game/GMToolsPanel.tsx` | GM controls panel | High |
+
+## Files to Modify (Phase 1)
+
+| File | Change | Priority |
+|------|--------|----------|
+| `packages/types/src/snapshots.ts` | Add stress field to CharacterSnapshot | High |
+| `apps/web/src/server/eventBus/types.ts` | Add Channels.dice() and DICE_ROLLED/TEST_RESOLVED | High |
+| `apps/web/src/components/game/CharacterCard.tsx` | Add showStress prop | High |
+| `apps/web/src/components/game/index.ts` | Export OutcomePanel, GMToolsPanel | High |
+| `apps/web/src/components/views/GMView.tsx` | Add right sidebar (w-80) | High |
+| `apps/web/src/components/views/PlayerView.tsx` | Add right sidebar (w-80) | High |
+| `apps/web/src/components/views/SharedView.tsx` | Add right sidebar (w-80) | High |
+| `apps/web/src/app/(frontend)/world/[worldId]/session/[sessionId]/page.tsx` | Use ViewRouter | High |
+
+## Files to Create (Phase 2 - AI Control)
 
 | File | Purpose |
 |------|---------|
-| `apps/web/src/app/(frontend)/play/[sessionId]/page.tsx` | New session route |
+| `apps/web/src/components/game/ControlModeSelector.tsx` | AI mode toggle (Manual/Assist/Auto) |
+| `apps/web/src/components/game/AISuggestionsPanel.tsx` | AI suggestions in assist mode |
+
+## Files to Create (Phase 3 - Solo Mode)
+
+| File | Purpose |
+|------|---------|
 | `apps/web/src/app/(frontend)/solo/[sessionId]/page.tsx` | Solo mode route |
-| `apps/web/src/components/game/OutcomePanel.tsx` | Fixed panel for outcomes |
-| `apps/web/src/components/game/GMToolsPanel.tsx` | GM controls panel |
-| `apps/web/src/components/game/ControlModeSelector.tsx` | AI mode toggle |
-| `apps/web/src/components/game/AISuggestionsPanel.tsx` | AI suggestions |
 | `apps/web/src/components/views/SoloView.tsx` | Solo mode layout |
 | `apps/web/src/components/game/AIPartyMemberCard.tsx` | AI party display |
 | `apps/web/src/components/game/SituationPanel.tsx` | Current status |
@@ -208,12 +256,48 @@ cat apps/web/src/app/\(frontend\)/world/\[worldId\]/session/\[sessionId\]/page.t
 
 ---
 
-## Files to Modify (Integration)
+## Key Type Locations
 
-| File | Change |
-|------|--------|
-| `apps/web/src/components/views/GMView.tsx` | Add right sidebar |
-| `apps/web/src/components/views/PlayerView.tsx` | Add right sidebar |
-| `apps/web/src/components/views/SharedView.tsx` | Minimal shell |
-| `apps/web/src/components/game/CharacterCard.tsx` | Add stress prop |
-| `apps/web/src/components/game/index.ts` | Export new components |
+### CharacterSnapshot (needs stress field)
+**File**: `packages/types/src/snapshots.ts:23-30`
+
+Current:
+```typescript
+export const CharacterSnapshotSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  hp: z.number(),
+  maxHp: z.number(),
+  conditions: z.array(z.string()),
+  isPlayer: z.boolean(),
+});
+```
+
+### TestOutcome (for OutcomePanel)
+**File**: `apps/web/src/components/game/OutcomeDisplay.tsx`
+
+```typescript
+export interface TestOutcome {
+  outcome: OutcomeType;  // five-tier
+  roll: RollResult;
+  difficulty: number;
+  margin: number;
+  position?: Position;
+  effectLevel?: EffectLevel;
+  skill?: string;
+  characterName?: string;
+  characterId?: string;  // for filtering
+  suggestedMoves?: GMMove[];
+  context?: string;
+}
+```
+
+### StressTracker (for stress display)
+**File**: `apps/web/src/components/game/StressBar.tsx`
+
+```typescript
+export interface StressTracker {
+  current: number;
+  max: number;
+}
+```

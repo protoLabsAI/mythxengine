@@ -4,6 +4,9 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import type { CombatSnapshot, CombatantSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
 import { HPBarSimple } from "./HPBar";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Label } from "@/components/ui/label";
 
 /**
  * Props for CombatStatus component
@@ -48,22 +51,23 @@ function CombatantRow({
       whileHover={onClick ? { backgroundColor: "rgba(255,255,255,0.05)" } : undefined}
       onClick={onClick}
       className={cn(
-        "flex items-center gap-2 px-2 py-1.5 rounded transition-colors",
-        isCurrentTurn && "bg-yellow-500/10 border-l-2 border-yellow-500",
+        "flex items-center gap-2 px-2 py-1.5 rounded-none transition-colors",
+        // Turn indicator is semantic (yellow = active turn)
+        isCurrentTurn && "bg-yellow-500/10 border-l-4 border-yellow-500",
         isSelected && !isCurrentTurn && "bg-blue-500/10",
         isDead && "opacity-50",
         onClick && "cursor-pointer"
       )}
     >
       {/* Initiative */}
-      <span className="w-6 text-center text-xs text-gray-500 font-mono">
+      <span className="w-6 text-center text-xs text-[var(--foreground-muted)] font-mono">
         {initiative}
       </span>
 
-      {/* Name */}
+      {/* Name - colors are semantic (enemy vs player) */}
       <span
         className={cn(
-          "flex-1 text-sm truncate",
+          "flex-1 text-sm font-pixel truncate",
           isEnemy ? "text-red-300" : "text-blue-300",
           isDead && "line-through"
         )}
@@ -76,12 +80,12 @@ function CombatantRow({
         <HPBarSimple current={hp} max={maxHp} />
       </div>
 
-      {/* Current turn indicator */}
+      {/* Current turn indicator - semantic yellow */}
       {isCurrentTurn && (
         <PixelMotion
           animate={{ opacity: [1, 0.5, 1] }}
           transition={{ repeat: Infinity, duration: 1 }}
-          className="w-2 h-2 rounded-full bg-yellow-500"
+          className="w-2 h-2 rounded-none bg-yellow-500"
         />
       )}
     </PixelMotion>
@@ -115,8 +119,8 @@ export function CombatStatus({
     return (
       <div
         className={cn(
-          "text-gray-500 text-sm text-center py-4",
-          "border border-dashed border-gray-700 rounded-lg",
+          "text-[var(--foreground-muted)] text-sm font-pixel text-center py-4",
+          "border-2 border-dashed border-[var(--foreground-muted)]/30 rounded-none",
           className
         )}
       >
@@ -133,18 +137,22 @@ export function CombatStatus({
   return (
     <div
       className={cn(
-        "bg-gray-800/50 rounded-lg border border-gray-700",
+        "bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30",
         variant === "default" ? "p-3" : "p-2",
         className
       )}
     >
       {/* Header */}
-      <div className="flex items-center justify-between mb-2 pb-2 border-b border-gray-700">
-        <span className="text-sm font-medium text-gray-300">Combat</span>
-        <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded">
+      <div className="flex items-center justify-between mb-2 pb-2">
+        <Label variant="pixel" className="text-[var(--foreground)] font-medium">
+          Combat
+        </Label>
+        {/* Round badge - semantic red for combat */}
+        <Badge variant="error" size="sm">
           Round {round}
-        </span>
+        </Badge>
       </div>
+      <Separator className="mb-2" />
 
       {/* Combatant list */}
       <div className="flex flex-col gap-0.5">
@@ -161,16 +169,17 @@ export function CombatStatus({
         ))}
       </div>
 
-      {/* Footer with current turn info */}
+      {/* Footer with current turn info - semantic yellow for active turn */}
       {currentTurnId && (
-        <div className="mt-2 pt-2 border-t border-gray-700">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">Current turn:</span>
-            <span className="text-xs text-yellow-400 font-medium">
+        <>
+          <Separator className="mt-2" />
+          <div className="pt-2 flex items-center gap-2">
+            <Label variant="pixel" className="text-[10px]">Current turn:</Label>
+            <span className="text-xs font-pixel text-yellow-400 font-medium">
               {combatants.find((c) => c.id === currentTurnId)?.name ?? "Unknown"}
             </span>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
@@ -192,13 +201,13 @@ export function CombatStatusCompact({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-2 px-2 py-1 rounded",
-        "bg-red-500/10 text-red-400 text-xs",
+        "inline-flex items-center gap-2 px-2 py-1 rounded-none",
+        "bg-red-500/10 text-red-400 text-xs font-pixel border border-red-500/30",
         className
       )}
     >
       <span className="font-medium">Round {combat.round}</span>
-      <span className="text-gray-500">|</span>
+      <span className="text-[var(--foreground-muted)]">|</span>
       <span>
         {currentCombatant?.name ?? "Unknown"}&apos;s turn
       </span>

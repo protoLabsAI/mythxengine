@@ -82,6 +82,7 @@ export function EventBusProvider({
   const subscriptionsRef = useRef<Map<string, Set<EventBusHandler>>>(new Map());
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const hasConnectedRef = useRef(false);
 
   /**
    * Get or create subscription set for a channel
@@ -122,6 +123,7 @@ export function EventBusProvider({
       console.log("[EventBusContext] Connected");
       setConnectionState("connected");
       reconnectAttemptsRef.current = 0;
+      hasConnectedRef.current = true;
     };
 
     ws.onmessage = (event) => {
@@ -177,8 +179,12 @@ export function EventBusProvider({
       }
     };
 
-    ws.onerror = (error) => {
-      console.error("[EventBusContext] Error:", error);
+    ws.onerror = () => {
+      // WebSocket errors don't contain useful info for security reasons.
+      // Only log if we've previously connected (unexpected disconnect) or exhausted retries
+      if (hasConnectedRef.current || reconnectAttemptsRef.current >= maxReconnectAttempts) {
+        console.warn("[EventBusContext] WebSocket connection failed");
+      }
       setConnectionState("error");
     };
   }, [sessionId, autoReconnect, reconnectDelay, maxReconnectAttempts]);
@@ -249,13 +255,17 @@ export function EventBusProvider({
     [sessionId]
   );
 
-  // Connect on mount
+  // Connect on mount with small delay to let server initialize
   useEffect(() => {
     if (!sessionId) return;
 
-    connect();
+    // Small delay before first connection to avoid race with server startup
+    const initialDelay = setTimeout(() => {
+      connect();
+    }, 100);
 
     return () => {
+      clearTimeout(initialDelay);
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
       }

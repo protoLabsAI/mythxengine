@@ -2,47 +2,80 @@
 
 Session page architecture, role-based views, and component integration.
 
+**Last Updated:** 2026-02-02
+
 ## Overview
 
-The game session page (`/play/[sessionId]`) is the core multiplayer experience. It uses a ViewRouter to render different UIs based on the user's role (GM, Player, or Shared screen).
+The game session page is the core multiplayer experience. It will use a ViewRouter to render different UIs based on the user's role (GM, Player, or Shared screen).
 
 ---
 
-## Session Page Flow
+## Current State vs Target
+
+### Current Session Page
+**File:** `apps/web/src/app/(frontend)/world/[worldId]/session/[sessionId]/page.tsx`
 
 ```
-/play/[sessionId]
+/world/[worldId]/session/[sessionId]
        │
        ▼
 ┌─────────────────┐
-│  Session Page   │  Load session, determine role
-│  (Server)       │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  SessionClient  │  GameSessionProvider wrapper
+│  GameSessionPage│  Validates route params
 │  (Client)       │
 └────────┬────────┘
          │
          ▼
 ┌─────────────────┐
-│   ViewRouter    │  Route by role
-│                 │
+│  CopilotProvider│  Wraps with AG-UI
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│  GameInterface  │  Inline layout (NOT using ViewRouter)
+│  - GameHeader   │  - Custom CharactersPanel
+│  - CharactersPanel  - Custom CombatTracker
+│  - ChatInterface│  - 2-column layout
+└─────────────────┘
+```
+
+**Issues:**
+- Uses inline `GameInterface` component instead of ViewRouter
+- ViewRouter exists but is never used
+- No role determination - everyone sees same view
+- 2-column layout (left sidebar + chat), missing right sidebar
+
+### Target Architecture
+```
+/world/[worldId]/session/[sessionId]
+       │
+       ▼
+┌─────────────────┐
+│  Session Page   │  Validates params, wraps providers
+│  (Client)       │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│   ViewRouter    │  Route by role (gm/player/shared)
 └────────┬────────┘
          │
 ┌────────┼────────┐
 ▼        ▼        ▼
 GMView  PlayerView  SharedView
+(3-col)  (3-col)    (3-col)
 ```
 
 ---
 
 ## Role Determination
 
-Role is determined from session membership (single URL, role from who you are):
+For Phase 1, hardcode `role="gm"` until auth is implemented:
 
 ```typescript
+// Phase 1: Hardcoded
+const role: UserRole = "gm";
+
+// Phase 2+: From session membership
 function determineRole(session: Session, userId: string): "gm" | "player" | "shared" {
   if (session.gmId === userId) return "gm";
   if (session.players.some(p => p.userId === userId)) return "player";
@@ -90,6 +123,8 @@ export default function SessionPage({ params }) {
     </Suspense>
   );
 }
+
+"use client";
 
 function SessionClient({ sessionId }) {
   // Load session, determine role
@@ -333,18 +368,20 @@ Implementation: CharacterCard receives `showStress` prop based on role.
 
 ---
 
-## Files to Modify
+## Files to Modify (Phase 1)
 
 | File | Change |
 |------|--------|
-| `apps/web/src/app/(frontend)/play/[sessionId]/page.tsx` | Full rewrite to use ViewRouter |
+| `packages/types/src/snapshots.ts` | Add stress field to CharacterSnapshotSchema |
+| `apps/web/src/server/eventBus/types.ts` | Add Channels.dice() and TEST_RESOLVED event |
+| `apps/web/src/app/(frontend)/world/[worldId]/session/[sessionId]/page.tsx` | Rewrite to use ViewRouter |
 | `apps/web/src/components/views/GMView.tsx` | Add right sidebar with outcome + GM tools |
 | `apps/web/src/components/views/PlayerView.tsx` | Add right sidebar with outcome panel |
-| `apps/web/src/components/views/SharedView.tsx` | Minimal shell only |
+| `apps/web/src/components/views/SharedView.tsx` | Add right sidebar |
 | `apps/web/src/components/game/CharacterCard.tsx` | Add optional stress display |
 | `apps/web/src/components/game/index.ts` | Export new panel components |
 
-## Files to Create
+## Files to Create (Phase 1)
 
 | File | Purpose |
 |------|---------|
@@ -353,15 +390,213 @@ Implementation: CharacterCard receives `showStress` prop based on role.
 
 ---
 
+## Implementation Notes
+
+### Current GMView Structure (line 39-141)
+```typescript
+// Current: 2-column
+<div className="flex h-full">
+  <aside className="w-72 ...">  {/* Left sidebar */}
+  <main className="flex-1 ..."> {/* Chat */}
+  <InterruptOverlay />
+</div>
+
+// Target: 3-column
+<div className="flex h-full">
+  <aside className="w-72 ...">  {/* Left sidebar */}
+  <main className="flex-1 ..."> {/* Chat */}
+  <aside className="w-80 ...">  {/* NEW: Right sidebar */}
+    <OutcomePanel sessionId={sessionId} mode="gm" />
+    <GMToolsPanel />
+  </aside>
+  <InterruptOverlay />
+</div>
+```
+
+### Current PlayerView Structure (line 117-184)
+```typescript
+// Current: 2-column
+<div className="flex h-full">
+  <aside className="w-64 ...">  {/* Left sidebar */}
+  <main className="flex-1 ..."> {/* Chat */}
+  <InterruptOverlay />
+</div>
+
+// Target: 3-column
+<div className="flex h-full">
+  <aside className="w-64 ...">  {/* Left sidebar */}
+  <main className="flex-1 ..."> {/* Chat */}
+  <aside className="w-80 ...">  {/* NEW: Right sidebar */}
+    <OutcomePanel sessionId={sessionId} mode="player" playerId={characterId} />
+  </aside>
+  <InterruptOverlay />
+</div>
+```
+
+---
+
+---
+
+## Interrupt Flows
+
+The interrupt system handles agent ↔ player communication for decisions. Forms already exist in `apps/web/src/components/interrupts/forms/`.
+
+### Push Roll Flow
+
+When the agent detects a partial/failure outcome, it can offer the player a chance to push:
+
+```
+Agent detects partial/failure outcome
+          │
+          ▼
+   ┌──────────────────┐
+   │ INTERRUPT_REQUEST │
+   │ type: PUSH_ROLL   │
+   │ context: {        │
+   │   currentOutcome  │
+   │   originalRoll    │
+   │   currentStress   │
+   │   pushCost: 2     │
+   │ }                 │
+   └──────────────────┘
+          │
+          ▼
+   ┌──────────────────┐
+   │ InterruptOverlay  │
+   │ renders           │
+   │ PushRollForm      │
+   └──────────────────┘
+          │
+    ┌─────┴─────┐
+    ▼           ▼
+[Accept]    [Push It!]
+    │           │
+    │           ▼
+    │    Roll bonus dice
+    │    Apply 2 stress
+    │    Calculate new outcome
+    │           │
+    └─────┬─────┘
+          ▼
+   ┌──────────────────┐
+   │ INTERRUPT_RESPONSE│
+   │ {                 │
+   │   pushed: bool    │
+   │   newOutcome?     │
+   │   stressSpent?    │
+   │ }                 │
+   └──────────────────┘
+          │
+          ▼
+   Agent continues with final outcome
+```
+
+**Form:** `apps/web/src/components/interrupts/forms/PushRollForm.tsx`
+
+### GM Position/Effect Flow
+
+Before a roll, the GM can frame the action's risk and potential:
+
+```
+Player declares action
+          │
+          ▼
+   ┌──────────────────┐
+   │ INTERRUPT_REQUEST │
+   │ type: SET_POS_EFF │
+   │ context: {        │
+   │   action: string  │
+   │   characterName   │
+   │   suggested: {    │
+   │     position,     │
+   │     effect        │
+   │   }               │
+   │ }                 │
+   └──────────────────┘
+          │
+          ▼
+   ┌──────────────────┐
+   │ InterruptOverlay  │
+   │ renders           │
+   │ PositionEffectForm│
+   │ (GM VIEW ONLY)    │
+   └──────────────────┘
+          │
+          ▼
+   GM selects position + effect
+          │
+          ▼
+   ┌──────────────────┐
+   │ INTERRUPT_RESPONSE│
+   │ {                 │
+   │   position        │
+   │   effect          │
+   │ }                 │
+   └──────────────────┘
+          │
+          ▼
+   Agent proceeds to roll_test
+   with position/effect attached
+```
+
+**Form:** `apps/web/src/components/interrupts/forms/PositionEffectForm.tsx`
+
+### Resist Consequence Flow
+
+After taking harm, player can spend stress to reduce severity:
+
+```
+Agent applies consequence
+          │
+          ▼
+   ┌──────────────────┐
+   │ INTERRUPT_REQUEST │
+   │ type: RESIST      │
+   │ context: {        │
+   │   consequence     │
+   │   severity        │
+   │   resistCost: 1-3 │
+   │   currentStress   │
+   │ }                 │
+   └──────────────────┘
+          │
+          ▼
+   ┌──────────────────────┐
+   │ ResistConsequenceForm │
+   └──────────────────────┘
+          │
+    ┌─────┴─────┐
+    ▼           ▼
+[Accept]    [Resist!]
+    │           │
+    │           ▼
+    │    Spend stress
+    │    Reduce severity
+    │           │
+    └─────┬─────┘
+          ▼
+   ┌──────────────────┐
+   │ INTERRUPT_RESPONSE│
+   │ {                 │
+   │   resisted: bool  │
+   │   stressSpent?    │
+   │   newSeverity?    │
+   │ }                 │
+   └──────────────────┘
+```
+
+**Form:** `apps/web/src/components/interrupts/forms/ResistConsequenceForm.tsx`
+
+---
+
 ## Verification
 
-1. **Build:** `pnpm --filter web build`
-2. **Lint:** `pnpm --filter web lint`
-3. **Type check:** `pnpm tsgo --noEmit`
-4. **Manual test:**
-   - Load session page
-   - Verify ViewRouter renders correct view based on role
-   - Trigger a roll, verify OutcomePanel updates
-   - GM: verify GM Tools panel appears
-   - Player: verify own stress visible, party stress hidden
-   - Shared: verify no stress, outcomes animated
+1. **Build:** `pnpm build`
+2. **Type check:** `pnpm tsgo --noEmit`
+3. **Manual test:**
+   - Navigate to `/world/{worldId}/session/{sessionId}`
+   - Verify 3-column layout renders
+   - Verify OutcomePanel appears in right sidebar
+   - Verify GMToolsPanel appears below OutcomePanel (GM view)
+   - Trigger a roll via chat, verify OutcomePanel updates
+   - Verify character cards show stress when character has stress data

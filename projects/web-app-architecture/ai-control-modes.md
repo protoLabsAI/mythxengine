@@ -109,14 +109,12 @@ interface AutoModeDisplayProps {
 
 ```typescript
 interface ControlModeSelectorProps {
-  participantId: string;
   currentMode: "manual" | "assist" | "auto";
   onChange: (mode: "manual" | "assist" | "auto") => void;
   canChangeMode: boolean;  // Only GM can change others' modes
 }
 
 function ControlModeSelector({
-  participantId,
   currentMode,
   onChange,
   canChangeMode,
@@ -178,7 +176,7 @@ function AISuggestionsPanel({ suggestions, onAccept, onModify, onIgnore }) {
               <PixelButton
                 variant="ghost"
                 className="text-xs"
-                onClick={() => onModify(suggestion.id, "")}
+                onClick={() => onModify(suggestion.id, suggestion.action)}
               >
                 Modify
               </PixelButton>
@@ -317,17 +315,205 @@ const DEFAULT_PERSONAS: AIPersona[] = [
 
 ---
 
-## Files to Create
+## CopilotKit Frontend Tools Integration
 
-| File | Purpose |
-|------|---------|
-| `apps/web/src/components/game/ControlModeSelector.tsx` | Manual/Assist/Auto toggle |
-| `apps/web/src/components/game/AISuggestionsPanel.tsx` | AI suggestions in assist mode |
+Instead of polling for suggestions, we use CopilotKit's `useCopilotAction` to let the agent **push suggestions to the frontend**. This creates a reactive pattern where the agent proactively offers help in Assist mode.
+
+### Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  LangGraph Agent (rpgAgent)                                  │
+│                                                              │
+│  When participant.controlMode === "assist":                  │
+│    - Observes game context                                   │
+│    - Generates contextual suggestions                        │
+│    - Calls frontend tool: showSuggestions(suggestions)       │
+│                                                              │
+└─────────────────────────────────────────────────────────────┘
+                          │
+                          ▼ (via CopilotKit AG-UI protocol)
+┌─────────────────────────────────────────────────────────────┐
+│  Frontend (React)                                            │
+│                                                              │
+│  useCopilotAction({                                          │
+│    name: "showSuggestions",                                  │
+│    handler: ({ suggestions }) => setSuggestions(suggestions) │
+│  })                                                          │
+│                                                              │
+│  User accepts → agent receives feedback → continues          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Frontend Actions to Define
+
+**File:** `apps/web/src/hooks/use-ai-suggestions.ts`
+
+```typescript
+import { useCopilotAction } from "@copilotkit/react-core";
+import { useState, useCallback } from "react";
+import type { AISuggestion } from "@/components/game";
+
+/**
+ * Hook to receive AI suggestions from the agent via CopilotKit.
+ * The agent calls "showSuggestions" to push suggestions to the UI.
+ */
+export function useAISuggestions(participantId: string) {
+  const [suggestions, setSuggestions] = useState<AISuggestion[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Agent calls this to push suggestions to the frontend
+  useCopilotAction({
+    name: "showSuggestions",
+    description: "Display AI suggestions to help the player/GM decide their next action",
+    parameters: [
+      {
+        name: "participantId",
+        type: "string",
+        description: "The participant these suggestions are for",
+        required: true,
+      },
+      {
+        name: "suggestions",
+        type: "object[]",
+        description: "Array of suggested actions",
+        attributes: [
+          { name: "id", type: "string", required: true },
+          { name: "action", type: "string", required: true },
+          { name: "reasoning", type: "string", required: true },
+          { name: "confidence", type: "number", required: true },
+          { name: "category", type: "string", required: false },
+        ],
+      },
+    ],
+    handler: ({ participantId: targetId, suggestions: newSuggestions }) => {
+      // Only show suggestions meant for this participant
+      if (targetId === participantId) {
+        setSuggestions(newSuggestions);
+        setIsLoading(false);
+      }
+    },
+  });
+
+  // Agent calls this when starting to generate suggestions
+  useCopilotAction({
+    name: "startGeneratingSuggestions",
+    description: "Indicate that AI is generating suggestions",
+    parameters: [
+      { name: "participantId", type: "string", required: true },
+    ],
+    handler: ({ participantId: targetId }) => {
+      if (targetId === participantId) {
+        setIsLoading(true);
+      }
+    },
+  });
+
+  // Clear suggestions (called when user accepts/ignores)
+  const clearSuggestions = useCallback(() => {
+    setSuggestions([]);
+  }, []);
+
+  return {
+    suggestions,
+    isLoading,
+    clearSuggestions,
+  };
+}
+```
+
+### Agent-Side Integration
+
+The LangGraph agent needs to call these frontend tools when in Assist mode:
+
+```python
+# In the agent graph, when a participant is in assist mode:
+
+async def maybe_generate_suggestions(state, participant_id):
+    """Generate suggestions if participant is in assist mode."""
+    participant = get_participant(state, participant_id)
+
+    if participant.control_mode != "assist":
+        return
+
+    # Signal that we're generating
+    await call_frontend_tool("startGeneratingSuggestions", {
+        "participantId": participant_id
+    })
+
+    # Generate contextual suggestions based on game state
+    suggestions = await generate_suggestions(state, participant)
+
+    # Push suggestions to frontend
+    await call_frontend_tool("showSuggestions", {
+        "participantId": participant_id,
+        "suggestions": [
+            {
+                "id": str(uuid4()),
+                "action": s.action,
+                "reasoning": s.reasoning,
+                "confidence": s.confidence,
+                "category": s.category
+            }
+            for s in suggestions
+        ]
+    })
+```
+
+### Interactive Actions with renderAndWaitForResponse
+
+For actions that need user confirmation, use `renderAndWaitForResponse`:
+
+```typescript
+useCopilotAction({
+  name: "confirmAction",
+  description: "Get user confirmation before executing an action",
+  parameters: [
+    { name: "action", type: "string", required: true },
+    { name: "consequences", type: "string", required: true },
+  ],
+  renderAndWaitForResponse: ({ args, respond }) => (
+    <ActionConfirmationDialog
+      action={args.action}
+      consequences={args.consequences}
+      onConfirm={() => respond("confirmed")}
+      onCancel={() => respond("canceled")}
+    />
+  ),
+});
+```
+
+---
+
+## Files Created (Phase 2)
+
+| File | Purpose | Status |
+|------|---------|--------|
+| `apps/web/src/components/game/ControlModeSelector.tsx` | Manual/Assist/Auto toggle | ✅ Done |
+| `apps/web/src/components/game/AISuggestionsPanel.tsx` | AI suggestions display | ✅ Done |
+| `apps/web/src/contexts/GameStateContext.tsx` | Added participants + control modes | ✅ Done |
+| `apps/web/src/hooks/use-ai-suggestions.ts` | CopilotKit frontend tools for suggestions | ✅ Done |
+| `apps/web/src/hooks/use-participant-context.ts` | Exposes control modes to agent | ✅ Done |
+| `packages/prompts/src/raw/deep-agent/assist-mode.md` | Agent instructions for assist mode | ✅ Done |
+| `stories/Game/ControlModeSelector.stories.tsx` | Storybook stories | ✅ Done |
+| `stories/Game/AISuggestionsPanel.stories.tsx` | Storybook stories | ✅ Done |
 
 ## State Changes
 
-| Location | Change |
-|----------|--------|
-| Session state | Add `participants: ParticipantSettings[]` |
-| GameSessionContext | Add participant management hooks |
-| Views | Add control mode selector and suggestions panel |
+| Location | Change | Status |
+|----------|--------|--------|
+| GameStateContext | Add `participants: ParticipantSettings[]` | ✅ Done |
+| GameStateContext | Add participant management hooks | ✅ Done |
+| Views | Add control mode selector | ✅ Done |
+| Views | Add suggestions panel | ✅ Done |
+| Views | Wire accepted suggestions to agent | ✅ Done |
+| Agent | Include assist-mode prompt | ✅ Done |
+
+## How the Feedback Loop Works
+
+1. **User sets assist mode**: ControlModeSelector → GameStateContext → useParticipantContext → CopilotKit readable
+2. **Agent detects**: System prompt includes assist-mode.md instructions, agent sees context
+3. **Agent generates**: Calls `startGeneratingSuggestions`, then `showSuggestions` with suggestions
+4. **UI displays**: useAISuggestions hook receives via useCopilotAction, AISuggestionsPanel renders
+5. **User accepts**: `handleAcceptSuggestion` sends action as chat message prefixed with `[GM Action]` or `[Character Name Action]`
+6. **Agent processes**: Treats accepted action like normal user input

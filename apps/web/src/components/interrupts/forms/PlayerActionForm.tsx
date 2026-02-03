@@ -50,7 +50,7 @@ export function PlayerActionForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Action input */}
       <div>
-        <label className="block text-sm text-gray-400 mb-1">
+        <label className="block text-sm font-pixel text-[var(--foreground-muted)] mb-1">
           What do you want to do?
         </label>
         <input
@@ -60,10 +60,10 @@ export function PlayerActionForm({
           placeholder="Enter your action..."
           autoFocus
           className={cn(
-            "w-full px-3 py-2 rounded",
-            "bg-gray-800 border border-gray-600",
-            "text-white placeholder:text-gray-500",
-            "focus:outline-none focus:ring-2 focus:ring-blue-500"
+            "w-full px-3 py-2 rounded-none border-2",
+            "bg-[var(--surface)] border-[var(--foreground-muted)]/30",
+            "text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]",
+            "focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
           )}
         />
       </div>
@@ -76,10 +76,10 @@ export function PlayerActionForm({
             type="button"
             onClick={() => handleSuggestionClick(suggestion)}
             className={cn(
-              "px-2 py-1 text-xs rounded transition-transform",
-              "bg-gray-700 text-gray-300 hover:bg-gray-600",
-              "hover:scale-105 active:scale-95",
-              action === suggestion && "ring-2 ring-blue-500"
+              "px-2 py-1 text-xs font-pixel rounded-none border-2 transition-colors",
+              "bg-[var(--surface-elevated)] text-[var(--foreground-secondary)] border-[var(--foreground-muted)]/30",
+              "hover:border-[var(--accent)]/50 hover:text-[var(--foreground)]",
+              action === suggestion && "ring-2 ring-[var(--accent)]"
             )}
           >
             {suggestion}
@@ -89,7 +89,7 @@ export function PlayerActionForm({
 
       {/* Target input (optional) */}
       <div>
-        <label className="block text-sm text-gray-400 mb-1">
+        <label className="block text-sm font-pixel text-[var(--foreground-muted)] mb-1">
           Target (optional)
         </label>
         <input
@@ -98,10 +98,10 @@ export function PlayerActionForm({
           onChange={(e) => setTarget(e.target.value)}
           placeholder="Who or what?"
           className={cn(
-            "w-full px-3 py-2 rounded",
-            "bg-gray-800 border border-gray-600",
-            "text-white placeholder:text-gray-500",
-            "focus:outline-none focus:ring-2 focus:ring-blue-500"
+            "w-full px-3 py-2 rounded-none border-2",
+            "bg-[var(--surface)] border-[var(--foreground-muted)]/30",
+            "text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]",
+            "focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
           )}
         />
       </div>
@@ -120,7 +120,7 @@ export function PlayerActionForm({
           type="submit"
           variant="pixel"
           disabled={!action.trim()}
-          className="px-4 py-2 bg-blue-600 text-white"
+          className="px-4 py-2 bg-[var(--primary)] text-white"
         >
           Submit Action
         </PixelButton>

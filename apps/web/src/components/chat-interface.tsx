@@ -62,12 +62,12 @@ export function ChatInterface({
   // Show error state if validation failed
   if (error) {
     return (
-      <div className="flex flex-col h-full bg-gray-900 rounded-lg border border-gray-700">
-        <div className="px-4 py-3 border-b border-gray-700">
-          <h2 className="text-lg font-semibold text-red-400">Error</h2>
+      <div className="flex flex-col h-full bg-[var(--background)] rounded-none border-2 border-[var(--foreground-muted)]/30">
+        <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">
+          <h2 className="text-lg font-pixel font-semibold text-red-400">Error</h2>
         </div>
         <div className="flex-1 p-4 flex items-center justify-center">
-          <p className="text-red-300">{error.message}</p>
+          <p className="text-red-300 font-pixel">{error.message}</p>
         </div>
       </div>
     );
@@ -75,9 +75,9 @@ export function ChatInterface({
 
   if (!agent) {
     return (
-      <div className="flex flex-col h-full bg-gray-900 rounded-lg border border-gray-700">
+      <div className="flex flex-col h-full bg-[var(--background)] rounded-none border-2 border-[var(--foreground-muted)]/30">
         <div className="flex-1 p-4 flex items-center justify-center">
-          <p className="text-gray-400">Loading agent...</p>
+          <p className="text-[var(--foreground-secondary)] font-pixel">Loading agent...</p>
         </div>
       </div>
     );
@@ -112,11 +112,11 @@ export function ChatInterface({
     }));
 
   return (
-    <div className="flex flex-col h-full bg-gray-900 rounded-lg border border-gray-700">
+    <div className="flex flex-col h-full bg-[var(--background)] rounded-none border-2 border-[var(--foreground-muted)]/30">
       {/* Chat Header */}
-      <div className="px-4 py-3 border-b border-gray-700">
-        <h2 className="text-lg font-semibold text-purple-400">Game Master</h2>
-        <p className="text-xs text-gray-500">
+      <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">
+        <h2 className="text-lg font-pixel font-semibold text-[var(--accent)]">Game Master</h2>
+        <p className="text-xs font-pixel text-[var(--foreground-muted)]">
           {agentState?.currentActivity || (agent.isRunning ? "Thinking..." : "Ready")}
         </p>
       </div>
@@ -127,7 +127,7 @@ export function ChatInterface({
         className="flex-1 p-4 space-y-4"
       >
         {visibleMessages.length === 0 && !agent.isRunning && (
-          <div className="text-center text-gray-500 py-8">
+          <div className="text-center text-[var(--foreground-muted)] font-pixel py-8">
             <p>Start your adventure by typing a message below...</p>
           </div>
         )}
@@ -139,9 +139,9 @@ export function ChatInterface({
         </div>
 
         {(agent.isRunning || agentState?.currentActivity) && (
-          <div className="flex items-center gap-2 text-gray-400">
+          <div className="flex items-center gap-2 text-[var(--foreground-secondary)]">
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span className="text-sm">
+            <span className="text-sm font-pixel">
               {agentState?.currentActivity || "The GM is preparing..."}
             </span>
           </div>
@@ -149,7 +149,7 @@ export function ChatInterface({
       </ScrollArea>
 
       {/* Input Area */}
-      <div className="p-4 border-t border-gray-700">
+      <div className="p-4 border-t-2 border-[var(--foreground-muted)]/30">
         <div className="flex gap-2">
           <Input
             ref={inputRef}
@@ -158,12 +158,13 @@ export function ChatInterface({
             onKeyDown={handleKeyDown}
             placeholder="What do you do?"
             disabled={agent.isRunning}
-            className="flex-1"
+            className="flex-1 rounded-none font-pixel"
           />
           <Button
             onClick={handleSend}
             disabled={!inputValue.trim() || agent.isRunning}
             size="icon"
+            className="rounded-none"
           >
             {agent.isRunning ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -196,19 +197,19 @@ function ChatMessage({ message }: { message: AgentMessage }) {
     >
       <div
         className={cn(
-          "max-w-[85%] rounded-lg px-4 py-2",
+          "max-w-[85%] rounded-none px-4 py-2 border-2",
           isUser
-            ? "bg-purple-600 text-white"
-            : "bg-gray-800 text-gray-100"
+            ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+            : "bg-[var(--surface)] text-[var(--foreground)] border-[var(--foreground-muted)]/30"
         )}
       >
         {!isUser && (
-          <div className="text-xs text-purple-400 mb-1 font-semibold">
+          <div className="text-xs font-pixel text-[var(--accent)] mb-1 font-semibold">
             Game Master
           </div>
         )}
         {isUser ? (
-          <div className="whitespace-pre-wrap text-sm">
+          <div className="whitespace-pre-wrap text-sm font-pixel">
             {message.content}
           </div>
         ) : (
@@ -216,41 +217,41 @@ function ChatMessage({ message }: { message: AgentMessage }) {
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                // Headings
-                h1: ({ children }) => <h1 className="text-xl font-bold text-purple-300 mt-4 mb-2 first:mt-0">{children}</h1>,
-                h2: ({ children }) => <h2 className="text-lg font-bold text-purple-300 mt-3 mb-2 first:mt-0">{children}</h2>,
-                h3: ({ children }) => <h3 className="text-base font-semibold text-purple-300 mt-2 mb-1 first:mt-0">{children}</h3>,
+                // Headings - using accent color
+                h1: ({ children }) => <h1 className="text-xl font-pixel font-bold text-[var(--accent)] mt-4 mb-2 first:mt-0">{children}</h1>,
+                h2: ({ children }) => <h2 className="text-lg font-pixel font-bold text-[var(--accent)] mt-3 mb-2 first:mt-0">{children}</h2>,
+                h3: ({ children }) => <h3 className="text-base font-pixel font-semibold text-[var(--accent)] mt-2 mb-1 first:mt-0">{children}</h3>,
                 // Paragraphs
                 p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>,
                 // Lists
                 ul: ({ children }) => <ul className="list-disc list-inside mb-2 space-y-1">{children}</ul>,
                 ol: ({ children }) => <ol className="list-decimal list-inside mb-2 space-y-1">{children}</ol>,
-                li: ({ children }) => <li className="text-gray-100">{children}</li>,
+                li: ({ children }) => <li className="text-[var(--foreground)]">{children}</li>,
                 // Emphasis
-                strong: ({ children }) => <strong className="font-bold text-purple-200">{children}</strong>,
-                em: ({ children }) => <em className="italic text-gray-300">{children}</em>,
+                strong: ({ children }) => <strong className="font-bold text-[var(--accent)]">{children}</strong>,
+                em: ({ children }) => <em className="italic text-[var(--foreground-secondary)]">{children}</em>,
                 // Code - handle inline vs block
                 code: ({ children, className }) => {
                   // Block code has className like "language-xxx", inline code has no className
                   const isBlock = className?.startsWith("language-");
                   return isBlock ? (
-                    <code className="text-purple-300 text-xs">{children}</code>
+                    <code className="text-[var(--accent)] text-xs font-mono">{children}</code>
                   ) : (
-                    <code className="bg-gray-900 px-1 py-0.5 rounded text-purple-300 text-xs">{children}</code>
+                    <code className="bg-[var(--background)] px-1 py-0.5 rounded-none text-[var(--accent)] text-xs font-mono">{children}</code>
                   );
                 },
-                pre: ({ children }) => <pre className="bg-gray-900 p-2 rounded mb-2 overflow-x-auto">{children}</pre>,
+                pre: ({ children }) => <pre className="bg-[var(--background)] p-2 rounded-none border-2 border-[var(--foreground-muted)]/30 mb-2 overflow-x-auto">{children}</pre>,
                 // Horizontal rule
-                hr: () => <hr className="border-gray-600 my-3" />,
+                hr: () => <hr className="border-[var(--foreground-muted)]/50 my-3" />,
                 // Blockquote
                 blockquote: ({ children }) => (
-                  <blockquote className="border-l-2 border-purple-500 pl-3 italic text-gray-300 my-2">
+                  <blockquote className="border-l-4 border-[var(--accent)] pl-3 italic text-[var(--foreground-secondary)] my-2">
                     {children}
                   </blockquote>
                 ),
                 // Links
                 a: ({ href, children }) => (
-                  <a href={href} className="text-purple-400 hover:text-purple-300 underline" target="_blank" rel="noopener noreferrer">
+                  <a href={href} className="text-[var(--accent)] hover:text-[var(--accent)]/80 underline" target="_blank" rel="noopener noreferrer">
                     {children}
                   </a>
                 ),

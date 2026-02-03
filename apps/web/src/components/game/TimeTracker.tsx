@@ -97,13 +97,13 @@ export function TimeTracker({
         duration="fast"
         animate={animate && isAnimating ? { scale: [1, 1.05, 1] } : { scale: 1 }}
         className={cn(
-          "inline-flex items-center gap-1.5 px-2 py-1 rounded",
-          "bg-gray-800/50 border border-gray-700",
+          "inline-flex items-center gap-1.5 px-2 py-1 rounded-none",
+          "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
           className
         )}
       >
         <span>{period.icon}</span>
-        <span className="text-sm text-gray-300">
+        <span className="text-sm font-pixel text-[var(--foreground)]">
           Day {day}, {formatTime(hour, minute)}
         </span>
       </PixelMotion>
@@ -117,27 +117,27 @@ export function TimeTracker({
         duration="fast"
         animate={animate && isAnimating ? { y: [0, -2, 0] } : { y: 0 }}
         className={cn(
-          "p-3 rounded-lg bg-gray-800/50 border border-gray-700",
+          "p-3 rounded-none bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
           className
         )}
       >
         {/* Day display */}
         <div className="flex items-center justify-between mb-2">
-          <span className="text-gray-500 text-xs uppercase">Day</span>
-          <span className="text-xl font-bold text-gray-200">{day}</span>
+          <span className="text-[var(--foreground-muted)] text-xs font-pixel uppercase">Day</span>
+          <span className="text-xl font-bold font-mono text-[var(--foreground)]">{day}</span>
         </div>
 
         {/* Time display */}
         <div className="flex items-center justify-center gap-2 mb-2">
           <span className="text-3xl">{period.icon}</span>
-          <span className="text-2xl font-mono text-gray-200">
+          <span className="text-2xl font-mono text-[var(--foreground)]">
             {formatTime(hour, minute)}
           </span>
         </div>
 
-        {/* Period label */}
+        {/* Period label - time-of-day colors are semantic */}
         <div className="text-center">
-          <span className={cn("text-sm font-medium", period.color)}>
+          <span className={cn("text-sm font-pixel font-medium", period.color)}>
             {period.label}
           </span>
         </div>
@@ -152,8 +152,8 @@ export function TimeTracker({
       duration="fast"
       animate={animate && isAnimating ? { scale: [1, 1.02, 1] } : { scale: 1 }}
       className={cn(
-        "flex items-center gap-3 p-2 rounded-lg",
-        "bg-gray-800/50 border border-gray-700",
+        "flex items-center gap-3 p-2 rounded-none",
+        "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
         className
       )}
     >
@@ -163,14 +163,15 @@ export function TimeTracker({
       {/* Time info */}
       <div className="flex flex-col">
         <div className="flex items-baseline gap-2">
-          <span className="text-lg font-mono text-gray-200">
+          <span className="text-lg font-mono text-[var(--foreground)]">
             {formatTime(hour, minute)}
           </span>
-          <span className={cn("text-xs font-medium", period.color)}>
+          {/* Period colors are semantic (time of day) */}
+          <span className={cn("text-xs font-pixel font-medium", period.color)}>
             {period.label}
           </span>
         </div>
-        <span className="text-xs text-gray-500">Day {day}</span>
+        <span className="text-xs font-pixel text-[var(--foreground-muted)]">Day {day}</span>
       </div>
     </PixelMotion>
   );
@@ -188,7 +189,7 @@ export function TimeTrackerInline({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 text-sm text-gray-400",
+        "inline-flex items-center gap-1 text-sm font-pixel text-[var(--foreground-secondary)]",
         className
       )}
     >

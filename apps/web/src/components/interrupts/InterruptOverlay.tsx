@@ -74,9 +74,9 @@ export function InterruptOverlay({ className }: InterruptOverlayProps) {
         closeOnOverlayClick={false}
         className="max-w-lg w-full mx-4"
       >
-        <div className="bg-gray-900 border-2 border-gray-700 rounded-lg shadow-2xl">
+        <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none shadow-2xl">
           {/* Header */}
-          <div className="px-4 py-3 border-b border-gray-700 flex items-center justify-between">
+          <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-yellow-400 animate-pulse">
                 <svg
@@ -91,7 +91,7 @@ export function InterruptOverlay({ className }: InterruptOverlayProps) {
                   />
                 </svg>
               </span>
-              <span className="text-sm font-medium text-gray-200">
+              <span className="text-sm font-pixel font-medium text-[var(--foreground)]">
                 Action Required
               </span>
             </div>
@@ -100,10 +100,10 @@ export function InterruptOverlay({ className }: InterruptOverlayProps) {
             {remainingTime !== null && remainingTime > 0 && (
               <div
                 className={cn(
-                  "text-xs px-2 py-1 rounded",
+                  "text-xs font-pixel px-2 py-1 rounded-none border-2",
                   remainingTime <= 5000
-                    ? "bg-red-500/20 text-red-400 animate-pulse"
-                    : "bg-gray-700 text-gray-400"
+                    ? "bg-red-500/20 text-red-400 border-red-500/30 animate-pulse"
+                    : "bg-[var(--surface-elevated)] text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30"
                 )}
               >
                 {formatTime(remainingTime)}
@@ -114,7 +114,7 @@ export function InterruptOverlay({ className }: InterruptOverlayProps) {
           {/* Content */}
           <div className="p-4">
             {/* Prompt */}
-            <p className="text-gray-200 mb-4">{activeInterrupt.prompt}</p>
+            <p className="text-[var(--foreground)] mb-4">{activeInterrupt.prompt}</p>
 
             {/* Form based on interrupt type */}
             <InterruptRouter
@@ -125,7 +125,7 @@ export function InterruptOverlay({ className }: InterruptOverlayProps) {
           </div>
 
           {/* Footer hint */}
-          <div className="px-4 py-2 bg-gray-800/50 border-t border-gray-700 text-xs text-gray-500">
+          <div className="px-4 py-2 bg-[var(--background)]/50 border-t-2 border-[var(--foreground-muted)]/30 text-xs font-pixel text-[var(--foreground-muted)]">
             Press ESC to cancel
           </div>
         </div>

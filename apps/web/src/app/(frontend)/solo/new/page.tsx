@@ -1,0 +1,48 @@
+import { Suspense } from "react";
+import NewSoloClient from "./NewSoloClient";
+
+// ============================================================================
+// Loading Fallback
+// ============================================================================
+
+/**
+ * Loading skeleton for the solo wizard
+ */
+function SoloWizardLoadingFallback() {
+  return (
+    <main className="h-screen bg-[var(--background)] flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-spin" />
+        <span className="text-[var(--foreground-muted)] text-sm font-pixel">
+          Loading wizard...
+        </span>
+      </div>
+    </main>
+  );
+}
+
+// ============================================================================
+// Metadata
+// ============================================================================
+
+export const metadata = {
+  title: "New Solo Adventure | RPG MCP",
+  description: "Create a new solo play session with world and character selection",
+};
+
+// ============================================================================
+// Server Component Page
+// ============================================================================
+
+/**
+ * NewSoloPage - Server component entry point for the solo wizard
+ *
+ * Wraps the client component in Suspense for loading state handling.
+ */
+export default function NewSoloPage() {
+  return (
+    <Suspense fallback={<SoloWizardLoadingFallback />}>
+      <NewSoloClient />
+    </Suspense>
+  );
+}

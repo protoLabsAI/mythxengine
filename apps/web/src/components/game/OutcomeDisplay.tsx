@@ -111,7 +111,7 @@ export function OutcomeDisplay({
     return (
       <div
         className={cn(
-          "flex items-center gap-2 p-2 rounded bg-gray-800/50",
+          "flex items-center gap-2 p-2 rounded-none bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
           className
         )}
       >
@@ -120,7 +120,7 @@ export function OutcomeDisplay({
           expression={outcome.roll.expression}
           total={outcome.roll.total}
         />
-        <span className="text-xs text-gray-500">
+        <span className="text-xs font-mono text-[var(--foreground-muted)]">
           vs {outcome.difficulty} ({outcome.margin >= 0 ? "+" : ""}{outcome.margin})
         </span>
       </div>
@@ -133,7 +133,7 @@ export function OutcomeDisplay({
       <div className="flex items-center justify-between mb-3">
         <div>
           {outcome.characterName && (
-            <div className="text-xs text-gray-500 mb-1">
+            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">
               {outcome.characterName}
               {outcome.skill && ` - ${outcome.skill}`}
             </div>
@@ -143,16 +143,16 @@ export function OutcomeDisplay({
         {showPositionEffect && outcome.position && outcome.effectLevel && (
           <div className="flex items-center gap-1">
             <PositionBadge position={outcome.position} variant="compact" />
-            <span className="text-gray-600">/</span>
+            <span className="text-[var(--foreground-muted)]">/</span>
             <EffectBadge effect={outcome.effectLevel} variant="compact" />
           </div>
         )}
       </div>
 
       {/* Roll details */}
-      <div className="flex items-center gap-4 p-3 bg-gray-900/50 rounded mb-3">
+      <div className="flex items-center gap-4 p-3 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20 mb-3">
         <div className="flex-1">
-          <div className="text-xs text-gray-500 mb-1">Roll</div>
+          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Roll</div>
           <DiceRollInline
             expression={outcome.roll.expression}
             total={outcome.roll.total}
@@ -160,16 +160,17 @@ export function OutcomeDisplay({
           />
         </div>
         <div className="text-center">
-          <div className="text-xs text-gray-500 mb-1">vs</div>
-          <div className="text-lg font-bold text-gray-400">
+          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">vs</div>
+          <div className="text-lg font-bold font-mono text-[var(--foreground-secondary)]">
             {outcome.difficulty}
           </div>
         </div>
         <div className="text-center">
-          <div className="text-xs text-gray-500 mb-1">Margin</div>
+          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Margin</div>
+          {/* Margin colors are semantic - indicate outcome tier */}
           <div
             className={cn(
-              "text-lg font-bold",
+              "text-lg font-bold font-mono",
               outcome.margin >= 10
                 ? "text-yellow-400"
                 : outcome.margin >= 0
@@ -186,7 +187,7 @@ export function OutcomeDisplay({
 
       {/* Context if provided */}
       {outcome.context && (
-        <div className="text-sm text-gray-400 mb-3 italic">
+        <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">
           {outcome.context}
         </div>
       )}
@@ -211,14 +212,14 @@ export function OutcomeDisplay({
     );
   }
 
-  // Default variant
+  // Default variant - border colors are semantic (success/failure indication)
   return (
     <PixelMotion
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
       className={cn(
-        "p-4 rounded-lg border bg-gray-800/50",
+        "p-4 rounded-none border-2 bg-[var(--surface)]",
         isSuccess ? "border-green-500/30" : "border-red-500/30",
         className
       )}
@@ -250,13 +251,14 @@ export function OutcomeDisplayInline({
 
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
-      {skill && <span className="text-gray-500">{skill}:</span>}
+      {skill && <span className="text-[var(--foreground-muted)] font-pixel">{skill}:</span>}
       <span className="font-mono">{roll}</span>
-      <span className="text-gray-500">vs {difficulty}</span>
+      <span className="text-[var(--foreground-muted)]">vs {difficulty}</span>
       <OutcomeBadge outcome={outcome} variant="mini" animate={false} />
+      {/* Margin colors are semantic */}
       <span
         className={cn(
-          "text-xs",
+          "text-xs font-mono",
           margin >= 0 ? "text-green-400" : "text-red-400"
         )}
       >

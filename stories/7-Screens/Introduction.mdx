@@ -1,0 +1,104 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="7-Screens/Introduction" />
+
+# 16-bit RPG Screen Layouts
+
+Design system standards for the stage-based game UI.
+
+## Grid System
+
+- **Base unit**: 8px (`--grid-unit`)
+- **Spacing scale**: 8, 16, 24, 32, 48, 64px
+- **All panels snap to grid**: Widths, heights, margins, padding
+
+## Window Composition Rules
+
+### Panel Containers
+
+| Do | Don't |
+|----|-------|
+| Use `PixelWindow` for ALL framed content | Use rounded corners or smooth shadows |
+| Use `variant="default"` for primary panels | Use modern card patterns (bg-gray-800 rounded-lg) |
+| Use `variant="simple"` for secondary/nested panels | |
+| Use `variant="ornate"` for important/modal content | |
+
+### Typography
+
+| Do | Don't |
+|----|-------|
+| Use `font-pixel` (Press Start 2P) for titles, labels, buttons | Use large font sizes (>20px) with pixel font |
+| Use `text-xs` (12px) or `text-[10px]` for pixel font body text | |
+| Use CSS variable colors: `var(--accent)`, `var(--foreground-muted)` | Use hardcoded colors |
+
+### Motion & Transitions
+
+| Do | Don't |
+|----|-------|
+| Use `PixelMotion` for all interactive animations | Use smooth easing (ease-in-out, linear) |
+| Use step-based easing: `steps(4, end)` or `steps="retro4"` | Use CSS transitions without step timing |
+| Snap positions to integers (x, y values) | |
+
+### Stat Bars
+
+| Do | Don't |
+|----|-------|
+| Use `StatBar` for HP, MP, XP, stress displays | Use continuous/smooth progress bars |
+| Segmented display (10 discrete segments) | |
+| Step-based fill animation | |
+
+## Screen Archetypes
+
+| Archetype | Use Case | Key Components |
+|-----------|----------|----------------|
+| Welcome | Session start, title screens | PixelWindow (ornate), centered text |
+| Narrative | Scene transitions, descriptions | PixelWindow (default), prose text |
+| Dialogue | NPC conversations | DialogueBox, response options |
+| Combat HUD | Turn-based battles | StatBars, command grid, party list |
+| Status | Character sheets | StatBars, equipment lists |
+| Inventory | Item management | List + detail split |
+
+## CSS Classes Reference
+
+```css
+/* Grid-aligned spacing */
+gap-2 (16px), gap-4 (32px), p-2 (16px), p-4 (32px)
+
+/* Pixel borders */
+border-2, border-4, border-[var(--primary)], border-[var(--accent)]
+
+/* Pixel shadows */
+shadow-pixel-raised, shadow-pixel-inset
+
+/* Fonts */
+font-pixel, text-xs (12px), text-[10px]
+
+/* Step transitions */
+style={{ transitionTimingFunction: "steps(4, end)" }}
+
+/* Theme colors */
+var(--surface), var(--accent), var(--primary), var(--foreground-muted)
+```
+
+## Layout Structure
+
+The standard game layout uses a 3-column structure:
+
+```
+┌────────────────┬─────────────────────────────────┬──────────────┐
+│  STATUS RAIL   │         MAIN STAGE              │  GAME LOG    │
+│  (w-56)        │       (flex-1)                  │  (drawer)    │
+│ ┌────────────┐ │                                 │              │
+│ │ CHARACTER  │ │  WelcomeStage / NarrativeStage  │ ◂ LOG        │
+│ │ HP ████░░  │ │  DialogueStage / MediaStage     │              │
+│ └────────────┘ │  RollStage / CombatStage        │              │
+│ ┌────────────┐ │                                 │              │
+│ │ PARTY      │ │  ┌─────────────────────────┐   │              │
+│ └────────────┘ │  │      COMMAND BAR        │   │              │
+│ ┌────────────┐ │  └─────────────────────────┘   │              │
+│ │ SITUATION  │ │                                 │              │
+│ └────────────┘ │                                 │              │
+└────────────────┴─────────────────────────────────┴──────────────┘
+```
+
+Use `SplitLayout` and `ScreenFrame` components from `@/components/layouts` to build this structure.

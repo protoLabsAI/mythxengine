@@ -142,10 +142,10 @@ export default function GeneratePage() {
       <div className="w-full max-w-2xl">
         {/* Header */}
         <header className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-purple-400 mb-3">
+          <h1 className="text-4xl font-pixel font-bold text-[var(--accent)] mb-3">
             Create a New World
           </h1>
-          <p className="text-gray-400 text-lg">
+          <p className="text-[var(--foreground-muted)] text-lg">
             Describe your world and the AI will generate everything you need to play
           </p>
         </header>
@@ -161,13 +161,13 @@ export default function GeneratePage() {
 
         {/* Error Display */}
         {error && !packId && (
-          <div className="mb-8 bg-red-900/20 border border-red-700 rounded-lg p-4 text-center">
-            <div className="text-red-400 font-medium mb-2">Error</div>
+          <div className="mb-8 bg-red-900/20 border-2 border-red-700/50 rounded-none p-4 text-center">
+            <div className="text-red-400 font-pixel font-medium mb-2">Error</div>
             <div className="text-red-300 text-sm">{error}</div>
             <button
               type="button"
               onClick={() => setError(null)}
-              className="mt-3 px-4 py-2 bg-red-700 hover:bg-red-600 rounded-lg text-sm transition-colors"
+              className="mt-3 px-4 py-2 bg-red-700 hover:bg-red-600 rounded-none font-pixel text-sm transition-colors"
             >
               Try Again
             </button>
@@ -176,17 +176,17 @@ export default function GeneratePage() {
 
         {/* Connection Status */}
         {packId && connectionState === "connecting" && (
-          <div className="mb-4 text-center text-gray-500 text-sm">
+          <div className="mb-4 text-center text-[var(--foreground-muted)] font-pixel text-sm">
             Connecting to progress updates...
           </div>
         )}
         {packId && connectionState === "error" && (
-          <div className="mb-4 text-center text-yellow-500 text-sm">
+          <div className="mb-4 text-center text-amber-400 font-pixel text-sm">
             Connection error - attempting to reconnect...
           </div>
         )}
         {packId && connectionState === "disconnected" && progress.phase !== "complete" && progress.phase !== "error" && (
-          <div className="mb-4 text-center text-yellow-500 text-sm">
+          <div className="mb-4 text-center text-amber-400 font-pixel text-sm">
             Reconnecting...
           </div>
         )}
@@ -194,7 +194,7 @@ export default function GeneratePage() {
         {/* Suggestions or Progress */}
         {!packId && status.phase === "idle" && !error ? (
           <div className="text-center">
-            <p className="text-sm text-gray-500 mb-4">Try one of these:</p>
+            <p className="text-sm font-pixel text-[var(--foreground-muted)] mb-4">Try one of these:</p>
             <SuggestionBadges
               suggestions={SUGGESTIONS}
               onSelect={handleSuggestionClick}
@@ -210,7 +210,7 @@ export default function GeneratePage() {
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="text-gray-500 hover:text-gray-300 text-sm transition-colors"
+            className="text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] font-pixel text-sm transition-colors"
           >
             &larr; Back to Home
           </button>

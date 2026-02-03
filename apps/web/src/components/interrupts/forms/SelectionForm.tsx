@@ -33,7 +33,7 @@ export function SelectionForm({
 
   if (options.length === 0) {
     return (
-      <div className="text-center text-gray-400 py-4">
+      <div className="text-center text-[var(--foreground-muted)] font-pixel py-4">
         No options available
       </div>
     );
@@ -54,26 +54,26 @@ export function SelectionForm({
               }
             }}
             className={cn(
-              "p-3 bg-gray-800 border border-gray-700 rounded-lg",
+              "p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none",
               option.disabled
                 ? "opacity-50 cursor-not-allowed"
                 : "cursor-pointer",
-              selectedId === option.id && "ring-2 ring-blue-500"
+              selectedId === option.id && "ring-2 ring-[var(--accent)]"
             )}
           >
             <div className="flex items-start gap-3">
-              {/* Selection indicator */}
+              {/* Selection indicator - pixel square instead of circle */}
               <div
                 className={cn(
-                  "w-5 h-5 rounded-full border-2 flex-shrink-0 mt-0.5",
+                  "w-4 h-4 rounded-none border-2 flex-shrink-0 mt-0.5",
                   "flex items-center justify-center",
                   selectedId === option.id
-                    ? "border-blue-500 bg-blue-500"
-                    : "border-gray-600"
+                    ? "border-[var(--accent)] bg-[var(--accent)]"
+                    : "border-[var(--foreground-muted)]/50"
                 )}
               >
                 {selectedId === option.id && (
-                  <div className="w-2 h-2 rounded-full bg-white" />
+                  <div className="w-2 h-2 rounded-none bg-white" />
                 )}
               </div>
 
@@ -81,14 +81,14 @@ export function SelectionForm({
               <div className="flex-1">
                 <div
                   className={cn(
-                    "font-medium",
-                    option.disabled ? "text-gray-500" : "text-gray-200"
+                    "font-pixel font-medium",
+                    option.disabled ? "text-[var(--foreground-muted)]" : "text-[var(--foreground)]"
                   )}
                 >
                   {option.label}
                 </div>
                 {option.description && (
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-[var(--foreground-muted)] mt-0.5">
                     {option.description}
                   </p>
                 )}

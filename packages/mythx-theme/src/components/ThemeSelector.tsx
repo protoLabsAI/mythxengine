@@ -3,17 +3,8 @@
 import { useTheme } from "../provider/ThemeProvider.js";
 import type { ThemePresetId } from "../config/theme-config.js";
 import { getThemeDisplayInfo } from "../registry/theme-registry.js";
-
-/**
- * Genre icons for theme display
- */
-const genreIcons: Record<string, string> = {
-  fantasy: "\u2694\uFE0F", // Crossed swords
-  scifi: "\uD83E\uDD16", // Robot
-  paranoia: "\uD83D\uDC41\uFE0F", // Eye
-  horror: "\uD83D\uDC80", // Skull
-  dungeon: "\uD83C\uDFF0", // Castle
-};
+import { Icon } from "./Icon.js";
+import { getGenreIconId } from "../icons/genre-icons.js";
 
 /**
  * Theme selector component props
@@ -80,7 +71,6 @@ export function ThemeSelector({
       >
         {themes.map((theme) => (
           <option key={theme.id} value={theme.id}>
-            {showIcons ? `${genreIcons[theme.genre] || ""} ` : ""}
             {theme.displayName}
           </option>
         ))}
@@ -106,6 +96,7 @@ export function ThemeSelector({
             font-[var(--font-pixel)]
             text-xs
             transition-none
+            inline-flex items-center gap-2
             focus-visible:outline-2 focus-visible:outline-offset-2
             focus-visible:outline-[var(--color-accent-500)]
             ${
@@ -122,7 +113,7 @@ export function ThemeSelector({
           }}
         >
           {showIcons && (
-            <span className="mr-2" aria-hidden="true">{genreIcons[theme.genre] || ""}</span>
+            <Icon name={getGenreIconId(theme.genre)} size="xs" aria-hidden />
           )}
           {theme.displayName}
         </button>
@@ -161,6 +152,7 @@ export function ThemeToggle({
         text-[var(--foreground-primary,#f0f0f5)]
         font-[var(--font-pixel)]
         text-base
+        inline-flex items-center justify-center
         focus-visible:outline-2 focus-visible:outline-offset-2
         focus-visible:outline-[var(--color-accent-500)]
         ${className}
@@ -169,7 +161,7 @@ export function ThemeToggle({
         boxShadow: "var(--shadow-raised, 2px 2px 0 rgba(0,0,0,0.8))",
       }}
     >
-      <span aria-hidden="true">{genreIcons[theme.genre] || "\uD83C\uDFA8"}</span>
+      <Icon name={getGenreIconId(theme.genre)} size="sm" aria-hidden />
     </button>
   );
 }

@@ -1,0 +1,156 @@
+/**
+ * ControlModeSelector - Toggle between Manual/Assist/Auto control modes
+ *
+ * Every participant (GM and each player) can be set to one of three modes:
+ * - Manual: Human only, no AI involvement
+ * - Assist: Human decides, AI suggests options
+ * - Auto: AI controls fully, human can take over
+ */
+
+import { cn } from "@/lib/utils";
+
+/**
+ * Control mode types
+ */
+export type ControlMode = "manual" | "assist" | "auto";
+
+/**
+ * Props for ControlModeSelector
+ */
+export interface ControlModeSelectorProps {
+  /** Current control mode */
+  currentMode: ControlMode;
+  /** Callback when mode changes */
+  onChange: (mode: ControlMode) => void;
+  /** Whether mode can be changed (GM can change others, players can change own) */
+  canChangeMode?: boolean;
+  /** Compact variant for tight spaces */
+  variant?: "default" | "compact";
+  /** Additional CSS classes */
+  className?: string;
+}
+
+/**
+ * Mode configuration
+ */
+const MODES: Array<{
+  value: ControlMode;
+  label: string;
+  shortLabel: string;
+  icon: string;
+  description: string;
+  color: string;
+}> = [
+  {
+    value: "manual",
+    label: "Manual",
+    shortLabel: "Man",
+    icon: "👤",
+    description: "Human control only",
+    color: "blue",
+  },
+  {
+    value: "assist",
+    label: "Assist",
+    shortLabel: "Ast",
+    icon: "✨",
+    description: "AI suggests, you decide",
+    color: "purple",
+  },
+  {
+    value: "auto",
+    label: "Auto",
+    shortLabel: "Auto",
+    icon: "🤖",
+    description: "AI controls fully",
+    color: "amber",
+  },
+];
+
+/**
+ * Get color classes for a mode
+ */
+function getModeColorClasses(mode: ControlMode, isActive: boolean): string {
+  const colors = {
+    manual: isActive
+      ? "bg-blue-500/20 border-blue-500/50 text-blue-400"
+      : "border-gray-700 text-gray-500 hover:border-blue-500/30 hover:text-blue-400/70",
+    assist: isActive
+      ? "bg-purple-500/20 border-purple-500/50 text-purple-400"
+      : "border-gray-700 text-gray-500 hover:border-purple-500/30 hover:text-purple-400/70",
+    auto: isActive
+      ? "bg-amber-500/20 border-amber-500/50 text-amber-400"
+      : "border-gray-700 text-gray-500 hover:border-amber-500/30 hover:text-amber-400/70",
+  };
+  return colors[mode];
+}
+
+/**
+ * ControlModeSelector component
+ */
+export function ControlModeSelector({
+  currentMode,
+  onChange,
+  canChangeMode = true,
+  variant = "default",
+  className,
+}: ControlModeSelectorProps) {
+  const isCompact = variant === "compact";
+
+  return (
+    <div className={cn("flex gap-1", className)}>
+      {MODES.map((mode) => {
+        const isActive = currentMode === mode.value;
+        const colorClasses = getModeColorClasses(mode.value, isActive);
+
+        return (
+          <button
+            key={mode.value}
+            type="button"
+            onClick={() => canChangeMode && onChange(mode.value)}
+            disabled={!canChangeMode}
+            title={`${mode.label}: ${mode.description}`}
+            className={cn(
+              "flex items-center gap-1 rounded border transition-colors",
+              isCompact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-xs",
+              colorClasses,
+              !canChangeMode && "opacity-50 cursor-not-allowed"
+            )}
+          >
+            <span>{mode.icon}</span>
+            <span>{isCompact ? mode.shortLabel : mode.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Inline badge showing current mode
+ */
+export interface ControlModeBadgeProps {
+  mode: ControlMode;
+  className?: string;
+}
+
+export function ControlModeBadge({ mode, className }: ControlModeBadgeProps) {
+  const modeConfig = MODES.find((m) => m.value === mode);
+  if (!modeConfig) return null;
+
+  const colorClasses = getModeColorClasses(mode, true);
+
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border",
+        colorClasses,
+        className
+      )}
+      title={`${modeConfig.label}: ${modeConfig.description}`}
+    >
+      <span>{modeConfig.icon}</span>
+      <span>{modeConfig.shortLabel}</span>
+    </span>
+  );
+}

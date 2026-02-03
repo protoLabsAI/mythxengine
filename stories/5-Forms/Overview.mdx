@@ -1,0 +1,96 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="5-Forms/Overview" />
+
+# Forms (Interrupt System)
+
+Forms handle player input during gameplay. They're displayed as modal overlays that pause the game flow until the player responds.
+
+## Architecture
+
+The interrupt system uses a React context-based queue:
+
+```tsx
+// InterruptProvider manages the queue
+<InterruptProvider>
+  <GameContent />
+  <InterruptOverlay /> {/* Renders active interrupt */}
+</InterruptProvider>
+```
+
+```tsx
+// Request an interrupt from game code
+const { requestInterrupt } = useInterrupt();
+const result = await requestInterrupt({
+  type: "player_action",
+  title: "What do you do?",
+  suggestions: ["Attack", "Defend", "Flee"],
+});
+```
+
+## Form Types
+
+### Player Actions
+
+- **PlayerActionForm** - Free-form action input with suggestions
+- **FreeTextForm** - Open-ended text input for dialogue/descriptions
+- **SelectionForm** - Choose from a list of options
+- **ConfirmationForm** - Yes/no decisions
+
+### Combat
+
+- **CombatActionForm** - Combat action selection with targets
+- **RollTestForm** - Dice rolling interface
+
+### FitD Mechanics
+
+- **PositionEffectForm** - GM sets position and effect before roll
+- **PushRollForm** - Spend stress to improve a failed roll
+- **ResistConsequenceForm** - Spend stress to reduce consequences
+
+### Infrastructure
+
+- **InterruptRouter** - Routes interrupt types to appropriate forms
+- **InterruptOverlay** - Modal container with backdrop
+
+## Mock Data
+
+The `_mocks.ts` file provides test data for stories:
+
+```tsx
+import { interrupts, mockFormProps, createMockInterrupt } from "./_mocks";
+
+// interrupts - Sample interrupt objects for each type
+// mockFormProps - Common form props (onSubmit, onCancel)
+// createMockInterrupt - Factory function for custom interrupts
+```
+
+## Design Guidelines
+
+### Form Layout
+
+- Center forms vertically and horizontally
+- Use `PixelWindow` for form containers
+- Include clear title and instructions
+- Primary action on right, cancel on left
+
+### Input Styling
+
+- Use `Input` and `Textarea` from primitives with `variant="pixel"`
+- Use `Button` with `variant="pixel"` for actions
+- All inputs use CSS variables for theme compatibility
+
+### Accessibility
+
+- All forms are keyboard navigable
+- Focus trapping within the overlay
+- Escape key cancels (when appropriate)
+- Clear focus indicators on all interactive elements
+
+### State Handling
+
+Forms should:
+1. Accept current values via props
+2. Manage local state for edits
+3. Only call `onSubmit` with final values
+4. Handle `onCancel` for dismissal

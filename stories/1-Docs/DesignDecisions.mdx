@@ -1,0 +1,229 @@
+{/* DesignDecisions.mdx */}
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="1-Docs/Design Decisions" />
+
+# Design Decisions
+
+Technical decisions made during GlyphKit development and their rationale.
+
+---
+
+## Dark Mode First
+
+**Decision**: Dark mode is the default. Light mode exists but is hidden.
+
+**Rationale**:
+- TTRPG sessions often happen in dimly lit rooms
+- Reduces eye strain during long gaming sessions
+- 16-bit pixel art looks more authentic on dark backgrounds
+- CRT/terminal effects only work well on dark backgrounds
+
+**Implementation**:
+```tsx
+<ThemeProvider
+  defaultColorScheme="dark"  // Always dark
+  // System preference (prefers-color-scheme) is ignored
+>
+```
+
+**Future**: Light mode can be exposed when there's user demand.
+
+---
+
+## CSS Variables Over Tailwind Classes
+
+**Decision**: Use CSS custom properties for theming, not Tailwind theme config.
+
+**Rationale**:
+- Runtime theme switching without rebuild
+- Smaller CSS bundle (variables vs. duplicated classes)
+- Works with any styling approach (CSS, Tailwind, styled-components)
+- Easier debugging (inspect in DevTools)
+
+**Implementation**:
+```css
+/* Variables set on :root */
+:root {
+  --color-primary-500: #9686ab;
+}
+
+/* Used in any context */
+.button { background: var(--color-primary-500); }
+<div className="bg-[var(--color-primary-500)]">
+```
+
+---
+
+## Zod for Schema Validation
+
+**Decision**: All theme configs validated with Zod schemas.
+
+**Rationale**:
+- Type safety at runtime, not just compile time
+- Clear error messages for invalid configs
+- Single source of truth (schema = types)
+- Easy to extend with custom validators
+
+**Implementation**:
+```typescript
+const PixelThemeConfigSchema = z.object({
+  name: z.string(),
+  genre: z.enum(["fantasy", "scifi", "paranoia", "horror", "dungeon"]),
+  // ...
+});
+
+type PixelThemeConfig = z.infer<typeof PixelThemeConfigSchema>;
+```
+
+---
+
+## No Anti-Aliasing
+
+**Decision**: Disable font smoothing globally.
+
+**Rationale**:
+- Pixel fonts should look pixelated
+- Anti-aliasing blurs sharp edges
+- Authentic 16-bit aesthetic requires crisp rendering
+
+**Trade-off**: Body text in non-pixel fonts may look slightly rougher. We mitigate this with well-chosen serif/sans-serif fallbacks.
+
+**Implementation**:
+```css
+:root {
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  image-rendering: pixelated;
+}
+```
+
+---
+
+## Steps() Timing Functions
+
+**Decision**: All animations use `steps()` instead of easing curves.
+
+**Rationale**:
+- Smooth easing looks "modern" and breaks the retro feel
+- Steps create discrete frames like sprite animations
+- Consistent with 16-bit game aesthetics
+
+**Implementation**:
+```css
+/* 4 discrete steps, jump at end of each interval */
+animation: pulse 200ms steps(4, end);
+
+/* NOT this */
+animation: pulse 200ms ease-in-out;
+```
+
+---
+
+## Genre-Specific Effects
+
+**Decision**: Effects (scanlines, CRT glow) are opt-in per theme, not global.
+
+**Rationale**:
+- Fantasy themes don't need CRT effects
+- Sci-fi themes need scanlines for authenticity
+- Horror themes benefit from vignette
+- Keeps themes visually distinct
+
+**Implementation**:
+```typescript
+// In theme config
+pixel: {
+  effects: ["scanlines", "crt-glow"],  // Sci-Fi
+  effects: ["vignette"],               // Horror
+  effects: ["none"],                   // Fantasy
+}
+```
+
+---
+
+## Removed: Torch Flicker
+
+**Decision**: Removed the `torch-flicker` effect from Deep Dungeon theme.
+
+**Rationale**:
+- Strobing effects can trigger photosensitive seizures
+- WCAG prohibits flashing content >3Hz
+- Even subtle flicker is uncomfortable for many users
+- Accessibility > aesthetics
+
+**Alternative**: Static warm glow via `--shadow-glow` achieves similar mood safely.
+
+---
+
+## 8px Grid Unit
+
+**Decision**: Base all spacing on 8px increments.
+
+**Rationale**:
+- Divides evenly: 8, 4, 2, 1
+- Matches common icon sizes (16, 24, 32, 48)
+- Creates visual rhythm and consistency
+- Standard in many design systems (Material, etc.)
+
+**Implementation**:
+```css
+--grid-unit: 8px;
+--spacing-1: 8px;
+--spacing-2: 16px;
+/* etc. */
+```
+
+---
+
+## localStorage Persistence
+
+**Decision**: Theme preference saved to localStorage.
+
+**Rationale**:
+- Survives page refresh
+- No backend required
+- Instant on return visits
+- User controls their preference
+
+**Trade-off**: Brief flash possible before hydration. Mitigated by defaulting to dark mode (matches most users' preference).
+
+**Implementation**:
+```typescript
+// On mount
+const stored = localStorage.getItem("glyphkit-theme");
+// On change
+localStorage.setItem("glyphkit-theme", JSON.stringify({ themeId, colorScheme }));
+```
+
+---
+
+## React 18/19 Support
+
+**Decision**: Support both React 18 and React 19.
+
+**Rationale**:
+- Not all projects have upgraded to React 19
+- Peer dependency allows flexibility
+- No React 19-specific features required yet
+
+**Implementation**:
+```json
+"peerDependencies": {
+  "react": "^18.0.0 || ^19.0.0",
+  "react-dom": "^18.0.0 || ^19.0.0"
+}
+```
+
+---
+
+## Storybook with React-Vite
+
+**Decision**: Use `@storybook/react-vite` instead of `@storybook/nextjs-vite`.
+
+**Rationale**:
+- Next.js 15.5.x has breaking incompatibilities with nextjs-vite
+- React-vite is more stable and portable
+- We don't need Next.js-specific features in Storybook
+
+**Trade-off**: Can't test Next.js-specific components (Image, Link routing). Acceptable for a design system.

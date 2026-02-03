@@ -22,6 +22,7 @@ export interface ClockDisplayProps {
 
 /**
  * Segment renderer for the progress bar
+ * Fill color is semantic (amber for clock progress)
  */
 function ClockSegment({ filled, index }: { filled: boolean; index: number }) {
   return (
@@ -33,10 +34,10 @@ function ClockSegment({ filled, index }: { filled: boolean; index: number }) {
       animate={{ scale: 1, opacity: 1 }}
       transition={{ delay: index * 0.05 }}
       className={cn(
-        "w-4 h-4 rounded-sm border-2 transition-colors",
+        "w-4 h-4 rounded-none border-2 transition-colors",
         filled
           ? "bg-amber-500 border-amber-400"
-          : "bg-gray-700/50 border-gray-600"
+          : "bg-[var(--surface)] border-[var(--foreground-muted)]/30"
       )}
     />
   );
@@ -154,15 +155,15 @@ export function ClockDisplay({
         whileHover={onClick ? { scale: 1.05 } : undefined}
         onClick={onClick}
         className={cn(
-          "flex flex-col items-center gap-2 p-2 rounded-lg",
-          "bg-gray-800/50 border border-gray-700",
+          "flex flex-col items-center gap-2 p-2 rounded-none",
+          "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
           onClick && "cursor-pointer",
           className
         )}
       >
         <PieClock filled={filled} total={segments} type={type} />
         {showLabel && (
-          <span className={cn("text-sm font-medium", getColor())}>{name}</span>
+          <span className={cn("text-sm font-pixel font-medium", getColor())}>{name}</span>
         )}
       </PixelMotion>
     );
@@ -176,27 +177,28 @@ export function ClockDisplay({
         whileHover={onClick ? { scale: 1.02 } : undefined}
         onClick={onClick}
         className={cn(
-          "inline-flex items-center gap-2 px-2 py-1 rounded",
-          "bg-gray-800/50 border border-gray-700",
+          "inline-flex items-center gap-2 px-2 py-1 rounded-none",
+          "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
           onClick && "cursor-pointer",
           isComplete && type === "countdown" && "animate-pulse",
           className
         )}
       >
         {showLabel && (
-          <span className={cn("text-xs", getColor())}>{name}</span>
+          <span className={cn("text-xs font-pixel", getColor())}>{name}</span>
         )}
         <div className="flex gap-0.5">
           {Array.from({ length: segments }, (_, i) => (
             <div
               key={i}
               className={cn(
-                "w-2 h-2 rounded-sm",
+                "w-2 h-2 rounded-none",
+                // Segment colors are semantic (countdown vs progress)
                 i < filled
                   ? type === "countdown"
                     ? "bg-amber-500"
                     : "bg-blue-500"
-                  : "bg-gray-600"
+                  : "bg-[var(--foreground-muted)]/30"
               )}
             />
           ))}
@@ -213,7 +215,7 @@ export function ClockDisplay({
       whileHover={onClick ? { scale: 1.02 } : undefined}
       onClick={onClick}
       className={cn(
-        "p-3 rounded-lg bg-gray-800/50 border border-gray-700",
+        "p-3 rounded-none bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
         onClick && "cursor-pointer",
         isComplete && type === "countdown" && "ring-2 ring-red-500 animate-pulse",
         className
@@ -221,13 +223,13 @@ export function ClockDisplay({
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
-        <span className={cn("text-sm font-medium", getColor())}>{name}</span>
-        <span className="text-xs text-gray-500">
+        <span className={cn("text-sm font-pixel font-medium", getColor())}>{name}</span>
+        <span className="text-xs font-mono text-[var(--foreground-muted)]">
           {filled}/{segments}
         </span>
       </div>
 
-      {/* Segments */}
+      {/* Segments - colors are semantic (countdown vs progress) */}
       <PixelSegmentBar
         value={filled}
         max={segments}
@@ -238,15 +240,15 @@ export function ClockDisplay({
         )}
       />
 
-      {/* Status label */}
+      {/* Status label - semantic colors for complete state */}
       {isComplete && (
         <div className="mt-2 text-center">
           <span
             className={cn(
-              "text-xs font-medium px-2 py-0.5 rounded",
+              "text-xs font-pixel font-medium px-2 py-0.5 rounded-none border",
               type === "countdown"
-                ? "bg-red-500/20 text-red-400"
-                : "bg-green-500/20 text-green-400"
+                ? "bg-red-500/20 text-red-400 border-red-500/30"
+                : "bg-green-500/20 text-green-400 border-green-500/30"
             )}
           >
             {type === "countdown" ? "TIME'S UP!" : "COMPLETE"}
