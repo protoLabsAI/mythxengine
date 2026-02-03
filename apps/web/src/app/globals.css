@@ -524,3 +524,79 @@ body {
     flex-direction: row;
   }
 }
+
+/* ============================================
+   View Transition API - Retro Game Transitions
+   ============================================ */
+
+/* Base view transition setup */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 300ms;
+  animation-timing-function: steps(8, end);
+}
+
+/* Scanline transition (default) */
+[data-transition-style="scanline"]::view-transition-old(root) {
+  animation: vt-scanline-out 300ms steps(8, end) forwards;
+}
+
+[data-transition-style="scanline"]::view-transition-new(root) {
+  animation: vt-scanline-in 300ms steps(8, end) forwards;
+}
+
+@keyframes vt-scanline-out {
+  0% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 0%, 0 0%); opacity: 0; }
+}
+
+@keyframes vt-scanline-in {
+  0% { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); opacity: 0; }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+}
+
+/* Fade transition */
+[data-transition-style="fade"]::view-transition-old(root) {
+  animation: vt-fade-out 200ms steps(4, end) forwards;
+}
+
+[data-transition-style="fade"]::view-transition-new(root) {
+  animation: vt-fade-in 200ms steps(4, end) forwards;
+}
+
+@keyframes vt-fade-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes vt-fade-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* Wipe transition */
+[data-transition-style="wipe"]::view-transition-old(root) {
+  animation: vt-wipe-out 400ms steps(12, end) forwards;
+}
+
+[data-transition-style="wipe"]::view-transition-new(root) {
+  animation: vt-wipe-in 400ms steps(12, end) forwards;
+}
+
+@keyframes vt-wipe-out {
+  0% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 100% 0 0); }
+}
+
+@keyframes vt-wipe-in {
+  0% { clip-path: inset(0 0 0 100%); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+
+/* Reduced motion support for view transitions */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
