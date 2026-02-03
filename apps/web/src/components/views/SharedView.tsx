@@ -144,7 +144,7 @@ export function SharedView({
             <div
               className={cn(
                 "w-2 h-2 rounded-full",
-                isConnected ? "bg-green-500 animate-pulse" : "bg-red-500"
+                isConnected ? "bg-green-500 animate-pixel-pulse" : "bg-red-500"
               )}
             />
           </div>

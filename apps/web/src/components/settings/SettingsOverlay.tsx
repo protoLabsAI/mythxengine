@@ -1,0 +1,270 @@
+"use client";
+
+import * as React from "react";
+import { PixelDialog } from "@rpg-mcp/mythx-theme/motion";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { PixelTabs, PixelTabPanel } from "@/components/ui/pixel-tabs";
+import { DisplayTab, type DisplaySettings, defaultDisplaySettings } from "./tabs/DisplayTab";
+import { AudioTab, type AudioSettings, defaultAudioSettings } from "./tabs/AudioTab";
+import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
+import { AIConfigTab, type AISettings, defaultAISettings, type ModelOption } from "./tabs/AIConfigTab";
+
+/**
+ * Combined settings state
+ */
+export interface SettingsState {
+  display: DisplaySettings;
+  audio: AudioSettings;
+  ai: AISettings;
+}
+
+export interface SettingsOverlayProps {
+  /** Whether the overlay is open */
+  open: boolean;
+  /** Called when the overlay should close */
+  onClose: () => void;
+  /** Initial tab to show */
+  initialTab?: "display" | "audio" | "session" | "ai";
+  /** Current settings (for display, audio, ai tabs) */
+  settings?: Partial<SettingsState>;
+  /** Called when settings are saved */
+  onSave?: (settings: SettingsState) => void;
+  /** Session info for session tab */
+  sessionInfo?: SessionInfo;
+  /** Session tab callbacks */
+  onClearData?: () => void;
+  onExportData?: () => void;
+  onResetDefaults?: () => void;
+  /** Available AI models */
+  aiModels?: ModelOption[];
+  /** Whether audio is available */
+  audioAvailable?: boolean;
+  /** Tabs to hide (e.g., ["ai"] for non-admin users) */
+  hiddenTabs?: Array<"display" | "audio" | "session" | "ai">;
+  /** Additional CSS classes for the dialog content */
+  className?: string;
+}
+
+const TABS = [
+  { id: "display", label: "DISPLAY", icon: "🎨" },
+  { id: "audio", label: "AUDIO", icon: "🔊" },
+  { id: "session", label: "SESSION", icon: "💾" },
+  { id: "ai", label: "AI CONFIG", icon: "🤖" },
+] as const;
+
+/**
+ * SettingsOverlay - Main settings modal with tabbed navigation
+ *
+ * A comprehensive settings panel covering display, audio, session management,
+ * and AI configuration with pixel-perfect retro game styling.
+ *
+ * @example
+ * ```tsx
+ * <SettingsOverlay
+ *   open={showSettings}
+ *   onClose={() => setShowSettings(false)}
+ *   settings={currentSettings}
+ *   onSave={handleSaveSettings}
+ * />
+ * ```
+ */
+export function SettingsOverlay({
+  open,
+  onClose,
+  initialTab = "display",
+  settings: initialSettings,
+  onSave,
+  sessionInfo,
+  onClearData,
+  onExportData,
+  onResetDefaults,
+  aiModels,
+  audioAvailable = false,
+  hiddenTabs = [],
+  className,
+}: SettingsOverlayProps) {
+  // Filter out hidden tabs
+  const visibleTabs = React.useMemo(
+    () => TABS.filter((t) => !hiddenTabs.includes(t.id as typeof hiddenTabs[number])),
+    [hiddenTabs]
+  );
+
+  // Ensure initial tab is visible, fallback to first visible tab
+  const safeInitialTab = React.useMemo(() => {
+    if (hiddenTabs.includes(initialTab)) {
+      return visibleTabs[0]?.id ?? "display";
+    }
+    return initialTab;
+  }, [initialTab, hiddenTabs, visibleTabs]);
+
+  const [activeTab, setActiveTab] = React.useState<string>(safeInitialTab);
+  const [localSettings, setLocalSettings] = React.useState<SettingsState>({
+    display: initialSettings?.display ?? defaultDisplaySettings,
+    audio: initialSettings?.audio ?? defaultAudioSettings,
+    ai: initialSettings?.ai ?? defaultAISettings,
+  });
+
+  // Reset local state when settings prop changes
+  React.useEffect(() => {
+    if (initialSettings) {
+      setLocalSettings({
+        display: initialSettings.display ?? defaultDisplaySettings,
+        audio: initialSettings.audio ?? defaultAudioSettings,
+        ai: initialSettings.ai ?? defaultAISettings,
+      });
+    }
+  }, [initialSettings]);
+
+  // Reset to initial tab when opening
+  React.useEffect(() => {
+    if (open) {
+      setActiveTab(safeInitialTab);
+    }
+  }, [open, safeInitialTab]);
+
+  // Handle ESC key
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && open) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
+  const handleSave = () => {
+    onSave?.(localSettings);
+    onClose();
+  };
+
+  const handleCancel = () => {
+    // Reset to original settings
+    setLocalSettings({
+      display: initialSettings?.display ?? defaultDisplaySettings,
+      audio: initialSettings?.audio ?? defaultAudioSettings,
+      ai: initialSettings?.ai ?? defaultAISettings,
+    });
+    onClose();
+  };
+
+  return (
+    <PixelDialog
+      open={open}
+      onClose={onClose}
+      variant="scale"
+      showOverlay={true}
+      closeOnOverlayClick={false}
+      className={cn(
+        "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+        "w-full max-w-lg mx-4",
+        className
+      )}
+    >
+      <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none shadow-2xl">
+        {/* Header */}
+        <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">
+          <h2 className="text-center font-pixel text-sm uppercase tracking-wider text-[var(--foreground)]">
+            Settings
+          </h2>
+        </div>
+
+        {/* Tabs */}
+        <PixelTabs
+          tabs={visibleTabs.map(t => ({ ...t }))}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          pixelFont
+        />
+
+        {/* Content */}
+        <ScrollArea
+          variant="pixel"
+          className="h-[400px] max-h-[60vh]"
+        >
+          <div className="p-4">
+            {!hiddenTabs.includes("display") && (
+              <PixelTabPanel id="display" activeTab={activeTab}>
+                <DisplayTab
+                  settings={localSettings.display}
+                  onChange={(display) =>
+                    setLocalSettings((s) => ({ ...s, display }))
+                  }
+                />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("audio") && (
+              <PixelTabPanel id="audio" activeTab={activeTab}>
+                <AudioTab
+                  settings={localSettings.audio}
+                  onChange={(audio) =>
+                    setLocalSettings((s) => ({ ...s, audio }))
+                  }
+                  audioAvailable={audioAvailable}
+                />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("session") && (
+              <PixelTabPanel id="session" activeTab={activeTab}>
+                <SessionTab
+                  sessionInfo={sessionInfo}
+                  onClearData={onClearData ?? (() => {})}
+                  onExportData={onExportData ?? (() => {})}
+                  onResetDefaults={onResetDefaults ?? (() => {})}
+                />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("ai") && (
+              <PixelTabPanel id="ai" activeTab={activeTab}>
+                <AIConfigTab
+                  settings={localSettings.ai}
+                  onChange={(ai) => setLocalSettings((s) => ({ ...s, ai }))}
+                  models={aiModels}
+                />
+              </PixelTabPanel>
+            )}
+          </div>
+        </ScrollArea>
+
+        {/* Footer */}
+        <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-between bg-[var(--background)]/50">
+          <span className="text-xs text-[var(--foreground-muted)] font-pixel">
+            ESC to cancel
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleCancel}
+              pixelFont
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleSave}
+              pixelFont
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      </div>
+    </PixelDialog>
+  );
+}
+
+/**
+ * Default settings state
+ */
+export const defaultSettings: SettingsState = {
+  display: defaultDisplaySettings,
+  audio: defaultAudioSettings,
+  ai: defaultAISettings,
+};

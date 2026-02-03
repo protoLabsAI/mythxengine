@@ -419,7 +419,7 @@ export function PartyConfigStep({
                     key={i}
                     className={cn(
                       pixelSurface,
-                      "rounded-none p-3 animate-pulse"
+                      "rounded-none p-3 animate-pixel-pulse"
                     )}
                   >
                     <div className="flex items-center gap-2">

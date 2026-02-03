@@ -4,7 +4,10 @@
  */
 
 import { useCallback, useRef } from "react";
-import { useAnimation, type AnimationControls, type TargetAndTransition } from "framer-motion";
+import { useAnimation } from "framer-motion";
+import type { TargetAndTransition } from "framer-motion";
+
+type AnimationControls = ReturnType<typeof useAnimation>;
 import { z } from "zod";
 import { snapAnimationTarget, createPixelTransition, type PixelAnimationState } from "../core/pixel-utils.js";
 import { type PixelDuration, type PixelSteps, getStepCount, pixelDurations } from "../core/pixel-easing.js";

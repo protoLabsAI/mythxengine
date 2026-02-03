@@ -7,55 +7,14 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/date-utils";
+import { PixelWindow } from "@/components/fantasy";
+import { GameMenuLayout } from "@/components/layouts";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  DashboardStats,
-  DashboardTabs,
-  TabContent,
-  type StatCardData,
-  type TabDefinition,
-} from "@/components/dashboard";
-import {
-  SessionCard,
   SessionCardSkeleton,
   type SessionData,
+  type SessionStatus,
 } from "@/components/play-hub";
-
-/**
- * Pixel-perfect container styles using CSS variables
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
-
-/**
- * Dashboard tabs
- */
-const DASHBOARD_TABS: TabDefinition[] = [
-  { id: "sessions", label: "My Sessions", icon: "ui-play" },
-  { id: "characters", label: "Characters", icon: "ui-users" },
-  { id: "worlds", label: "My Worlds", icon: "ui-globe" },
-];
-
-/**
- * Character data from API
- */
-interface CharacterData {
-  id: string;
-  name: string;
-  archetype: string;
-  level: number;
-  worldName: string;
-  lastPlayed?: string;
-}
-
-/**
- * World data from API
- */
-interface WorldData {
-  id: string;
-  name: string;
-  genre: string;
-  sessionsCount: number;
-  lastModified: string;
-}
 
 /**
  * Zod schemas for API response validation
@@ -98,19 +57,54 @@ function isValidSessionStatus(status: unknown): status is SessionData["status"] 
 }
 
 /**
- * DashboardClient - User's personal hub (client component)
+ * World data from API
+ */
+interface WorldData {
+  id: string;
+  name: string;
+  genre: string;
+  sessionsCount: number;
+  lastModified: string;
+}
+
+/**
+ * Stats data for display
+ */
+interface StatsData {
+  sessions: number;
+  characters: number;
+  worlds: number;
+  hoursPlayed: number;
+}
+
+/**
+ * DashboardClient - Status Screen / Save Files
  *
- * Shows:
- * - Quick stats (sessions, characters, worlds, hours played)
- * - Tabbed content (sessions, characters, worlds)
- * - Quick actions (new session, new character)
+ * Retro RPG-style dashboard showing player stats, recent adventures,
+ * and quick actions. Uses GameMenuLayout for viewport constraints.
+ *
+ * Layout:
+ * ```
+ * ┌──────────────────────────────────────────┐
+ * │  STATUS                      DAY 42 12:00│
+ * ├──────────────────────────────────────────┤
+ * │  ┌─────────────┐  ┌─────────────────────┐│
+ * │  │ STATS       │  │ RECENT ADVENTURES   ││
+ * │  │ Sessions: 5 │  │ > Dragon's Lair     ││
+ * │  │ Worlds: 3   │  │   Misty Mountains   ││
+ * │  │ Chars: 2    │  │   Dark Forest       ││
+ * │  └─────────────┘  └─────────────────────┘│
+ * │  ┌─────────────────────────────────────┐ │
+ * │  │ QUICK ACTIONS                       │ │
+ * │  │ [Continue]  [New Solo]  [Worlds]    │ │
+ * │  └─────────────────────────────────────┘ │
+ * └──────────────────────────────────────────┘
+ * ```
  */
 export function DashboardClient() {
-  const [activeTab, setActiveTab] = useState("sessions");
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<StatCardData[]>([]);
+  const [stats, setStats] = useState<StatsData>({ sessions: 0, characters: 0, worlds: 0, hoursPlayed: 0 });
   const [sessions, setSessions] = useState<SessionData[]>([]);
-  const [characters, setCharacters] = useState<CharacterData[]>([]);
   const [worlds, setWorlds] = useState<WorldData[]>([]);
 
   // Fetch data from APIs
@@ -174,25 +168,16 @@ export function DashboardClient() {
 
         if (!controller.signal.aborted) {
           setWorlds(worldsList);
-        }
-
-        // TODO: Fetch characters from API when endpoint exists
-        // For now, characters remain empty until character management is implemented
-        if (!controller.signal.aborted) {
-          setCharacters([]);
-
-          // Calculate stats from real data
-          const calculatedStats: StatCardData[] = [
-            { label: "Total Sessions", value: sessionsList.length, icon: "ui-play", accent: "primary" },
-            { label: "Characters", value: 0, icon: "ui-users", accent: "success" },
-            { label: "Worlds Created", value: worldsList.length, icon: "ui-globe", accent: "info" },
-            { label: "Hours Played", value: 0, icon: "ui-clock", accent: "warning" },
-          ];
-          setStats(calculatedStats);
+          setStats({
+            sessions: sessionsList.length,
+            characters: 0, // TODO: Fetch from character API
+            worlds: worldsList.length,
+            hoursPlayed: 0, // TODO: Calculate from session data
+          });
         }
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
-          return; // Ignore abort errors
+          return;
         }
         console.error("[Dashboard] Failed to fetch data:", err);
       } finally {
@@ -209,283 +194,336 @@ export function DashboardClient() {
     };
   }, []);
 
+  // Get most recent session for "Continue" button
+  const recentSession = sessions[0];
+
   return (
-    <main className="min-h-screen bg-(--background)">
-      {/* Header */}
-      <header
-        className={cn(
-          "px-6 py-4",
-          "border-b-2 border-(--foreground-muted)/30",
-          "bg-(--surface)"
-        )}
-      >
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+    <GameMenuLayout preset="standard" frameVariant="simple" screenEffect="vignette">
+      <div className="h-full flex flex-col overflow-hidden">
+        {/* Header Bar */}
+        <header
+          className={cn(
+            "px-4 py-3 flex items-center justify-between",
+            "border-b-4 border-[var(--primary)]",
+            "bg-[var(--surface)]"
+          )}
+        >
           <div className="flex items-center gap-3">
-            <Icon name="ui-home" size="md" className="text-(--primary)" />
-            <h1 className="font-pixel text-lg text-(--foreground)">Dashboard</h1>
+            <Icon name="ui-home" size="sm" className="text-[var(--primary)]" />
+            <span className="font-pixel text-sm text-[var(--primary)]">STATUS</span>
           </div>
           <nav className="flex items-center gap-4">
             <Link
-              href="/play"
-              className="font-pixel text-xs text-(--foreground-muted) hover:text-(--foreground)"
+              href="/"
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
             >
-              Play
+              MENU
+            </Link>
+            <Link
+              href="/play"
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            >
+              PLAY
             </Link>
             <Link
               href="/worlds"
-              className="font-pixel text-xs text-(--foreground-muted) hover:text-(--foreground)"
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
             >
-              Worlds
+              WORLDS
             </Link>
           </nav>
-        </div>
-      </header>
+        </header>
 
-      {/* Main content */}
-      <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-        {/* Stats */}
-        <section>
-          <h2 className="font-pixel text-xs text-(--foreground-muted) mb-4">Overview</h2>
-          <DashboardStats stats={stats} loading={loading} />
-        </section>
-
-        {/* Quick Actions */}
-        <section className="grid gap-4 sm:grid-cols-3">
-          <Link href="/play">
-            <PixelMotion
-              steps={4}
-              duration="fast"
-              whileHover={{ scale: 1.02 }}
-              className={cn(
-                pixelSurface,
-                "rounded-none p-4 cursor-pointer hover:border-(--primary)/50"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <Icon name="ui-play" size="md" className="text-(--primary)" />
-                <div>
-                  <h3 className="font-pixel text-sm text-(--foreground)">Find a Game</h3>
-                  <p className="text-[10px] font-pixel text-(--foreground-muted)">
-                    Browse or join sessions
-                  </p>
-                </div>
-              </div>
-            </PixelMotion>
-          </Link>
-
-          <Link href="/generate">
-            <PixelMotion
-              steps={4}
-              duration="fast"
-              whileHover={{ scale: 1.02 }}
-              className={cn(
-                pixelSurface,
-                "rounded-none p-4 cursor-pointer hover:border-(--accent)/50"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <Icon name="ui-star" size="md" className="text-(--accent)" />
-                <div>
-                  <h3 className="font-pixel text-sm text-(--foreground)">Create World</h3>
-                  <p className="text-[10px] font-pixel text-(--foreground-muted)">
-                    Generate a new world
-                  </p>
-                </div>
-              </div>
-            </PixelMotion>
-          </Link>
-
-          <Link href="/solo/new">
-            <PixelMotion
-              steps={4}
-              duration="fast"
-              whileHover={{ scale: 1.02 }}
-              className={cn(
-                pixelSurface,
-                "rounded-none p-4 cursor-pointer hover:border-(--success)/50"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <Icon name="ui-user" size="md" className="text-(--success)" />
-                <div>
-                  <h3 className="font-pixel text-sm text-(--foreground)">Solo Play</h3>
-                  <p className="text-[10px] font-pixel text-(--foreground-muted)">
-                    Adventure alone
-                  </p>
-                </div>
-              </div>
-            </PixelMotion>
-          </Link>
-        </section>
-
-        {/* Tabbed Content */}
-        <section>
-          <DashboardTabs
-            tabs={DASHBOARD_TABS}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
+        {/* Main Content */}
+        <div
+          className="flex-1 overflow-y-auto p-4"
+          style={{ gap: "var(--spacing-3, 24px)" }}
+        >
+          <div
+            className="grid grid-cols-1 md:grid-cols-2 h-full"
+            style={{ gap: "var(--spacing-3, 24px)" }}
           >
-            {/* Sessions Tab */}
-            <TabContent id="sessions" activeTab={activeTab}>
-              {loading ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <SessionCardSkeleton key={i} />
-                  ))}
+            {/* Left Column - Stats & Quick Actions */}
+            <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
+              {/* Stats Panel */}
+              <PixelWindow title="ADVENTURER STATS" variant="default">
+                <div className="grid grid-cols-2 gap-4">
+                  <StatItem
+                    label="Sessions"
+                    value={stats.sessions}
+                    icon="ui-play"
+                    loading={loading}
+                  />
+                  <StatItem
+                    label="Worlds"
+                    value={stats.worlds}
+                    icon="ui-globe"
+                    loading={loading}
+                  />
+                  <StatItem
+                    label="Characters"
+                    value={stats.characters}
+                    icon="ui-users"
+                    loading={loading}
+                  />
+                  <StatItem
+                    label="Hours"
+                    value={stats.hoursPlayed}
+                    icon="ui-clock"
+                    loading={loading}
+                  />
                 </div>
-              ) : sessions.length > 0 ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {sessions.map((session) => (
-                    <SessionCard key={session.id} {...session} />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  icon="ui-play"
-                  message="No sessions yet"
-                  action={{ label: "Find a Game", href: "/play" }}
-                />
-              )}
-            </TabContent>
+              </PixelWindow>
 
-            {/* Characters Tab */}
-            <TabContent id="characters" activeTab={activeTab}>
-              {loading ? (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className={cn(pixelSurface, "rounded-none p-4 animate-pulse")}>
-                      <div className="h-5 w-32 bg-(--foreground-muted)/20 rounded-none mb-2" />
-                      <div className="h-3 w-24 bg-(--foreground-muted)/10 rounded-none" />
-                    </div>
-                  ))}
+              {/* Quick Actions */}
+              <PixelWindow title="QUICK ACTIONS" variant="simple">
+                <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
+                  {recentSession && (
+                    <QuickActionButton
+                      href={`/solo/${recentSession.id}`}
+                      icon="ui-play"
+                      label="Continue"
+                      description={recentSession.name}
+                      accent="primary"
+                    />
+                  )}
+                  <QuickActionButton
+                    href="/solo/new"
+                    icon="ui-user"
+                    label="New Solo"
+                    description="Start a new adventure"
+                    accent="success"
+                  />
+                  <QuickActionButton
+                    href="/generate"
+                    icon="ui-star"
+                    label="Create World"
+                    description="Generate a new world"
+                    accent="accent"
+                  />
                 </div>
-              ) : characters.length > 0 ? (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {characters.map((char) => (
-                    <CharacterListCard key={char.id} character={char} />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  icon="ui-users"
-                  message="No characters yet"
-                  action={{ label: "Create Character", href: "/play" }}
-                />
-              )}
-            </TabContent>
+              </PixelWindow>
+            </div>
 
-            {/* Worlds Tab */}
-            <TabContent id="worlds" activeTab={activeTab}>
-              {loading ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {Array.from({ length: 2 }).map((_, i) => (
-                    <div key={i} className={cn(pixelSurface, "rounded-none p-4 animate-pulse")}>
-                      <div className="h-5 w-32 bg-(--foreground-muted)/20 rounded-none mb-2" />
-                      <div className="h-3 w-24 bg-(--foreground-muted)/10 rounded-none" />
+            {/* Right Column - Recent Adventures & Worlds */}
+            <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
+              {/* Recent Adventures */}
+              <PixelWindow title="RECENT ADVENTURES" variant="default" className="flex-1 overflow-hidden">
+                <ScrollArea variant="pixel" className="max-h-48">
+                  {loading ? (
+                    <div className="space-y-2">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <SessionCardSkeleton key={i} />
+                      ))}
                     </div>
-                  ))}
-                </div>
-              ) : worlds.length > 0 ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {worlds.map((world) => (
-                    <WorldListCard key={world.id} world={world} />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  icon="ui-globe"
-                  message="No worlds created"
-                  action={{ label: "Create World", href: "/generate" }}
-                />
-              )}
-            </TabContent>
-          </DashboardTabs>
-        </section>
+                  ) : sessions.length > 0 ? (
+                    <div className="space-y-2">
+                      {sessions.slice(0, 4).map((session) => (
+                        <SessionListItem key={session.id} session={session} />
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState message="No adventures yet" href="/solo/new" />
+                  )}
+                </ScrollArea>
+              </PixelWindow>
+
+              {/* My Worlds */}
+              <PixelWindow title="MY WORLDS" variant="simple" className="flex-1 overflow-hidden">
+                <ScrollArea variant="pixel" className="max-h-48">
+                  {loading ? (
+                    <div className="space-y-2">
+                      {Array.from({ length: 2 }).map((_, i) => (
+                        <div key={i} className="h-12 bg-[var(--foreground-muted)]/10 animate-pixel-pulse" />
+                      ))}
+                    </div>
+                  ) : worlds.length > 0 ? (
+                    <div className="space-y-2">
+                      {worlds.slice(0, 4).map((world) => (
+                        <WorldListItem key={world.id} world={world} />
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState message="No worlds created" href="/generate" />
+                  )}
+                </ScrollArea>
+              </PixelWindow>
+            </div>
+          </div>
+        </div>
       </div>
-    </main>
+    </GameMenuLayout>
   );
 }
 
 /**
- * Empty state component
+ * Stat item component
  */
-function EmptyState({
+function StatItem({
+  label,
+  value,
   icon,
-  message,
-  action,
+  loading,
 }: {
+  label: string;
+  value: number;
   icon: string;
-  message: string;
-  action?: { label: string; href: string };
+  loading: boolean;
 }) {
   return (
-    <div className={cn(pixelSurface, "rounded-none p-8 text-center")}>
-      <Icon name={icon} size="lg" className="mx-auto mb-3 text-(--foreground-muted)/50" />
-      <p className="font-pixel text-sm text-(--foreground-muted)">{message}</p>
-      {action && (
-        <Link
-          href={action.href}
-          className="mt-4 inline-block font-pixel text-xs text-(--primary) hover:underline"
-        >
-          {action.label} →
-        </Link>
-      )}
-    </div>
-  );
-}
-
-/**
- * Character list card - Non-interactive display card
- * (Character detail pages not yet implemented)
- */
-function CharacterListCard({ character }: { character: CharacterData }) {
-  return (
-    <div className={cn(pixelSurface, "rounded-none p-4")}>
-      <div className="flex items-start justify-between mb-2">
-        <h3 className="font-pixel text-sm text-(--foreground)">{character.name}</h3>
-        <span className="text-[8px] font-pixel px-2 py-0.5 rounded-none bg-(--primary)/20 text-(--primary)">
-          Lv. {character.level}
-        </span>
+    <div className="flex items-center gap-2">
+      <Icon name={icon} size="sm" className="text-[var(--foreground-muted)]" />
+      <div>
+        <span className="block font-pixel text-[10px] text-[var(--foreground-muted)]">{label}</span>
+        {loading ? (
+          <span className="block w-8 h-4 bg-[var(--foreground-muted)]/20 animate-pixel-pulse" />
+        ) : (
+          <span className="block font-pixel text-lg text-[var(--foreground)]">{value}</span>
+        )}
       </div>
-      <p className="text-[10px] font-pixel text-(--foreground-muted) mb-2">
-        {character.archetype} • {character.worldName}
-      </p>
-      {character.lastPlayed && (
-        <p className="text-[10px] font-pixel text-(--foreground-muted)/70 flex items-center gap-1">
-          <Icon name="ui-clock" size="xs" aria-hidden />
-          {character.lastPlayed}
-        </p>
-      )}
     </div>
   );
 }
 
 /**
- * World list card
+ * Quick action button
  */
-function WorldListCard({ world }: { world: WorldData }) {
+function QuickActionButton({
+  href,
+  icon,
+  label,
+  description,
+  accent,
+}: {
+  href: string;
+  icon: string;
+  label: string;
+  description: string;
+  accent: "primary" | "success" | "accent";
+}) {
+  const accentColors = {
+    primary: "hover:border-[var(--primary)]/50",
+    success: "hover:border-[var(--success)]/50",
+    accent: "hover:border-[var(--accent)]/50",
+  };
+
+  const iconColors = {
+    primary: "text-[var(--primary)]",
+    success: "text-[var(--success)]",
+    accent: "text-[var(--accent)]",
+  };
+
+  return (
+    <Link href={href}>
+      <PixelMotion
+        steps={4}
+        duration="fast"
+        whileHover={{ scale: 1.02 }}
+        className={cn(
+          "flex items-center gap-3 p-3",
+          "border-2 border-[var(--foreground-muted)]/30",
+          "bg-[var(--surface)]",
+          "cursor-pointer",
+          accentColors[accent]
+        )}
+      >
+        <Icon name={icon} size="sm" className={iconColors[accent]} />
+        <div className="flex-1 min-w-0">
+          <span className="block font-pixel text-xs text-[var(--foreground)]">{label}</span>
+          <span className="block font-pixel text-[10px] text-[var(--foreground-muted)] truncate">
+            {description}
+          </span>
+        </div>
+        <Icon name="ui-chevron-right" size="xs" className="text-[var(--foreground-muted)]" />
+      </PixelMotion>
+    </Link>
+  );
+}
+
+/**
+ * Session list item
+ */
+function SessionListItem({ session }: { session: SessionData }) {
+  const statusColors: Record<SessionStatus, string> = {
+    active: "text-[var(--success)]",
+    paused: "text-[var(--warning)]",
+    ended: "text-[var(--foreground-muted)]",
+  };
+
+  return (
+    <Link href={`/solo/${session.id}`}>
+      <PixelMotion
+        steps={4}
+        duration="fast"
+        whileHover={{ scale: 1.01 }}
+        className={cn(
+          "flex items-center gap-2 p-2",
+          "border border-[var(--foreground-muted)]/20",
+          "hover:border-[var(--primary)]/50",
+          "cursor-pointer"
+        )}
+      >
+        <div className={cn("w-2 h-2", session.status && statusColors[session.status])} />
+        <div className="flex-1 min-w-0">
+          <span className="block font-pixel text-[10px] text-[var(--foreground)] truncate">
+            {session.name}
+          </span>
+          <span className="block font-pixel text-[8px] text-[var(--foreground-muted)]">
+            {session.worldName}
+          </span>
+        </div>
+        <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+          {session.lastActivity}
+        </span>
+      </PixelMotion>
+    </Link>
+  );
+}
+
+/**
+ * World list item
+ */
+function WorldListItem({ world }: { world: WorldData }) {
   return (
     <Link href={`/world/${world.id}`}>
       <PixelMotion
         steps={4}
         duration="fast"
         whileHover={{ scale: 1.01 }}
-        className={cn(pixelSurface, "rounded-none p-4 cursor-pointer hover:border-(--primary)/50")}
+        className={cn(
+          "flex items-center gap-2 p-2",
+          "border border-[var(--foreground-muted)]/20",
+          "hover:border-[var(--accent)]/50",
+          "cursor-pointer"
+        )}
       >
-        <div className="flex items-start justify-between mb-2">
-          <h3 className="font-pixel text-sm text-(--foreground)">{world.name}</h3>
-          <span className="text-[8px] font-pixel px-2 py-0.5 rounded-none bg-(--info)/20 text-(--info)">
-            {world.genre}
+        <Icon name="ui-globe" size="xs" className="text-[var(--accent)]" />
+        <div className="flex-1 min-w-0">
+          <span className="block font-pixel text-[10px] text-[var(--foreground)] truncate">
+            {world.name}
+          </span>
+          <span className="block font-pixel text-[8px] text-[var(--foreground-muted)]">
+            {world.genre} · {world.sessionsCount} sessions
           </span>
         </div>
-        <p className="text-[10px] font-pixel text-(--foreground-muted) mb-2">
-          {world.sessionsCount} session{world.sessionsCount !== 1 ? "s" : ""}
-        </p>
-        <p className="text-[10px] font-pixel text-(--foreground-muted)/70 flex items-center gap-1">
-          <Icon name="ui-clock" size="xs" aria-hidden />
-          Modified {world.lastModified}
-        </p>
       </PixelMotion>
     </Link>
+  );
+}
+
+/**
+ * Empty state component
+ */
+function EmptyState({ message, href }: { message: string; href: string }) {
+  return (
+    <div className="text-center py-4">
+      <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-2">{message}</p>
+      <Link
+        href={href}
+        className="font-pixel text-[10px] text-[var(--primary)] hover:underline"
+      >
+        Get started
+      </Link>
+    </div>
   );
 }

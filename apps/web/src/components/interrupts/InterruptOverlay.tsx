@@ -78,7 +78,7 @@ export function InterruptOverlay({ className }: InterruptOverlayProps) {
           {/* Header */}
           <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-yellow-400 animate-pulse">
+              <span className="text-yellow-400 animate-pixel-pulse">
                 <svg
                   className="w-5 h-5"
                   fill="currentColor"
@@ -102,7 +102,7 @@ export function InterruptOverlay({ className }: InterruptOverlayProps) {
                 className={cn(
                   "text-xs font-pixel px-2 py-1 rounded-none border-2",
                   remainingTime <= 5000
-                    ? "bg-red-500/20 text-red-400 border-red-500/30 animate-pulse"
+                    ? "bg-red-500/20 text-red-400 border-red-500/30 animate-pixel-pulse"
                     : "bg-[var(--surface-elevated)] text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30"
                 )}
               >

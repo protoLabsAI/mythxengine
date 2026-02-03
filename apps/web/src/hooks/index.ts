@@ -20,4 +20,15 @@ export {
 export { useGameEventActions } from "./use-game-event-actions";
 export { useAgentEventConsumer } from "./use-agent-event-consumer";
 export { useGameStateSync } from "./use-game-state-sync";
+export {
+  useKeyboardNav,
+  type UseKeyboardNavOptions,
+  type UseKeyboardNavReturn,
+} from "./use-keyboard-nav";
+export {
+  useHotkey,
+  useHotkeys,
+  type HotkeyOptions,
+} from "./use-hotkey";
+export { useUser } from "./use-user";
 export type { AISuggestion } from "@/components/game";

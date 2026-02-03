@@ -6,6 +6,9 @@ import { z } from "zod";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { PixelWindow } from "@/components/fantasy";
+import { GameMenuLayout } from "@/components/layouts";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   WorldCard,
   WorldCardSkeleton,
@@ -13,11 +16,6 @@ import {
   type WorldCardProps,
   type WorldFiltersState,
 } from "@/components/world-library";
-
-/**
- * Pixel-perfect container styles using CSS variables (Tailwind v4 shorthand)
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
  * Zod schema for API response validation
@@ -38,12 +36,27 @@ const WorldsResponseSchema = z.object({
 });
 
 /**
- * WorldsClient - World pack library browser (client component)
+ * WorldsClient - World Map / Selection Screen
  *
- * Features:
- * - Search and filter worlds
- * - Browse by genre, tier
- * - Sort by name, popularity, recency
+ * Retro game-style world selection screen.
+ * Uses GameMenuLayout for viewport constraints.
+ *
+ * Layout:
+ * ```
+ * ┌──────────────────────────────────────────┐
+ * │  WORLD MAP                               │
+ * ├──────────────────────────────────────────┤
+ * │                                          │
+ * │  [FANTASY]  [SCI-FI]  [HORROR]  [ALL]   │
+ * │                                          │
+ * │  ┌────────┐ ┌────────┐ ┌────────┐       │
+ * │  │Dragon's│ │Starship│ │Castle  │       │
+ * │  │ Lair   │ │ Omega  │ │Siege   │       │
+ * │  └────────┘ └────────┘ └────────┘       │
+ * │                                          │
+ * │  [CREATE NEW WORLD]                      │
+ * └──────────────────────────────────────────┘
+ * ```
  */
 export default function WorldsClient() {
   const [loading, setLoading] = useState(true);
@@ -91,7 +104,7 @@ export default function WorldsClient() {
         }
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
-          return; // Ignore abort errors
+          return;
         }
         console.error("[Worlds] Failed to fetch worlds:", err);
       } finally {
@@ -142,7 +155,6 @@ export default function WorldsClient() {
         result.sort((a, b) => (b.sessionsCount ?? 0) - (a.sessionsCount ?? 0));
         break;
       case "recent":
-        // TODO: Sort by actual date when available from API
         result.reverse();
         break;
     }
@@ -151,120 +163,132 @@ export default function WorldsClient() {
   }, [worlds, filters]);
 
   return (
-    <main className="min-h-screen bg-(--background)">
-      {/* Header */}
-      <header
-        className={cn(
-          "px-6 py-4",
-          "border-b-2 border-(--foreground-muted)/30",
-          "bg-(--surface)"
-        )}
-      >
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+    <GameMenuLayout preset="standard" frameVariant="simple" screenEffect="none">
+      <div className="h-full flex flex-col overflow-hidden">
+        {/* Header Bar */}
+        <header
+          className={cn(
+            "px-4 py-3 flex items-center justify-between",
+            "border-b-4 border-[var(--primary)]",
+            "bg-[var(--surface)]"
+          )}
+        >
           <div className="flex items-center gap-3">
-            <Icon name="ui-globe" size="md" className="text-(--primary)" />
-            <h1 className="font-pixel text-lg text-(--foreground)">World Library</h1>
+            <Icon name="ui-globe" size="sm" className="text-[var(--primary)]" />
+            <span className="font-pixel text-sm text-[var(--primary)]">WORLD MAP</span>
           </div>
           <nav className="flex items-center gap-4">
             <Link
-              href="/play"
-              className="font-pixel text-xs text-(--foreground-muted) hover:text-(--foreground)"
+              href="/"
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
             >
-              Play
+              MENU
+            </Link>
+            <Link
+              href="/play"
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            >
+              PLAY
             </Link>
             <Link
               href="/dashboard"
-              className="font-pixel text-xs text-(--foreground-muted) hover:text-(--foreground)"
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
             >
-              Dashboard
+              STATUS
             </Link>
           </nav>
-        </div>
-      </header>
+        </header>
 
-      {/* Main content */}
-      <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-        {/* Create CTA */}
-        <section className={cn(pixelSurface, "rounded-none p-6")}>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="flex-1">
-              <h2 className="font-pixel text-sm text-(--foreground) mb-1">
-                Create Your Own World
-              </h2>
-              <p className="text-[10px] font-pixel text-(--foreground-muted)">
-                Use AI to generate a unique world pack for your campaigns
-              </p>
+        {/* Main Content */}
+        <ScrollArea variant="pixel" className="flex-1 p-4 flex flex-col" style={{ gap: "var(--spacing-3, 24px)" }}>
+          {/* Create World CTA */}
+          <PixelWindow title="WORLD FORGE" variant="default">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex-1">
+                <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                  Use AI to generate a unique world pack for your campaigns
+                </p>
+              </div>
+              <Link href="/generate">
+                <PixelMotion
+                  as="button"
+                  steps={4}
+                  duration="fast"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={cn(
+                    "px-4 py-2 font-pixel text-xs",
+                    "bg-[var(--primary)] text-[var(--primary-foreground)]",
+                    "border-2 border-[var(--primary)]",
+                    "inline-flex items-center gap-2"
+                  )}
+                >
+                  <Icon name="ui-star" size="xs" aria-hidden />
+                  Generate World
+                </PixelMotion>
+              </Link>
             </div>
-            <Link href="/generate">
-              <PixelMotion
-                as="button"
-                steps={4}
-                duration="fast"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className={cn(
-                  "px-4 py-2 font-pixel text-xs",
-                  "bg-(--primary) text-(--primary-foreground)",
-                  "border-2 border-(--primary)",
-                  "rounded-none",
-                  "inline-flex items-center gap-2"
-                )}
-              >
-                <Icon name="ui-star" size="xs" aria-hidden />
-                Generate World
-              </PixelMotion>
-            </Link>
-          </div>
-        </section>
+          </PixelWindow>
 
-        {/* Filters */}
-        <WorldFilters
-          filters={filters}
-          onFiltersChange={setFilters}
-        />
+          {/* Filters */}
+          <WorldFilters filters={filters} onFiltersChange={setFilters} />
 
-        {/* Results header */}
-        <div className="flex items-center justify-between">
-          <p className="font-pixel text-xs text-(--foreground-muted)">
-            {loading ? "Loading..." : `${filteredWorlds.length} world${filteredWorlds.length !== 1 ? "s" : ""} found`}
-          </p>
-        </div>
-
-        {/* Worlds grid */}
-        {loading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <WorldCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : filteredWorlds.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredWorlds.map((world) => (
-              <WorldCard key={world.id} {...world} />
-            ))}
-          </div>
-        ) : (
-          <div className={cn(pixelSurface, "rounded-none p-8 text-center")}>
-            <Icon
-              name="ui-search"
-              size="lg"
-              className="mx-auto mb-3 text-(--foreground-muted)/50"
-            />
-            <p className="font-pixel text-sm text-(--foreground-muted)">
-              No worlds match your filters
+          {/* Results count */}
+          <div className="flex items-center justify-between">
+            <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+              {loading ? "Loading..." : `${filteredWorlds.length} world${filteredWorlds.length !== 1 ? "s" : ""} found`}
             </p>
-            <button
-              type="button"
-              onClick={() =>
-                setFilters({ search: "", genre: null, tier: null, sortBy: "name" })
-              }
-              className="mt-4 font-pixel text-xs text-(--primary) hover:underline"
-            >
-              Clear filters
-            </button>
           </div>
-        )}
+
+          {/* Worlds Grid */}
+          <div className="flex-1 min-h-0">
+            {loading ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <WorldCardSkeleton key={i} />
+                ))}
+              </div>
+            ) : filteredWorlds.length > 0 ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredWorlds.map((world) => (
+                  <WorldCard key={world.id} {...world} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                onClearFilters={() =>
+                  setFilters({ search: "", genre: null, tier: null, sortBy: "name" })
+                }
+              />
+            )}
+          </div>
+        </ScrollArea>
       </div>
-    </main>
+    </GameMenuLayout>
+  );
+}
+
+/**
+ * Empty state component
+ */
+function EmptyState({ onClearFilters }: { onClearFilters: () => void }) {
+  return (
+    <PixelWindow variant="simple" className="text-center">
+      <Icon
+        name="ui-search"
+        size="lg"
+        className="mx-auto mb-3 text-[var(--foreground-muted)]/50"
+      />
+      <p className="font-pixel text-xs text-[var(--foreground-muted)] mb-4">
+        No worlds match your filters
+      </p>
+      <button
+        type="button"
+        onClick={onClearFilters}
+        className="font-pixel text-[10px] text-[var(--primary)] hover:underline"
+      >
+        Clear filters
+      </button>
+    </PixelWindow>
   );
 }

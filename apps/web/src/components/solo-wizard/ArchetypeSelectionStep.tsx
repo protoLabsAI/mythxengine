@@ -228,7 +228,7 @@ export function ArchetypeCard({
  */
 export function ArchetypeCardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn(pixelSurface, "rounded-none p-4 animate-pulse", className)}>
+    <div className={cn(pixelSurface, "rounded-none p-4 animate-pixel-pulse", className)}>
       <div className="flex items-start gap-2 mb-3">
         <div className="w-6 h-6 bg-(--foreground-muted)/20 rounded-none" />
         <div className="flex-1">

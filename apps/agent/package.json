@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npx @langchain/langgraph-cli dev --port 8123",
+    "dev": "npx @langchain/langgraph-cli dev --port 8123 --no-browser",
     "build": "tsc --noEmit",
     "lint": "eslint src/",
     "typecheck": "tsc --noEmit",

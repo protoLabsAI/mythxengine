@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { CopilotProvider } from "@/app/providers";
 import { ChatInterface } from "@/components/chat-interface";
 import { SoloView } from "@/components/views";
+import { GameSessionLayout } from "@/components/layouts";
 import { GameStateProvider, useGameState } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
 import { InterruptProvider } from "@/contexts/InterruptContext";
@@ -30,6 +31,46 @@ function validateRouteParams(params: ReturnType<typeof useParams>): {
   }
 
   return { sessionId };
+}
+
+// ============================================================================
+// Loading and Error States
+// ============================================================================
+
+/**
+ * Loading state component
+ */
+function LoadingState({ message }: { message: string }) {
+  return (
+    <div className="h-full flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
+        <span className="text-[var(--foreground-muted)] text-sm font-pixel">
+          {message}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Error state component
+ */
+function ErrorState({ message, detail }: { message: string; detail?: string }) {
+  return (
+    <div className="h-full flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4 max-w-md text-center p-6">
+        <span className="text-[var(--destructive)] text-sm font-pixel">
+          {message}
+        </span>
+        {detail && (
+          <span className="text-[var(--foreground-muted)] text-xs">
+            {detail}
+          </span>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // ============================================================================
@@ -70,32 +111,12 @@ function SoloSessionContent({ sessionId }: SoloSessionContentProps) {
 
   // Show loading state while game state is being fetched
   if (state.isLoading) {
-    return (
-      <div className="h-screen bg-[var(--background)] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-spin" />
-          <span className="text-[var(--foreground-muted)] text-sm font-pixel">
-            Loading session...
-          </span>
-        </div>
-      </div>
-    );
+    return <LoadingState message="Loading session..." />;
   }
 
   // Show error state if loading failed
   if (state.error) {
-    return (
-      <div className="h-screen bg-[var(--background)] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4 max-w-md text-center p-6">
-          <span className="text-[var(--destructive)] text-sm font-pixel">
-            Failed to load session
-          </span>
-          <span className="text-[var(--foreground-muted)] text-xs">
-            {state.error}
-          </span>
-        </div>
-      </div>
-    );
+    return <ErrorState message="Failed to load session" detail={state.error} />;
   }
 
   // Get the first player character (isPlayer: true)
@@ -152,12 +173,12 @@ function SoloSessionContent({ sessionId }: SoloSessionContentProps) {
  * Handles all client-only logic including:
  * - Route param validation via useParams
  * - Context providers (CopilotProvider, EventBusProvider, GameStateProvider)
- * - SoloView rendering
+ * - SoloView rendering wrapped in GameSessionLayout
  *
- * Layout:
- * - 2-column optimized for solo play
- * - Left sidebar: Own character, AI party, situation
- * - Right main: Chat/narrative, outcomes, action input
+ * Layout hierarchy:
+ * ```
+ * GameSessionLayout → providers → SoloView → SplitLayout → content
+ * ```
  */
 export default function SoloSessionClient() {
   const params = useParams();
@@ -171,18 +192,22 @@ export default function SoloSessionClient() {
   const { sessionId } = validated;
 
   return (
-    <CopilotProvider sessionId={sessionId}>
-      <EventBusProvider sessionId={sessionId}>
-        <GameStateProvider sessionId={sessionId}>
-          <StageProvider>
-            <InterruptProvider sessionId={sessionId}>
-              <main className="h-screen bg-[var(--background)]">
+    <GameSessionLayout
+      preset="standard"
+      screenEffect="scanlines"
+      frameVariant="simple"
+    >
+      <CopilotProvider sessionId={sessionId}>
+        <EventBusProvider sessionId={sessionId}>
+          <GameStateProvider sessionId={sessionId}>
+            <StageProvider>
+              <InterruptProvider sessionId={sessionId}>
                 <SoloSessionContent sessionId={sessionId} />
-              </main>
-            </InterruptProvider>
-          </StageProvider>
-        </GameStateProvider>
-      </EventBusProvider>
-    </CopilotProvider>
+              </InterruptProvider>
+            </StageProvider>
+          </GameStateProvider>
+        </EventBusProvider>
+      </CopilotProvider>
+    </GameSessionLayout>
   );
 }

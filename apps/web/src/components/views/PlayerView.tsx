@@ -54,7 +54,7 @@ export function CharacterDetailPanel({
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-lg font-medium text-blue-200">{character.name}</h2>
         {isMyTurn && (
-          <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded animate-pulse">
+          <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded animate-pixel-pulse">
             YOUR TURN
           </span>
         )}

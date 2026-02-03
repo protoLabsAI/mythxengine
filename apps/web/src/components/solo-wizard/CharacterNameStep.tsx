@@ -237,7 +237,7 @@ export function CharacterNameStep({
               disabled={loadingSuggestions}
               className={cn(
                 "text-(--foreground-muted) hover:text-(--foreground) bg-transparent border-none p-0",
-                loadingSuggestions && "animate-spin"
+                loadingSuggestions && "animate-pixel-spin"
               )}
               aria-label="Refresh suggestions"
             >

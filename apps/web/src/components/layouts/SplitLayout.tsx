@@ -9,10 +9,12 @@ export interface SplitLayoutProps {
   mainContent: React.ReactNode;
   /** Bottom command bar (optional) */
   commandBar?: React.ReactNode;
-  /** Side drawer content (optional) */
+  /** Primary side drawer content (optional) */
   drawer?: React.ReactNode;
-  /** Drawer position */
+  /** Primary drawer position */
   drawerPosition?: "left" | "right";
+  /** Secondary side drawer content (optional) - appears on opposite side */
+  secondaryDrawer?: React.ReactNode;
   /** Status rail width */
   statusRailWidth?: string;
   /** Additional CSS classes */
@@ -23,15 +25,15 @@ export interface SplitLayoutProps {
  * SplitLayout - Standard game layout composition
  *
  * Classic RPG layout with status rail, main content area, optional
- * command bar, and optional collapsible drawer.
+ * command bar, and optional collapsible drawers.
  *
  * Layout structure:
  * ```
  * ┌────────────────┬─────────────────────────────────┬──────────────┐
- * │  STATUS RAIL   │         MAIN CONTENT            │   DRAWER     │
- * │                │                                 │  (optional)  │
- * │                │  ┌─────────────────────────┐   │              │
- * │                │  │                         │   │              │
+ * │  SECONDARY     │         MAIN CONTENT            │   DRAWER     │
+ * │  DRAWER (opt)  │                                 │  (optional)  │
+ * ├────────────────┤  ┌─────────────────────────┐   │              │
+ * │  STATUS RAIL   │  │                         │   │              │
  * │                │  │       Main Stage        │   │              │
  * │                │  │                         │   │              │
  * │                │  └─────────────────────────┘   │              │
@@ -50,6 +52,14 @@ export interface SplitLayoutProps {
  *   commandBar={<CommandBar />}
  *   drawer={<GameLogDrawer />}
  * />
+ *
+ * // With secondary drawer
+ * <SplitLayout
+ *   statusRail={<StatusRailContent />}
+ *   mainContent={<MainStage />}
+ *   drawer={<RightPanel />}
+ *   secondaryDrawer={<LeftPanel />}
+ * />
  * ```
  */
 export function SplitLayout({
@@ -58,14 +68,21 @@ export function SplitLayout({
   commandBar,
   drawer,
   drawerPosition = "right",
+  secondaryDrawer,
   statusRailWidth = "w-56",
   className,
 }: SplitLayoutProps) {
+  // Secondary drawer appears on opposite side of primary drawer
+  const secondaryPosition = drawerPosition === "right" ? "left" : "right";
+
   return (
     <div
       className={cn("h-full flex bg-[var(--background)]", className)}
       style={{ gap: "var(--spacing-2, 16px)" }}
     >
+      {/* Left secondary drawer position */}
+      {secondaryPosition === "left" && secondaryDrawer}
+
       {/* Left drawer position */}
       {drawerPosition === "left" && drawer}
 
@@ -91,6 +108,9 @@ export function SplitLayout({
 
       {/* Right drawer position */}
       {drawerPosition === "right" && drawer}
+
+      {/* Right secondary drawer position */}
+      {secondaryPosition === "right" && secondaryDrawer}
     </div>
   );
 }

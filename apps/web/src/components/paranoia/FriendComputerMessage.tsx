@@ -168,7 +168,7 @@ export function FriendComputerMessage({
           {displayedText}
           {!isComplete && (
             <span
-              className="inline-block w-2 h-5 ml-1 animate-pulse"
+              className="inline-block w-2 h-5 ml-1 animate-pixel-blink"
               style={{ background: "var(--foreground)" }}
             />
           )}

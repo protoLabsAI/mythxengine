@@ -95,7 +95,7 @@ export function AISuggestionsPanel({
         )}
       >
         <div className="flex items-center gap-2 text-[var(--accent)]">
-          <span className="animate-pulse">✨</span>
+          <span className="animate-pixel-pulse">✨</span>
           <span className="text-sm font-pixel">Generating suggestions...</span>
         </div>
       </Card>

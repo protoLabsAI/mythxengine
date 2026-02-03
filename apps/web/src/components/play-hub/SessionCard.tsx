@@ -204,7 +204,7 @@ export function SessionCardSkeleton({ className }: { className?: string }) {
       className={cn(
         pixelSurface,
         "rounded-none p-4",
-        "animate-pulse",
+        "animate-pixel-pulse",
         className
       )}
     >

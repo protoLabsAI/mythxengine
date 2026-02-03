@@ -157,7 +157,7 @@ export function TerminalWindow({
                 {line}
                 {index === displayedLines.length - 1 && isTyping && showCursor && (
                   <span
-                    className="inline-block w-2 h-4 ml-0.5 animate-pulse"
+                    className="inline-block w-2 h-4 ml-0.5 animate-pixel-blink"
                     style={{ background: "var(--primary)" }}
                   />
                 )}
@@ -167,7 +167,7 @@ export function TerminalWindow({
               <div>
                 <span className="mr-1">&gt;</span>
                 <span
-                  className="inline-block w-2 h-4 animate-pulse"
+                  className="inline-block w-2 h-4 animate-pixel-blink"
                   style={{ background: "var(--primary)" }}
                 />
               </div>

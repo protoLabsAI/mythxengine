@@ -120,7 +120,7 @@ export default function WorldPage() {
 
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-pulse text-gray-400">Loading sessions...</div>
+              <div className="animate-pixel-pulse text-gray-400">Loading sessions...</div>
             </div>
           ) : error ? (
             <div className="bg-gray-800 rounded-lg p-4 text-center">

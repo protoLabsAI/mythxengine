@@ -10,10 +10,10 @@ import Client from "./Client";
  */
 function SessionLoadingFallback() {
   return (
-    <main className="h-screen bg-gray-900 flex items-center justify-center">
+    <main className="h-screen bg-[var(--background)] flex items-center justify-center">
       <div className="flex flex-col items-center gap-4">
-        <div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
-        <span className="text-gray-400 text-sm">Loading session...</span>
+        <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
+        <span className="text-[var(--foreground-muted)] text-sm font-pixel">Loading session...</span>
       </div>
     </main>
   );

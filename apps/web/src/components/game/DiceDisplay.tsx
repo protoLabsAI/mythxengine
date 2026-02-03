@@ -146,7 +146,7 @@ export function DiceDisplay({
   // Determine result styling using CSS variables
   const resultClasses = cn(
     "font-bold",
-    critical === "success" && "text-[var(--warning)] animate-pulse",
+    critical === "success" && "text-[var(--warning)] animate-pixel-pulse",
     critical === "failure" && "text-[var(--destructive)]",
     success === true && !critical && "text-[var(--success)]",
     success === false && !critical && "text-[var(--destructive)]",

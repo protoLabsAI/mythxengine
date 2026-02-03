@@ -320,7 +320,7 @@ export default function NewSoloClient() {
             >
               {state.isSubmitting ? (
                 <>
-                  <div className="w-3 h-3 border-2 border-(--success-foreground) border-t-transparent rounded-none animate-spin" />
+                  <div className="w-3 h-3 border-2 border-(--success-foreground) border-t-transparent rounded-none animate-pixel-spin" />
                   Starting...
                 </>
               ) : (

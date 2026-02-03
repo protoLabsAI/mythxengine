@@ -229,7 +229,7 @@ export function WorldCard({
  */
 export function WorldCardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn(pixelSurface, "rounded-none p-4 animate-pulse", className)}>
+    <div className={cn(pixelSurface, "rounded-none p-4 animate-pixel-pulse", className)}>
       <div className="flex items-start gap-3 mb-3">
         <div className="w-10 h-10 bg-(--foreground-muted)/20 rounded-none" />
         <div className="flex-1">

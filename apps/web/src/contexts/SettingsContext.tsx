@@ -1,0 +1,361 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  type ReactNode,
+} from "react";
+import type { ThemePresetId } from "@rpg-mcp/mythx-theme";
+
+// ============================================================================
+// Types
+// ============================================================================
+
+/**
+ * Display settings configuration
+ */
+export interface DisplaySettings {
+  /** Active theme preset ID */
+  theme: ThemePresetId;
+  /** Viewport size preset */
+  viewport: "standard" | "widescreen" | "retro" | "compact";
+  /** Screen effect overlay (additional effect on top of scanlines) */
+  screenEffect: "none" | "vignette" | "crt";
+  /** Frame variant style */
+  frameVariant: "none" | "simple" | "ornate" | "terminal";
+  /** Center viewport on page */
+  centerOnPage: boolean;
+  /** Enable screen effects */
+  effectsEnabled: boolean;
+  /** Enable scanlines overlay (separate from other effects) */
+  scanlinesEnabled: boolean;
+}
+
+/**
+ * Audio settings configuration
+ */
+export interface AudioSettings {
+  /** Master volume (0-100) */
+  masterVolume: number;
+  /** Sound effects volume (0-100) */
+  soundVolume: number;
+  /** Music volume (0-100) */
+  musicVolume: number;
+  /** Master mute toggle */
+  muted: boolean;
+}
+
+/**
+ * AI configuration settings
+ */
+export interface AISettings {
+  /** Selected model identifier */
+  model: string;
+  /** Temperature for generation (0.0 - 2.0) */
+  temperature: number;
+  /** Maximum tokens for responses */
+  maxTokens: number;
+  /** Agent automation mode */
+  agentMode: "manual" | "assist" | "auto";
+}
+
+/**
+ * Combined settings state
+ */
+export interface SettingsState {
+  display: DisplaySettings;
+  audio: AudioSettings;
+  ai: AISettings;
+}
+
+/**
+ * Context value exposed to consumers
+ */
+export interface SettingsContextValue {
+  /** Current settings state */
+  settings: SettingsState;
+  /** Whether settings are loaded from storage */
+  isLoaded: boolean;
+  /** Update display settings */
+  updateDisplay: (updates: Partial<DisplaySettings>) => void;
+  /** Update audio settings */
+  updateAudio: (updates: Partial<AudioSettings>) => void;
+  /** Update AI settings */
+  updateAI: (updates: Partial<AISettings>) => void;
+  /** Update all settings at once */
+  updateSettings: (updates: Partial<SettingsState>) => void;
+  /** Reset all settings to defaults */
+  resetToDefaults: () => void;
+  /** Export settings as JSON string */
+  exportSettings: () => string;
+  /** Import settings from JSON string */
+  importSettings: (json: string) => boolean;
+}
+
+// ============================================================================
+// Defaults
+// ============================================================================
+
+export const defaultDisplaySettings: DisplaySettings = {
+  theme: "shadow-realm",
+  viewport: "standard",
+  screenEffect: "none",
+  frameVariant: "simple",
+  centerOnPage: true,
+  effectsEnabled: true,
+  scanlinesEnabled: true,
+};
+
+export const defaultAudioSettings: AudioSettings = {
+  masterVolume: 80,
+  soundVolume: 100,
+  musicVolume: 50,
+  muted: false,
+};
+
+export const defaultAISettings: AISettings = {
+  model: "gpt-4",
+  temperature: 0.7,
+  maxTokens: 2000,
+  agentMode: "assist",
+};
+
+export const defaultSettings: SettingsState = {
+  display: defaultDisplaySettings,
+  audio: defaultAudioSettings,
+  ai: defaultAISettings,
+};
+
+// ============================================================================
+// Storage
+// ============================================================================
+
+const STORAGE_KEY = "rpg-mcp-settings";
+
+function loadFromStorage(): SettingsState | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored) return null;
+
+    const parsed = JSON.parse(stored);
+    // Merge with defaults to handle missing fields from older versions
+    return {
+      display: { ...defaultDisplaySettings, ...parsed.display },
+      audio: { ...defaultAudioSettings, ...parsed.audio },
+      ai: { ...defaultAISettings, ...parsed.ai },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveToStorage(settings: SettingsState): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage errors (quota exceeded, etc.)
+  }
+}
+
+// ============================================================================
+// Context
+// ============================================================================
+
+const SettingsContext = createContext<SettingsContextValue | null>(null);
+
+// ============================================================================
+// Provider
+// ============================================================================
+
+interface SettingsProviderProps {
+  children: ReactNode;
+  /** Initial settings override (for testing/SSR) */
+  initialSettings?: Partial<SettingsState>;
+  /** Callback when theme changes (for wiring to ThemeProvider) */
+  onThemeChange?: (themeId: ThemePresetId) => void;
+}
+
+/**
+ * SettingsProvider - Global settings state management
+ *
+ * Provides persistent settings with localStorage backup.
+ * Designed to work alongside ThemeProvider from @rpg-mcp/mythx-theme.
+ *
+ * @example
+ * ```tsx
+ * // In your root layout
+ * <SettingsProvider onThemeChange={(id) => setTheme(id)}>
+ *   <App />
+ * </SettingsProvider>
+ * ```
+ */
+export function SettingsProvider({
+  children,
+  initialSettings,
+  onThemeChange,
+}: SettingsProviderProps) {
+  const [settings, setSettings] = useState<SettingsState>(() => ({
+    display: { ...defaultDisplaySettings, ...initialSettings?.display },
+    audio: { ...defaultAudioSettings, ...initialSettings?.audio },
+    ai: { ...defaultAISettings, ...initialSettings?.ai },
+  }));
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  // Load from localStorage on mount
+  useEffect(() => {
+    const stored = loadFromStorage();
+    if (stored) {
+      setSettings(stored);
+    }
+    setIsLoaded(true);
+  }, []);
+
+  // Persist to localStorage when settings change
+  useEffect(() => {
+    if (isLoaded) {
+      saveToStorage(settings);
+    }
+  }, [settings, isLoaded]);
+
+  // Notify theme changes
+  useEffect(() => {
+    if (isLoaded && onThemeChange) {
+      onThemeChange(settings.display.theme);
+    }
+  }, [settings.display.theme, isLoaded, onThemeChange]);
+
+  const updateDisplay = useCallback((updates: Partial<DisplaySettings>) => {
+    setSettings((prev) => ({
+      ...prev,
+      display: { ...prev.display, ...updates },
+    }));
+  }, []);
+
+  const updateAudio = useCallback((updates: Partial<AudioSettings>) => {
+    setSettings((prev) => ({
+      ...prev,
+      audio: { ...prev.audio, ...updates },
+    }));
+  }, []);
+
+  const updateAI = useCallback((updates: Partial<AISettings>) => {
+    setSettings((prev) => ({
+      ...prev,
+      ai: { ...prev.ai, ...updates },
+    }));
+  }, []);
+
+  const updateSettings = useCallback((updates: Partial<SettingsState>) => {
+    setSettings((prev) => ({
+      display: { ...prev.display, ...updates.display },
+      audio: { ...prev.audio, ...updates.audio },
+      ai: { ...prev.ai, ...updates.ai },
+    }));
+  }, []);
+
+  const resetToDefaults = useCallback(() => {
+    setSettings(defaultSettings);
+  }, []);
+
+  const exportSettings = useCallback(() => {
+    return JSON.stringify(settings, null, 2);
+  }, [settings]);
+
+  const importSettings = useCallback((json: string): boolean => {
+    try {
+      const parsed = JSON.parse(json);
+      const validated: SettingsState = {
+        display: { ...defaultDisplaySettings, ...parsed.display },
+        audio: { ...defaultAudioSettings, ...parsed.audio },
+        ai: { ...defaultAISettings, ...parsed.ai },
+      };
+      setSettings(validated);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const value = useMemo<SettingsContextValue>(
+    () => ({
+      settings,
+      isLoaded,
+      updateDisplay,
+      updateAudio,
+      updateAI,
+      updateSettings,
+      resetToDefaults,
+      exportSettings,
+      importSettings,
+    }),
+    [
+      settings,
+      isLoaded,
+      updateDisplay,
+      updateAudio,
+      updateAI,
+      updateSettings,
+      resetToDefaults,
+      exportSettings,
+      importSettings,
+    ]
+  );
+
+  return (
+    <SettingsContext.Provider value={value}>
+      {children}
+    </SettingsContext.Provider>
+  );
+}
+
+// ============================================================================
+// Hooks
+// ============================================================================
+
+/**
+ * Hook to access settings context
+ * @throws if used outside SettingsProvider
+ */
+export function useSettings(): SettingsContextValue {
+  const context = useContext(SettingsContext);
+  if (!context) {
+    throw new Error("useSettings must be used within a SettingsProvider");
+  }
+  return context;
+}
+
+/**
+ * Hook to access just the settings value (no actions)
+ */
+export function useSettingsValue(): SettingsState {
+  return useSettings().settings;
+}
+
+/**
+ * Hook to access display settings only
+ */
+export function useDisplaySettings(): DisplaySettings {
+  return useSettings().settings.display;
+}
+
+/**
+ * Hook to access audio settings only
+ */
+export function useAudioSettings(): AudioSettings {
+  return useSettings().settings.audio;
+}
+
+/**
+ * Hook to access AI settings only
+ */
+export function useAISettings(): AISettings {
+  return useSettings().settings.ai;
+}

@@ -140,7 +140,7 @@ export function ChatInterface({
 
         {(agent.isRunning || agentState?.currentActivity) && (
           <div className="flex items-center gap-2 text-[var(--foreground-secondary)]">
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-pixel-spin" />
             <span className="text-sm font-pixel">
               {agentState?.currentActivity || "The GM is preparing..."}
             </span>
@@ -167,7 +167,7 @@ export function ChatInterface({
             className="rounded-none"
           >
             {agent.isRunning ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-pixel-spin" />
             ) : (
               <Send className="w-4 h-4" />
             )}

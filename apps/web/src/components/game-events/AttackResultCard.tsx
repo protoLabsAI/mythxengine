@@ -64,7 +64,7 @@ export function AttackResultCard({
         )}
       >
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 border-2 border-[var(--destructive)] border-t-transparent rounded-full animate-spin" />
+          <div className="w-4 h-4 border-2 border-[var(--destructive)] border-t-transparent rounded-none animate-pixel-spin" />
           <span className="text-sm font-pixel text-[var(--foreground-muted)]">
             {attackerName} attacks {defenderName}...
           </span>
@@ -81,7 +81,7 @@ export function AttackResultCard({
         "my-2 p-4 rounded-none border-2",
         "bg-[var(--surface)]",
         hit ? "border-[var(--destructive)]/50" : "border-[var(--foreground-muted)]/30",
-        defeated && "ring-2 ring-[var(--destructive)] animate-pulse",
+        defeated && "ring-2 ring-[var(--destructive)] animate-pixel-pulse",
         className
       )}
     >
