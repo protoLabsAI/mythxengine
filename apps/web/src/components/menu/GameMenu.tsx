@@ -11,6 +11,8 @@ export interface MenuOption {
   description?: string;
   href: string;
   transitionStyle?: "scanline" | "fade" | "wipe";
+  /** Open link in new tab (skips view transitions) */
+  external?: boolean;
 }
 
 interface GameMenuProps {
@@ -50,7 +52,11 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
           e.preventDefault();
           const option = options[selectedIndex];
           if (option) {
-            navigate(option.href, { style: option.transitionStyle });
+            if (option.external) {
+              window.open(option.href, "_blank", "noopener,noreferrer");
+            } else {
+              navigate(option.href, { style: option.transitionStyle });
+            }
           }
           break;
         }
@@ -71,7 +77,11 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
       const option = options[index];
       if (option) {
         setSelectedIndex(index);
-        navigate(option.href, { style: option.transitionStyle });
+        if (option.external) {
+          window.open(option.href, "_blank", "noopener,noreferrer");
+        } else {
+          navigate(option.href, { style: option.transitionStyle });
+        }
       }
     },
     [options, navigate]

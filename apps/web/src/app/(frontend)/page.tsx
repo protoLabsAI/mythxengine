@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
 import { GameMenu, type MenuOption } from "@/components/menu";
+import { useUser } from "@/hooks/use-user";
 
-const menuOptions: MenuOption[] = [
+const baseMenuOptions: MenuOption[] = [
   {
     id: "play",
     label: "PLAY",
@@ -33,7 +35,24 @@ const menuOptions: MenuOption[] = [
   },
 ];
 
+const adminOption: MenuOption = {
+  id: "admin",
+  label: "ADMIN",
+  description: "Manage content in Payload CMS",
+  href: "/admin",
+  external: true,
+};
+
 export default function HomePage() {
+  const { isAdmin, isLoading } = useUser();
+
+  const menuOptions = useMemo(() => {
+    if (isAdmin) {
+      return [...baseMenuOptions, adminOption];
+    }
+    return baseMenuOptions;
+  }, [isAdmin]);
+
   return (
     <main className="min-h-screen bg-[var(--background)] flex items-center justify-center p-4">
       <div className="w-full max-w-md">
@@ -43,7 +62,15 @@ export default function HomePage() {
         </h1>
 
         {/* Main Menu */}
-        <GameMenu options={menuOptions} />
+        {isLoading ? (
+          <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 p-8">
+            <p className="font-pixel text-sm text-[var(--foreground-muted)] text-center animate-pulse">
+              Loading...
+            </p>
+          </div>
+        ) : (
+          <GameMenu options={menuOptions} />
+        )}
 
         {/* Version */}
         <p className="font-pixel text-xs text-[var(--foreground-muted)] text-center mt-8">

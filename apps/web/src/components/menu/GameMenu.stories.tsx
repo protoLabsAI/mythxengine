@@ -32,6 +32,17 @@ const sampleOptions: MenuOption[] = [
   },
 ];
 
+const optionsWithAdmin: MenuOption[] = [
+  ...sampleOptions,
+  {
+    id: "admin",
+    label: "ADMIN",
+    description: "Manage content (opens in new tab)",
+    href: "/admin",
+    external: true,
+  },
+];
+
 const meta: Meta<typeof GameMenu> = {
   title: "Menu/GameMenu",
   component: GameMenu,
@@ -71,5 +82,11 @@ export const FewOptions: Story = {
   args: {
     options: sampleOptions.slice(0, 2),
     title: "QUICK MENU",
+  },
+};
+
+export const WithAdminLink: Story = {
+  args: {
+    options: optionsWithAdmin,
   },
 };
