@@ -9,7 +9,7 @@ const baseMenuOptions: MenuOption[] = [
     id: "play",
     label: "PLAY",
     description: "Continue or start a new adventure",
-    href: "/solo",
+    href: "/play",
     transitionStyle: "scanline",
   },
   {
@@ -24,13 +24,6 @@ const baseMenuOptions: MenuOption[] = [
     label: "GENERATE",
     description: "Create a new world",
     href: "/generate",
-    transitionStyle: "fade",
-  },
-  {
-    id: "settings",
-    label: "SETTINGS",
-    description: "Configure your experience",
-    href: "/settings",
     transitionStyle: "fade",
   },
 ];

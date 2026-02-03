@@ -18,91 +18,16 @@ import {
  */
 const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
-/**
- * Mock world data
- */
-const MOCK_WORLDS: WorldCardProps[] = [
-  {
-    id: "fantasy-realms",
-    name: "Fantasy Realms",
-    description: "A classic high fantasy setting with elves, dwarves, and ancient magic. Perfect for heroic adventures and epic quests.",
-    genre: "fantasy",
-    tier: "starter",
-    sessionsCount: 156,
-    author: "Official",
-    tags: ["swords", "magic", "dragons", "quests"],
-  },
-  {
-    id: "scifi-frontier",
-    name: "Sci-Fi Frontier",
-    description: "Explore the far reaches of space in this futuristic setting. Aliens, technology, and cosmic mysteries await.",
-    genre: "scifi",
-    tier: "starter",
-    sessionsCount: 89,
-    author: "Official",
-    tags: ["space", "aliens", "tech", "exploration"],
-  },
-  {
-    id: "gothic-horror",
-    name: "Gothic Horror",
-    description: "Victorian-era horror with vampires, werewolves, and things that go bump in the night.",
-    genre: "horror",
-    tier: "community",
-    sessionsCount: 42,
-    author: "NightTerror",
-    tags: ["vampires", "gothic", "mystery", "dark"],
-  },
-  {
-    id: "cyberpunk-2150",
-    name: "Cyberpunk 2150",
-    description: "Neon-lit streets, corporate espionage, and chrome-enhanced hackers in a dystopian future.",
-    genre: "scifi",
-    tier: "community",
-    sessionsCount: 67,
-    author: "NeonRunner",
-    tags: ["cyberpunk", "hacking", "corporations", "noir"],
-  },
-  {
-    id: "paranoia-alpha",
-    name: "Alpha Complex",
-    description: "Trust the Computer. The Computer is your friend. Report all traitors immediately.",
-    genre: "paranoia",
-    tier: "premium",
-    sessionsCount: 31,
-    author: "Official",
-    tags: ["dystopia", "humor", "clones", "mutations"],
-  },
-  {
-    id: "dungeon-delve",
-    name: "The Endless Dungeon",
-    description: "Classic dungeon crawling with deadly traps, fearsome monsters, and legendary treasures.",
-    genre: "dungeon",
-    tier: "community",
-    sessionsCount: 124,
-    author: "DungeonMaster42",
-    tags: ["dungeon", "traps", "loot", "exploration"],
-  },
-  {
-    id: "dark-fantasy",
-    name: "Shadows of Eldoria",
-    description: "A grim dark fantasy world where hope is rare and danger lurks in every shadow.",
-    genre: "fantasy",
-    tier: "community",
-    sessionsCount: 53,
-    author: "GrimTales",
-    tags: ["dark fantasy", "gritty", "survival", "magic"],
-  },
-  {
-    id: "space-western",
-    name: "Frontier Stars",
-    description: "The wild west meets space opera. Bounty hunters, smugglers, and frontier justice among the stars.",
-    genre: "scifi",
-    tier: "community",
-    sessionsCount: 38,
-    author: "StarRanger",
-    tags: ["western", "space", "bounty", "frontier"],
-  },
-];
+interface WorldApiResponse {
+  id: string;
+  name: string;
+  description?: string;
+  genre?: string;
+  tier?: string;
+  sessionsCount?: number;
+  author?: string;
+  tags?: string[];
+}
 
 /**
  * WorldsPage - World pack library browser
@@ -122,12 +47,30 @@ export default function WorldsPage() {
     sortBy: "name",
   });
 
-  // Simulate API fetch
+  // Fetch worlds from API
   useEffect(() => {
     const fetchWorlds = async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setWorlds(MOCK_WORLDS);
-      setLoading(false);
+      try {
+        const response = await fetch("/api/worlds");
+        if (response.ok) {
+          const data = await response.json();
+          const worldCards: WorldCardProps[] = ((data.worlds ?? []) as WorldApiResponse[]).map((w) => ({
+            id: w.id,
+            name: w.name,
+            description: w.description,
+            genre: (w.genre as WorldCardProps["genre"]) ?? "fantasy",
+            tier: (w.tier as WorldCardProps["tier"]) ?? "community",
+            sessionsCount: w.sessionsCount ?? 0,
+            author: w.author ?? "Unknown",
+            tags: w.tags ?? [],
+          }));
+          setWorlds(worldCards);
+        }
+      } catch (err) {
+        console.error("Failed to fetch worlds:", err);
+      } finally {
+        setLoading(false);
+      }
     };
 
     fetchWorlds();
