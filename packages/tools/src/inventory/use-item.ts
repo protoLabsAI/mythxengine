@@ -168,8 +168,9 @@ export const useItemTool = defineSharedTool({
     }
 
     // Check if item is depleted
-    const usesRemaining = item.type === "consumable" ? (item.uses ?? 0) : 0;
-    const depleted = usesRemaining <= 0;
+    let usesRemaining = item.type === "consumable" ? (item.uses ?? 0) : 0;
+    let depleted = usesRemaining <= 0;
+    let fullyRemoved = false;
 
     // Remove item if depleted (or reduce quantity for stackable)
     if (depleted) {
@@ -177,15 +178,32 @@ export const useItemTool = defineSharedTool({
         // Reduce stack, reset uses (consumables only)
         item.quantity = (item.quantity ?? 1) - 1;
         item.uses = item.maxUses ?? 1;
+
+        // Update weight for the consumed unit
+        if (inventory.weight) {
+          inventory.weight.current -= item.weight ?? 0;
+          inventory.weight.current = Math.max(0, inventory.weight.current);
+        }
+
+        // Recompute after reset - item is no longer depleted, has uses again
+        usesRemaining = item.uses;
+        depleted = false;
       } else if (item.stackable && (item.quantity ?? 1) > 1) {
         // Reduce stack for non-consumable stackable items
         item.quantity = (item.quantity ?? 1) - 1;
+
+        // Update weight for the consumed unit
+        if (inventory.weight) {
+          inventory.weight.current -= item.weight ?? 0;
+          inventory.weight.current = Math.max(0, inventory.weight.current);
+        }
       } else {
         // Remove entirely
         const index = inventory.items.findIndex((i) => i.id === input.itemId);
         if (index !== -1) {
           inventory.items.splice(index, 1);
         }
+        fullyRemoved = true;
 
         // Update weight
         if (inventory.weight) {
@@ -227,21 +245,22 @@ export const useItemTool = defineSharedTool({
         targetCharacterId: targetId,
         targetCharacterName: target.name,
         effect: effectResult,
-        usesRemaining: depleted ? 0 : usesRemaining,
-        depleted,
+        usesRemaining,
+        depleted: fullyRemoved,
+        quantity: item.quantity,
       },
       "use_item"
     );
 
     return {
-      message: depleted
+      message: fullyRemoved
         ? `${character.name} used ${item.name} on ${target.name}. ${effectResult.description}. Item depleted.`
         : `${character.name} used ${item.name} on ${target.name}. ${effectResult.description}`,
       item: {
         id: item.id,
         name: item.name,
-        usesRemaining: depleted ? 0 : usesRemaining,
-        depleted,
+        usesRemaining,
+        depleted: fullyRemoved,
       },
       target: {
         characterId: targetId,

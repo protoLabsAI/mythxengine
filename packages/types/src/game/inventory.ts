@@ -37,7 +37,13 @@ export type WeightTracker = z.infer<typeof WeightTrackerSchema>;
 /**
  * Encumbrance status derived from weight
  */
-export type EncumbranceStatus = "light" | "normal" | "heavy" | "overloaded";
+export const EncumbranceStatusSchema = z.enum([
+  "light",
+  "normal",
+  "heavy",
+  "overloaded",
+]);
+export type EncumbranceStatus = z.infer<typeof EncumbranceStatusSchema>;
 
 /**
  * Character Inventory - unified structure supporting both modes
@@ -90,6 +96,16 @@ export const CharacterInventorySchema = z.object({
   weight: WeightTrackerSchema.optional(),
 });
 export type CharacterInventory = z.infer<typeof CharacterInventorySchema>;
+
+/**
+ * Narrowed type for itemized inventory
+ */
+export type ItemizedInventory = CharacterInventory & { mode: "itemized" };
+
+/**
+ * Narrowed type for narrative inventory
+ */
+export type NarrativeInventory = CharacterInventory & { mode: "narrative" };
 
 /**
  * Create a new narrative-mode inventory from existing CharacterEquipment
@@ -152,16 +168,20 @@ export function createItemizedInventory(options?: {
 }
 
 /**
- * Check if inventory is in itemized mode
+ * Check if inventory is in itemized mode (type predicate for narrowing)
  */
-export function isItemizedInventory(inventory: CharacterInventory): boolean {
+export function isItemizedInventory(
+  inventory: CharacterInventory
+): inventory is ItemizedInventory {
   return inventory.mode === "itemized";
 }
 
 /**
- * Check if inventory is in narrative mode
+ * Check if inventory is in narrative mode (type predicate for narrowing)
  */
-export function isNarrativeInventory(inventory: CharacterInventory): boolean {
+export function isNarrativeInventory(
+  inventory: CharacterInventory
+): inventory is NarrativeInventory {
   return inventory.mode === "narrative";
 }
 
@@ -331,7 +351,8 @@ export function getPrimarySlotForItem(item: Item): EquipmentSlot | null {
       if ("armorCategory" in item && item.armorCategory === "shield") {
         return "offHand";
       }
-      if ("equipSlot" in item) {
+      // Only return equipSlot if it exists and is truthy
+      if ("equipSlot" in item && item.equipSlot) {
         return item.equipSlot;
       }
       return "body";
