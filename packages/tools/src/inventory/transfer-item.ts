@@ -202,6 +202,20 @@ export const transferItemTool = defineSharedTool({
 
     const fullyTransferred = transferQuantity >= currentQuantity;
 
+    // Find existing stack to merge into (if item is stackable)
+    const findExistingStack = (): Item | undefined => {
+      if (!item.stackable) return undefined;
+      const matchId = item.templateId ?? item.id;
+      return destInventory.items.find(
+        (existing) =>
+          existing.stackable &&
+          (existing.templateId === matchId ||
+            existing.id === matchId ||
+            existing.templateId === item.id ||
+            existing.id === item.templateId)
+      );
+    };
+
     if (fullyTransferred) {
       // Remove from source entirely
       const sourceIndex = sourceInventory.items.findIndex((i) => i.id === input.itemId);
@@ -218,8 +232,13 @@ export const transferItemTool = defineSharedTool({
         }
       }
 
-      // Add to destination
-      destInventory.items.push(item);
+      // Add to destination - try to merge into existing stack first
+      const existingStack = findExistingStack();
+      if (existingStack) {
+        existingStack.quantity = (existingStack.quantity ?? 1) + currentQuantity;
+      } else {
+        destInventory.items.push(item);
+      }
 
       // Update destination weight if character
       if (destType === "character" && input.toCharacterId) {
@@ -244,13 +263,19 @@ export const transferItemTool = defineSharedTool({
         }
       }
 
-      // Create new item for destination with transferred quantity
-      const newItem: Item = {
-        ...item,
-        id: generateItemId(),
-        quantity: transferQuantity,
-      };
-      destInventory.items.push(newItem);
+      // Add to destination - try to merge into existing stack first
+      const existingStack = findExistingStack();
+      if (existingStack) {
+        existingStack.quantity = (existingStack.quantity ?? 1) + transferQuantity;
+      } else {
+        // Create new item for destination with transferred quantity
+        const newItem: Item = {
+          ...item,
+          id: generateItemId(),
+          quantity: transferQuantity,
+        };
+        destInventory.items.push(newItem);
+      }
 
       // Update destination weight if character
       if (destType === "character" && input.toCharacterId) {

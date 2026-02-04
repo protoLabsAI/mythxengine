@@ -20,6 +20,7 @@ import {
   ArmorCategorySchema,
 } from "@rpg-mcp/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { generateItemId } from "./helpers.js";
 
 /**
  * Custom weapon definition
@@ -160,13 +161,6 @@ export interface AddItemOutput {
 }
 
 /**
- * Generate a unique item instance ID using crypto.randomUUID
- */
-function generateItemId(): string {
-  return `item_${crypto.randomUUID()}`;
-}
-
-/**
  * Add item tool definition
  */
 export const addItemTool = defineSharedTool({
@@ -207,9 +201,9 @@ export const addItemTool = defineSharedTool({
 
     const inventory = character.inventory as CharacterInventory;
 
-    // Check space
-    if (!hasInventorySpace(inventory, 1)) {
-      throw new Error(`Inventory full (${inventory.maxSlots} slots)`);
+    // Validate quantity is positive
+    if (input.quantity <= 0) {
+      throw new Error("Quantity must be positive");
     }
 
     let newItem: Item;
@@ -232,13 +226,22 @@ export const addItemTool = defineSharedTool({
       if (template.stackable) {
         const existing = findItemByTemplate(inventory, input.templateId);
         if (existing && existing.quantity !== undefined) {
-          // Add to existing stack
+          // Add to existing stack (no new slot needed)
           const previousQuantity = existing.quantity;
           existing.quantity = Math.min(
             existing.quantity + input.quantity,
             existing.maxStack ?? 99
           );
           const actualAdded = existing.quantity - previousQuantity;
+
+          // Update inventory weight
+          const weightDelta = (template.weight ?? 0) * actualAdded;
+          if (inventory.weight) {
+            inventory.weight.current += weightDelta;
+          } else {
+            inventory.weight = { current: weightDelta, max: 100 };
+          }
+
           await ctx.sessions.save(session);
 
           // Emit ITEM_ADDED event for stacked additions
@@ -270,11 +273,18 @@ export const addItemTool = defineSharedTool({
             inventoryStats: {
               slotsUsed: inventory.items.length,
               maxSlots: inventory.maxSlots,
-              weight: inventory.weight?.current ?? 0,
-              maxWeight: inventory.weight?.max ?? 100,
+              weight: inventory.weight.current,
+              maxWeight: inventory.weight.max,
             },
           };
         }
+      }
+
+      // Need a new slot - check space
+      // Non-stackable items need one slot per quantity, stackable items need one slot total
+      const requiredSlots = template.stackable ? 1 : input.quantity;
+      if (!hasInventorySpace(inventory, requiredSlots)) {
+        throw new Error(`Inventory full (${inventory.maxSlots} slots)`);
       }
 
       // Create new item instance from template
@@ -287,6 +297,14 @@ export const addItemTool = defineSharedTool({
     } else if (input.customItem) {
       // Create custom item
       const custom = input.customItem;
+      const isStackable = "stackable" in custom ? custom.stackable : false;
+
+      // Check space - non-stackable items need one slot per quantity, stackable items need one slot total
+      const requiredSlots = isStackable ? 1 : input.quantity;
+      if (!hasInventorySpace(inventory, requiredSlots)) {
+        throw new Error(`Inventory full (${inventory.maxSlots} slots)`);
+      }
+
       const baseItem = {
         id: generateItemId(),
         name: custom.name,

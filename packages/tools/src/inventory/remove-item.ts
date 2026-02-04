@@ -14,6 +14,7 @@ import {
   type EquipmentSlot,
 } from "@rpg-mcp/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { findEquippedSlotForItem } from "./helpers.js";
 
 /**
  * Input schema for remove_item
@@ -52,22 +53,6 @@ export interface RemoveItemOutput {
     weight: number;
     maxWeight: number;
   };
-}
-
-/**
- * Find slot where item is equipped by iterating inventory.equipped keys
- */
-function findEquippedSlot(
-  inventory: CharacterInventory,
-  itemId: string
-): EquipmentSlot | undefined {
-  for (const key of Object.keys(inventory.equipped)) {
-    const slot = key as EquipmentSlot;
-    if (inventory.equipped[slot] === itemId) {
-      return slot;
-    }
-  }
-  return undefined;
 }
 
 /**
@@ -116,7 +101,7 @@ export const removeItemTool = defineSharedTool({
     }
 
     // Check if equipped and unequip first
-    const equippedSlot = findEquippedSlot(inventory, input.itemId);
+    const equippedSlot = findEquippedSlotForItem(inventory, input.itemId);
     if (equippedSlot) {
       inventory.equipped[equippedSlot] = null;
 

@@ -47,9 +47,6 @@ export * from "./inventory/index.js";
 // Lookup utilities (deterministic replacement for GM Researcher)
 export * from "./lookup/index.js";
 
-// Lookup utilities (deterministic replacement for GM Researcher)
-export * from "./lookup/index.js";
-
 // Aggregate all tools for convenience
 import { diceTools } from "./dice/index.js";
 import { sessionTools } from "./sessions/index.js";

@@ -15,6 +15,7 @@ import {
   type Item,
   type EquipmentSlot,
 } from "@rpg-mcp/types";
+import { EQUIPMENT_SLOTS, findEquippedSlotForItem } from "./helpers.js";
 
 /**
  * Input schema for list_inventory
@@ -81,35 +82,6 @@ export interface ListInventoryOutput {
 }
 
 /**
- * All equipment slots in canonical order
- */
-const EQUIPMENT_SLOTS: EquipmentSlot[] = [
-  "mainHand",
-  "offHand",
-  "head",
-  "body",
-  "hands",
-  "feet",
-  "accessory1",
-  "accessory2",
-];
-
-/**
- * Get the slot an item is equipped in
- */
-function getEquippedSlot(
-  inventory: { equipped: Record<EquipmentSlot, string | null> },
-  itemId: string
-): EquipmentSlot | undefined {
-  for (const slot of EQUIPMENT_SLOTS) {
-    if (inventory.equipped[slot] === itemId) {
-      return slot;
-    }
-  }
-  return undefined;
-}
-
-/**
  * List inventory tool definition
  */
 export const listInventoryTool = defineSharedTool({
@@ -117,6 +89,7 @@ export const listInventoryTool = defineSharedTool({
   description:
     "List all items in a character's inventory. Shows equipped status, weight, and gold for itemized mode, or simple equipment list for narrative mode.",
   inputSchema: ListInventoryInputSchema,
+  emits: [],
 
   handler: async (input, ctx): Promise<ListInventoryOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -137,7 +110,7 @@ export const listInventoryTool = defineSharedTool({
 
       // Build item summaries
       const items: ItemSummary[] = inventory.items.map((item: Item) => {
-        const equippedSlot = getEquippedSlot(inventory, item.id);
+        const equippedSlot = findEquippedSlotForItem(inventory, item.id);
         return {
           id: item.id,
           name: item.name,

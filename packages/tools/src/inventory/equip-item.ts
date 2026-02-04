@@ -97,6 +97,12 @@ export const equipItemTool = defineSharedTool({
 
     // Check for two-handed weapons
     if (item.type === "weapon" && "twoHanded" in item && item.twoHanded) {
+      // Two-handed weapons cannot be equipped to off-hand
+      if (input.slot === "offHand") {
+        throw new Error(
+          `Cannot equip two-handed weapon '${item.name}' to off-hand. Equip to mainHand instead.`
+        );
+      }
       // Two-handed weapons need both mainHand and offHand clear
       if (input.slot === "mainHand" && inventory.equipped.offHand) {
         if (!input.unequipExisting) {

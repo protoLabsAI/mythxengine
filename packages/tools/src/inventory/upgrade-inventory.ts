@@ -126,14 +126,15 @@ export const upgradeInventoryTool = defineSharedTool({
         gold: inventory.gold,
         maxSlots: inventory.maxSlots,
         weight,
-        preservedNarrative: input.preserveNarrative
-          ? {
-              weapons: character.equipment.weapons,
-              armor: character.equipment.armor,
-              armorValue: character.equipment.armorValue,
-              gear: character.equipment.gear,
-            }
-          : undefined,
+        preservedNarrative:
+          input.preserveNarrative && character.equipment
+            ? {
+                weapons: character.equipment.weapons ?? [],
+                armor: character.equipment.armor ?? null,
+                armorValue: character.equipment.armorValue,
+                gear: character.equipment.gear ?? [],
+              }
+            : undefined,
       },
     };
   },
