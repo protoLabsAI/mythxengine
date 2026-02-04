@@ -16,6 +16,188 @@ Analysis of current architecture vs. target vision for the storytelling platform
 3. GM triggers actions → engine handles mechanics automatically
 4. Multiple interrupt patterns for player coordination
 5. Generated images for scenes, portraits, items
+6. **Dual-screen experience** even in solo mode
+
+---
+
+## Dual-Screen Architecture
+
+Even solo players use two screens - this is core to the design.
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           LARGE SCREEN (TV/Monitor)                         │
+│                         Shared View / GM View                               │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                                                                       │   │
+│  │   ┌─────────────────────────────────────────────────────────────┐   │   │
+│  │   │                    SCENE IMAGE                               │   │   │
+│  │   │              (Generated via ImageGen)                        │   │   │
+│  │   └─────────────────────────────────────────────────────────────┘   │   │
+│  │                                                                       │   │
+│  │   ┌─────────────────────────────────────────────────────────────┐   │   │
+│  │   │                  NARRATIVE BOX                               │   │   │
+│  │   │   "The ancient door creaks open, revealing a dimly lit      │   │   │
+│  │   │    chamber filled with treasure and the sleeping dragon..."  │   │   │
+│  │   └─────────────────────────────────────────────────────────────┘   │   │
+│  │                                                                       │   │
+│  │   ┌──────────────┐ ┌──────────────┐ ┌──────────────┐               │   │
+│  │   │  PLAYER 1    │ │  PLAYER 2    │ │  PLAYER 3    │  Party        │   │
+│  │   │  (Human)     │ │  (AI)        │ │  (AI)        │  Status       │   │
+│  │   │  HP ████░░   │ │  HP ██████   │ │  HP ████░░   │               │   │
+│  │   └──────────────┘ └──────────────┘ └──────────────┘               │   │
+│  │                                                                       │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────┐
+│   PHONE (Player View)   │
+│                         │
+│  ┌───────────────────┐  │
+│  │   CHARACTER       │  │
+│  │   ┌─────────────┐ │  │
+│  │   │  Portrait   │ │  │
+│  │   └─────────────┘ │  │
+│  │   Kira Shadowmend │  │
+│  │   HP ████░░ 24/40 │  │
+│  │   Stress ██░░░░░  │  │
+│  └───────────────────┘  │
+│                         │
+│  ┌───────────────────┐  │
+│  │ [Inventory]       │  │
+│  │ [Equipment]       │  │
+│  │ [Quests]          │  │
+│  │ [Party]           │  │
+│  │ [Chat]            │  │
+│  └───────────────────┘  │
+│                         │
+│  ┌───────────────────┐  │
+│  │ What do you do?   │  │
+│  │ ┌───────────────┐ │  │
+│  │ │ [Attack]      │ │  │
+│  │ │ [Sneak]       │ │  │
+│  │ │ [Talk]        │ │  │
+│  │ │ [__________]  │ │  │
+│  │ └───────────────┘ │  │
+│  └───────────────────┘  │
+└─────────────────────────┘
+```
+
+### Screen Responsibilities
+
+| Screen | Content | Responsive |
+|--------|---------|------------|
+| **Phone (Player)** | Character sheet, inventory, equipment, quests, action input, chat | Mobile-first, touch-friendly |
+| **Large (Shared)** | Scene images, narrative text, party status, combat visualization | Desktop/TV, visual focus |
+| **Large (GM)** | All shared content + GM tools, NPC secrets, clock management | Desktop, power user |
+
+### Routing Strategy
+
+```
+Phone Routes:
+/player                     → Player device entry
+/player/[sessionId]         → Player view for session
+/player/[sessionId]/char    → Character details
+/player/[sessionId]/inv     → Inventory management
+/player/[sessionId]/quests  → Quest log
+/player/[sessionId]/chat    → Chat channels
+
+Large Screen Routes:
+/shared/[sessionId]         → Shared view (TV)
+/gm/[sessionId]             → GM view
+/solo/[sessionId]           → Solo (both views on one screen)
+```
+
+### Solo Mode Layout
+
+For solo on a single large screen, split the layout:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                     SOLO SESSION                                 │
+│  ┌─────────────┐  ┌─────────────────────────────┐  ┌─────────┐ │
+│  │   PLAYER    │  │       SHARED VIEW           │  │  CHAT   │ │
+│  │   (Phone    │  │  (Narrative + Scene Image)  │  │ Drawer  │ │
+│  │   Emulator) │  │                             │  │         │ │
+│  │             │  │                             │  │         │ │
+│  │ [Portrait]  │  │  ┌─────────────────────┐   │  │ Party   │ │
+│  │ HP ████     │  │  │   SCENE IMAGE       │   │  │ GM      │ │
+│  │ Stress ██   │  │  └─────────────────────┘   │  │ Whisper │ │
+│  │             │  │                             │  │         │ │
+│  │ [Inventory] │  │  "The dragon stirs..."     │  │         │ │
+│  │ [Equipment] │  │                             │  │         │ │
+│  │ [Quests]    │  │  ┌─────────────────────┐   │  │         │ │
+│  │             │  │  │ Action Suggestions  │   │  │         │ │
+│  │ ┌─────────┐ │  │  │ [Attack] [Sneak]    │   │  │         │ │
+│  │ │ Action  │ │  │  │ [____________]      │   │  │         │ │
+│  │ │ Input   │ │  │  └─────────────────────┘   │  │         │ │
+│  │ └─────────┘ │  │                             │  │         │ │
+│  └─────────────┘  └─────────────────────────────┘  └─────────┘ │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Chat System (Separate from Game Flow)
+
+Chat is for **player/GM communication**, not game mechanics.
+
+### Channels
+
+| Channel | Participants | Purpose |
+|---------|--------------|---------|
+| `party` | All players | Coordination, OOC chat |
+| `gm` | GM → All | Announcements, world info |
+| `whisper:{playerId}` | GM ↔ Player | Private messages |
+| `ooc` | All | Out of character discussion |
+
+### Implementation
+
+Reference rogue-borg WebSocket chat pattern (user to provide).
+
+Chat panel is collapsible, separate from main game stages.
+
+---
+
+## GlyphKit Design System Requirements
+
+All UI must follow the mythx-theme design system:
+
+### Core Patterns
+
+| Pattern | Requirement |
+|---------|-------------|
+| **Animations** | `steps(4, end)` timing - no smooth transitions |
+| **Grid** | 8px base unit (`var(--grid-unit)`) |
+| **Colors** | CSS variables only (no hardcoded hex) |
+| **Typography** | `var(--font-pixel)` for headers |
+| **Navigation** | Keyboard-first (arrow keys, WASD, Enter, Escape) |
+| **Touch** | Phone views must be touch-friendly |
+
+### 5 Genre Themes
+
+| Theme | Border Style | Special Effects |
+|-------|--------------|-----------------|
+| Kingdom Quest (fantasy) | Ornate double border | - |
+| Neon Terminal (scifi) | Cyan glow | Scanlines, CRT |
+| Alpha Complex (paranoia) | Clinical | Clearance levels |
+| Shadow Realm (horror) | Gothic heavy | Vignette |
+| Deep Dungeon | Stone textured | Torchlight |
+
+### Phone View Considerations
+
+- Touch targets: Minimum 44x44px
+- Single-column layouts
+- Bottom navigation for primary actions
+- Swipe gestures for menu navigation
+- Portrait orientation primary
+
+### Existing Canonical Screens (reusable)
+
+- `InventoryScreen` - Item grid with keyboard nav
+- `CharacterStatusScreen` - Full character sheet
+- `PartyScreen` - Party member list
+- `EquipmentScreen` - Equipment slot grid
 
 ---
 
