@@ -13,6 +13,7 @@ import {
   PLAYER_RESEARCHER_TOOLS,
   DEEP_ROLEPLAY_TOOLS,
   AI_PLAYER_TOOLS,
+  COORDINATOR_TOOLS,
   type RPGSubAgent,
 } from "../subagents/llm-subagents.js";
 
@@ -35,6 +36,22 @@ describe("LLM Subagent Factories", () => {
     // NOTE: Many tools are still in MCP server and not yet migrated to shared tools.
     // These tests verify what's currently available. Update as tools are migrated.
     // GM Researcher removed - use quick_research/batch_lookup tools instead.
+
+    it("COORDINATOR_TOOLS should include deterministic lookup tools", () => {
+      expect(COORDINATOR_TOOLS).toContain("quick_research");
+      expect(COORDINATOR_TOOLS).toContain("batch_lookup");
+    });
+
+    it("Subagent tools should NOT include coordinator-only lookup tools", () => {
+      // These tools are coordinator-only (deterministic, no LLM)
+      const coordinatorOnlyTools = ["quick_research", "batch_lookup"];
+
+      for (const tool of coordinatorOnlyTools) {
+        expect(PLAYER_RESEARCHER_TOOLS).not.toContain(tool);
+        expect(DEEP_ROLEPLAY_TOOLS).not.toContain(tool);
+        expect(AI_PLAYER_TOOLS).not.toContain(tool);
+      }
+    });
 
     it("PLAYER_RESEARCHER_TOOLS should NOT contain secret tools", () => {
       // These should never be in player tools (even when migrated)

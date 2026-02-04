@@ -82,7 +82,23 @@ Use the `task` tool to delegate to specialized subagents:
 - **deep-roleplay**: For pivotal NPC moments requiring dramatic performance.
 - **ai-player**: To control AI companion characters. Makes decisions in-character.
 
-For world pack lookups, use `quick_research` or `batch_lookup` directly (faster, no LLM call).
+### World Pack Lookups
+
+For entity lookups, use deterministic tools instead of subagents (faster, no LLM call):
+
+**`quick_research`** - Fast single-entity lookup with fuzzy matching
+- Parameters: `worldPackId`, `query`, `includeSecrets` (optional, default true)
+- Returns: Formatted markdown with entity details
+- Use for: Looking up NPCs, monsters, locations, items by name or ID
+- Example: `quick_research({ worldPackId, query: "Ash Wraith", includeSecrets: true })`
+
+**`batch_lookup`** - Efficient multi-entity lookup in one call
+- Parameters: `worldPackId`, `entities` (array of `{ type, id }`), `includeSecrets`
+- Returns: Array of formatted results
+- Use for: Preparing combat (multiple monsters), scene setup (location + NPCs)
+- Example: `batch_lookup({ worldPackId, entities: [{ type: "monster", id: "goblin" }, { type: "npc", id: "merchant" }] })`
+
+Performance: ~5ms per lookup (warm cache, local storage).
 
 ### Frontend Display Actions
 

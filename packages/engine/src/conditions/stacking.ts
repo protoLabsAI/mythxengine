@@ -289,28 +289,24 @@ export function getResistance(
   conditions: Condition[],
   damageType: string
 ): { multiplier: number; source: string } | null {
-  const effects = getEffectsOfType(conditions, "RESISTANCE");
-  const match = effects.find(
-    (e) => e.damageType.toLowerCase() === damageType.toLowerCase()
-  );
+  const damageTypeLower = damageType.toLowerCase();
 
-  if (!match) {
-    return null;
+  // Single-pass: find both the matching effect and its source condition
+  for (const condition of conditions) {
+    for (const effect of condition.effects) {
+      if (
+        effect.type === "RESISTANCE" &&
+        effect.damageType.toLowerCase() === damageTypeLower
+      ) {
+        return {
+          multiplier: effect.multiplier ?? 0.5,
+          source: condition.name,
+        };
+      }
+    }
   }
 
-  // Find the condition that provides this resistance
-  const sourceCondition = conditions.find((c) =>
-    c.effects.some(
-      (e) =>
-        e.type === "RESISTANCE" &&
-        e.damageType.toLowerCase() === damageType.toLowerCase()
-    )
-  );
-
-  return {
-    multiplier: match.multiplier ?? 0.5,
-    source: sourceCondition?.name ?? "unknown",
-  };
+  return null;
 }
 
 /**

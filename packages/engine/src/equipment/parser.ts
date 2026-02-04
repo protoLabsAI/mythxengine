@@ -191,22 +191,27 @@ export function parseWeapons(
  * Format a weapon object back to string representation
  *
  * @param weapon - Weapon object
- * @returns Formatted string like "Longsword (d8)"
+ * @returns Formatted string like "Longsword (d8)" or just "Dagger" for simple defaults
  */
 export function formatWeaponString(weapon: Weapon): string {
+  const hasProperties = weapon.properties && weapon.properties.length > 0;
+  const hasNonDefaultAbility = weapon.ability !== "STR";
+  const hasNonDefaultDamage = weapon.damage !== "d4";
+
+  // Skip parentheses for simple weapons with all defaults
+  if (!hasProperties && !hasNonDefaultAbility && !hasNonDefaultDamage) {
+    return weapon.name;
+  }
+
   const parts: string[] = [weapon.damage];
 
-  if (weapon.properties && weapon.properties.length > 0) {
-    parts.push(...weapon.properties);
+  if (hasProperties) {
+    parts.push(...weapon.properties!);
   }
 
   // Only include ability if not STR (default)
-  if (weapon.ability !== "STR") {
+  if (hasNonDefaultAbility) {
     parts.push(weapon.ability);
-  }
-
-  if (parts.length === 1) {
-    return `${weapon.name} (${parts[0]})`;
   }
 
   return `${weapon.name} (${parts.join(", ")})`;

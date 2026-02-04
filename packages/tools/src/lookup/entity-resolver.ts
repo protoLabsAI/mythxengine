@@ -344,6 +344,10 @@ function resolveEntityReferences(
   const references: Record<string, LookupResult[]> = {};
 
   // Type-specific reference resolution
+  // Calculate whether to continue resolving references at the next level
+  const nextDepth = depth - 1;
+  const shouldResolveNext = nextDepth > 0;
+
   switch (type) {
     case "location": {
       const loc = entity as {
@@ -357,7 +361,8 @@ function resolveEntityReferences(
             type: "location",
             id,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -367,7 +372,8 @@ function resolveEntityReferences(
             type: "npc",
             id,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -377,7 +383,8 @@ function resolveEntityReferences(
             type: "encounter",
             id,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -392,7 +399,8 @@ function resolveEntityReferences(
             type: "location",
             id,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -410,7 +418,8 @@ function resolveEntityReferences(
             type: "monster",
             id: m.monsterId,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -420,7 +429,8 @@ function resolveEntityReferences(
             type: "npc",
             id,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -435,7 +445,8 @@ function resolveEntityReferences(
             type: "item",
             id,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -458,7 +469,8 @@ function resolveEntityReferences(
             type: "location",
             id,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -468,7 +480,8 @@ function resolveEntityReferences(
             type: "npc", // Try NPC first, could also be faction
             id: a.entityId,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }
@@ -478,7 +491,8 @@ function resolveEntityReferences(
             type: "arc",
             id: sit.arcId,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           }),
         ];
       }
@@ -493,7 +507,8 @@ function resolveEntityReferences(
             type: "situation",
             id,
             includeSecrets,
-            resolveReferences: false,
+            resolveReferences: shouldResolveNext,
+            maxReferenceDepth: nextDepth,
           })
         );
       }

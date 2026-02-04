@@ -27,6 +27,9 @@ allowed-tools:
   - mcp__rpg__get_situation
   - mcp__rpg__get_arc
   - mcp__rpg__get_faction
+  # Deterministic lookup tools (fast, no LLM)
+  - mcp__rpg__quick_research
+  - mcp__rpg__batch_lookup
   - mcp__rpg__list_characters
   - mcp__rpg__get_character
   - mcp__rpg__create_character
@@ -775,7 +778,9 @@ quick_research(worldPackId: "<packId>", query: "<your question>", includeSecrets
 - "Summarize Varn's motivations, secrets, and leverage"
 - "What leads point to the Ember Cult situation?"
 
-This is a deterministic lookup (~5ms) with no LLM call. For multiple lookups, use `batch_lookup`.
+This is a deterministic lookup (~5ms per entity) with no LLM call. For multiple lookups, use `batch_lookup`.
+
+**Performance note:** The ~5ms benchmark assumes: JSON file storage, warm filesystem cache, single entity lookup, local SSD. Cold cache or network storage may be slower on first access.
 
 ### AI Player Research (Player-Safe)
 

@@ -28,20 +28,21 @@ A single monolithic agent would either:
 │                                                                     │
 │  System Prompt: Deep Agent System + Phase Prompt + Tone Guidance    │
 │  Role: Orchestrates gameplay, delegates to specialists              │
-│  Tools: Session/World I/O, Characters, Combat, Time, Dice           │
+│  Tools: Session/World I/O, Characters, Combat, Time, Dice,          │
+│         quick_research, batch_lookup (deterministic ~5ms)           │
 │                                                                     │
-│  ┌──────────────┬──────────────┬──────────────┐                    │
-│  │   DELEGATE   │   DELEGATE   │   DELEGATE   │                    │
-│  │      ↓       │      ↓       │      ↓       │                    │
-│  ▼              ▼              ▼              ▼                    │
+│  ┌──────────────┬──────────────┐                                   │
+│  │   DELEGATE   │   DELEGATE   │                                   │
+│  │      ↓       │      ↓       │                                   │
+│  ▼              ▼              ▼                                   │
 │                                                                     │
-│  ┌────────────┐ ┌────────────┐ ┌────────────┐                      │
-│  │deep-roleplay│ │  ai-player │ │quick_research                     │
-│  │(Sonnet 4.5) │ │(Sonnet 4.5)│ │batch_lookup│                      │
-│  │             │ │            │ │ (No LLM)   │                      │
-│  │Method acting│ │Companion AI│ │Deterministic                      │
-│  │Villain voice│ │In-character│ │~5ms/lookup │                      │
-│  └────────────┘ └────────────┘ └────────────┘                      │
+│  ┌────────────┐ ┌────────────┐                                     │
+│  │deep-roleplay│ │  ai-player │  (Subagents: LLM-based)            │
+│  │(Sonnet 4.5) │ │(Sonnet 4.5)│                                     │
+│  │             │ │            │                                     │
+│  │Method acting│ │Companion AI│                                     │
+│  │Villain voice│ │In-character│                                     │
+│  └────────────┘ └────────────┘                                     │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 

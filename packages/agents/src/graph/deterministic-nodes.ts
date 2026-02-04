@@ -8,6 +8,7 @@
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
 import type { IWorldPackManager, ISessionManager } from "@rpg-mcp/types";
+import { z } from "zod";
 import {
   resolveEntityLookup,
   searchEntities,
@@ -18,6 +19,15 @@ import {
   type LookupEntityType,
   type FormatOptions,
 } from "@rpg-mcp/tools";
+
+/**
+ * Zod schema for research node state validation
+ */
+const ResearchNodeStateSchema = z.object({
+  worldPackId: z.string().optional(),
+  researchQuery: z.string().optional(),
+  gmAccess: z.boolean().optional(),
+});
 
 // ============================================================================
 // Types
@@ -81,6 +91,9 @@ export function researchWorldPack(
   pack: WorldContentPack,
   query: ResearchQuery
 ): ResearchResult {
+  // Normalize gmAccess at the top - default to true (GM access)
+  const isGm = query.gmAccess ?? true;
+
   // Detect entity type from query
   const entityType = query.typeHint ?? detectEntityType(query.query);
 
@@ -101,13 +114,13 @@ export function researchWorldPack(
     const lookupResult = resolveEntityLookup(pack, {
       type: best.type,
       id: best.id,
-      includeSecrets: query.gmAccess ?? true,
+      includeSecrets: isGm,
       resolveReferences: true,
     });
 
     const formatOptions: FormatOptions = {
       template: "full",
-      accessLevel: query.gmAccess ? "gm" : "player",
+      accessLevel: isGm ? "gm" : "player",
       includeReferences: true,
     };
 
@@ -150,13 +163,13 @@ export function researchWorldPack(
     const lookupResult = resolveEntityLookup(pack, {
       type: entityType,
       id: best.id,
-      includeSecrets: query.gmAccess ?? true,
+      includeSecrets: isGm,
       resolveReferences: true,
     });
 
     const formatOptions: FormatOptions = {
       template: "full",
-      accessLevel: query.gmAccess ? "gm" : "player",
+      accessLevel: isGm ? "gm" : "player",
       includeReferences: true,
     };
 
@@ -172,7 +185,7 @@ export function researchWorldPack(
   const lookupQuery: LookupQuery = {
     type: entityType,
     id: entityId,
-    includeSecrets: query.gmAccess ?? true,
+    includeSecrets: isGm,
     resolveReferences: true,
   };
 
@@ -180,7 +193,7 @@ export function researchWorldPack(
 
   const formatOptions: FormatOptions = {
     template: "full",
-    accessLevel: query.gmAccess ? "gm" : "player",
+    accessLevel: isGm ? "gm" : "player",
     includeReferences: true,
   };
 
@@ -212,7 +225,19 @@ export function createResearchNode(ctx: DeterministicNodeContext) {
     state: { worldPackId?: string; researchQuery?: string; gmAccess?: boolean },
     _config: RunnableConfig
   ): Promise<{ researchResult?: ResearchResult }> {
-    const { worldPackId, researchQuery, gmAccess } = state;
+    // Validate state schema
+    const parseResult = ResearchNodeStateSchema.safeParse(state);
+    if (!parseResult.success) {
+      return {
+        researchResult: {
+          success: false,
+          markdown: `Invalid state: ${parseResult.error.message}`,
+          error: "Schema validation failed",
+        },
+      };
+    }
+
+    const { worldPackId, researchQuery, gmAccess } = parseResult.data;
 
     if (!worldPackId || !researchQuery) {
       return {

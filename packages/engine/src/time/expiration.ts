@@ -28,8 +28,10 @@ export function gameTimeToMinutes(time: GameTime): number {
  * @returns Game time
  */
 export function minutesToGameTime(totalMinutes: number): GameTime {
-  const day = Math.floor(totalMinutes / MINUTES_PER_DAY);
-  const remaining = totalMinutes % MINUTES_PER_DAY;
+  // Clamp negative values to 0
+  const clamped = Math.max(0, totalMinutes);
+  const day = Math.floor(clamped / MINUTES_PER_DAY);
+  const remaining = clamped % MINUTES_PER_DAY;
   const hour = Math.floor(remaining / 60);
   const minute = remaining % 60;
 
@@ -265,10 +267,13 @@ export function formatTimeRemaining(remaining: TimeRemaining): string {
   if (remaining.days > 0) {
     parts.push(`${remaining.days}d`);
   }
-  if (remaining.hours > 0 || remaining.days > 0) {
+  // Only show hours if there are hours OR if there are no days (to avoid "0m" alone for sub-hour times)
+  if (remaining.hours > 0 || (remaining.days === 0 && remaining.minutes === 0)) {
     parts.push(`${remaining.hours}h`);
   }
-  parts.push(`${remaining.minutes}m`);
+  if (remaining.minutes > 0 || parts.length === 0) {
+    parts.push(`${remaining.minutes}m`);
+  }
 
   return parts.join(" ");
 }
