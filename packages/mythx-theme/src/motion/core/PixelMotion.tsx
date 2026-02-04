@@ -20,9 +20,9 @@ export type AnimationTarget = Record<string, number | string | number[] | string
 export type PixelMotionElement = "div" | "button" | "span" | "section" | "article" | "a" | "li" | "ul";
 
 /**
- * Props for PixelMotion component
+ * Base props for PixelMotion component (motion-specific)
  */
-export interface PixelMotionProps {
+interface PixelMotionBaseProps {
   /** HTML element to render as */
   as?: PixelMotionElement;
   /** Number of animation steps (2, 4, or 8) or preset name */
@@ -53,15 +53,16 @@ export interface PixelMotionProps {
   variants?: Variants;
   /** Children */
   children?: React.ReactNode;
-  /** Class name */
-  className?: string;
-  /** Style */
-  style?: React.CSSProperties;
-  /** Click handler */
-  onClick?: React.MouseEventHandler;
-  /** Disabled state */
-  disabled?: boolean;
 }
+
+/**
+ * Props for PixelMotion component with HTML attributes
+ * Includes all possible HTML attributes for buttons, divs, and other elements
+ */
+export type PixelMotionProps = PixelMotionBaseProps & 
+  React.HTMLAttributes<HTMLElement> & 
+  React.ButtonHTMLAttributes<HTMLButtonElement> & 
+  React.AnchorHTMLAttributes<HTMLAnchorElement>;
 
 /**
  * Motion props that we pass to framer-motion components.
@@ -71,11 +72,9 @@ export interface PixelMotionProps {
  * here and cast to the motion component's expected type at the call site.
  * This is a pragmatic solution that doesn't affect runtime behavior.
  */
-interface MotionPropsBase {
-  className?: string;
-  style?: React.CSSProperties;
-  onClick?: React.MouseEventHandler;
-  disabled?: boolean;
+type MotionPropsBase = React.HTMLAttributes<HTMLElement> & 
+  React.ButtonHTMLAttributes<HTMLButtonElement> & 
+  React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   variants?: Variants;
   initial?: AnimationTarget;
   animate?: AnimationTarget;
@@ -86,7 +85,7 @@ interface MotionPropsBase {
   whileInView?: AnimationTarget;
   exit?: AnimationTarget;
   transition?: Transition;
-}
+};
 
 /**
  * Snap motion values to pixels if enabled
@@ -131,10 +130,7 @@ export function PixelMotion({
   exit,
   variants,
   children,
-  className,
-  style,
-  onClick,
-  disabled,
+  ...htmlAttributes
 }: PixelMotionProps) {
   const shouldReduceMotion = useReducedMotion();
 
@@ -169,10 +165,7 @@ export function PixelMotion({
 
   // Build motion props with our simplified interface
   const motionProps: MotionPropsBase = {
-    className,
-    style,
-    onClick,
-    disabled,
+    ...htmlAttributes,
     variants,
     initial: processedInitial,
     animate: processedAnimate,

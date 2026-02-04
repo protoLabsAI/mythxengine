@@ -191,12 +191,18 @@ export function parseWeapons(
  * Format a weapon object back to string representation
  *
  * @param weapon - Weapon object
+ * @param options - Parse options to determine defaults (for round-trip consistency)
  * @returns Formatted string like "Longsword (d8)" or just "Dagger" for simple defaults
  */
-export function formatWeaponString(weapon: Weapon): string {
+export function formatWeaponString(
+  weapon: Weapon,
+  options: WeaponParseOptions = {}
+): string {
+  const { defaultAbility = "STR", defaultDamage = "d4" } = options;
+
   const hasProperties = weapon.properties && weapon.properties.length > 0;
-  const hasNonDefaultAbility = weapon.ability !== "STR";
-  const hasNonDefaultDamage = weapon.damage !== "d4";
+  const hasNonDefaultAbility = weapon.ability !== defaultAbility;
+  const hasNonDefaultDamage = weapon.damage !== defaultDamage;
 
   // Skip parentheses for simple weapons with all defaults
   if (!hasProperties && !hasNonDefaultAbility && !hasNonDefaultDamage) {
@@ -209,7 +215,7 @@ export function formatWeaponString(weapon: Weapon): string {
     parts.push(...weapon.properties!);
   }
 
-  // Only include ability if not STR (default)
+  // Only include ability if not the default
   if (hasNonDefaultAbility) {
     parts.push(weapon.ability);
   }

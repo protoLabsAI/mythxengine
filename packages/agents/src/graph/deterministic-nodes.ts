@@ -315,7 +315,7 @@ export function lookupMonster(
   return researchWorldPack(pack, {
     query: monsterId,
     typeHint: "monster",
-    worldPackId: "inline",
+    worldPackId: pack.meta.id,
     gmAccess: true,
   });
 }
@@ -331,7 +331,7 @@ export function lookupNPC(
   return researchWorldPack(pack, {
     query: npcId,
     typeHint: "npc",
-    worldPackId: "inline",
+    worldPackId: pack.meta.id,
     gmAccess,
   });
 }
@@ -347,7 +347,7 @@ export function lookupLocation(
   return researchWorldPack(pack, {
     query: locationId,
     typeHint: "location",
-    worldPackId: "inline",
+    worldPackId: pack.meta.id,
     gmAccess,
   });
 }
@@ -362,7 +362,7 @@ export function lookupSituation(
   return researchWorldPack(pack, {
     query: situationId,
     typeHint: "situation",
-    worldPackId: "inline",
+    worldPackId: pack.meta.id,
     gmAccess: true,
   });
 }
@@ -377,7 +377,7 @@ export function lookupArchetype(
   return researchWorldPack(pack, {
     query: archetypeId,
     typeHint: "archetype",
-    worldPackId: "inline",
+    worldPackId: pack.meta.id,
     gmAccess: false, // Archetypes are player-visible
   });
 }
