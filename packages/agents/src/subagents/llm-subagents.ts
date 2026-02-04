@@ -62,37 +62,6 @@ export function filterToolsByName(
  *       update_relationship, list_relationships, get_npc_disposition
  */
 
-export const GM_RESEARCHER_TOOLS = [
-  // World pack summary
-  "load_world_summary",
-  // World entity lookups (full details)
-  "get_location",
-  "get_npc",
-  "get_monster",
-  "get_archetype",
-  "get_situation",
-  "get_arc",
-  "get_item",
-  "get_encounter",
-  "get_condition",
-  "get_faction",
-  // Session state
-  "load_session",
-  "list_characters",
-  "get_character",
-  // Notes (for campaign history)
-  "search_notes",
-  // Leads (for clue tracking)
-  "search_leads",
-  "get_discovered_leads",
-  "get_available_leads",
-  // Relationships
-  "get_relationship",
-  "list_relationships",
-  // Clocks
-  "get_active_clocks",
-] as const;
-
 export const PLAYER_RESEARCHER_TOOLS = [
   "load_world_summary",
   // World lookups (player-safe details only)
@@ -155,6 +124,7 @@ export const AI_PLAYER_TOOLS = [
  * - Clocks: Situation clock management
  * - Leads: Clue/lead revelation
  * - Relationships: NPC relationship tracking
+ * - Research: Deterministic lookups (quick_research, batch_lookup)
  *
  * NOTE: These must match tools in @rpg-mcp/tools allSharedTools.
  */
@@ -168,6 +138,9 @@ export const COORDINATOR_TOOLS = [
   "get_npc",
   "get_monster",
   "get_encounter",
+  // Deterministic research (no LLM calls, ~5ms per lookup)
+  "quick_research",
+  "batch_lookup",
   // Dice (needed for all rolls)
   "roll_dice",
   "roll_test",
@@ -211,23 +184,6 @@ export const COORDINATOR_TOOLS = [
 // ============================================================================
 // SubAgent Factory Functions
 // ============================================================================
-
-/**
- * Create GM Researcher subagent
- * Fast lookups for GM decisions - includes secrets and hidden information
- */
-export async function createGmResearcherSubagent(
-  tools: DynamicStructuredTool[]
-): Promise<RPGSubAgent> {
-  const systemPrompt = await getRawPrompt(PromptName.GmResearcher);
-  return {
-    name: "gm-researcher",
-    description: "Fast lookups for GM decisions - includes secrets and hidden information",
-    systemPrompt,
-    tools,
-    model: "anthropic:claude-haiku-4-5",
-  };
-}
 
 /**
  * Create Player Researcher subagent

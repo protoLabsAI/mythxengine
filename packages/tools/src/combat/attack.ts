@@ -14,6 +14,7 @@ import {
 import {
   createRNG,
   resolveAttack,
+  parseWeapons,
   type RulesContext,
 } from "@rpg-mcp/engine";
 import { EventTypes } from "../events/channels.js";
@@ -131,15 +132,7 @@ export const attackTool = defineSharedTool({
     const weapons = "attacks" in attacker ? attacker.attacks : [];
     const weaponFromEquipment =
       "equipment" in attacker
-        ? attacker.equipment.weapons.map((w) => {
-            // Parse weapon string like "Sword (d8)"
-            const match = w.match(/(.+?)\s*\(([^)]+)\)/);
-            return {
-              name: match ? match[1].trim() : w,
-              damage: match ? match[2] : "d4",
-              ability: "STR" as const,
-            };
-          })
+        ? parseWeapons(attacker.equipment.weapons)
         : [];
 
     const allWeapons = [...weapons, ...weaponFromEquipment];

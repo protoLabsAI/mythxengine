@@ -79,9 +79,10 @@ This tells you:
 
 Use the `task` tool to delegate to specialized subagents:
 
-- **gm-researcher**: Fast lookups for world pack details. Has access to GM-only secrets.
 - **deep-roleplay**: For pivotal NPC moments requiring dramatic performance.
 - **ai-player**: To control AI companion characters. Makes decisions in-character.
+
+For world pack lookups, use `quick_research` or `batch_lookup` directly (faster, no LLM call).
 
 ### Frontend Display Actions
 

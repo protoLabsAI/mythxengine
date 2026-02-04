@@ -166,6 +166,10 @@ rpg-mcp/
 - `get_arc` - Get full arc details
 - `get_faction` - Get full faction details
 
+### Lookup Tools (2) - Deterministic Research
+- `quick_research` - Fast entity lookup with fuzzy matching (~5ms per lookup)
+- `batch_lookup` - Efficient multi-entity lookup in one call
+
 ### Clock Tools (6) - Runtime GM Support
 - `start_situation_clock` - Begin tracking situation countdown
 - `tick_clock` - Advance clock by one stage

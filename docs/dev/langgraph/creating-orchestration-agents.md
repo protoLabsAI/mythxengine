@@ -522,7 +522,7 @@ import { getModelForRole } from "../config/llm-config.js";
 
 // Get model configured for a specific agent role
 const model = getModelForRole("world-generator");  // Uses smart + temp 0.8
-const fastModel = getModelForRole("gm-researcher"); // Uses fast + temp 0.3
+const deepRoleplay = getModelForRole("deep-roleplay"); // Uses creative + temp 0.9
 ```
 
 ### Environment Overrides

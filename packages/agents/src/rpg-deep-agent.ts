@@ -33,11 +33,9 @@ import {
 } from "@rpg-mcp/prompts";
 import { toStructuredTools } from "./tools/adapter.js";
 import {
-  createGmResearcherSubagent,
   createDeepRoleplaySubagent,
   createAiPlayerSubagent,
   filterToolsByName,
-  GM_RESEARCHER_TOOLS,
   DEEP_ROLEPLAY_TOOLS,
   AI_PLAYER_TOOLS,
   COORDINATOR_TOOLS,
@@ -283,10 +281,8 @@ export async function createRPGDeepAgent(
   const structuredTools = toStructuredTools(allSharedTools, () => toolContext);
 
   // Create subagents with filtered tools (async to load prompts from @rpg-mcp/prompts)
+  // Note: GM Researcher is replaced by deterministic quick_research/batch_lookup tools
   const subagents: RPGSubAgent[] = await Promise.all([
-    createGmResearcherSubagent(
-      filterToolsByName(structuredTools, GM_RESEARCHER_TOOLS)
-    ),
     createDeepRoleplaySubagent(
       filterToolsByName(structuredTools, DEEP_ROLEPLAY_TOOLS)
     ),

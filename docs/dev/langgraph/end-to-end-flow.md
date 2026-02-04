@@ -259,12 +259,12 @@ User Input → CopilotKit → API Route → LangGraph Server → Graph Nodes →
 │    1. Create toolContext with sessions, worldPacks, eventBus    │
 │    2. Convert shared tools to DynamicStructuredTool[]           │
 │    3. Create subagents with filtered tools:                     │
-│       ├── gm-researcher (GM_RESEARCHER_TOOLS)                   │
 │       ├── deep-roleplay (DEEP_ROLEPLAY_TOOLS)                   │
 │       └── ai-player (AI_PLAYER_TOOLS)                           │
 │    4. Detect game phase (session-selection/world-creation/etc)  │
 │    5. Load system prompt (base + phase + tone + assist mode)    │
-│    6. Filter COORDINATOR_TOOLS for main agent                   │
+│    6. Filter COORDINATOR_TOOLS for main agent (includes         │
+│       quick_research, batch_lookup for deterministic lookups)   │
 │    7. Build middleware: [todoList, subagent, copilotkit]        │
 │    8. Create agent with langchain.createAgent()                 │
 │                                                                 │
@@ -279,10 +279,11 @@ User Input → CopilotKit → API Route → LangGraph Server → Graph Nodes →
 │    COORDINATOR_TOOLS (main agent):                              │
 │      load_session, load_world_summary, roll_dice, roll_test,    │
 │      get_character, create_character, update_character, ...     │
+│      quick_research, batch_lookup (deterministic lookups)       │
 │                                                                 │
-│    GM_RESEARCHER_TOOLS (subagent):                              │
-│      load_world_summary, get_location, get_npc, get_monster,    │
-│      get_archetype, get_situation, search_notes, ...            │
+│    DEEP_ROLEPLAY_TOOLS (subagent):                              │
+│      load_world_summary, get_npc, get_location, get_situation,  │
+│      get_relationship, search_notes, ...                        │
 │                                                                 │
 │    AI_PLAYER_TOOLS (subagent):                                  │
 │      roll_dice, roll_test, get_character, get_combat_state,     │
@@ -510,8 +511,10 @@ Multiple fallbacks for session ID extraction indicate reliability issues.
 | Server | `apps/web/src/server/eventBus/` | Event bus provider |
 | Agent | `apps/agent/src/agent.ts` | LangGraph entry |
 | Agent | `packages/agents/src/graph/builder.ts` | Graph nodes |
+| Agent | `packages/agents/src/graph/deterministic-nodes.ts` | **NEW**: Pure function lookup nodes |
 | Agent | `packages/agents/src/rpg-deep-agent.ts` | Deep agent factory |
 | Agent | `packages/agents/src/subagents/llm-subagents.ts` | Subagent definitions |
 | Tools | `packages/tools/src/` | Shared tool handlers |
+| Tools | `packages/tools/src/lookup/` | **NEW**: Deterministic entity lookups |
 | Types | `packages/types/src/snapshots.ts` | State/event types |
 | Prompts | `packages/prompts/src/raw/deep-agent/` | System prompts |

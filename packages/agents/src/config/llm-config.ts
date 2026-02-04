@@ -20,10 +20,10 @@ export type RPGModelCategory = "fast" | "smart" | "creative";
 
 /**
  * Agent roles in the RPG system
+ * Note: GM Researcher removed - use quick_research/batch_lookup tools instead
  */
 export type RPGAgentRole =
   | "orchestrator" // Main GM agent
-  | "gm-researcher" // Quick world/rules lookups (GM-only secrets)
   | "player-researcher" // Player-safe lookups (no spoilers)
   | "world-generator" // Content creation during world gen
   | "deep-roleplay" // Pivotal NPC moments
@@ -48,11 +48,6 @@ export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
     category: "smart",
     temperature: 0.7,
     description: "Main GM narrative generation and session flow",
-  },
-  "gm-researcher": {
-    category: "fast",
-    temperature: 0.3,
-    description: "Quick lookups for GM decisions (includes secrets)",
   },
   "player-researcher": {
     category: "fast",
@@ -148,7 +143,7 @@ function getModelId(category: RPGModelCategory): string {
  * @example
  * ```typescript
  * const gmModel = getModelForRole("orchestrator");
- * const researchModel = getModelForRole("gm-researcher", { maxTokens: 1024 });
+ * const roleplayModel = getModelForRole("deep-roleplay", { maxTokens: 4096 });
  * const customModel = getModelForRole("ai-player", { modelId: "claude-opus-4-20250514" });
  * ```
  */

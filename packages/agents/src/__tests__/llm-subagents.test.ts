@@ -6,12 +6,10 @@ import { describe, it, expect } from "vitest";
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
 import {
-  createGmResearcherSubagent,
   createPlayerResearcherSubagent,
   createDeepRoleplaySubagent,
   createAiPlayerSubagent,
   filterToolsByName,
-  GM_RESEARCHER_TOOLS,
   PLAYER_RESEARCHER_TOOLS,
   DEEP_ROLEPLAY_TOOLS,
   AI_PLAYER_TOOLS,
@@ -36,14 +34,7 @@ describe("LLM Subagent Factories", () => {
   describe("Tool Name Constants", () => {
     // NOTE: Many tools are still in MCP server and not yet migrated to shared tools.
     // These tests verify what's currently available. Update as tools are migrated.
-
-    it("GM_RESEARCHER_TOOLS should contain available tools", () => {
-      // Currently available from shared tools
-      expect(GM_RESEARCHER_TOOLS).toContain("load_world_summary");
-      // TODO: Add these when migrated from MCP server:
-      // expect(GM_RESEARCHER_TOOLS).toContain("get_location");
-      // expect(GM_RESEARCHER_TOOLS).toContain("get_npc");
-    });
+    // GM Researcher removed - use quick_research/batch_lookup tools instead.
 
     it("PLAYER_RESEARCHER_TOOLS should NOT contain secret tools", () => {
       // These should never be in player tools (even when migrated)
@@ -89,25 +80,6 @@ describe("LLM Subagent Factories", () => {
       const tools = createMockTools(["tool1", "tool2"]);
       const filtered = filterToolsByName(tools, ["nonexistent"]);
       expect(filtered).toHaveLength(0);
-    });
-  });
-
-  describe("createGmResearcherSubagent", () => {
-    it("should create a valid RPGSubAgent", async () => {
-      const tools = createMockTools(GM_RESEARCHER_TOOLS);
-      const subagent = await createGmResearcherSubagent(tools);
-
-      expect(subagent.name).toBe("gm-researcher");
-      expect(subagent.description).toBeTruthy();
-      expect(subagent.systemPrompt).toBeTruthy();
-      expect(subagent.tools).toBe(tools);
-      expect(subagent.model).toBe("anthropic:claude-haiku-4-5");
-    });
-
-    it("should have system prompt about GM reference", async () => {
-      const subagent = await createGmResearcherSubagent([]);
-      expect(subagent.systemPrompt).toContain("Game Master");
-      expect(subagent.systemPrompt.toLowerCase()).toContain("secret");
     });
   });
 
@@ -174,7 +146,7 @@ describe("LLM Subagent Factories", () => {
   describe("RPGSubAgent type", () => {
     it("should conform to SubAgent interface with required tools", async () => {
       const tools = createMockTools(["tool1", "tool2"]);
-      const subagent: RPGSubAgent = await createGmResearcherSubagent(tools);
+      const subagent: RPGSubAgent = await createDeepRoleplaySubagent(tools);
 
       // RPGSubAgent requires tools (not optional like SubAgent)
       expect(subagent.tools).toBeDefined();
