@@ -10,6 +10,8 @@
  */
 
 import type { EventBusProvider, BusEvent } from '../types'
+import type { SessionConnections } from '../../websocket/types'
+import type { Payload } from 'payload'
 
 /**
  * Adapter lifecycle interface
@@ -54,10 +56,10 @@ export interface AdapterContext {
   publish: <T>(channel: string, event: BusEvent<T>) => void
 
   /** Get current session connections for WebSocket routing */
-  getSessionConnections?: (sessionId: string) => unknown
+  getSessionConnections?: (sessionId: string) => SessionConnections | undefined
 
   /** Get payload CMS client (for DB adapter) */
-  getPayload?: () => Promise<unknown>
+  getPayload?: () => Promise<Payload>
 }
 
 /**

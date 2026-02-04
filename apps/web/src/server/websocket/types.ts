@@ -70,9 +70,31 @@ export function addConnection(
       break
     case 'player':
       if (actorId) {
+        // Check for existing connection and clean it up
+        const existingWs = connections.players.get(actorId)
+        if (existingWs && existingWs !== ws) {
+          console.log(`[WebSocket] Replacing existing connection for actorId: ${actorId}`)
+          
+          // Remove event listeners (none tracked directly here, but close the socket)
+          try {
+            existingWs.close(1000, 'Replaced by new connection')
+          } catch (error) {
+            console.error('[WebSocket] Error closing old connection:', error)
+            // Try terminate as fallback
+            try {
+              existingWs.terminate()
+            } catch {
+              // Ignore termination errors
+            }
+          }
+        }
+        
         connections.players.set(actorId, ws)
       } else {
         // Player without actorId falls back to shared
+        console.warn(
+          `[WebSocket] Player connection missing actorId (session: ${ws.sessionId ?? 'unknown'}), falling back to shared`
+        )
         connections.shared.add(ws)
       }
       break
@@ -189,7 +211,10 @@ export function parseConnectionParams(url: string): {
     const params = new URLSearchParams(queryString)
 
     const roleParam = params.get('role')
-    const actorId = params.get('actorId') ?? undefined
+    const actorIdParam = params.get('actorId')
+    
+    // Normalize empty string to undefined
+    const actorId = actorIdParam && actorIdParam.trim() !== '' ? actorIdParam : undefined
 
     // Validate role
     let role: ConnectionRole = 'shared'

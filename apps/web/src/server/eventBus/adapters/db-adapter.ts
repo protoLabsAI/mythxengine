@@ -8,8 +8,22 @@
  * - Event logging for audit trail
  */
 
+import { z } from 'zod'
 import type { EventBusProvider, BusEvent } from '../types'
 import type { EventBusAdapter, AdapterContext } from './types'
+
+// Validation schemas for event payloads
+const StateUpdateSchema = z.record(z.unknown())
+
+const ChatMessageSchema = z.object({
+  role: z.string().optional(),
+  content: z.string().optional(),
+  author: z.string().optional(),
+})
+
+const EventLogSchema = z.object({
+  // Allow any shape for event log, as it's just for audit
+}).passthrough()
 
 export interface DatabaseAdapterConfig {
   /** Function to get Payload CMS instance */
@@ -44,9 +58,19 @@ export function createDatabaseAdapter(config: DatabaseAdapterConfig): EventBusAd
    * Persist session state update to database
    */
   async function persistStateUpdate(sessionId: string, event: BusEvent): Promise<void> {
+    // Validate payload structure
+    const parseResult = StateUpdateSchema.safeParse(event.payload)
+    if (!parseResult.success) {
+      console.error(
+        `[DB-Adapter] Invalid state update payload for ${sessionId}:`,
+        parseResult.error.format()
+      )
+      return
+    }
+
     try {
       const payload = await getPayload()
-      const stateData = event.payload as Record<string, unknown>
+      const stateData = parseResult.data
 
       await payload.update({
         collection: 'sessions',
@@ -69,13 +93,19 @@ export function createDatabaseAdapter(config: DatabaseAdapterConfig): EventBusAd
   async function persistChatMessage(sessionId: string, event: BusEvent): Promise<void> {
     if (!persistChat) return
 
+    // Validate payload structure
+    const parseResult = ChatMessageSchema.safeParse(event.payload)
+    if (!parseResult.success) {
+      console.error(
+        `[DB-Adapter] Invalid chat message payload for ${sessionId}:`,
+        parseResult.error.format()
+      )
+      return
+    }
+
     try {
       const payload = await getPayload()
-      const messageData = event.payload as {
-        role?: string
-        content?: string
-        author?: string
-      }
+      const messageData = parseResult.data
 
       await payload.create({
         collection: 'chatMessages',
@@ -103,8 +133,19 @@ export function createDatabaseAdapter(config: DatabaseAdapterConfig): EventBusAd
   async function logEvent(event: BusEvent): Promise<void> {
     if (!enableEventLog) return
 
+    // Validate payload structure (permissive for event log)
+    const parseResult = EventLogSchema.safeParse(event.payload)
+    if (!parseResult.success) {
+      console.error(
+        `[DB-Adapter] Invalid event log payload:`,
+        parseResult.error.format()
+      )
+      return
+    }
+
     try {
       const payload = await getPayload()
+      const validatedPayload = parseResult.data
 
       await payload.create({
         collection: 'eventLog',
@@ -115,7 +156,7 @@ export function createDatabaseAdapter(config: DatabaseAdapterConfig): EventBusAd
           sessionId: event.sessionId,
           source: event.source,
           timestamp: new Date(event.timestamp).toISOString(),
-          payload: JSON.stringify(event.payload),
+          payload: JSON.stringify(validatedPayload),
         },
       })
     } catch {

@@ -14,7 +14,7 @@ import type { EventBusAdapter, AdapterContext } from './types'
 /**
  * Action queue entry
  */
-interface QueuedAction {
+export interface QueuedAction {
   id: string
   sessionId: string
   actorId?: string
@@ -22,6 +22,15 @@ interface QueuedAction {
   payload: unknown
   timestamp: number
   status: 'pending' | 'processing' | 'completed' | 'rejected'
+}
+
+/**
+ * Player action payload structure
+ */
+interface PlayerActionPayload {
+  action?: string
+  actorId?: string
+  data?: unknown
 }
 
 export interface AgentAdapterConfig {
@@ -87,11 +96,7 @@ export function createAgentAdapter(config: AgentAdapterConfig = {}): EventBusAda
       return
     }
 
-    const payload = event.payload as {
-      action?: string
-      actorId?: string
-      data?: unknown
-    }
+    const payload: PlayerActionPayload = event.payload as PlayerActionPayload
 
     const queuedAction: QueuedAction = {
       id: event.id,
@@ -214,9 +219,11 @@ export function createAgentAdapter(config: AgentAdapterConfig = {}): EventBusAda
 
 /**
  * Get pending actions for a session (for agent to process)
+ * 
+ * @throws {Error} Not implemented - use adapter instance's internal queue
  */
 export function getPendingActions(_sessionId: string): QueuedAction[] {
-  // This would need to be exported from the adapter instance
-  // For now, this is a placeholder for the API
-  return []
+  throw new Error(
+    'getPendingActions not implemented. Use the adapter instance method instead.'
+  )
 }

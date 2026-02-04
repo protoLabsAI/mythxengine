@@ -84,6 +84,11 @@ export function createWebSocketAdapter(config: WebSocketAdapterConfig): EventBus
       return true
     }
 
+    // Empty allowedRoles = public event (no restrictions)
+    if (rule.allowedRoles.length === 0) {
+      return true
+    }
+
     // Check role
     if (!rule.allowedRoles.includes(role)) {
       return false
@@ -95,6 +100,11 @@ export function createWebSocketAdapter(config: WebSocketAdapterConfig): EventBus
       const eventActorId =
         (event.payload as { actorId?: string })?.actorId ??
         (event.source as { actorId?: string })?.actorId
+
+      // Fail closed: both must be defined and equal
+      if (!actorId || !eventActorId) {
+        return false
+      }
 
       return eventActorId === actorId
     }
@@ -113,7 +123,9 @@ export function createWebSocketAdapter(config: WebSocketAdapterConfig): EventBus
 
     // Get target role from event metadata if present
     const targetRole = (event as { targetRole?: ConnectionRole }).targetRole
-    const targetActorId = (event.payload as { actorId?: string })?.actorId
+    const targetActorId = 
+      (event.payload as { actorId?: string })?.actorId ??
+      (event.source as { actorId?: string })?.actorId
 
     // Get connections that should receive this event
     const targets = getTargetConnections(connections, targetRole, targetActorId)

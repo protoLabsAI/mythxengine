@@ -10,6 +10,7 @@ import {
   ReactNode,
 } from "react";
 import type { BusEvent, EventSource } from "@/server/eventBus/types";
+import type { ConnectionRole } from "@/server/websocket/types";
 
 // ============================================================================
 // Types
@@ -19,12 +20,6 @@ import type { BusEvent, EventSource } from "@/server/eventBus/types";
  * Handler for bus events
  */
 export type EventBusHandler<T = unknown> = (event: BusEvent<T>) => void;
-
-
-/**
- * Connection role for WebSocket clients
- */
-export type ConnectionRole = "gm" | "player" | "shared";
 
 /**
  * WebSocket connection state

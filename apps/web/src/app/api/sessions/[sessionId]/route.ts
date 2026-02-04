@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { getPayload } from "payload";
 import config from "@/payload.config";
+import { z } from "zod";
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";
+
+// Query params validation schema
+const QueryParamsSchema = z.object({
+  role: z.enum(["gm", "player", "shared"]).optional().default("shared"),
+  actorId: z.string().optional(),
+});
 
 // Types for session data parsing
 interface SessionCharacter {
@@ -49,16 +56,28 @@ export async function GET(
 ) {
   const { sessionId } = await params;
 
-  // Parse role and actorId from query params for state filtering
+  // Parse and validate query params
   const url = new URL(request.url);
-  const roleParam = url.searchParams.get("role");
-  const actorId = url.searchParams.get("actorId") ?? undefined;
-
-  // Validate and default role
-  let role: StateRole = "shared";
-  if (roleParam === "gm" || roleParam === "player" || roleParam === "shared") {
-    role = roleParam;
+  const searchParams = Object.fromEntries(url.searchParams.entries());
+  
+  const parseResult = QueryParamsSchema.safeParse(searchParams);
+  if (!parseResult.success) {
+    return NextResponse.json(
+      { error: "Invalid query parameters", details: parseResult.error.format() },
+      { status: 400 }
+    );
   }
+
+  const { role: roleParam, actorId } = parseResult.data;
+  
+  // TODO: SECURITY - Currently trusting client-supplied role/actorId
+  // This should be replaced with server-side authentication:
+  // 1. Get authenticated user from Payload session
+  // 2. Look up user's membership in this session
+  // 3. Derive role from membership (host = gm, member = player)
+  // 4. Derive actorId from user's assigned character
+  // 5. Enforce ACL before including GM-only or player-private sections
+  const role: StateRole = roleParam;
 
   try {
     const payload = await getPayload({ config });
