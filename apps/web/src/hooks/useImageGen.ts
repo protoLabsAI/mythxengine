@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocalStorage } from '@uidotdev/usehooks'
 import { z } from 'zod'
 
 /**
@@ -89,7 +90,7 @@ export interface ImageGenOptions {
   steps?: number
   cfgScale?: number
   seed?: number
-  quality?: 'fast' | 'standard' | 'highest'
+  quality?: 'lightning' | 'fast' | 'standard' | 'highest'
   loras?: LoraConfig[]
   initImageUrl?: string
   strength?: number
@@ -97,6 +98,10 @@ export interface ImageGenOptions {
   characterId?: string
   /** World pack entity context (for entity-linked images) */
   entityContext?: EntityContext
+  /** Run pixel art cleanup post-processing */
+  pixelCleanup?: boolean
+  /** Upscale factor after pixel cleanup (1-8, nearest neighbor) */
+  pixelUpscale?: number
 }
 
 /**
@@ -148,6 +153,18 @@ const ImageGenMessageSchema = z.object({
 })
 
 /**
+ * Pending request stored in localStorage for reconnection
+ */
+interface PendingRequest {
+  requestId: string
+  sessionId: string
+  startedAt: number
+  totalSteps: number
+}
+
+const PENDING_REQUEST_TIMEOUT = 5 * 60 * 1000 // 5 minutes max generation time
+
+/**
  * Hook to request image generation and track progress
  *
  * @param sessionId - Session ID for WebSocket connection
@@ -184,7 +201,7 @@ export function useImageGen(sessionId: string) {
     progress: {
       phase: 'idle',
       step: 0,
-      totalSteps: 30,
+      totalSteps: 4, // Lightning default
       progress: 0,
       message: 'Ready',
     },
@@ -194,10 +211,21 @@ export function useImageGen(sessionId: string) {
     connectionState: 'disconnected',
   })
 
+  // Persist pending request in localStorage for reconnection after page refresh
+  // We only use the setter (via ref) - reading is done directly from localStorage on mount
+  const [_pendingRequest, setPendingRequest] = useLocalStorage<PendingRequest | null>(
+    'imagegen-pending-request',
+    null
+  )
+  // Keep a ref to the setter so we can call it from callbacks without re-creating them
+  const setPendingRequestRef = useRef(setPendingRequest)
+  setPendingRequestRef.current = setPendingRequest
+
   const wsRef = useRef<WebSocket | null>(null)
   const currentRequestIdRef = useRef<string | null>(null)
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const reconnectAttemptRef = useRef(0)
+  const hasRestoredPendingRef = useRef(false) // Track if we've already restored pending request
   const maxReconnectAttempts = 5
   const baseReconnectDelay = 1000
 
@@ -221,6 +249,13 @@ export function useImageGen(sessionId: string) {
     // Clear any existing reconnect timeout
     clearReconnectTimeout()
 
+    // Close any existing WebSocket before creating a new one
+    if (wsRef.current) {
+      const oldWs = wsRef.current
+      wsRef.current = null
+      oldWs.close(1000, 'Reconnecting')
+    }
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const host = window.location.host
     const url = `${protocol}//${host}/ws/game/${sessionId}`
@@ -231,7 +266,11 @@ export function useImageGen(sessionId: string) {
     wsRef.current = ws
 
     ws.onopen = () => {
-      console.log('[useImageGen] WebSocket connected')
+      // Check if this WebSocket is still the current one (handles race conditions)
+      if (wsRef.current !== ws) {
+        ws.close(1000, 'Stale connection')
+        return
+      }
       reconnectAttemptRef.current = 0
       setState((prev) => ({ ...prev, connectionState: 'connected' }))
     }
@@ -308,6 +347,7 @@ export function useImageGen(sessionId: string) {
               isGenerating: false,
             }))
             currentRequestIdRef.current = null
+            setPendingRequestRef.current(null)
             break
           }
 
@@ -337,6 +377,7 @@ export function useImageGen(sessionId: string) {
               isGenerating: false,
             }))
             currentRequestIdRef.current = null
+            setPendingRequestRef.current(null)
             break
           }
         }
@@ -345,40 +386,139 @@ export function useImageGen(sessionId: string) {
       }
     }
 
-    ws.onerror = (event) => {
-      console.error('[useImageGen] WebSocket error:', event)
-      setState((prev) => ({ ...prev, connectionState: 'error' }))
+    ws.onerror = () => {
+      // Only log if this is still the current WebSocket
+      if (wsRef.current === ws) {
+        console.debug('[useImageGen] WebSocket error event (will attempt reconnect)')
+      }
     }
 
     ws.onclose = (event) => {
-      console.log('[useImageGen] WebSocket closed:', event.code, event.reason)
-      wsRef.current = null
-      setState((prev) => ({ ...prev, connectionState: 'disconnected' }))
+      // Only process close if this is still the current WebSocket
+      if (wsRef.current !== ws) {
+        return
+      }
 
-      // Attempt reconnection with exponential backoff
+      wsRef.current = null
+
+      // Code 1000 = normal closure, 1001 = going away (page unload)
+      const isNormalClose = event.code === 1000 || event.code === 1001
+
+      if (isNormalClose) {
+        console.log('[useImageGen] WebSocket closed normally')
+        setState((prev) => ({ ...prev, connectionState: 'disconnected' }))
+        return
+      }
+
+      // Abnormal closure - attempt reconnection with exponential backoff
       if (reconnectAttemptRef.current < maxReconnectAttempts) {
         const delay = getReconnectDelay()
-        console.log(`[useImageGen] Reconnecting in ${delay}ms (attempt ${reconnectAttemptRef.current + 1}/${maxReconnectAttempts})`)
+        const attempt = reconnectAttemptRef.current + 1
+        console.log(`[useImageGen] Connection lost (code=${event.code}), reconnecting in ${delay}ms (${attempt}/${maxReconnectAttempts})`)
         reconnectAttemptRef.current++
+
+        // Stay in 'connecting' state during reconnection attempts
+        setState((prev) => ({ ...prev, connectionState: 'connecting' }))
         reconnectTimeoutRef.current = setTimeout(connect, delay)
       } else {
-        console.warn('[useImageGen] Max reconnect attempts reached')
+        // Max attempts reached - now set error state
+        console.warn('[useImageGen] Max reconnect attempts reached, giving up')
+        setState((prev) => ({ ...prev, connectionState: 'error' }))
       }
     }
   }, [sessionId, clearReconnectTimeout])
 
-  // Connect on mount
+  // Connect on mount and restore pending request if any
   useEffect(() => {
     if (!sessionId) return
+
+    // Reset reconnect counter on fresh mount
+    reconnectAttemptRef.current = 0
+
+    let restoredRequestTimeout: NodeJS.Timeout | null = null
+
+    // Only restore pending request once on mount
+    if (!hasRestoredPendingRef.current) {
+      hasRestoredPendingRef.current = true
+
+      // Read directly from localStorage to avoid timing issues with useLocalStorage hook
+      let storedPending: PendingRequest | null = null
+      try {
+        const stored = localStorage.getItem('imagegen-pending-request')
+        if (stored) {
+          storedPending = JSON.parse(stored)
+        }
+      } catch {
+        // Ignore parse errors
+      }
+
+      // Validate it's for this session and not expired
+      const isValidPending =
+        storedPending &&
+        storedPending.sessionId === sessionId &&
+        Date.now() - storedPending.startedAt < PENDING_REQUEST_TIMEOUT
+
+      if (isValidPending && storedPending) {
+        console.log('[useImageGen] Restoring pending request:', storedPending.requestId)
+        currentRequestIdRef.current = storedPending.requestId
+        setState((prev) => ({
+          ...prev,
+          progress: {
+            phase: 'generating',
+            step: 0,
+            totalSteps: storedPending.totalSteps,
+            progress: 0,
+            message: 'Reconnecting to generation...',
+          },
+          isGenerating: true,
+        }))
+
+        // Set a timeout - if we don't hear anything within 30s after reconnecting,
+        // assume the request is lost and clear it
+        const pendingRequestId = storedPending.requestId
+        restoredRequestTimeout = setTimeout(() => {
+          if (currentRequestIdRef.current === pendingRequestId) {
+            console.log('[useImageGen] Restored request timed out, clearing')
+            currentRequestIdRef.current = null
+            setPendingRequestRef.current(null)
+            setState((prev) => ({
+              ...prev,
+              progress: {
+                phase: 'idle',
+                step: 0,
+                totalSteps: 4, // Lightning default
+                progress: 0,
+                message: 'Previous generation lost (timeout)',
+              },
+              isGenerating: false,
+            }))
+          }
+        }, 30000)
+      } else if (storedPending) {
+        // Clear expired or wrong-session pending request
+        setPendingRequestRef.current(null)
+      }
+    }
 
     connect()
 
     return () => {
+      if (restoredRequestTimeout) {
+        clearTimeout(restoredRequestTimeout)
+      }
       clearReconnectTimeout()
-      reconnectAttemptRef.current = maxReconnectAttempts // Prevent reconnection on unmount
-      if (wsRef.current) {
-        wsRef.current.close()
+      // Close the current WebSocket if it exists and is open
+      const ws = wsRef.current
+      if (ws) {
         wsRef.current = null
+        // Only close if connection is open or connecting
+        // CONNECTING = 0, OPEN = 1, CLOSING = 2, CLOSED = 3
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.close(1000, 'Component unmounting')
+        } else if (ws.readyState === WebSocket.CONNECTING) {
+          // For connecting sockets, just let them fail naturally
+          // The onclose handler will see wsRef.current is null and ignore it
+        }
       }
     }
   }, [sessionId, connect, clearReconnectTimeout])
@@ -402,13 +542,22 @@ export function useImageGen(sessionId: string) {
       const requestId = crypto.randomUUID()
       currentRequestIdRef.current = requestId
 
+      // Save pending request for reconnection
+      const totalSteps = options.steps || 4 // Lightning default
+      setPendingRequestRef.current({
+        requestId,
+        sessionId,
+        startedAt: Date.now(),
+        totalSteps,
+      })
+
       // Reset state
       setState((prev) => ({
         ...prev,
         progress: {
           phase: 'queued',
           step: 0,
-          totalSteps: options.steps || 30,
+          totalSteps: options.steps || 4, // Lightning default
           progress: 0,
           message: 'Sending request...',
         },
@@ -428,10 +577,10 @@ export function useImageGen(sessionId: string) {
           negativePrompt: options.negativePrompt,
           width: options.width || 1024,
           height: options.height || 1024,
-          steps: options.steps || 30,
-          cfgScale: options.cfgScale || 7.5,
+          steps: options.steps || 4, // Lightning default
+          cfgScale: options.cfgScale || 1.5, // Lightning default
           seed: options.seed,
-          quality: options.quality || 'standard',
+          quality: options.quality || 'lightning',
           loras: options.loras,
           initImageUrl: options.initImageUrl,
           strength: options.strength,
@@ -442,6 +591,9 @@ export function useImageGen(sessionId: string) {
           entityType: options.entityContext?.entityType,
           entityId: options.entityContext?.entityId,
           imageRole: options.entityContext?.imageRole,
+          // Pixel art post-processing
+          pixelCleanup: options.pixelCleanup,
+          pixelUpscale: options.pixelUpscale,
         },
       }
 
@@ -465,16 +617,18 @@ export function useImageGen(sessionId: string) {
     }
 
     wsRef.current.send(JSON.stringify(message))
+    setPendingRequestRef.current(null)
   }, [])
 
   const reset = useCallback(() => {
     currentRequestIdRef.current = null
+    setPendingRequestRef.current(null)
     setState((prev) => ({
       ...prev,
       progress: {
         phase: 'idle',
         step: 0,
-        totalSteps: 30,
+        totalSteps: 4, // Lightning default
         progress: 0,
         message: 'Ready',
       },

@@ -70,21 +70,33 @@ class LoraManager:
         self,
         pipe: "StableDiffusionXLPipeline",  # noqa: F821
         loras: list[tuple[str, float]],
-    ) -> None:
+        system_lora_paths: list[tuple[str, str, float]] | None = None,
+    ) -> list[str]:
         """Apply LoRA weights to the pipeline.
 
         Args:
             pipe: The SDXL pipeline
-            loras: List of (lora_name, weight) tuples
+            loras: List of (lora_name, weight) tuples for content LoRAs
+            system_lora_paths: List of (adapter_name, path, weight) tuples for system
+                             LoRAs that should be loaded alongside content LoRAs.
+
+        Returns:
+            List of all adapter names that were loaded (system + content)
         """
         # Normalize for order-insensitive comparison
         new_loras_set = _normalize_lora_set(loras)
 
-        # Skip if no change needed (order-insensitive)
-        if new_loras_set == self._current_loras:
-            return
+        # Always reload if system LoRAs are requested (they get unloaded with content)
+        needs_reload = (
+            new_loras_set != self._current_loras
+            or system_lora_paths
+            or self._current_loras
+        )
 
-        # Unload current LoRAs if any
+        if not needs_reload and not loras and not system_lora_paths:
+            return []
+
+        # Unload all current LoRAs
         if self._current_loras:
             try:
                 pipe.unload_lora_weights()
@@ -93,14 +105,28 @@ class LoraManager:
                 logger.warning(f"Failed to unload LoRAs: {e}")
             self._current_loras = frozenset()
 
-        if not loras:
-            return
-
-        # Load new LoRAs
+        # Collect all adapter names and weights
         adapter_names = []
         adapter_weights = []
 
-        for lora_name, weight in loras:
+        # Load system LoRAs first (e.g., Lightning)
+        if system_lora_paths:
+            for adapter_name, lora_path, weight in system_lora_paths:
+                try:
+                    path = Path(lora_path)
+                    pipe.load_lora_weights(
+                        str(path.parent),
+                        weight_name=path.name,
+                        adapter_name=adapter_name,
+                    )
+                    adapter_names.append(adapter_name)
+                    adapter_weights.append(weight)
+                    logger.info(f"Loaded system LoRA: {adapter_name} (weight={weight})")
+                except Exception as e:
+                    logger.error(f"Failed to load system LoRA {adapter_name}: {e}")
+
+        # Load content LoRAs
+        for lora_name, weight in (loras or []):
             path = self.get_lora_path(lora_name)
             if path is None:
                 logger.warning(f"LoRA not found: {lora_name}")
@@ -123,15 +149,23 @@ class LoraManager:
                 logger.error(f"Failed to load LoRA {lora_name}: {e}")
                 continue
 
-        # Set adapter weights if multiple LoRAs
+        # Set adapter weights for all adapters (system + content)
         if len(adapter_names) > 1:
             try:
                 pipe.set_adapters(adapter_names, adapter_weights)
+                logger.debug(f"Set {len(adapter_names)} adapters: {adapter_names}")
             except Exception as e:
                 logger.error(f"Failed to set adapter weights: {e}")
+        elif len(adapter_names) == 1:
+            # Single adapter - set_adapters still works
+            try:
+                pipe.set_adapters(adapter_names, adapter_weights)
+            except Exception as e:
+                logger.error(f"Failed to set single adapter: {e}")
 
         # Store as frozenset for order-insensitive comparison
         self._current_loras = new_loras_set
+        return adapter_names
 
     def fuse_loras(self, pipe: "StableDiffusionXLPipeline") -> None:  # noqa: F821
         """Fuse currently loaded LoRA weights into the model.

@@ -17,7 +17,8 @@ from PIL import Image
 
 from ..config import Config
 from .lora_manager import LoraManager
-from .scheduler import QualityPreset, get_scheduler_config
+from .scheduler import QualityPreset, SchedulerConfig, get_scheduler_config
+from .system_loras import SystemLoraManager
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ class SDXLPipeline:
     def __init__(self, config: Config):
         self.config = config
         self.lora_manager = LoraManager(config.lora_dir)
+        self.system_lora_manager = SystemLoraManager(config.system_lora_dir)
 
         self._pipe: StableDiffusionXLPipeline | None = None
         self._img2img_pipe: StableDiffusionXLImg2ImgPipeline | None = None
@@ -118,6 +120,36 @@ class SDXLPipeline:
         elapsed = time.time() - start
         logger.info(f"Model loaded in {elapsed:.1f}s")
 
+        # Pre-download Lightning LoRA if enabled (doesn't load into pipeline yet)
+        if self.config.use_lightning:
+            logger.info("Ensuring SDXL Lightning LoRA is available...")
+            if self.system_lora_manager.get_lightning_path():
+                logger.info("Lightning LoRA ready for use")
+            else:
+                logger.warning("Failed to get Lightning LoRA - fast mode unavailable")
+
+    def _configure_scheduler_for_lightning(self, scheduler_config: SchedulerConfig) -> None:
+        """Configure the scheduler for Lightning mode.
+
+        Lightning requires EulerDiscreteScheduler with timestep_spacing="trailing".
+        """
+        if self._pipe is None:
+            return
+
+        if scheduler_config.use_lightning and scheduler_config.timestep_spacing == "trailing":
+            # Reconfigure scheduler with trailing timesteps
+            self._pipe.scheduler = EulerDiscreteScheduler.from_config(
+                self._pipe.scheduler.config,
+                timestep_spacing="trailing",
+            )
+            logger.debug("Configured scheduler for Lightning mode (trailing timesteps)")
+        else:
+            # Reset to default scheduler config
+            self._pipe.scheduler = EulerDiscreteScheduler.from_config(
+                self._pipe.scheduler.config,
+                timestep_spacing="leading",
+            )
+
     def _load_refiner(self) -> None:
         """Load the refiner model (lazy loading)."""
         if self._refiner is not None:
@@ -156,6 +188,7 @@ class SDXLPipeline:
             self._refiner = None
 
         self.lora_manager.clear_memory()
+        self.system_lora_manager.reset_state()
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -171,6 +204,7 @@ class SDXLPipeline:
         seed: int | None = None,
         quality: QualityPreset | str = QualityPreset.STANDARD,
         loras: list[tuple[str, float]] | None = None,
+        cfg_scale: float | None = None,
         on_progress: ProgressCallback | None = None,
         cancel_check: Callable[[], bool] | None = None,
     ) -> GenerationResult | None:
@@ -184,6 +218,7 @@ class SDXLPipeline:
             seed: Random seed for reproducibility
             quality: Quality preset
             loras: List of (lora_name, weight) tuples
+            cfg_scale: Classifier-free guidance scale (None = use preset default)
             on_progress: Callback for progress updates
             cancel_check: Function returning True if cancelled
 
@@ -193,20 +228,38 @@ class SDXLPipeline:
         if not self.is_loaded:
             self.load()
 
-        config = get_scheduler_config(quality)
-        steps = config.steps
+        scheduler_config = get_scheduler_config(quality)
+        steps = scheduler_config.steps
+
+        # Determine CFG scale - use provided value, preset default, or clamp for Lightning
+        guidance_scale = cfg_scale if cfg_scale is not None else scheduler_config.default_cfg
+        if scheduler_config.use_lightning and guidance_scale > 2.0:
+            logger.warning(
+                f"CFG scale {guidance_scale} too high for Lightning mode, clamping to 2.0"
+            )
+            guidance_scale = 2.0
+
+        # Configure scheduler for Lightning mode if needed
+        self._configure_scheduler_for_lightning(scheduler_config)
 
         # Set up seed
         if seed is None:
             seed = torch.randint(0, 2**32, (1,)).item()
         generator = torch.Generator(device=self._pipe.device).manual_seed(seed)
 
-        # Apply LoRAs
-        if loras:
-            self.lora_manager.apply_loras(self._pipe, loras)
-        elif self.lora_manager._current_loras:
-            # Clear LoRAs if none requested
-            self.lora_manager.apply_loras(self._pipe, [])
+        # Prepare system LoRAs for Lightning mode
+        system_lora_paths = None
+        if scheduler_config.use_lightning:
+            lightning_path = self.system_lora_manager.get_lightning_path()
+            if lightning_path:
+                system_lora_paths = [(
+                    self.system_lora_manager.get_lightning_adapter_name(),
+                    str(lightning_path),
+                    1.0,
+                )]
+
+        # Apply LoRAs (system + content)
+        self.lora_manager.apply_loras(self._pipe, loras or [], system_lora_paths)
 
         # Progress tracking
         start_time = time.time()
@@ -226,12 +279,12 @@ class SDXLPipeline:
 
         # Generate
         try:
-            if config.use_refiner:
-                # Two-stage generation with refiner
+            if scheduler_config.use_refiner:
+                # Two-stage generation with refiner (not compatible with Lightning)
                 self._load_refiner()
 
                 # Base model generates up to refiner_start
-                base_steps = int(steps * config.refiner_start)
+                base_steps = int(steps * scheduler_config.refiner_start)
                 refiner_steps = steps - base_steps
 
                 # Generate base latents
@@ -241,7 +294,8 @@ class SDXLPipeline:
                     width=width,
                     height=height,
                     num_inference_steps=steps,
-                    denoising_end=config.refiner_start,
+                    denoising_end=scheduler_config.refiner_start,
+                    guidance_scale=guidance_scale,
                     generator=generator,
                     output_type="latent",
                     callback_on_step_end=step_callback,
@@ -253,17 +307,19 @@ class SDXLPipeline:
                     negative_prompt=negative_prompt,
                     image=base_output.images,
                     num_inference_steps=steps,
-                    denoising_start=config.refiner_start,
+                    denoising_start=scheduler_config.refiner_start,
+                    guidance_scale=guidance_scale,
                     generator=generator,
                 )
             else:
-                # Single-stage generation
+                # Single-stage generation (includes Lightning mode)
                 result = self._pipe(
                     prompt=prompt,
                     negative_prompt=negative_prompt,
                     width=width,
                     height=height,
                     num_inference_steps=steps,
+                    guidance_scale=guidance_scale,
                     generator=generator,
                     callback_on_step_end=step_callback,
                 )
@@ -291,6 +347,7 @@ class SDXLPipeline:
         seed: int | None = None,
         quality: QualityPreset | str = QualityPreset.STANDARD,
         loras: list[tuple[str, float]] | None = None,
+        cfg_scale: float | None = None,
         on_progress: ProgressCallback | None = None,
         cancel_check: Callable[[], bool] | None = None,
     ) -> GenerationResult | None:
@@ -304,6 +361,7 @@ class SDXLPipeline:
             seed: Random seed
             quality: Quality preset
             loras: List of (lora_name, weight) tuples
+            cfg_scale: Classifier-free guidance scale (None = use preset default)
             on_progress: Progress callback
             cancel_check: Cancellation check
 
@@ -321,21 +379,40 @@ class SDXLPipeline:
         if init_image.mode != "RGB":
             init_image = init_image.convert("RGB")
 
-        config = get_scheduler_config(quality)
+        scheduler_config = get_scheduler_config(quality)
         # Effective steps based on strength (ensure at least 1 to avoid division by zero)
-        effective_steps = max(1, int(config.steps * strength))
-        steps = config.steps
+        effective_steps = max(1, int(scheduler_config.steps * strength))
+        steps = scheduler_config.steps
+
+        # Determine CFG scale - use provided value, preset default, or clamp for Lightning
+        guidance_scale = cfg_scale if cfg_scale is not None else scheduler_config.default_cfg
+        if scheduler_config.use_lightning and guidance_scale > 2.0:
+            logger.warning(
+                f"CFG scale {guidance_scale} too high for Lightning mode, clamping to 2.0"
+            )
+            guidance_scale = 2.0
+
+        # Configure scheduler for Lightning mode if needed
+        self._configure_scheduler_for_lightning(scheduler_config)
 
         # Set up seed
         if seed is None:
             seed = torch.randint(0, 2**32, (1,)).item()
         generator = torch.Generator(device=self._pipe.device).manual_seed(seed)
 
-        # Apply LoRAs
-        if loras:
-            self.lora_manager.apply_loras(self._pipe, loras)
-        elif self.lora_manager._current_loras:
-            self.lora_manager.apply_loras(self._pipe, [])
+        # Prepare system LoRAs for Lightning mode
+        system_lora_paths = None
+        if scheduler_config.use_lightning:
+            lightning_path = self.system_lora_manager.get_lightning_path()
+            if lightning_path:
+                system_lora_paths = [(
+                    self.system_lora_manager.get_lightning_adapter_name(),
+                    str(lightning_path),
+                    1.0,
+                )]
+
+        # Apply LoRAs (system + content)
+        self.lora_manager.apply_loras(self._pipe, loras or [], system_lora_paths)
 
         # Progress tracking
         start_time = time.time()
@@ -360,6 +437,7 @@ class SDXLPipeline:
                 image=init_image,
                 strength=strength,
                 num_inference_steps=steps,
+                guidance_scale=guidance_scale,
                 generator=generator,
                 callback_on_step_end=step_callback,
             )

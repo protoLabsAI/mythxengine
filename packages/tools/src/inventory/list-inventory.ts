@@ -82,6 +82,35 @@ export interface ListInventoryOutput {
 }
 
 /**
+ * All equipment slots in canonical order
+ */
+const EQUIPMENT_SLOTS: EquipmentSlot[] = [
+  "mainHand",
+  "offHand",
+  "head",
+  "body",
+  "hands",
+  "feet",
+  "accessory1",
+  "accessory2",
+];
+
+/**
+ * Get the slot an item is equipped in
+ */
+function getEquippedSlot(
+  inventory: { equipped: Record<EquipmentSlot, string | null> },
+  itemId: string
+): EquipmentSlot | undefined {
+  for (const slot of EQUIPMENT_SLOTS) {
+    if (inventory.equipped[slot] === itemId) {
+      return slot;
+    }
+  }
+  return undefined;
+}
+
+/**
  * List inventory tool definition
  */
 export const listInventoryTool = defineSharedTool({
