@@ -423,3 +423,98 @@ tools/
 ├── expansion/            # World expansion tools
 └── worldpack/            # World pack management
 ```
+
+## React Patterns
+
+### WebSocket Hooks with React Strict Mode
+
+React Strict Mode in development double-mounts components to catch side-effect bugs. This creates race conditions with WebSocket connections:
+
+**The Problem:**
+1. Effect runs, starts WebSocket connection
+2. Cleanup runs immediately (Strict Mode unmount)
+3. Cleanup closes WebSocket, sets ref to `null`
+4. Effect runs again (Strict Mode remount)
+5. Original WebSocket's `onopen` fires after cleanup, but ref is `null`
+6. New connection attempts may fail or race with stale callbacks
+
+**The Solution - Always follow this pattern for WebSocket hooks:**
+
+```typescript
+const wsRef = useRef<WebSocket | null>(null)
+const reconnectAttemptRef = useRef(0)
+
+const connect = useCallback(() => {
+  // Close existing WebSocket before creating new one
+  if (wsRef.current) {
+    const oldWs = wsRef.current
+    wsRef.current = null
+    oldWs.close(1000, 'Reconnecting')
+  }
+
+  const ws = new WebSocket(url)
+  wsRef.current = ws
+
+  ws.onopen = () => {
+    // Check if this WebSocket is still current (handles race conditions)
+    if (wsRef.current !== ws) {
+      ws.close(1000, 'Stale connection')
+      return
+    }
+    // ... handle open
+  }
+
+  ws.onclose = (event) => {
+    // Only process if still current WebSocket
+    if (wsRef.current !== ws) return
+    wsRef.current = null
+    // ... handle close/reconnect
+  }
+}, [url])
+
+useEffect(() => {
+  // Reset reconnect counter on fresh mount
+  reconnectAttemptRef.current = 0
+  connect()
+
+  return () => {
+    const ws = wsRef.current
+    if (ws) {
+      wsRef.current = null  // Clear ref BEFORE closing
+      ws.close(1000, 'Component unmounting')
+    }
+  }
+}, [connect])
+```
+
+**Key rules:**
+1. **Clear ref before closing** - Set `wsRef.current = null` before calling `close()` to prevent stale callbacks
+2. **Check ref in callbacks** - Always verify `wsRef.current === ws` before processing events
+3. **Reset counters on mount** - Don't set reconnect counters to max during cleanup
+4. **Close existing before new** - In `connect()`, close any existing WebSocket first
+
+### Persisting State with useLocalStorage
+
+Use `@uidotdev/usehooks`'s `useLocalStorage` for state that should persist across page refreshes and sync across tabs:
+
+```typescript
+import { useLocalStorage } from '@uidotdev/usehooks'
+
+function useMyHook() {
+  const [persistedState, setPersistedState] = useLocalStorage<MyState | null>('key', null)
+
+  // Keep a ref to the setter for use in callbacks without causing re-renders
+  const setPersistedStateRef = useRef(setPersistedState)
+  setPersistedStateRef.current = setPersistedState
+
+  const someCallback = useCallback(() => {
+    // Use the ref to avoid stale closures and unnecessary deps
+    setPersistedStateRef.current({ ...newState })
+  }, []) // No dependency on setPersistedState needed
+}
+```
+
+**Use cases:**
+- Pending async operations (e.g., image generation requests)
+- User preferences that should sync across tabs
+- Draft state that survives refreshes

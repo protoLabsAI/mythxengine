@@ -201,9 +201,9 @@ export const addItemTool = defineSharedTool({
 
     const inventory = character.inventory as CharacterInventory;
 
-    // Validate quantity is positive
-    if (input.quantity <= 0) {
-      throw new Error("Quantity must be positive");
+    // Check space
+    if (!hasInventorySpace(inventory, 1)) {
+      throw new Error(`Inventory full (${inventory.maxSlots} slots)`);
     }
 
     let newItem: Item;
