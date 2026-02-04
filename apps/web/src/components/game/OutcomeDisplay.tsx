@@ -37,11 +37,11 @@ export interface TestOutcome {
   /** The outcome type */
   outcome: OutcomeType;
   /** The roll result */
-  roll: RollResult;
+  roll?: RollResult;
   /** Target difficulty */
-  difficulty: number;
+  difficulty?: number;
   /** Margin (total - difficulty) */
-  margin: number;
+  margin?: number;
   /** Position used */
   position?: Position;
   /** Effect level */
@@ -116,13 +116,17 @@ export function OutcomeDisplay({
         )}
       >
         <OutcomeBadge outcome={outcome.outcome} variant="compact" />
-        <DiceRollInline
-          expression={outcome.roll.expression}
-          total={outcome.roll.total}
-        />
-        <span className="text-xs font-mono text-[var(--foreground-muted)]">
-          vs {outcome.difficulty} ({outcome.margin >= 0 ? "+" : ""}{outcome.margin})
-        </span>
+        {outcome.roll && (
+          <DiceRollInline
+            expression={outcome.roll.expression}
+            total={outcome.roll.total}
+          />
+        )}
+        {outcome.difficulty !== undefined && outcome.margin !== undefined && (
+          <span className="text-xs font-mono text-[var(--foreground-muted)]">
+            vs {outcome.difficulty} ({outcome.margin >= 0 ? "+" : ""}{outcome.margin})
+          </span>
+        )}
       </div>
     );
   }
@@ -150,40 +154,42 @@ export function OutcomeDisplay({
       </div>
 
       {/* Roll details */}
-      <div className="flex items-center gap-4 p-3 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20 mb-3">
-        <div className="flex-1">
-          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Roll</div>
-          <DiceRollInline
-            expression={outcome.roll.expression}
-            total={outcome.roll.total}
-            className="text-lg"
-          />
-        </div>
-        <div className="text-center">
-          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">vs</div>
-          <div className="text-lg font-bold font-mono text-[var(--foreground-secondary)]">
-            {outcome.difficulty}
+      {outcome.roll && outcome.difficulty !== undefined && outcome.margin !== undefined && (
+        <div className="flex items-center gap-4 p-3 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20 mb-3">
+          <div className="flex-1">
+            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Roll</div>
+            <DiceRollInline
+              expression={outcome.roll.expression}
+              total={outcome.roll.total}
+              className="text-lg"
+            />
+          </div>
+          <div className="text-center">
+            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">vs</div>
+            <div className="text-lg font-bold font-mono text-[var(--foreground-secondary)]">
+              {outcome.difficulty}
+            </div>
+          </div>
+          <div className="text-center">
+            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Margin</div>
+            {/* Margin colors are semantic - indicate outcome tier */}
+            <div
+              className={cn(
+                "text-lg font-bold font-mono",
+                outcome.margin >= 10
+                  ? "text-yellow-400"
+                  : outcome.margin >= 0
+                    ? "text-green-400"
+                    : outcome.margin >= -4
+                      ? "text-amber-400"
+                      : "text-red-400"
+              )}
+            >
+              {outcome.margin >= 0 ? "+" : ""}{outcome.margin}
+            </div>
           </div>
         </div>
-        <div className="text-center">
-          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Margin</div>
-          {/* Margin colors are semantic - indicate outcome tier */}
-          <div
-            className={cn(
-              "text-lg font-bold font-mono",
-              outcome.margin >= 10
-                ? "text-yellow-400"
-                : outcome.margin >= 0
-                  ? "text-green-400"
-                  : outcome.margin >= -4
-                    ? "text-amber-400"
-                    : "text-red-400"
-            )}
-          >
-            {outcome.margin >= 0 ? "+" : ""}{outcome.margin}
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* Context if provided */}
       {outcome.context && (
