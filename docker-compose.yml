@@ -40,6 +40,7 @@ services:
       - USE_TORCH_COMPILE=false
       - USE_FP16=true
       - MAX_QUEUE_SIZE=5
+      - HF_TOKEN=${HF_TOKEN:-}
     volumes:
       - imagegen_models:/models
     depends_on:
