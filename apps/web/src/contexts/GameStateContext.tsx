@@ -62,6 +62,30 @@ export interface Clock {
 }
 
 /**
+ * Connection role for state filtering
+ */
+export type StateRole = "gm" | "player" | "shared";
+
+/**
+ * GM-only state (secrets, hidden NPCs, upcoming events)
+ */
+export interface GMState {
+  secretNotes: string[];
+  hiddenNPCs: CharacterSnapshot[];
+  upcomingEvents: Array<{ id: string; name: string; trigger: string }>;
+  hiddenClocks: Clock[];
+}
+
+/**
+ * Player-specific private state
+ */
+export interface PlayerPrivateState {
+  privateInventory: Array<{ id: string; name: string; secret?: string }>;
+  secretGoals: string[];
+  personalNotes: string[];
+}
+
+/**
  * Full game state managed by this context
  */
 export interface GameState {
@@ -75,6 +99,9 @@ export interface GameState {
   lastUpdated: string | null;
   isLoading: boolean;
   error: string | null;
+  // Role-filtered state partitions
+  gm?: GMState;
+  playerPrivate?: PlayerPrivateState;
 }
 
 /**
@@ -114,6 +141,71 @@ export interface GameStateContextValue {
     updates: Partial<Omit<ParticipantSettings, "participantId">>
   ) => void;
   setControlMode: (participantId: string, mode: ControlMode) => void;
+  // Role-based access
+  role: StateRole;
+  actorId?: string;
+  isGM: boolean;
+  canSeeGMState: boolean;
+}
+
+// ============================================================================
+// State Filtering Utilities
+// ============================================================================
+
+/**
+ * Filter state based on role
+ * - GM sees everything
+ * - Player sees public + their own private state
+ * - Shared sees only public state
+ */
+export function getVisibleState(
+  fullState: GameState,
+  role: StateRole,
+  _actorId?: string
+): GameState {
+  // GM sees everything
+  if (role === "gm") {
+    return fullState;
+  }
+
+  // Player sees public state + their own private state
+  if (role === "player") {
+    return {
+      ...fullState,
+      // Remove GM-only state
+      gm: undefined,
+      // Keep player private state only if it matches actorId
+      // (Server should only send relevant private state anyway)
+      playerPrivate: fullState.playerPrivate,
+      // Filter out hidden NPCs from characters list
+      characters: fullState.characters.filter((c) => {
+        // If character is in hiddenNPCs, only show to GM
+        const isHidden = fullState.gm?.hiddenNPCs.some((h) => h.id === c.id);
+        return !isHidden;
+      }),
+      // Filter out hidden clocks
+      clocks: fullState.clocks.filter((c) => {
+        const isHidden = fullState.gm?.hiddenClocks?.some((h) => h.id === c.id);
+        return !isHidden;
+      }),
+    };
+  }
+
+  // Shared/spectator sees only public state
+  return {
+    ...fullState,
+    gm: undefined,
+    playerPrivate: undefined,
+    // Filter out hidden content
+    characters: fullState.characters.filter((c) => {
+      const isHidden = fullState.gm?.hiddenNPCs.some((h) => h.id === c.id);
+      return !isHidden;
+    }),
+    clocks: fullState.clocks.filter((c) => {
+      const isHidden = fullState.gm?.hiddenClocks?.some((h) => h.id === c.id);
+      return !isHidden;
+    }),
+  };
 }
 
 // ============================================================================
@@ -270,12 +362,18 @@ interface GameStateProviderProps {
   children: ReactNode;
   sessionId: string;
   initialSnapshot?: GameSnapshot;
+  /** Connection role for state filtering (default: "shared") */
+  role?: StateRole;
+  /** Actor ID for player-specific state access */
+  actorId?: string;
 }
 
 export function GameStateProvider({
   children,
   sessionId,
   initialSnapshot,
+  role = "shared",
+  actorId,
 }: GameStateProviderProps) {
   const [state, dispatch] = useReducer(
     gameStateReducer,
@@ -298,12 +396,17 @@ export function GameStateProvider({
   );
 
   /**
-   * Fetch fresh state from the server
+   * Fetch fresh state from the server with role-based filtering
    */
   const refreshState = useCallback(async () => {
     dispatch({ type: "SET_LOADING", payload: true });
     try {
-      const response = await fetch(`/api/sessions/${sessionId}`);
+      // Include role and actorId in the request for server-side filtering
+      const params = new URLSearchParams({ role });
+      if (actorId) {
+        params.set("actorId", actorId);
+      }
+      const response = await fetch(`/api/sessions/${sessionId}?${params.toString()}`);
       if (!response.ok) {
         throw new Error(`Failed to fetch session: ${response.statusText}`);
       }
@@ -316,7 +419,7 @@ export function GameStateProvider({
       dispatch({ type: "SET_ERROR", payload: message });
       console.error("[GameStateContext] Failed to refresh state:", error);
     }
-  }, [sessionId]);
+  }, [sessionId, role, actorId]);
 
   /**
    * Auto-load session data on mount if no initialSnapshot provided
@@ -379,8 +482,11 @@ export function GameStateProvider({
     [updateParticipant]
   );
 
+  // Compute visibility-filtered state for consumers
+  const visibleState = getVisibleState(state, role, actorId);
+
   const value: GameStateContextValue = {
-    state,
+    state: visibleState,
     dispatch,
     refreshState,
     getCharacter,
@@ -388,6 +494,11 @@ export function GameStateProvider({
     getParticipant,
     updateParticipant,
     setControlMode,
+    // Role-based access
+    role,
+    actorId,
+    isGM: role === "gm",
+    canSeeGMState: role === "gm",
   };
 
   return (

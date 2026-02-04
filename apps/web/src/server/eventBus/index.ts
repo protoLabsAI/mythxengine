@@ -23,6 +23,9 @@ import type { EventBusProvider, BusEvent, EventHandler, PatternHandler } from '.
 export * from './types'
 export { MemoryEventBusProvider } from './providers/memory'
 
+// Re-export adapters
+export * from './adapters'
+
 /**
  * Global symbol for EventBus instance
  * Using globalThis ensures the same instance is shared across Next.js module boundaries

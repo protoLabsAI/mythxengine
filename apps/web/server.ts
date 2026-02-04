@@ -21,14 +21,16 @@ import { z } from 'zod'
 import { getPayload } from 'payload'
 import config from './src/payload.config'
 import { getEventBus, closeEventBus, Channels } from './src/server/eventBus'
-
-/**
- * Extended WebSocket interface with custom properties for connection tracking
- */
-interface ExtendedWebSocket extends WebSocket {
-  isAlive?: boolean
-  isService?: boolean
-}
+import {
+  type ExtendedWebSocket,
+  type SessionConnections,
+  type ConnectionRole,
+  createSessionConnections,
+  addConnection,
+  removeConnection,
+  hasConnections,
+  parseConnectionParams,
+} from './src/server/websocket/types'
 
 // Schema for incoming WebSocket messages
 const ClientMessageSchema = z.object({
@@ -50,8 +52,8 @@ const handle = app.getRequestHandler()
 // Initialize event bus
 const eventBus = getEventBus()
 
-// Track WebSocket connections by session
-const sessionConnections = new Map<string, Set<ExtendedWebSocket>>()
+// Track WebSocket connections by session with role-based routing
+const sessionConnections = new Map<string, SessionConnections>()
 
 // Track service WebSocket connections
 const serviceConnections = new Map<string, ExtendedWebSocket>()
@@ -126,13 +128,15 @@ app.prepare().then(async () => {
 
     // Match /ws/game/:sessionId (multiplayer game WebSocket)
     // NOTE: Must be outside /api/ to avoid Payload CMS catch-all route
-    const gameWsMatch = pathname?.match(/^\/ws\/game\/([^/]+)$/)
+    // URL format: /ws/game/:sessionId?role=gm|player|shared&actorId=xxx
+    const gameWsMatch = pathname?.match(/^\/ws\/game\/([^/?]+)/)
     if (gameWsMatch) {
       const sessionId = gameWsMatch[1]
+      const { role, actorId } = parseConnectionParams(req.url || '')
 
       wss.handleUpgrade(req, socket, head, (ws) => {
         wss.emit('connection', ws, req)
-        handleGameWebSocketConnection(ws as ExtendedWebSocket, sessionId)
+        handleGameWebSocketConnection(ws as ExtendedWebSocket, sessionId, role, actorId)
       })
       return
     }
@@ -203,21 +207,29 @@ app.prepare().then(async () => {
 
   // Game WebSocket connection handler
   // The sessionId param may be either a session ID or a packId (for world generation)
-  async function handleGameWebSocketConnection(ws: ExtendedWebSocket, sessionId: string) {
-    console.log(`[Game-WS] Client connected: id=${sessionId}`)
+  async function handleGameWebSocketConnection(
+    ws: ExtendedWebSocket,
+    sessionId: string,
+    role: ConnectionRole = 'shared',
+    actorId?: string
+  ) {
+    console.log(`[Game-WS] Client connected: id=${sessionId} role=${role} actorId=${actorId ?? 'none'}`)
 
-    // Mark as alive for ping/pong
+    // Mark as alive for ping/pong and store connection metadata
     ws.isAlive = true
+    ws.role = role
+    ws.actorId = actorId
+    ws.sessionId = sessionId
 
     ws.on('pong', () => {
       ws.isAlive = true
     })
 
-    // Track connection
+    // Track connection with role-based routing
     if (!sessionConnections.has(sessionId)) {
-      sessionConnections.set(sessionId, new Set())
+      sessionConnections.set(sessionId, createSessionConnections())
     }
-    sessionConnections.get(sessionId)!.add(ws)
+    addConnection(sessionConnections.get(sessionId)!, ws, role, actorId)
 
     // Look up session to get worldPackId for proper channel subscription
     // If not found as session, it might be a packId directly (for world generation)
@@ -336,7 +348,7 @@ app.prepare().then(async () => {
             type: message.type,
             channel: message.channel,
             timestamp: Date.now(),
-            source: { type: 'client', role: 'player' }, // TODO: Get role from auth
+            source: { type: 'client', role, actorId },
             sessionId,
             payload: message.payload,
           })
@@ -348,7 +360,7 @@ app.prepare().then(async () => {
 
     // Cleanup on close
     ws.on('close', (code, reason) => {
-      console.log(`[Game-WS] Connection closed: code=${code} reason=${reason?.toString()}`)
+      console.log(`[Game-WS] Connection closed: code=${code} reason=${reason?.toString()} role=${role}`)
       unsubState()
       unsubWorldGen()
       unsubChat()
@@ -356,8 +368,8 @@ app.prepare().then(async () => {
 
       const connections = sessionConnections.get(sessionId)
       if (connections) {
-        connections.delete(ws)
-        if (connections.size === 0) {
+        removeConnection(connections, ws)
+        if (!hasConnections(connections)) {
           sessionConnections.delete(sessionId)
         }
       }
