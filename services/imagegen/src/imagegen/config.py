@@ -81,8 +81,14 @@ class Config:
     lora_dir: Path = field(
         default_factory=lambda: Path(os.getenv("LORA_DIR", "./models/loras"))
     )
+    system_lora_dir: Path = field(
+        default_factory=lambda: Path(os.getenv("SYSTEM_LORA_DIR", "./models/system_loras"))
+    )
     model_cache_dir: Path = field(
         default_factory=lambda: Path(os.getenv("MODEL_CACHE_DIR", "./models/sdxl"))
+    )
+    use_lightning: bool = field(
+        default_factory=lambda: _parse_bool("USE_LIGHTNING", True)
     )
 
     # Queue settings

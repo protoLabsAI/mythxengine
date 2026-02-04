@@ -90,7 +90,7 @@ export interface ImageGenOptions {
   steps?: number
   cfgScale?: number
   seed?: number
-  quality?: 'fast' | 'standard' | 'highest'
+  quality?: 'lightning' | 'fast' | 'standard' | 'highest'
   loras?: LoraConfig[]
   initImageUrl?: string
   strength?: number
@@ -98,6 +98,10 @@ export interface ImageGenOptions {
   characterId?: string
   /** World pack entity context (for entity-linked images) */
   entityContext?: EntityContext
+  /** Run pixel art cleanup post-processing */
+  pixelCleanup?: boolean
+  /** Upscale factor after pixel cleanup (1-8, nearest neighbor) */
+  pixelUpscale?: number
 }
 
 /**
@@ -197,7 +201,7 @@ export function useImageGen(sessionId: string) {
     progress: {
       phase: 'idle',
       step: 0,
-      totalSteps: 30,
+      totalSteps: 4, // Lightning default
       progress: 0,
       message: 'Ready',
     },
@@ -482,7 +486,7 @@ export function useImageGen(sessionId: string) {
               progress: {
                 phase: 'idle',
                 step: 0,
-                totalSteps: 30,
+                totalSteps: 4, // Lightning default
                 progress: 0,
                 message: 'Previous generation lost (timeout)',
               },
@@ -539,7 +543,7 @@ export function useImageGen(sessionId: string) {
       currentRequestIdRef.current = requestId
 
       // Save pending request for reconnection
-      const totalSteps = options.steps || 30
+      const totalSteps = options.steps || 4 // Lightning default
       setPendingRequestRef.current({
         requestId,
         sessionId,
@@ -553,7 +557,7 @@ export function useImageGen(sessionId: string) {
         progress: {
           phase: 'queued',
           step: 0,
-          totalSteps: options.steps || 30,
+          totalSteps: options.steps || 4, // Lightning default
           progress: 0,
           message: 'Sending request...',
         },
@@ -573,10 +577,10 @@ export function useImageGen(sessionId: string) {
           negativePrompt: options.negativePrompt,
           width: options.width || 1024,
           height: options.height || 1024,
-          steps: options.steps || 30,
-          cfgScale: options.cfgScale || 7.5,
+          steps: options.steps || 4, // Lightning default
+          cfgScale: options.cfgScale || 1.5, // Lightning default
           seed: options.seed,
-          quality: options.quality || 'standard',
+          quality: options.quality || 'lightning',
           loras: options.loras,
           initImageUrl: options.initImageUrl,
           strength: options.strength,
@@ -587,6 +591,9 @@ export function useImageGen(sessionId: string) {
           entityType: options.entityContext?.entityType,
           entityId: options.entityContext?.entityId,
           imageRole: options.entityContext?.imageRole,
+          // Pixel art post-processing
+          pixelCleanup: options.pixelCleanup,
+          pixelUpscale: options.pixelUpscale,
         },
       }
 
@@ -621,7 +628,7 @@ export function useImageGen(sessionId: string) {
       progress: {
         phase: 'idle',
         step: 0,
-        totalSteps: 30,
+        totalSteps: 4, // Lightning default
         progress: 0,
         message: 'Ready',
       },

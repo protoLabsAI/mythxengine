@@ -37,8 +37,10 @@ services:
       - PAYLOAD_API_KEY=${PAYLOAD_API_KEY:-}
       - MODEL_CACHE_DIR=/models/sdxl
       - LORA_DIR=/models/loras
+      - SYSTEM_LORA_DIR=/models/system_loras
       - USE_TORCH_COMPILE=false
       - USE_FP16=true
+      - USE_LIGHTNING=true
       - MAX_QUEUE_SIZE=5
       - HF_TOKEN=${HF_TOKEN:-}
     volumes:
