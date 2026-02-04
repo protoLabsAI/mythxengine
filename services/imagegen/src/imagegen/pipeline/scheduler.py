@@ -10,6 +10,7 @@ class QualityPreset(str, Enum):
     FAST = "fast"
     STANDARD = "standard"
     HIGHEST = "highest"
+    LIGHTNING = "lightning"  # SDXL Lightning 4-step mode
 
 
 @dataclass
@@ -20,6 +21,9 @@ class SchedulerConfig:
     use_refiner: bool
     refiner_start: float  # Fraction of steps where refiner takes over
     scheduler_type: str = "euler_discrete"
+    use_lightning: bool = False  # Whether to use SDXL Lightning LoRA
+    timestep_spacing: str = "leading"  # "trailing" required for Lightning
+    default_cfg: float = 7.5  # Lightning requires 1.0-2.0
 
 
 QUALITY_PRESETS: dict[QualityPreset, SchedulerConfig] = {
@@ -37,6 +41,14 @@ QUALITY_PRESETS: dict[QualityPreset, SchedulerConfig] = {
         steps=40,
         use_refiner=True,
         refiner_start=0.7,  # Refiner handles last 30% of denoising
+    ),
+    QualityPreset.LIGHTNING: SchedulerConfig(
+        steps=4,
+        use_refiner=False,
+        refiner_start=1.0,
+        use_lightning=True,
+        timestep_spacing="trailing",
+        default_cfg=1.5,
     ),
 }
 

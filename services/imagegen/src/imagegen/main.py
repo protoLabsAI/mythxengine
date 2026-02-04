@@ -271,6 +271,7 @@ class ImageGenService:
                     seed=payload.seed,
                     quality=payload.quality.value,
                     loras=loras,
+                    cfg_scale=payload.cfgScale,
                     on_progress=sync_progress,
                     cancel_check=cancel_token,
                 )
@@ -285,6 +286,7 @@ class ImageGenService:
                     seed=payload.seed,
                     quality=payload.quality.value,
                     loras=loras,
+                    cfg_scale=payload.cfgScale,
                     on_progress=sync_progress,
                     cancel_check=cancel_token,
                 )
@@ -302,6 +304,30 @@ class ImageGenService:
                     )
                 )
                 return
+
+            # Pixel art cleanup if requested
+            if payload.pixelCleanup:
+                await self._send_progress(
+                    request_id,
+                    phase=GenerationPhase.REFINING,
+                    step=payload.steps,
+                    total_steps=payload.steps,
+                    progress=90,
+                    message="Cleaning up pixel art...",
+                )
+
+                from .postprocess import cleanup_pixel_art
+
+                result.image = await asyncio.to_thread(
+                    cleanup_pixel_art,
+                    result.image,
+                    reduce_palette=True,
+                    max_colors=64,
+                    upscale_factor=payload.pixelUpscale,
+                )
+                # Update dimensions after cleanup/upscale
+                result.width = result.image.width
+                result.height = result.image.height
 
             # Upload to PayloadCMS
             await self._send_progress(
