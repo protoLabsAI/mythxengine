@@ -36,11 +36,33 @@ export {
   type ModifyGoldOutput,
 } from "./modify-gold.js";
 
+export {
+  equipItemTool,
+  type EquipItemInput,
+  type EquipItemOutput,
+} from "./equip-item.js";
+
+export {
+  unequipItemTool,
+  type UnequipItemInput,
+  type UnequipItemOutput,
+} from "./unequip-item.js";
+
+export {
+  useItemTool,
+  type UseItemInput,
+  type UseItemOutput,
+  type ItemEffectResult,
+} from "./use-item.js";
+
 import { upgradeInventoryTool } from "./upgrade-inventory.js";
 import { listInventoryTool } from "./list-inventory.js";
 import { addItemTool } from "./add-item.js";
 import { removeItemTool } from "./remove-item.js";
 import { modifyGoldTool } from "./modify-gold.js";
+import { equipItemTool } from "./equip-item.js";
+import { unequipItemTool } from "./unequip-item.js";
+import { useItemTool } from "./use-item.js";
 
 /**
  * All inventory tools
@@ -51,4 +73,7 @@ export const inventoryTools = [
   addItemTool,
   removeItemTool,
   modifyGoldTool,
+  equipItemTool,
+  unequipItemTool,
+  useItemTool,
 ];
