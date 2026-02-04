@@ -46,6 +46,38 @@ export interface LoraConfig {
 }
 
 /**
+ * Entity types that can have associated images
+ */
+export type ImageEntityType =
+  | 'world'
+  | 'archetype'
+  | 'npc'
+  | 'monster'
+  | 'location'
+  | 'item'
+  | 'encounter'
+  | 'faction'
+
+/**
+ * Image roles for different visual contexts
+ */
+export type ImageRole = 'portrait' | 'fullBody' | 'icon' | 'banner' | 'scene' | 'token'
+
+/**
+ * World pack entity context for image generation
+ */
+export interface EntityContext {
+  /** World pack ID */
+  worldPackId: string
+  /** Type of entity */
+  entityType: ImageEntityType
+  /** Entity ID within the world pack */
+  entityId: string
+  /** Role/purpose of the image */
+  imageRole: ImageRole
+}
+
+/**
  * Image generation request options
  */
 export interface ImageGenOptions {
@@ -63,6 +95,8 @@ export interface ImageGenOptions {
   strength?: number
   sessionId?: string
   characterId?: string
+  /** World pack entity context (for entity-linked images) */
+  entityContext?: EntityContext
 }
 
 /**
@@ -403,6 +437,11 @@ export function useImageGen(sessionId: string) {
           strength: options.strength,
           sessionId: options.sessionId || sessionId,
           characterId: options.characterId,
+          // World pack entity context
+          worldPackId: options.entityContext?.worldPackId,
+          entityType: options.entityContext?.entityType,
+          entityId: options.entityContext?.entityId,
+          imageRole: options.entityContext?.imageRole,
         },
       }
 

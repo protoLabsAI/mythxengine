@@ -49,6 +49,12 @@ class PayloadUploader:
         alt_text: str | None = None,
         session_id: str | None = None,
         character_id: str | None = None,
+        world_pack_id: str | None = None,
+        entity_type: str | None = None,
+        entity_id: str | None = None,
+        image_role: str | None = None,
+        generation_prompt: str | None = None,
+        generation_seed: int | None = None,
     ) -> tuple[str, str]:
         """Upload an image to PayloadCMS.
 
@@ -58,6 +64,12 @@ class PayloadUploader:
             alt_text: Alt text for the image
             session_id: Associated session ID (metadata)
             character_id: Associated character ID (metadata)
+            world_pack_id: Associated world pack ID (for entity images)
+            entity_type: Type of entity (archetype, npc, monster, etc.)
+            entity_id: ID of the entity within the world pack
+            image_role: Role/purpose of the image (portrait, scene, etc.)
+            generation_prompt: Prompt used to generate the image (for regeneration)
+            generation_seed: Seed used for generation (for reproducibility)
 
         Returns:
             Tuple of (image_url, media_id)
@@ -80,6 +92,20 @@ class PayloadUploader:
             data["sessionId"] = session_id
         if character_id:
             data["characterId"] = character_id
+        # Include world pack entity context
+        if world_pack_id:
+            data["worldPackId"] = world_pack_id
+        if entity_type:
+            data["entityType"] = entity_type
+        if entity_id:
+            data["entityId"] = entity_id
+        if image_role:
+            data["imageRole"] = image_role
+        # Include generation metadata for reproducibility
+        if generation_prompt:
+            data["generationPrompt"] = generation_prompt
+        if generation_seed is not None:
+            data["generationSeed"] = str(generation_seed)
 
         # Add headers
         headers = {}

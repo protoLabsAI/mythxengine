@@ -322,6 +322,14 @@ class ImageGenService:
                 alt_text=alt_text,
                 session_id=payload.sessionId,
                 character_id=payload.characterId,
+                # World pack entity context
+                world_pack_id=payload.worldPackId,
+                entity_type=payload.entityType.value if payload.entityType else None,
+                entity_id=payload.entityId,
+                image_role=payload.imageRole.value if payload.imageRole else None,
+                # Generation metadata for reproducibility
+                generation_prompt=payload.prompt,
+                generation_seed=result.seed,
             )
 
             # Send completion
