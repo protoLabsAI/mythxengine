@@ -10,6 +10,7 @@ import {
   ReactNode,
 } from "react";
 import type { BusEvent, EventSource } from "@/server/eventBus/types";
+import type { ConnectionRole } from "@/server/websocket/types";
 
 // ============================================================================
 // Types
@@ -19,7 +20,6 @@ import type { BusEvent, EventSource } from "@/server/eventBus/types";
  * Handler for bus events
  */
 export type EventBusHandler<T = unknown> = (event: BusEvent<T>) => void;
-
 
 /**
  * WebSocket connection state
@@ -60,6 +60,10 @@ const EventBusContext = createContext<EventBusContextValue | null>(null);
 interface EventBusProviderProps {
   children: ReactNode;
   sessionId: string;
+  /** Connection role for event routing (default: "shared") */
+  role?: ConnectionRole;
+  /** Actor ID for player connections */
+  actorId?: string;
   /** Auto-reconnect on disconnect (default: true) */
   autoReconnect?: boolean;
   /** Reconnect delay in ms (default: 1000, uses exponential backoff) */
@@ -71,6 +75,8 @@ interface EventBusProviderProps {
 export function EventBusProvider({
   children,
   sessionId,
+  role = "shared",
+  actorId,
   autoReconnect = true,
   reconnectDelay = 1000,
   maxReconnectAttempts = 5,
@@ -83,6 +89,11 @@ export function EventBusProvider({
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimerRef = useRef<NodeJS.Timeout | null>(null);
   const hasConnectedRef = useRef(false);
+
+  // Message deduplication - track last 1000 message IDs
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const seenIdsOrderRef = useRef<string[]>([]);
+  const MAX_SEEN_IDS = 1000;
 
   /**
    * Get or create subscription set for a channel
@@ -104,14 +115,20 @@ export function EventBusProvider({
       return;
     }
 
-    // Build WebSocket URL
+    // Build WebSocket URL with role-based routing
     const protocol =
       typeof window !== "undefined" && window.location.protocol === "https:"
         ? "wss:"
         : "ws:";
     const host =
       typeof window !== "undefined" ? window.location.host : "localhost:3000";
-    const url = `${protocol}//${host}/ws/game/${sessionId}`;
+
+    // Add role and actorId as query params for role-based routing
+    const params = new URLSearchParams({ role });
+    if (actorId) {
+      params.set("actorId", actorId);
+    }
+    const url = `${protocol}//${host}/ws/game/${sessionId}?${params.toString()}`;
 
     console.log("[EventBusContext] Connecting to:", url);
     setConnectionState("connecting");
@@ -129,6 +146,27 @@ export function EventBusProvider({
     ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data) as BusEvent;
+
+        // Message deduplication - skip if we've already seen this ID
+        if (data.id && seenIdsRef.current.has(data.id)) {
+          console.debug("[EventBusContext] Skipping duplicate message:", data.id);
+          return;
+        }
+
+        // Track this message ID for deduplication
+        if (data.id) {
+          seenIdsRef.current.add(data.id);
+          seenIdsOrderRef.current.push(data.id);
+
+          // LRU cleanup - remove oldest IDs when we exceed max
+          while (seenIdsOrderRef.current.length > MAX_SEEN_IDS) {
+            const oldestId = seenIdsOrderRef.current.shift();
+            if (oldestId) {
+              seenIdsRef.current.delete(oldestId);
+            }
+          }
+        }
+
         setLastEvent(data);
 
         // Dispatch to channel subscribers
@@ -187,7 +225,7 @@ export function EventBusProvider({
       }
       setConnectionState("error");
     };
-  }, [sessionId, autoReconnect, reconnectDelay, maxReconnectAttempts]);
+  }, [sessionId, role, actorId, autoReconnect, reconnectDelay, maxReconnectAttempts]);
 
   /**
    * Disconnect from WebSocket
@@ -245,14 +283,14 @@ export function EventBusProvider({
         type,
         channel,
         timestamp: Date.now(),
-        source: { type: "client", role: "player" } as EventSource,
+        source: { type: "client", role, actorId } as EventSource,
         sessionId,
         payload,
       };
 
       wsRef.current.send(JSON.stringify(event));
     },
-    [sessionId]
+    [sessionId, role, actorId]
   );
 
   // Connect on mount with small delay to let server initialize

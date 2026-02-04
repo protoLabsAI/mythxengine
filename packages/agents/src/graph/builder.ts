@@ -11,7 +11,7 @@ import { AIMessage, type BaseMessageLike } from "@langchain/core/messages";
 import { MemorySaver, START, StateGraph, END } from "@langchain/langgraph";
 // Ambient module declaration in src/copilotkit-sdk.d.ts
 import { copilotkitEmitState } from "@copilotkit/sdk-js/langgraph";
-import type { ISessionManager, IWorldPackManager, SessionState, Character, Player } from "@rpg-mcp/types";
+import type { ISessionManager, IWorldPackManager, SessionState, Character, Player, BusEvent } from "@rpg-mcp/types";
 
 import {
   RPGAgentStateAnnotation,
@@ -21,6 +21,7 @@ import {
   type CombatSnapshot,
   type TimeSnapshot,
   type CopilotKitContextItem,
+  type GameEventForSync,
 } from "./state.js";
 import type { RPGDeepAgent } from "../rpg-deep-agent.js";
 
@@ -235,6 +236,22 @@ function buildGameContext(session: SessionState): string {
   }
 
   return lines.join("\n");
+}
+
+// ============================================================================
+// Event Conversion
+// ============================================================================
+
+/**
+ * Convert BusEvent from tool execution to GameEventForSync for CopilotKit state
+ * This bridges the cross-process gap: tools emit BusEvents, CopilotKit syncs GameEventForSync
+ */
+function busEventToGameEvent(event: BusEvent): GameEventForSync {
+  return {
+    type: event.type,
+    timestamp: new Date(event.timestamp).toISOString(),
+    payload: event.payload as Record<string, unknown>,
+  };
 }
 
 // ============================================================================
@@ -484,6 +501,11 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
       const result = await agent.invoke({ messages: contextMessages });
       console.log("[rpgAgentNode] Deep agent returned in", Date.now() - startTime, "ms");
 
+      // Drain events collected during tool execution
+      // These will be synced to frontend via CopilotKit state
+      const collectedEvents = agent.drainEvents();
+      console.log("[rpgAgentNode] Collected", collectedEvents.length, "events during execution");
+
       // Extract the response content
       const resultObj = result as {
         messages?: Array<{ content: string }>;
@@ -522,9 +544,13 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
       // Create response message
       const responseMessage = new AIMessage({ content: responseContent });
 
+      // Convert collected events to GameEventForSync format
+      const pendingEvents = collectedEvents.map(busEventToGameEvent);
+
       return {
         messages: [responseMessage],
         gameSnapshot,
+        pendingEvents,
       };
     } catch (error) {
       console.error("RPG Agent error:", error);

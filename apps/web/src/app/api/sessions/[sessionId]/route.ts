@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
 import { getPayload } from "payload";
 import config from "@/payload.config";
+import { z } from "zod";
+
+// Role type for state filtering
+type StateRole = "gm" | "player" | "shared";
+
+// Query params validation schema
+const QueryParamsSchema = z.object({
+  role: z.enum(["gm", "player", "shared"]).optional().default("shared"),
+  actorId: z.string().optional(),
+});
 
 // Types for session data parsing
 interface SessionCharacter {
@@ -9,6 +19,7 @@ interface SessionCharacter {
   hp?: { current?: number; max?: number } | number;
   maxHp?: number;
   conditions?: Array<{ name: string } | string>;
+  hidden?: boolean; // GM-only flag
 }
 
 interface SessionPlayer {
@@ -27,6 +38,16 @@ interface SessionState {
     turnOrder?: string[];
   };
   gameTime?: { day?: number; hour?: number; minute?: number };
+  // GM-only data
+  gmNotes?: string[];
+  hiddenNPCs?: SessionCharacter[];
+  upcomingEvents?: Array<{ id: string; name: string; trigger: string }>;
+  // Player private data (keyed by actorId)
+  playerPrivate?: Record<string, {
+    privateInventory?: Array<{ id: string; name: string; secret?: string }>;
+    secretGoals?: string[];
+    personalNotes?: string[];
+  }>;
 }
 
 export async function GET(
@@ -34,6 +55,29 @@ export async function GET(
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+
+  // Parse and validate query params
+  const url = new URL(request.url);
+  const searchParams = Object.fromEntries(url.searchParams.entries());
+  
+  const parseResult = QueryParamsSchema.safeParse(searchParams);
+  if (!parseResult.success) {
+    return NextResponse.json(
+      { error: "Invalid query parameters", details: parseResult.error.format() },
+      { status: 400 }
+    );
+  }
+
+  const { role: roleParam, actorId } = parseResult.data;
+  
+  // TODO: SECURITY - Currently trusting client-supplied role/actorId
+  // This should be replaced with server-side authentication:
+  // 1. Get authenticated user from Payload session
+  // 2. Look up user's membership in this session
+  // 3. Derive role from membership (host = gm, member = player)
+  // 4. Derive actorId from user's assigned character
+  // 5. Enforce ACL before including GM-only or player-private sections
+  const role: StateRole = roleParam;
 
   try {
     const payload = await getPayload({ config });
@@ -56,8 +100,15 @@ export async function GET(
     const doc = result.docs[0];
     const state = (doc.state ?? {}) as SessionState;
 
-    // Build a game snapshot from the session data
-    const characters = Object.values(state.characters ?? {}).map((char) => {
+    // Build a game snapshot from the session data with role-based filtering
+    const allCharacters = Object.values(state.characters ?? {});
+
+    // Filter characters based on role
+    const visibleCharacters = role === "gm"
+      ? allCharacters // GM sees all
+      : allCharacters.filter((char) => !char.hidden); // Others don't see hidden
+
+    const characters = visibleCharacters.map((char) => {
       const hpValue = typeof char.hp === 'object' ? char.hp : { current: char.hp, max: char.maxHp };
       return {
         id: char.id,
@@ -96,7 +147,9 @@ export async function GET(
       : null;
 
     const gameTime = doc.gameTime ?? state.gameTime;
-    const gameSnapshot = {
+
+    // Build base game snapshot
+    const gameSnapshot: Record<string, unknown> = {
       sessionId: doc.sessionId,
       worldPackId: doc.worldPackId ?? state.worldPackId ?? null,
       characters,
@@ -109,6 +162,31 @@ export async function GET(
       },
       lastUpdated: doc.updatedAt ?? new Date().toISOString(),
     };
+
+    // Include GM-only state if role is GM
+    if (role === "gm") {
+      gameSnapshot.gm = {
+        secretNotes: state.gmNotes ?? [],
+        hiddenNPCs: (state.hiddenNPCs ?? []).map((npc) => {
+          const hpValue = typeof npc.hp === 'object' ? npc.hp : { current: npc.hp, max: npc.maxHp };
+          return {
+            id: npc.id,
+            name: npc.name,
+            hp: hpValue?.current ?? 0,
+            maxHp: hpValue?.max ?? npc.maxHp ?? 10,
+            conditions: (npc.conditions ?? []).map((c) => typeof c === 'string' ? c : c.name),
+            isPlayer: false,
+          };
+        }),
+        upcomingEvents: state.upcomingEvents ?? [],
+        hiddenClocks: [], // TODO: Add hidden clocks support
+      };
+    }
+
+    // Include player-specific private state if role is player and actorId matches
+    if (role === "player" && actorId && state.playerPrivate?.[actorId]) {
+      gameSnapshot.playerPrivate = state.playerPrivate[actorId];
+    }
 
     return NextResponse.json({
       session: {
