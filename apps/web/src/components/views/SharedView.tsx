@@ -6,8 +6,10 @@ import {
   CharacterCardList,
   CombatStatus,
   TimeTracker,
+  ClockList,
   OutcomePanel,
 } from "@/components/game";
+import { ConnectionStatusInline } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 /**
@@ -105,31 +107,7 @@ export function SharedView({
               <h3 className="text-sm font-medium text-gray-400 mb-3">
                 Clocks
               </h3>
-              <div className="grid grid-cols-2 gap-2">
-                {clocks.map((clock) => (
-                  <div
-                    key={clock.id}
-                    className="p-2 bg-gray-800/50 rounded border border-gray-700"
-                  >
-                    <div className="text-xs text-gray-400 mb-1">{clock.name}</div>
-                    <div className="flex gap-1">
-                      {Array.from({ length: clock.segments }, (_, i) => (
-                        <div
-                          key={i}
-                          className={cn(
-                            "w-3 h-3 rounded-sm",
-                            i < clock.filled
-                              ? clock.type === "countdown"
-                                ? "bg-amber-500"
-                                : "bg-blue-500"
-                              : "bg-gray-600"
-                          )}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ClockList clocks={clocks} variant="compact" />
             </section>
           )}
         </div>
@@ -137,17 +115,10 @@ export function SharedView({
         {/* Connection status footer */}
         <div className="p-3 border-t border-gray-800 flex items-center justify-between">
           <span className="text-xs text-gray-600">Shared Display</span>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-600">
-              {isConnected ? "Live" : "Disconnected"}
-            </span>
-            <div
-              className={cn(
-                "w-2 h-2 rounded-full",
-                isConnected ? "bg-green-500 animate-pixel-pulse" : "bg-red-500"
-              )}
-            />
-          </div>
+          <ConnectionStatusInline
+            status={isConnected ? "connected" : "disconnected"}
+            label={isConnected ? "Live" : "Disconnected"}
+          />
         </div>
       </aside>
 

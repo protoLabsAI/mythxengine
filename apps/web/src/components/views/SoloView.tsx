@@ -6,7 +6,7 @@ import { useEventBusContext } from "@/contexts/EventBusContext";
 import { useStage } from "@/contexts/StageContext";
 import { PixelWindow } from "@/components/fantasy";
 import { SplitLayout } from "@/components/layouts";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, SidebarHeader } from "@/components/ui";
 import {
   CharacterCard,
   TimeTrackerInline,
@@ -143,22 +143,13 @@ export function SoloView({
 
   // Status Rail Header
   const StatusRailHeader = (
-    <div
-      className={cn(
-        "px-3 py-2 flex items-center justify-between",
-        "border-b-4 border-[var(--primary)]"
-      )}
+    <SidebarHeader
+      title="SOLO"
+      variant="pixel"
+      connectionStatus={isConnected ? "connected" : "disconnected"}
     >
-      <span className="font-pixel text-[10px] text-[var(--primary)]">SOLO</span>
       <TimeTrackerInline time={time} />
-      <div
-        className={cn(
-          "w-2 h-2",
-          isConnected ? "bg-green-500" : "bg-red-500"
-        )}
-        title={isConnected ? "Connected" : "Disconnected"}
-      />
-    </div>
+    </SidebarHeader>
   );
 
   // Status Rail Content

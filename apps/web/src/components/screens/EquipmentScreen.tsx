@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import type {
   Item,
   EquipmentSlot,
@@ -92,12 +93,6 @@ export interface EquipmentScreenProps {
   /** Additional CSS classes */
   className?: string;
 }
-
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface =
-  "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * EquipmentScreen - Dedicated equipment management screen

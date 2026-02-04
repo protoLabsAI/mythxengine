@@ -5,11 +5,7 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { getGenreIconId } from "@rpg-mcp/mythx-theme/icons";
 import { cn } from "@/lib/utils";
-
-/**
- * Pixel-perfect container styles using CSS variables (Tailwind v4 shorthand)
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
+import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 
 /**
  * World tier types

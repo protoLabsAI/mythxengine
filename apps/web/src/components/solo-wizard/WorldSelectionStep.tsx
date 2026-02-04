@@ -6,17 +6,13 @@ import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { getGenreIconId } from "@rpg-mcp/mythx-theme/icons";
 import { cn } from "@/lib/utils";
+import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import {
   WorldFilters,
   WorldCardSkeleton,
   type WorldFiltersState,
 } from "@/components/world-library";
 import type { WorldData } from "./types";
-
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
  * API response validation schema

@@ -4,13 +4,9 @@ import { PixelCard } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { ConditionList } from "./ConditionBadge";
-
-/**
- * Pixel-perfect container styles using CSS variables
- */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * Extended character type with AI party member specific fields

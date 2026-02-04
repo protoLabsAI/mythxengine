@@ -1,0 +1,135 @@
+# Handoff: DRY Atomic Design Refactoring
+
+**Date**: 2026-02-03
+**Handoff Number**: 022
+
+---
+
+## Overview/Summary
+
+Consolidated duplicate code across views and established shared style constants following atomic design principles. The main achievements:
+
+1. **Created `lib/styles.ts`** - Centralized style constants eliminating 22 duplicate `pixelSurface` definitions
+2. **Created reusable UI atoms** - `ConnectionStatus` and `SidebarHeader` components
+3. **Extracted `CharacterDetailPanel`** - Moved inline component from PlayerView to shared game components
+4. **Updated all views** - SoloView, GMView, PlayerView, SharedView now use shared components
+5. **Added Storybook coverage** - Stories for all new components
+
+## Background/Context
+
+An audit identified significant code duplication across the codebase:
+- `pixelSurface` constant was defined in 22 different files
+- `ConnectionStatusIndicator` was duplicated 4 times across views
+- `SidebarHeader` had 3 variations across views
+- Inline `CharacterDetailPanel` in PlayerView should have been shared
+
+This refactoring follows atomic design principles where Storybook serves as the source of truth for component design.
+
+## Current State
+
+What has been completed:
+- [x] Created `lib/styles.ts` with shared style constants
+- [x] Created `ConnectionStatus` atom component
+- [x] Created `SidebarHeader` molecule component
+- [x] Extracted `CharacterDetailPanel` from PlayerView
+- [x] Updated all 4 views to use shared components
+- [x] Replaced `pixelSurface` in all 22 files with imports
+- [x] Created Storybook stories for new components
+
+Remaining from original plan:
+- [ ] Mark deprecated `StatBar` in game/ (canonical is in fantasy/)
+- [ ] Evaluate `DiceRollCard` as thin wrapper around `DiceDisplay`
+- [ ] Create stories for existing components missing coverage (ConditionList, DiceDisplay, views)
+
+## Technical Approach
+
+### Style Constants Strategy
+
+Two variants provided to handle different Tailwind syntax versions:
+```typescript
+// Standard Tailwind arbitrary value syntax (most files)
+export const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
+
+// Tailwind v4 shorthand syntax (solo-wizard, world-library)
+export const pixelSurfaceV4 = "bg-(--surface) border-2 border-(--foreground-muted)/30";
+```
+
+Files using v4 syntax import with alias: `import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";`
+
+### Component Architecture
+
+```
+lib/styles.ts          <- Shared style constants
+    ↓
+ui/connection-status   <- Atom: status indicator
+ui/sidebar-header      <- Molecule: composes ConnectionStatus
+    ↓
+game/CharacterDetailPanel <- Organism: composes HPBar, StressBar, ConditionList
+    ↓
+views/*View.tsx        <- Views: compose molecules and organisms
+```
+
+### Export Pattern
+
+New `ui/index.ts` barrel file created for UI component exports:
+```typescript
+export { ConnectionStatus, ConnectionStatusInline, type ConnectionStatusProps } from "./connection-status";
+export { SidebarHeader, type SidebarHeaderProps } from "./sidebar-header";
+```
+
+## Key Files and Documentation
+
+| File | Purpose |
+|------|---------|
+| `apps/web/src/lib/styles.ts` | **NEW** - Shared style constants |
+| `apps/web/src/components/ui/connection-status.tsx` | **NEW** - Connection status indicator atom |
+| `apps/web/src/components/ui/sidebar-header.tsx` | **NEW** - Sidebar header molecule |
+| `apps/web/src/components/ui/index.ts` | **NEW** - UI component barrel exports |
+| `apps/web/src/components/game/CharacterDetailPanel.tsx` | **NEW** - Extracted from PlayerView |
+| `apps/web/src/components/game/index.ts` | Updated with CharacterDetailPanel exports |
+| `apps/web/src/components/views/*.tsx` | Updated to use shared components |
+| `stories/3-Primitives/ConnectionStatus.stories.tsx` | **NEW** - Storybook stories |
+| `stories/3-Primitives/SidebarHeader.stories.tsx` | **NEW** - Storybook stories |
+| `stories/4-Game/Display/CharacterDetailPanel.stories.tsx` | **NEW** - Storybook stories |
+
+## Acceptance Criteria
+
+- [x] `grep -r "const pixelSurface" apps/web/src` returns only `lib/styles.ts`
+- [x] All views use shared `SidebarHeader` or `ConnectionStatus` components
+- [x] `CharacterDetailPanel` is importable from `@/components/game`
+- [x] No type errors in modified files
+- [x] Storybook stories exist for all new components
+
+## Open Questions/Considerations
+
+1. **v4 Syntax Migration**: Some files use Tailwind v4 shorthand (`bg-(--surface)`) while others use standard syntax (`bg-[var(--surface)]`). Both produce identical CSS but look different. Consider migrating all to one syntax eventually.
+
+2. **StatBar Deprecation**: The plan mentioned marking `StatBar` in game/ as deprecated (canonical is in fantasy/). This wasn't done - evaluate if still needed.
+
+3. **DiceRollCard Evaluation**: Plan noted `DiceRollCard` may be a thin wrapper around `DiceDisplay`. Evaluate if it should be removed or merged.
+
+4. **Pre-existing Type Errors**: The codebase has some unrelated type errors involving `PixelMotion` props and `framer-motion` types. These are not from this refactoring but should be addressed.
+
+## Next Steps
+
+1. **Run Storybook** to verify new stories render correctly:
+   ```bash
+   pnpm run storybook
+   ```
+
+2. **Consider additional stories** for components identified as missing coverage:
+   - `ConditionList.stories.tsx`
+   - View stories (`SoloView`, `GMView`, `PlayerView`, `SharedView`)
+
+3. **Address StatBar deprecation** if still relevant:
+   ```typescript
+   /** @deprecated Use StatBar from '@/components/fantasy/StatBar' instead */
+   ```
+
+4. **Clean up DiceRollCard** if it's truly just a wrapper
+
+5. **Commit changes** - 35 files modified in this session:
+   ```bash
+   git add -A
+   git commit -m "refactor: DRY atomic design - consolidate pixelSurface and extract shared components"
+   ```

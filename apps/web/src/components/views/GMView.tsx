@@ -15,6 +15,7 @@ import {
   AISuggestionsPanel,
   type GMQuickAction,
 } from "@/components/game";
+import { SidebarHeader } from "@/components/ui";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
 import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
@@ -54,7 +55,7 @@ export function GMView({
   className,
 }: GMViewProps) {
   const { state, setControlMode } = useGameState();
-  const { isConnected, connectionState } = useEventBusContext();
+  const { isConnected } = useEventBusContext();
 
   // Position/Effect framing state for GM tools
   const [position, setPosition] = useState<Position>("risky");
@@ -152,16 +153,10 @@ export function GMView({
       {/* Left sidebar - Characters & Combat */}
       <aside className="w-72 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden">
         {/* Connection status */}
-        <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between">
-          <span className="text-xs text-gray-500 uppercase">GM View</span>
-          <div
-            className={cn(
-              "w-2 h-2 rounded-full",
-              isConnected ? "bg-green-500" : "bg-red-500"
-            )}
-            title={connectionState}
-          />
-        </div>
+        <SidebarHeader
+          title="GM View"
+          connectionStatus={isConnected ? "connected" : "disconnected"}
+        />
 
         {/* Time display */}
         <div className="px-3 py-2 border-b border-gray-800">

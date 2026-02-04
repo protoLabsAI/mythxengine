@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
 import { NavigableList } from "@/components/nav";
 import { HPBarSimple } from "@/components/game/HPBar";
@@ -119,12 +120,6 @@ export interface PartyScreenProps {
   /** Additional CSS classes */
   className?: string;
 }
-
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface =
-  "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * PartyScreen - Party roster management screen

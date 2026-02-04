@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
 
 /**
@@ -141,11 +142,6 @@ export interface CharacterStatusScreenProps {
   className?: string;
 }
 
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface =
-  "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * CharacterStatusScreen - Full character status display

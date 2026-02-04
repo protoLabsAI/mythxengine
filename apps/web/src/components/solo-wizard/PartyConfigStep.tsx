@@ -5,13 +5,9 @@ import { z } from "zod";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
 import type { ArchetypeData, PartyMember } from "./types";
-
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
  * API response validation schema

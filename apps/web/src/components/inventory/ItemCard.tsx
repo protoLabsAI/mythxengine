@@ -2,6 +2,7 @@
 
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import { PixelCard } from "@rpg-mcp/mythx-theme/motion";
 import type {
   Item,
@@ -11,12 +12,6 @@ import type {
   ConsumableItem,
   ItemStatModifier,
 } from "@rpg-mcp/types";
-
-/**
- * Pixel-perfect container styles using CSS variables
- */
-const pixelSurface =
-  "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * Rarity color mapping

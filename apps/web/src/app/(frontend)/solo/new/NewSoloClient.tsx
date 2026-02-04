@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import {
   WizardProgress,
   WorldSelectionStep,
@@ -17,11 +18,6 @@ import {
   canProceed,
   type WizardStep,
 } from "@/components/solo-wizard";
-
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
  * NewSoloClient - Multi-step wizard for creating solo play sessions

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import type { Item, EquipmentSlot, EquipmentLoadout } from "@rpg-mcp/types";
 import { useKeyboardNav } from "@/hooks";
 import { ItemGrid, ItemCard, EquipmentSlotGrid } from "@/components/inventory";
@@ -41,12 +42,6 @@ export interface InventoryScreenProps {
   /** Additional CSS classes */
   className?: string;
 }
-
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface =
-  "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * InventoryScreen - Full inventory management screen
