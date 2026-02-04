@@ -51,6 +51,30 @@ class ErrorCode(str, Enum):
     CANCELLED = "CANCELLED"
 
 
+class ImageEntityType(str, Enum):
+    """Entity types that can have associated images."""
+
+    WORLD = "world"
+    ARCHETYPE = "archetype"
+    NPC = "npc"
+    MONSTER = "monster"
+    LOCATION = "location"
+    ITEM = "item"
+    ENCOUNTER = "encounter"
+    FACTION = "faction"
+
+
+class ImageRole(str, Enum):
+    """Image roles for different visual contexts."""
+
+    PORTRAIT = "portrait"
+    FULL_BODY = "fullBody"
+    ICON = "icon"
+    BANNER = "banner"
+    SCENE = "scene"
+    TOKEN = "token"
+
+
 class LoraConfig(BaseModel):
     """LoRA configuration for a generation request."""
 
@@ -79,6 +103,17 @@ class ImageGenRequestPayload(BaseModel):
     )
     sessionId: str | None = Field(default=None)
     characterId: str | None = Field(default=None)
+    # World pack entity context for linking images to entities
+    worldPackId: str | None = Field(default=None, description="Associated world pack ID")
+    entityType: ImageEntityType | None = Field(
+        default=None, description="Type of world pack entity"
+    )
+    entityId: str | None = Field(
+        default=None, description="ID of entity within the world pack"
+    )
+    imageRole: ImageRole | None = Field(
+        default=None, description="Role/purpose of the image (portrait, scene, etc.)"
+    )
 
 
 class ImageGenRequest(BaseModel):
