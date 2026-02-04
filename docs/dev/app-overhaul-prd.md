@@ -34,6 +34,169 @@ A 16-bit retro storytelling platform powered by a deterministic game engine, AI,
 - Average session length > 30 minutes
 - Player return rate within 7 days > 40%
 - Multiplayer session start success rate > 90%
+- Demo to purchase conversion rate > 15%
+
+---
+
+## Distribution & Monetization
+
+### Business Model
+
+**Paid Desktop Application** - One-time purchase, self-hosted
+
+| Aspect | Details |
+|--------|---------|
+| **Distribution** | Electron desktop app (~200MB) |
+| **Pricing** | One-time purchase (TBD - $20-50 range) |
+| **Data Ownership** | Users host locally, full data control |
+| **Updates** | Free updates via electron-updater |
+| **Platform** | macOS, Windows, Linux |
+
+### Self-Hosted Architecture
+
+```
+USER'S MACHINE (Electron App)
+┌─────────────────────────────────────────────────────────────────┐
+│                                                                 │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │              Next.js Standalone Server                   │   │
+│  │                 (localhost:PORT)                         │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                            │                                    │
+│           ┌────────────────┼────────────────┐                  │
+│           ▼                ▼                ▼                  │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐            │
+│  │   SQLite    │  │   Agents    │  │   Assets    │            │
+│  │  (Local DB) │  │(In-Process) │  │  (Local)    │            │
+│  └─────────────┘  └─────────────┘  └─────────────┘            │
+│                                                                 │
+│  Data stored in: ~/Library/Application Support/MythxEngine/    │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            │ Local Network / QR Code
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    PLAYER PHONES (Browser)                      │
+│                                                                 │
+│   Phone 1              Phone 2              Phone 3             │
+│  ┌─────────┐          ┌─────────┐          ┌─────────┐         │
+│  │ Player  │          │ Player  │          │ Player  │         │
+│  │  View   │          │  View   │          │  View   │         │
+│  │ (Web)   │          │ (Web)   │          │ (Web)   │         │
+│  └─────────┘          └─────────┘          └─────────┘         │
+│                                                                 │
+│   Connect via: http://192.168.1.x:PORT/player/SESSION_ID       │
+│   Or scan QR code displayed on host screen                      │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Session Sharing Flow
+
+```
+HOST STARTS SESSION:
+  1. Host launches desktop app
+  2. Host creates/loads session
+  3. App generates session URL + QR code
+  4. Host displays QR on shared screen OR shares link
+
+PLAYER JOINS:
+  1. Player scans QR code with phone camera
+  2. Browser opens to /player/[sessionId]
+  3. Player selects/creates character
+  4. Player view syncs with session via WebSocket
+
+SOLO WITH PHONE:
+  1. Solo player starts session on desktop
+  2. Clicks "Connect Phone" button
+  3. QR code displays on screen
+  4. Player scans with own phone
+  5. Phone becomes dedicated player view
+  6. Desktop shows shared view only
+```
+
+### QR Code Implementation
+
+```
+QR_CODE_SYSTEM:
+
+Generation:
+  - Encode: http://{local_ip}:{port}/player/{sessionId}?token={auth_token}
+  - Display: QR component on SharedView and GMView
+  - Refresh: Regenerate if IP changes
+
+Security:
+  - Short-lived auth tokens (session duration)
+  - Same network requirement (local IP)
+  - Optional PIN for session join
+
+UI Placement:
+  - Lobby screen: Large QR + join code
+  - During game: Small QR in corner (expandable)
+  - "Add Player" button shows full-screen QR
+```
+
+### Demo Experience
+
+```
+DEMO_PAGE:
+
+Purpose:
+  - Try before buy
+  - No download required
+  - Prebuilt world + scenario
+  - Limited session length (15-30 min)
+
+Route: /demo
+
+Flow:
+  1. Landing page explains demo
+  2. User clicks "Try Demo"
+  3. Prebuilt world loads (e.g., "The Dragon's Hoard")
+  4. Pre-made character assigned
+  5. AI party members join automatically
+  6. Solo experience with training wheels
+  7. Session ends with purchase CTA
+
+Limitations:
+  - Single prebuilt world
+  - No save/continue
+  - No world generation
+  - No multiplayer
+  - Time-limited session
+
+Hosted:
+  - Demo runs on our servers (not self-hosted)
+  - Showcases full experience
+  - Links to purchase/download
+```
+
+### Licensing Model
+
+Reference: `projects/one-click-install/phase-5-licensing.md`
+
+| Option | Details |
+|--------|---------|
+| **Provider** | Keygen.sh ($49-299/mo) |
+| **Machine Limit** | 2-3 devices per license |
+| **Offline Window** | 7 days before reconnect required |
+| **Validation** | On launch + periodic check |
+
+### Marketing Pages
+
+```
+PUBLIC_ROUTES:
+
+/                    → Landing page (hero, features, demo CTA)
+/demo                → Try demo experience
+/buy                 → Purchase page (links to Gumroad/LemonSqueezy)
+/download            → Download links (after purchase)
+/blog                → Updates, dev logs, world showcases
+/docs                → How to play, setup guide, FAQ
+/about               → About the platform, team
+/worlds/showcase     → Featured community worlds (read-only)
+```
 
 ---
 
@@ -683,8 +846,75 @@ Files:
   - apps/web/src/components/chat/ChatScreen.tsx (new)
 
 
-PHASE 7: Polish + Mini-Games
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PHASE 7: QR Code + Session Sharing
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Priority: HIGH (for multiplayer/dual-screen)
+Duration: 1 week
+
+Goals:
+  - Generate session QR codes
+  - Phone connects via QR scan
+  - Local network discovery
+
+Tasks:
+  □ QR code generation component
+  □ Session URL with auth token
+  □ /player/[sessionId] join flow
+  □ Network IP detection for local URLs
+  □ "Connect Phone" flow for solo
+
+Files:
+  - apps/web/src/components/session/QRCodeDisplay.tsx (new)
+  - apps/web/src/app/(frontend)/player/ (new routes)
+
+
+PHASE 8: Demo Experience
+━━━━━━━━━━━━━━━━━━━━━━━━
+Priority: MEDIUM (for conversion)
+Duration: 1-2 weeks
+
+Goals:
+  - Hosted demo on our servers
+  - Prebuilt world + scenario
+  - Time-limited session
+  - Purchase CTA
+
+Tasks:
+  □ Create demo world pack ("The Dragon's Hoard")
+  □ /demo route with limitations
+  □ Pre-made character assignment
+  □ Session time limit + end screen
+  □ Purchase flow integration
+
+Files:
+  - apps/web/src/app/(frontend)/demo/ (new)
+  - packages/worlds/src/demo-world.ts (new)
+
+
+PHASE 9: Desktop Distribution
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Priority: HIGH (for launch)
+Duration: 2-3 weeks
+
+Goals:
+  - Electron wrapper working
+  - SQLite persistence
+  - In-process agents
+  - Installer builds
+
+Tasks:
+  □ Complete apps/desktop setup
+  □ SQLite migration (ref: one-click-install phase 1)
+  □ In-process agent invocation (ref: phase 2)
+  □ Electron build pipeline (ref: phase 3-4)
+  □ Licensing integration (ref: phase 5)
+
+Files:
+  - apps/desktop/ (per one-click-install project)
+
+
+PHASE 10: Polish + Mini-Games
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Priority: LOW
 Duration: Ongoing
 
