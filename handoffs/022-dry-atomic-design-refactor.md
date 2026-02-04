@@ -37,6 +37,13 @@ What has been completed:
 - [x] Created Storybook stories for new components
 - [x] Updated `NewSoloClient` wizard to use `GameViewport`/`ScreenFrame`/`PixelWindow` layout
 - [x] Added `headerAction` prop to `PixelWindow` component
+- [x] Added `fillContent` prop to `PixelWindow` for proper flex/scroll layouts
+- [x] Fixed wizard step components to not duplicate headers (removed h2, kept descriptions)
+- [x] Documented unified menu/wizard layout pattern
+- [x] Updated `world/[worldId]/page.tsx` to use `GameMenuLayout` with pixel theme styling
+- [x] Updated `world/[worldId]/session/[sessionId]/` to use `GameSessionLayout`
+- [x] Created `DashboardStats.stories.tsx` with 9 story variants
+- [x] Created `DashboardTabs.stories.tsx` with 9 story variants
 
 Remaining from original plan:
 - [ ] Mark deprecated `StatBar` in game/ (canonical is in fantasy/)
@@ -94,7 +101,12 @@ export { SidebarHeader, type SidebarHeaderProps } from "./sidebar-header";
 | `stories/3-Primitives/SidebarHeader.stories.tsx` | **NEW** - Storybook stories |
 | `stories/4-Game/Display/CharacterDetailPanel.stories.tsx` | **NEW** - Storybook stories |
 | `apps/web/src/app/(frontend)/solo/new/NewSoloClient.tsx` | Updated to use GameViewport layout |
-| `apps/web/src/components/fantasy/PixelWindow.tsx` | Added `headerAction` prop |
+| `apps/web/src/app/(frontend)/world/[worldId]/page.tsx` | Updated to use GameMenuLayout |
+| `apps/web/src/app/(frontend)/world/[worldId]/session/[sessionId]/Client.tsx` | Updated to use GameSessionLayout |
+| `apps/web/src/components/fantasy/PixelWindow.tsx` | Added `headerAction` and `fillContent` props |
+| `apps/web/src/components/solo-wizard/*.tsx` | Removed duplicate headers from step components |
+| `stories/9-Features/Dashboard/DashboardStats.stories.tsx` | **NEW** - Dashboard stats stories |
+| `stories/9-Features/Dashboard/DashboardTabs.stories.tsx` | **NEW** - Dashboard tabs stories |
 
 ## Acceptance Criteria
 
@@ -110,10 +122,61 @@ The solo wizard (`NewSoloClient`) was not included in the original audit because
 - The audit focused on **duplicate code patterns** (pixelSurface, ConnectionStatus, etc.)
 - The wizard had a **missing layout pattern** (should use GameViewport), not duplicate code
 
-**Fix Applied:**
+**Fixes Applied:**
 - Wrapped wizard in `GameViewport` + `ScreenFrame` for consistent game layout
 - Used `PixelWindow` components for header, content, and footer sections
 - Added `headerAction` prop to `PixelWindow` to support back navigation button
+- Added `fillContent` prop to `PixelWindow` for proper ScrollArea support
+- Removed duplicate headers from wizard step components (PixelWindow title is canonical)
+
+## Unified Menu/Wizard Layout Pattern
+
+Established a consistent layout pattern for all menus and wizards:
+
+### Layout Hierarchy
+```
+GameViewport (or GameMenuLayout)
+  └── ScreenFrame
+        └── Container (flex flex-col)
+              ├── Header PixelWindow (flex-shrink-0)
+              ├── Content PixelWindow (flex-1 min-h-0, fillContent)
+              │     └── ScrollArea (h-full -m-4)
+              │           └── Content padding (p-4)
+              └── Footer PixelWindow (flex-shrink-0)
+```
+
+### Key Rules
+1. **Single source of truth for titles**: Container (PixelWindow) provides title, not content
+2. **Content fills available space**: Use `fillContent` prop on PixelWindow containing ScrollArea
+3. **ScrollArea padding compensation**: Use `-m-4` on ScrollArea, `p-4` on inner content
+4. **Descriptions, not headers**: Step/page content should use subtle descriptions, not duplicate h2 titles
+
+### Reference Implementations
+| Component | Pattern | Location |
+|-----------|---------|----------|
+| NewSoloClient | Multi-step wizard | `apps/web/src/app/(frontend)/solo/new/NewSoloClient.tsx` |
+| SettingsOverlay | Modal dialog with tabs | `apps/web/src/components/settings/SettingsOverlay.tsx` |
+| GameMenuLayout | Hub pages | `apps/web/src/components/layouts/GameMenuLayout.tsx` |
+
+### PixelWindow Props for Layouts
+```typescript
+<PixelWindow
+  title="SECTION TITLE"           // Canonical title location
+  variant="simple"
+  className="flex-1 min-h-0"      // For flex containers
+  fillContent                     // Enables proper ScrollArea support
+>
+  <ScrollArea className="h-full -m-4">
+    <div className="p-4">
+      {/* Content with description, not h2 header */}
+      <p className="text-xs text-(--foreground-muted) text-center">
+        Helpful description text
+      </p>
+      {/* Rest of content */}
+    </div>
+  </ScrollArea>
+</PixelWindow>
+```
 
 ## Open Questions/Considerations
 
@@ -143,8 +206,8 @@ The solo wizard (`NewSoloClient`) was not included in the original audit because
 
 4. **Clean up DiceRollCard** if it's truly just a wrapper
 
-5. **Commit changes** - 35 files modified in this session:
+5. **Commit changes** - 19 files modified in this session:
    ```bash
    git add -A
-   git commit -m "refactor: DRY atomic design - consolidate pixelSurface and extract shared components"
+   git commit -m "refactor: DRY atomic design - GameViewport layouts and dashboard stories"
    ```

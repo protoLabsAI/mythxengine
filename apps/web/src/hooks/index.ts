@@ -31,4 +31,12 @@ export {
   type HotkeyOptions,
 } from "./use-hotkey";
 export { useUser } from "./use-user";
+export {
+  useAppliedDisplaySettings,
+  useViewportSettings,
+  useScreenFrameSettings,
+  type AppliedDisplaySettings,
+  type ViewportSettingsProps,
+  type ScreenFrameSettingsProps,
+} from "./use-display-settings";
 export type { AISuggestion } from "@/components/game";

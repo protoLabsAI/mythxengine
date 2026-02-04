@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { useAppliedDisplaySettings } from "@/hooks/use-display-settings";
 import { GameViewport, viewportPresets } from "./GameViewport";
 import { ScreenFrame, type ScreenEffect } from "./ScreenFrame";
 
@@ -10,12 +11,20 @@ import { ScreenFrame, type ScreenEffect } from "./ScreenFrame";
 export interface GameSessionLayoutProps {
   /** Child content to render within the session layout */
   children: React.ReactNode;
+  /** Use display settings from SettingsContext (overrides other props) */
+  useSettings?: boolean;
   /** Viewport preset configuration */
   preset?: keyof typeof viewportPresets;
   /** Screen effect overlay */
   screenEffect?: ScreenEffect;
+  /** Enable scanlines */
+  scanlines?: boolean;
+  /** Enable all effects */
+  effectsEnabled?: boolean;
   /** Frame variant for the viewport */
   frameVariant?: "none" | "simple" | "ornate" | "terminal";
+  /** Center on page */
+  centerOnPage?: boolean;
   /** Additional CSS classes for the inner content wrapper */
   className?: string;
 }
@@ -37,37 +46,61 @@ export interface GameSessionLayoutProps {
  *
  * @example
  * ```tsx
- * // Standard game session
- * <GameSessionLayout preset="standard" screenEffect="scanlines">
- *   <SplitLayout
- *     statusRail={<StatusRailContent />}
- *     mainContent={<MainStage />}
- *     commandBar={<CommandBar />}
- *   />
+ * // Using global settings (recommended)
+ * <GameSessionLayout useSettings>
+ *   <SplitLayout ... />
  * </GameSessionLayout>
  *
- * // Retro 4:3 with CRT effect
- * <GameSessionLayout preset="retro" screenEffect="crt" frameVariant="ornate">
+ * // Manual props
+ * <GameSessionLayout preset="retro" screenEffect="crt" scanlines>
  *   <YourGameContent />
  * </GameSessionLayout>
  * ```
  */
 export function GameSessionLayout({
   children,
-  preset = "standard",
+  useSettings: useSettingsFromContext = false,
+  preset = "retro",
   screenEffect = "none",
+  scanlines = false,
+  effectsEnabled = true,
   frameVariant = "simple",
+  centerOnPage = true,
   className,
 }: GameSessionLayoutProps) {
-  const presetConfig = viewportPresets[preset];
+  // Get settings from context if enabled
+  const settingsProps = useAppliedDisplaySettings();
+
+  // Use settings from context or props
+  const viewportProps = useSettingsFromContext
+    ? settingsProps.viewport
+    : {
+        ...viewportPresets[preset],
+        frameVariant,
+        centerOnPage,
+      };
+
+  const frameProps = useSettingsFromContext
+    ? settingsProps.screenFrame
+    : {
+        effect: screenEffect,
+        scanlines,
+        effectsEnabled,
+      };
 
   return (
     <GameViewport
-      {...presetConfig}
-      frameVariant={frameVariant}
-      centerOnPage={true}
+      maxWidth={viewportProps.maxWidth}
+      maxHeight={viewportProps.maxHeight}
+      aspectRatio={viewportProps.aspectRatio}
+      frameVariant={viewportProps.frameVariant}
+      centerOnPage={viewportProps.centerOnPage}
     >
-      <ScreenFrame effect={screenEffect}>
+      <ScreenFrame
+        effect={frameProps.effect}
+        scanlines={frameProps.scanlines}
+        effectsEnabled={frameProps.effectsEnabled}
+      >
         <div
           className={cn(
             "h-full w-full flex flex-col bg-[var(--background)]",

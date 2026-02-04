@@ -1,7 +1,8 @@
 "use client";
 
-import { ReactNode } from "react";
-import { SettingsProvider } from "@/contexts/SettingsContext";
+import { ReactNode, useEffect } from "react";
+import { ThemeProvider, themeRegistry, useTheme } from "@rpg-mcp/mythx-theme";
+import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { SettingsHotkeyProvider } from "@/components/settings";
 
 /**
@@ -16,26 +17,64 @@ const DEFAULT_AI_MODELS = [
 ];
 
 /**
+ * Syncs settings context with theme provider
+ * Must be a child of both ThemeProvider and SettingsProvider
+ */
+function ThemeSync({ children }: { children: ReactNode }) {
+  const { settings, isLoaded: settingsLoaded } = useSettings();
+  const { setTheme, themeId, isLoaded: themeLoaded } = useTheme();
+
+  // Sync settings theme to ThemeProvider when settings load
+  useEffect(() => {
+    if (settingsLoaded && themeLoaded && settings.display.theme !== themeId) {
+      setTheme(settings.display.theme);
+    }
+  }, [settingsLoaded, themeLoaded, settings.display.theme, themeId, setTheme]);
+
+  return <>{children}</>;
+}
+
+/**
+ * Inner providers that require ThemeProvider context
+ */
+function InnerProviders({ children }: { children: ReactNode }) {
+  const { setTheme } = useTheme();
+
+  return (
+    <SettingsProvider onThemeChange={setTheme}>
+      <ThemeSync>
+        <SettingsHotkeyProvider
+          aiModels={DEFAULT_AI_MODELS}
+          audioAvailable={false}
+          onResetDefaults={() => {
+            console.log("[Settings] Reset to defaults");
+          }}
+        >
+          {children}
+        </SettingsHotkeyProvider>
+      </ThemeSync>
+    </SettingsProvider>
+  );
+}
+
+/**
  * Global settings providers for the frontend
  *
  * Provides:
+ * - ThemeProvider for CSS variable theming (from mythx-theme)
  * - SettingsContext for persistent settings (localStorage)
  * - SettingsHotkeyProvider for Cmd+, / Ctrl+, hotkey
  * - Role-based tab visibility (AI Config hidden for non-admins)
+ * - Automatic theme sync between settings and ThemeProvider
  */
 export function SettingsProviders({ children }: { children: ReactNode }) {
   return (
-    <SettingsProvider>
-      <SettingsHotkeyProvider
-        aiModels={DEFAULT_AI_MODELS}
-        audioAvailable={false}
-        onResetDefaults={() => {
-          // Could show a toast here
-          console.log("[Settings] Reset to defaults");
-        }}
-      >
-        {children}
-      </SettingsHotkeyProvider>
-    </SettingsProvider>
+    <ThemeProvider
+      themes={themeRegistry}
+      defaultTheme="shadow-realm"
+      storageKey="mythx-theme"
+    >
+      <InnerProviders>{children}</InnerProviders>
+    </ThemeProvider>
   );
 }

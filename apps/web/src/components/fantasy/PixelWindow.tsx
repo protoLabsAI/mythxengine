@@ -14,6 +14,8 @@ export interface PixelWindowProps {
   accentColor?: string;
   /** Optional action element in the header (appears before title) */
   headerAction?: React.ReactNode;
+  /** When true, content area fills available space (for use with ScrollArea) */
+  fillContent?: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ export function PixelWindow({
   variant = "default",
   accentColor,
   headerAction,
+  fillContent = false,
 }: PixelWindowProps) {
   const borderStyles = {
     default: "border-4 border-[var(--primary)]",
@@ -52,6 +55,7 @@ export function PixelWindow({
       className={cn(
         "shadow-pixel-raised",
         borderStyles[variant],
+        fillContent && "flex flex-col",
         className
       )}
       style={{
@@ -61,7 +65,7 @@ export function PixelWindow({
     >
       {(title || headerAction) && (
         <div
-          className="px-4 py-2 border-b-2 flex items-center gap-3"
+          className="px-4 py-2 border-b-2 flex items-center gap-3 flex-shrink-0"
           style={{
             background: "var(--primary)",
             borderColor: "var(--accent)",
@@ -78,7 +82,9 @@ export function PixelWindow({
           )}
         </div>
       )}
-      <div className="p-4">{children}</div>
+      <div className={cn("p-4", fillContent && "flex-1 min-h-0 overflow-hidden")}>
+        {children}
+      </div>
     </div>
   );
 }

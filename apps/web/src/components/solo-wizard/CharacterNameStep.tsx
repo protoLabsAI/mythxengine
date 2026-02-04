@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
-import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
+import { pixelSurface } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -131,16 +131,11 @@ export function CharacterNameStep({
   }, [worldId]);
 
   return (
-    <div className={cn("space-y-6 max-w-md mx-auto", className)}>
-      {/* Header */}
-      <div className="text-center">
-        <h2 className="font-pixel text-lg text-(--foreground) mb-2">
-          Name Your Character
-        </h2>
-        <p className="text-xs text-(--foreground-muted)">
-          What shall your hero be called?
-        </p>
-      </div>
+    <div className={cn("space-y-4 max-w-md mx-auto", className)}>
+      {/* Description */}
+      <p className="text-xs text-(--foreground-muted) text-center">
+        What shall your hero be called?
+      </p>
 
       {/* Context badges */}
       {(worldName || archetypeName) && (

@@ -6,7 +6,7 @@ import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { getGenreIconId } from "@rpg-mcp/mythx-theme/icons";
 import { cn } from "@/lib/utils";
-import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
+import { pixelSurface } from "@/lib/styles";
 import {
   WorldFilters,
   WorldCardSkeleton,
@@ -254,16 +254,11 @@ export function WorldSelectionStep({
   }, []);
 
   return (
-    <div className={cn("space-y-6", className)}>
-      {/* Header */}
-      <div className="text-center">
-        <h2 className="font-pixel text-lg text-(--foreground) mb-2">
-          Choose Your World
-        </h2>
-        <p className="text-xs text-(--foreground-muted)">
-          Select a world pack for your solo adventure
-        </p>
-      </div>
+    <div className={cn("space-y-4", className)}>
+      {/* Description */}
+      <p className="text-xs text-(--foreground-muted) text-center">
+        Select a world pack for your solo adventure
+      </p>
 
       {/* Filters */}
       <WorldFilters filters={filters} onFiltersChange={setFilters} />

@@ -184,8 +184,8 @@ export default function NewSoloClient() {
   const isLastStep = state.step === 4;
 
   return (
-    <GameViewport maxWidth={1280} maxHeight={800} frameVariant="simple">
-      <ScreenFrame effect="scanlines" className="p-4">
+    <GameViewport maxWidth={1024} maxHeight={768} aspectRatio="4:3" frameVariant="simple">
+      <ScreenFrame scanlines className="p-4">
         <div className="h-full flex flex-col gap-4">
           {/* Header */}
           <PixelWindow
@@ -220,16 +220,17 @@ export default function NewSoloClient() {
                     : "CONFIGURE PARTY"
             }
             variant="simple"
-            className="flex-1 min-h-0 overflow-hidden"
+            className="flex-1 min-h-0"
+            fillContent
           >
             <ScrollArea variant="pixel" className="h-full -m-4">
-              <div className="p-4">
+              <div className="p-4 pb-6">
                 {/* Error display */}
                 {state.error && (
                   <div
                     className={cn(
                       pixelSurface,
-                      "rounded-none p-4 mb-6",
+                      "rounded-none p-4 mb-4",
                       "border-(--destructive) bg-(--destructive)/10"
                     )}
                   >

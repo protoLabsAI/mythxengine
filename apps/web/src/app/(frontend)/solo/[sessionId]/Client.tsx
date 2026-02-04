@@ -192,11 +192,7 @@ export default function SoloSessionClient() {
   const { sessionId } = validated;
 
   return (
-    <GameSessionLayout
-      preset="standard"
-      screenEffect="scanlines"
-      frameVariant="simple"
-    >
+    <GameSessionLayout useSettings>
       <CopilotProvider sessionId={sessionId}>
         <EventBusProvider sessionId={sessionId}>
           <GameStateProvider sessionId={sessionId}>

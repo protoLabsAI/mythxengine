@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { useAppliedDisplaySettings } from "@/hooks/use-display-settings";
 import { GameViewport, viewportPresets } from "./GameViewport";
 import { ScreenFrame, type ScreenEffect } from "./ScreenFrame";
 
@@ -10,12 +11,20 @@ import { ScreenFrame, type ScreenEffect } from "./ScreenFrame";
 export interface GameMenuLayoutProps {
   /** Child content to render within the menu layout */
   children: React.ReactNode;
+  /** Use display settings from SettingsContext (overrides other props) */
+  useSettings?: boolean;
   /** Viewport preset configuration */
   preset?: keyof typeof viewportPresets;
   /** Screen effect overlay */
   screenEffect?: ScreenEffect;
+  /** Enable scanlines */
+  scanlines?: boolean;
+  /** Enable all effects */
+  effectsEnabled?: boolean;
   /** Frame variant for the viewport */
   frameVariant?: "none" | "simple" | "ornate" | "terminal";
+  /** Center on page */
+  centerOnPage?: boolean;
   /** Additional CSS classes for the inner content wrapper */
   className?: string;
 }
@@ -37,33 +46,61 @@ export interface GameMenuLayoutProps {
  *
  * @example
  * ```tsx
- * // Title screen with ornate frame
- * <GameMenuLayout preset="standard" frameVariant="ornate">
+ * // Using global settings (recommended)
+ * <GameMenuLayout useSettings>
  *   <TitleScreen />
  * </GameMenuLayout>
  *
- * // Status screen with subtle effect
- * <GameMenuLayout preset="standard" screenEffect="vignette">
+ * // Manual props
+ * <GameMenuLayout preset="standard" screenEffect="vignette" frameVariant="ornate">
  *   <DashboardContent />
  * </GameMenuLayout>
  * ```
  */
 export function GameMenuLayout({
   children,
-  preset = "standard",
+  useSettings: useSettingsFromContext = false,
+  preset = "retro",
   screenEffect = "none",
+  scanlines = false,
+  effectsEnabled = true,
   frameVariant = "simple",
+  centerOnPage = true,
   className,
 }: GameMenuLayoutProps) {
-  const presetConfig = viewportPresets[preset];
+  // Get settings from context if enabled
+  const settingsProps = useAppliedDisplaySettings();
+
+  // Use settings from context or props
+  const viewportProps = useSettingsFromContext
+    ? settingsProps.viewport
+    : {
+        ...viewportPresets[preset],
+        frameVariant,
+        centerOnPage,
+      };
+
+  const frameProps = useSettingsFromContext
+    ? settingsProps.screenFrame
+    : {
+        effect: screenEffect,
+        scanlines,
+        effectsEnabled,
+      };
 
   return (
     <GameViewport
-      {...presetConfig}
-      frameVariant={frameVariant}
-      centerOnPage={true}
+      maxWidth={viewportProps.maxWidth}
+      maxHeight={viewportProps.maxHeight}
+      aspectRatio={viewportProps.aspectRatio}
+      frameVariant={viewportProps.frameVariant}
+      centerOnPage={viewportProps.centerOnPage}
     >
-      <ScreenFrame effect={screenEffect}>
+      <ScreenFrame
+        effect={frameProps.effect}
+        scanlines={frameProps.scanlines}
+        effectsEnabled={frameProps.effectsEnabled}
+      >
         <div
           className={cn(
             "h-full w-full flex flex-col bg-[var(--background)] overflow-hidden",

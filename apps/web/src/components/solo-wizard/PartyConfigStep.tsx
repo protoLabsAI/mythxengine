@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
-import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
+import { pixelSurface } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
 import type { ArchetypeData, PartyMember } from "./types";
 
@@ -333,16 +333,11 @@ export function PartyConfigStep({
   );
 
   return (
-    <div className={cn("space-y-6", className)}>
-      {/* Header */}
-      <div className="text-center">
-        <h2 className="font-pixel text-lg text-(--foreground) mb-2">
-          Configure Party
-        </h2>
-        <p className="text-xs text-(--foreground-muted)">
-          Add AI companions to join your adventure (optional)
-        </p>
-      </div>
+    <div className={cn("space-y-4", className)}>
+      {/* Description */}
+      <p className="text-xs text-(--foreground-muted) text-center">
+        Add AI companions to join your adventure (optional)
+      </p>
 
       {/* Party toggle */}
       <div className={cn(pixelSurface, "rounded-none p-4")}>
