@@ -8,7 +8,7 @@
 
 ## Overview/Summary
 
-Implemented a unified inventory system that bridges the existing "narrative" (string-based) and "itemized" (object-based) inventory approaches. The system allows gradual migration while maintaining backwards compatibility. Includes 10 new inventory management tools and party inventory support.
+Implemented a unified inventory system that bridges the existing "narrative" (string-based) and "itemized" (object-based) inventory approaches. The system allows gradual migration while maintaining backwards compatibility. Includes 9 new inventory management tools and party inventory support.
 
 ## Background/Context
 
@@ -67,7 +67,7 @@ export const CharacterInventorySchema = z.object({
 - `hasInventorySpace(inventory)` - Check slot availability
 - `calculateInventoryWeight(inventory)` - Sum item weights
 
-### New Tools (10 total)
+### New Tools (9 total)
 
 **Directory**: `packages/tools/src/inventory/`
 
@@ -122,7 +122,7 @@ Allows shared loot storage for items not assigned to specific characters.
 | `packages/types/src/game/inventory.ts` | New unified inventory types |
 | `packages/types/src/game/character.ts` | Added optional `inventory` field |
 | `packages/types/src/session/index.ts` | Added `partyInventory` field |
-| `packages/tools/src/inventory/*.ts` | 10 new inventory tools |
+| `packages/tools/src/inventory/*.ts` | 9 new inventory tools |
 | `packages/tools/src/events/channels.ts` | Inventory channel and events |
 | `packages/tools/src/events/emitters.ts` | `emitInventoryEvent` helper |
 

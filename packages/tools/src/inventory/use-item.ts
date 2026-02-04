@@ -110,42 +110,61 @@ export const useItemTool = defineSharedTool({
       throw new Error(`Target character not found: ${targetId}`);
     }
 
-    // Apply effects
+    // Apply effects based on item type
     let effectResult: ItemEffectResult = {
       type: "none",
       description: "No effect",
     };
 
-    if (item.type === "consumable") {
-      // Check uses remaining
-      const uses = item.uses ?? 1;
-      if (uses <= 0) {
-        throw new Error(`Item '${item.name}' has no uses remaining`);
-      }
-
-      // Apply healing if applicable
-      if ("healAmount" in item && item.healAmount && item.healAmount > 0) {
+    /**
+     * Process item effect - handles both consumables and usable non-consumables
+     */
+    const processItemEffect = (): ItemEffectResult => {
+      // Apply healing if applicable (consumables only)
+      if (
+        item.type === "consumable" &&
+        "healAmount" in item &&
+        item.healAmount &&
+        item.healAmount > 0
+      ) {
         const healAmount = item.healAmount;
         const previousHp = target.hp.current;
         target.hp.current = Math.min(target.hp.current + healAmount, target.hp.max);
         const actualHealing = target.hp.current - previousHp;
 
-        effectResult = {
+        return {
           type: "healing",
           description: `Healed ${actualHealing} HP`,
           healAmount: actualHealing,
         };
-      } else if ("effect" in item && item.effect) {
-        // Apply generic effect (could be expanded to apply conditions, etc.)
-        effectResult = {
+      }
+
+      // Apply generic effect (works for consumables and usable items)
+      if ("effect" in item && item.effect) {
+        return {
           type: "effect",
           description: item.effect,
           effectApplied: item.effect,
         };
       }
 
+      return { type: "none", description: "No effect" };
+    };
+
+    if (item.type === "consumable") {
+      // Check uses remaining for consumables
+      const uses = item.uses ?? 1;
+      if (uses <= 0) {
+        throw new Error(`Item '${item.name}' has no uses remaining`);
+      }
+
+      effectResult = processItemEffect();
+
       // Decrement uses
       item.uses = uses - 1;
+    } else {
+      // Non-consumable usable items (key, quest, misc, material with usable: true)
+      effectResult = processItemEffect();
     }
 
     // Check if item is depleted

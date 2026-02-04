@@ -55,23 +55,14 @@ export interface RemoveItemOutput {
 }
 
 /**
- * Find slot where item is equipped
+ * Find slot where item is equipped by iterating inventory.equipped keys
  */
 function findEquippedSlot(
   inventory: CharacterInventory,
   itemId: string
 ): EquipmentSlot | undefined {
-  const slots: EquipmentSlot[] = [
-    "mainHand",
-    "offHand",
-    "head",
-    "body",
-    "hands",
-    "feet",
-    "accessory1",
-    "accessory2",
-  ];
-  for (const slot of slots) {
+  for (const key of Object.keys(inventory.equipped)) {
+    const slot = key as EquipmentSlot;
     if (inventory.equipped[slot] === itemId) {
       return slot;
     }

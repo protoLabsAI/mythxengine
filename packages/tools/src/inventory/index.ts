@@ -61,6 +61,14 @@ export {
   type TransferItemOutput,
 } from "./transfer-item.js";
 
+// Shared helpers
+export {
+  EQUIPMENT_SLOTS,
+  findEquippedSlotForItem,
+  generateItemId,
+  findStackableMatch,
+} from "./helpers.js";
+
 import { upgradeInventoryTool } from "./upgrade-inventory.js";
 import { listInventoryTool } from "./list-inventory.js";
 import { addItemTool } from "./add-item.js";

@@ -11,9 +11,9 @@ import {
   hasInventorySpace,
   type CharacterInventory,
   type Item,
-  type EquipmentSlot,
 } from "@rpg-mcp/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { findEquippedSlotForItem, generateItemId } from "./helpers.js";
 
 /**
  * Input schema for transfer_item
@@ -59,31 +59,6 @@ export interface TransferItemOutput {
     id?: string;
     name?: string;
   };
-}
-
-/**
- * Find slot where item is equipped
- */
-function findEquippedSlot(
-  inventory: CharacterInventory,
-  itemId: string
-): EquipmentSlot | undefined {
-  const slots: EquipmentSlot[] = [
-    "mainHand",
-    "offHand",
-    "head",
-    "body",
-    "hands",
-    "feet",
-    "accessory1",
-    "accessory2",
-  ];
-  for (const slot of slots) {
-    if (inventory.equipped[slot] === itemId) {
-      return slot;
-    }
-  }
-  return undefined;
 }
 
 /**
@@ -176,8 +151,19 @@ export const transferItemTool = defineSharedTool({
       }
       const charInv = char.inventory as CharacterInventory;
 
-      // Check destination has space
-      if (!hasInventorySpace(charInv, 1)) {
+      // Check destination has space - stackable items may merge into existing stacks
+      const canMergeIntoStack =
+        item.stackable &&
+        charInv.items.some(
+          (existing) =>
+            existing.stackable &&
+            (existing.templateId === item.templateId ||
+              existing.templateId === item.id ||
+              existing.id === item.templateId)
+        );
+      const requiredSlots = canMergeIntoStack ? 0 : 1;
+
+      if (!hasInventorySpace(charInv, requiredSlots)) {
         throw new Error(`${char.name}'s inventory is full`);
       }
 
@@ -193,7 +179,7 @@ export const transferItemTool = defineSharedTool({
     // Unequip if equipped (only for character sources)
     if (sourceType === "character" && sourceCharacter?.inventory) {
       const inv = sourceCharacter.inventory as CharacterInventory;
-      const equippedSlot = findEquippedSlot(inv, input.itemId);
+      const equippedSlot = findEquippedSlotForItem(inv, input.itemId);
       if (equippedSlot) {
         inv.equipped[equippedSlot] = null;
 
@@ -261,7 +247,7 @@ export const transferItemTool = defineSharedTool({
       // Create new item for destination with transferred quantity
       const newItem: Item = {
         ...item,
-        id: `item_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+        id: generateItemId(),
         quantity: transferQuantity,
       };
       destInventory.items.push(newItem);

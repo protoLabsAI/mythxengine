@@ -46,6 +46,7 @@ export interface UpgradeInventoryOutput {
     preservedNarrative?: {
       weapons: string[];
       armor: string | null;
+      armorValue?: number;
       gear: string[];
     };
   };
@@ -114,6 +115,9 @@ export const upgradeInventoryTool = defineSharedTool({
       "upgrade_inventory"
     );
 
+    // createItemizedInventory always sets weight, but provide fallback for type safety
+    const weight = inventory.weight ?? { current: 0, max: input.maxWeight ?? 100 };
+
     return {
       message: `Upgraded '${character.name}' to itemized inventory mode`,
       characterId: input.characterId,
@@ -121,11 +125,12 @@ export const upgradeInventoryTool = defineSharedTool({
         mode: "itemized",
         gold: inventory.gold,
         maxSlots: inventory.maxSlots,
-        weight: inventory.weight!,
+        weight,
         preservedNarrative: input.preserveNarrative
           ? {
               weapons: character.equipment.weapons,
               armor: character.equipment.armor,
+              armorValue: character.equipment.armorValue,
               gear: character.equipment.gear,
             }
           : undefined,

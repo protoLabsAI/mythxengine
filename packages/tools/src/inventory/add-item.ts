@@ -160,10 +160,10 @@ export interface AddItemOutput {
 }
 
 /**
- * Generate a unique item instance ID
+ * Generate a unique item instance ID using crypto.randomUUID
  */
 function generateItemId(): string {
-  return `item_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  return `item_${crypto.randomUUID()}`;
 }
 
 /**
@@ -183,6 +183,9 @@ export const addItemTool = defineSharedTool({
     }
     if (input.templateId && input.customItem) {
       throw new Error("Cannot provide both templateId and customItem");
+    }
+    if (input.templateId && !input.worldPackId) {
+      throw new Error("templateId requires worldPackId");
     }
 
     const session = await ctx.sessions.get(input.sessionId);
@@ -230,14 +233,34 @@ export const addItemTool = defineSharedTool({
         const existing = findItemByTemplate(inventory, input.templateId);
         if (existing && existing.quantity !== undefined) {
           // Add to existing stack
+          const previousQuantity = existing.quantity;
           existing.quantity = Math.min(
             existing.quantity + input.quantity,
             existing.maxStack ?? 99
           );
+          const actualAdded = existing.quantity - previousQuantity;
           await ctx.sessions.save(session);
 
+          // Emit ITEM_ADDED event for stacked additions
+          emitInventoryEvent(
+            ctx.eventBus,
+            input.sessionId,
+            EventTypes.ITEM_ADDED,
+            {
+              characterId: input.characterId,
+              characterName: character.name,
+              itemId: existing.id,
+              templateId: input.templateId,
+              itemName: existing.name,
+              itemType: existing.type,
+              quantityAdded: actualAdded,
+              quantity: existing.quantity,
+            },
+            "add_item"
+          );
+
           return {
-            message: `Added ${input.quantity} ${template.name} (now have ${existing.quantity})`,
+            message: `Added ${actualAdded} ${template.name} (now have ${existing.quantity})`,
             item: {
               id: existing.id,
               name: existing.name,

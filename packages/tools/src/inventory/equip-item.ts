@@ -47,6 +47,10 @@ export interface EquipItemOutput {
     itemId: string;
     itemName: string;
   };
+  offHandUnequipped?: {
+    itemId: string;
+    itemName: string;
+  };
 }
 
 /**
@@ -103,6 +107,7 @@ export const equipItemTool = defineSharedTool({
     }
 
     let unequippedItem: { itemId: string; itemName: string } | undefined;
+    let offHandUnequippedItem: { itemId: string; itemName: string } | undefined;
 
     // Check if slot is occupied
     const existingItemId = inventory.equipped[input.slot];
@@ -148,6 +153,11 @@ export const equipItemTool = defineSharedTool({
         inventory.equipped.offHand = null;
 
         if (offHandItem) {
+          offHandUnequippedItem = {
+            itemId: offHandItemId,
+            itemName: offHandItem.name,
+          };
+
           emitInventoryEvent(
             ctx.eventBus,
             input.sessionId,
@@ -195,6 +205,7 @@ export const equipItemTool = defineSharedTool({
         slot: input.slot,
       },
       unequipped: unequippedItem,
+      offHandUnequipped: offHandUnequippedItem,
     };
   },
 });

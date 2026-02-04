@@ -196,16 +196,18 @@ export function getEquippedItem(
 }
 
 /**
- * Get all equipped items
+ * Get all equipped items (deduplicated by item ID)
  */
 export function getEquippedItems(inventory: CharacterInventory): Item[] {
   if (inventory.mode !== "itemized") {
     return [];
   }
   const items: Item[] = [];
+  const seenIds = new Set<string>();
   for (const slot of Object.keys(inventory.equipped) as EquipmentSlot[]) {
     const item = getEquippedItem(inventory, slot);
-    if (item) {
+    if (item && !seenIds.has(item.id)) {
+      seenIds.add(item.id);
       items.push(item);
     }
   }
@@ -243,15 +245,32 @@ export function calculateInventoryWeight(inventory: CharacterInventory): number 
 }
 
 /**
- * Check if inventory has space for more items
+ * Check if inventory has space for more items.
+ * When templateId is provided and the item is stackable, checks if it can merge
+ * into an existing stack (consuming 0 additional slots).
  */
 export function hasInventorySpace(
   inventory: CharacterInventory,
-  count: number = 1
+  count: number = 1,
+  templateId?: string
 ): boolean {
   if (inventory.mode !== "itemized") {
     return true; // Narrative mode has no slot limits
   }
+
+  // If a templateId is provided, check if stackable item can merge into existing stack
+  if (templateId) {
+    const existingStack = inventory.items.find(
+      (item) =>
+        item.stackable &&
+        (item.templateId === templateId || item.id === templateId)
+    );
+    if (existingStack) {
+      // Item can merge into existing stack, no new slot needed
+      return true;
+    }
+  }
+
   // Count non-stacked items (each takes a slot)
   const usedSlots = inventory.items.filter((item) => !item.stackable).length;
   // Stackable items that exist take one slot each
@@ -276,17 +295,23 @@ export function findItemByTemplate(
 }
 
 /**
- * Check if a slot is valid for an item type
+ * Check if a slot is valid for an item type.
+ * Respects explicit equipSlot property when present.
  */
 export function isValidSlotForItem(item: Item, slot: EquipmentSlot): boolean {
   switch (item.type) {
     case "weapon":
       return slot === "mainHand" || slot === "offHand";
     case "armor":
-      // Body armor goes in body slot, shields in offHand
+      // Shields can only go in offHand
       if ("armorCategory" in item && item.armorCategory === "shield") {
         return slot === "offHand";
       }
+      // If item has explicit equipSlot, require exact match
+      if ("equipSlot" in item && item.equipSlot) {
+        return slot === item.equipSlot;
+      }
+      // Default: allow body, head, hands, feet
       return slot === "body" || slot === "head" || slot === "hands" || slot === "feet";
     case "accessory":
       return slot === "accessory1" || slot === "accessory2";
