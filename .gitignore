@@ -42,3 +42,4 @@ comps/
 # Payload CMS generated files
 **/importMap.js
 storybook-static/
+.pnpm-store/
