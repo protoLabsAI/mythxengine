@@ -4,7 +4,14 @@
  * Pure functions for managing conditions on characters/enemies.
  */
 
-import type { Condition, Effect, EffectType, GameTime } from "@rpg-mcp/types";
+import type {
+  AbilityName,
+  AdvantageScope,
+  Condition,
+  Effect,
+  EffectType,
+  GameTime,
+} from "@rpg-mcp/types";
 import { compareGameTime } from "../time/expiration.js";
 
 /**
@@ -229,7 +236,7 @@ export function getEffectsOfType<T extends EffectType>(
  */
 export function getTotalAbilityModifier(
   conditions: Condition[],
-  ability: string
+  ability: AbilityName
 ): number {
   const effects = getEffectsOfType(conditions, "MODIFY_ABILITY");
   return effects
@@ -263,7 +270,7 @@ export function getTotalSkillModifier(
  */
 export function hasAdvantage(
   conditions: Condition[],
-  scope: "attacks" | "defense" | "skill_tests" | "all"
+  scope: AdvantageScope
 ): boolean {
   const effects = getEffectsOfType(conditions, "GRANT_ADVANTAGE");
   return effects.some((e) => e.scope === "all" || e.scope === scope);
@@ -278,7 +285,7 @@ export function hasAdvantage(
  */
 export function hasDisadvantage(
   conditions: Condition[],
-  scope: "attacks" | "defense" | "skill_tests" | "all"
+  scope: AdvantageScope
 ): boolean {
   const effects = getEffectsOfType(conditions, "GRANT_DISADVANTAGE");
   return effects.some((e) => e.scope === "all" || e.scope === scope);

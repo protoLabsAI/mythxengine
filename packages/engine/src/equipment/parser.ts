@@ -4,7 +4,6 @@
  * Pure functions for parsing weapon and armor strings into structured objects.
  */
 
-import { z } from "zod";
 import type { AbilityName, Weapon } from "@rpg-mcp/types";
 
 /**
@@ -236,58 +235,3 @@ export function formatArmorString(armor: ParsedArmor): string {
   }
   return `${armor.name} (${armor.value})`;
 }
-
-// ============================================================================
-// Validation Schemas
-// ============================================================================
-
-/**
- * Schema for weapon string validation at boundaries
- *
- * Valid formats:
- * - "Name" (simple name without parentheses)
- * - "Name (props...)" (name with property list)
- */
-export const WeaponStringSchema = z.string().refine(
-  (val) => {
-    const trimmed = val.trim();
-    if (!trimmed) return false;
-
-    // No parentheses - just a name (valid)
-    if (!trimmed.includes("(")) return trimmed.length > 0;
-
-    // Has parentheses - validate format
-    const match = trimmed.match(/^(.+?)\s*\(([^)]+)\)$/);
-    if (!match) return false;
-
-    // Must have non-empty name
-    if (!match[1].trim()) return false;
-
-    // Parentheses must contain something
-    return match[2].trim().length > 0;
-  },
-  { message: "Invalid weapon string format" }
-);
-
-/**
- * Schema for armor string validation at boundaries
- *
- * Valid formats:
- * - "Name" (simple name without parentheses)
- * - "Name (N)" or "Name (+N)" (name with numeric value)
- * - "Name (+N ...)" (name with value and description)
- */
-export const ArmorStringSchema = z.string().refine(
-  (val) => {
-    const trimmed = val.trim();
-    if (!trimmed) return false;
-
-    // No parentheses - just a name (valid)
-    if (!trimmed.includes("(")) return trimmed.length > 0;
-
-    // Has parentheses - validate format (must contain a number)
-    const match = trimmed.match(/^(.+?)\s*\(\s*\+?\d+.*\)$/);
-    return match !== null && match[1].trim().length > 0;
-  },
-  { message: "Invalid armor string format" }
-);

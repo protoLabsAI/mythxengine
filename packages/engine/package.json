@@ -21,8 +21,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@rpg-mcp/types": "workspace:*",
-    "zod": "^3.24.0"
+    "@rpg-mcp/types": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.7.0",

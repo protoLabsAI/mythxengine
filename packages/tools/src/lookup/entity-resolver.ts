@@ -15,6 +15,12 @@ function escapeRegExp(str: string): string {
 }
 
 /**
+ * Maximum length for fuzzy search strings to prevent regex stress
+ * Strings longer than this will skip fuzzy matching
+ */
+const MAX_FUZZY_LENGTH = 100;
+
+/**
  * Entity types that can be looked up
  */
 export type LookupEntityType =
@@ -270,8 +276,9 @@ export function resolveEntityLookup<T = unknown>(
   if (!entity) {
     const searchName = id.replace(/-/g, " ").toLowerCase();
 
-    // Only use fuzzy matching for search terms of 3+ characters
-    if (searchName.length >= 3) {
+    // Only use fuzzy matching for search terms of 3+ characters and within max length
+    // Skip fuzzy matching for extremely long strings to prevent regex stress
+    if (searchName.length >= 3 && searchName.length <= MAX_FUZZY_LENGTH) {
       for (const value of Object.values(collection)) {
         const record = value as Record<string, unknown>;
         const name = (record.name as string)?.toLowerCase();
