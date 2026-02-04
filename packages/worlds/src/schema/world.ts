@@ -9,6 +9,79 @@ import { z } from "zod";
 import { WorldRulesConfigSchema } from "./rules.js";
 
 // ============================================================================
+// IMAGE REFERENCES
+// ============================================================================
+
+/**
+ * Image role types for different entity contexts
+ */
+export const ImageRoleSchema = z.enum([
+  "portrait",    // Character/NPC face/bust shot
+  "fullBody",    // Full character illustration
+  "icon",        // Small iconic representation (items, etc.)
+  "banner",      // Wide format for headers/covers
+  "scene",       // Environmental/location scene
+  "token",       // Combat/map token
+]);
+
+export type ImageRole = z.infer<typeof ImageRoleSchema>;
+
+/**
+ * Entity types that can have associated images
+ */
+export const ImageEntityTypeSchema = z.enum([
+  "world",
+  "archetype",
+  "npc",
+  "monster",
+  "location",
+  "item",
+  "encounter",
+  "faction",
+]);
+
+export type ImageEntityType = z.infer<typeof ImageEntityTypeSchema>;
+
+/**
+ * Reference to a generated or uploaded image
+ * Can reference PayloadCMS media or external URLs
+ */
+export const ImageRefSchema = z.object({
+  /** PayloadCMS media ID (if uploaded) */
+  mediaId: z.string().optional(),
+  /** Direct URL (for external or legacy images) */
+  url: z.string().optional(),
+  /** Alt text for accessibility */
+  alt: z.string(),
+  /** Image generation prompt used (for regeneration) */
+  prompt: z.string().optional(),
+  /** Seed used for generation (for reproducibility) */
+  seed: z.number().optional(),
+});
+
+export type ImageRef = z.infer<typeof ImageRefSchema>;
+
+/**
+ * Collection of images for an entity with different roles
+ */
+export const EntityImagesSchema = z.object({
+  /** Primary portrait image */
+  portrait: ImageRefSchema.optional(),
+  /** Full body illustration */
+  fullBody: ImageRefSchema.optional(),
+  /** Small icon representation */
+  icon: ImageRefSchema.optional(),
+  /** Wide banner image */
+  banner: ImageRefSchema.optional(),
+  /** Scene/environment image */
+  scene: ImageRefSchema.optional(),
+  /** Combat token image */
+  token: ImageRefSchema.optional(),
+});
+
+export type EntityImages = z.infer<typeof EntityImagesSchema>;
+
+// ============================================================================
 // WORLD METADATA
 // ============================================================================
 
@@ -78,6 +151,8 @@ export const WorldMetaSchema = z.object({
   settings: WorldSettingsSchema,
   /** Content counts */
   contentCounts: WorldContentCountsSchema,
+  /** World images (cover art, banners, etc.) */
+  images: EntityImagesSchema.optional(),
 });
 
 export type WorldMeta = z.infer<typeof WorldMetaSchema>;
@@ -148,6 +223,12 @@ export const WorldArchetypeSchema = z.object({
 
   /** Flavor text */
   flavor: z.string(),
+
+  /** Visual description for image generation */
+  visualDescription: z.string().optional(),
+
+  /** Archetype images (portrait, full body, token) */
+  images: EntityImagesSchema.optional(),
 });
 
 export type WorldArchetype = z.infer<typeof WorldArchetypeSchema>;
@@ -220,6 +301,12 @@ export const WorldItemSchema = z.object({
 
   /** Consumable properties (if consumable) */
   consumable: ConsumablePropsSchema.optional(),
+
+  /** Visual description for image generation */
+  visualDescription: z.string().optional(),
+
+  /** Item images (icon, full illustration) */
+  images: EntityImagesSchema.optional(),
 });
 
 export type WorldItem = z.infer<typeof WorldItemSchema>;
@@ -308,6 +395,12 @@ export const WorldMonsterSchema = z.object({
 
   /** Text when defeated */
   deathText: z.string(),
+
+  /** Visual description for image generation */
+  visualDescription: z.string().optional(),
+
+  /** Monster images (portrait, token, full illustration) */
+  images: EntityImagesSchema.optional(),
 });
 
 export type WorldMonster = z.infer<typeof WorldMonsterSchema>;
@@ -444,6 +537,12 @@ export const WorldLocationSchema = z.object({
 
   /** GM notes */
   gmNotes: z.string().optional(),
+
+  /** Visual description for image generation */
+  visualDescription: z.string().optional(),
+
+  /** Location images (scene, banner, map) */
+  images: EntityImagesSchema.optional(),
 });
 
 export type WorldLocation = z.infer<typeof WorldLocationSchema>;
@@ -498,6 +597,12 @@ export const WorldNPCSchema = z.object({
 
   /** Secrets this NPC knows or hides */
   secrets: z.array(z.string()).optional(),
+
+  /** Visual description for image generation */
+  visualDescription: z.string().optional(),
+
+  /** NPC images (portrait, token) */
+  images: EntityImagesSchema.optional(),
 });
 
 export type WorldNPC = z.infer<typeof WorldNPCSchema>;
@@ -528,6 +633,12 @@ export const WorldFactionSchema = z.object({
 
   /** Resources or power the faction commands */
   resources: z.array(z.string()),
+
+  /** Visual description for image generation (emblem, banner style) */
+  visualDescription: z.string().optional(),
+
+  /** Faction images (icon/emblem, banner) */
+  images: EntityImagesSchema.optional(),
 });
 
 export type WorldFaction = z.infer<typeof WorldFactionSchema>;
