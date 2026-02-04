@@ -49,8 +49,7 @@ describe('getAvailablePrompts', () => {
     expect(prompts).toContain('RPG MCP Combat Resolver');
     expect(prompts).toContain('RPG MCP World Generator');
     expect(prompts).toContain('RPG MCP AI Player');
-    // Subagent prompts
-    expect(prompts).toContain('RPG MCP GM Researcher');
+    // Subagent prompts (GM Researcher removed - replaced by deterministic lookup tools)
     expect(prompts).toContain('RPG MCP Player Researcher');
     expect(prompts).toContain('RPG MCP Deep Roleplay');
     // Phase-specific prompts
@@ -62,7 +61,7 @@ describe('getAvailablePrompts', () => {
     // World generation agent prompts
     expect(prompts).toContain('RPG MCP Content Generator');
     expect(prompts).toContain('RPG MCP World Gen Coordinator');
-    expect(prompts.length).toBe(21);
+    expect(prompts.length).toBe(20);
   });
 });
 

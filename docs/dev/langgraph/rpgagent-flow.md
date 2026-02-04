@@ -28,25 +28,26 @@ A single monolithic agent would either:
 │                                                                     │
 │  System Prompt: Deep Agent System + Phase Prompt + Tone Guidance    │
 │  Role: Orchestrates gameplay, delegates to specialists              │
-│  Tools: Session/World I/O, Characters, Combat, Time, Dice           │
+│  Tools: Session/World I/O, Characters, Combat, Time, Dice,          │
+│         quick_research, batch_lookup (deterministic ~5ms)           │
 │                                                                     │
-│  ┌──────────────┬──────────────┬──────────────┐                    │
-│  │   DELEGATE   │   DELEGATE   │   DELEGATE   │                    │
-│  │      ↓       │      ↓       │      ↓       │                    │
-│  ▼              ▼              ▼              ▼                    │
+│  ┌──────────────┬──────────────┐                                   │
+│  │   DELEGATE   │   DELEGATE   │                                   │
+│  │      ↓       │      ↓       │                                   │
+│  ▼              ▼              ▼                                   │
 │                                                                     │
-│  ┌────────────┐ ┌────────────┐ ┌────────────┐                      │
-│  │gm-researcher│ │deep-roleplay│ │ ai-player │                      │
-│  │ (Haiku 4.5) │ │(Sonnet 4.5) │ │(Sonnet 4.5)│                      │
-│  │             │ │             │ │            │                      │
-│  │Fast lookups │ │Method acting│ │Companion AI│                      │
-│  │Full secrets │ │Villain voice│ │In-character│                      │
-│  └────────────┘ └────────────┘ └────────────┘                      │
+│  ┌────────────┐ ┌────────────┐                                     │
+│  │deep-roleplay│ │  ai-player │  (Subagents: LLM-based)            │
+│  │(Sonnet 4.5) │ │(Sonnet 4.5)│                                     │
+│  │             │ │            │                                     │
+│  │Method acting│ │Companion AI│                                     │
+│  │Villain voice│ │In-character│                                     │
+│  └────────────┘ └────────────┘                                     │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
 Key insight: **Match cognitive load to model capability**.
-- Fast lookups → Haiku (cheap, fast, good enough)
+- **Deterministic lookups → Pure functions (no LLM, ~5ms)**
 - Creative roleplay → Sonnet (nuanced, expressive)
 - Coordination → Sonnet (complex reasoning)
 
@@ -126,14 +127,14 @@ The coordinator has access to all state-changing tools:
 | **Leads** | `reveal_lead` | Clue discovery |
 | **Relationships** | `update_relationship` | NPC attitudes |
 
-**Design Note**: The coordinator can READ most things but delegates RESEARCH to subagents. This keeps the coordinator fast and focused on orchestration.
+**Design Note**: The coordinator handles research directly using deterministic lookup tools (`quick_research`, `batch_lookup`). Only creative tasks like method acting (deep-roleplay) and AI companion decisions (ai-player) are delegated to subagents.
 
 ---
 
-## Subagent: GM Researcher
+## Deterministic Lookup
 
-**Model**: Claude Haiku 4.5 (fast, cheap)
-**Purpose**: Fast lookups for GM decisions—includes all secrets
+**Implementation**: Pure functions in `@rpg-mcp/tools/lookup`
+**Purpose**: Fast entity lookups without LLM overhead (~5ms per lookup)
 
 ### When Coordinator Delegates
 
@@ -143,51 +144,22 @@ Player: "What do I know about the Merchant?"
 Coordinator thinking:
   → Need NPC details, secrets, leverage points
   → This is a lookup, not creative work
-  → Delegate to gm-researcher
+  → Use quick_research tool (deterministic, no LLM)
 ```
 
-### GM Researcher Tools (23 tools)
+### Deterministic Research Tools
 
-| Category | Tools | Access Level |
-|----------|-------|--------------|
-| **World Pack** | `load_world_summary` | Full summary |
-| **Entity Lookups** | `get_location`, `get_npc`, `get_monster`, `get_archetype`, `get_situation`, `get_arc`, `get_item`, `get_encounter`, `get_condition`, `get_faction` | Full details including secrets |
-| **Session** | `load_session`, `list_characters`, `get_character` | Current state |
-| **Notes** | `search_notes` | Campaign history |
-| **Leads** | `search_leads`, `get_discovered_leads`, `get_available_leads` | GM sees all |
-| **Relationships** | `get_relationship`, `list_relationships` | NPC attitudes |
-| **Clocks** | `get_active_clocks` | Situation timers |
+The coordinator uses `quick_research` and `batch_lookup` tools for entity lookups:
 
-### Output Format
+- **Deterministic**: No LLM calls, pure function lookups
+- **Fast**: ~5ms per lookup
+- **Accurate**: Fuzzy name matching, cross-reference resolution
+- **Access-controlled**: GM vs player access levels for secrets
 
-```markdown
-## [Topic]
-
-**Key Facts:**
-- Essential information in bullet points
-
-**Stats (if applicable):**
-- HP: X, Armor: X, Threat: tier
-- Abilities: STR +X, AGI +X, WIT +X, CON +X
-
-**Secrets:**
-- Hidden information the GM should know
-- What players don't know yet
-
-**Connections:**
-- Related NPCs, locations, situations
-- Leads that point here or away
-
-**Tactics/Running Tips:**
-- How to portray this in play
-```
-
-### Speed Optimization
-
-Haiku is chosen because:
-1. Lookups don't need deep reasoning
-2. Sub-second response keeps game flow smooth
-3. Cost scales with frequency of lookups
+| Tool | Description |
+|------|-------------|
+| `quick_research` | Fast single-entity lookup with fuzzy matching |
+| `batch_lookup` | Efficient multi-entity lookup in one call |
 
 ---
 
@@ -753,15 +725,14 @@ Combat Active, Thrak's Turn
 | Agent | Model | Reason |
 |-------|-------|--------|
 | Coordinator | Sonnet 4.5 | Complex orchestration, tool chaining |
-| GM Researcher | Haiku 4.5 | Fast lookups, no creativity needed |
 | Deep Roleplay | Sonnet 4.5 | Nuanced creative writing |
 | AI Player | Sonnet 4.5 | Complex tactical/roleplay reasoning |
 
 ### Cost Optimization
 
-1. **Lookup caching**: World pack summary cached per session
-2. **Subagent scoping**: Each subagent has minimal tools for its task
-3. **Model tiering**: Haiku for speed, Sonnet for quality
+1. **Deterministic lookups**: `quick_research`/`batch_lookup` eliminate 10-20 LLM calls/session
+2. **Lookup caching**: World pack summary cached per session
+3. **Subagent scoping**: Each subagent has minimal tools for its task
 4. **Event batching**: Collect events during execution, sync once at end
 
 ### Latency Targets
@@ -769,7 +740,7 @@ Combat Active, Thrak's Turn
 | Operation | Target | Strategy |
 |-----------|--------|----------|
 | Dice roll | <500ms | Direct tool call, no delegation |
-| World lookup | <1s | Haiku subagent, cached summary |
+| **World lookup** | **<10ms** | **Deterministic `quick_research` (100x faster)** |
 | NPC dialogue | 2-4s | Sonnet deep-roleplay, worth the quality |
 | AI player turn | 1-2s | Sonnet ai-player, context-aware |
 
@@ -815,8 +786,12 @@ playstyles: {
 | `packages/agents/src/subagents/llm-subagents.ts` | Subagent definitions + tool lists |
 | `packages/agents/src/graph/builder.ts` | LangGraph StateGraph construction |
 | `packages/agents/src/graph/state.ts` | CopilotKit state annotation |
+| `packages/agents/src/graph/deterministic-nodes.ts` | **NEW**: Pure function lookup nodes |
+| `packages/tools/src/lookup/` | **NEW**: Deterministic entity lookups |
+| `packages/tools/src/lookup/entity-resolver.ts` | Entity lookup + fuzzy matching |
+| `packages/tools/src/lookup/formatter.ts` | Markdown formatting (GM/player access) |
+| `packages/tools/src/lookup/research-tool.ts` | `quick_research` + `batch_lookup` tools |
 | `packages/prompts/src/raw/deep-agent/system.md` | Base coordinator prompt |
-| `packages/prompts/src/raw/deep-agent/gm-researcher.md` | GM researcher prompt |
 | `packages/prompts/src/raw/deep-agent/deep-roleplay.md` | Method acting prompt |
 | `packages/prompts/src/raw/deep-agent/ai-player.md` | AI companion prompt |
 | `packages/prompts/src/raw/deep-agent/phase-*.md` | Phase-specific prompts |

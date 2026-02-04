@@ -43,6 +43,9 @@ export * from "./relationships/index.js";
 export * from "./generation/index.js";
 export * from "./stress/index.js";
 
+// Lookup utilities (deterministic replacement for GM Researcher)
+export * from "./lookup/index.js";
+
 // Aggregate all tools for convenience
 import { diceTools } from "./dice/index.js";
 import { sessionTools } from "./sessions/index.js";
@@ -57,6 +60,7 @@ import { leadsTools } from "./leads/index.js";
 import { relationshipsTools } from "./relationships/index.js";
 import { generationTools } from "./generation/index.js";
 import { stressTools } from "./stress/index.js";
+import { researchTools } from "./lookup/index.js";
 
 /**
  * All shared tools
@@ -75,4 +79,5 @@ export const allSharedTools = [
   ...relationshipsTools,
   ...generationTools,
   ...stressTools,
+  ...researchTools,
 ];

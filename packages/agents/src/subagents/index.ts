@@ -22,12 +22,10 @@ export {
 
 // LLM subagent factories
 export {
-  createGmResearcherSubagent,
   createPlayerResearcherSubagent,
   createDeepRoleplaySubagent,
   createAiPlayerSubagent,
   filterToolsByName,
-  GM_RESEARCHER_TOOLS,
   PLAYER_RESEARCHER_TOOLS,
   DEEP_ROLEPLAY_TOOLS,
   AI_PLAYER_TOOLS,

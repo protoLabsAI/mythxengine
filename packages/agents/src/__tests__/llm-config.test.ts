@@ -29,7 +29,6 @@ describe("LLM Config", () => {
     it("should have configuration for all roles", () => {
       const expectedRoles: RPGAgentRole[] = [
         "orchestrator",
-        "gm-researcher",
         "player-researcher",
         "world-generator",
         "deep-roleplay",
@@ -46,8 +45,7 @@ describe("LLM Config", () => {
       }
     });
 
-    it("should use fast category for researcher roles", () => {
-      expect(RPG_ROLE_DEFAULTS["gm-researcher"].category).toBe("fast");
+    it("should use fast category for player-researcher role", () => {
       expect(RPG_ROLE_DEFAULTS["player-researcher"].category).toBe("fast");
     });
 
@@ -84,7 +82,7 @@ describe("LLM Config", () => {
     });
 
     it("should return config with all required fields", () => {
-      const config = getRoleConfig("gm-researcher");
+      const config = getRoleConfig("player-researcher");
       expect(config.category).toBe("fast");
       expect(config.temperature).toBe(0.3);
       expect(config.description).toContain("lookup");
@@ -133,7 +131,7 @@ describe("LLM Config", () => {
       process.env.ANTHROPIC_API_KEY = "test-key";
       process.env.RPG_MODEL_FAST = "claude-3-opus-20240229";
 
-      const model = getModelForRole("gm-researcher");
+      const model = getModelForRole("player-researcher");
       // The model ID should be the override
       expect((model as unknown as { model: string }).model).toBe(
         "claude-3-opus-20240229"

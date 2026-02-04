@@ -77,7 +77,6 @@ plugins/world-builder/
 ├── agents/
 │   ├── content-generator.md     # Parallel content generation worker
 │   ├── book-generator.md        # Generate formatted book content
-│   ├── gm-researcher.md         # GM research agent (full access)
 │   └── player-researcher.md     # Player research agent (no spoilers)
 └── README.md
 

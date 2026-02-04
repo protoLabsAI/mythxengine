@@ -27,6 +27,9 @@ allowed-tools:
   - mcp__rpg__get_situation
   - mcp__rpg__get_arc
   - mcp__rpg__get_faction
+  # Deterministic lookup tools (fast, no LLM)
+  - mcp__rpg__quick_research
+  - mcp__rpg__batch_lookup
   - mcp__rpg__list_characters
   - mcp__rpg__get_character
   - mcp__rpg__create_character
@@ -764,20 +767,20 @@ When you need detailed information without cluttering the main conversation cont
 
 ### GM Research (Full Access)
 
-For looking up monster stats, NPC secrets, situation clocks, or any GM-only information:
+For looking up monster stats, NPC secrets, situation clocks, or any GM-only information, use the `quick_research` tool:
 
 ```
-Task(subagent_type: "rpg:gm-researcher",
-     prompt: "Pack: <packId>. <your question>")
+quick_research(worldPackId: "<packId>", query: "<your question>", includeSecrets: true)
 ```
 
 **Example queries:**
 - "Get full combat stats and tactics for the Ash Wraith"
 - "Summarize Varn's motivations, secrets, and leverage"
 - "What leads point to the Ember Cult situation?"
-- "What's the current clock status for the ritual?"
 
-The gm-researcher has access to all secrets, monster stats, NPC motivations, situation outcomes, and GM book content.
+This is a deterministic lookup (~5ms per entity) with no LLM call. For multiple lookups, use `batch_lookup`.
+
+**Performance note:** The ~5ms benchmark assumes: JSON file storage, warm filesystem cache, single entity lookup, local SSD. Cold cache or network storage may be slower on first access.
 
 ### AI Player Research (Player-Safe)
 
@@ -796,20 +799,20 @@ Task(subagent_type: "rpg:player-researcher",
 
 The player-researcher only accesses player-safe content—no spoilers, secrets, or monster stats.
 
-### When to Use Research Agents
+### When to Use Research Tools
 
-**Use gm-researcher when:**
+**Use quick_research/batch_lookup when:**
 - Preparing for combat (enemy stats, tactics)
 - Portraying NPCs (motivations, secrets, relationships)
-- Tracking situations (clocks, leads, complications)
 - Need quick reference without reading full entities
+- Fast deterministic lookups (~5ms)
 
 **Use player-researcher when:**
 - AI companion needs ability details
 - Player asks "what do I know about X?"
 - Looking up item effects or conditions
 
-**Don't use research agents for:**
+**Don't use research for:**
 - Information you just looked up
 - Simple questions you can answer from context
 - Every single NPC or location (use sparingly)
