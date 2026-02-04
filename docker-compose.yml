@@ -23,6 +23,7 @@ services:
       dockerfile: Dockerfile
     container_name: rpg-mcp-imagegen
     restart: unless-stopped
+    network_mode: "host"
     deploy:
       resources:
         reservations:
@@ -31,12 +32,12 @@ services:
               count: 1
               capabilities: [gpu]
     environment:
-      - WS_URL=ws://host.docker.internal:3000/ws/service/imagegen
-      - PAYLOAD_URL=http://host.docker.internal:3000
+      - WS_URL=ws://localhost:3000/ws/service/imagegen
+      - PAYLOAD_URL=http://localhost:3000
       - PAYLOAD_API_KEY=${PAYLOAD_API_KEY:-}
       - MODEL_CACHE_DIR=/models/sdxl
       - LORA_DIR=/models/loras
-      - USE_TORCH_COMPILE=true
+      - USE_TORCH_COMPILE=false
       - USE_FP16=true
       - MAX_QUEUE_SIZE=5
     volumes:
