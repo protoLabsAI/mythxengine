@@ -2,6 +2,12 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Icon } from "@rpg-mcp/mythx-theme";
+import { cn } from "@/lib/utils";
+import { PixelWindow } from "@/components/fantasy";
+import { GameMenuLayout } from "@/components/layouts";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { GenerateInput } from "@/components/generate/generate-input";
 import { SuggestionBadges } from "@/components/generate/suggestion-badges";
 import { GenerationProgress } from "@/components/generate/generation-progress";
@@ -18,21 +24,43 @@ const SUGGESTIONS = [
 ];
 
 /**
- * Generate page using Event Bus for real-time progress updates
+ * GeneratePage - World Forge
+ *
+ * Retro game-style world generation screen.
+ * Uses GameMenuLayout for viewport constraints.
+ *
+ * Layout:
+ * ```
+ * ┌──────────────────────────────────────────┐
+ * │  WORLD FORGE                             │
+ * ├──────────────────────────────────────────┤
+ * │                                          │
+ * │  DESCRIBE YOUR WORLD:                    │
+ * │  ┌─────────────────────────────────────┐ │
+ * │  │ A dark fantasy realm where...      │ │
+ * │  │                                     │ │
+ * │  └─────────────────────────────────────┘ │
+ * │                                          │
+ * │  QUICK IDEAS:                            │
+ * │  [Cyberpunk] [Medieval] [Space Opera]   │
+ * │                                          │
+ * │  FORGING PROGRESS:                       │
+ * │  ████████░░░░░░░░░░░░  45%              │
+ * │  Generating monsters...                  │
+ * │                                          │
+ * └──────────────────────────────────────────┘
+ * ```
  */
 export default function GeneratePage() {
   const router = useRouter();
   const [packId, setPackId] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Pending campaign seed - used to trigger run after WebSocket connects
   const [pendingCampaignSeed, setPendingCampaignSeed] = useState<string | null>(null);
   const runTriggeredRef = useRef(false);
 
-  // Subscribe to WebSocket for progress updates when packId is set
   const { progress, isConnected, connectionState } = useWorldGenProgress(packId ?? "");
 
-  // Convert WorldGenProgress to GenerationStatus for the component
   const status: GenerationStatus = packId
     ? {
         phase: progress.phase,
@@ -49,7 +77,6 @@ export default function GeneratePage() {
       return;
     }
 
-    // Mark as triggered to prevent duplicate calls
     runTriggeredRef.current = true;
     const campaignSeed = pendingCampaignSeed;
 
@@ -103,7 +130,6 @@ export default function GeneratePage() {
     runTriggeredRef.current = false;
 
     try {
-      // Step 1: Create the Worlds doc
       const startRes = await fetch("/api/generate/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -116,9 +142,6 @@ export default function GeneratePage() {
       }
 
       const { packId: newPackId } = await startRes.json();
-
-      // Step 2: Set packId (triggers WebSocket connection) and pending seed
-      // The run API will be called by the useEffect when WebSocket connects
       setPendingCampaignSeed(campaignSeed.trim());
       setPackId(newPackId);
 
@@ -138,84 +161,113 @@ export default function GeneratePage() {
   const isGenerating = isStarting || (packId && progress.phase !== "idle" && progress.phase !== "error" && progress.phase !== "complete");
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center p-8">
-      <div className="w-full max-w-2xl">
-        {/* Header */}
-        <header className="text-center mb-12">
-          <h1 className="text-4xl font-pixel font-bold text-[var(--accent)] mb-3">
-            Create a New World
-          </h1>
-          <p className="text-[var(--foreground-muted)] text-lg">
-            Describe your world and the AI will generate everything you need to play
-          </p>
+    <GameMenuLayout preset="standard" frameVariant="ornate" screenEffect="vignette">
+      <div className="h-full flex flex-col overflow-hidden">
+        {/* Header Bar */}
+        <header
+          className={cn(
+            "px-4 py-3 flex items-center justify-between",
+            "border-b-4 border-[var(--accent)]",
+            "bg-[var(--surface)]"
+          )}
+        >
+          <div className="flex items-center gap-3">
+            <Icon name="ui-star" size="sm" className="text-[var(--accent)]" />
+            <span className="font-pixel text-sm text-[var(--accent)]">WORLD FORGE</span>
+          </div>
+          <nav className="flex items-center gap-4">
+            <Link
+              href="/"
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            >
+              MENU
+            </Link>
+            <Link
+              href="/worlds"
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            >
+              WORLDS
+            </Link>
+          </nav>
         </header>
 
-        {/* Main Input */}
-        <div className="mb-8">
-          <GenerateInput
-            onSubmit={handleGenerate}
-            disabled={!!isGenerating}
-            placeholder="Describe your world... (e.g., 'cyberpunk megacity with corporate espionage')"
-          />
-        </div>
+        {/* Main Content */}
+        <ScrollArea variant="pixel" className="flex-1 p-6 flex flex-col items-center justify-center">
+          <div className="w-full max-w-xl">
+            {/* Title */}
+            <div className="text-center mb-8">
+              <h1 className="font-pixel text-2xl text-[var(--accent)] mb-2">
+                Create a New World
+              </h1>
+              <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                Describe your world and the AI will generate everything you need to play
+              </p>
+            </div>
 
-        {/* Error Display */}
-        {error && !packId && (
-          <div className="mb-8 bg-red-900/20 border-2 border-red-700/50 rounded-none p-4 text-center">
-            <div className="text-red-400 font-pixel font-medium mb-2">Error</div>
-            <div className="text-red-300 text-sm">{error}</div>
-            <button
-              type="button"
-              onClick={() => setError(null)}
-              className="mt-3 px-4 py-2 bg-red-700 hover:bg-red-600 rounded-none font-pixel text-sm transition-colors"
-            >
-              Try Again
-            </button>
-          </div>
-        )}
+            {/* Main Input */}
+            <PixelWindow title="WORLD DESCRIPTION" variant="ornate" className="mb-6">
+              <GenerateInput
+                onSubmit={handleGenerate}
+                disabled={!!isGenerating}
+                placeholder="Describe your world... (e.g., 'cyberpunk megacity with corporate espionage')"
+              />
+            </PixelWindow>
 
-        {/* Connection Status */}
-        {packId && connectionState === "connecting" && (
-          <div className="mb-4 text-center text-[var(--foreground-muted)] font-pixel text-sm">
-            Connecting to progress updates...
-          </div>
-        )}
-        {packId && connectionState === "error" && (
-          <div className="mb-4 text-center text-amber-400 font-pixel text-sm">
-            Connection error - attempting to reconnect...
-          </div>
-        )}
-        {packId && connectionState === "disconnected" && progress.phase !== "complete" && progress.phase !== "error" && (
-          <div className="mb-4 text-center text-amber-400 font-pixel text-sm">
-            Reconnecting...
-          </div>
-        )}
+            {/* Error Display */}
+            {error && !packId && (
+              <PixelWindow variant="simple" className="mb-6 border-[var(--destructive)]">
+                <div className="text-center">
+                  <Icon name="ui-alert-triangle" size="md" className="mx-auto mb-2 text-[var(--destructive)]" />
+                  <div className="font-pixel text-xs text-[var(--destructive)] mb-2">Error</div>
+                  <div className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-3">{error}</div>
+                  <button
+                    type="button"
+                    onClick={() => setError(null)}
+                    className="px-4 py-2 bg-[var(--destructive)] hover:bg-[var(--destructive)]/80 font-pixel text-[10px] text-[var(--destructive-foreground)]"
+                  >
+                    Try Again
+                  </button>
+                </div>
+              </PixelWindow>
+            )}
 
-        {/* Suggestions or Progress */}
-        {!packId && status.phase === "idle" && !error ? (
-          <div className="text-center">
-            <p className="text-sm font-pixel text-[var(--foreground-muted)] mb-4">Try one of these:</p>
-            <SuggestionBadges
-              suggestions={SUGGESTIONS}
-              onSelect={handleSuggestionClick}
-              disabled={!!isGenerating}
-            />
-          </div>
-        ) : packId ? (
-          <GenerationProgress status={status} />
-        ) : null}
+            {/* Connection Status */}
+            {packId && connectionState === "connecting" && (
+              <div className="mb-4 text-center font-pixel text-[10px] text-[var(--foreground-muted)]">
+                Connecting to progress updates...
+              </div>
+            )}
+            {packId && connectionState === "error" && (
+              <div className="mb-4 text-center font-pixel text-[10px] text-[var(--warning)]">
+                Connection error - attempting to reconnect...
+              </div>
+            )}
+            {packId && connectionState === "disconnected" && progress.phase !== "complete" && progress.phase !== "error" && (
+              <div className="mb-4 text-center font-pixel text-[10px] text-[var(--warning)]">
+                Reconnecting...
+              </div>
+            )}
 
-        {/* Back Link */}
-        <div className="mt-12 text-center">
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] font-pixel text-sm transition-colors"
-          >
-            &larr; Back to Home
-          </button>
-        </div>
+            {/* Suggestions or Progress */}
+            {!packId && status.phase === "idle" && !error ? (
+              <PixelWindow title="QUICK IDEAS" variant="simple">
+                <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-4 text-center">
+                  Try one of these:
+                </p>
+                <SuggestionBadges
+                  suggestions={SUGGESTIONS}
+                  onSelect={handleSuggestionClick}
+                  disabled={!!isGenerating}
+                />
+              </PixelWindow>
+            ) : packId ? (
+              <PixelWindow title="FORGING PROGRESS" variant="default">
+                <GenerationProgress status={status} />
+              </PixelWindow>
+            ) : null}
+          </div>
+        </ScrollArea>
       </div>
-    </main>
+    </GameMenuLayout>
   );
 }

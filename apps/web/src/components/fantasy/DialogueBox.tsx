@@ -130,7 +130,7 @@ export function DialogueBox({
             {displayedText}
             {!isComplete && (
               <span
-                className="inline-block w-2 h-4 ml-1 animate-pulse"
+                className="inline-block w-2 h-4 ml-1 animate-pixel-blink"
                 style={{ background: "var(--foreground)" }}
               />
             )}
@@ -140,7 +140,7 @@ export function DialogueBox({
           {showContinue && isComplete && (
             <div className="mt-3 flex justify-end">
               <span
-                className="font-pixel text-[8px] animate-bounce"
+                className="font-pixel text-[8px] animate-pixel-bounce"
                 style={{ color: "var(--foreground-muted)" }}
               >
                 \u25BC CONTINUE

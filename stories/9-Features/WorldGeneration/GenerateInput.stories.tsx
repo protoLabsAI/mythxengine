@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState, useEffect, useRef } from "react";
 import { GenerateInput } from "@/components/generate/generate-input";
+import { SuggestionBadges } from "@/components/generate/suggestion-badges";
 
 // No-op handler for stories - see Interactive story for actual submission feedback
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -138,30 +139,40 @@ export const WithExampleText: Story = {
 };
 
 /**
- * Various world prompts showcase
+ * Various world prompts showcase using SuggestionBadges
  */
 export const WorldPromptExamples: Story = {
   render: () => {
-    const examples = [
-      "A high-fantasy realm with warring kingdoms and ancient dragons",
-      "Post-apocalyptic wasteland with mutant creatures and scavenger tribes",
-      "Victorian-era mystery setting with occult secrets",
-      "Space opera with warring factions across the galaxy",
-      "Mythic Japan with yokai, samurai, and hidden shrines",
+    const [selectedSeed, setSelectedSeed] = useState("");
+
+    const suggestions = [
+      { label: "🏰 High Fantasy", seed: "A high-fantasy realm with warring kingdoms and ancient dragons" },
+      { label: "☢️ Post-Apocalyptic", seed: "Post-apocalyptic wasteland with mutant creatures and scavenger tribes" },
+      { label: "🔍 Victorian Mystery", seed: "Victorian-era mystery setting with occult secrets" },
+      { label: "🚀 Space Opera", seed: "Space opera with warring factions across the galaxy" },
+      { label: "🏯 Mythic Japan", seed: "Mythic Japan with yokai, samurai, and hidden shrines" },
     ];
+
+    const handleSelect = (seed: string) => {
+      setSelectedSeed(seed);
+    };
+
+    const handleSubmit = (value: string) => {
+      onSubmitAction(value);
+      setSelectedSeed("");
+    };
 
     return (
       <div className="w-[600px] space-y-4">
-        <div className="text-sm text-gray-400 mb-2">Example world prompts:</div>
-        {examples.map((example) => (
-          <div key={example} className="p-3 bg-gray-800/50 rounded border border-gray-700 text-sm text-gray-300">
-            {example}
-          </div>
-        ))}
+        <div className="text-sm text-[var(--foreground-muted)] mb-2">Quick start with a genre:</div>
+        <SuggestionBadges
+          suggestions={suggestions}
+          onSelect={handleSelect}
+        />
         <div className="pt-4">
           <GenerateInput
-            onSubmit={onSubmitAction}
-            placeholder="Or describe your own world..."
+            onSubmit={handleSubmit}
+            placeholder={selectedSeed || "Or describe your own world..."}
           />
         </div>
       </div>

@@ -3,11 +3,7 @@
 import { useState, useEffect } from "react";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
-
-/**
- * Pixel-perfect container styles using CSS variables
- */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
+import { pixelSurface } from "@/lib/styles";
 
 /**
  * Props for DiceDisplay component
@@ -146,7 +142,7 @@ export function DiceDisplay({
   // Determine result styling using CSS variables
   const resultClasses = cn(
     "font-bold",
-    critical === "success" && "text-[var(--warning)] animate-pulse",
+    critical === "success" && "text-[var(--warning)] animate-pixel-pulse",
     critical === "failure" && "text-[var(--destructive)]",
     success === true && !critical && "text-[var(--success)]",
     success === false && !critical && "text-[var(--destructive)]",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import "@copilotkit/react-ui/styles.css";
+import { SettingsProviders } from "./SettingsProviders";
 
 export const metadata: Metadata = {
   title: "RPG MCP - AI Game Master",
@@ -14,7 +15,7 @@ export default function FrontendLayout({
 }>) {
   return (
     <div className="antialiased bg-gray-900 text-gray-100 min-h-screen">
-      {children}
+      <SettingsProviders>{children}</SettingsProviders>
     </div>
   );
 }

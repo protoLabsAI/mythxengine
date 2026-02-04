@@ -10,8 +10,70 @@ Layout components handle the structural composition of the game UI. They provide
 
 The recommended nesting order for game layouts:
 
+**For active game sessions:**
+```
+GameSessionLayout → SplitLayout → content
+```
+
+**For menu/navigation screens:**
+```
+GameMenuLayout → content
+```
+
+**Manual composition (advanced):**
 ```
 GameViewport → ScreenFrame → SplitLayout → content
+```
+
+## High-Level Wrappers
+
+### GameSessionLayout
+
+Pre-composed wrapper for active game sessions. Combines GameViewport + ScreenFrame with sensible defaults for gameplay.
+
+**When to use:**
+- Solo game sessions (`/solo/[sessionId]`)
+- Multiplayer sessions (`/world/.../session/...`)
+- Any active gameplay screen
+
+```tsx
+import { GameSessionLayout } from "@/components/layouts";
+
+<GameSessionLayout
+  preset="standard"       // viewport preset
+  screenEffect="scanlines" // retro effect
+  frameVariant="simple"   // border style
+>
+  <SplitLayout
+    statusRail={<StatusRailContent />}
+    mainContent={<MainStage />}
+    commandBar={<CommandBar />}
+    drawer={<GameLogDrawer />}
+  />
+</GameSessionLayout>
+```
+
+### GameMenuLayout
+
+Pre-composed wrapper for menu and navigation screens. Simpler than GameSessionLayout.
+
+**When to use:**
+- Home/title screen
+- Dashboard/status screen
+- Play hub/lobby
+- World browser
+- Character creation wizards
+
+```tsx
+import { GameMenuLayout } from "@/components/layouts";
+
+<GameMenuLayout
+  preset="standard"       // viewport preset
+  screenEffect="vignette" // subtle effect
+  frameVariant="ornate"   // decorative border
+>
+  <TitleScreen />
+</GameMenuLayout>
 ```
 
 ## Core Components
@@ -47,10 +109,10 @@ import { GameViewport, viewportPresets } from "@/components/layouts";
 
 | Preset | Dimensions | Aspect | Use Case |
 |--------|-----------|--------|----------|
-| `standard` | 1280×720 | auto | Default web experience |
-| `widescreen` | 1920×1080 | 16:9 | Larger displays, cinematic |
-| `retro` | 1024×768 | 4:3 | Authentic 16-bit feel |
-| `compact` | 960×540 | 16:9 | Embedded or windowed |
+| `standard` | 1280x720 | auto | Default web experience |
+| `widescreen` | 1920x1080 | 16:9 | Larger displays, cinematic |
+| `retro` | 1024x768 | 4:3 | Authentic 16-bit feel |
+| `compact` | 960x540 | 16:9 | Embedded or windowed |
 
 **Frame variants:**
 
@@ -73,68 +135,110 @@ The main container for all game screens. Provides:
 ```tsx
 import { ScreenFrame } from "@/components/layouts/ScreenFrame";
 
-<ScreenFrame>
+<ScreenFrame effect="scanlines">
   <YourScreen />
 </ScreenFrame>
 ```
 
+**Available effects:**
+
+| Effect | Description |
+|--------|-------------|
+| `none` | No effect (default) |
+| `scanlines` | Horizontal scan lines |
+| `vignette` | Darkened edges |
+| `crt` | Combined CRT monitor effect |
+
 ### SplitLayout
 
-A 3-column layout for the standard game interface:
+A flexible layout for the standard game interface with status rail, main content, and optional drawers.
 
 ```
-┌─────────────┬─────────────────────┬──────────────┐
-│  LEFT RAIL  │    MAIN CONTENT     │  RIGHT RAIL  │
-│  (w-56)     │    (flex-1)         │  (drawer)    │
-└─────────────┴─────────────────────┴──────────────┘
+┌──────────────────┬─────────────────────────────────┬──────────────────┐
+│  SECONDARY       │         MAIN CONTENT            │   DRAWER         │
+│  DRAWER (opt)    │                                 │  (optional)      │
+├──────────────────┤  ┌─────────────────────────┐   │                  │
+│  STATUS RAIL     │  │                         │   │                  │
+│  (w-56)          │  │       Main Stage        │   │                  │
+│                  │  │                         │   │                  │
+│                  │  └─────────────────────────┘   │                  │
+│                  │                                 │                  │
+│                  │  ┌─────────────────────────┐   │                  │
+│                  │  │     Command Bar         │   │                  │
+│                  │  └─────────────────────────┘   │                  │
+└──────────────────┴─────────────────────────────────┴──────────────────┘
 ```
 
 ```tsx
 import { SplitLayout } from "@/components/layouts/SplitLayout";
 
 <SplitLayout
-  left={<StatusRail />}
-  center={<MainStage />}
-  right={<GameLogDrawer />}
+  statusRail={<StatusRailContent />}
+  mainContent={<MainStage />}
+  commandBar={<CommandBar />}
+  drawer={<GameLogDrawer />}
+  drawerPosition="right"
+  secondaryDrawer={<LeftPanel />}  // Optional, appears opposite of drawer
 />
 ```
 
-### GameLogDrawer
+**Props:**
 
-Slide-out panel for game log and chat:
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `statusRail` | ReactNode | required | Left status rail content |
+| `mainContent` | ReactNode | required | Main content area |
+| `commandBar` | ReactNode | optional | Bottom command bar |
+| `drawer` | ReactNode | optional | Primary side drawer |
+| `drawerPosition` | "left" \| "right" | "right" | Primary drawer position |
+| `secondaryDrawer` | ReactNode | optional | Secondary drawer (opposite side) |
+| `statusRailWidth` | string | "w-56" | Status rail width class |
 
-- Collapsed by default on mobile
-- Expandable with toggle button
-- Scrollable log area
-- Input field at bottom
+## Page Patterns
 
-## Layout Patterns
+### Title Screen (Home)
 
-### Standard Game Layout
-
-```
-┌────────────────┬─────────────────────────────────┬──────────────┐
-│  STATUS RAIL   │         MAIN STAGE              │  GAME LOG    │
-│  (w-56)        │       (flex-1)                  │  (drawer)    │
-│ ┌────────────┐ │                                 │              │
-│ │ CHARACTER  │ │  WelcomeStage / NarrativeStage  │ ◂ LOG        │
-│ │ HP ████░░  │ │  DialogueStage / MediaStage     │              │
-│ └────────────┘ │  RollStage / CombatStage        │              │
-│ ┌────────────┐ │                                 │              │
-│ │ PARTY      │ │  ┌─────────────────────────┐   │              │
-│ └────────────┘ │  │      COMMAND BAR        │   │              │
-│ ┌────────────┐ │  └─────────────────────────┘   │              │
-│ │ SITUATION  │ │                                 │              │
-│ └────────────┘ │                                 │              │
-└────────────────┴─────────────────────────────────┴──────────────┘
+```tsx
+<GameMenuLayout preset="standard" frameVariant="ornate" screenEffect="vignette">
+  <div className="flex-1 flex flex-col items-center justify-center">
+    <h1 className="font-pixel text-5xl">RPG MCP</h1>
+    <GameMenu options={menuOptions} />
+  </div>
+</GameMenuLayout>
 ```
 
-### Mobile Responsive
+### Status Screen (Dashboard)
 
-On mobile devices:
-- Left rail collapses to bottom bar
-- Right drawer becomes overlay
-- Touch targets increase to 44px minimum
+```tsx
+<GameMenuLayout preset="standard" frameVariant="simple" screenEffect="vignette">
+  <header className="border-b-4 border-[var(--primary)]">
+    <span className="font-pixel">STATUS</span>
+  </header>
+  <div className="grid grid-cols-2 p-4 gap-4">
+    <PixelWindow title="STATS">...</PixelWindow>
+    <PixelWindow title="RECENT ADVENTURES">...</PixelWindow>
+  </div>
+</GameMenuLayout>
+```
+
+### Game Session
+
+```tsx
+<GameSessionLayout preset="standard" screenEffect="scanlines" frameVariant="simple">
+  <SplitLayout
+    statusRail={
+      <>
+        <PixelWindow title="CHARACTER">...</PixelWindow>
+        <PixelWindow title="PARTY">...</PixelWindow>
+        <PixelWindow title="SITUATION">...</PixelWindow>
+      </>
+    }
+    mainContent={<MainStage />}
+    commandBar={<CommandBar />}
+    drawer={<GameLogDrawer />}
+  />
+</GameSessionLayout>
+```
 
 ## Design Guidelines
 

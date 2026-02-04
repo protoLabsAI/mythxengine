@@ -5,6 +5,8 @@ import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import { useStage } from "@/contexts/StageContext";
 import { PixelWindow } from "@/components/fantasy";
+import { SplitLayout } from "@/components/layouts";
+import { ScrollArea, SidebarHeader } from "@/components/ui";
 import {
   CharacterCard,
   TimeTrackerInline,
@@ -50,6 +52,8 @@ export interface SoloViewProps {
  * - Main Stage (center): Dynamic content (narrative, dialogue, combat, etc.)
  * - Game Log Drawer (right): Collapsible chat history
  * - Command Bar (bottom): Quick actions and text input
+ *
+ * Uses SplitLayout for consistent game screen composition.
  *
  * Layout structure:
  * ```
@@ -137,114 +141,115 @@ export function SoloView({
     [onAction]
   );
 
-  return (
-    <div className={cn("flex h-full bg-[var(--background)]", className)}>
-      {/* Status Rail - Character, AI Party, Situation */}
-      <aside
-        className="w-56 flex flex-col overflow-hidden bg-[var(--background)]"
+  // Status Rail Header
+  const StatusRailHeader = (
+    <SidebarHeader
+      title="SOLO"
+      variant="pixel"
+      connectionStatus={isConnected ? "connected" : "disconnected"}
+    >
+      <TimeTrackerInline time={time} />
+    </SidebarHeader>
+  );
+
+  // Status Rail Content
+  const StatusRailContent = (
+    <>
+      {StatusRailHeader}
+      <ScrollArea
+        variant="pixel"
+        className="flex-1 px-2 pb-2 flex flex-col"
         style={{ gap: "var(--spacing-2, 16px)" }}
       >
-        {/* Header */}
-        <div
-          className={cn(
-            "px-3 py-2 flex items-center justify-between",
-            "border-b-4 border-[var(--primary)]"
-          )}
-        >
-          <span className="font-pixel text-[10px] text-[var(--primary)]">SOLO</span>
-          <TimeTrackerInline time={time} />
-          <div
-            className={cn(
-              "w-2 h-2",
-              isConnected ? "bg-green-500" : "bg-red-500"
-            )}
-            title={isConnected ? "Connected" : "Disconnected"}
-          />
-        </div>
-
-        {/* Scrollable status panels */}
-        <div
-          className="flex-1 overflow-y-auto px-2 pb-2 flex flex-col"
-          style={{ gap: "var(--spacing-2, 16px)" }}
-        >
-          {/* My Character */}
-          <PixelWindow title="CHARACTER" variant="default">
-            {myCharacter ? (
-              <CharacterCard
-                character={myCharacter}
-                isCurrentTurn={isMyTurn}
-                variant="compact"
-                showStress={true}
-              />
-            ) : (
-              <p
-                className="text-center font-pixel text-[10px]"
-                style={{ color: "var(--foreground-muted)" }}
-              >
-                No character assigned
-              </p>
-            )}
-          </PixelWindow>
-
-          {/* AI Party Members */}
-          {aiParty.length > 0 && (
-            <PixelWindow title="PARTY" variant="simple">
-              <AIPartyMemberList
-                members={aiParty}
-                currentTurnId={combat?.currentTurnId}
-              />
-            </PixelWindow>
-          )}
-
-          {/* Situation Panel */}
-          <PixelWindow title="SITUATION" variant="simple">
-            <SituationPanel
-              combat={combat}
-              clocks={clocks}
-              sceneSummary={sceneSummary}
-              location={location}
+        {/* My Character */}
+        <PixelWindow title="CHARACTER" variant="default">
+          {myCharacter ? (
+            <CharacterCard
+              character={myCharacter}
+              isCurrentTurn={isMyTurn}
               variant="compact"
+              showStress={true}
+            />
+          ) : (
+            <p
+              className="text-center font-pixel text-[10px]"
+              style={{ color: "var(--foreground-muted)" }}
+            >
+              No character assigned
+            </p>
+          )}
+        </PixelWindow>
+
+        {/* AI Party Members */}
+        {aiParty.length > 0 && (
+          <PixelWindow title="PARTY" variant="simple">
+            <AIPartyMemberList
+              members={aiParty}
+              currentTurnId={combat?.currentTurnId}
             />
           </PixelWindow>
-        </div>
-      </aside>
+        )}
 
-      {/* Main Stage Area */}
-      <main
-        className="flex-1 flex flex-col overflow-hidden"
-        style={{ gap: "var(--spacing-2, 16px)" }}
-      >
-        {/* Stage content */}
-        <MainStage
-          className="flex-1"
-          onDialogueResponse={handleDialogueResponse}
-          onCombatCommand={handleCombatCommand}
-        />
-
-        {/* Command Bar */}
-        <div className="px-2 pb-2">
-          <CommandBar
-            onAction={handleAction}
-            onQuickAction={handleQuickAction}
-            disabled={!myCharacter}
-            loading={loading}
-            isMyTurn={isMyTurn}
-            placeholder={
-              isMyTurn
-                ? "It's your turn! What do you do?"
-                : myCharacter
-                  ? "What do you do?"
-                  : "Create a character to begin..."
-            }
+        {/* Situation Panel */}
+        <PixelWindow title="SITUATION" variant="simple">
+          <SituationPanel
+            combat={combat}
+            clocks={clocks}
+            sceneSummary={sceneSummary}
+            location={location}
+            variant="compact"
           />
-        </div>
-      </main>
+        </PixelWindow>
+      </ScrollArea>
+    </>
+  );
 
-      {/* Game Log Drawer */}
-      <GameLogDrawer defaultOpen={false}>
-        {chatComponent}
-      </GameLogDrawer>
+  // Main Content
+  const MainContent = (
+    <MainStage
+      className="h-full"
+      onDialogueResponse={handleDialogueResponse}
+      onCombatCommand={handleCombatCommand}
+    />
+  );
 
+  // Command Bar
+  const CommandBarContent = (
+    <div className="px-2 pb-2">
+      <CommandBar
+        onAction={handleAction}
+        onQuickAction={handleQuickAction}
+        disabled={!myCharacter}
+        loading={loading}
+        isMyTurn={isMyTurn}
+        placeholder={
+          isMyTurn
+            ? "It's your turn! What do you do?"
+            : myCharacter
+              ? "What do you do?"
+              : "Create a character to begin..."
+        }
+      />
+    </div>
+  );
+
+  // Game Log Drawer
+  const DrawerContent = (
+    <GameLogDrawer defaultOpen={false}>
+      {chatComponent}
+    </GameLogDrawer>
+  );
+
+  return (
+    <div className={cn("h-full", className)}>
+      <SplitLayout
+        statusRail={StatusRailContent}
+        mainContent={MainContent}
+        commandBar={CommandBarContent}
+        drawer={DrawerContent}
+        drawerPosition="right"
+        statusRailWidth="w-56"
+      />
       {/* Interrupt overlay for forms */}
       <InterruptOverlay />
     </div>

@@ -6,15 +6,14 @@ import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
 import {
   CharacterCard,
+  CharacterDetailPanel,
   CombatStatusCompact,
   TimeTrackerInline,
-  ConditionList,
-  HPBar,
-  StressBarCompact,
   OutcomePanel,
   ControlModeSelector,
   AISuggestionsPanel,
 } from "@/components/game";
+import { SidebarHeader } from "@/components/ui";
 import { useAISuggestions, useParticipantContext, useRpgAgent } from "@/hooks";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
@@ -33,56 +32,6 @@ export interface PlayerViewProps {
   chatComponent?: React.ReactNode;
   /** Additional CSS classes */
   className?: string;
-}
-
-/**
- * Character detail panel for player's own character
- * Shows HP, stress (for own character), and conditions
- */
-export function CharacterDetailPanel({
-  character,
-  isMyTurn,
-  showStress = false,
-}: {
-  character: CharacterSnapshot;
-  isMyTurn: boolean;
-  showStress?: boolean;
-}) {
-  return (
-    <div className="p-4 bg-gray-800/50 rounded-lg border border-gray-700">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-lg font-medium text-blue-200">{character.name}</h2>
-        {isMyTurn && (
-          <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded animate-pulse">
-            YOUR TURN
-          </span>
-        )}
-      </div>
-
-      {/* HP */}
-      <div className="mb-3">
-        <div className="text-xs text-gray-500 mb-1">Health</div>
-        <HPBar current={character.hp} max={character.maxHp} />
-      </div>
-
-      {/* Stress (own character only) */}
-      {showStress && character.stress && (
-        <div className="mb-3">
-          <div className="text-xs text-gray-500 mb-1">Stress</div>
-          <StressBarCompact current={character.stress.current} max={character.stress.max} />
-        </div>
-      )}
-
-      {/* Conditions */}
-      {character.conditions.length > 0 && (
-        <div>
-          <div className="text-xs text-gray-500 mb-1">Conditions</div>
-          <ConditionList conditions={character.conditions} />
-        </div>
-      )}
-    </div>
-  );
 }
 
 /**
@@ -201,15 +150,12 @@ export function PlayerView({
       {/* Left sidebar - Character & Party */}
       <aside className="w-64 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between">
+        <SidebarHeader
+          title=""
+          connectionStatus={isConnected ? "connected" : "disconnected"}
+        >
           <TimeTrackerInline time={time} />
-          <div
-            className={cn(
-              "w-2 h-2 rounded-full",
-              isConnected ? "bg-green-500" : "bg-red-500"
-            )}
-          />
-        </div>
+        </SidebarHeader>
 
         {/* Combat status */}
         {combat && combat.active && (

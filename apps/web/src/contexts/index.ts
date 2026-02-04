@@ -60,3 +60,22 @@ export {
   type StageState,
   type StageContextValue,
 } from "./StageContext";
+
+// Settings
+export {
+  SettingsProvider,
+  useSettings,
+  useSettingsValue,
+  useDisplaySettings,
+  useAudioSettings,
+  useAISettings,
+  defaultSettings,
+  defaultDisplaySettings,
+  defaultAudioSettings,
+  defaultAISettings,
+  type SettingsState,
+  type SettingsContextValue,
+  type DisplaySettings,
+  type AudioSettings,
+  type AISettings,
+} from "./SettingsContext";

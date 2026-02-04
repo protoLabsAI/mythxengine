@@ -81,9 +81,9 @@ export interface GameViewportProps {
  */
 export function GameViewport({
   children,
-  aspectRatio = "auto",
-  maxWidth = 1280,
-  maxHeight = 720,
+  aspectRatio = "4:3",
+  maxWidth = 1024,
+  maxHeight = 768,
   minWidth = 320,
   outerClassName,
   frameVariant = "none",
@@ -111,17 +111,17 @@ export function GameViewport({
 
   const frameClasses: Record<NonNullable<GameViewportProps["frameVariant"]>, string> = {
     none: "",
-    simple: "border-4 border-[var(--color-primary-700)]",
+    simple: "border-2 border-[var(--foreground-muted)]/30",
     ornate:
-      "border-8 border-[var(--color-accent-500)] shadow-[0_0_32px_rgba(var(--color-accent-rgb,139,92,246),0.4)]",
+      "border-2 border-[var(--primary)]/40 shadow-[0_0_12px_rgba(var(--color-primary-rgb,139,92,246),0.15)]",
     terminal:
-      "border-4 border-[var(--color-accent-500)] shadow-[0_0_20px_rgba(var(--color-accent-rgb,139,92,246),0.6)]",
+      "border-2 border-[var(--accent)]/50 shadow-[0_0_8px_rgba(var(--color-accent-rgb,139,92,246),0.2)]",
   };
 
   return (
     <div
       className={cn(
-        "min-h-screen w-full bg-[var(--background-primary,var(--background))]",
+        "h-dvh w-full bg-[var(--background-primary,var(--background))]",
         centerOnPage && "flex items-center justify-center",
         outerClassName
       )}

@@ -5,14 +5,10 @@ import { Icon } from "@rpg-mcp/mythx-theme";
 import type { CombatSnapshot } from "@rpg-mcp/types";
 import type { Clock } from "@/contexts/GameStateContext";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import { CombatStatusCompact, CombatStatus } from "./CombatStatus";
 import { ClockList, ClockDisplay } from "./ClockDisplay";
 import { Label } from "@/components/ui/label";
-
-/**
- * Pixel-perfect container styles using CSS variables
- */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * Props for SituationPanel component

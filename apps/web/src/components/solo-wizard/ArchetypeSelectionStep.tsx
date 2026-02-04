@@ -5,12 +5,8 @@ import { z } from "zod";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import type { ArchetypeData } from "./types";
-
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
  * API response validation schema
@@ -228,7 +224,7 @@ export function ArchetypeCard({
  */
 export function ArchetypeCardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn(pixelSurface, "rounded-none p-4 animate-pulse", className)}>
+    <div className={cn(pixelSurface, "rounded-none p-4 animate-pixel-pulse", className)}>
       <div className="flex items-start gap-2 mb-3">
         <div className="w-6 h-6 bg-(--foreground-muted)/20 rounded-none" />
         <div className="flex-1">
@@ -329,17 +325,7 @@ export function ArchetypeSelectionStep({
   }, []);
 
   return (
-    <div className={cn("space-y-6", className)}>
-      {/* Header */}
-      <div className="text-center">
-        <h2 className="font-pixel text-lg text-(--foreground) mb-2">
-          Choose Your Class
-        </h2>
-        <p className="text-xs text-(--foreground-muted)">
-          Select an archetype for your character
-        </p>
-      </div>
-
+    <div className={cn("space-y-4", className)}>
       {/* Error state */}
       {error && (
         <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>

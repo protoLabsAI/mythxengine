@@ -60,7 +60,7 @@ export function StressChangeCard({
         )}
       >
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+          <div className="w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-none animate-pixel-spin" />
           <span className="text-sm font-pixel text-[var(--foreground-muted)]">
             {characterName} stress changing...
           </span>
@@ -75,7 +75,7 @@ export function StressChangeCard({
       animate={{ opacity: 1, scale: 1 }}
       className={cn(
         "my-2 p-4 rounded-none border-2 bg-[var(--surface)]",
-        traumaTriggered && "border-red-500/50 ring-2 ring-red-500/30 animate-pulse",
+        traumaTriggered && "border-red-500/50 ring-2 ring-red-500/30 animate-pixel-pulse",
         isGaining && !traumaTriggered && "border-amber-500/50",
         isRecovering && "border-blue-500/50",
         !isGaining && !isRecovering && !traumaTriggered && "border-[var(--foreground-muted)]/30",

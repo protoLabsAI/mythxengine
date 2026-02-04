@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
+import { Icon } from "@rpg-mcp/mythx-theme";
+import { GameMenuLayout } from "@/components/layouts";
+import { pixelSurface } from "@/lib/styles";
+import { cn } from "@/lib/utils";
 
 interface Session {
   id: string;
@@ -63,90 +68,100 @@ export default function WorldPage() {
   };
 
   return (
-    <main className="min-h-screen p-8">
-      <div className="max-w-4xl mx-auto">
-        {/* Breadcrumb */}
-        <nav className="mb-6 text-sm">
-          <Link href="/" className="text-gray-400 hover:text-purple-400">
-            Home
-          </Link>
-          <span className="mx-2 text-gray-600">/</span>
-          <span className="text-gray-300">{world?.name ?? worldId}</span>
-        </nav>
+    <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="vignette">
+      <div className="h-full flex flex-col p-6 overflow-auto">
+        <div className="max-w-4xl mx-auto w-full">
+          {/* Breadcrumb */}
+          <nav className="mb-6 font-pixel text-xs flex items-center gap-2">
+            <Link href="/" className="text-[var(--foreground-muted)] hover:text-[var(--primary)]">
+              Home
+            </Link>
+            <Icon name="ui-chevron-right" size="xs" className="text-[var(--foreground-muted)]" />
+            <span className="text-[var(--foreground)]">{world?.name ?? worldId}</span>
+          </nav>
 
-        {/* Header */}
-        <header className="mb-8">
-          <h1 className="text-3xl font-bold text-purple-400 mb-2">
-            {world?.name ?? "Loading..."}
-          </h1>
-          {world?.description && (
-            <p className="text-gray-400">{world.description}</p>
-          )}
-        </header>
+          {/* Header */}
+          <header className="mb-8">
+            <h1 className="font-pixel text-2xl text-[var(--primary)] mb-2">
+              {world?.name ?? "Loading..."}
+            </h1>
+            {world?.description && (
+              <p className="text-sm text-[var(--foreground-secondary)]">{world.description}</p>
+            )}
+          </header>
 
-        {/* New Session Button */}
-        <section className="mb-8">
-          {world?.exists === false ? (
-            <div className="bg-red-900/20 border border-red-700 rounded-lg p-4 text-center">
-              <p className="text-red-400 font-medium mb-2">World Not Ready</p>
-              <p className="text-red-300 text-sm mb-4">
-                {error || "This world pack has not been created yet."}
-              </p>
-              <button
-                type="button"
-                onClick={() => router.push("/generate")}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm transition-colors"
+          {/* New Session Button */}
+          <section className="mb-8">
+            {world?.exists === false ? (
+              <div className={cn(pixelSurface, "rounded-none p-6 text-center border-[var(--destructive)]/50")}>
+                <Icon name="ui-warning" size="lg" className="mx-auto mb-3 text-[var(--destructive)]" />
+                <p className="font-pixel text-sm text-[var(--destructive)] mb-2">World Not Ready</p>
+                <p className="text-xs text-[var(--foreground-muted)] mb-4">
+                  {error || "This world pack has not been created yet."}
+                </p>
+                <PixelButton
+                  onClick={() => router.push("/generate")}
+                  variant="pixel"
+                  className="px-4 py-2 font-pixel text-sm"
+                >
+                  Create a New World
+                </PixelButton>
+              </div>
+            ) : (
+              <PixelButton
+                onClick={handleNewSession}
+                disabled={loading}
+                variant="pixel"
+                className="w-full px-6 py-3 font-pixel"
               >
-                Create a New World
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleNewSession}
-              disabled={loading}
-              className="w-full py-4 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Start New Session
-            </button>
-          )}
-        </section>
+                <Icon name="ui-play" size="sm" className="mr-2" />
+                Start New Session
+              </PixelButton>
+            )}
+          </section>
 
-        {/* Sessions List */}
-        <section>
-          <h2 className="text-xl font-semibold mb-4 text-gray-300">
-            Previous Sessions
-          </h2>
+          {/* Sessions List */}
+          <section className="flex-1">
+            <h2 className="font-pixel text-sm text-[var(--foreground)] mb-4 flex items-center gap-2">
+              <Icon name="ui-clock" size="sm" className="text-[var(--foreground-muted)]" />
+              Previous Sessions
+            </h2>
 
-          {loading ? (
-            <div className="text-center py-8">
-              <div className="animate-pulse text-gray-400">Loading sessions...</div>
-            </div>
-          ) : error ? (
-            <div className="bg-gray-800 rounded-lg p-4 text-center">
-              <p className="text-gray-500 text-sm">{error}</p>
-            </div>
-          ) : sessions.length === 0 ? (
-            <div className="bg-gray-800 rounded-lg p-6 text-center">
-              <p className="text-gray-400">No previous sessions in this world.</p>
-              <p className="text-gray-500 text-sm mt-2">
-                Start a new session to begin your adventure!
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {sessions.map((session) => (
-                <SessionCard
-                  key={session.id}
-                  session={session}
-                  worldId={worldId}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+            {loading ? (
+              <div className="text-center py-8">
+                <div className="animate-pixel-pulse font-pixel text-xs text-[var(--foreground-muted)]">
+                  Loading sessions...
+                </div>
+              </div>
+            ) : error && world?.exists !== false ? (
+              <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
+                <p className="font-pixel text-xs text-[var(--foreground-muted)]">{error}</p>
+              </div>
+            ) : sessions.length === 0 ? (
+              <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>
+                <Icon name="ui-folder" size="lg" className="mx-auto mb-3 text-[var(--foreground-muted)]/50" />
+                <p className="font-pixel text-sm text-[var(--foreground-muted)]">
+                  No previous sessions in this world.
+                </p>
+                <p className="font-pixel text-[10px] text-[var(--foreground-muted)]/70 mt-2">
+                  Start a new session to begin your adventure!
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {sessions.map((session) => (
+                  <SessionCard
+                    key={session.id}
+                    session={session}
+                    worldId={worldId}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
-    </main>
+    </GameMenuLayout>
   );
 }
 
@@ -162,18 +177,32 @@ function SessionCard({
   return (
     <Link
       href={`/world/${worldId}/session/${session.id}`}
-      className="block bg-gray-800 rounded-lg p-4 hover:bg-gray-750 hover:ring-1 hover:ring-purple-500 transition-all"
+      className={cn(
+        pixelSurface,
+        "block rounded-none p-4",
+        "hover:border-[var(--primary)]/50",
+        "transition-none group"
+      )}
     >
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="font-medium text-gray-200">{session.name}</h3>
-          <span className="text-xs text-gray-500 font-mono">{displayId}</span>
+          <h3 className="font-pixel text-sm text-[var(--foreground)] group-hover:text-[var(--primary)]">
+            {session.name}
+          </h3>
+          <span className="font-mono text-[10px] text-[var(--foreground-muted)]">{displayId}</span>
         </div>
-        {session.lastPlayed && (
-          <span className="text-xs text-gray-500">
-            Last played: {new Date(session.lastPlayed).toLocaleDateString()}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {session.lastPlayed && (
+            <span className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+              {new Date(session.lastPlayed).toLocaleDateString()}
+            </span>
+          )}
+          <Icon
+            name="ui-arrow-right"
+            size="xs"
+            className="text-[var(--primary)] opacity-0 group-hover:opacity-100"
+          />
+        </div>
       </div>
     </Link>
   );

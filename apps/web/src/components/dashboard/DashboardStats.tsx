@@ -3,11 +3,7 @@
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
-
-/**
- * Pixel-perfect container styles using CSS variables
- */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
+import { pixelSurface } from "@/lib/styles";
 
 /**
  * Stat card data
@@ -63,7 +59,7 @@ function StatCard({ stat, loading }: { stat: StatCardData; loading?: boolean }) 
 
   if (loading) {
     return (
-      <div className={cn(pixelSurface, "rounded-none p-4 animate-pulse")}>
+      <div className={cn(pixelSurface, "rounded-none p-4 animate-pixel-pulse")}>
         <div className="flex items-start justify-between mb-3">
           <div className="h-8 w-8 bg-[var(--foreground-muted)]/20 rounded-none" />
           <div className="h-4 w-12 bg-[var(--foreground-muted)]/10 rounded-none" />

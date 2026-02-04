@@ -30,6 +30,9 @@ const meta: Meta = {
   title: "8 Views/ViewRouter",
   parameters: {
     layout: "fullscreen",
+    viewport: {
+      defaultViewport: "retro4x3",
+    },
   },
 };
 
@@ -65,7 +68,7 @@ const RoleBadge = ({ role }: { role: "gm" | "player" | "shared" }) => {
  * Simulated GM View
  */
 const GMViewSimulated = () => (
-  <div className="flex h-screen bg-gray-900">
+  <div className="flex h-full min-h-screen bg-gray-900">
     <RoleBadge role="gm" />
     <aside className="w-72 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden">
       <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between">
@@ -117,7 +120,7 @@ const PlayerViewSimulated = ({ characterId = "p1" }: { characterId?: string }) =
   const others = mockParty.filter((c) => c.id !== character.id);
 
   return (
-    <div className="flex h-screen bg-gray-900">
+    <div className="flex h-full min-h-screen bg-gray-900">
       <RoleBadge role="player" />
       <aside className="w-80 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden">
         <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between">
@@ -157,7 +160,7 @@ const PlayerViewSimulated = ({ characterId = "p1" }: { characterId?: string }) =
  * Simulated Shared View
  */
 const SharedViewSimulated = () => (
-  <div className="flex h-screen bg-gray-950">
+  <div className="flex h-full min-h-screen bg-gray-950">
     <RoleBadge role="shared" />
     <aside className="w-80 bg-gray-900/50 border-r border-gray-800 flex flex-col overflow-hidden">
       <div className="p-4 border-b border-gray-800">
@@ -235,7 +238,7 @@ export const SharedMode: Story = {
  */
 export const RoleComparison: Story = {
   render: () => (
-    <div className="grid grid-cols-3 h-screen bg-gray-950">
+    <div className="grid grid-cols-3 h-full min-h-screen bg-gray-950">
       <div className="border-r border-gray-700 relative overflow-hidden">
         <div className="absolute top-2 left-2 z-10 px-2 py-1 bg-purple-500/20 text-purple-400 text-xs rounded">
           GM

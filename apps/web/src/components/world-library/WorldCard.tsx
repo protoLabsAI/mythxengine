@@ -5,11 +5,7 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { getGenreIconId } from "@rpg-mcp/mythx-theme/icons";
 import { cn } from "@/lib/utils";
-
-/**
- * Pixel-perfect container styles using CSS variables (Tailwind v4 shorthand)
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
+import { pixelSurface } from "@/lib/styles";
 
 /**
  * World tier types
@@ -229,7 +225,7 @@ export function WorldCard({
  */
 export function WorldCardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn(pixelSurface, "rounded-none p-4 animate-pulse", className)}>
+    <div className={cn(pixelSurface, "rounded-none p-4 animate-pixel-pulse", className)}>
       <div className="flex items-start gap-3 mb-3">
         <div className="w-10 h-10 bg-(--foreground-muted)/20 rounded-none" />
         <div className="flex-1">

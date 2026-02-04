@@ -79,15 +79,6 @@ function CombatantRow({
       <div className="w-16">
         <HPBarSimple current={hp} max={maxHp} />
       </div>
-
-      {/* Current turn indicator - semantic yellow */}
-      {isCurrentTurn && (
-        <PixelMotion
-          animate={{ opacity: [1, 0.5, 1] }}
-          transition={{ repeat: Infinity, duration: 1 }}
-          className="w-2 h-2 rounded-none bg-yellow-500"
-        />
-      )}
     </PixelMotion>
   );
 }

@@ -1,4 +1,4 @@
 /**
- * Re-export CharacterDetailPanel from the main component
+ * Re-export components for use in view stories
  */
-export { CharacterDetailPanel } from "@/components/views/PlayerView";
+export { CharacterDetailPanel } from "@/components/game/CharacterDetailPanel";

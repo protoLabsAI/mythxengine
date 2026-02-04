@@ -1,0 +1,33 @@
+import { defineConfig } from "vitest/config";
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+import { dirname, join } from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+export default defineConfig({
+  test: {
+    name: "storybook",
+    include: ["stories/**/*.stories.?(c|m)[jt]s?(x)"],
+    browser: {
+      enabled: true,
+      name: "chromium",
+      provider: "playwright",
+      headless: true,
+    },
+    setupFiles: [".storybook/vitest.setup.ts"],
+  },
+  plugins: [
+    storybookTest({
+      configDir: ".storybook",
+      storybookScript: "pnpm run storybook --ci",
+    }),
+  ],
+  resolve: {
+    alias: {
+      "@rpg-mcp/mythx-theme/motion": join(__dirname, "packages/mythx-theme/src/motion"),
+      "@rpg-mcp/mythx-theme": join(__dirname, "packages/mythx-theme/src"),
+      "@/": join(__dirname, "apps/web/src/"),
+    },
+  },
+});

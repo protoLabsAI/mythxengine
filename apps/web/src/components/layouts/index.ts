@@ -13,3 +13,9 @@ export type { ScreenFrameProps, ScreenEffect } from "./ScreenFrame";
 
 export { SplitLayout } from "./SplitLayout";
 export type { SplitLayoutProps } from "./SplitLayout";
+
+export { GameSessionLayout } from "./GameSessionLayout";
+export type { GameSessionLayoutProps } from "./GameSessionLayout";
+
+export { GameMenuLayout } from "./GameMenuLayout";
+export type { GameMenuLayoutProps } from "./GameMenuLayout";

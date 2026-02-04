@@ -4,12 +4,8 @@ import { useState, useCallback, useEffect } from "react";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
-
-/**
- * Pixel-perfect container styles
- */
-const pixelSurface = "bg-(--surface) border-2 border-(--foreground-muted)/30";
 
 /**
  * Props for CharacterNameStep component
@@ -135,16 +131,11 @@ export function CharacterNameStep({
   }, [worldId]);
 
   return (
-    <div className={cn("space-y-6 max-w-md mx-auto", className)}>
-      {/* Header */}
-      <div className="text-center">
-        <h2 className="font-pixel text-lg text-(--foreground) mb-2">
-          Name Your Character
-        </h2>
-        <p className="text-xs text-(--foreground-muted)">
-          What shall your hero be called?
-        </p>
-      </div>
+    <div className={cn("space-y-4 max-w-md mx-auto", className)}>
+      {/* Description */}
+      <p className="text-xs text-(--foreground-muted) text-center">
+        What shall your hero be called?
+      </p>
 
       {/* Context badges */}
       {(worldName || archetypeName) && (
@@ -237,7 +228,7 @@ export function CharacterNameStep({
               disabled={loadingSuggestions}
               className={cn(
                 "text-(--foreground-muted) hover:text-(--foreground) bg-transparent border-none p-0",
-                loadingSuggestions && "animate-spin"
+                loadingSuggestions && "animate-pixel-spin"
               )}
               aria-label="Refresh suggestions"
             >

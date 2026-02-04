@@ -3,14 +3,10 @@
 import { PixelCard } from "@rpg-mcp/mythx-theme/motion";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import { HPBar, HPBarSimple } from "./HPBar";
 import { ConditionList } from "./ConditionBadge";
 import { StressBarCompact } from "./StressBar";
-
-/**
- * Pixel-perfect container styles using CSS variables
- */
-const pixelSurface = "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30";
 
 /**
  * Props for CharacterCard component

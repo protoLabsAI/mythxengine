@@ -37,6 +37,9 @@ const meta: Meta = {
   title: "8 Views/GMView",
   parameters: {
     layout: "fullscreen",
+    viewport: {
+      defaultViewport: "retro4x3",
+    },
   },
 };
 
@@ -200,7 +203,7 @@ const GMViewLayout = ({
     : party;
 
   return (
-    <div className="flex h-screen bg-gray-900">
+    <div className="flex h-full min-h-screen bg-gray-900">
       {/* Left sidebar - Characters & Combat (w-72) */}
       <aside className="w-72 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden">
         {/* Header */}

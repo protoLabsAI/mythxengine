@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { PixelWindow } from "@/components/fantasy";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 export interface GameLogDrawerProps {
@@ -114,9 +115,9 @@ export function GameLogDrawer({
           className="flex-1 overflow-hidden"
         >
           <PixelWindow variant="simple" className="h-full flex flex-col">
-            <div className="flex-1 overflow-y-auto min-h-0">
+            <ScrollArea variant="pixel" className="flex-1 min-h-0">
               {children}
-            </div>
+            </ScrollArea>
           </PixelWindow>
         </PixelMotion>
       )}

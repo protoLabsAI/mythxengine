@@ -112,7 +112,7 @@ export function StressBar({
               transition={shouldPulse ? { duration: 0.3, repeat: 2 } : undefined}
               className={cn(
                 sizes.segment,
-                "rounded-none border-2 transition-colors duration-200",
+                "rounded-none border-2 transition-colors duration-200 [transition-timing-function:steps(1,end)]",
                 segmentColor,
                 isFilled
                   ? "border-[var(--foreground-muted)]/50"
@@ -120,7 +120,7 @@ export function StressBar({
                     ? "border-red-800/50"
                     : "border-[var(--foreground-muted)]/30",
                 isInteractive && "cursor-pointer hover:opacity-80",
-                traumaTriggered && isFilled && "animate-pulse"
+                traumaTriggered && isFilled && "animate-pixel-pulse"
               )}
               onClick={() => onClick?.(index)}
             />

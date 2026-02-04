@@ -55,7 +55,7 @@ export function HomeClient() {
   if (isLoading) {
     return (
       <div className="bg-(--surface) border-2 border-(--foreground-muted)/30 p-8">
-        <p className="font-pixel text-sm text-(--foreground-muted) text-center animate-pulse">
+        <p className="font-pixel text-sm text-(--foreground-muted) text-center animate-pixel-pulse">
           Loading...
         </p>
       </div>

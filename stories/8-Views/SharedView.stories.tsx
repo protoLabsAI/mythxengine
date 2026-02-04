@@ -30,6 +30,9 @@ const meta: Meta = {
   title: "8 Views/SharedView",
   parameters: {
     layout: "fullscreen",
+    viewport: {
+      defaultViewport: "retro4x3",
+    },
   },
 };
 
@@ -56,7 +59,7 @@ const SharedViewLayout = ({
   isConnected?: boolean;
   showNarrative?: boolean;
 }) => (
-  <div className="flex h-screen bg-gray-950">
+  <div className="flex h-full min-h-screen bg-gray-950">
     {/* Left panel - Game state */}
     <aside className="w-80 bg-gray-900/50 border-r border-gray-800 flex flex-col overflow-hidden">
       {/* Header with time */}

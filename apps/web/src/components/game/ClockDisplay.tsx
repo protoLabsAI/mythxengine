@@ -180,7 +180,7 @@ export function ClockDisplay({
           "inline-flex items-center gap-2 px-2 py-1 rounded-none",
           "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
           onClick && "cursor-pointer",
-          isComplete && type === "countdown" && "animate-pulse",
+          isComplete && type === "countdown" && "animate-pixel-pulse",
           className
         )}
       >
@@ -217,7 +217,7 @@ export function ClockDisplay({
       className={cn(
         "p-3 rounded-none bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
         onClick && "cursor-pointer",
-        isComplete && type === "countdown" && "ring-2 ring-red-500 animate-pulse",
+        isComplete && type === "countdown" && "ring-2 ring-red-500 animate-pixel-pulse",
         className
       )}
     >
