@@ -4,6 +4,7 @@
  * Pure functions for parsing weapon and armor strings into structured objects.
  */
 
+import { z } from "zod";
 import type { AbilityName, Weapon } from "@rpg-mcp/types";
 
 /**
@@ -191,12 +192,18 @@ export function parseWeapons(
  * Format a weapon object back to string representation
  *
  * @param weapon - Weapon object
+ * @param options - Parse options to determine defaults (for round-trip consistency)
  * @returns Formatted string like "Longsword (d8)" or just "Dagger" for simple defaults
  */
-export function formatWeaponString(weapon: Weapon): string {
+export function formatWeaponString(
+  weapon: Weapon,
+  options: WeaponParseOptions = {}
+): string {
+  const { defaultAbility = "STR", defaultDamage = "d4" } = options;
+
   const hasProperties = weapon.properties && weapon.properties.length > 0;
-  const hasNonDefaultAbility = weapon.ability !== "STR";
-  const hasNonDefaultDamage = weapon.damage !== "d4";
+  const hasNonDefaultAbility = weapon.ability !== defaultAbility;
+  const hasNonDefaultDamage = weapon.damage !== defaultDamage;
 
   // Skip parentheses for simple weapons with all defaults
   if (!hasProperties && !hasNonDefaultAbility && !hasNonDefaultDamage) {
@@ -209,7 +216,7 @@ export function formatWeaponString(weapon: Weapon): string {
     parts.push(...weapon.properties!);
   }
 
-  // Only include ability if not STR (default)
+  // Only include ability if not the default
   if (hasNonDefaultAbility) {
     parts.push(weapon.ability);
   }
@@ -229,3 +236,58 @@ export function formatArmorString(armor: ParsedArmor): string {
   }
   return `${armor.name} (${armor.value})`;
 }
+
+// ============================================================================
+// Validation Schemas
+// ============================================================================
+
+/**
+ * Schema for weapon string validation at boundaries
+ *
+ * Valid formats:
+ * - "Name" (simple name without parentheses)
+ * - "Name (props...)" (name with property list)
+ */
+export const WeaponStringSchema = z.string().refine(
+  (val) => {
+    const trimmed = val.trim();
+    if (!trimmed) return false;
+
+    // No parentheses - just a name (valid)
+    if (!trimmed.includes("(")) return trimmed.length > 0;
+
+    // Has parentheses - validate format
+    const match = trimmed.match(/^(.+?)\s*\(([^)]+)\)$/);
+    if (!match) return false;
+
+    // Must have non-empty name
+    if (!match[1].trim()) return false;
+
+    // Parentheses must contain something
+    return match[2].trim().length > 0;
+  },
+  { message: "Invalid weapon string format" }
+);
+
+/**
+ * Schema for armor string validation at boundaries
+ *
+ * Valid formats:
+ * - "Name" (simple name without parentheses)
+ * - "Name (N)" or "Name (+N)" (name with numeric value)
+ * - "Name (+N ...)" (name with value and description)
+ */
+export const ArmorStringSchema = z.string().refine(
+  (val) => {
+    const trimmed = val.trim();
+    if (!trimmed) return false;
+
+    // No parentheses - just a name (valid)
+    if (!trimmed.includes("(")) return trimmed.length > 0;
+
+    // Has parentheses - validate format (must contain a number)
+    const match = trimmed.match(/^(.+?)\s*\(\s*\+?\d+.*\)$/);
+    return match !== null && match[1].trim().length > 0;
+  },
+  { message: "Invalid armor string format" }
+);

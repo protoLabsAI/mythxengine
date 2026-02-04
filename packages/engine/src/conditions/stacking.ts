@@ -58,19 +58,25 @@ export interface RemoveConditionResult {
  *
  * - Stackable conditions: Always added
  * - Non-stackable conditions: Only added if not already present (by id)
+ * - Expired conditions are filtered out if currentTime is provided
  *
  * @param options - Add options
  * @returns Result with updated conditions array
  */
 export function addCondition(options: AddConditionOptions): AddConditionResult {
-  const { conditions, condition } = options;
+  const { conditions, condition, currentTime } = options;
 
-  // Check if condition already exists
-  const existing = conditions.find((c) => c.id === condition.id);
+  // Filter out expired conditions if currentTime is provided
+  const activeConditions = currentTime
+    ? conditions.filter((c) => !isConditionExpired(c, currentTime))
+    : conditions;
+
+  // Check if condition already exists among active conditions
+  const existing = activeConditions.find((c) => c.id === condition.id);
 
   if (existing && !condition.stackable) {
     return {
-      conditions,
+      conditions: activeConditions, // Return filtered list
       added: false,
       message: `${condition.name} is already active (non-stackable)`,
     };
@@ -78,7 +84,7 @@ export function addCondition(options: AddConditionOptions): AddConditionResult {
 
   // Add the condition
   return {
-    conditions: [...conditions, condition],
+    conditions: [...activeConditions, condition],
     added: true,
     message: `Added ${condition.name}${existing ? " (stacked)" : ""}`,
   };
@@ -320,28 +326,24 @@ export function getVulnerability(
   conditions: Condition[],
   damageType: string
 ): { multiplier: number; source: string } | null {
-  const effects = getEffectsOfType(conditions, "VULNERABILITY");
-  const match = effects.find(
-    (e) => e.damageType.toLowerCase() === damageType.toLowerCase()
-  );
+  const damageTypeLower = damageType.toLowerCase();
 
-  if (!match) {
-    return null;
+  // Single-pass: find both the matching effect and its source condition
+  for (const condition of conditions) {
+    for (const effect of condition.effects) {
+      if (
+        effect.type === "VULNERABILITY" &&
+        effect.damageType.toLowerCase() === damageTypeLower
+      ) {
+        return {
+          multiplier: effect.multiplier ?? 2,
+          source: condition.name,
+        };
+      }
+    }
   }
 
-  // Find the condition that provides this vulnerability
-  const sourceCondition = conditions.find((c) =>
-    c.effects.some(
-      (e) =>
-        e.type === "VULNERABILITY" &&
-        e.damageType.toLowerCase() === damageType.toLowerCase()
-    )
-  );
-
-  return {
-    multiplier: match.multiplier ?? 2,
-    source: sourceCondition?.name ?? "unknown",
-  };
+  return null;
 }
 
 /**
