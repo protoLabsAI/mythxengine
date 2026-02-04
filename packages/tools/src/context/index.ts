@@ -16,3 +16,6 @@ export {
   createInMemoryEventBus,
 } from "./langgraph-context.js";
 export type { LangGraphContextConfig } from "./langgraph-context.js";
+
+export { createEventCollector } from "./event-collector.js";
+export type { EventCollector } from "./event-collector.js";
