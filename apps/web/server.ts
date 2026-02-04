@@ -301,15 +301,10 @@ app.prepare().then(async () => {
     })
 
     // Subscribe to image generation progress events using pattern matching
-    // Pattern: imagegen:*:progress - but filter to only events matching this session
+    // Pattern: imagegen:*:progress - forward all events, client filters by requestId
     const unsubImageGen = eventBus.psubscribe('imagegen:*:progress', (_channel, event) => {
       if (ws.readyState === WebSocket.OPEN) {
-        // Only forward events that belong to this session
-        // Check both event.sessionId and payload.sessionId for compatibility
-        const eventSessionId = event.sessionId || (event.payload as { sessionId?: string })?.sessionId
-        if (eventSessionId === sessionId) {
-          ws.send(JSON.stringify(event))
-        }
+        ws.send(JSON.stringify(event))
       }
     })
 

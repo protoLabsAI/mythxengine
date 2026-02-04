@@ -3,3 +3,4 @@ export {
   ImageGenTestConnected,
   type ImageGenTestConnectedProps,
 } from "./ImageGenTestConnected";
+export { ImageGenErrorBoundary } from "./ImageGenErrorBoundary";

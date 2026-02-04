@@ -7,12 +7,16 @@ FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Install Python and system dependencies
+# gcc/g++ needed for triton/torch.compile JIT compilation
 RUN apt-get update && apt-get install -y \
     python3.11 \
     python3.11-venv \
     python3-pip \
+    python3.11-dev \
     libgl1-mesa-glx \
     libglib2.0-0 \
+    gcc \
+    g++ \
     && rm -rf /var/lib/apt/lists/*
 
 # Create app directory

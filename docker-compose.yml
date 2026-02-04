@@ -37,7 +37,7 @@ services:
       - PAYLOAD_API_KEY=${PAYLOAD_API_KEY:-}
       - MODEL_CACHE_DIR=/models/sdxl
       - LORA_DIR=/models/loras
-      - USE_TORCH_COMPILE=true
+      - USE_TORCH_COMPILE=false
       - USE_FP16=true
       - MAX_QUEUE_SIZE=5
     volumes:
@@ -52,43 +52,6 @@ services:
       start_period: 60s
       retries: 3
 
-  storybook:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile.storybook
-    container_name: rpg-mcp-storybook
-    restart: unless-stopped
-    ports:
-      - "6006:6006"
-    volumes:
-      # Mount the entire monorepo for workspace dependencies
-      - .:/app:cached
-      # Use anonymous volume for node_modules to avoid platform conflicts
-      - /app/node_modules
-      - /app/apps/web/node_modules
-      # Persist pnpm store
-      - pnpm_store:/root/.local/share/pnpm/store
-    environment:
-      - NODE_ENV=development
-      - STORYBOOK_DISABLE_TELEMETRY=1
-      - WATCHPACK_POLLING=true
-      - CHOKIDAR_USEPOLLING=true
-    working_dir: /app/apps/web
-    command: >
-      sh -c "
-        cd /app &&
-        pnpm install --frozen-lockfile &&
-        cd /app/apps/web &&
-        pnpm storybook --host 0.0.0.0 --no-open
-      "
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:6006"]
-      interval: 30s
-      timeout: 10s
-      start_period: 120s
-      retries: 3
-
 volumes:
   mongodb_data:
   imagegen_models:
-  pnpm_store:
