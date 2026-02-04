@@ -17,5 +17,40 @@ services:
       timeout: 5s
       retries: 5
 
+  imagegen:
+    build:
+      context: ./services/imagegen
+      dockerfile: Dockerfile
+    container_name: rpg-mcp-imagegen
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - WS_URL=ws://host.docker.internal:3000/ws/service/imagegen
+      - PAYLOAD_URL=http://host.docker.internal:3000
+      - PAYLOAD_API_KEY=${PAYLOAD_API_KEY:-}
+      - MODEL_CACHE_DIR=/models/sdxl
+      - LORA_DIR=/models/loras
+      - USE_TORCH_COMPILE=true
+      - USE_FP16=true
+      - MAX_QUEUE_SIZE=5
+    volumes:
+      - imagegen_models:/models
+    depends_on:
+      - mongodb
+    # Healthcheck verifies CUDA is available
+    healthcheck:
+      test: ["CMD", "python", "-c", "import torch; assert torch.cuda.is_available()"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
 volumes:
   mongodb_data:
+  imagegen_models:

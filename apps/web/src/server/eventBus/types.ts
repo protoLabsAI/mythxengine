@@ -13,6 +13,7 @@ export type EventSource =
   | { type: 'server' }
   | { type: 'agent'; nodeId: string }
   | { type: 'system' }
+  | { type: 'service'; id: string }
 
 /**
  * Base event structure for all bus events
@@ -157,6 +158,12 @@ export const Channels = {
 
   /** Dice roll outcomes for a session */
   dice: (sessionId: string) => `session:${sessionId}:dice` as const,
+
+  /** Image generation progress channel */
+  imageGen: (requestId: string) => `imagegen:${requestId}:progress` as const,
+
+  /** Image generation requests channel (for service to receive) */
+  imageGenRequests: () => 'imagegen:requests' as const,
 }
 
 /**
@@ -212,6 +219,13 @@ export const EventTypes = {
   // Dice events
   DICE_ROLLED: 'DICE_ROLLED',
   TEST_RESOLVED: 'TEST_RESOLVED',
+
+  // Image generation events
+  IMAGEGEN_REQUEST: 'IMAGEGEN_REQUEST',
+  IMAGEGEN_PROGRESS: 'IMAGEGEN_PROGRESS',
+  IMAGEGEN_COMPLETE: 'IMAGEGEN_COMPLETE',
+  IMAGEGEN_ERROR: 'IMAGEGEN_ERROR',
+  IMAGEGEN_CANCEL: 'IMAGEGEN_CANCEL',
 } as const
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes]

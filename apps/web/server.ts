@@ -42,6 +42,9 @@ const eventBus = getEventBus()
 // Track WebSocket connections by session
 const sessionConnections = new Map<string, Set<WebSocket>>()
 
+// Track service WebSocket connections
+const serviceConnections = new Map<string, WebSocket>()
+
 app.prepare().then(async () => {
   const server = createServer(async (req, res) => {
     try {
@@ -59,7 +62,20 @@ app.prepare().then(async () => {
 
   // Handle WebSocket upgrade requests
   server.on('upgrade', (req, socket, head) => {
-    const { pathname, query } = parse(req.url || '', true)
+    const { pathname } = parse(req.url || '', true)
+
+    // Match /ws/service/:serviceId (internal service connections)
+    // Services like imagegen connect here to receive requests and send responses
+    const serviceWsMatch = pathname?.match(/^\/ws\/service\/([^/]+)$/)
+    if (serviceWsMatch) {
+      const serviceId = serviceWsMatch[1]
+
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit('connection', ws, req)
+        handleServiceWebSocketConnection(ws, serviceId)
+      })
+      return
+    }
 
     // Match /ws/game/:sessionId (multiplayer game WebSocket)
     // NOTE: Must be outside /api/ to avoid Payload CMS catch-all route
@@ -77,6 +93,66 @@ app.prepare().then(async () => {
     // Don't destroy - let Next.js handle HMR and other WebSocket connections
     // This is important for /_next/webpack-hmr
   })
+
+  // Service WebSocket connection handler
+  // Internal services (like imagegen) connect here to receive requests and send responses
+  function handleServiceWebSocketConnection(ws: WebSocket, serviceId: string) {
+    console.log(`[Service-WS] Service connected: ${serviceId}`)
+
+    // Mark as alive for ping/pong
+    ;(ws as any).isAlive = true
+    ;(ws as any).isService = true
+
+    ws.on('pong', () => {
+      ;(ws as any).isAlive = true
+    })
+
+    // Track connection
+    serviceConnections.set(serviceId, ws)
+
+    // Subscribe to service-specific request channels
+    // For imagegen, this is 'imagegen:requests'
+    const requestChannel = `${serviceId}:requests`
+    const unsubRequests = eventBus.subscribe(requestChannel, (event) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        console.log(`[Service-WS] Forwarding request to ${serviceId}:`, event.type)
+        ws.send(JSON.stringify(event))
+      }
+    })
+
+    // Handle incoming messages from service (progress, completion, errors)
+    ws.on('message', (data) => {
+      try {
+        const parsed = JSON.parse(data.toString())
+        console.log(`[Service-WS] Received from ${serviceId}:`, parsed.type)
+
+        // Forward to appropriate channel (e.g., imagegen:abc123:progress)
+        if (parsed.channel) {
+          eventBus.publish(parsed.channel, {
+            id: `${parsed.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            type: parsed.type,
+            channel: parsed.channel,
+            timestamp: Date.now(),
+            source: { type: 'service' as const, id: serviceId },
+            payload: parsed.payload,
+          })
+        }
+      } catch (err) {
+        console.error('[Service-WS] Message handling error:', err)
+      }
+    })
+
+    // Cleanup on close
+    ws.on('close', (code) => {
+      console.log(`[Service-WS] Service disconnected: ${serviceId} (code=${code})`)
+      unsubRequests()
+      serviceConnections.delete(serviceId)
+    })
+
+    ws.on('error', (err) => {
+      console.error(`[Service-WS] Error for ${serviceId}:`, err)
+    })
+  }
 
   // Game WebSocket connection handler
   // The sessionId param may be either a session ID or a packId (for world generation)
@@ -165,6 +241,14 @@ app.prepare().then(async () => {
       }
     })
 
+    // Subscribe to image generation progress events using pattern matching
+    // Pattern: imagegen:*:progress
+    const unsubImageGen = eventBus.psubscribe('imagegen:*:progress', (channel, event) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(event))
+      }
+    })
+
     // Handle incoming messages from client
     ws.on('message', (data) => {
       try {
@@ -180,12 +264,13 @@ app.prepare().then(async () => {
         console.log(`[Game-WS] Received message from ${sessionId}:`, message.type)
 
         // Only allow publishing to specific client-safe channels (security)
-        // Clients can only publish to chat and interrupt - NOT state (server-only)
+        // Clients can only publish to chat, interrupt, action, and imagegen requests
         if (message.channel) {
           const allowedChannels = [
             Channels.chat(sessionId),
             `session:${sessionId}:interrupt`,
             `session:${sessionId}:action`,
+            Channels.imageGenRequests(), // Allow image generation requests
           ]
           const isAllowed = allowedChannels.includes(message.channel)
 
@@ -215,6 +300,7 @@ app.prepare().then(async () => {
       unsubState()
       unsubWorldGen()
       unsubChat()
+      unsubImageGen()
 
       const connections = sessionConnections.get(sessionId)
       if (connections) {
