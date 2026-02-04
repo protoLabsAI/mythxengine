@@ -55,6 +55,12 @@ export {
   type ItemEffectResult,
 } from "./use-item.js";
 
+export {
+  transferItemTool,
+  type TransferItemInput,
+  type TransferItemOutput,
+} from "./transfer-item.js";
+
 import { upgradeInventoryTool } from "./upgrade-inventory.js";
 import { listInventoryTool } from "./list-inventory.js";
 import { addItemTool } from "./add-item.js";
@@ -63,6 +69,7 @@ import { modifyGoldTool } from "./modify-gold.js";
 import { equipItemTool } from "./equip-item.js";
 import { unequipItemTool } from "./unequip-item.js";
 import { useItemTool } from "./use-item.js";
+import { transferItemTool } from "./transfer-item.js";
 
 /**
  * All inventory tools
@@ -76,4 +83,5 @@ export const inventoryTools = [
   equipItemTool,
   unequipItemTool,
   useItemTool,
+  transferItemTool,
 ];
