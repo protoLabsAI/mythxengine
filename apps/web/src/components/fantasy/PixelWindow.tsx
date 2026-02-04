@@ -12,6 +12,8 @@ export interface PixelWindowProps {
   variant?: "default" | "ornate" | "simple";
   /** Accent color override */
   accentColor?: string;
+  /** Optional action element in the header (appears before title) */
+  headerAction?: React.ReactNode;
 }
 
 /**
@@ -37,6 +39,7 @@ export function PixelWindow({
   className,
   variant = "default",
   accentColor,
+  headerAction,
 }: PixelWindowProps) {
   const borderStyles = {
     default: "border-4 border-[var(--primary)]",
@@ -56,20 +59,23 @@ export function PixelWindow({
         ...(accentColor && { borderColor: accentColor }),
       }}
     >
-      {title && (
+      {(title || headerAction) && (
         <div
-          className="px-4 py-2 border-b-2"
+          className="px-4 py-2 border-b-2 flex items-center gap-3"
           style={{
             background: "var(--primary)",
             borderColor: "var(--accent)",
           }}
         >
-          <h3
-            className="font-pixel text-[10px] uppercase tracking-wider"
-            style={{ color: "var(--primary-foreground)" }}
-          >
-            {title}
-          </h3>
+          {headerAction}
+          {title && (
+            <h3
+              className="font-pixel text-[10px] uppercase tracking-wider"
+              style={{ color: "var(--primary-foreground)" }}
+            >
+              {title}
+            </h3>
+          )}
         </div>
       )}
       <div className="p-4">{children}</div>

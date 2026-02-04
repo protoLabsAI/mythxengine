@@ -35,6 +35,8 @@ What has been completed:
 - [x] Updated all 4 views to use shared components
 - [x] Replaced `pixelSurface` in all 22 files with imports
 - [x] Created Storybook stories for new components
+- [x] Updated `NewSoloClient` wizard to use `GameViewport`/`ScreenFrame`/`PixelWindow` layout
+- [x] Added `headerAction` prop to `PixelWindow` component
 
 Remaining from original plan:
 - [ ] Mark deprecated `StatBar` in game/ (canonical is in fantasy/)
@@ -91,6 +93,8 @@ export { SidebarHeader, type SidebarHeaderProps } from "./sidebar-header";
 | `stories/3-Primitives/ConnectionStatus.stories.tsx` | **NEW** - Storybook stories |
 | `stories/3-Primitives/SidebarHeader.stories.tsx` | **NEW** - Storybook stories |
 | `stories/4-Game/Display/CharacterDetailPanel.stories.tsx` | **NEW** - Storybook stories |
+| `apps/web/src/app/(frontend)/solo/new/NewSoloClient.tsx` | Updated to use GameViewport layout |
+| `apps/web/src/components/fantasy/PixelWindow.tsx` | Added `headerAction` prop |
 
 ## Acceptance Criteria
 
@@ -99,6 +103,17 @@ export { SidebarHeader, type SidebarHeaderProps } from "./sidebar-header";
 - [x] `CharacterDetailPanel` is importable from `@/components/game`
 - [x] No type errors in modified files
 - [x] Storybook stories exist for all new components
+
+## Post-Audit Fix: Solo Wizard Layout
+
+The solo wizard (`NewSoloClient`) was not included in the original audit because:
+- The audit focused on **duplicate code patterns** (pixelSurface, ConnectionStatus, etc.)
+- The wizard had a **missing layout pattern** (should use GameViewport), not duplicate code
+
+**Fix Applied:**
+- Wrapped wizard in `GameViewport` + `ScreenFrame` for consistent game layout
+- Used `PixelWindow` components for header, content, and footer sections
+- Added `headerAction` prop to `PixelWindow` to support back navigation button
 
 ## Open Questions/Considerations
 
