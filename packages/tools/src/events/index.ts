@@ -15,4 +15,5 @@ export {
   emitCharacterUpdated,
   emitCombatEvent,
   emitGMEvent,
+  emitInventoryEvent,
 } from "./emitters.js";

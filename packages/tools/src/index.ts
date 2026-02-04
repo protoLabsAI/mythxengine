@@ -42,6 +42,10 @@ export * from "./leads/index.js";
 export * from "./relationships/index.js";
 export * from "./generation/index.js";
 export * from "./stress/index.js";
+export * from "./inventory/index.js";
+
+// Lookup utilities (deterministic replacement for GM Researcher)
+export * from "./lookup/index.js";
 
 // Lookup utilities (deterministic replacement for GM Researcher)
 export * from "./lookup/index.js";

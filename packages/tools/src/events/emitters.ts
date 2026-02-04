@@ -203,6 +203,25 @@ export function emitGMEvent(
 }
 
 /**
+ * Emit an inventory event
+ */
+export function emitInventoryEvent(
+  eventBus: IEventBus,
+  sessionId: string,
+  type: string,
+  payload: unknown,
+  toolId: string
+): void {
+  const channel = GameChannels.inventory(sessionId);
+  const event = createEvent(type, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
  * Emit a stress changed event
  */
 export function emitStressChanged(

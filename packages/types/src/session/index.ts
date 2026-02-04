@@ -2,7 +2,7 @@
  * Session state types for persistence
  */
 
-import type { Character, Enemy, NPC, GameTime, Deadline, Player, TurnState } from "../game/index.js";
+import type { Character, Enemy, NPC, GameTime, Deadline, Player, TurnState, Item } from "../game/index.js";
 import type { RNGState, CombatState } from "../game/index.js";
 import { createInitialGameTime } from "../game/index.js";
 
@@ -255,6 +255,13 @@ export interface SessionState {
   // World pack & rules (Phase 3: Extensible Rules)
   /** ID of the active world pack (for rules context) */
   worldPackId?: string;
+
+  // Party inventory (shared loot/items)
+  /** Shared party inventory for items not assigned to specific characters */
+  partyInventory?: {
+    items: Item[];
+    gold: number;
+  };
 }
 
 /**

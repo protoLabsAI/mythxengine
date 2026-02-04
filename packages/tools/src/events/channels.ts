@@ -29,6 +29,8 @@ export const GameChannels = {
   dice: (sessionId: string) => `session:${sessionId}:dice`,
   /** Character events */
   character: (sessionId: string) => `session:${sessionId}:character`,
+  /** Inventory events */
+  inventory: (sessionId: string) => `session:${sessionId}:inventory`,
   /** GM tool events */
   gm: (sessionId: string) => `session:${sessionId}:gm`,
 
@@ -113,6 +115,16 @@ export const EventTypes = {
   // Stress events
   STRESS_CHANGED: "STRESS_CHANGED",
   TRAUMA_GAINED: "TRAUMA_GAINED",
+
+  // Inventory events
+  INVENTORY_UPGRADED: "INVENTORY_UPGRADED",
+  ITEM_ADDED: "ITEM_ADDED",
+  ITEM_REMOVED: "ITEM_REMOVED",
+  ITEM_EQUIPPED: "ITEM_EQUIPPED",
+  ITEM_UNEQUIPPED: "ITEM_UNEQUIPPED",
+  ITEM_USED: "ITEM_USED",
+  ITEM_TRANSFERRED: "ITEM_TRANSFERRED",
+  GOLD_CHANGED: "GOLD_CHANGED",
 
   // Error events
   ERROR: "ERROR",
