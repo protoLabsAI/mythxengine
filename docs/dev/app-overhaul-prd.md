@@ -221,6 +221,123 @@ Potential free tier with ads to maximize reach:
 - Platform: 30%
 - Ad revenue on free plays of creator worlds shared with creator
 
+### Community Marketplace
+
+**World & Character Shop** - Download community-created content
+
+```
+MARKETPLACE_ROUTES:
+
+/shop                    → Marketplace home
+/shop/worlds             → Browse world packs
+/shop/worlds/[id]        → World detail + purchase
+/shop/characters         → Browse character templates
+/shop/characters/[id]    → Character detail + download
+/shop/creators           → Creator profiles
+/shop/creators/[id]      → Creator's content library
+```
+
+**Content Types**:
+
+| Type | Description | Pricing |
+|------|-------------|---------|
+| **World Packs** | Complete worlds with NPCs, locations, items | Free / $1-10 |
+| **Character Templates** | Pre-built characters with portraits | Free / $0.50-3 |
+| **Scenario Packs** | Adventure modules for existing worlds | Free / $2-5 |
+| **Asset Packs** | Portraits, scene images, item art | Free / $1-5 |
+
+**Creator Program**:
+- Revenue split: 70% creator / 30% platform
+- Minimum payout: $10
+- Content review: Automated + manual for paid
+- DMCA/copyright handling
+
+**World Pack Format** ("Game Cartridges"):
+
+```
+WORLD_PACK_FILE:
+
+Format: .mythx (JSON + assets archive)
+Structure:
+  mythx-pack/
+  ├── manifest.json       # Metadata, version, dependencies
+  ├── world.json          # World pack data
+  ├── assets/
+  │   ├── portraits/      # NPC/character portraits
+  │   ├── scenes/         # Location scene images
+  │   └── items/          # Item artwork
+  └── thumbnail.png       # Cartridge cover art
+
+Visual Display:
+  ┌─────────────────────────┐
+  │  ╔═══════════════════╗  │
+  │  ║   [COVER ART]     ║  │
+  │  ║                   ║  │
+  │  ║  THE DRAGON'S     ║  │
+  │  ║     HOARD         ║  │
+  │  ║                   ║  │
+  │  ╚═══════════════════╝  │
+  │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  │  ← "Cartridge" edge
+  │  MYTHXENGINE            │
+  └─────────────────────────┘
+
+UI Treatment:
+  - Grid of cartridges in library
+  - "Insert cartridge" animation on load
+  - Cartridge art = world thumbnail
+  - Wear/favorite badges on cartridge
+```
+
+**Import/Export**:
+- Drag & drop .mythx files to import
+- Export own worlds as .mythx
+- Share via file or marketplace upload
+
+### Self-Hosted Image Generation
+
+**Optional Local ComfyUI** - For users with capable hardware
+
+```
+IMAGE_GEN_OPTIONS:
+
+Cloud (Default):
+  - Provider: Our hosted service
+  - Cost: Included in license / pay-per-image for free tier
+  - Speed: ~10-30s per image
+  - Quality: Consistent, optimized models
+
+Self-Hosted (Optional):
+  - Provider: Local ComfyUI installation
+  - Cost: User's electricity + hardware
+  - Speed: Depends on GPU (2-60s)
+  - Quality: User controls models/LoRAs
+
+SETUP_FLOW:
+  1. User has ComfyUI running locally
+  2. Settings → Image Generation → "Use Local"
+  3. Enter ComfyUI URL (default: http://localhost:8188)
+  4. Test connection
+  5. Select installed models/LoRAs
+  6. All image gen routes to local
+
+REQUIREMENTS:
+  - NVIDIA GPU with 8GB+ VRAM (recommended)
+  - ComfyUI installed and running
+  - MythxEngine workflow installed
+  - ~10GB disk for models
+
+HYBRID MODE:
+  - Use local for scene images (large, slower OK)
+  - Use cloud for portraits (fast, consistent)
+  - Fallback to cloud if local unavailable
+
+BENEFITS:
+  - No per-image costs
+  - Custom models/styles
+  - Offline capability
+  - Privacy (images stay local)
+```
+
 ### Marketing Pages
 
 ```
@@ -233,7 +350,9 @@ PUBLIC_ROUTES:
 /blog                → Updates, dev logs, world showcases
 /docs                → How to play, setup guide, FAQ
 /about               → About the platform, team
-/worlds/showcase     → Featured community worlds (read-only)
+/shop                → Community marketplace
+/shop/worlds         → World pack browser
+/shop/characters     → Character template browser
 ```
 
 ---
