@@ -81,9 +81,9 @@ export interface GameViewportProps {
  */
 export function GameViewport({
   children,
-  aspectRatio = "auto",
-  maxWidth = 1280,
-  maxHeight = 720,
+  aspectRatio = "4:3",
+  maxWidth = 1024,
+  maxHeight = 768,
   minWidth = 320,
   outerClassName,
   frameVariant = "none",
@@ -121,7 +121,7 @@ export function GameViewport({
   return (
     <div
       className={cn(
-        "min-h-screen w-full bg-[var(--background-primary,var(--background))]",
+        "h-dvh w-full bg-[var(--background-primary,var(--background))]",
         centerOnPage && "flex items-center justify-center",
         outerClassName
       )}

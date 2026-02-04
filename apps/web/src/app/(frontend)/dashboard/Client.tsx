@@ -198,7 +198,7 @@ export function DashboardClient() {
   const recentSession = sessions[0];
 
   return (
-    <GameMenuLayout preset="standard" frameVariant="simple" screenEffect="vignette">
+    <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="vignette">
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header Bar */}
         <header

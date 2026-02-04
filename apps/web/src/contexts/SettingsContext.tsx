@@ -102,7 +102,7 @@ export interface SettingsContextValue {
 
 export const defaultDisplaySettings: DisplaySettings = {
   theme: "shadow-realm",
-  viewport: "standard",
+  viewport: "retro",
   screenEffect: "none",
   frameVariant: "simple",
   centerOnPage: true,

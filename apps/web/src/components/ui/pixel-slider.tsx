@@ -75,9 +75,10 @@ const PixelSlider = React.forwardRef<HTMLInputElement, PixelSliderProps>(
     },
     ref
   ) => {
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
     const percentage = ((value - min) / (max - min)) * 100;
     const displayValue = formatValue ? formatValue(value) : String(value);
-    const inputId = id || React.useId();
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const newValue = parseFloat(e.target.value);

@@ -1,5 +1,4 @@
 import type { Preview, Decorator } from "@storybook/react";
-import React from "react";
 import { withTheme } from "./withTheme";
 
 // Import global styles
@@ -41,6 +40,39 @@ const preview: Preview = {
     colorScheme: "dark",
   },
   parameters: {
+    viewport: {
+      viewports: {
+        retro4x3: {
+          name: "Retro 4:3 (1024x768)",
+          styles: {
+            width: "1024px",
+            height: "768px",
+          },
+        },
+        retro4x3Small: {
+          name: "Retro 4:3 Small (800x600)",
+          styles: {
+            width: "800px",
+            height: "600px",
+          },
+        },
+        standard: {
+          name: "Standard (1280x720)",
+          styles: {
+            width: "1280px",
+            height: "720px",
+          },
+        },
+        widescreen: {
+          name: "Widescreen (1920x1080)",
+          styles: {
+            width: "1920px",
+            height: "1080px",
+          },
+        },
+      },
+      defaultViewport: "retro4x3",
+    },
     backgrounds: {
       disable: true, // Use theme backgrounds instead
     },

@@ -57,7 +57,8 @@ const PixelCheckbox = React.forwardRef<HTMLInputElement, PixelCheckboxProps>(
     },
     ref
   ) => {
-    const inputId = id || React.useId();
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
 
     const sizeConfig = {
       sm: { box: "w-4 h-4", inner: "w-2 h-2", text: "text-xs", gap: "gap-2" },

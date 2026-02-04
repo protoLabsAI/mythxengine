@@ -193,7 +193,7 @@ export const ViewContainer = ({
   children: React.ReactNode;
   title: string;
 }) => (
-  <div className="min-h-screen bg-gray-900">
+  <div className="h-full min-h-screen bg-gray-900">
     <div className="p-2 bg-gray-800 border-b border-gray-700">
       <span className="text-xs text-gray-400">{title}</span>
     </div>

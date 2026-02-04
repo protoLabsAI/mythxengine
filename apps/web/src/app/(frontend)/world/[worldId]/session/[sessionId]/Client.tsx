@@ -4,9 +4,11 @@ import { useParams, notFound } from "next/navigation";
 import { CopilotProvider } from "@/app/providers";
 import { ChatInterface } from "@/components/chat-interface";
 import { ViewRouter } from "@/components/views";
+import { GameSessionLayout } from "@/components/layouts";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
 import { InterruptProvider } from "@/contexts/InterruptContext";
+import { StageProvider } from "@/contexts/StageContext";
 import { useGameEventActions, useAgentEventConsumer, useGameStateSync } from "@/hooks";
 
 // ============================================================================
@@ -69,25 +71,27 @@ export default function GameSessionClient() {
   const { sessionId, worldId } = validated;
 
   return (
-    <CopilotProvider sessionId={sessionId}>
-      <EventBusProvider sessionId={sessionId}>
-        <GameStateProvider sessionId={sessionId}>
-          <InterruptProvider sessionId={sessionId}>
-            <GameEventActionsRegistrar sessionId={sessionId} />
-            <main className="h-screen bg-[var(--background)]">
-              <ViewRouter
-                viewRole="gm" // Hardcoded for now until auth is added
-                sessionId={sessionId}
-                worldId={worldId}
-                chatComponent={
-                  <ChatInterface worldId={worldId} sessionId={sessionId} />
-                }
-              />
-            </main>
-          </InterruptProvider>
-        </GameStateProvider>
-      </EventBusProvider>
-    </CopilotProvider>
+    <GameSessionLayout useSettings>
+      <CopilotProvider sessionId={sessionId}>
+        <EventBusProvider sessionId={sessionId}>
+          <GameStateProvider sessionId={sessionId}>
+            <StageProvider>
+              <InterruptProvider sessionId={sessionId}>
+                <GameEventActionsRegistrar sessionId={sessionId} />
+                <ViewRouter
+                  viewRole="gm" // Hardcoded for now until auth is added
+                  sessionId={sessionId}
+                  worldId={worldId}
+                  chatComponent={
+                    <ChatInterface worldId={worldId} sessionId={sessionId} />
+                  }
+                />
+              </InterruptProvider>
+            </StageProvider>
+          </GameStateProvider>
+        </EventBusProvider>
+      </CopilotProvider>
+    </GameSessionLayout>
   );
 }
 

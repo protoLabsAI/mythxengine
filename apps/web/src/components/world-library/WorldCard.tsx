@@ -5,7 +5,7 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { getGenreIconId } from "@rpg-mcp/mythx-theme/icons";
 import { cn } from "@/lib/utils";
-import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
+import { pixelSurface } from "@/lib/styles";
 
 /**
  * World tier types

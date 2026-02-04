@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { pixelSurface } from "@/lib/styles";
 import { MenuItem } from "./MenuItem";
 import { usePixelTransition } from "@/hooks/use-pixel-transition";
 
@@ -90,7 +91,7 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
   return (
     <nav
       className={cn(
-        "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
+        pixelSurface,
         "p-4",
         className
       )}

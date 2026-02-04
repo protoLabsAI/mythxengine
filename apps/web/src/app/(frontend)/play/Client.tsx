@@ -167,7 +167,7 @@ export function PlayPageClient() {
   };
 
   return (
-    <GameMenuLayout preset="standard" frameVariant="simple" screenEffect="none">
+    <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="none">
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header Bar */}
         <header
