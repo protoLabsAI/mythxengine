@@ -27,6 +27,7 @@ class QualityTier(str, Enum):
     FAST = "fast"
     STANDARD = "standard"
     HIGHEST = "highest"
+    LIGHTNING = "lightning"  # SDXL Lightning 4-step mode (~0.5s)
 
 
 class GenerationPhase(str, Enum):
@@ -91,11 +92,11 @@ class ImageGenRequestPayload(BaseModel):
     negativePrompt: str | None = Field(default=None, max_length=2000)
     width: Literal[512, 768, 1024] = Field(default=1024)
     height: Literal[512, 768, 1024] = Field(default=1024)
-    # Allow steps as low as 10 for quick previews; presets still use higher values
-    steps: int = Field(default=30, ge=10, le=50)
-    cfgScale: float = Field(default=7.5, ge=1.0, le=20.0)
+    # Allow steps as low as 1 for Lightning mode (4-step); standard presets use 25-40
+    steps: int = Field(default=4, ge=1, le=50)
+    cfgScale: float = Field(default=1.5, ge=1.0, le=20.0)
     seed: int | None = Field(default=None)
-    quality: QualityTier = Field(default=QualityTier.STANDARD)
+    quality: QualityTier = Field(default=QualityTier.LIGHTNING)
     loras: list[LoraConfig] | None = Field(default=None)
     initImageUrl: str | None = Field(default=None, description="For img2img mode")
     strength: float | None = Field(
@@ -113,6 +114,17 @@ class ImageGenRequestPayload(BaseModel):
     )
     imageRole: ImageRole | None = Field(
         default=None, description="Role/purpose of the image (portrait, scene, etc.)"
+    )
+    # Pixel art post-processing
+    pixelCleanup: bool = Field(
+        default=False,
+        description="Run pixel art cleanup (detect scale, reduce palette)",
+    )
+    pixelUpscale: int | None = Field(
+        default=None,
+        ge=1,
+        le=8,
+        description="Upscale factor after pixel cleanup (1-8, nearest neighbor)",
     )
 
 

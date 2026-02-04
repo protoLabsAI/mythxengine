@@ -15,7 +15,6 @@ import type {
   ImageGenOptions,
   ImageEntityType,
   ImageRole,
-  LoraConfig,
 } from "@/hooks/useImageGen";
 
 /**
@@ -45,7 +44,22 @@ export interface ImageGenTestProps {
 }
 
 const DIMENSIONS = [512, 768, 1024] as const;
-const QUALITY_OPTIONS = ["fast", "standard", "highest"] as const;
+const QUALITY_OPTIONS = ["lightning", "fast", "standard", "highest"] as const;
+
+// Preset configurations - auto-applied when quality changes
+const QUALITY_PRESETS = {
+  lightning: { steps: 4, cfgScale: 1.5 },
+  fast: { steps: 25, cfgScale: 7.5 },
+  standard: { steps: 30, cfgScale: 7.5 },
+  highest: { steps: 40, cfgScale: 7.5 },
+} as const;
+
+// Available style LoRAs
+const STYLE_LORAS = [
+  { id: "none", label: "None", name: null, weight: 0 },
+  { id: "characters", label: "Characters (Pixel Art)", name: "pixel-art-xl", weight: 0.9 },
+  { id: "landscapes", label: "Landscapes (16-bit)", name: "16bit-pixel-backgrounds-v2", weight: 0.9 },
+] as const;
 const ENTITY_TYPES: ImageEntityType[] = [
   "world",
   "archetype",
@@ -114,12 +128,20 @@ export function ImageGenTest({
   );
   const [width, setWidth] = React.useState<512 | 768 | 1024>(1024);
   const [height, setHeight] = React.useState<512 | 768 | 1024>(1024);
-  const [steps, setSteps] = React.useState(30);
+  const [steps, setSteps] = React.useState(25); // Fast default for testing
   const [cfgScale, setCfgScale] = React.useState(7.5);
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
-  const [quality, setQuality] = React.useState<"fast" | "standard" | "highest">(
-    "standard"
-  );
+  const [quality, setQuality] = React.useState<
+    "lightning" | "fast" | "standard" | "highest"
+  >("fast"); // Use fast for testing LoRAs
+
+  // Auto-update steps and CFG when quality preset changes
+  const handleQualityChange = (newQuality: typeof quality) => {
+    setQuality(newQuality);
+    const preset = QUALITY_PRESETS[newQuality];
+    setSteps(preset.steps);
+    setCfgScale(preset.cfgScale);
+  };
 
   // Entity context (optional)
   const [useEntityContext, setUseEntityContext] = React.useState(false);
@@ -128,12 +150,20 @@ export function ImageGenTest({
   const [entityId, setEntityId] = React.useState("");
   const [imageRole, setImageRole] = React.useState<ImageRole>("portrait");
 
-  // LoRA state
-  const [loras, setLoras] = React.useState<LoraConfig[]>([]);
-  const [newLoraName, setNewLoraName] = React.useState("");
-  const [newLoraWeight, setNewLoraWeight] = React.useState(1.0);
+  // LoRA state - simplified with preset dropdown
+  const [selectedStyle, setSelectedStyle] = React.useState<string>("none");
+  // Pixel art cleanup
+  const [pixelCleanup, setPixelCleanup] = React.useState(false);
+  const [pixelUpscale, setPixelUpscale] = React.useState<number>(4);
 
   const handleGenerate = () => {
+    // Build LoRA config from selected style
+    const styleConfig = STYLE_LORAS.find((s) => s.id === selectedStyle);
+    const loras =
+      styleConfig && styleConfig.name
+        ? [{ name: styleConfig.name, weight: styleConfig.weight }]
+        : undefined;
+
     const options: ImageGenOptions = {
       prompt,
       negativePrompt,
@@ -143,25 +173,15 @@ export function ImageGenTest({
       cfgScale,
       seed,
       quality,
-      loras: loras.length > 0 ? loras : undefined,
+      loras,
       entityContext:
         useEntityContext && worldPackId && entityId
           ? { worldPackId, entityType, entityId, imageRole }
           : undefined,
+      pixelCleanup,
+      pixelUpscale: pixelCleanup ? pixelUpscale : undefined,
     };
     onGenerate(options);
-  };
-
-  const handleAddLora = () => {
-    if (newLoraName.trim()) {
-      setLoras([...loras, { name: newLoraName.trim(), weight: newLoraWeight }]);
-      setNewLoraName("");
-      setNewLoraWeight(1.0);
-    }
-  };
-
-  const handleRemoveLora = (index: number) => {
-    setLoras(loras.filter((_, i) => i !== index));
   };
 
   const handleRandomSeed = () => {
@@ -270,12 +290,15 @@ export function ImageGenTest({
                   variant="pixel"
                   value={quality}
                   onChange={(e) =>
-                    setQuality(e.target.value as "fast" | "standard" | "highest")
+                    handleQualityChange(
+                      e.target.value as "lightning" | "fast" | "standard" | "highest"
+                    )
                   }
                 >
                   {QUALITY_OPTIONS.map((q) => (
                     <option key={q} value={q}>
                       {q.toUpperCase()}
+                      {q === "lightning" ? " (~0.5s)" : ""}
                     </option>
                   ))}
                 </Select>
@@ -336,62 +359,53 @@ export function ImageGenTest({
             </div>
           </PixelWindow>
 
-          {/* LoRA Configuration */}
-          <PixelWindow title="LORA CONFIG">
+          {/* Style LoRA */}
+          <PixelWindow title="STYLE">
             <div className="flex flex-col gap-3">
-              {loras.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  {loras.map((lora, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center gap-2 p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30"
-                    >
-                      <span className="font-pixel text-xs flex-1 uppercase">
-                        {lora.name}
-                      </span>
-                      <span className="font-pixel text-xs text-[var(--foreground-secondary)]">
-                        {lora.weight.toFixed(1)}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleRemoveLora(index)}
-                        className="h-6 w-6 text-[var(--error)]"
-                      >
-                        ×
-                      </Button>
-                    </div>
+              <div className="flex flex-col gap-1">
+                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                  PIXEL ART STYLE
+                </label>
+                <Select
+                  variant="pixel"
+                  value={selectedStyle}
+                  onChange={(e) => setSelectedStyle(e.target.value)}
+                >
+                  {STYLE_LORAS.map((style) => (
+                    <option key={style.id} value={style.id}>
+                      {style.label}
+                    </option>
                   ))}
+                </Select>
+              </div>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pixelCleanup}
+                  onChange={(e) => setPixelCleanup(e.target.checked)}
+                  className="w-4 h-4 accent-[var(--primary)]"
+                />
+                <span className="font-pixel text-xs uppercase tracking-wider">
+                  PIXEL CLEANUP
+                </span>
+              </label>
+
+              {pixelCleanup && (
+                <div className="flex flex-col gap-1">
+                  <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                    UPSCALE ({pixelUpscale}x)
+                  </label>
+                  <input
+                    type="range"
+                    min={1}
+                    max={8}
+                    value={pixelUpscale}
+                    onChange={(e) => setPixelUpscale(Number(e.target.value))}
+                    className="w-full accent-[var(--primary)]"
+                  />
                 </div>
               )}
-              <div className="flex gap-2">
-                <Input
-                  variant="pixel"
-                  value={newLoraName}
-                  onChange={(e) => setNewLoraName(e.target.value)}
-                  placeholder="LoRA name..."
-                  className="flex-1"
-                />
-                <Input
-                  variant="pixel"
-                  type="number"
-                  value={newLoraWeight}
-                  onChange={(e) => setNewLoraWeight(Number(e.target.value))}
-                  min={0}
-                  max={2}
-                  step={0.1}
-                  className="w-20"
-                />
-                <Button
-                  variant="pixel"
-                  pixelFont
-                  size="sm"
-                  onClick={handleAddLora}
-                  type="button"
-                >
-                  ADD
-                </Button>
-              </div>
             </div>
           </PixelWindow>
 
