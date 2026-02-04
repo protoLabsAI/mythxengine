@@ -1117,6 +1117,229 @@ Tasks:
 
 ---
 
+## Gaps & Considerations
+
+### 1. Accessibility (CRITICAL)
+
+**Currently Missing**: No accessibility strategy documented.
+
+**Required**:
+- Screen reader support (ARIA labels, focus management)
+- Colorblind modes (already have 5 themes - add colorblind variants)
+- Reduced motion support (exists in GlyphKit, needs enforcement)
+- High contrast mode
+- Font size scaling
+- Keyboard-only navigation (exists, needs testing)
+- Alt text for generated images
+
+**Action**: Add accessibility requirements to each phase.
+
+### 2. Audio/Sound System
+
+**Currently Missing**: No audio mentioned at all.
+
+**Required**:
+- Background music (theme-specific, genre-appropriate)
+- Sound effects (dice rolls, combat hits, menu navigation)
+- Voice synthesis for narration (optional, AI TTS)
+- Volume controls per category
+- Mute/accessibility options
+- Audio cues for visually impaired users
+
+**Action**: Add audio phase or integrate into polish phase.
+
+### 3. Tutorial/Onboarding
+
+**Currently Missing**: First-run experience not defined.
+
+**Required**:
+- First-time user flow
+- Interactive tutorial (part of demo world?)
+- Contextual tooltips/hints
+- "How to play" overlay
+- Skip option for experienced users
+- Tutorial completion tracking
+
+**Action**: Define onboarding in demo phase or separate phase.
+
+### 4. Error Handling & Offline Resilience
+
+**Currently Missing**: Only "offline support: required" mentioned.
+
+**Required**:
+- Network failure recovery strategies
+- Graceful degradation when AI unavailable
+- Retry mechanisms with exponential backoff
+- Offline caching strategy for world packs
+- Sync conflict resolution for multi-device
+- Clear error messages with recovery actions
+
+**Action**: Add resilience requirements to each phase.
+
+### 5. Backup/Restore & Data Migration
+
+**Currently Missing**: User data protection strategy.
+
+**Required**:
+- Export/import saves (single file or folder)
+- Cloud backup option (optional sync service)
+- Migration tool for file-based → SQLite
+- Cross-machine character/world transfer
+- Version migration scripts
+- Data validation on import
+
+**Action**: Add to desktop distribution phase.
+
+### 6. Security Model (Multiplayer)
+
+**Currently Partial**: Auth tokens and same-network mentioned, needs expansion.
+
+**Required**:
+- Input validation/sanitization (XSS, injection prevention)
+- Rate limiting on actions
+- Anti-cheat considerations (client-side validation)
+- Trust boundaries (server authoritative for game state)
+- Session expiration handling
+- Malicious world pack detection
+
+**Action**: Add security review checkpoint before multiplayer launch.
+
+### 7. Version Compatibility
+
+**Currently Missing**: No compatibility strategy for world packs.
+
+**Required**:
+- Semantic versioning for engine + world pack format
+- Compatibility matrix (which engine versions work with which packs)
+- Automatic migration for older world packs
+- Deprecation policy and warnings
+- Backward compatibility window (e.g., 2 major versions)
+
+**Action**: Define compatibility strategy in world pack format spec.
+
+### 8. Performance Requirements
+
+**Currently Missing**: No concrete targets.
+
+**Required**:
+| Metric | Target |
+|--------|--------|
+| Initial load (desktop) | < 5 seconds |
+| Initial load (phone join) | < 3 seconds |
+| Stage transition | < 200ms |
+| AI response (human player) | < 5 seconds |
+| AI response (AI player) | < 2 seconds |
+| Image generation | < 30 seconds |
+| Memory usage (desktop) | < 500MB |
+| World pack size limit | < 50MB |
+
+**Action**: Add performance budget, implement monitoring.
+
+### 9. Content Moderation (Marketplace)
+
+**Currently Missing**: No moderation strategy for community content.
+
+**Required**:
+- Community guidelines document
+- Content rating system (age-appropriate tagging)
+- Automated content scanning (text + images)
+- User reporting mechanism
+- Creator strike/ban system
+- Appeal process
+- DMCA/copyright handling procedure
+
+**Action**: Define moderation before marketplace launch.
+
+### 10. Legal/Compliance
+
+**Currently Missing**: No legal strategy documented.
+
+**Required**:
+- Privacy policy (GDPR, CCPA compliant)
+- Terms of service
+- EULA for desktop application
+- Creator content licensing terms
+- Third-party license attribution
+- Cookie consent (for web demo)
+- Age verification/restrictions
+
+**Action**: Legal review before public launch.
+
+### 11. Analytics/Telemetry
+
+**Currently Missing**: No tracking strategy.
+
+**Required**:
+- Crash reporting (Sentry or similar)
+- Usage analytics (opt-in, privacy-respecting)
+- Performance metrics collection
+- Session completion tracking (for success metrics)
+- A/B testing infrastructure
+- User feedback mechanism
+
+**Action**: Add analytics plan, ensure opt-in consent.
+
+### 12. Localization (Future)
+
+**Currently Deferred**: Not mentioned, likely post-launch.
+
+**Future Consideration**:
+- String externalization now (easier to translate later)
+- RTL language support
+- Number/date formatting
+- Cultural content considerations
+
+**Action**: Document string externalization pattern for contributors.
+
+### 13. Support System
+
+**Currently Missing**: No user support strategy.
+
+**Required**:
+- In-app bug reporting
+- Knowledge base / FAQ
+- Discord/community forum
+- Email support for paid tiers
+- Crash report submission
+- Feature request tracking
+
+**Action**: Add support infrastructure to launch checklist.
+
+### 14. Testing Strategy
+
+**Currently Partial**: Storybook/Vitest mentioned for components.
+
+**Required**:
+- E2E testing plan (Playwright)
+- Multiplayer load testing
+- Performance regression testing
+- Cross-browser testing matrix
+- Cross-platform testing (mac/win/linux)
+- Accessibility audits (axe-core)
+
+**Action**: Add testing requirements per phase.
+
+### Gap Priority Summary
+
+| Gap | Priority | When to Address |
+|-----|----------|-----------------|
+| Accessibility | **CRITICAL** | Phase 1-5 (ongoing) |
+| Error Handling | **HIGH** | Phase 1 |
+| Security Model | **HIGH** | Before Phase 5 (multiplayer) |
+| Performance Requirements | **HIGH** | Phase 1 |
+| Backup/Restore | **HIGH** | Phase 9 (desktop) |
+| Tutorial/Onboarding | **MEDIUM** | Phase 8 (demo) |
+| Content Moderation | **MEDIUM** | Before marketplace launch |
+| Legal/Compliance | **MEDIUM** | Before public launch |
+| Audio/Sound | **MEDIUM** | Phase 10 (polish) |
+| Version Compatibility | **MEDIUM** | Phase 9 (desktop) |
+| Analytics/Telemetry | **LOW** | Phase 8-9 |
+| Testing Strategy | **LOW** | Ongoing |
+| Support System | **LOW** | Launch |
+| Localization | **DEFERRED** | Post-launch |
+
+---
+
 ## Appendix
 
 ### Reference Files
