@@ -77,14 +77,32 @@ class TestImageGenRequest:
                 width=800,  # Invalid - must be 512, 768, or 1024
             )
 
-    def test_invalid_steps(self):
-        """Test that steps out of range is rejected."""
+    def test_invalid_steps_high(self):
+        """Test that steps above max is rejected."""
         with pytest.raises(ValidationError):
             ImageGenRequestPayload(
                 requestId="test",
                 prompt="test",
                 steps=100,  # Max is 50
             )
+
+    def test_invalid_steps_low(self):
+        """Test that steps below min is rejected."""
+        with pytest.raises(ValidationError):
+            ImageGenRequestPayload(
+                requestId="test",
+                prompt="test",
+                steps=5,  # Min is 10
+            )
+
+    def test_valid_low_steps(self):
+        """Test that steps at minimum is accepted."""
+        payload = ImageGenRequestPayload(
+            requestId="test",
+            prompt="test",
+            steps=10,  # Minimum allowed
+        )
+        assert payload.steps == 10
 
     def test_empty_prompt(self):
         """Test that empty prompt is rejected."""

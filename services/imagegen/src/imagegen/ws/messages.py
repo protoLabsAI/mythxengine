@@ -67,7 +67,8 @@ class ImageGenRequestPayload(BaseModel):
     negativePrompt: str | None = Field(default=None, max_length=2000)
     width: Literal[512, 768, 1024] = Field(default=1024)
     height: Literal[512, 768, 1024] = Field(default=1024)
-    steps: int = Field(default=30, ge=20, le=50)
+    # Allow steps as low as 10 for quick previews; presets still use higher values
+    steps: int = Field(default=30, ge=10, le=50)
     cfgScale: float = Field(default=7.5, ge=1.0, le=20.0)
     seed: int | None = Field(default=None)
     quality: QualityTier = Field(default=QualityTier.STANDARD)
@@ -104,6 +105,7 @@ class ImageGenProgress(BaseModel):
     """Progress update message."""
 
     type: Literal["IMAGEGEN_PROGRESS"] = "IMAGEGEN_PROGRESS"
+    # Channel uses "imagegen:{request_id}:progress" pattern for unified client subscription
     channel: str = Field(..., pattern=r"^imagegen:[^:]+:progress$")
     payload: ImageGenProgressPayload
 
@@ -126,15 +128,25 @@ class ImageGenCompletePayload(BaseModel):
 
 
 class ImageGenComplete(BaseModel):
-    """Completion message."""
+    """Completion message.
+
+    Note: The channel uses the same "imagegen:{request_id}:progress" pattern as
+    progress and error messages. This is intentional - it allows clients to subscribe
+    to a single channel pattern and receive all status updates for their request,
+    including the final completion event. The create() factory method enforces this.
+    """
 
     type: Literal["IMAGEGEN_COMPLETE"] = "IMAGEGEN_COMPLETE"
+    # Uses ":progress" suffix for unified subscription - clients subscribe once
     channel: str = Field(..., pattern=r"^imagegen:[^:]+:progress$")
     payload: ImageGenCompletePayload
 
     @classmethod
     def create(cls, request_id: str, payload: ImageGenCompletePayload) -> "ImageGenComplete":
-        """Create a completion message for a specific request."""
+        """Create a completion message for a specific request.
+
+        The channel uses the ":progress" suffix for unified client routing.
+        """
         return cls(channel=f"imagegen:{request_id}:progress", payload=payload)
 
 
@@ -147,15 +159,25 @@ class ImageGenErrorPayload(BaseModel):
 
 
 class ImageGenError(BaseModel):
-    """Error message."""
+    """Error message.
+
+    Note: The channel uses the same "imagegen:{request_id}:progress" pattern as
+    progress and completion messages. This is intentional - errors are published on
+    the same channel so clients only need to subscribe to one pattern to receive all
+    events for their request. The create() factory method enforces this.
+    """
 
     type: Literal["IMAGEGEN_ERROR"] = "IMAGEGEN_ERROR"
+    # Uses ":progress" suffix for unified subscription - errors go to same channel
     channel: str = Field(..., pattern=r"^imagegen:[^:]+:progress$")
     payload: ImageGenErrorPayload
 
     @classmethod
     def create(cls, request_id: str, payload: ImageGenErrorPayload) -> "ImageGenError":
-        """Create an error message for a specific request."""
+        """Create an error message for a specific request.
+
+        The channel uses the ":progress" suffix for unified client routing.
+        """
         return cls(channel=f"imagegen:{request_id}:progress", payload=payload)
 
 

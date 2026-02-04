@@ -41,19 +41,39 @@ class WebSocketClient:
         return self._ws is not None and self._ws.state.name == "OPEN"
 
     def on_message(self, handler: Callable[[InboundMessage], Any]) -> Callable[[], None]:
-        """Register a message handler. Returns an unsubscribe function."""
+        """Register a message handler. Returns an unsubscribe function.
+
+        The unsubscribe function is idempotent - calling it multiple times is safe.
+        """
         self._message_handlers.append(handler)
-        return lambda: self._message_handlers.remove(handler)
+
+        def unsubscribe() -> None:
+            # Safe removal - check if handler is in list before removing
+            try:
+                if handler in self._message_handlers:
+                    self._message_handlers.remove(handler)
+            except ValueError:
+                # Handler was already removed, ignore
+                pass
+
+        return unsubscribe
 
     async def connect(self) -> None:
         """Connect to the WebSocket server with automatic reconnection."""
         while not self._shutdown.is_set():
             try:
-                logger.info(f"Connecting to {self.config.ws_url}")
+                # Build connection URL with auth token if configured
+                url = self.config.ws_url
+                extra_headers = {}
+                if self.config.service_auth_token:
+                    extra_headers["Authorization"] = f"Bearer {self.config.service_auth_token}"
+
+                logger.info(f"Connecting to {url}")
                 async with websockets.connect(
-                    self.config.ws_url,
+                    url,
                     ping_interval=20,
                     ping_timeout=10,
+                    additional_headers=extra_headers,
                 ) as ws:
                     self._ws = ws
                     self._connected.set()
@@ -130,15 +150,24 @@ class WebSocketClient:
             return None
 
     async def send(self, message: OutboundMessage) -> None:
-        """Send a message to the Node.js server."""
-        if not self.is_connected:
+        """Send a message to the Node.js server.
+
+        Thread-safe: grabs a local reference to avoid TOCTOU race conditions.
+        """
+        # Grab local reference to avoid TOCTOU race
+        ws = self._ws
+
+        if ws is None or not self.is_connected:
             logger.warning("Cannot send - not connected")
             return
 
         try:
-            await self._ws.send(message.model_dump_json())
+            await ws.send(message.model_dump_json())
         except websockets.ConnectionClosed:
             logger.warning("Connection closed while sending")
+        except AttributeError:
+            # ws became None between check and send
+            logger.warning("Connection lost while sending")
         except Exception as e:
             logger.exception(f"Send error: {e}")
 

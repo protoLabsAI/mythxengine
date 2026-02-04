@@ -1,12 +1,48 @@
 """Configuration management for the image generation service."""
 
+import logging
 import os
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_int(env_var: str, default: int) -> int:
+    """Safely parse an integer from environment variable."""
+    value = os.getenv(env_var)
+    if value is None:
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        logger.warning(f"Invalid integer value for {env_var}: '{value}', using default: {default}")
+        return default
+
+
+def _parse_float(env_var: str, default: float) -> float:
+    """Safely parse a float from environment variable."""
+    value = os.getenv(env_var)
+    if value is None:
+        return default
+    try:
+        return float(value)
+    except ValueError:
+        logger.warning(f"Invalid float value for {env_var}: '{value}', using default: {default}")
+        return default
+
+
+def _parse_bool(env_var: str, default: bool) -> bool:
+    """Safely parse a boolean from environment variable."""
+    value = os.getenv(env_var)
+    if value is None:
+        return default
+    return value.lower() in ("true", "1", "yes")
 
 
 @dataclass
@@ -18,6 +54,9 @@ class Config:
         default_factory=lambda: os.getenv(
             "WS_URL", "ws://localhost:3000/ws/service/imagegen"
         )
+    )
+    service_auth_token: str = field(
+        default_factory=lambda: os.getenv("SERVICE_AUTH_TOKEN", "")
     )
 
     # PayloadCMS
@@ -48,26 +87,41 @@ class Config:
 
     # Queue settings
     max_queue_size: int = field(
-        default_factory=lambda: int(os.getenv("MAX_QUEUE_SIZE", "5"))
+        default_factory=lambda: _parse_int("MAX_QUEUE_SIZE", 5)
     )
 
     # Optimization settings
     use_torch_compile: bool = field(
-        default_factory=lambda: os.getenv("USE_TORCH_COMPILE", "true").lower() == "true"
+        default_factory=lambda: _parse_bool("USE_TORCH_COMPILE", True)
     )
     use_fp16: bool = field(
-        default_factory=lambda: os.getenv("USE_FP16", "true").lower() == "true"
+        default_factory=lambda: _parse_bool("USE_FP16", True)
     )
 
     # WebSocket reconnection
     reconnect_delay: float = field(
-        default_factory=lambda: float(os.getenv("RECONNECT_DELAY", "1.0"))
+        default_factory=lambda: _parse_float("RECONNECT_DELAY", 1.0)
     )
     max_reconnect_delay: float = field(
-        default_factory=lambda: float(os.getenv("MAX_RECONNECT_DELAY", "30.0"))
+        default_factory=lambda: _parse_float("MAX_RECONNECT_DELAY", 30.0)
     )
 
+    def __post_init__(self) -> None:
+        """Validate configuration after initialization."""
+        if not self.payload_api_key:
+            logger.warning(
+                "PAYLOAD_API_KEY is not set. Image uploads to PayloadCMS will fail. "
+                "Set PAYLOAD_API_KEY environment variable to enable uploads."
+            )
 
+        if not self.service_auth_token:
+            logger.warning(
+                "SERVICE_AUTH_TOKEN is not set. In production, service authentication "
+                "may be required for WebSocket connections."
+            )
+
+
+@lru_cache(maxsize=1)
 def get_config() -> Config:
-    """Get the global configuration instance."""
+    """Get the global configuration instance (singleton)."""
     return Config()

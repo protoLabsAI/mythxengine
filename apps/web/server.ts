@@ -13,7 +13,7 @@
 
 import 'dotenv/config'
 
-import { createServer } from 'http'
+import { createServer, IncomingMessage } from 'http'
 import { parse } from 'url'
 import next from 'next'
 import { WebSocketServer, WebSocket } from 'ws'
@@ -21,6 +21,14 @@ import { z } from 'zod'
 import { getPayload } from 'payload'
 import config from './src/payload.config'
 import { getEventBus, closeEventBus, Channels } from './src/server/eventBus'
+
+/**
+ * Extended WebSocket interface with custom properties for connection tracking
+ */
+interface ExtendedWebSocket extends WebSocket {
+  isAlive?: boolean
+  isService?: boolean
+}
 
 // Schema for incoming WebSocket messages
 const ClientMessageSchema = z.object({
@@ -33,6 +41,9 @@ const dev = process.env.NODE_ENV !== 'production'
 const hostname = process.env.HOSTNAME || 'localhost'
 const port = parseInt(process.env.PORT || '3000', 10)
 
+// Service authentication token (should be set in environment)
+const SERVICE_AUTH_TOKEN = process.env.SERVICE_AUTH_TOKEN || ''
+
 const app = next({ dev, hostname, port })
 const handle = app.getRequestHandler()
 
@@ -40,10 +51,38 @@ const handle = app.getRequestHandler()
 const eventBus = getEventBus()
 
 // Track WebSocket connections by session
-const sessionConnections = new Map<string, Set<WebSocket>>()
+const sessionConnections = new Map<string, Set<ExtendedWebSocket>>()
 
 // Track service WebSocket connections
-const serviceConnections = new Map<string, WebSocket>()
+const serviceConnections = new Map<string, ExtendedWebSocket>()
+
+/**
+ * Validate service authentication token from request
+ */
+function validateServiceToken(req: IncomingMessage): boolean {
+  // In development without token configured, allow connections
+  if (dev && !SERVICE_AUTH_TOKEN) {
+    console.warn('[Service-WS] Warning: SERVICE_AUTH_TOKEN not set, allowing unauthenticated service connections in dev mode')
+    return true
+  }
+
+  // Check Authorization header
+  const authHeader = req.headers['authorization']
+  if (authHeader) {
+    const [scheme, token] = authHeader.split(' ')
+    if (scheme === 'Bearer' && token === SERVICE_AUTH_TOKEN) {
+      return true
+    }
+  }
+
+  // Check query parameter as fallback
+  const { query } = parse(req.url || '', true)
+  if (query.token === SERVICE_AUTH_TOKEN) {
+    return true
+  }
+
+  return false
+}
 
 app.prepare().then(async () => {
   const server = createServer(async (req, res) => {
@@ -70,9 +109,17 @@ app.prepare().then(async () => {
     if (serviceWsMatch) {
       const serviceId = serviceWsMatch[1]
 
+      // Validate service token before upgrading
+      if (!validateServiceToken(req)) {
+        console.warn(`[Service-WS] Unauthorized connection attempt for service: ${serviceId}`)
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n')
+        socket.destroy()
+        return
+      }
+
       wss.handleUpgrade(req, socket, head, (ws) => {
         wss.emit('connection', ws, req)
-        handleServiceWebSocketConnection(ws, serviceId)
+        handleServiceWebSocketConnection(ws as ExtendedWebSocket, serviceId)
       })
       return
     }
@@ -85,7 +132,7 @@ app.prepare().then(async () => {
 
       wss.handleUpgrade(req, socket, head, (ws) => {
         wss.emit('connection', ws, req)
-        handleGameWebSocketConnection(ws, sessionId)
+        handleGameWebSocketConnection(ws as ExtendedWebSocket, sessionId)
       })
       return
     }
@@ -96,15 +143,15 @@ app.prepare().then(async () => {
 
   // Service WebSocket connection handler
   // Internal services (like imagegen) connect here to receive requests and send responses
-  function handleServiceWebSocketConnection(ws: WebSocket, serviceId: string) {
+  function handleServiceWebSocketConnection(ws: ExtendedWebSocket, serviceId: string) {
     console.log(`[Service-WS] Service connected: ${serviceId}`)
 
     // Mark as alive for ping/pong
-    ;(ws as any).isAlive = true
-    ;(ws as any).isService = true
+    ws.isAlive = true
+    ws.isService = true
 
     ws.on('pong', () => {
-      ;(ws as any).isAlive = true
+      ws.isAlive = true
     })
 
     // Track connection
@@ -156,14 +203,14 @@ app.prepare().then(async () => {
 
   // Game WebSocket connection handler
   // The sessionId param may be either a session ID or a packId (for world generation)
-  async function handleGameWebSocketConnection(ws: WebSocket, sessionId: string) {
+  async function handleGameWebSocketConnection(ws: ExtendedWebSocket, sessionId: string) {
     console.log(`[Game-WS] Client connected: id=${sessionId}`)
 
     // Mark as alive for ping/pong
-    ;(ws as any).isAlive = true
+    ws.isAlive = true
 
     ws.on('pong', () => {
-      ;(ws as any).isAlive = true
+      ws.isAlive = true
     })
 
     // Track connection
@@ -242,10 +289,15 @@ app.prepare().then(async () => {
     })
 
     // Subscribe to image generation progress events using pattern matching
-    // Pattern: imagegen:*:progress
-    const unsubImageGen = eventBus.psubscribe('imagegen:*:progress', (channel, event) => {
+    // Pattern: imagegen:*:progress - but filter to only events matching this session
+    const unsubImageGen = eventBus.psubscribe('imagegen:*:progress', (_channel, event) => {
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify(event))
+        // Only forward events that belong to this session
+        // Check both event.sessionId and payload.sessionId for compatibility
+        const eventSessionId = event.sessionId || (event.payload as { sessionId?: string })?.sessionId
+        if (eventSessionId === sessionId) {
+          ws.send(JSON.stringify(event))
+        }
       }
     })
 
@@ -319,13 +371,14 @@ app.prepare().then(async () => {
   // Ping interval to keep connections alive
   const pingInterval = setInterval(() => {
     for (const ws of wss.clients) {
-      if ((ws as any).isAlive === false) {
+      const extWs = ws as ExtendedWebSocket
+      if (extWs.isAlive === false) {
         console.log('[Game-WS] Terminating inactive connection')
-        ws.terminate()
+        extWs.terminate()
         continue
       }
-      ;(ws as any).isAlive = false
-      ws.ping()
+      extWs.isAlive = false
+      extWs.ping()
     }
   }, 30000)
 

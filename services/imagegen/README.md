@@ -51,11 +51,19 @@ docker run --gpus all -e WS_URL=ws://host.docker.internal:3000/ws/service/imageg
 |----------|---------|-------------|
 | `WS_URL` | `ws://localhost:3000/ws/service/imagegen` | Node.js WebSocket server URL |
 | `PAYLOAD_URL` | `http://localhost:3000` | PayloadCMS base URL |
-| `PAYLOAD_API_KEY` | - | PayloadCMS API key for uploads |
-| `MODEL_ID` | `stabilityai/stable-diffusion-xl-base-1.0` | HuggingFace model ID |
+| `PAYLOAD_API_KEY` | - | PayloadCMS API key for uploads (required) |
+| `SERVICE_AUTH_TOKEN` | - | Token for authenticating with the WebSocket server |
+| `MODEL_ID` | `stabilityai/stable-diffusion-xl-base-1.0` | HuggingFace model identifier |
+| `REFINER_ID` | `stabilityai/stable-diffusion-xl-refiner-1.0` | HuggingFace refiner model identifier |
+| `MODEL_CACHE_DIR` | `./models/sdxl` | Local directory for caching downloaded model files |
 | `LORA_DIR` | `./models/loras` | Directory for LoRA weights |
 | `MAX_QUEUE_SIZE` | `5` | Maximum pending requests |
 | `USE_TORCH_COMPILE` | `true` | Enable torch.compile optimization |
+| `USE_FP16` | `true` | Enable FP16 (half precision) model weights for reduced VRAM |
+
+**Note on model paths:**
+- `MODEL_ID` is the HuggingFace model identifier used to download the model
+- `MODEL_CACHE_DIR` is the local filesystem path where model files are cached; this is useful for pre-populating models in Docker builds or reusing cached weights across container restarts
 
 ## Message Protocol
 

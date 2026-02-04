@@ -57,5 +57,21 @@ export const Media: CollectionConfig = {
         description: 'Image caption',
       },
     },
+    {
+      name: 'sessionId',
+      type: 'text',
+      admin: {
+        description: 'Associated game session ID (for generated images)',
+      },
+      index: true,
+    },
+    {
+      name: 'characterId',
+      type: 'text',
+      admin: {
+        description: 'Associated character ID (for character portraits)',
+      },
+      index: true,
+    },
   ],
 }

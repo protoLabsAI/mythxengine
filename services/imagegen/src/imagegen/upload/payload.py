@@ -72,9 +72,14 @@ class PayloadUploader:
             "file": (filename, buffer, "image/png"),
         }
 
-        data = {}
+        data: dict[str, str] = {}
         if alt_text:
             data["alt"] = alt_text
+        # Include session and character IDs as metadata
+        if session_id:
+            data["sessionId"] = session_id
+        if character_id:
+            data["characterId"] = character_id
 
         # Add headers
         headers = {}

@@ -322,8 +322,8 @@ class SDXLPipeline:
             init_image = init_image.convert("RGB")
 
         config = get_scheduler_config(quality)
-        # Effective steps based on strength
-        effective_steps = int(config.steps * strength)
+        # Effective steps based on strength (ensure at least 1 to avoid division by zero)
+        effective_steps = max(1, int(config.steps * strength))
         steps = config.steps
 
         # Set up seed

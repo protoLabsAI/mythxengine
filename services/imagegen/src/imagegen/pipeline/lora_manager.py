@@ -21,13 +21,20 @@ class LoraInfo:
     loaded: bool = False
 
 
+def _normalize_lora_set(loras: list[tuple[str, float]] | None) -> frozenset[tuple[str, float]]:
+    """Normalize LoRA list to a frozenset for order-insensitive comparison."""
+    if not loras:
+        return frozenset()
+    return frozenset(loras)
+
+
 class LoraManager:
     """Manages LoRA weights for the SDXL pipeline."""
 
     def __init__(self, lora_dir: Path):
         self.lora_dir = lora_dir
         self._available_loras: dict[str, LoraInfo] = {}
-        self._current_loras: list[tuple[str, float]] = []
+        self._current_loras: frozenset[tuple[str, float]] = frozenset()
         self._scan_loras()
 
     def _scan_loras(self) -> None:
@@ -70,8 +77,11 @@ class LoraManager:
             pipe: The SDXL pipeline
             loras: List of (lora_name, weight) tuples
         """
-        # Skip if no change needed
-        if loras == self._current_loras:
+        # Normalize for order-insensitive comparison
+        new_loras_set = _normalize_lora_set(loras)
+
+        # Skip if no change needed (order-insensitive)
+        if new_loras_set == self._current_loras:
             return
 
         # Unload current LoRAs if any
@@ -81,7 +91,7 @@ class LoraManager:
                 logger.info("Unloaded previous LoRA weights")
             except Exception as e:
                 logger.warning(f"Failed to unload LoRAs: {e}")
-            self._current_loras = []
+            self._current_loras = frozenset()
 
         if not loras:
             return
@@ -120,7 +130,8 @@ class LoraManager:
             except Exception as e:
                 logger.error(f"Failed to set adapter weights: {e}")
 
-        self._current_loras = loras
+        # Store as frozenset for order-insensitive comparison
+        self._current_loras = new_loras_set
 
     def fuse_loras(self, pipe: "StableDiffusionXLPipeline") -> None:  # noqa: F821
         """Fuse currently loaded LoRA weights into the model.

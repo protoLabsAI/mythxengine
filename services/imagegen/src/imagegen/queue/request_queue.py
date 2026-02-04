@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -26,7 +27,8 @@ class QueuedRequest:
 
     request: ImageGenRequest
     cancel_token: CancellationToken
-    created_at: float = field(default_factory=lambda: asyncio.get_event_loop().time())
+    # Use time.monotonic() for loop-agnostic timestamps
+    created_at: float = field(default_factory=time.monotonic)
 
 
 # Type for the generation handler
@@ -98,10 +100,20 @@ class RequestQueue:
         """Add a request to the queue.
 
         Returns False if the queue is full.
+        Uses put_nowait() to avoid race conditions.
         """
         request_id = request.payload.requestId
 
-        if self._queue.full():
+        # Create cancellation token first
+        cancel_token = self._cancel_source.create(request_id)
+        queued = QueuedRequest(request=request, cancel_token=cancel_token)
+
+        try:
+            # Use put_nowait to avoid race between full() check and put()
+            self._queue.put_nowait(queued)
+        except asyncio.QueueFull:
+            # Clean up the token we created
+            self._cancel_source.remove(request_id)
             logger.warning(f"Queue full, rejecting request {request_id}")
             await self._send_error(
                 request_id,
@@ -110,11 +122,6 @@ class RequestQueue:
             )
             return False
 
-        # Create cancellation token
-        cancel_token = self._cancel_source.create(request_id)
-        queued = QueuedRequest(request=request, cancel_token=cancel_token)
-
-        await self._queue.put(queued)
         logger.info(f"Request {request_id} queued (queue size: {self.queue_size})")
 
         # Send queued status
@@ -161,6 +168,9 @@ class RequestQueue:
             try:
                 if self._handler:
                     await self._handler(queued.request, queued.cancel_token)
+            except asyncio.CancelledError:
+                # Re-raise CancelledError to allow proper task cancellation
+                raise
             except Exception as e:
                 logger.exception(f"Handler error for {request_id}: {e}")
                 await self._send_error(
@@ -199,7 +209,13 @@ class RequestQueue:
                 eta=eta,
             ),
         )
-        await self._send(msg)
+        try:
+            await self._send(msg)
+        except Exception as e:
+            logger.exception(
+                f"Failed to send progress for request {request_id} "
+                f"(phase={phase}, step={step}): {e}"
+            )
 
     async def _send_error(
         self,
@@ -219,4 +235,10 @@ class RequestQueue:
                 code=code,
             ),
         )
-        await self._send(msg)
+        try:
+            await self._send(msg)
+        except Exception as e:
+            logger.exception(
+                f"Failed to send error for request {request_id} "
+                f"(code={code}, error={error}): {e}"
+            )

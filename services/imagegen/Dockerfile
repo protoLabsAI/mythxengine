@@ -37,9 +37,9 @@ RUN mkdir -p models/sdxl models/loras
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app/src
 
-# Health check
+# Health check - exits non-zero when CUDA is unavailable
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD python -c "import torch; print(torch.cuda.is_available())" || exit 1
+    CMD python -c "import sys, torch; sys.exit(0 if torch.cuda.is_available() else 1)" || exit 1
 
 # Run the service
 CMD ["python", "-m", "imagegen.main"]

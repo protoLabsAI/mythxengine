@@ -5,10 +5,12 @@ and processes image generation requests.
 """
 
 import asyncio
+import ipaddress
 import logging
 import signal
+import socket
 import sys
-from io import BytesIO
+from urllib.parse import urlparse
 
 import httpx
 
@@ -27,7 +29,7 @@ from .ws import (
     ImageGenRequest,
     WebSocketClient,
 )
-from .ws.messages import ErrorCode, GenerationMode, GenerationPhase
+from .ws.messages import ErrorCode, GenerationMode, GenerationPhase, QualityTier
 
 # Configure logging
 logging.basicConfig(
@@ -36,6 +38,49 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
+
+# Maximum download size for images (5 MB)
+MAX_IMAGE_DOWNLOAD_SIZE = 5 * 1024 * 1024
+
+
+def _is_private_ip(ip_str: str) -> bool:
+    """Check if an IP address is private/internal/reserved."""
+    try:
+        ip = ipaddress.ip_address(ip_str)
+        return (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_reserved
+            or ip.is_link_local
+            or ip.is_multicast
+        )
+    except ValueError:
+        return True  # Invalid IP, treat as private
+
+
+def _validate_url(url: str) -> None:
+    """Validate a URL before downloading.
+
+    Raises ValueError if the URL is invalid or points to internal resources.
+    """
+    parsed = urlparse(url)
+
+    # Check scheme
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError(f"Invalid URL scheme: {parsed.scheme}. Only http/https allowed.")
+
+    if not parsed.hostname:
+        raise ValueError("Invalid URL: missing hostname")
+
+    # Resolve hostname to IP and check for private ranges
+    try:
+        addrs = socket.getaddrinfo(parsed.hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
+        for addr in addrs:
+            ip_str = addr[4][0]
+            if _is_private_ip(ip_str):
+                raise ValueError(f"URL resolves to private/internal IP: {ip_str}")
+    except socket.gaierror as e:
+        raise ValueError(f"Cannot resolve hostname: {parsed.hostname}") from e
 
 
 class ImageGenService:
@@ -51,6 +96,7 @@ class ImageGenService:
         self.uploader = PayloadUploader(self.config)
 
         self._shutdown_event = asyncio.Event()
+        self._connect_task: asyncio.Task | None = None
 
     async def start(self) -> None:
         """Start the service."""
@@ -65,11 +111,13 @@ class ImageGenService:
         await self.queue.start()
 
         # Connect to WebSocket (runs until shutdown)
-        connect_task = asyncio.create_task(self.ws_client.connect())
+        self._connect_task = asyncio.create_task(self.ws_client.connect())
 
         # Wait for connection
         if not await self.ws_client.wait_connected(timeout=30):
             logger.error("Failed to connect to WebSocket server")
+            # Cleanup on timeout
+            await self._cleanup_on_failure()
             return
 
         logger.info("Connected to Node.js server, preloading model...")
@@ -91,10 +139,31 @@ class ImageGenService:
         await self._shutdown_event.wait()
 
         # Cleanup
+        await self._cleanup()
+
+    async def _cleanup_on_failure(self) -> None:
+        """Cleanup resources after connection failure."""
+        if self._connect_task:
+            self._connect_task.cancel()
+            try:
+                await self._connect_task
+            except asyncio.CancelledError:
+                pass
+
+        await self.queue.stop()
+        await self.uploader.close()
+
+    async def _cleanup(self) -> None:
+        """Cleanup all resources on shutdown."""
         await self.queue.stop()
         await self.ws_client.shutdown()
         await self.uploader.close()
-        connect_task.cancel()
+        if self._connect_task:
+            self._connect_task.cancel()
+            try:
+                await self._connect_task
+            except asyncio.CancelledError:
+                pass
 
     def shutdown(self) -> None:
         """Trigger graceful shutdown."""
@@ -148,10 +217,14 @@ class ImageGenService:
         if payload.loras:
             loras = [(l.name, l.weight) for l in payload.loras]
 
-        # Progress callback
+        # Get the event loop for thread-safe callbacks
+        loop = asyncio.get_running_loop()
+
+        # Progress callback (called from worker thread)
         async def on_progress(step: int, total: int, progress: int) -> None:
             phase = GenerationPhase.GENERATING
-            if progress > 70 and payload.quality == "highest":
+            # Use enum comparison instead of string
+            if progress > 70 and payload.quality == QualityTier.HIGHEST:
                 phase = GenerationPhase.REFINING
 
             await self._send_progress(
@@ -163,9 +236,12 @@ class ImageGenService:
                 message=f"Step {step}/{total}",
             )
 
-        # Wrap sync callback for progress
+        # Thread-safe progress callback wrapper
         def sync_progress(step: int, total: int, progress: int) -> None:
-            asyncio.create_task(on_progress(step, total, progress))
+            # Use call_soon_threadsafe to safely schedule the async callback
+            loop.call_soon_threadsafe(
+                lambda: asyncio.create_task(on_progress(step, total, progress))
+            )
 
         try:
             # Generate based on mode
@@ -185,7 +261,9 @@ class ImageGenService:
 
                 init_image = await self._download_image(payload.initImageUrl)
 
-                result = self.pipeline.generate_img2img(
+                # Run pipeline in thread to avoid blocking the event loop
+                result = await asyncio.to_thread(
+                    self.pipeline.generate_img2img,
                     init_image=init_image,
                     prompt=payload.prompt,
                     negative_prompt=payload.negativePrompt,
@@ -197,8 +275,9 @@ class ImageGenService:
                     cancel_check=cancel_token,
                 )
             else:
-                # txt2img
-                result = self.pipeline.generate_txt2img(
+                # txt2img - run in thread to avoid blocking
+                result = await asyncio.to_thread(
+                    self.pipeline.generate_txt2img,
                     prompt=payload.prompt,
                     negative_prompt=payload.negativePrompt,
                     width=payload.width,
@@ -304,11 +383,38 @@ class ImageGenService:
         )
 
     async def _download_image(self, url: str) -> bytes:
-        """Download an image from a URL."""
-        async with httpx.AsyncClient() as client:
-            response = await client.get(url)
-            response.raise_for_status()
-            return response.content
+        """Download an image from a URL with validation and size limits.
+
+        Args:
+            url: The URL to download from
+
+        Returns:
+            The image content as bytes
+
+        Raises:
+            ValueError: If URL is invalid or points to private IP
+            httpx.HTTPError: If download fails
+        """
+        # Validate URL before downloading
+        _validate_url(url)
+
+        # Stream download with size limit
+        downloaded = 0
+        chunks: list[bytes] = []
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            async with client.stream("GET", url) as response:
+                response.raise_for_status()
+
+                async for chunk in response.aiter_bytes(chunk_size=8192):
+                    downloaded += len(chunk)
+                    if downloaded > MAX_IMAGE_DOWNLOAD_SIZE:
+                        raise ValueError(
+                            f"Image too large: exceeds {MAX_IMAGE_DOWNLOAD_SIZE // (1024 * 1024)} MB limit"
+                        )
+                    chunks.append(chunk)
+
+        return b"".join(chunks)
 
 
 async def main() -> None:

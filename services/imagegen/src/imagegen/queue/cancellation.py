@@ -14,6 +14,7 @@ class CancellationToken:
     def __init__(self):
         self._cancelled = threading.Event()
         self._async_event: asyncio.Event | None = None
+        self._async_loop: asyncio.AbstractEventLoop | None = None
 
     @property
     def is_cancelled(self) -> bool:
@@ -21,29 +22,45 @@ class CancellationToken:
         return self._cancelled.is_set()
 
     def cancel(self) -> None:
-        """Request cancellation."""
+        """Request cancellation.
+
+        Thread-safe: uses call_soon_threadsafe to signal the async event.
+        """
         self._cancelled.set()
-        if self._async_event:
-            # Set the async event from whatever thread we're in
+        if self._async_event and self._async_loop:
             try:
-                self._async_event.set()
+                # Use call_soon_threadsafe to safely set the event from any thread
+                self._async_loop.call_soon_threadsafe(self._async_event.set)
             except RuntimeError:
-                pass  # Event loop might not be running
+                # Event loop might be closed or not running
+                pass
 
     def reset(self) -> None:
         """Reset the token for reuse."""
         self._cancelled.clear()
         if self._async_event:
-            self._async_event.clear()
+            try:
+                if self._async_loop and self._async_loop.is_running():
+                    self._async_loop.call_soon_threadsafe(self._async_event.clear)
+                else:
+                    self._async_event.clear()
+            except RuntimeError:
+                pass
 
     def check(self) -> None:
         """Raise InterruptedError if cancelled."""
         if self.is_cancelled:
             raise InterruptedError("Operation cancelled")
 
-    def bind_async_event(self, event: asyncio.Event) -> None:
-        """Bind an asyncio Event to this token."""
+    def bind_async_event(self, event: asyncio.Event, loop: asyncio.AbstractEventLoop | None = None) -> None:
+        """Bind an asyncio Event to this token.
+
+        Args:
+            event: The asyncio Event to signal on cancellation
+            loop: The event loop the event belongs to (defaults to running loop)
+        """
         self._async_event = event
+        self._async_loop = loop or asyncio.get_running_loop()
 
     def __call__(self) -> bool:
         """Callable interface for progress callbacks."""
