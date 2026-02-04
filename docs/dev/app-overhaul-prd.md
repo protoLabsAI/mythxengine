@@ -172,16 +172,54 @@ Hosted:
   - Links to purchase/download
 ```
 
-### Licensing Model
+### Licensing & Membership Tiers
 
 Reference: `projects/one-click-install/phase-5-licensing.md`
 
-| Option | Details |
-|--------|---------|
-| **Provider** | Keygen.sh ($49-299/mo) |
-| **Machine Limit** | 2-3 devices per license |
-| **Offline Window** | 7 days before reconnect required |
-| **Validation** | On launch + periodic check |
+**License Provider**: Keygen.sh ($49-299/mo)
+
+| Tier | Price | Machine Limit | Features |
+|------|-------|---------------|----------|
+| **Adventurer** | $19 | 1 device | Solo mode, 3 world slots, community worlds |
+| **Party Pack** | $39 | 3 devices | + Multiplayer, unlimited worlds, no ads |
+| **Guild Master** | $79 | 10 devices | + Priority support, beta access, all future DLC |
+
+**License Mechanics**:
+- Offline window: 7 days before reconnect required
+- Validation: On launch + periodic check (24hr)
+- Device deactivation: Self-service via account portal
+- Family sharing: Same household, shared library
+
+**Upgrade Path**:
+- Tier upgrades: Pay difference only
+- Bulk licenses: Contact for 10+ seats (schools, game cafes)
+
+### Advertising Model (Free Tier Consideration)
+
+Potential free tier with ads to maximize reach:
+
+| Placement | Type | Frequency |
+|-----------|------|-----------|
+| **Session Start** | Interstitial (skippable after 5s) | Once per session |
+| **Between Scenes** | Banner (bottom of shared view) | Every 10 minutes |
+| **World Browser** | Sponsored worlds (marked) | Top of list |
+| **Demo End** | Full-screen CTA | Once |
+
+**Ad-Free Guarantee**:
+- All paid tiers: Zero ads, ever
+- No ads during gameplay interrupts
+- No ads on phone/player view (disrupts UX)
+
+**Ad Partners** (TBD):
+- TTRPG publishers (D&D, Pathfinder)
+- Dice/miniature shops
+- Fantasy book publishers
+- Gaming peripheral brands
+
+**Revenue Split** (if community worlds):
+- Creator: 70%
+- Platform: 30%
+- Ad revenue on free plays of creator worlds shared with creator
 
 ### Marketing Pages
 
