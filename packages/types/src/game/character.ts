@@ -4,6 +4,7 @@
 
 import type { Abilities, AbilityName } from "./abilities.js";
 import type { Condition, Effect } from "./conditions.js";
+import type { CharacterInventory } from "./inventory.js";
 
 /**
  * Character psychology for story weaving
@@ -96,8 +97,15 @@ export interface Character {
   skills: Skill[];
   specialAbilities: SpecialAbility[];
 
-  // Equipment
+  // Equipment (narrative mode - backwards compatible)
   equipment: CharacterEquipment;
+
+  /**
+   * Unified inventory system (optional)
+   * When present, this takes precedence over `equipment` for item resolution.
+   * Supports both narrative and itemized modes.
+   */
+  inventory?: CharacterInventory;
 
   // State
   conditions: Condition[];
@@ -174,4 +182,26 @@ export interface Enemy {
   attacks: Weapon[];
   conditions: Condition[];
   threat: "minion" | "standard" | "elite" | "boss";
+}
+
+/**
+ * Check if a character has the unified inventory system enabled
+ */
+export function hasInventory(character: Character): boolean {
+  return character.inventory !== undefined;
+}
+
+/**
+ * Check if a character is using itemized inventory mode
+ */
+export function hasItemizedInventory(character: Character): boolean {
+  return character.inventory?.mode === "itemized";
+}
+
+/**
+ * Check if a character is using narrative inventory mode
+ * (either via legacy equipment or inventory.mode === "narrative")
+ */
+export function hasNarrativeInventory(character: Character): boolean {
+  return !character.inventory || character.inventory.mode === "narrative";
 }
