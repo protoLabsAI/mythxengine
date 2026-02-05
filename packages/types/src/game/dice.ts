@@ -66,6 +66,14 @@ export interface Modifier {
 }
 
 /**
+ * Result of a clock tick
+ */
+export interface ClockTickResult {
+  clockId: string;
+  newStage: number;
+}
+
+/**
  * Result of a skill/ability test
  */
 export interface TestResult {

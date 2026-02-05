@@ -11,6 +11,7 @@ import type {
   Effect,
   DamageModification,
   OutcomeType,
+  Position,
 } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
@@ -43,6 +44,8 @@ export interface AttackOptions {
   damageType?: string;
   /** Rules context (uses defaults if not provided) */
   rules?: RulesContext;
+  /** Position (risk level) for consequence framing (default: "risky") */
+  position?: Position;
 }
 
 /**
