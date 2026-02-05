@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool, type Trauma } from "@rpg-mcp/types";
 import {
   executeFlashback as engineFlashback,
   ensureStressTracker,
@@ -84,7 +84,13 @@ export const flashbackTool = defineSharedTool({
       if (!character.trauma) {
         character.trauma = [];
       }
-      character.trauma.push(traumaName);
+      const newTrauma: Trauma = {
+        id: `trauma-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        name: traumaName,
+        description: `Trauma from flashback: ${traumaName}`,
+        acquiredAt: new Date().toISOString(),
+      };
+      character.trauma.push(newTrauma);
     }
 
     // Save session

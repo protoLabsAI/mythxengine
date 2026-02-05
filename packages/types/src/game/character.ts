@@ -5,6 +5,7 @@
 import type { Abilities, AbilityName } from "./abilities.js";
 import type { Condition, Effect } from "./conditions.js";
 import type { CharacterInventory } from "./inventory.js";
+import type { StressTracker, Trauma } from "./stress.js";
 
 /**
  * Character psychology for story weaving
@@ -74,14 +75,6 @@ export interface CharacterEquipment {
 }
 
 /**
- * Stress tracker for FitD-style push/resist mechanics
- */
-export interface StressTracker {
-  current: number;
-  max: number; // Default: 9
-}
-
-/**
  * A playable character (PC or NPC)
  */
 export interface Character {
@@ -122,7 +115,7 @@ export interface Character {
   /** Current stress level for push/resist mechanics */
   stress?: StressTracker;
   /** Permanent narrative consequences from exceeding max stress */
-  trauma?: string[];
+  trauma?: Trauma[];
 }
 
 /**

@@ -61,7 +61,8 @@ export const getStressTool = defineSharedTool({
     const canPushSafely = stress.current + 2 <= stress.max;
     // At risk if at max stress
     const atRisk = stress.current >= stress.max;
-    const trauma = character.trauma ?? [];
+    const traumaObjects = character.trauma ?? [];
+    const traumaNames = traumaObjects.map(t => t.name);
 
     // Generate human-readable hint
     let hint: string;
@@ -77,8 +78,8 @@ export const getStressTool = defineSharedTool({
       hint = `${character.name} is calm and composed.`;
     }
 
-    if (trauma.length > 0) {
-      hint += ` Traumas: ${trauma.join(", ")}.`;
+    if (traumaNames.length > 0) {
+      hint += ` Traumas: ${traumaNames.join(", ")}.`;
     }
 
     return {
@@ -87,7 +88,7 @@ export const getStressTool = defineSharedTool({
         current: stress.current,
         max: stress.max,
       },
-      trauma,
+      trauma: traumaNames,
       atRisk,
       canPushSafely,
       hint,
