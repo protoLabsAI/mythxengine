@@ -4,6 +4,7 @@
 
 import type { AbilityName } from "./abilities.js";
 import type { OutcomeType, Position, EffectLevel } from "./outcome.js";
+import type { GMMove } from "./gm-moves.js";
 
 /**
  * RNG state for deterministic randomness
@@ -91,6 +92,10 @@ export interface TestResult {
   position?: Position;
   /** Effect level (impact) for this test */
   effectLevel?: EffectLevel;
+  /** Suggested GM moves for partial/failure outcomes */
+  suggestedMoves?: GMMove[];
+  /** Clocks that were auto-ticked on partial/failure */
+  clocksTicked?: Array<{ clockId: string; newStage: number }>;
 }
 
 /**

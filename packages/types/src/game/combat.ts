@@ -4,6 +4,7 @@
 
 import type { DiceResult, RollAdvantageState } from "./dice.js";
 import type { OutcomeType } from "./outcome.js";
+import type { GMMove } from "./gm-moves.js";
 
 /**
  * Combat state when combat is active
@@ -58,6 +59,10 @@ export interface AttackResult {
   outcome: OutcomeType;
   /** Graze damage for partial hits (50% of full damage) */
   grazeDamage?: number;
+  /** Suggested GM moves for partial/failure outcomes */
+  suggestedMoves?: GMMove[];
+  /** Clocks that were auto-ticked on partial/failure */
+  clocksTicked?: Array<{ clockId: string; newStage: number }>;
 }
 
 /**

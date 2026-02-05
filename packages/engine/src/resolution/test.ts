@@ -11,6 +11,7 @@ import type {
   Position,
   EffectLevel,
 } from "@rpg-mcp/types";
+import { getGMMoves } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import type { RulesContext } from "../rules/context.js";
@@ -218,6 +219,10 @@ export function resolveTest(options: TestOptions): TestResult {
   // Derive success boolean for backwards compatibility
   const success = isSuccessful(outcome);
 
+  // Get GM moves for partial/failure outcomes
+  const resolvedPosition = position ?? "risky";
+  const suggestedMoves = getGMMoves(outcome, resolvedPosition);
+
   return {
     skill: skill ?? "",
     ability: abilityName,
@@ -237,7 +242,8 @@ export function resolveTest(options: TestOptions): TestResult {
     advantageState,
     // Five-tier outcome fields with defaults
     outcome,
-    position: position ?? "risky",
+    position: resolvedPosition,
     effectLevel: effectLevel ?? "standard",
+    suggestedMoves: suggestedMoves.length > 0 ? suggestedMoves : undefined,
   };
 }
