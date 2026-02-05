@@ -2,8 +2,8 @@
 
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
-import type { Position, EffectLevel } from "./OutcomeBadge";
 import { Label } from "@/components/ui/label";
+import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
  * Position configuration with descriptions

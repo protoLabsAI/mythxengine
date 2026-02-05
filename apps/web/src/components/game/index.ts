@@ -75,10 +75,10 @@ export {
   type PositionBadgeProps,
   type EffectBadgeProps,
   type PositionEffectBadgeProps,
-  type OutcomeType,
-  type Position,
-  type EffectLevel,
 } from "./OutcomeBadge";
+
+// Re-export types from @rpg-mcp/types
+export type { OutcomeType, Position, EffectLevel } from "@rpg-mcp/types";
 
 // Position/Effect selectors (GM tools)
 export {
@@ -96,11 +96,13 @@ export {
   GMMovesSuggestion,
   GMGuidancePanel,
   getSuggestedMoves,
-  type GMMove,
   type GMMoveBadgeProps,
   type GMMovesSuggestionProps,
   type GMGuidancePanelProps,
 } from "./GMMovesSuggestion";
+
+// Re-export types from @rpg-mcp/types
+export type { GMMove } from "@rpg-mcp/types";
 
 // Full outcome display
 export {

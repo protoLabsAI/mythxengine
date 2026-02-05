@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { PositionEffectSelector } from "./PositionSelector";
-import { type Position, type EffectLevel } from "./OutcomeBadge";
 import { GMGuidancePanel } from "./GMMovesSuggestion";
 import type { TestOutcome } from "./OutcomeDisplay";
+import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
  * Props for GMToolsPanel component

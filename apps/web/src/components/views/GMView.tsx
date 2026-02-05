@@ -18,7 +18,7 @@ import {
 import { SidebarHeader } from "@/components/ui";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
-import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
+import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
  * Props for GMView component

@@ -2,9 +2,13 @@
 
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { OutcomeDisplay, type TestOutcome } from "@/components/game/OutcomeDisplay";
-import type { OutcomeType, Position, EffectLevel } from "@/components/game/OutcomeBadge";
-import type { GMMove } from "@/components/game/GMMovesSuggestion";
 import { cn } from "@/lib/utils";
+import type {
+  OutcomeType,
+  Position,
+  EffectLevel,
+  GMMove,
+} from "@rpg-mcp/types";
 
 /**
  * Valid GM move values for type guard

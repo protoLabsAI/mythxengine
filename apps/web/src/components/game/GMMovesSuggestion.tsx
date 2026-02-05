@@ -2,22 +2,11 @@
 
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
-import type { OutcomeType, Position } from "./OutcomeBadge";
-
-/**
- * GM Move types from the engine overhaul
- */
-export type GMMove =
-  | "reveal_unwelcome_truth"
-  | "show_signs_of_doom"
-  | "offer_hard_bargain"
-  | "tick_clock"
-  | "separate_party"
-  | "put_someone_in_spot"
-  | "use_their_flaw"
-  | "drain_resources"
-  | "turn_move_against_them"
-  | "inflict_harm";
+import type {
+  OutcomeType,
+  Position,
+  GMMove,
+} from "@rpg-mcp/types";
 
 /**
  * GM Move configuration with descriptions and icons

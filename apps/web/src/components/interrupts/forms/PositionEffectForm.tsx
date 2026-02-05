@@ -8,7 +8,7 @@ import {
   EffectSelector,
 } from "@/components/game/PositionSelector";
 import { PositionEffectBadge } from "@/components/game/OutcomeBadge";
-import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
+import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
  * Context for position/effect interrupt

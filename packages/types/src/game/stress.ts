@@ -3,14 +3,35 @@
  */
 
 /**
- * Stress tracker for push/resist mechanics
+ * Stress tracker for FitD-style meta-currency mechanics.
  *
- * Characters can spend stress to:
- * - Push their roll (+1d6 bonus for 2 stress)
- * - Resist consequences (1-3 stress by severity)
- * - Use flashbacks (2 stress for retroactive prep)
+ * @remarks
+ * Characters track stress (default max: 9) and can spend it for mechanical benefits:
+ * - **Push roll**: Spend 2 stress for +1d6 bonus after failure/partial
+ * - **Resist consequence**: Spend 1-3 stress (by severity) to reduce/avoid consequence
+ * - **Flashback**: Spend 2 stress for retroactive preparation
  *
- * When stress exceeds max, character gains trauma.
+ * When stress exceeds max, the character gains a {@link Trauma} - a permanent
+ * narrative consequence that shapes their personality and creates roleplay hooks.
+ *
+ * Stress recovers through rest:
+ * - Short rest: Recover 2 stress
+ * - Long rest: Recover all stress
+ *
+ * @example
+ * ```typescript
+ * // Character has stress: { current: 7, max: 9 }
+ *
+ * // Push a failed roll
+ * await pushRoll({ characterId, originalRoll: 8 });
+ * // Stress becomes: { current: 9, max: 9 } - at limit!
+ *
+ * // Next stress would cause trauma
+ * const wouldTrauma = wouldCauseTrauma(character.stress, 1); // true
+ * ```
+ *
+ * @see {@link DEFAULT_STRESS_CONFIG} for default costs
+ * @see {@link Trauma} for permanent consequences
  */
 export interface StressTracker {
   /** Current stress level (0 to max) */
@@ -20,16 +41,41 @@ export interface StressTracker {
 }
 
 /**
- * Permanent narrative consequence from exceeding max stress
+ * Permanent narrative consequence from exceeding max stress.
  *
- * Traumas are lasting effects that shape the character's personality
- * and create interesting roleplay hooks.
+ * @remarks
+ * Traumas are lasting effects gained when a character's stress exceeds their max.
+ * They shape the character's personality, create roleplay hooks, and persist
+ * across sessions. Unlike conditions, traumas cannot be easily removed - they're
+ * part of the character's story.
  *
- * Examples:
- * - "Haunted" - Plagued by visions of past failures
- * - "Paranoid" - Sees threats everywhere
- * - "Reckless" - Throws caution to the wind
- * - "Vicious" - Solves problems with violence first
+ * Traumas are narrative rather than mechanical. The GM and player use them to
+ * inform the character's behavior and decision-making, but they don't impose
+ * specific mechanical penalties.
+ *
+ * @example
+ * Common trauma examples:
+ * - **Haunted**: Plagued by visions of past failures
+ * - **Paranoid**: Sees threats everywhere, trusts no one
+ * - **Reckless**: Throws caution to the wind
+ * - **Vicious**: Solves problems with violence first
+ * - **Obsessed**: Fixated on a goal to the exclusion of all else
+ * - **Unstable**: Emotional control is fragile
+ *
+ * @example
+ * ```typescript
+ * // When stress exceeds max, gain trauma
+ * if (character.stress.current > character.stress.max) {
+ *   const trauma: Trauma = {
+ *     id: uuid(),
+ *     name: "Paranoid",
+ *     description: "After the ambush, always expects betrayal",
+ *     acquiredAt: new Date().toISOString()
+ *   };
+ *   character.trauma = [...(character.trauma || []), trauma];
+ *   character.stress.current = 0; // Reset stress after trauma
+ * }
+ * ```
  */
 export interface Trauma {
   /** Unique identifier */

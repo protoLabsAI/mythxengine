@@ -6,13 +6,16 @@ import {
   OutcomeBadge,
   PositionBadge,
   EffectBadge,
-  type OutcomeType,
-  type Position,
-  type EffectLevel,
   isSuccessful,
 } from "./OutcomeBadge";
-import { GMMovesSuggestion, type GMMove } from "./GMMovesSuggestion";
+import { GMMovesSuggestion } from "./GMMovesSuggestion";
 import { DiceRollInline } from "./DiceDisplay";
+import type {
+  OutcomeType,
+  Position,
+  EffectLevel,
+  GMMove,
+} from "@rpg-mcp/types";
 
 /**
  * Roll result data for display

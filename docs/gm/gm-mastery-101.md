@@ -106,9 +106,124 @@ In Blades in the Dark, the action-roll procedure explicitly has the GM set posit
  Blades also emphasizes consequences as fiction-first outcomes from enemy action, circumstances, or rolls, with the GM selecting consequences that follow from the fiction and the style/tone established by the group; it explicitly cautions against consequences that negate a successful roll. 
 16
 
-In Fate Core, the compel procedure provides a formalized way to introduce complications: someone proposes a compel by explaining relevance and the complication; the compelled player either accepts (gaining a fate point) or pays a fate point to prevent it; the GM is the final arbiter of validity. 
+In Fate Core, the compel procedure provides a formalized way to introduce complications: someone proposes a compel by explaining relevance and the complication; the compelled player either accepts (gaining a fate point) or pays a fate point to prevent it; the GM is the final arbiter of validity.
 17
- This is essentially “failing forward / complication injection” turned into an explicit negotiation mechanic.
+ This is essentially "failing forward / complication injection" turned into an explicit negotiation mechanic.
+
+RPG MCP's implementation: Five-tier outcomes with position-aware GM move suggestions
+The RPG MCP system implements a FitD-inspired resolution framework that formalizes Alexandrian principles into automated GM support. This architecture provides immediate, contextual guidance for meaningful failure and complication design.
+
+Five-tier outcome system
+Every `roll_test` and `attack` resolves to one of five outcomes based on the roll margin (total vs target):
+
+| Outcome | Margin | Description | GM Response |
+|---------|--------|-------------|-------------|
+| `critical_success` | ≥10 or natural 20 | Full success + bonus effect | Grant extra benefit; enhanced effect |
+| `success` | ≥0 | Full intended effect | Success as stated; no complication |
+| `partial` | -4 to -1 | "Yes, but..." effect + complication | Success with cost or consequence |
+| `failure` | <-4 | No success + GM move | Apply consequence; offer hard bargain |
+| `critical_failure` | Natural 1 | Disaster, severe consequences | Maximize consequence severity |
+
+This replaces binary success/fail with graduated outcomes that create space for interesting complications and maintain forward momentum even on poor rolls.
+
+Position-based risk framing
+Before rolling, the GM (or system) sets position to calibrate consequence severity:
+
+- **Controlled** - Safe approach, minor consequences on failure (e.g., "extra time," "drain resources")
+- **Risky** - Standard stakes, moderate consequences (default for most rolls)
+- **Desperate** - High danger, severe consequences (e.g., "serious harm," "turn their move against them")
+
+Position determines which GM moves the system suggests and how severe consequences should be.
+
+Automated GM move suggestions
+On `partial`, `failure`, or `critical_failure` outcomes, the system automatically suggests contextual GM moves based on the combination of outcome and position:
+
+**Controlled position:**
+- drain_resources
+- reveal_unwelcome_truth
+- offer_hard_bargain (on failure)
+
+**Risky position:**
+- inflict_harm (moderate)
+- put_someone_in_spot
+- tick_clock
+- offer_hard_bargain
+- reveal_unwelcome_truth
+
+**Desperate position:**
+- inflict_harm (severe/critical)
+- use_their_flaw
+- turn_move_against_them
+- tick_clock (multiple segments)
+
+**Example output from attack tool:**
+```json
+{
+  "outcome": "partial",
+  "position": "risky",
+  "grazeDamage": 3,
+  "suggestedMoves": ["inflict_harm", "tick_clock", "put_someone_in_spot"],
+  "consequenceGuidance": "Partial hit (graze) at risky position. Apply a moderate consequence: inflict_harm or tick_clock."
+}
+```
+
+The GM receives both machine-readable move tags and human-readable guidance, making it easy to select an appropriate consequence without breaking flow.
+
+Architectural pattern: Engine returns outcomes, Tools derive guidance
+The system maintains a strict separation between game mechanics (engine layer) and GM support (tools layer):
+
+**Engine layer** (`@rpg-mcp/engine`):
+- Pure game mechanics: dice resolution, damage calculation, outcome determination
+- Takes position as input parameter but doesn't interpret it
+- Returns outcome type (`critical_success` through `critical_failure`)
+- Zero dependency on GM guidance logic
+
+**Tools layer** (`@rpg-mcp/tools`):
+- Wraps engine mechanics with GM support features
+- Accepts position parameter from caller (defaults to "risky")
+- Calls engine to resolve mechanics
+- Derives GM moves by passing `(outcome, position)` to `getGMMoves()`
+- Returns both mechanical results and GM guidance
+
+This separation ensures engine code remains pure, testable, and reusable, while tools layer provides the contextual support GMs need at the table.
+
+Integration with clock auto-tick
+Both `roll_test` and `attack` support automatic clock advancement on complications:
+
+```typescript
+// Specify clocks to tick on partial/failure
+{
+  "autoTickClockIds": ["alarm-clock-123", "ritual-clock-456"]
+}
+```
+
+When outcome is `partial`, `failure`, or `critical_failure`, specified clocks automatically tick forward, and results include:
+
+```json
+{
+  "outcome": "partial",
+  "clocksTicked": [
+    { "clockId": "alarm-clock-123", "newStage": 3 }
+  ]
+}
+```
+
+This automates the "tick a clock" GM move and ensures consequences are tracked consistently.
+
+Table usage pattern
+At the table, the GM workflow becomes:
+
+1. **Frame the action** - Player declares intent and approach
+2. **Set position** - Assess risk level (controlled/risky/desperate)
+3. **Roll** - System resolves to five-tier outcome
+4. **Apply result:**
+   - Success outcomes: narrate success as stated
+   - Partial: choose one suggested consequence that fits fiction
+   - Failure: apply GM move and advance situation
+
+The system handles mechanical computation and suggests appropriate consequences, freeing the GM to focus on fiction and narrative flow. The suggestions are guidelines, not mandates—GMs can always choose consequences that better fit the narrative moment.
+
+This implementation directly supports Alexandrian "meaningful failure" principles: failures create obstacles requiring new approaches, consequences follow naturally from fiction and position, and the Three Clue Rule remains relevant because partial/failure outcomes can still reveal information while complicating the situation.
 
 Player engagement, mystery management, and table conflict resolution
 Getting players to care: information delivery as design

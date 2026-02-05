@@ -3,26 +3,11 @@
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
-
-/**
- * Outcome types from the engine overhaul
- */
-export type OutcomeType =
-  | "critical_success"
-  | "success"
-  | "partial"
-  | "failure"
-  | "critical_failure";
-
-/**
- * Position types (FitD risk level)
- */
-export type Position = "controlled" | "risky" | "desperate";
-
-/**
- * Effect level types (FitD impact level)
- */
-export type EffectLevel = "limited" | "standard" | "great";
+import type {
+  OutcomeType,
+  Position,
+  EffectLevel,
+} from "@rpg-mcp/types";
 
 /**
  * Outcome configuration

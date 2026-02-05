@@ -394,6 +394,53 @@ Engine code in `packages/engine/src/` should:
 - Be pure functions (state in, state out)
 - Use the RNG interface for randomness
 - Be fully unit testable
+- **NEVER call runtime functions from `@rpg-mcp/types`** (like `getGMMoves()`) - engine depends only on type definitions
+
+### Architectural Boundary: Engine vs Tools
+
+The monorepo enforces a strict dependency hierarchy: `types → engine → tools → mcp-server`
+
+**Engine Layer** (`packages/engine/src/`):
+- **Responsibility**: Pure game mechanics only
+- **Returns**: Outcome type (`critical_success`, `success`, `partial`, `failure`, `critical_failure`)
+- **Accepts**: Position as input parameter (for context), but does NOT interpret it
+- **Example**: `resolveAttack()` computes hit/miss, damage, and outcome based on mechanics
+
+**Tools Layer** (`packages/tools/src/`):
+- **Responsibility**: Business logic, GM support, and user-facing features
+- **Uses**: Engine functions to compute mechanics
+- **Derives**: GM moves by calling `getGMMoves(outcome, position)` from `@rpg-mcp/types`
+- **Returns**: Both mechanical results AND GM guidance (suggestedMoves, consequenceGuidance)
+- **Example**: `attackTool` calls `resolveAttack()`, then derives GM moves based on outcome + position
+
+**Why this matters**:
+- Engine remains pure, testable, and reusable across different contexts
+- GM guidance logic lives in one place (`@rpg-mcp/types/src/game/outcome.ts`)
+- Tools layer provides the contextual support GMs need without polluting core mechanics
+- Violations of this boundary break the dependency graph and should be rejected in code review
+
+**Example of correct implementation**:
+```typescript
+// ❌ WRONG - Engine calling getGMMoves()
+export function resolveAttack(options: AttackOptions): AttackResult {
+  const outcome = determineOutcome(rollMargin);
+  const moves = getGMMoves(outcome, options.position); // ❌ Violates boundary!
+  return { outcome, suggestedMoves: moves };
+}
+
+// ✅ CORRECT - Engine returns outcome, Tools derives moves
+// Engine (packages/engine/src/resolution/combat.ts)
+export function resolveAttack(options: AttackOptions): AttackResult {
+  const outcome = determineOutcome(rollMargin);
+  return { outcome, position: options.position }; // ✅ Just mechanics
+}
+
+// Tools (packages/tools/src/combat/attack.ts)
+const result = resolveAttack({ position: input.position, ... });
+const suggestedMoves = result.outcome === "partial" || result.outcome === "failure"
+  ? getGMMoves(result.outcome, input.position) // ✅ Tools layer derives
+  : undefined;
+```
 
 ### Tool Organization
 

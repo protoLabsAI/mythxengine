@@ -3,13 +3,35 @@
  */
 
 /**
- * Five-level outcome for test and combat resolution
+ * Five-tier outcome system inspired by Forged in the Dark.
  *
- * - critical_success: Exceptional result, bonus effects
- * - success: Full success, intended effect achieved
- * - partial: Success with complication ("yes, but...")
- * - failure: Failed, consequence follows
- * - critical_failure: Catastrophic failure
+ * @remarks
+ * Every `roll_test` and `attack` resolves to one of five outcomes based on the roll margin:
+ * - **critical_success**: Margin ≥10 or natural 20 - Full success + bonus effect
+ * - **success**: Margin ≥0 - Full intended effect
+ * - **partial**: Margin -4 to -1 - "Yes, but..." effect + complication
+ * - **failure**: Margin <-4 - No success + GM move
+ * - **critical_failure**: Natural 1 - Disaster, severe consequences
+ *
+ * @example
+ * ```typescript
+ * const result = await rollTest({ skill: "combat", difficulty: 12 });
+ * switch (result.outcome) {
+ *   case "critical_success":
+ *     // Grant extra benefit
+ *     break;
+ *   case "success":
+ *     // Full success as stated
+ *     break;
+ *   case "partial":
+ *     // Success with complication (use suggestedMoves)
+ *     break;
+ *   case "failure":
+ *   case "critical_failure":
+ *     // Apply consequence (use suggestedMoves)
+ *     break;
+ * }
+ * ```
  */
 export type OutcomeType =
   | "critical_success"
@@ -19,20 +41,54 @@ export type OutcomeType =
   | "critical_failure";
 
 /**
- * FitD-style position representing risk level
+ * Risk level for an action, determines consequences on failure.
  *
- * - controlled: Safe approach, fallback ready, minor consequences
- * - risky: Standard stakes, moderate consequences
- * - desperate: High danger, severe consequences
+ * @remarks
+ * Position is set before rolling to calibrate consequence severity:
+ * - **controlled**: Safe approach, minor consequences on failure (e.g., "extra time", "drain resources")
+ * - **risky**: Standard stakes, moderate consequences (default for most rolls)
+ * - **desperate**: High danger, severe consequences (e.g., "serious harm", "turn move against them")
+ *
+ * Position combines with outcome to determine which GM moves are suggested.
+ * See {@link getGMMoves} for the full matrix.
+ *
+ * @example
+ * ```typescript
+ * // Sneaking past guards with good cover
+ * position: "controlled"
+ *
+ * // Standard combat attack
+ * position: "risky"
+ *
+ * // Jumping between rooftops while pursued
+ * position: "desperate"
+ * ```
  */
 export type Position = "controlled" | "risky" | "desperate";
 
 /**
- * FitD-style effect level representing impact
+ * Impact level for an action, determines the scope of success.
  *
- * - limited: Minimal impact, partial progress
- * - standard: Normal impact, expected result
- * - great: Significant impact, exceptional result
+ * @remarks
+ * Effect level is set before rolling to communicate expected impact:
+ * - **limited**: Minimal impact, partial progress even on success
+ * - **standard**: Normal impact, expected result (default)
+ * - **great**: Significant impact, exceptional result beyond normal
+ *
+ * Effect level helps frame expectations and can be influenced by approach,
+ * tools, abilities, or circumstances.
+ *
+ * @example
+ * ```typescript
+ * // Lockpicking with improvised tools
+ * effectLevel: "limited"
+ *
+ * // Standard attack with proper weapon
+ * effectLevel: "standard"
+ *
+ * // Flanking attack with advantage
+ * effectLevel: "great"
+ * ```
  */
 export type EffectLevel = "limited" | "standard" | "great";
 

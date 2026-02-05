@@ -7,7 +7,28 @@
 import type { OutcomeType, Position } from "./outcome.js";
 
 /**
- * Types of GM moves that can be made on partial/failure
+ * Types of GM moves that can be made on partial/failure outcomes.
+ *
+ * @remarks
+ * GM moves are structured consequences suggested by the system based on
+ * outcome + position. Inspired by PbtA "moves" that keep the narrative
+ * moving forward even on failure.
+ *
+ * The system automatically suggests 2-3 moves based on the combination of
+ * {@link OutcomeType} and {@link Position}. The GM selects the one that
+ * best fits the current fiction.
+ *
+ * @example
+ * ```typescript
+ * // Partial hit at risky position
+ * suggestedMoves: ["inflict_harm", "drain_resources", "offer_hard_bargain"]
+ *
+ * // Failure at desperate position
+ * suggestedMoves: ["inflict_harm", "use_their_flaw", "show_signs_of_doom"]
+ * ```
+ *
+ * @see {@link getGMMoves} to get moves for a specific outcome/position
+ * @see {@link GM_MOVE_DESCRIPTIONS} for detailed descriptions of each move
  */
 export type GMMove =
   | "reveal_unwelcome_truth" // Share information that complicates things

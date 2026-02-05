@@ -4,9 +4,10 @@ import { useState } from "react";
 import { PixelButton, PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import type { InterruptFormProps } from "../InterruptRouter";
 import { StressBar } from "@/components/game/StressBar";
-import { OutcomeBadge, type OutcomeType } from "@/components/game/OutcomeBadge";
+import { OutcomeBadge } from "@/components/game/OutcomeBadge";
 import { DiceDisplay } from "@/components/game/DiceDisplay";
 import { cn } from "@/lib/utils";
+import type { OutcomeType } from "@rpg-mcp/types";
 
 /**
  * Context for push roll interrupt
