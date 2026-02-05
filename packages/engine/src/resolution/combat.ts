@@ -12,6 +12,7 @@ import type {
   DamageModification,
   OutcomeType,
 } from "@rpg-mcp/types";
+import { getGMMoves } from "@rpg-mcp/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import { calculateDamage } from "./damage.js";
@@ -279,12 +280,14 @@ export function resolveAttack(options: AttackOptions): AttackResult {
 
   // Handle miss (failure or critical failure)
   if (outcome === "failure" || outcome === "critical_failure") {
+    const suggestedMoves = getGMMoves(outcome, "risky");
     return {
       hit: false,
       outcome,
       roll: { ...attackRoll, total: attackTotal },
       critical: criticalMiss ? "miss" : undefined,
       advantageState,
+      suggestedMoves: suggestedMoves.length > 0 ? suggestedMoves : undefined,
     };
   }
 
@@ -316,6 +319,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   if (outcome === "partial") {
     const grazeDamage = Math.floor(baseDamage * GRAZE_DAMAGE_MULTIPLIER);
     const defenderHpRemaining = defender.hp.current - grazeDamage;
+    const suggestedMoves = getGMMoves(outcome, "risky");
 
     return {
       hit: false, // Backwards compat: partial is not a "hit"
@@ -325,6 +329,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       defenderHpRemaining,
       advantageState,
       damageModification,
+      suggestedMoves: suggestedMoves.length > 0 ? suggestedMoves : undefined,
     };
   }
 

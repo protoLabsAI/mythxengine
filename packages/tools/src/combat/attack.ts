@@ -10,6 +10,8 @@ import {
   type Character,
   type Enemy,
   type OutcomeType,
+  type GMMove,
+  getGMMoves,
 } from "@rpg-mcp/types";
 import {
   createRNG,
@@ -85,6 +87,10 @@ export interface AttackOutput {
     max: number;
   };
   defeated: boolean;
+  /** Suggested GM moves on partial/failure */
+  suggestedMoves?: GMMove[];
+  /** Human-readable consequence guidance */
+  consequenceGuidance?: string;
   /** Clocks that were auto-ticked due to partial/failure outcome */
   clocksTicked?: ClockTickResult[];
 }
@@ -206,6 +212,26 @@ export const attackTool = defineSharedTool({
       };
     }
 
+    // Determine suggested GM moves for partial/failure outcomes
+    const suggestedMoves =
+      result.outcome === "partial" ||
+      result.outcome === "failure" ||
+      result.outcome === "critical_failure"
+        ? getGMMoves(result.outcome, "risky")
+        : undefined;
+
+    // Generate human-readable consequence guidance
+    let consequenceGuidance: string | undefined;
+    if (suggestedMoves && suggestedMoves.length > 0) {
+      const outcomeDesc =
+        result.outcome === "partial"
+          ? "Partial hit (graze)"
+          : result.outcome === "critical_failure"
+            ? "Critical miss"
+            : "Miss";
+      consequenceGuidance = `${outcomeDesc}. Apply a moderate consequence: ${suggestedMoves.slice(0, 2).join(" or ")}.`;
+    }
+
     // Build response
     const response: AttackOutput = {
       attacker: attacker.name,
@@ -223,6 +249,8 @@ export const attackTool = defineSharedTool({
         max: defender.hp.max,
       },
       defeated: defender.hp.current <= 0,
+      suggestedMoves,
+      consequenceGuidance,
     };
 
     // Include damage modification info if resistance/vulnerability applied
