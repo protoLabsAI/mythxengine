@@ -10,6 +10,9 @@ import {
   type Character,
   type Enemy,
   type OutcomeType,
+  type GMMove,
+  type Position,
+  getGMMoves,
 } from "@rpg-mcp/types";
 import {
   createRNG,
@@ -42,6 +45,11 @@ export const AttackInputSchema = z.object({
     .optional()
     .default("physical")
     .describe("Damage type for resistance/vulnerability calculation"),
+  position: z
+    .enum(["controlled", "risky", "desperate"])
+    .optional()
+    .default("risky")
+    .describe("Position (risk level): controlled, risky (default), desperate"),
   autoTickClockIds: z
     .array(z.string())
     .optional()
@@ -85,6 +93,12 @@ export interface AttackOutput {
     max: number;
   };
   defeated: boolean;
+  /** Position used for this attack */
+  position: Position;
+  /** Suggested GM moves on partial/failure */
+  suggestedMoves?: GMMove[];
+  /** Human-readable consequence guidance */
+  consequenceGuidance?: string;
   /** Clocks that were auto-ticked due to partial/failure outcome */
   clocksTicked?: ClockTickResult[];
 }
@@ -155,6 +169,7 @@ export const attackTool = defineSharedTool({
       disadvantageSources: input.disadvantageSources,
       damageType: input.damageType,
       rules,
+      position: input.position,
     });
 
     // Apply damage based on outcome
@@ -206,6 +221,33 @@ export const attackTool = defineSharedTool({
       };
     }
 
+    // Determine suggested GM moves for partial/failure outcomes
+    const position = input.position ?? "risky";
+    const suggestedMoves =
+      result.outcome === "partial" ||
+      result.outcome === "failure" ||
+      result.outcome === "critical_failure"
+        ? getGMMoves(result.outcome, position)
+        : undefined;
+
+    // Generate human-readable consequence guidance
+    let consequenceGuidance: string | undefined;
+    if (suggestedMoves && suggestedMoves.length > 0) {
+      const positionDesc =
+        position === "controlled"
+          ? "minor"
+          : position === "risky"
+            ? "moderate"
+            : "severe";
+      const outcomeDesc =
+        result.outcome === "partial"
+          ? "Partial hit (graze)"
+          : result.outcome === "critical_failure"
+            ? "Critical miss"
+            : "Miss";
+      consequenceGuidance = `${outcomeDesc} at ${position} position. Apply a ${positionDesc} consequence: ${suggestedMoves.slice(0, 2).join(" or ")}.`;
+    }
+
     // Build response
     const response: AttackOutput = {
       attacker: attacker.name,
@@ -223,6 +265,9 @@ export const attackTool = defineSharedTool({
         max: defender.hp.max,
       },
       defeated: defender.hp.current <= 0,
+      position,
+      suggestedMoves,
+      consequenceGuidance,
     };
 
     // Include damage modification info if resistance/vulnerability applied

@@ -2,7 +2,11 @@
  * Combat types
  */
 
-import type { DiceResult, RollAdvantageState } from "./dice.js";
+import type {
+  DiceResult,
+  RollAdvantageState,
+  ClockTickResult,
+} from "./dice.js";
 import type { OutcomeType } from "./outcome.js";
 
 /**
@@ -58,6 +62,8 @@ export interface AttackResult {
   outcome: OutcomeType;
   /** Graze damage for partial hits (50% of full damage) */
   grazeDamage?: number;
+  /** Clocks that were ticked automatically */
+  clocksTicked?: ClockTickResult[];
 }
 
 /**
