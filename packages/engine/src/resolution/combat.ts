@@ -170,12 +170,12 @@ function getDamageMultiplier(
  * Get armor value for a defender
  */
 function getArmorValue(defender: Character | Enemy): number {
-  // For enemies, use direct armor field
+  // For both Character and Enemy, prefer explicit armor field
   if ("armor" in defender && typeof defender.armor === "number") {
     return defender.armor;
   }
 
-  // For characters, prefer explicit armorValue
+  // For characters, check explicit armorValue in equipment
   const equipment = (defender as Character).equipment;
   if (equipment?.armorValue !== undefined) {
     return equipment.armorValue;

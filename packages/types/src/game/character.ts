@@ -101,6 +101,12 @@ export interface Character {
   equipment: CharacterEquipment;
 
   /**
+   * Explicit armor value (preferred over parsing from equipment.armor string)
+   * Provides direct access like Enemy.armor for consistency
+   */
+  armor?: number;
+
+  /**
    * Unified inventory system (optional)
    * When present, this takes precedence over `equipment` for item resolution.
    * Supports both narrative and itemized modes.
