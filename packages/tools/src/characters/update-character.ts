@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Condition } from "@rpg-mcp/types";
+import { defineSharedTool, type Condition, type Trauma } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCharacterUpdated, emitTraumaGained } from "../events/emitters.js";
 
@@ -168,8 +168,16 @@ export const updateCharacterTool = defineSharedTool({
       if (!character.trauma) {
         character.trauma = [];
       }
-      if (!character.trauma.includes(input.addTrauma)) {
-        character.trauma.push(input.addTrauma);
+      // Check if trauma with this name already exists
+      const existingTrauma = character.trauma.find(t => t.name === input.addTrauma);
+      if (!existingTrauma) {
+        const newTrauma: Trauma = {
+          id: `trauma-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+          name: input.addTrauma,
+          description: `Trauma: ${input.addTrauma}`,
+          acquiredAt: new Date().toISOString(),
+        };
+        character.trauma.push(newTrauma);
         changes.push(`Added trauma: ${input.addTrauma}`);
 
         // Emit trauma gained event
@@ -181,7 +189,7 @@ export const updateCharacterTool = defineSharedTool({
             characterName: character.name,
             trauma: input.addTrauma,
             totalTraumas: character.trauma.length,
-            triggerReason: "resist", // Manual add via tool
+            triggerReason: "manual", // Manual add via update_character tool
           },
           "update_character"
         );
@@ -190,7 +198,7 @@ export const updateCharacterTool = defineSharedTool({
 
     if (input.removeTrauma) {
       if (character.trauma) {
-        const idx = character.trauma.indexOf(input.removeTrauma);
+        const idx = character.trauma.findIndex(t => t.name === input.removeTrauma);
         if (idx >= 0) {
           character.trauma.splice(idx, 1);
           changes.push(`Removed trauma: ${input.removeTrauma}`);
@@ -220,7 +228,7 @@ export const updateCharacterTool = defineSharedTool({
       currentState: {
         hp: character.hp,
         conditions: character.conditions.map((c) => c.name),
-        trauma: character.trauma ?? [],
+        trauma: (character.trauma ?? []).map((t) => t.name),
         flags: character.flags,
       },
     };

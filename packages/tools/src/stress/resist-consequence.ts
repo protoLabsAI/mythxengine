@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool, type Trauma } from "@rpg-mcp/types";
 import {
   createRNG,
   resistConsequence as engineResist,
@@ -111,7 +111,13 @@ export const resistConsequenceTool = defineSharedTool({
       if (!character.trauma) {
         character.trauma = [];
       }
-      character.trauma.push(traumaName);
+      const newTrauma: Trauma = {
+        id: `trauma-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        name: traumaName,
+        description: `Trauma from resisting consequences: ${traumaName}`,
+        acquiredAt: new Date().toISOString(),
+      };
+      character.trauma.push(newTrauma);
     }
 
     // Update session RNG state
