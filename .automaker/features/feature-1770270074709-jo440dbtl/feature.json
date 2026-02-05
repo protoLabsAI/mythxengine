@@ -1,0 +1,17 @@
+{
+  "category": "Uncategorized",
+  "description": "## Goal\nAdd the `plugins/` and `projects/` folders to version control by creating a branch, committing the changes, pushing to remote, creating a PR for review, and then merging once approved.\n\n## Files/Directories to Add\n- `plugins/` - Contains the automaker plugin\n- `projects/` - Contains project tracking files\n\n## Steps\n1. Create a new branch (e.g., `feature/add-automaker-folders`)\n2. Stage the `plugins/` and `projects/` directories\n3. Create a commit with a clear message (e.g., \"Add plugins and projects folders for Automaker integration\")\n4. Push the branch to the remote repository\n5. Create a pull request targeting `main` branch\n6. Wait for review (this will be the completion point - the agent should create the PR but not merge it)\n\n## Acceptance Criteria\n- [ ] New branch created from main\n- [ ] Both `plugins/` and `projects/` folders are committed\n- [ ] Commit message follows the repository's style (see recent commits)\n- [ ] Branch is pushed to remote\n- [ ] Pull request is created with a descriptive title and body\n- [ ] PR is ready for review (agent should not auto-merge)",
+  "title": "Add plugins and projects folders to git",
+  "status": "verified",
+  "complexity": "small",
+  "id": "feature-1770270074709-jo440dbtl",
+  "branchName": "feature/add-plugins-and-projects-folders-to-git",
+  "descriptionHistory": [
+    {
+      "description": "## Goal\nAdd the `plugins/` and `projects/` folders to version control by creating a branch, committing the changes, pushing to remote, creating a PR for review, and then merging once approved.\n\n## Files/Directories to Add\n- `plugins/` - Contains the automaker plugin\n- `projects/` - Contains project tracking files\n\n## Steps\n1. Create a new branch (e.g., `feature/add-automaker-folders`)\n2. Stage the `plugins/` and `projects/` directories\n3. Create a commit with a clear message (e.g., \"Add plugins and projects folders for Automaker integration\")\n4. Push the branch to the remote repository\n5. Create a pull request targeting `main` branch\n6. Wait for review (this will be the completion point - the agent should create the PR but not merge it)\n\n## Acceptance Criteria\n- [ ] New branch created from main\n- [ ] Both `plugins/` and `projects/` folders are committed\n- [ ] Commit message follows the repository's style (see recent commits)\n- [ ] Branch is pushed to remote\n- [ ] Pull request is created with a descriptive title and body\n- [ ] PR is ready for review (agent should not auto-merge)",
+      "timestamp": "2026-02-05T05:41:14.710Z",
+      "source": "initial"
+    }
+  ],
+  "updatedAt": "2026-02-05T05:43:30.528Z"
+}
