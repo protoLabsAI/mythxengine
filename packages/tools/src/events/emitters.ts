@@ -259,7 +259,7 @@ export function emitTraumaGained(
     characterName: string;
     trauma: string;
     totalTraumas: number;
-    triggerReason: "push" | "resist" | "flashback";
+    triggerReason: "push" | "resist" | "flashback" | "manual";
   },
   toolId: string
 ): void {
