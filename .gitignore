@@ -46,3 +46,6 @@ storybook-static/
 
 # Generated media files
 apps/web/media/
+
+# Automaker worktrees
+.worktrees/

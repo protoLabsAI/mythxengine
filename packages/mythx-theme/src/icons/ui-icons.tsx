@@ -93,6 +93,32 @@ const ICON_PATHS = {
   play: "M6 4h2v2h2v2h2v2h2v2h-2v2h-2v2H8v2H6V4z",
   pause: "M6 4h4v16H6V4zm8 0h4v16h-4V4z",
   stop: "M6 6h12v12H6V6z",
+  // Outcome icons
+  "star-filled":
+    "M12 2l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6l2-6z",
+  "half-circle":
+    "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10V2z",
+  skull:
+    "M8 2h8v2h2v4h-2v2h-2v2h-4v-2H8V8H6V4h2V2zm2 4v2h4V6h-4zm-2 8h2v2H8v-2zm6 0h2v2h-2v-2zM6 16h12v2H6v-2zm2 4h8v2H8v-2z",
+  // Control mode icons
+  sparkles:
+    "M9 2h2v2h2v2h-2v2H9V6H7V4h2V2zm8 6h2v2h2v2h-2v2h-2v-2h-2v-2h2V8zM5 12h2v2h2v2H7v2H5v-2H3v-2h2v-2z",
+  robot:
+    "M9 2h6v2H9V2zM7 6h2V4h6v2h2v2h2v8h-2v2H9v-2H7v-2H5V8h2V6zm2 4h2v2H9v-2zm4 0h2v2h-2v-2zm-4 6h6v-2H9v2z",
+  // Ability icons
+  muscle:
+    "M6 4h2v2h2v2h2V6h2V4h2v2h2v2h-2v2h-2v2h2v2h2v2h-2v2h-2v-2h-2v-2h-2v2H8v2H6v-2h2v-2h2v-2H8v-2H6V8h2V6H6V4z",
+  brain:
+    "M10 2h4v2h2v2h2v4h-2v2h2v4h-2v2h-2v2h-4v-2H8v-2H6v-4h2v-2H6V6h2V4h2V2zm0 4v2h4V6h-4zm-2 4h2v4h4v-4h2v4h-2v2h-4v-2H8v-4z",
+  flame:
+    "M10 2h4v2h2v2h-2v2h2v2h-2v2h-2v2h2v2h2v2h-2v2H8v-2H6v-2H4v-4h2v-2h2V8H6V6h2V4h2V2z",
+  lightning:
+    "M11 2h4v2h-2v2h-2v2h4v2h-2v2h-2v2h-2v2h-2v2h2v-2h2v-2h2v-2h2v-2h-4V8h2V6h2V4h-4V2z",
+  // Session icons
+  clipboard:
+    "M8 2h8v2h2v2h-2v14H8V6H6V4h2V2zm2 2v2h4V4h-4zm0 6h4v2h-4v-2zm0 4h4v2h-4v-2z",
+  database:
+    "M6 4h12v2H6V4zm0 4h2v2H6V8zm12 0h-2v2h2V8zM4 8h2v8H4V8zm14 0h2v8h-2V8zm-2 8H8v2h8v-2zm-12 0h2v2H4v-2zm14 0h2v2h-2v-2z",
 } as const;
 
 // Create icon definitions
@@ -377,6 +403,98 @@ const uiIconDefinitions: Record<string, IconDefinition> = {
     category: "ui",
     svg: createSvgIcon(ICON_PATHS.stop),
     emoji: "⏹️",
+  },
+
+  // Outcome icons
+  "ui-outcome-critical-success": {
+    name: "outcome-critical-success",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS["star-filled"]),
+    emoji: "★",
+  },
+  "ui-outcome-success": {
+    name: "outcome-success",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.check),
+    emoji: "✓",
+  },
+  "ui-outcome-partial": {
+    name: "outcome-partial",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS["half-circle"]),
+    emoji: "◐",
+  },
+  "ui-outcome-failure": {
+    name: "outcome-failure",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.close),
+    emoji: "✗",
+  },
+  "ui-outcome-critical-failure": {
+    name: "outcome-critical-failure",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.skull),
+    emoji: "☠",
+  },
+
+  // Control mode icons
+  "ui-control-manual": {
+    name: "control-manual",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.user),
+    emoji: "👤",
+  },
+  "ui-control-assist": {
+    name: "control-assist",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.sparkles),
+    emoji: "✨",
+  },
+  "ui-control-auto": {
+    name: "control-auto",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.robot),
+    emoji: "🤖",
+  },
+
+  // Ability icons
+  "ui-ability-body": {
+    name: "ability-body",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.muscle),
+    emoji: "💪",
+  },
+  "ui-ability-mind": {
+    name: "ability-mind",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.brain),
+    emoji: "🧠",
+  },
+  "ui-ability-resolve": {
+    name: "ability-resolve",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.flame),
+    emoji: "🔥",
+  },
+  "ui-ability-reflexes": {
+    name: "ability-reflexes",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.lightning),
+    emoji: "⚡",
+  },
+
+  // Session/data icons
+  "ui-clipboard": {
+    name: "clipboard",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.clipboard),
+    emoji: "📋",
+  },
+  "ui-database": {
+    name: "database",
+    category: "ui",
+    svg: createSvgIcon(ICON_PATHS.database),
+    emoji: "💾",
   },
 };
 

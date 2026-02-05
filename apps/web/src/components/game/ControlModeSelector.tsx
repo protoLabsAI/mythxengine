@@ -8,6 +8,7 @@
  */
 
 import { cn } from "@/lib/utils";
+import { Icon } from "@rpg-mcp/mythx-theme";
 
 /**
  * Control mode types
@@ -37,7 +38,7 @@ const MODES: Array<{
   value: ControlMode;
   label: string;
   shortLabel: string;
-  icon: string;
+  iconId: string;
   description: string;
   color: string;
 }> = [
@@ -45,7 +46,7 @@ const MODES: Array<{
     value: "manual",
     label: "Manual",
     shortLabel: "Man",
-    icon: "👤",
+    iconId: "ui-control-manual",
     description: "Human control only",
     color: "blue",
   },
@@ -53,7 +54,7 @@ const MODES: Array<{
     value: "assist",
     label: "Assist",
     shortLabel: "Ast",
-    icon: "✨",
+    iconId: "ui-control-assist",
     description: "AI suggests, you decide",
     color: "purple",
   },
@@ -61,7 +62,7 @@ const MODES: Array<{
     value: "auto",
     label: "Auto",
     shortLabel: "Auto",
-    icon: "🤖",
+    iconId: "ui-control-auto",
     description: "AI controls fully",
     color: "amber",
   },
@@ -117,7 +118,7 @@ export function ControlModeSelector({
               !canChangeMode && "opacity-50 cursor-not-allowed"
             )}
           >
-            <span>{mode.icon}</span>
+            <Icon name={mode.iconId} size="xs" aria-hidden />
             <span>{isCompact ? mode.shortLabel : mode.label}</span>
           </button>
         );
@@ -149,7 +150,7 @@ export function ControlModeBadge({ mode, className }: ControlModeBadgeProps) {
       )}
       title={`${modeConfig.label}: ${modeConfig.description}`}
     >
-      <span>{modeConfig.icon}</span>
+      <Icon name={modeConfig.iconId} size="xs" aria-hidden />
       <span>{modeConfig.shortLabel}</span>
     </span>
   );

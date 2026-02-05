@@ -114,7 +114,7 @@ export function SessionTab({
   return (
     <div className={cn("space-y-6", className)}>
       {/* Current Session Info */}
-      <SettingsSection icon="📋" title="Current Session">
+      <SettingsSection iconId="ui-clipboard" title="Current Session">
         {sessionInfo ? (
           <div className="space-y-2">
             <InfoRow label="Name" value={sessionInfo.name} />
@@ -144,7 +144,7 @@ export function SessionTab({
       </SettingsSection>
 
       {/* Data Management */}
-      <SettingsSection icon="💾" title="Data Management">
+      <SettingsSection iconId="ui-database" title="Data Management">
         <div className="space-y-3">
           <SettingsRow label="Export session">
             <Button
@@ -173,7 +173,7 @@ export function SessionTab({
       </SettingsSection>
 
       {/* Reset Section */}
-      <SettingsSection icon="🔄" title="Reset">
+      <SettingsSection iconId="ui-refresh" title="Reset">
         <SettingsRow label="Reset all settings">
           <Button
             variant={confirmReset ? "destructive" : "secondary"}

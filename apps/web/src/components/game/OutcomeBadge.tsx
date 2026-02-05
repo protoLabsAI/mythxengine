@@ -1,6 +1,7 @@
 "use client";
 
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,7 +33,7 @@ interface OutcomeConfig {
   color: string;
   bgColor: string;
   borderColor: string;
-  icon: string;
+  iconId: string;
   animation: "none" | "pulse" | "bounce" | "shake";
 }
 
@@ -43,7 +44,7 @@ const OUTCOME_CONFIG: Record<OutcomeType, OutcomeConfig> = {
     color: "text-yellow-300",
     bgColor: "bg-yellow-500/20",
     borderColor: "border-yellow-500",
-    icon: "★",
+    iconId: "ui-outcome-critical-success",
     animation: "bounce",
   },
   success: {
@@ -52,7 +53,7 @@ const OUTCOME_CONFIG: Record<OutcomeType, OutcomeConfig> = {
     color: "text-green-400",
     bgColor: "bg-green-500/20",
     borderColor: "border-green-500",
-    icon: "✓",
+    iconId: "ui-outcome-success",
     animation: "none",
   },
   partial: {
@@ -61,7 +62,7 @@ const OUTCOME_CONFIG: Record<OutcomeType, OutcomeConfig> = {
     color: "text-amber-400",
     bgColor: "bg-amber-500/20",
     borderColor: "border-amber-500",
-    icon: "◐",
+    iconId: "ui-outcome-partial",
     animation: "pulse",
   },
   failure: {
@@ -70,7 +71,7 @@ const OUTCOME_CONFIG: Record<OutcomeType, OutcomeConfig> = {
     color: "text-red-400",
     bgColor: "bg-red-500/20",
     borderColor: "border-red-500",
-    icon: "✗",
+    iconId: "ui-outcome-failure",
     animation: "none",
   },
   critical_failure: {
@@ -79,7 +80,7 @@ const OUTCOME_CONFIG: Record<OutcomeType, OutcomeConfig> = {
     color: "text-red-300",
     bgColor: "bg-red-600/30",
     borderColor: "border-red-600",
-    icon: "☠",
+    iconId: "ui-outcome-critical-failure",
     animation: "shake",
   },
 };
@@ -140,7 +141,7 @@ export function OutcomeBadge({
       )}
     >
       {showIcon && variant !== "mini" && (
-        <span className="text-current">{config.icon}</span>
+        <Icon name={config.iconId} size="xs" className="text-current" aria-hidden />
       )}
       <span>{variant === "mini" ? config.shortLabel : config.label}</span>
     </span>

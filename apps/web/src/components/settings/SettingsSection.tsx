@@ -2,11 +2,14 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { Icon } from "@rpg-mcp/mythx-theme";
 
 export interface SettingsSectionProps {
   /** Section title */
   title: string;
-  /** Optional icon (emoji or text) */
+  /** Optional icon ID from the registry (preferred) */
+  iconId?: string;
+  /** @deprecated Use iconId instead. Optional icon (emoji or text) for backwards compat */
   icon?: string;
   /** Section description */
   description?: string;
@@ -30,6 +33,7 @@ export interface SettingsSectionProps {
  */
 export function SettingsSection({
   title,
+  iconId,
   icon,
   description,
   children,
@@ -39,11 +43,13 @@ export function SettingsSection({
     <div className={cn("space-y-3", className)}>
       {/* Header */}
       <div className="flex items-center gap-2">
-        {icon && (
+        {iconId ? (
+          <Icon name={iconId} size="xs" aria-hidden />
+        ) : icon ? (
           <span className="text-base" aria-hidden>
             {icon}
           </span>
-        )}
+        ) : null}
         <h3 className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground)]">
           {title}
         </h3>

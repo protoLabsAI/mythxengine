@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PixelButton, PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { Icon } from "@rpg-mcp/mythx-theme";
 import type { InterruptFormProps } from "../InterruptRouter";
 import { StressBar } from "@/components/game/StressBar";
 import { cn } from "@/lib/utils";
@@ -31,11 +32,11 @@ interface ResistConsequenceContext {
   abilityModifier: number;
 }
 
-const ABILITY_CONFIG: Record<ResistAbility, { label: string; icon: string }> = {
-  body: { label: "Body", icon: "💪" },
-  mind: { label: "Mind", icon: "🧠" },
-  resolve: { label: "Resolve", icon: "🔥" },
-  reflexes: { label: "Reflexes", icon: "⚡" },
+const ABILITY_CONFIG: Record<ResistAbility, { label: string; iconId: string }> = {
+  body: { label: "Body", iconId: "ui-ability-body" },
+  mind: { label: "Mind", iconId: "ui-ability-mind" },
+  resolve: { label: "Resolve", iconId: "ui-ability-resolve" },
+  reflexes: { label: "Reflexes", iconId: "ui-ability-reflexes" },
 };
 
 const SEVERITY_CONFIG = {
@@ -158,7 +159,7 @@ export function ResistConsequenceForm({
           <div>
             <span className="text-xs text-[var(--foreground-muted)] uppercase font-pixel">Resist with</span>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-xl">{abilityConfig.icon}</span>
+              <Icon name={abilityConfig.iconId} size="md" aria-hidden />
               <span className="font-medium">{abilityConfig.label}</span>
               {abilityModifier !== 0 && (
                 <span className="text-sm text-[var(--foreground-muted)]">
