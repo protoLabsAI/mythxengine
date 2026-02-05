@@ -189,7 +189,7 @@ export const updateCharacterTool = defineSharedTool({
             characterName: character.name,
             trauma: input.addTrauma,
             totalTraumas: character.trauma.length,
-            triggerReason: "resist", // Manual add via tool
+            triggerReason: "manual", // Manual add via update_character tool
           },
           "update_character"
         );
