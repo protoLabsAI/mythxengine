@@ -29,10 +29,17 @@ export {
   type CharacterSummary,
 } from "./list-characters.js";
 
+export {
+  deleteCharacterTool,
+  type DeleteCharacterInput,
+  type DeleteCharacterOutput,
+} from "./delete-character.js";
+
 import { getCharacterTool } from "./get-character.js";
 import { createCharacterTool } from "./create-character.js";
 import { updateCharacterTool } from "./update-character.js";
 import { listCharactersTool } from "./list-characters.js";
+import { deleteCharacterTool } from "./delete-character.js";
 
 /**
  * All character tools
@@ -42,4 +49,5 @@ export const characterTools = [
   createCharacterTool,
   updateCharacterTool,
   listCharactersTool,
+  deleteCharacterTool,
 ];
