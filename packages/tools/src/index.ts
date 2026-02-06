@@ -45,6 +45,7 @@ export * from "./generation/index.js";
 export * from "./stress/index.js";
 export * from "./inventory/index.js";
 export * from "./scene-framing/index.js";
+export * from "./gm-guidance/index.js";
 
 // Lookup utilities (deterministic replacement for GM Researcher)
 export * from "./lookup/index.js";
@@ -65,6 +66,7 @@ import { generationTools } from "./generation/index.js";
 import { stressTools } from "./stress/index.js";
 import { sceneFramingTools } from "./scene-framing/index.js";
 import { researchTools } from "./lookup/index.js";
+import { gmGuidanceTools } from "./gm-guidance/index.js";
 
 /**
  * All shared tools
@@ -85,4 +87,5 @@ export const allSharedTools = [
   ...stressTools,
   ...sceneFramingTools,
   ...researchTools,
+  ...gmGuidanceTools,
 ];
