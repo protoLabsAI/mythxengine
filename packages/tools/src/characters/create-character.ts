@@ -10,6 +10,7 @@ import {
   type Character,
   createDefaultAbilities,
   createEmptyPsychology,
+  createStressTracker,
 } from "@rpg-mcp/types";
 
 /**
@@ -39,6 +40,17 @@ export const CreateCharacterInputSchema = z.object({
     .describe("Weapons in format 'Name (damage)' e.g. 'Sword (d8)'"),
   armor: z.string().nullable().optional().default(null).describe("Armor name"),
   gear: z.array(z.string()).optional().default([]).describe("Other equipment"),
+  initializeStress: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Initialize stress tracker for FitD-style mechanics"),
+  maxStress: z
+    .number()
+    .positive()
+    .optional()
+    .default(9)
+    .describe("Maximum stress before trauma (default: 9)"),
 });
 
 export type CreateCharacterInput = z.infer<typeof CreateCharacterInputSchema>;
@@ -99,6 +111,7 @@ export const createCharacterTool = defineSharedTool({
       personality: input.personality,
       background: input.background,
       psychology: createEmptyPsychology(),
+      ...(input.initializeStress && { stress: createStressTracker(input.maxStress) }),
     };
 
     session.characters[input.id] = character;
