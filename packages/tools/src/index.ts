@@ -47,6 +47,8 @@ export * from "./inventory/index.js";
 export * from "./scene-framing/index.js";
 export * from "./gm-guidance/index.js";
 export * from "./encounters/index.js";
+export * from "./investigation/index.js";
+export * from "./portable-clues/index.js";
 
 // Lookup utilities (deterministic replacement for GM Researcher)
 export * from "./lookup/index.js";
@@ -69,6 +71,8 @@ import { sceneFramingTools } from "./scene-framing/index.js";
 import { researchTools } from "./lookup/index.js";
 import { gmGuidanceTools } from "./gm-guidance/index.js";
 import { encounterTools } from "./encounters/index.js";
+import { investigationTools } from "./investigation/index.js";
+import { portableClueTools } from "./portable-clues/index.js";
 
 /**
  * All shared tools
@@ -91,4 +95,6 @@ export const allSharedTools = [
   ...researchTools,
   ...gmGuidanceTools,
   ...encounterTools,
+  ...investigationTools,
+  ...portableClueTools,
 ];
