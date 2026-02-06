@@ -1,0 +1,218 @@
+/**
+ * Frame Scene Tool (Shared)
+ *
+ * Generate an opening description for a new scene. Uses location data and tone.
+ */
+
+import { z } from "zod";
+import { defineSharedTool } from "@rpg-mcp/types";
+import type { GameTime } from "@rpg-mcp/types";
+
+/**
+ * Input schema for frame_scene
+ */
+export const FrameSceneInputSchema = z.object({
+  sessionId: z.string().describe("Session ID"),
+  locationId: z
+    .string()
+    .optional()
+    .describe("Location ID from world pack"),
+  locationName: z
+    .string()
+    .optional()
+    .describe("Location name if no ID"),
+  timeOfDay: z
+    .string()
+    .optional()
+    .describe("Time context (optional)"),
+  mood: z
+    .string()
+    .optional()
+    .describe("Desired mood (optional)"),
+  focusOn: z
+    .array(z.string())
+    .optional()
+    .describe("Elements to emphasize (optional)"),
+});
+
+export type FrameSceneInput = z.infer<typeof FrameSceneInputSchema>;
+
+/**
+ * Output type for frame_scene
+ */
+export interface FrameSceneOutput {
+  framing: {
+    location: string;
+    timeContext: string;
+    atmosphere: string;
+    sensory: string[];
+  };
+  description: {
+    opening: string;
+    atmosphere: string;
+    details: string;
+    focus?: string;
+  };
+  promptForPlayers: string;
+  tip: string;
+}
+
+/**
+ * Format game time as human-readable string
+ */
+function formatGameTime(time: GameTime): string {
+  const hour12 = time.hour % 12 || 12;
+  const ampm = time.hour < 12 ? "AM" : "PM";
+  const min = time.minute.toString().padStart(2, "0");
+  return `Day ${time.day}, ${hour12}:${min} ${ampm}`;
+}
+
+/**
+ * Get time of day description
+ */
+function getTimeOfDay(hour: number): string {
+  if (hour >= 5 && hour < 8) return "early morning";
+  if (hour >= 8 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 14) return "midday";
+  if (hour >= 14 && hour < 17) return "afternoon";
+  if (hour >= 17 && hour < 20) return "evening";
+  if (hour >= 20 && hour < 23) return "night";
+  return "late night";
+}
+
+/**
+ * Get location from session generation
+ */
+function getLocation(
+  session: {
+    generation?: {
+      generatedContent: { locations: unknown[] };
+    };
+  },
+  locationId: string
+): {
+  id: string;
+  name: string;
+  description: string;
+  atmosphere: string;
+  type: string;
+  features: string[];
+} | null {
+  if (!session.generation?.generatedContent?.locations) {
+    return null;
+  }
+  const locations = session.generation.generatedContent.locations as Array<{
+    id: string;
+    name: string;
+    description: string;
+    atmosphere: string;
+    type: string;
+    features: string[];
+  }>;
+  return locations.find((l) => l.id === locationId) || null;
+}
+
+/**
+ * Frame scene tool definition
+ */
+export const frameSceneTool = defineSharedTool({
+  name: "frame_scene",
+  description:
+    "Generate an opening description for a new scene. Uses location data and tone to create engaging scene framing.",
+  inputSchema: FrameSceneInputSchema,
+
+  handler: async (input, ctx): Promise<FrameSceneOutput> => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+
+    // Get location details if ID provided
+    let location: {
+      name: string;
+      description: string;
+      atmosphere: string;
+      type: string;
+      features: string[];
+    } | null = null;
+
+    if (input.locationId) {
+      location = getLocation(session, input.locationId);
+    }
+
+    const locationName = location?.name || input.locationName || "the area";
+    const timeOfDay =
+      input.timeOfDay || getTimeOfDay(session.gameTime.hour);
+
+    // Build sensory elements
+    const sensoryDetails: string[] = [];
+
+    if (location) {
+      // Use location atmosphere
+      sensoryDetails.push(`Atmosphere: ${location.atmosphere}`);
+
+      // Add features
+      if (location.features && location.features.length > 0) {
+        sensoryDetails.push(
+          `Features: ${location.features.slice(0, 3).join(", ")}`
+        );
+      }
+    }
+
+    // Add time-based sensory hints
+    const timeDetails: Record<string, string> = {
+      "early morning":
+        "The air is cool, dew still clinging to surfaces. Early light casts long shadows.",
+      morning:
+        "Bright daylight illuminates the area. The day's activity is building.",
+      midday:
+        "The sun is high, shadows at their shortest. Heat radiates from exposed surfaces.",
+      afternoon:
+        "Golden afternoon light slants across the scene. The day begins to wind down.",
+      evening:
+        "Sunset colors paint the sky. Shadows lengthen as darkness approaches.",
+      night:
+        "Darkness has fallen. Torchlight or moonlight provides the only illumination.",
+      "late night":
+        "Deep night. The world is quiet, sounds carrying far in the stillness.",
+    };
+
+    if (timeDetails[timeOfDay]) {
+      sensoryDetails.push(`Time: ${timeDetails[timeOfDay]}`);
+    }
+
+    // Build the framing components
+    const framingElements = {
+      location: locationName,
+      timeContext: `${formatGameTime(session.gameTime)} - ${timeOfDay}`,
+      atmosphere: location?.atmosphere || input.mood || "neutral",
+      sensory: sensoryDetails,
+    };
+
+    // Generate description structure
+    const descriptionTemplate = {
+      opening: `You arrive at ${locationName} as ${timeOfDay} settles in.`,
+      atmosphere: location?.atmosphere || "The atmosphere is expectant.",
+      details:
+        location?.features?.slice(0, 2).join(". ") ||
+        "Take in your surroundings.",
+      focus: input.focusOn
+        ? `You notice: ${input.focusOn.join(", ")}`
+        : undefined,
+    };
+
+    // Generate prompt for players
+    const prompts = [
+      "What catches your attention first?",
+      "How do you approach?",
+      "What's your first move?",
+    ];
+
+    return {
+      framing: framingElements,
+      description: descriptionTemplate,
+      promptForPlayers: prompts[Math.floor(Math.random() * prompts.length)],
+      tip: "Establish the scene quickly, then ask what they do. Don't over-describe before players engage.",
+    };
+  },
+});

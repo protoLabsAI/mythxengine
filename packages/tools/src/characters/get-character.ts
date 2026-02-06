@@ -40,6 +40,7 @@ export interface GetCharacterOutput {
   flags: string[];
   personality: string[];
   background: string;
+  stress?: { current: number; max: number };
 }
 
 /**
@@ -76,6 +77,7 @@ export const getCharacterTool = defineSharedTool({
       flags: character.flags,
       personality: character.personality,
       background: character.background,
+      ...(character.stress && { stress: character.stress }),
     };
   },
 });

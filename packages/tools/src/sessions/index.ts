@@ -7,10 +7,16 @@
 export { listSessionsTool, type SessionSummary, type ListSessionsOutput } from "./list-sessions.js";
 export { createSessionTool, type CreateSessionOutput } from "./create-session.js";
 export { loadSessionTool, type LoadSessionOutput } from "./load-session.js";
+export { addNoteTool, type AddNoteOutput } from "./add-note.js";
+export { searchNotesTool, type SearchNotesOutput } from "./search-notes.js";
+export { deleteSessionTool, type DeleteSessionOutput } from "./delete-session.js";
 
 import { listSessionsTool } from "./list-sessions.js";
 import { createSessionTool } from "./create-session.js";
 import { loadSessionTool } from "./load-session.js";
+import { addNoteTool } from "./add-note.js";
+import { searchNotesTool } from "./search-notes.js";
+import { deleteSessionTool } from "./delete-session.js";
 
 /**
  * All session tools
@@ -19,4 +25,7 @@ export const sessionTools = [
   listSessionsTool,
   createSessionTool,
   loadSessionTool,
+  addNoteTool,
+  searchNotesTool,
+  deleteSessionTool,
 ];

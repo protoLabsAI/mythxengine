@@ -33,8 +33,9 @@ export * from "./dice/index.js";
 export * from "./sessions/index.js";
 export * from "./worldpack/index.js";
 export * from "./characters/index.js";
+export * from "./players/index.js";
 export * from "./time/index.js";
-export * from "./notes/index.js";
+// Note: notes tools are now part of sessions (add_note, search_notes)
 export * from "./combat/index.js";
 export * from "./turns/index.js";
 export * from "./clocks/index.js";
@@ -43,6 +44,12 @@ export * from "./relationships/index.js";
 export * from "./generation/index.js";
 export * from "./stress/index.js";
 export * from "./inventory/index.js";
+export * from "./scene-framing/index.js";
+export * from "./gm-guidance/index.js";
+export * from "./encounters/index.js";
+export * from "./investigation/index.js";
+export * from "./portable-clues/index.js";
+export * from "./engagement/index.js";
 
 // Lookup utilities (deterministic replacement for GM Researcher)
 export * from "./lookup/index.js";
@@ -52,8 +59,8 @@ import { diceTools } from "./dice/index.js";
 import { sessionTools } from "./sessions/index.js";
 import { worldpackTools } from "./worldpack/index.js";
 import { characterTools } from "./characters/index.js";
+import { playerTools } from "./players/index.js";
 import { timeTools } from "./time/index.js";
-import { notesTools } from "./notes/index.js";
 import { combatTools } from "./combat/index.js";
 import { turnsTools } from "./turns/index.js";
 import { clocksTools } from "./clocks/index.js";
@@ -61,7 +68,13 @@ import { leadsTools } from "./leads/index.js";
 import { relationshipsTools } from "./relationships/index.js";
 import { generationTools } from "./generation/index.js";
 import { stressTools } from "./stress/index.js";
+import { sceneFramingTools } from "./scene-framing/index.js";
 import { researchTools } from "./lookup/index.js";
+import { gmGuidanceTools } from "./gm-guidance/index.js";
+import { encounterTools } from "./encounters/index.js";
+import { investigationTools } from "./investigation/index.js";
+import { portableClueTools } from "./portable-clues/index.js";
+import { engagementTools } from "./engagement/index.js";
 
 /**
  * All shared tools
@@ -71,8 +84,8 @@ export const allSharedTools = [
   ...sessionTools,
   ...worldpackTools,
   ...characterTools,
+  ...playerTools,
   ...timeTools,
-  ...notesTools,
   ...combatTools,
   ...turnsTools,
   ...clocksTools,
@@ -80,5 +93,11 @@ export const allSharedTools = [
   ...relationshipsTools,
   ...generationTools,
   ...stressTools,
+  ...sceneFramingTools,
   ...researchTools,
+  ...gmGuidanceTools,
+  ...encounterTools,
+  ...investigationTools,
+  ...portableClueTools,
+  ...engagementTools,
 ];
