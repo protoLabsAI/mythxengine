@@ -33,6 +33,7 @@ export * from "./dice/index.js";
 export * from "./sessions/index.js";
 export * from "./worldpack/index.js";
 export * from "./characters/index.js";
+export * from "./players/index.js";
 export * from "./time/index.js";
 export * from "./notes/index.js";
 export * from "./combat/index.js";
@@ -52,6 +53,7 @@ import { diceTools } from "./dice/index.js";
 import { sessionTools } from "./sessions/index.js";
 import { worldpackTools } from "./worldpack/index.js";
 import { characterTools } from "./characters/index.js";
+import { playerTools } from "./players/index.js";
 import { timeTools } from "./time/index.js";
 import { notesTools } from "./notes/index.js";
 import { combatTools } from "./combat/index.js";
@@ -71,6 +73,7 @@ export const allSharedTools = [
   ...sessionTools,
   ...worldpackTools,
   ...characterTools,
+  ...playerTools,
   ...timeTools,
   ...notesTools,
   ...combatTools,
