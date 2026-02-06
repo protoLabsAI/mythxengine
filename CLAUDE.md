@@ -61,7 +61,9 @@ rpg-mcp/
 @rpg-mcp/worlds         (depends on types)
 ```
 
-## MCP Tools (~80 tools)
+## MCP Tools (116 tools)
+
+**Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@rpg-mcp/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 
 ### Dice Tools (2)
 - `roll_dice` - Roll any dice expression (e.g., "2d6+3", "d20")
