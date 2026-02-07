@@ -53,6 +53,10 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP Scene Pacing': resolve(__dirname, './raw/deep-agent/scene-pacing.md'),
   // Image generation guidance
   'RPG MCP Image Generation': resolve(__dirname, './raw/deep-agent/image-generation.md'),
+  // AI player interrupt response
+  'RPG MCP AI Player Response': resolve(__dirname, './raw/deep-agent/ai-player-response.md'),
+  // Interrupt coordination guidelines
+  'RPG MCP Interrupt Guidelines': resolve(__dirname, './raw/deep-agent/interrupt-guidelines.md'),
 };
 
 /**

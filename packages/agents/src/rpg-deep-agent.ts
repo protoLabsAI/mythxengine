@@ -230,10 +230,13 @@ async function loadSystemPrompt(
     }
   }
 
-  // Add stage control instructions during gameplay
+  // Add stage control and interrupt guidelines during gameplay
   if (phase === "gameplay") {
     const stageControlPrompt = await getRawPrompt("RPG MCP Stage Control");
     systemPrompt += "\n\n---\n\n" + stageControlPrompt;
+
+    const interruptGuidelines = await getRawPrompt("RPG MCP Interrupt Guidelines");
+    systemPrompt += "\n\n---\n\n" + interruptGuidelines;
   }
 
   // Add tone guidance

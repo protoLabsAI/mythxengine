@@ -69,7 +69,10 @@ describe('getAvailablePrompts', () => {
     expect(prompts).toContain('RPG MCP Scene Pacing');
     // Image generation prompt
     expect(prompts).toContain('RPG MCP Image Generation');
-    expect(prompts.length).toBe(23);
+    // AI player response and interrupt guidelines
+    expect(prompts).toContain('RPG MCP AI Player Response');
+    expect(prompts).toContain('RPG MCP Interrupt Guidelines');
+    expect(prompts.length).toBe(25);
   });
 });
 

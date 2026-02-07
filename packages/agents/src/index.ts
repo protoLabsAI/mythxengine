@@ -22,6 +22,24 @@ export * from "./subagents/index.js";
 // Graph builder and state types
 export * from "./graph/index.js";
 
+// Interrupt coordinator
+export {
+  getInterruptPattern,
+  resolveTargetPlayers,
+  getDefaultResponse,
+  getTimeoutNarration,
+  getAiAutoResponse,
+  canAutoResolve,
+  INTERRUPT_PATTERNS,
+  TIMEOUT_DEFAULTS,
+  type InterruptType,
+  type InterruptPattern,
+  type InterruptRequest,
+  type InterruptResponse,
+  type PlayerInfo,
+  type CoordinateInterruptOptions,
+} from "./interrupt-coordinator.js";
+
 // Main agent factory
 export {
   createRPGDeepAgent,
