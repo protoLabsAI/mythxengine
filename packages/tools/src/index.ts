@@ -51,6 +51,7 @@ export * from "./encounters/index.js";
 export * from "./investigation/index.js";
 export * from "./portable-clues/index.js";
 export * from "./engagement/index.js";
+export * from "./interrupts/index.js";
 
 // Lookup utilities (deterministic replacement for GM Researcher)
 export * from "./lookup/index.js";
@@ -77,6 +78,7 @@ import { encounterTools } from "./encounters/index.js";
 import { investigationTools } from "./investigation/index.js";
 import { portableClueTools } from "./portable-clues/index.js";
 import { engagementTools } from "./engagement/index.js";
+import { interruptTools } from "./interrupts/index.js";
 
 /**
  * All shared tools
@@ -102,5 +104,6 @@ export const allSharedTools = [
   ...investigationTools,
   ...portableClueTools,
   ...engagementTools,
+  ...interruptTools,
   ...stageTools,
 ];

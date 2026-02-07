@@ -49,6 +49,10 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP Stage Control': resolve(__dirname, './raw/deep-agent/stage-control.md'),
   // Assist mode (AI collaboration)
   'RPG MCP Assist Mode': resolve(__dirname, './raw/deep-agent/assist-mode.md'),
+  // AI player interrupt response
+  'RPG MCP AI Player Response': resolve(__dirname, './raw/deep-agent/ai-player-response.md'),
+  // Interrupt coordination guidelines
+  'RPG MCP Interrupt Guidelines': resolve(__dirname, './raw/deep-agent/interrupt-guidelines.md'),
 };
 
 /**

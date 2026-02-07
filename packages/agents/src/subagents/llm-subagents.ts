@@ -181,6 +181,8 @@ export const COORDINATOR_TOOLS = [
   "update_relationship",
   // Stage control
   "set_stage",
+  // Interrupt tools
+  "send_interrupt",
 ] as const;
 
 // ============================================================================

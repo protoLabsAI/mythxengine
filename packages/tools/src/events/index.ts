@@ -17,4 +17,6 @@ export {
   emitGMEvent,
   emitInventoryEvent,
   emitStageChanged,
+  emitInterruptRequest,
+  emitInterruptResponse,
 } from "./emitters.js";

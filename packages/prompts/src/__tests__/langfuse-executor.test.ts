@@ -63,7 +63,10 @@ describe('getAvailablePrompts', () => {
     expect(prompts).toContain('RPG MCP World Gen Coordinator');
     // Stage control prompt
     expect(prompts).toContain('RPG MCP Stage Control');
-    expect(prompts.length).toBe(21);
+    // AI player response and interrupt guidelines
+    expect(prompts).toContain('RPG MCP AI Player Response');
+    expect(prompts).toContain('RPG MCP Interrupt Guidelines');
+    expect(prompts.length).toBe(23);
   });
 });
 
