@@ -223,10 +223,10 @@ export function SoloView({
         </button>
 
         {/* Inventory Panel (expandable) */}
-        {showInventory && myCharacter && (myCharacter as unknown as { inventory?: unknown }).inventory && (
+        {showInventory && myCharacter && (myCharacter as any).inventory && (
           <PixelWindow title="INVENTORY" variant="simple">
             <InventoryPanel
-              inventory={(myCharacter as unknown as { inventory: import("@rpg-mcp/types").CharacterInventory }).inventory}
+              inventory={(myCharacter as any).inventory}
               characterName={myCharacter.name}
               compact
             />
@@ -234,7 +234,7 @@ export function SoloView({
         )}
 
         {/* Inventory not available message */}
-        {showInventory && (!myCharacter || !(myCharacter as unknown as { inventory?: unknown }).inventory) && (
+        {showInventory && (!myCharacter || !(myCharacter as any).inventory) && (
           <PixelWindow title="INVENTORY" variant="simple">
             <p className="text-center font-pixel text-[10px] py-4" style={{ color: "var(--foreground-muted)" }}>
               No inventory data available

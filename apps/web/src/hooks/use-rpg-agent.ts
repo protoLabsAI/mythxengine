@@ -67,9 +67,9 @@ export function useRpgAgent(sessionId: string, worldId: string) {
   // Debug logging
   useEffect(() => {
     console.log("[useRpgAgent] Agent object:", agent);
-    console.log("[useRpgAgent] Agent ID:", agent?.id);
-    console.log("[useRpgAgent] Thread ID:", agent?.threadId);
-    console.log("[useRpgAgent] Messages count:", agent?.messages?.length);
+    console.log("[useRpgAgent] Agent ID:", (agent as any)?.id);
+    console.log("[useRpgAgent] Thread ID:", (agent as any)?.threadId);
+    console.log("[useRpgAgent] Messages count:", (agent as any)?.messages?.length);
   }, [agent]);
 
   // Get agent state (currentActivity, gameSnapshot, etc.)
