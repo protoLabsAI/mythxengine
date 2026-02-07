@@ -244,6 +244,12 @@ async function loadSystemPrompt(
     }
   }
 
+  // Add image generation guidelines during gameplay
+  if (phase === "gameplay") {
+    const imageGenPrompt = await getRawPrompt("RPG MCP Image Generation");
+    systemPrompt += "\n\n---\n\n" + imageGenPrompt;
+  }
+
   // Always add assist mode instructions (enables AI collaboration)
   const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
   systemPrompt += "\n\n---\n\n" + assistModePrompt;

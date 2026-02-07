@@ -17,4 +17,6 @@ export {
   emitGMEvent,
   emitInventoryEvent,
   emitStageChanged,
+  emitImageGenRequest,
+  emitImageGenStarted,
 } from "./emitters.js";

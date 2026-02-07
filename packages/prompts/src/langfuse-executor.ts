@@ -51,6 +51,8 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP Assist Mode': resolve(__dirname, './raw/deep-agent/assist-mode.md'),
   // Scene pacing (auto-pacing for solo mode)
   'RPG MCP Scene Pacing': resolve(__dirname, './raw/deep-agent/scene-pacing.md'),
+  // Image generation guidance
+  'RPG MCP Image Generation': resolve(__dirname, './raw/deep-agent/image-generation.md'),
 };
 
 /**
