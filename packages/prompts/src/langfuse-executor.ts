@@ -57,6 +57,8 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP AI Player Response': resolve(__dirname, './raw/deep-agent/ai-player-response.md'),
   // Interrupt coordination guidelines
   'RPG MCP Interrupt Guidelines': resolve(__dirname, './raw/deep-agent/interrupt-guidelines.md'),
+  // Engine-driven flow guidelines (shop, rest, dialogue)
+  'RPG MCP Engine Flows': resolve(__dirname, './raw/deep-agent/engine-flows.md'),
 };
 
 /**
