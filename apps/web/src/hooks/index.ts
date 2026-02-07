@@ -39,4 +39,11 @@ export {
   type ViewportSettingsProps,
   type ScreenFrameSettingsProps,
 } from "./use-display-settings";
+export {
+  useScenePacing,
+  type ScenePacingState,
+  type PacingStatus,
+  type SceneType,
+  type PlayerEnergy,
+} from "./use-scene-pacing";
 export type { AISuggestion } from "@/components/game";

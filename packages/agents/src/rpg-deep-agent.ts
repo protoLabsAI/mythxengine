@@ -222,6 +222,12 @@ async function loadSystemPrompt(
     if (phasePrompt) {
       systemPrompt += "\n\n---\n\n" + phasePrompt;
     }
+
+    // Add scene pacing instructions during gameplay
+    if (phase === "gameplay") {
+      const scenePacingPrompt = await getRawPrompt("RPG MCP Scene Pacing");
+      systemPrompt += "\n\n---\n\n" + scenePacingPrompt;
+    }
   }
 
   // Add stage control instructions during gameplay
