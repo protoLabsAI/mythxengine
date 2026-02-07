@@ -46,4 +46,9 @@ export {
   type SceneType,
   type PlayerEnergy,
 } from "./use-scene-pacing";
+export {
+  useInventoryEvents,
+  type UseInventoryEventsReturn,
+  type InventoryChange,
+} from "./use-inventory-events";
 export type { AISuggestion } from "@/components/game";

@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import { useStage } from "@/contexts/StageContext";
+import { useHotkey } from "@/hooks";
 import { PixelWindow } from "@/components/fantasy";
 import { SplitLayout } from "@/components/layouts";
 import { ScrollArea, SidebarHeader } from "@/components/ui";
@@ -13,6 +14,7 @@ import {
   SituationPanel,
 } from "@/components/game";
 import { AIPartyMemberList, type AIPartyMember } from "@/components/game/AIPartyMemberCard";
+import { InventoryPanel } from "@/components/inventory";
 import { MainStage, CommandBar } from "@/components/stage";
 import { GameLogDrawer } from "@/components/game-log";
 import { InterruptOverlay } from "@/components/interrupts";
@@ -99,6 +101,10 @@ export function SoloView({
   const { state, getCharacter } = useGameState();
   const { isConnected } = useEventBusContext();
   const { setStage } = useStage();
+  const [showInventory, setShowInventory] = useState(false);
+
+  // Keyboard shortcut: I to toggle inventory
+  useHotkey({ key: "i" }, () => setShowInventory((prev) => !prev));
 
   const { combat, time, clocks } = state;
   const myCharacter = getCharacter(characterId);
@@ -200,6 +206,41 @@ export function SoloView({
             variant="compact"
           />
         </PixelWindow>
+
+        {/* Inventory toggle button */}
+        <button
+          type="button"
+          onClick={() => setShowInventory((prev) => !prev)}
+          className={cn(
+            "w-full px-3 py-1.5 text-[10px] font-pixel uppercase tracking-wider",
+            "border-2 rounded-none transition-colors",
+            showInventory
+              ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10"
+              : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"
+          )}
+        >
+          Inventory [I]
+        </button>
+
+        {/* Inventory Panel (expandable) */}
+        {showInventory && myCharacter && (myCharacter as unknown as { inventory?: unknown }).inventory && (
+          <PixelWindow title="INVENTORY" variant="simple">
+            <InventoryPanel
+              inventory={(myCharacter as unknown as { inventory: import("@rpg-mcp/types").CharacterInventory }).inventory}
+              characterName={myCharacter.name}
+              compact
+            />
+          </PixelWindow>
+        )}
+
+        {/* Inventory not available message */}
+        {showInventory && (!myCharacter || !(myCharacter as unknown as { inventory?: unknown }).inventory) && (
+          <PixelWindow title="INVENTORY" variant="simple">
+            <p className="text-center font-pixel text-[10px] py-4" style={{ color: "var(--foreground-muted)" }}>
+              No inventory data available
+            </p>
+          </PixelWindow>
+        )}
       </ScrollArea>
     </>
   );
