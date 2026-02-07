@@ -50,3 +50,15 @@ apps/web/media/
 # Automaker
 .automaker/
 .worktrees/
+
+# Beads runtime artifacts (tracked by .beads/.gitignore when present)
+.beads/*.db
+.beads/*.db-*
+.beads/daemon.*
+.beads/.jsonl.lock
+.beads/.local_version
+.beads/last-touched
+.beads/bd.sock
+.beads/sync-state.json
+.beads/sem/
+.beads/.git

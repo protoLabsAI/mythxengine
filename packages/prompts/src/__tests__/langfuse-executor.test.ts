@@ -67,7 +67,9 @@ describe('getAvailablePrompts', () => {
     expect(prompts).toContain('RPG MCP Assist Mode');
     // Scene pacing (auto-pacing)
     expect(prompts).toContain('RPG MCP Scene Pacing');
-    expect(prompts.length).toBe(22);
+    // Image generation prompt
+    expect(prompts).toContain('RPG MCP Image Generation');
+    expect(prompts.length).toBe(23);
   });
 });
 

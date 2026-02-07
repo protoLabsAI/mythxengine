@@ -34,6 +34,13 @@ export const GameChannels = {
   /** GM tool events */
   gm: (sessionId: string) => `session:${sessionId}:gm`,
 
+  // Image generation channels
+  /** Image generation request channel (for SDXL service) */
+  imageGenRequests: () => "imagegen:requests" as const,
+  /** Image generation progress channel (per-request) */
+  imageGenProgress: (requestId: string) =>
+    `imagegen:${requestId}:progress` as const,
+
   // Pattern-based subscriptions (Redis-style wildcards)
   /** All session channels */
   allSessions: "session:*",
@@ -81,6 +88,10 @@ export const EventTypes = {
 
   // Scene events
   SCENE_ENTERED: "SCENE_ENTERED",
+
+  // Image generation events
+  IMAGE_GENERATION_STARTED: "IMAGE_GENERATION_STARTED",
+  IMAGE_GENERATED: "IMAGE_GENERATED",
 
   // Flag/state events
   FLAG_SET: "FLAG_SET",

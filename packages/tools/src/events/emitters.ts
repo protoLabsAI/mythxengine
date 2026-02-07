@@ -222,6 +222,70 @@ export function emitInventoryEvent(
 }
 
 /**
+ * Emit an image generation request to the SDXL service
+ */
+export function emitImageGenRequest(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    requestId: string;
+    mode?: "txt2img" | "img2img";
+    prompt: string;
+    negativePrompt?: string;
+    width?: number;
+    height?: number;
+    steps?: number;
+    cfgScale?: number;
+    seed?: number;
+    quality?: "lightning" | "fast" | "standard" | "highest";
+    worldPackId?: string;
+    entityType?: string;
+    entityId?: string;
+    imageRole?: string;
+    pixelCleanup?: boolean;
+    pixelUpscale?: number;
+  },
+  toolId: string
+): void {
+  const channel = GameChannels.imageGenRequests();
+  const event = createEvent("IMAGEGEN_REQUEST", channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
+ * Emit an image generation started event to the session state channel
+ */
+export function emitImageGenStarted(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    requestId: string;
+    entityType?: string;
+    entityId?: string;
+    imageRole?: string;
+    prompt: string;
+  },
+  toolId: string
+): void {
+  const channel = GameChannels.state(sessionId);
+  const event = createEvent(
+    EventTypes.IMAGE_GENERATION_STARTED,
+    channel,
+    payload,
+    {
+      sessionId,
+      sourceType: "tool",
+      sourceId: toolId,
+    }
+  );
+  eventBus.publish(channel, event);
+}
+
+/**
  * Emit a stress changed event
  */
 export function emitStressChanged(
