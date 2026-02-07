@@ -8,6 +8,8 @@ import { DialogueStage } from "./DialogueStage";
 import { MediaStage } from "./MediaStage";
 import { RollStage } from "./RollStage";
 import { CombatStage } from "./CombatStage";
+import { ShopStage } from "./ShopStage";
+import { RestStage } from "./RestStage";
 import type { StageType } from "./types";
 
 export interface MainStageProps {
@@ -17,6 +19,12 @@ export interface MainStageProps {
   onDialogueResponse?: (response: string) => void;
   /** Callback when combat command is selected */
   onCombatCommand?: (command: string) => void;
+  /** Callback when shop item is purchased */
+  onShopBuy?: (item: { itemId: string; name: string; price: number }) => void;
+  /** Callback when leaving a shop */
+  onShopLeave?: () => void;
+  /** Callback when continuing from rest */
+  onRestContinue?: () => void;
 }
 
 /**
@@ -37,6 +45,9 @@ export function MainStage({
   className,
   onDialogueResponse,
   onCombatCommand,
+  onShopBuy,
+  onShopLeave,
+  onRestContinue,
 }: MainStageProps) {
   const { state } = useStage();
   const { currentStage, content } = state;
@@ -49,7 +60,13 @@ export function MainStage({
         className
       )}
     >
-      {renderStage(currentStage, content, { onDialogueResponse, onCombatCommand })}
+      {renderStage(currentStage, content, {
+        onDialogueResponse,
+        onCombatCommand,
+        onShopBuy,
+        onShopLeave,
+        onRestContinue,
+      })}
     </div>
   );
 }
@@ -63,6 +80,9 @@ function renderStage(
   callbacks: {
     onDialogueResponse?: (response: string) => void;
     onCombatCommand?: (command: string) => void;
+    onShopBuy?: (item: { itemId: string; name: string; price: number }) => void;
+    onShopLeave?: () => void;
+    onRestContinue?: () => void;
   }
 ) {
   switch (stage) {
@@ -116,6 +136,31 @@ function renderStage(
 
     case "combat":
       return <CombatStage onCommand={callbacks.onCombatCommand} />;
+
+    case "shop":
+      return (
+        <ShopStage
+          content={
+            content?.type === "shop"
+              ? content.data
+              : { shopName: "Shop", items: [], playerGold: 0 }
+          }
+          onBuy={callbacks.onShopBuy}
+          onLeave={callbacks.onShopLeave}
+        />
+      );
+
+    case "rest":
+      return (
+        <RestStage
+          content={
+            content?.type === "rest"
+              ? content.data
+              : { restType: "short", durationHours: 1, partyStatus: [] }
+          }
+          onContinue={callbacks.onRestContinue}
+        />
+      );
 
     default: {
       // Exhaustive check - this should never happen

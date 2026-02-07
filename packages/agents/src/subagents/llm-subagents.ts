@@ -183,6 +183,13 @@ export const COORDINATOR_TOOLS = [
   "set_stage",
   // Interrupt tools
   "send_interrupt",
+  // Engine flow tools (shop, rest, dialogue)
+  "browse_shop",
+  "buy_item",
+  "sell_item",
+  "take_rest",
+  "start_dialogue",
+  "advance_dialogue",
 ] as const;
 
 // ============================================================================
