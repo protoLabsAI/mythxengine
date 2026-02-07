@@ -126,6 +126,9 @@ export const EventTypes = {
   ITEM_TRANSFERRED: "ITEM_TRANSFERRED",
   GOLD_CHANGED: "GOLD_CHANGED",
 
+  // Stage events
+  STAGE_CHANGED: "STAGE_CHANGED",
+
   // Error events
   ERROR: "ERROR",
 } as const;

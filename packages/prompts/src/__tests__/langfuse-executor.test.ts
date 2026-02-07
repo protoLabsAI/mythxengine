@@ -61,7 +61,9 @@ describe('getAvailablePrompts', () => {
     // World generation agent prompts
     expect(prompts).toContain('RPG MCP Content Generator');
     expect(prompts).toContain('RPG MCP World Gen Coordinator');
-    expect(prompts.length).toBe(20);
+    // Stage control prompt
+    expect(prompts).toContain('RPG MCP Stage Control');
+    expect(prompts.length).toBe(21);
   });
 });
 
