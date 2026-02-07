@@ -66,7 +66,9 @@ describe('getAvailablePrompts', () => {
     // AI player response and interrupt guidelines
     expect(prompts).toContain('RPG MCP AI Player Response');
     expect(prompts).toContain('RPG MCP Interrupt Guidelines');
-    expect(prompts.length).toBe(23);
+    // Engine-driven flows
+    expect(prompts).toContain('RPG MCP Engine Flows');
+    expect(prompts.length).toBe(24);
   });
 });
 

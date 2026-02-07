@@ -19,7 +19,7 @@ import type { OutcomeType } from "@/components/game";
  * | combat | Battle HUD | Party status windows + command menu + enemy display |
  * | roll | Outcome Display | Dice roll animation with result in PixelWindow |
  */
-export type StageType = "welcome" | "narrative" | "dialogue" | "media" | "combat" | "roll";
+export type StageType = "welcome" | "narrative" | "dialogue" | "media" | "combat" | "roll" | "shop" | "rest";
 
 /**
  * Content for narrative scenes (location descriptions, atmosphere, events)
@@ -96,6 +96,57 @@ export interface WelcomeContent {
 }
 
 /**
+ * Content for shop stage
+ */
+export interface ShopContent {
+  /** Shop display name */
+  shopName: string;
+  /** Shopkeeper NPC name */
+  shopkeeperName?: string;
+  /** Shopkeeper portrait URL or emoji */
+  shopkeeperPortrait?: string;
+  /** Available items */
+  items: ShopItemDisplay[];
+  /** Player's current gold */
+  playerGold: number;
+  /** Flavor text */
+  flavor?: string;
+}
+
+export interface ShopItemDisplay {
+  itemId: string;
+  name: string;
+  description: string;
+  price: number;
+  quantity: number;
+  category: string;
+  rarity: string;
+}
+
+/**
+ * Content for rest stage
+ */
+export interface RestContent {
+  /** Rest type */
+  restType: "short" | "long" | "camp";
+  /** Location name */
+  location?: string;
+  /** Duration in hours */
+  durationHours: number;
+  /** Party recovery status */
+  partyStatus: Array<{
+    characterId: string;
+    characterName: string;
+    hpBefore: { current: number; max: number };
+    hpAfter: { current: number; max: number };
+    stressRecovered: number;
+    conditionsCleared: string[];
+  }>;
+  /** Flavor text */
+  flavor?: string;
+}
+
+/**
  * Union type for all stage content
  */
 export type StageContent =
@@ -104,7 +155,9 @@ export type StageContent =
   | { type: "dialogue"; data: DialogueContent }
   | { type: "media"; data: MediaContent }
   | { type: "roll"; data: RollContent }
-  | { type: "combat"; data?: CombatContent };
+  | { type: "combat"; data?: CombatContent }
+  | { type: "shop"; data: ShopContent }
+  | { type: "rest"; data: RestContent };
 
 /**
  * Entry in the stage history stack

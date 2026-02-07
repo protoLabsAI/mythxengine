@@ -231,6 +231,9 @@ async function loadSystemPrompt(
 
     const interruptGuidelines = await getRawPrompt("RPG MCP Interrupt Guidelines");
     systemPrompt += "\n\n---\n\n" + interruptGuidelines;
+
+    const engineFlowsPrompt = await getRawPrompt("RPG MCP Engine Flows");
+    systemPrompt += "\n\n---\n\n" + engineFlowsPrompt;
   }
 
   // Add tone guidance
