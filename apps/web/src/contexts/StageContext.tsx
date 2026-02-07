@@ -189,7 +189,7 @@ export function StageProvider({
     dispatch({ type: "RESET" });
   }, []);
 
-  // Subscribe to STAGE_CHANGE events from EventBus
+  // Subscribe to STAGE_CHANGE events from local EventBus (UI-triggered)
   useEffect(() => {
     const handler: EventBusHandler<StageChangeEvent> = (event) => {
       if (event.type === "STAGE_CHANGE") {
@@ -204,6 +204,25 @@ export function StageProvider({
     };
 
     const unsubscribe = subscribe("game", handler);
+    return unsubscribe;
+  }, [subscribe]);
+
+  // Subscribe to STAGE_CHANGED events from backend (agent tool via WebSocket)
+  useEffect(() => {
+    const handler: EventBusHandler<StageChangeEvent> = (event) => {
+      if (event.type === "STAGE_CHANGED") {
+        const { stage, content, pushHistory = true } = event.payload;
+        dispatch({
+          type: "SET_STAGE",
+          stage,
+          content: (content as StageContent) ?? null,
+          pushHistory,
+        });
+      }
+    };
+
+    // Wildcard match: session:*:state captures all state events for any session
+    const unsubscribe = subscribe("session:*:state", handler);
     return unsubscribe;
   }, [subscribe]);
 

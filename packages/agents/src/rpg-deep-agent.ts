@@ -224,6 +224,12 @@ async function loadSystemPrompt(
     }
   }
 
+  // Add stage control instructions during gameplay
+  if (phase === "gameplay") {
+    const stageControlPrompt = await getRawPrompt("RPG MCP Stage Control");
+    systemPrompt += "\n\n---\n\n" + stageControlPrompt;
+  }
+
   // Add tone guidance
   if (tone) {
     const toneGuidance = await loadToneGuidance(tone);

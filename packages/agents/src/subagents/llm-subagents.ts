@@ -179,6 +179,8 @@ export const COORDINATOR_TOOLS = [
   "reveal_lead",
   // Relationship tools
   "update_relationship",
+  // Stage control
+  "set_stage",
 ] as const;
 
 // ============================================================================

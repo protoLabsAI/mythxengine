@@ -45,6 +45,8 @@ const FILE_MAP: Record<string, string> = {
   // World generation subagent prompts
   'RPG MCP Content Generator': resolve(__dirname, './raw/deep-agent/content-generator.md'),
   'RPG MCP World Gen Coordinator': resolve(__dirname, './raw/deep-agent/world-gen-coordinator.md'),
+  // Stage control (UI stage transitions)
+  'RPG MCP Stage Control': resolve(__dirname, './raw/deep-agent/stage-control.md'),
   // Assist mode (AI collaboration)
   'RPG MCP Assist Mode': resolve(__dirname, './raw/deep-agent/assist-mode.md'),
 };
