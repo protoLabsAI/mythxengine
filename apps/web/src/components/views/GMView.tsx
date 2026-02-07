@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import { useAISuggestions, useParticipantContext, useRpgAgent } from "@/hooks";
+import { useAISuggestions, useParticipantContext, useRpgAgent, useScenePacing } from "@/hooks";
 import {
   CharacterCardList,
   CombatStatus,
@@ -13,6 +13,7 @@ import {
   GMToolsPanel,
   ControlModeSelector,
   AISuggestionsPanel,
+  ScenePacingPanel,
   type GMQuickAction,
 } from "@/components/game";
 import { SidebarHeader } from "@/components/ui";
@@ -70,6 +71,9 @@ export function GMView({
 
   // AI suggestions via CopilotKit frontend tools
   const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions(gmParticipantId);
+
+  // Scene pacing analysis for GM sidebar
+  const scenePacing = useScenePacing();
 
   // Participant context - exposes control modes to the agent
   useParticipantContext();
@@ -273,7 +277,7 @@ export function GMView({
           />
         </div>
 
-        {/* GM Tools Panel (bottom section) */}
+        {/* GM Tools Panel (middle section) */}
         <div className="flex-1 overflow-y-auto min-h-0">
           <GMToolsPanel
             position={position}
@@ -282,6 +286,11 @@ export function GMView({
             onEffectChange={setEffect}
             onQuickAction={handleQuickAction}
           />
+        </div>
+
+        {/* Scene Pacing Panel (bottom section) */}
+        <div className="border-t border-gray-700">
+          <ScenePacingPanel pacing={scenePacing} />
         </div>
       </aside>
 

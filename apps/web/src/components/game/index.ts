@@ -175,3 +175,9 @@ export {
   CharacterDetailPanelCompact,
   type CharacterDetailPanelProps,
 } from "./CharacterDetailPanel";
+
+// Scene pacing panel (GM view)
+export {
+  ScenePacingPanel,
+  type ScenePacingPanelProps,
+} from "./ScenePacingPanel";
