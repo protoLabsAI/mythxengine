@@ -1,8 +1,8 @@
 # M1: Core Experience
 
-**Status**: ⏳ Pending M0 completion
-**Duration**: 4-6 weeks
-**Dependencies**: M0 must be 100% complete
+**Status**: 🟢 Ready to Start (M0 complete, specs written)
+**Duration**: 3-4 weeks (revised down — significant foundation already exists)
+**Dependencies**: M0 complete (confirmed Feb 2026)
 **Parallel Work**: Multiple phases can run simultaneously
 
 ---
@@ -19,14 +19,14 @@ M1 delivers a fully playable solo mode with AI GM + AI party members. Players ex
 
 ## Phases
 
-| Phase | File | Duration | Depends On | Can Parallelize |
-|-------|------|----------|------------|-----------------|
-| 1 | [phase-1-agent-stage-control.md](./phase-1-agent-stage-control.md) | 2 weeks | M0 | Phase 3, 5, 6 |
-| 2 | [phase-2-multiplayer-interrupts.md](./phase-2-multiplayer-interrupts.md) | 2 weeks | Phase 1 | Phase 5, 6 |
-| 3 | [phase-3-image-integration.md](./phase-3-image-integration.md) | 1 week | M0 | Phase 1, 5, 6 |
-| 4 | [phase-4-engine-flows.md](./phase-4-engine-flows.md) | 2 weeks | Phase 1 | Phase 5, 6 |
-| 5 | [phase-5-scene-framing.md](./phase-5-scene-framing.md) | 1 week | M0 | Phase 1, 3, 6 |
-| 6 | [phase-6-inventory-ui.md](./phase-6-inventory-ui.md) | 2 weeks | M0 | Phase 1, 3, 4, 5 |
+| Phase | File | Duration | Depends On | Can Parallelize | Foundation |
+|-------|------|----------|------------|-----------------|------------|
+| 1 | [phase-1-agent-stage-control.md](./phase-1-agent-stage-control.md) | 1 week | M0 | Phase 3, 5, 6 | Stage frontend 100% done |
+| 2 | [phase-2-multiplayer-interrupts.md](./phase-2-multiplayer-interrupts.md) | 1.5 weeks | Phase 1 | Phase 5, 6 | Interrupt UI + turn tools done |
+| 3 | [phase-3-image-integration.md](./phase-3-image-integration.md) | 1 week | M0 | Phase 1, 5, 6 | SDXL pipeline + MediaStage done |
+| 4 | [phase-4-engine-flows.md](./phase-4-engine-flows.md) | 2 weeks | Phase 1+2 | Phase 5, 6 | Inventory/stress tools done |
+| 5 | [phase-5-scene-framing.md](./phase-5-scene-framing.md) | 3 days | M0 | Phase 1, 3, 6 | All 3 tools already exist |
+| 6 | [phase-6-inventory-ui.md](./phase-6-inventory-ui.md) | 1.5 weeks | M0 | Phase 1, 3, 4, 5 | Backend 100% + UI 40% done |
 
 ---
 
@@ -62,15 +62,15 @@ M0 Complete
 
 If working alone, follow this sequence:
 
-**Week 1-2**: Phase 1 (Agent Stage Control) - CRITICAL
-**Week 3-4**: Phase 2 (Multiplayer Interrupts) - CRITICAL
-**Week 5**: Phase 3 (Image Integration) - HIGH VALUE
-**Week 6-7**: Phase 4 (Engine Flows) - HIGH VALUE
-**Week 8**: Phase 5 (Scene Framing) - MEDIUM (can defer)
-**Week 9-10**: Phase 6 (Inventory UI) - MEDIUM (can defer)
+**Week 1**: Phase 1 (Agent Stage Control) - CRITICAL (backend-only, frontend done)
+**Week 2-3**: Phase 2 (Multiplayer Interrupts) - CRITICAL (backend-only, frontend done)
+**Week 2**: Phase 3 (Image Integration) - HIGH VALUE (parallel with Phase 2)
+**Week 3-4**: Phase 4 (Engine Flows) - HIGH VALUE
+**Week 2**: Phase 5 (Scene Framing) - 3 DAYS (parallel, tools exist)
+**Week 2-3**: Phase 6 (Inventory UI) - MEDIUM (parallel, backend done)
 
-**Minimum Viable M1**: Phases 1-4 complete (weeks 1-7)
-**Full M1**: All phases complete (weeks 1-10)
+**Minimum Viable M1**: Phases 1-4 complete (weeks 1-4)
+**Full M1**: All phases complete (weeks 1-4, with parallel execution)
 
 ---
 
@@ -259,12 +259,12 @@ M1 provides these foundations for M2 (Multiplayer):
 
 | Phase | Status | Completion % | Blocker | Est. Complete |
 |-------|--------|--------------|---------|---------------|
-| 1 | ⏳ Pending M0 | 0% | M0 not done | Week 2 |
-| 2 | ⏳ Pending Phase 1 | 0% | Phase 1 | Week 4 |
-| 3 | ⏳ Pending M0 | 0% | M0 not done | Week 5 |
-| 4 | ⏳ Pending Phase 1 | 0% | Phase 1 | Week 7 |
-| 5 | ⏳ Pending M0 | 0% | M0 not done | Week 8 |
-| 6 | ⏳ Pending M0 | 0% | M0 not done | Week 10 |
+| 1 | 🟢 Spec Ready | 0% | None | Week 1 |
+| 2 | 🟢 Spec Ready | 0% | Phase 1 | Week 3 |
+| 3 | 🟢 Spec Ready | 0% | None (parallel) | Week 2 |
+| 4 | 🟢 Spec Ready | 0% | Phase 1+2 | Week 4 |
+| 5 | 🟢 Spec Ready | 0% | None (parallel) | Week 2 |
+| 6 | 🟢 Spec Ready | 0% | None (parallel) | Week 3 |
 
 Update this table weekly during M1 implementation.
 
