@@ -335,6 +335,62 @@ export function emitStageChanged(
 }
 
 /**
+ * Emit an interrupt request event
+ */
+export function emitInterruptRequest(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    id: string;
+    type: string;
+    prompt: string;
+    characterId?: string;
+    playerId?: string;
+    context?: {
+      skill?: string;
+      difficulty?: number;
+      options?: Array<{ id: string; label: string; description?: string; disabled?: boolean }>;
+      actions?: string[];
+      defaultAnswer?: boolean;
+      timeoutMs?: number;
+    };
+    timestamp: number;
+  },
+  toolId = "send_interrupt"
+): void {
+  const channel = GameChannels.interrupt(sessionId);
+  const event = createEvent(EventTypes.INTERRUPT_REQUEST, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
+ * Emit an interrupt response event
+ */
+export function emitInterruptResponse(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    interruptId: string;
+    response: unknown;
+    timedOut?: boolean;
+    cancelled?: boolean;
+  },
+  toolId = "send_interrupt"
+): void {
+  const channel = GameChannels.interrupt(sessionId);
+  const event = createEvent(EventTypes.INTERRUPT_RESPONSE, channel, payload, {
+    sessionId,
+    sourceType: "agent",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
  * Emit a trauma gained event
  */
 export function emitTraumaGained(

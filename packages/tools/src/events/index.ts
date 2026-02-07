@@ -19,4 +19,6 @@ export {
   emitStageChanged,
   emitImageGenRequest,
   emitImageGenStarted,
+  emitInterruptRequest,
+  emitInterruptResponse,
 } from "./emitters.js";

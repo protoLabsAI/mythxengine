@@ -33,6 +33,8 @@ export const GameChannels = {
   inventory: (sessionId: string) => `session:${sessionId}:inventory`,
   /** GM tool events */
   gm: (sessionId: string) => `session:${sessionId}:gm`,
+  /** Interrupt events */
+  interrupt: (sessionId: string) => `session:${sessionId}:interrupt`,
 
   // Image generation channels
   /** Image generation request channel (for SDXL service) */
@@ -136,6 +138,12 @@ export const EventTypes = {
   ITEM_USED: "ITEM_USED",
   ITEM_TRANSFERRED: "ITEM_TRANSFERRED",
   GOLD_CHANGED: "GOLD_CHANGED",
+
+  // Interrupt events
+  INTERRUPT_REQUEST: "INTERRUPT_REQUEST",
+  INTERRUPT_RESPONSE: "INTERRUPT_RESPONSE",
+  INTERRUPT_TIMEOUT: "INTERRUPT_TIMEOUT",
+  INTERRUPT_CANCEL: "INTERRUPT_CANCEL",
 
   // Stage events
   STAGE_CHANGED: "STAGE_CHANGED",
