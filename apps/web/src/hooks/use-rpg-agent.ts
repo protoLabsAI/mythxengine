@@ -4,6 +4,7 @@ import { useAgent } from "@copilotkit/react-core/v2";
 import { useCopilotReadable, useCoAgent } from "@copilotkit/react-core";
 import { useCallback, useMemo, useRef, useEffect } from "react";
 import type { AgentState } from "@rpg-mcp/types";
+import { generateUUID } from "@/lib/utils";
 
 // Re-export for convenience
 export type { AgentState as RPGAgentState } from "@rpg-mcp/types";
@@ -24,7 +25,7 @@ const noop = () => {};
 /**
  * Hook to access the RPG agent with proper session binding.
  *
- * This hook wraps the CopilotKit agent to inject session/world context
+ * This hook wraps the CopilotKit v1.51.3+ agent to inject session/world context
  * into the first message. The LangGraph agent parses this to know which
  * session it's operating on.
  *
@@ -48,7 +49,7 @@ export function useRpgAgent(sessionId: string, worldId: string) {
     }
   }, [sessionId, worldId, validationError]);
 
-  // Still provide readable context as backup (call hooks unconditionally)
+  // Provide readable context (call hooks unconditionally)
   useCopilotReadable({
     description: "Current session ID for the game",
     value: sessionId,
@@ -59,7 +60,17 @@ export function useRpgAgent(sessionId: string, worldId: string) {
     value: worldId,
   });
 
+  // Use the CopilotKit v1.51.3+ v2 agent API
+  // IMPORTANT: Must specify agentId to match the agent configured in CopilotKit provider
   const { agent } = useAgent({ agentId: "rpgAgent" });
+
+  // Debug logging
+  useEffect(() => {
+    console.log("[useRpgAgent] Agent object:", agent);
+    console.log("[useRpgAgent] Agent ID:", agent?.id);
+    console.log("[useRpgAgent] Thread ID:", agent?.threadId);
+    console.log("[useRpgAgent] Messages count:", agent?.messages?.length);
+  }, [agent]);
 
   // Get agent state (currentActivity, gameSnapshot, etc.)
   const { state: agentState } = useCoAgent<AgentState>({
@@ -82,7 +93,7 @@ export function useRpgAgent(sessionId: string, worldId: string) {
   // Inject context message on first interaction with this session
   const runAgentWithContext = useCallback(() => {
     if (!agent || validationError) return;
-    
+
     const contextKey = `${sessionId}:${worldId}`;
 
     // Only inject if we haven't for this session AND no context message exists
@@ -91,7 +102,7 @@ export function useRpgAgent(sessionId: string, worldId: string) {
 
       // Add context as a system-style message that the agent will parse
       agent.addMessage({
-        id: `context-${Date.now()}`,
+        id: generateUUID(),
         role: "user" as const,
         content: buildContextMessage(sessionId, worldId),
       });
@@ -116,7 +127,6 @@ export function useRpgAgent(sessionId: string, worldId: string) {
   }
 
   // Return the original agent plus the context-aware run method
-  // The agent object is returned as-is to preserve all methods (subscribe, etc.)
   return {
     agent,
     agentState,

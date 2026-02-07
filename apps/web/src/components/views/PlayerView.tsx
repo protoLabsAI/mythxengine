@@ -16,7 +16,7 @@ import {
 import { SidebarHeader } from "@/components/ui";
 import { useAISuggestions, useParticipantContext, useRpgAgent } from "@/hooks";
 import { InterruptOverlay } from "@/components/interrupts";
-import { cn } from "@/lib/utils";
+import { cn, generateUUID } from "@/lib/utils";
 
 /**
  * Props for PlayerView component
@@ -131,7 +131,7 @@ export function PlayerView({
 
       // Add the action as a user message
       agent.addMessage({
-        id: crypto.randomUUID(),
+        id: generateUUID(),
         role: "user" as const,
         content: `[${charName} Action] ${action}`,
       });

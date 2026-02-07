@@ -6,12 +6,12 @@
  * 1. Fetches all prompts with 'rpg-mcp' tag from Langfuse
  * 2. Generates TypeScript enum of prompt names
  * 3. Creates union type for type-safe access
- * 4. Falls back gracefully if Langfuse unavailable
+ * 4. Falls back to FILE_MAP when Langfuse unavailable
  *
  * Run with: pnpm run codegen
  */
 
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import 'dotenv/config';
@@ -21,153 +21,72 @@ const __dirname = dirname(__filename);
 
 const OUTPUT_FILE = resolve(__dirname, '../src/generated/prompt-names.ts');
 
-// Default prompts when Langfuse is unavailable
-const DEFAULT_PROMPTS = [
-  {
-    name: 'RPG MCP World Creator System',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'world-creator'],
-  },
-  {
-    name: 'RPG MCP Seed Review',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'world-creator'],
-  },
-  {
-    name: 'RPG MCP Game Master System',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'game-master'],
-  },
-  {
-    name: 'RPG MCP Action Resolution',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'game-master'],
-  },
-  {
-    name: 'RPG MCP Combat Narration',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'game-master'],
-  },
-  {
-    name: 'RPG MCP Tone Guide',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'shared'],
-  },
-  // Deep Agent prompts
-  {
-    name: 'RPG MCP Deep Agent System',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent'],
-  },
-  {
-    name: 'RPG MCP Combat Resolver',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'combat'],
-  },
-  {
-    name: 'RPG MCP World Generator',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'world-gen'],
-  },
-  {
-    name: 'RPG MCP AI Player',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'ai-player'],
-  },
-  // Deep Agent subagent prompts
-  {
-    name: 'RPG MCP GM Researcher',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'subagent'],
-  },
-  {
-    name: 'RPG MCP Player Researcher',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'subagent'],
-  },
-  {
-    name: 'RPG MCP Deep Roleplay',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'subagent', 'roleplay'],
-  },
-  // Phase-specific prompts
-  {
-    name: 'RPG MCP Phase Session Selection',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'phase'],
-  },
-  {
-    name: 'RPG MCP Phase World Creation',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'phase'],
-  },
-  {
-    name: 'RPG MCP Phase Character Creation',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'phase'],
-  },
-  {
-    name: 'RPG MCP Phase Gameplay',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'phase'],
-  },
-  {
-    name: 'RPG MCP Tone Guidance',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'tone'],
-  },
-  // World generation subagent prompts
-  {
-    name: 'RPG MCP Content Generator',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'world-gen', 'subagent'],
-  },
-  {
-    name: 'RPG MCP World Gen Coordinator',
-    version: 1,
-    type: 'text',
-    labels: ['production'],
-    tags: ['rpg-mcp', 'deep-agent', 'world-gen', 'coordinator'],
-  },
-];
+/**
+ * Auto-discover prompts from FILE_MAP in langfuse-executor.ts
+ * This is the single source of truth for available prompts.
+ */
+function getPromptsFromFileMap(): Array<{
+  name: string;
+  version: number;
+  type: string;
+  labels: string[];
+  tags: string[];
+}> {
+  // Read the langfuse-executor.ts source file
+  const executorPath = resolve(__dirname, '../src/langfuse-executor.ts');
+  const executorSource = readFileSync(executorPath, 'utf-8');
+
+  // Extract FILE_MAP entries using regex
+  // Match: 'Prompt Name': resolve(__dirname, './path/to/file.md'),
+  const fileMapRegex = /'([^']+)':\s*resolve\(__dirname,\s*'\.\/raw\/([^']+)\.md'\)/g;
+  const matches = [...executorSource.matchAll(fileMapRegex)];
+
+  return matches.map((match) => {
+    const name = match[1]; // e.g., "RPG MCP Deep Agent System"
+    const path = match[2]; // e.g., "deep-agent/system"
+
+    // Infer tags from the file path
+    const pathParts = path.split('/');
+    const category = pathParts[0]; // e.g., "deep-agent", "game-master", "world-creator", "shared"
+    const filename = pathParts[pathParts.length - 1]; // e.g., "system", "combat-resolver"
+
+    const tags = ['rpg-mcp'];
+
+    // Add category tag
+    if (category === 'deep-agent') {
+      tags.push('deep-agent');
+
+      // Add subcategory tags based on filename
+      if (filename.includes('combat')) tags.push('combat');
+      if (filename.includes('world')) tags.push('world-gen');
+      if (filename.includes('player')) tags.push('ai-player');
+      if (filename.includes('phase')) tags.push('phase');
+      if (filename.includes('subagent')) tags.push('subagent');
+      if (filename.includes('roleplay')) tags.push('roleplay');
+      if (filename.includes('tone')) tags.push('tone');
+      if (filename.includes('stage')) tags.push('stage');
+      if (filename.includes('assist')) tags.push('assist');
+      if (filename.includes('pacing')) tags.push('pacing');
+      if (filename.includes('image')) tags.push('image');
+      if (filename.includes('interrupt')) tags.push('interrupt');
+      if (filename.includes('engine')) tags.push('engine');
+      if (filename.includes('coordinator')) tags.push('coordinator');
+    } else {
+      tags.push(category);
+    }
+
+    return {
+      name,
+      version: 1,
+      type: 'text',
+      labels: ['production'],
+      tags,
+    };
+  });
+}
+
+// Default prompts when Langfuse is unavailable - auto-generated from FILE_MAP
+const DEFAULT_PROMPTS = getPromptsFromFileMap();
 
 /**
  * Convert prompt name to valid TypeScript enum key
@@ -202,7 +121,7 @@ async function fetchPromptsFromLangfuse(): Promise<PromptInfo[] | null> {
   try {
     // Use Langfuse API to list prompts
     const { Langfuse } = await import('@langfuse/langfuse');
-    const client = new Langfuse({
+    const _client = new Langfuse({
       publicKey,
       secretKey,
       baseUrl,

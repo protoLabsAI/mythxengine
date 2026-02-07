@@ -18,7 +18,7 @@ import {
 } from "@/components/game";
 import { SidebarHeader } from "@/components/ui";
 import { InterruptOverlay } from "@/components/interrupts";
-import { cn } from "@/lib/utils";
+import { cn, generateUUID } from "@/lib/utils";
 import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
@@ -138,7 +138,7 @@ export function GMView({
 
       // Add the action as a user message
       agent.addMessage({
-        id: crypto.randomUUID(),
+        id: generateUUID(),
         role: "user" as const,
         content: `[GM Action] ${action}`,
       });

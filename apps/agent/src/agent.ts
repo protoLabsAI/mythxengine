@@ -14,7 +14,9 @@ import {
 } from "@rpg-mcp/agents";
 import { createInMemoryEventBus } from "@rpg-mcp/tools";
 
-import { sessionManager, worldPackManager } from "./storage.js";
+// Use HTTP-based storage to read from Payload CMS (MongoDB)
+// This ensures agent sees the same data as the UI
+import { sessionManager, worldPackManager } from "./http-storage.js";
 
 // ============================================================================
 // Agent Factory

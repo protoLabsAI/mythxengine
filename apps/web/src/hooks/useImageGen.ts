@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocalStorage } from '@uidotdev/usehooks'
 import { z } from 'zod'
+import { generateUUID } from '@/lib/utils'
 
 /**
  * Image generation progress state
@@ -539,7 +540,7 @@ export function useImageGen(sessionId: string) {
       }
 
       // Generate request ID
-      const requestId = crypto.randomUUID()
+      const requestId = generateUUID()
       currentRequestIdRef.current = requestId
 
       // Save pending request for reconnection

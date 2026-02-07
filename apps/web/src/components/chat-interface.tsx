@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
-import { cn } from "@/lib/utils";
+import { cn, generateUUID } from "@/lib/utils";
 import { isToolResult } from "@/lib/tool-result-detector";
 import { Send, Loader2 } from "lucide-react";
 import { useRpgAgent } from "@/hooks";
@@ -39,7 +39,7 @@ export function ChatInterface({
 
     // Add the user message and run the agent with context injection
     agent.addMessage({
-      id: crypto.randomUUID(),
+      id: generateUUID(),
       role: "user" as const,
       content: inputValue.trim(),
     });

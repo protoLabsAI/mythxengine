@@ -20,7 +20,6 @@ export enum PromptName {
   CombatResolver = 'RPG MCP Combat Resolver',
   WorldGenerator = 'RPG MCP World Generator',
   AiPlayer = 'RPG MCP AI Player',
-  GmResearcher = 'RPG MCP GM Researcher',
   PlayerResearcher = 'RPG MCP Player Researcher',
   DeepRoleplay = 'RPG MCP Deep Roleplay',
   PhaseSessionSelection = 'RPG MCP Phase Session Selection',
@@ -30,6 +29,13 @@ export enum PromptName {
   ToneGuidance = 'RPG MCP Tone Guidance',
   ContentGenerator = 'RPG MCP Content Generator',
   WorldGenCoordinator = 'RPG MCP World Gen Coordinator',
+  StageControl = 'RPG MCP Stage Control',
+  AssistMode = 'RPG MCP Assist Mode',
+  ScenePacing = 'RPG MCP Scene Pacing',
+  ImageGeneration = 'RPG MCP Image Generation',
+  AiPlayerResponse = 'RPG MCP AI Player Response',
+  InterruptGuidelines = 'RPG MCP Interrupt Guidelines',
+  EngineFlows = 'RPG MCP Engine Flows',
 }
 
 /**
@@ -46,7 +52,6 @@ export type PromptNameType =
   | 'RPG MCP Combat Resolver'
   | 'RPG MCP World Generator'
   | 'RPG MCP AI Player'
-  | 'RPG MCP GM Researcher'
   | 'RPG MCP Player Researcher'
   | 'RPG MCP Deep Roleplay'
   | 'RPG MCP Phase Session Selection'
@@ -55,7 +60,14 @@ export type PromptNameType =
   | 'RPG MCP Phase Gameplay'
   | 'RPG MCP Tone Guidance'
   | 'RPG MCP Content Generator'
-  | 'RPG MCP World Gen Coordinator';
+  | 'RPG MCP World Gen Coordinator'
+  | 'RPG MCP Stage Control'
+  | 'RPG MCP Assist Mode'
+  | 'RPG MCP Scene Pacing'
+  | 'RPG MCP Image Generation'
+  | 'RPG MCP AI Player Response'
+  | 'RPG MCP Interrupt Guidelines'
+  | 'RPG MCP Engine Flows';
 
 /**
  * Metadata for each prompt
@@ -132,23 +144,17 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     labels: ["production"],
     tags: ["rpg-mcp","deep-agent","ai-player"],
   },
-  'RPG MCP GM Researcher': {
-    version: 1,
-    type: 'text',
-    labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","subagent"],
-  },
   'RPG MCP Player Researcher': {
     version: 1,
     type: 'text',
     labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","subagent"],
+    tags: ["rpg-mcp","deep-agent","ai-player"],
   },
   'RPG MCP Deep Roleplay': {
     version: 1,
     type: 'text',
     labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","subagent","roleplay"],
+    tags: ["rpg-mcp","deep-agent","roleplay"],
   },
   'RPG MCP Phase Session Selection': {
     version: 1,
@@ -160,7 +166,7 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     version: 1,
     type: 'text',
     labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","phase"],
+    tags: ["rpg-mcp","deep-agent","world-gen","phase"],
   },
   'RPG MCP Phase Character Creation': {
     version: 1,
@@ -184,12 +190,54 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     version: 1,
     type: 'text',
     labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","world-gen","subagent"],
+    tags: ["rpg-mcp","deep-agent"],
   },
   'RPG MCP World Gen Coordinator': {
     version: 1,
     type: 'text',
     labels: ["production"],
     tags: ["rpg-mcp","deep-agent","world-gen","coordinator"],
+  },
+  'RPG MCP Stage Control': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","stage"],
+  },
+  'RPG MCP Assist Mode': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","assist"],
+  },
+  'RPG MCP Scene Pacing': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","pacing"],
+  },
+  'RPG MCP Image Generation': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","image"],
+  },
+  'RPG MCP AI Player Response': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","ai-player"],
+  },
+  'RPG MCP Interrupt Guidelines': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","interrupt"],
+  },
+  'RPG MCP Engine Flows': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","engine"],
   },
 };
