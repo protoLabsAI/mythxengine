@@ -26,14 +26,14 @@ export interface CharacterUpdateCardProps {
   itemsAdded?: string[];
   /** Items removed */
   itemsRemoved?: string[];
-  /** Render status from CopilotKit */
+  /** Render status */
   status?: "complete" | "executing" | "inProgress";
   /** Additional CSS classes */
   className?: string;
 }
 
 /**
- * CharacterUpdateCard - Rendered by showCharacterUpdate CopilotKit action
+ * CharacterUpdateCard - Rendered by GameEventFeed from WebSocket CHARACTER_UPDATED events
  *
  * Displays changes to a character's state (HP, conditions, items).
  */

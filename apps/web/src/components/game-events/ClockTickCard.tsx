@@ -25,14 +25,14 @@ export interface ClockTickCardProps {
   completed?: boolean;
   /** Effect triggered on completion */
   triggerEffect?: string;
-  /** Render status from CopilotKit */
+  /** Render status */
   status?: "complete" | "executing" | "inProgress";
   /** Additional CSS classes */
   className?: string;
 }
 
 /**
- * ClockTickCard - Rendered by showClockTick CopilotKit action
+ * ClockTickCard - Rendered by GameEventFeed from WebSocket CLOCK_TICKED events
  *
  * Displays clock advancement with before/after visualization.
  */

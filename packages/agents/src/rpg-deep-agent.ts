@@ -23,9 +23,7 @@ import type {
 import {
   allSharedTools,
   createLangGraphContext,
-  createEventCollector,
 } from "@rpg-mcp/tools";
-import type { BusEvent } from "@rpg-mcp/types";
 import {
   getRawPrompt,
   compileTemplate,
@@ -103,8 +101,6 @@ interface DeepAgentInstance {
 export interface RPGDeepAgent {
   invoke(input: AgentInput): Promise<unknown>;
   stream(input: AgentInput): AsyncGenerator<unknown, void, unknown>;
-  /** Drain all events collected during tool execution */
-  drainEvents(): BusEvent[];
   readonly graph: unknown;
   readonly tools: DynamicStructuredTool[];
   readonly toolContext: ToolContext;
@@ -230,8 +226,10 @@ async function loadSystemPrompt(
     }
   }
 
-  // Add stage control and interrupt guidelines during gameplay
-  if (phase === "gameplay") {
+  // Add stage control and interrupt guidelines for all interactive phases
+  // Stage control is needed during character-creation (stages drive the creation flow)
+  // and gameplay (stages drive all scene/dialogue/combat display)
+  if (phase === "gameplay" || phase === "character-creation") {
     const stageControlPrompt = await getRawPrompt("RPG MCP Stage Control");
     systemPrompt += "\n\n---\n\n" + stageControlPrompt;
 
@@ -287,10 +285,15 @@ export async function createRPGDeepAgent(
     );
   }
 
-  // Create tool context with event collector for cross-process event bridging
-  // Events are collected during tool execution and returned via drainEvents()
-  const eventCollector = createEventCollector();
-  const eventBus = config.eventBus ?? eventCollector;
+  // Use provided event bus (MCP server provides WebSocket EventBus)
+  // All events go through WebSocket only - no eventCollector fallback
+  if (!config.eventBus) {
+    throw new Error(
+      "RPG agent requires an eventBus (WebSocket EventBus). " +
+      "Pass config.eventBus from the MCP server or LangGraph context."
+    );
+  }
+  const eventBus = config.eventBus;
   const getRules: GetRulesFunction =
     config.getRules ?? (async () => ({ rules: {} }));
 
@@ -381,15 +384,6 @@ export async function createRPGDeepAgent(
       )) {
         yield event;
       }
-    },
-
-    /**
-     * Drain all events collected during tool execution.
-     * Call this after invoke() to get events for CopilotKit state sync.
-     * Events are cleared after draining.
-     */
-    drainEvents(): BusEvent[] {
-      return eventCollector.drain();
     },
 
     get graph(): unknown {

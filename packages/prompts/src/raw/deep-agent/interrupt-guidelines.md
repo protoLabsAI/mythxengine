@@ -1,6 +1,16 @@
 # Interrupt System Guidelines
 
-You have access to the `send_interrupt` tool. Use it to request player input at key decision points.
+You have access to the `send_interrupt` tool. Interrupts are the PRIMARY communication channel between the player and you in the stage-centric UI.
+
+## Why Interrupts Matter
+
+In the stage-centric web experience:
+- Player actions come through `[PLAYER:ACTION]` messages in the chat
+- CommandBar sends player input directly to you
+- Dialogue stage responses trigger player decisions
+- Interrupts replace traditional back-and-forth chat flow
+
+**The interrupt system is how you request player decisions explicitly.**
 
 ## When to Send Interrupts
 

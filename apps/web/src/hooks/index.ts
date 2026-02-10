@@ -17,9 +17,13 @@ export {
   useAISuggestions,
   useActionConfirmation,
 } from "./use-ai-suggestions";
-export { useGameEventActions } from "./use-game-event-actions";
-export { useAgentEventConsumer } from "./use-agent-event-consumer";
 export { useGameStateSync } from "./use-game-state-sync";
+export {
+  useGameEventFeed,
+  deriveOutcome,
+  type GameEvent,
+  type GameEventType,
+} from "./use-game-event-feed";
 export {
   useKeyboardNav,
   type UseKeyboardNavOptions,

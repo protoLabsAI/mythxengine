@@ -1,11 +1,11 @@
 /**
  * Game Event Display Components
  *
- * These components are rendered by CopilotKit frontend actions
- * when the agent executes game tools. They provide rich, styled
- * displays for dice rolls, test outcomes, attacks, etc.
+ * Card components rendered by the GameEventFeed from WebSocket events.
+ * Each card displays a specific game event type (dice rolls, test outcomes, attacks, etc.).
  */
 
+export { GameEventFeed, type GameEventFeedProps } from "./GameEventFeed";
 export { DiceRollCard, type DiceRollCardProps } from "./DiceRollCard";
 export { TestOutcomeCard, type TestOutcomeCardProps } from "./TestOutcomeCard";
 export { AttackResultCard, type AttackResultCardProps } from "./AttackResultCard";

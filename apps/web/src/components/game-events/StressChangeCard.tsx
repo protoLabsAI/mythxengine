@@ -22,14 +22,14 @@ export interface StressChangeCardProps {
   traumaTriggered?: boolean;
   /** Trauma type if triggered */
   traumaType?: string;
-  /** Render status from CopilotKit */
+  /** Render status */
   status?: "complete" | "executing" | "inProgress";
   /** Additional CSS classes */
   className?: string;
 }
 
 /**
- * StressChangeCard - Rendered by showStressChange CopilotKit action
+ * StressChangeCard - Rendered by GameEventFeed from WebSocket STRESS_CHANGED events
  *
  * Displays stress changes with bar animation and trauma warnings.
  */

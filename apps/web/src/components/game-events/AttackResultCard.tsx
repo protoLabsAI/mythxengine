@@ -28,14 +28,14 @@ export interface AttackResultCardProps {
   conditionsApplied?: string[];
   /** Whether the defender was defeated */
   defeated?: boolean;
-  /** Render status from CopilotKit */
+  /** Render status */
   status?: "complete" | "executing" | "inProgress";
   /** Additional CSS classes */
   className?: string;
 }
 
 /**
- * AttackResultCard - Rendered by showAttackResult CopilotKit action
+ * AttackResultCard - Rendered by GameEventFeed from WebSocket DAMAGE_DEALT events
  *
  * Displays the result of an attack including damage and HP changes.
  */

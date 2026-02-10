@@ -17,6 +17,7 @@ import { AIPartyMemberList, type AIPartyMember } from "@/components/game/AIParty
 import { InventoryPanel } from "@/components/inventory";
 import { MainStage, CommandBar } from "@/components/stage";
 import { GameLogDrawer } from "@/components/game-log";
+import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
 
@@ -30,8 +31,6 @@ export interface SoloViewProps {
   characterId: string;
   /** AI party members */
   aiParty?: AIPartyMember[];
-  /** Chat/narrative component to render in the drawer */
-  chatComponent?: React.ReactNode;
   /** Callback when player submits an action */
   onAction?: (action: string) => void;
   /** Callback when quick action is clicked */
@@ -52,7 +51,7 @@ export interface SoloViewProps {
  * Pixel-perfect layout with classic RPG window composition:
  * - Status Rail (left): Character, AI party, situation panels in PixelWindows
  * - Main Stage (center): Dynamic content (narrative, dialogue, combat, etc.)
- * - Game Log Drawer (right): Collapsible chat history
+ * - Game Event Feed (right): Collapsible event cards (dice, combat, etc.)
  * - Command Bar (bottom): Quick actions and text input
  *
  * Uses SplitLayout for consistent game screen composition.
@@ -63,8 +62,8 @@ export interface SoloViewProps {
  * │  STATUS RAIL   │         MAIN STAGE              │  GAME LOG    │
  * │  (PixelWindow) │       (PixelWindow)             │  (drawer)    │
  * │ ┌────────────┐ │  ┌─────────────────────────┐   │ ┌──────────┐ │
- * │ │ CHARACTER  │ │  │  NarrativeStage /       │   │ │ GM msgs  │ │
- * │ │ HP ████░░  │ │  │  DialogueStage /        │   │ │ History  │ │
+ * │ │ CHARACTER  │ │  │  NarrativeStage /       │   │ │ Events   │ │
+ * │ │ HP ████░░  │ │  │  DialogueStage /        │   │ │ Feed     │ │
  * │ └────────────┘ │  │  MediaStage / Combat    │   │ └──────────┘ │
  * │ ┌────────────┐ │  └─────────────────────────┘   │              │
  * │ │ PARTY      │ │  ┌─────────────────────────┐   │              │
@@ -81,16 +80,14 @@ export interface SoloViewProps {
  *   sessionId={sessionId}
  *   characterId={myCharacter.id}
  *   aiParty={aiPartyMembers}
- *   chatComponent={<ChatInterface />}
  *   onAction={(action) => sendToAgent(action)}
  * />
  * ```
  */
 export function SoloView({
-  sessionId: _sessionId,
+  sessionId,
   characterId,
   aiParty = [],
-  chatComponent,
   onAction,
   onQuickAction,
   sceneSummary,
@@ -146,6 +143,24 @@ export function SoloView({
     },
     [onAction]
   );
+
+  // Handle shop item purchase
+  const handleShopBuy = useCallback(
+    (item: { itemId: string; name: string; price: number }) => {
+      onAction?.(`[STAGE:SHOP_BUY] ${JSON.stringify(item)}`);
+    },
+    [onAction]
+  );
+
+  // Handle leaving shop
+  const handleShopLeave = useCallback(() => {
+    onAction?.("[STAGE:SHOP_LEAVE]");
+  }, [onAction]);
+
+  // Handle rest continuation
+  const handleRestContinue = useCallback(() => {
+    onAction?.("[STAGE:REST_CONTINUE]");
+  }, [onAction]);
 
   // Status Rail Header
   const StatusRailHeader = (
@@ -251,6 +266,9 @@ export function SoloView({
       className="h-full"
       onDialogueResponse={handleDialogueResponse}
       onCombatCommand={handleCombatCommand}
+      onShopBuy={handleShopBuy}
+      onShopLeave={handleShopLeave}
+      onRestContinue={handleRestContinue}
     />
   );
 
@@ -274,10 +292,10 @@ export function SoloView({
     </div>
   );
 
-  // Game Log Drawer
+  // Game Event Feed (replaces chat drawer)
   const DrawerContent = (
     <GameLogDrawer defaultOpen={false}>
-      {chatComponent}
+      <GameEventFeed sessionId={sessionId} />
     </GameLogDrawer>
   );
 

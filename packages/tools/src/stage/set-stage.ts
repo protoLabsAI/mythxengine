@@ -19,6 +19,8 @@ const StageTypeSchema = z.enum([
   "media",
   "combat",
   "roll",
+  "shop",
+  "rest",
 ]);
 
 /**
@@ -42,6 +44,31 @@ export const SetStageInputSchema = z.object({
       url: z.string().optional(),
       mediaType: z.enum(["image", "video"]).optional(),
       caption: z.string().optional(),
+      // Shop content
+      shopName: z.string().optional(),
+      shopkeeperName: z.string().optional(),
+      shopkeeperPortrait: z.string().optional(),
+      items: z.array(z.object({
+        id: z.string(),
+        name: z.string(),
+        price: z.number(),
+        description: z.string().optional(),
+        rarity: z.enum(["common", "uncommon", "rare", "legendary"]).optional(),
+      })).optional(),
+      playerGold: z.number().optional(),
+      flavor: z.string().optional(),
+      // Rest content
+      restType: z.enum(["short", "long"]).optional(),
+      durationHours: z.number().optional(),
+      partyStatus: z.array(z.object({
+        characterId: z.string(),
+        name: z.string(),
+        hpBefore: z.number(),
+        hpAfter: z.number(),
+        hpMax: z.number(),
+        stressRecovered: z.number().optional(),
+        conditionsCleared: z.array(z.string()).optional(),
+      })).optional(),
     })
     .optional()
     .describe("Content for the stage"),
@@ -115,6 +142,29 @@ function buildStageContent(
         data: content.title
           ? { title: content.title, subtitle: content.text }
           : undefined,
+      };
+    case "shop":
+      return {
+        type: "shop",
+        data: {
+          shopName: content.shopName ?? "Shop",
+          shopkeeperName: content.shopkeeperName,
+          shopkeeperPortrait: content.shopkeeperPortrait,
+          items: content.items ?? [],
+          playerGold: content.playerGold ?? 0,
+          flavor: content.flavor,
+        },
+      };
+    case "rest":
+      return {
+        type: "rest",
+        data: {
+          restType: content.restType ?? "short",
+          location: content.location,
+          durationHours: content.durationHours ?? 1,
+          partyStatus: content.partyStatus ?? [],
+          flavor: content.flavor,
+        },
       };
     default:
       return null;
