@@ -23,9 +23,7 @@ import type {
 import {
   allSharedTools,
   createLangGraphContext,
-  createEventCollector,
 } from "@rpg-mcp/tools";
-import type { BusEvent } from "@rpg-mcp/types";
 import {
   getRawPrompt,
   compileTemplate,
@@ -287,10 +285,15 @@ export async function createRPGDeepAgent(
     );
   }
 
-  // Create tool context with event collector for cross-process event bridging
-  // Events are collected during tool execution and returned via drainEvents()
-  const eventCollector = createEventCollector();
-  const eventBus = config.eventBus ?? eventCollector;
+  // Use provided event bus (MCP server provides WebSocket EventBus)
+  // All events go through WebSocket only - no eventCollector fallback
+  if (!config.eventBus) {
+    throw new Error(
+      "RPG agent requires an eventBus (WebSocket EventBus). " +
+      "Pass config.eventBus from the MCP server or LangGraph context."
+    );
+  }
+  const eventBus = config.eventBus;
   const getRules: GetRulesFunction =
     config.getRules ?? (async () => ({ rules: {} }));
 
@@ -381,15 +384,6 @@ export async function createRPGDeepAgent(
       )) {
         yield event;
       }
-    },
-
-    /**
-     * Drain all events collected during tool execution.
-     * Call this after invoke() to get events for CopilotKit state sync.
-     * Events are cleared after draining.
-     */
-    drainEvents(): BusEvent[] {
-      return eventCollector.drain();
     },
 
     get graph(): unknown {
