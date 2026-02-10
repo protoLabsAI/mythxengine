@@ -82,6 +82,47 @@ function isSnapshotPayload(payload: unknown): payload is {
 }
 
 /**
+ * Type guard for stress changed payload
+ */
+function hasStressChangedPayload(payload: unknown): payload is {
+  characterId: string;
+  characterName: string;
+  previousStress: number;
+  newStress: number;
+  maxStress: number;
+  reason: string;
+  cost?: number;
+  recovered?: number;
+} {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "characterId" in payload &&
+    "newStress" in payload &&
+    "maxStress" in payload
+  );
+}
+
+/**
+ * Type guard for trauma gained payload
+ */
+function hasTraumaGainedPayload(payload: unknown): payload is {
+  characterId: string;
+  characterName: string;
+  trauma: string;
+  totalTraumas: number;
+  triggerReason: string;
+} {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "characterId" in payload &&
+    "trauma" in payload &&
+    "totalTraumas" in payload
+  );
+}
+
+/**
  * useGameStateSync - Subscribes to EventBus for real-time game state updates
  *
  * This hook connects the WebSocket EventBus to the GameStateContext reducer.
@@ -116,9 +157,44 @@ export function useGameStateSync(sessionId: string) {
     // Subscribe to combat updates
     unsubscribes.push(
       subscribe<CombatPayload>(`session:${sessionId}:combat`, (event) => {
-        const combatEvents = ["COMBAT_STARTED", "COMBAT_ENDED", "TURN_ADVANCED", "DAMAGE_DEALT"];
+        const combatEvents = ["COMBAT_STARTED", "COMBAT_ENDED", "TURN_ADVANCED", "DAMAGE_DEALT", "DAMAGE_TAKEN"];
         if (combatEvents.includes(event.type) && event.payload?.combat !== undefined) {
           dispatch({ type: "UPDATE_COMBAT", payload: event.payload.combat });
+        }
+      })
+    );
+
+    // Subscribe to character-specific updates (stress, trauma, etc.)
+    unsubscribes.push(
+      subscribe<unknown>(`session:${sessionId}:character`, (event) => {
+        switch (event.type) {
+          case "STRESS_CHANGED": {
+            if (hasStressChangedPayload(event.payload)) {
+              dispatch({
+                type: "UPDATE_CHARACTER_STRESS",
+                payload: {
+                  characterId: event.payload.characterId,
+                  stress: event.payload.newStress,
+                  maxStress: event.payload.maxStress,
+                },
+              });
+            }
+            break;
+          }
+          case "TRAUMA_GAINED": {
+            if (hasTraumaGainedPayload(event.payload)) {
+              dispatch({
+                type: "UPDATE_CHARACTER",
+                payload: {
+                  id: event.payload.characterId,
+                  name: event.payload.characterName,
+                  traumaAdded: event.payload.trauma,
+                  totalTraumas: event.payload.totalTraumas,
+                } as CharacterSnapshot,
+              });
+            }
+            break;
+          }
         }
       })
     );
