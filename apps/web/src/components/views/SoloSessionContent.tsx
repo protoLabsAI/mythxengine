@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import React, { useCallback, useState, useRef, useEffect } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
+import { useRpgAgent } from "@/hooks";
 import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { ChatInterface } from "@/components/chat-interface";
 import { SoloView } from "./SoloView";
+import { generateUUID } from "@/lib/utils";
 
 // ============================================================================
 // Loading and Error States
@@ -97,27 +99,127 @@ export function SoloSessionContent({
 }: SoloSessionContentProps) {
   const { state } = useGameState();
   const [actionLoading, setActionLoading] = useState(false);
+  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
+
+  // Track if we've sent start message (prevent duplicate sends)
+  const startMessageSentRef = useRef(false);
 
   // All hooks must be called before any conditional returns (Rules of Hooks)
   const handleAction = useCallback(
     async (action: string) => {
+      if (!agent) {
+        console.warn("[SoloSessionContent] Agent not ready");
+        return;
+      }
+
       setActionLoading(true);
-      // In a real implementation, this would send to the AI agent
-      console.log("[SoloSessionContent] Player action:", action);
-      // Simulate async processing
-      setTimeout(() => setActionLoading(false), 1000);
+      try {
+        // Send player action to agent as a structured message
+        agent.addMessage({
+          id: generateUUID(),
+          role: "user" as const,
+          content: `[PLAYER:ACTION] ${action}`,
+        });
+
+        // Trigger agent processing
+        runAgentWithContext();
+      } catch (error) {
+        console.error("[SoloSessionContent] Error sending action:", error);
+      } finally {
+        // Note: actionLoading state may persist while agent processes
+        // This is OK - CommandBar can handle being disabled during agent response
+        setActionLoading(false);
+      }
     },
-    []
+    [agent, runAgentWithContext]
   );
 
   const handleQuickAction = useCallback(
     (actionId: string) => {
+      if (!agent) {
+        console.warn("[SoloSessionContent] Agent not ready for quick action");
+        return;
+      }
+
       setActionLoading(true);
-      console.log("[SoloSessionContent] Quick action:", actionId);
-      setTimeout(() => setActionLoading(false), 1000);
+      try {
+        // Map quick actions to appropriate agent messages
+        let message = "";
+        switch (actionId.toLowerCase()) {
+          case "attack":
+            message = "[PLAYER:ACTION] attack";
+            break;
+          case "defend":
+            message = "[PLAYER:ACTION] defend";
+            break;
+          case "item":
+            // Item opens inventory (local UI) - don't send to agent
+            console.log("[SoloSessionContent] Item action - opening inventory");
+            setActionLoading(false);
+            return;
+          case "move":
+            message = "[PLAYER:ACTION] move";
+            break;
+          default:
+            // Pass through unknown quick actions as-is
+            message = `[PLAYER:ACTION] ${actionId}`;
+        }
+
+        // Send mapped action to agent
+        agent.addMessage({
+          id: generateUUID(),
+          role: "user" as const,
+          content: message,
+        });
+
+        // Trigger agent processing
+        runAgentWithContext();
+      } catch (error) {
+        console.error("[SoloSessionContent] Error sending quick action:", error);
+      } finally {
+        setActionLoading(false);
+      }
     },
-    []
+    [agent, runAgentWithContext]
   );
+
+  // Auto-start mechanism: Send [SYSTEM:START] on first load
+  // This triggers the agent to open the game without requiring user input
+  useEffect(() => {
+    if (
+      agent &&
+      !state.isLoading &&
+      !state.error &&
+      !startMessageSentRef.current
+    ) {
+      startMessageSentRef.current = true;
+
+      try {
+        // Determine if new session or continued session
+        const hasCharacters = state.characters && state.characters.length > 0;
+        const startMessage = hasCharacters
+          ? `[SYSTEM:START] continued_session=true sessionId=${sessionId}`
+          : `[SYSTEM:START] new_session=true worldPackId=${worldId}`;
+
+        console.log(
+          "[SoloSessionContent] Sending auto-start message:",
+          startMessage
+        );
+
+        // Send start message to agent
+        agent.addMessage({
+          id: generateUUID(),
+          role: "user" as const,
+          content: startMessage,
+        });
+
+        // Trigger agent processing
+        runAgentWithContext();
+      } catch (error) {
+        console.error("[SoloSessionContent] Error sending auto-start:", error);
+      }
+    }
+  }, [agent, runAgentWithContext, state.isLoading, state.error, state.characters, sessionId, worldId]);
 
   // Show loading state while game state is being fetched
   if (state.isLoading) {
