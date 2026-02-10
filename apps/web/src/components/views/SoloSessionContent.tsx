@@ -188,11 +188,17 @@ export function SoloSessionContent({
 
   // Auto-start mechanism: Send [SYSTEM:START] on first load
   // This triggers the agent to open the game without requiring user input
+  //
+  // IMPORTANT: We must wait for state.lastUpdated to be set, which means
+  // the HTTP fetch has completed and SET_SNAPSHOT has been dispatched.
+  // Without this, state.characters is still [] and we'd incorrectly
+  // send new_session=true for an existing session.
   useEffect(() => {
     if (
       agent &&
       !state.isLoading &&
       !state.error &&
+      state.lastUpdated !== null && // Data has actually loaded from server
       !startMessageSentRef.current
     ) {
       startMessageSentRef.current = true;
@@ -201,7 +207,7 @@ export function SoloSessionContent({
         // Determine if new session or continued session
         const hasCharacters = state.characters && state.characters.length > 0;
         const startMessage = hasCharacters
-          ? `[SYSTEM:START] continued_session=true sessionId=${sessionId}`
+          ? `[SYSTEM:START] continued_session=true sessionId=${sessionId} characterCount=${state.characters.length}`
           : `[SYSTEM:START] new_session=true worldPackId=${worldId}`;
 
         console.log(
@@ -222,7 +228,7 @@ export function SoloSessionContent({
         console.error("[SoloSessionContent] Error sending auto-start:", error);
       }
     }
-  }, [agent, runAgentWithContext, state.isLoading, state.error, state.characters, sessionId, worldId]);
+  }, [agent, runAgentWithContext, state.isLoading, state.error, state.lastUpdated, state.characters, sessionId, worldId]);
 
   // Show loading state while game state is being fetched
   if (state.isLoading) {

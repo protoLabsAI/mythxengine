@@ -226,8 +226,10 @@ async function loadSystemPrompt(
     }
   }
 
-  // Add stage control and interrupt guidelines during gameplay
-  if (phase === "gameplay") {
+  // Add stage control and interrupt guidelines for all interactive phases
+  // Stage control is needed during character-creation (stages drive the creation flow)
+  // and gameplay (stages drive all scene/dialogue/combat display)
+  if (phase === "gameplay" || phase === "character-creation") {
     const stageControlPrompt = await getRawPrompt("RPG MCP Stage Control");
     systemPrompt += "\n\n---\n\n" + stageControlPrompt;
 
