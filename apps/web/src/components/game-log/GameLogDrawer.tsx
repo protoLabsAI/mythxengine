@@ -7,7 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 export interface GameLogDrawerProps {
-  /** Chat content to display */
+  /** Content to display (typically GameEventFeed) */
   children?: React.ReactNode;
   /** Initial open state */
   defaultOpen?: boolean;
@@ -20,15 +20,15 @@ export interface GameLogDrawerProps {
 }
 
 /**
- * GameLogDrawer - Collapsible drawer for GM chat history
+ * GameLogDrawer - Collapsible drawer for game event feed
  *
- * Pixel-styled collapsible drawer that contains the ChatInterface.
+ * Pixel-styled collapsible drawer that contains the GameEventFeed.
  * Uses step-based animation for the open/close transition.
  *
  * @example
  * ```tsx
  * <GameLogDrawer>
- *   <ChatInterface worldId="solo" sessionId={sessionId} />
+ *   <GameEventFeed sessionId={sessionId} />
  * </GameLogDrawer>
  * ```
  */

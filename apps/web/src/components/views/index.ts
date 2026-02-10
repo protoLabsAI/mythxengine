@@ -11,10 +11,3 @@ export { SharedView, type SharedViewProps } from "./SharedView";
 export { SoloView, type SoloViewProps } from "./SoloView";
 export { SoloSessionContent, type SoloSessionContentProps } from "./SoloSessionContent";
 
-// Router
-export {
-  ViewRouter,
-  getRoleFromPath,
-  type ViewRouterProps,
-  type UserRole,
-} from "./ViewRouter";
