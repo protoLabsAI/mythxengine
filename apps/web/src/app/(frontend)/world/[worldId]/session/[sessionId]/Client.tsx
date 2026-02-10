@@ -9,7 +9,7 @@ import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
 import { InterruptProvider } from "@/contexts/InterruptContext";
 import { StageProvider } from "@/contexts/StageContext";
-import { useGameEventActions, useAgentEventConsumer, useGameStateSync } from "@/hooks";
+import { useGameEventActions, useGameStateSync } from "@/hooks";
 
 // ============================================================================
 // Route Param Validation
@@ -96,14 +96,12 @@ export default function GameSessionClient() {
 }
 
 /**
- * Registers CopilotKit frontend actions and event consumer.
+ * Registers CopilotKit frontend actions and WebSocket event sync.
  * Must be rendered inside CopilotProvider, EventBusProvider, and GameStateProvider.
  */
 function GameEventActionsRegistrar({ sessionId }: { sessionId: string }) {
   // Register frontend actions for the agent to call
   useGameEventActions();
-  // Consume pendingEvents from agent state and dispatch to GameStateContext
-  useAgentEventConsumer();
   // Subscribe to WebSocket events for real-time state sync
   useGameStateSync(sessionId);
   return null;
