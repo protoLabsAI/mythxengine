@@ -190,7 +190,7 @@ export function useGameStateSync(sessionId: string) {
                   name: event.payload.characterName,
                   traumaAdded: event.payload.trauma,
                   totalTraumas: event.payload.totalTraumas,
-                } as CharacterSnapshot,
+                } as unknown as CharacterSnapshot,
               });
             }
             break;

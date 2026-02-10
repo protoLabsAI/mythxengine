@@ -11,13 +11,21 @@
  * - No duplicate narrative in both stage and chat
  */
 
-import type { CopilotMessage } from "@copilotkit/react-core";
+/**
+ * Minimal message shape matching CopilotKit agent messages.
+ * Decoupled from CopilotKit types to avoid import breakage across versions.
+ */
+interface AgentMessage {
+  id: string;
+  role: string;
+  content?: string | Array<{ type: string; text?: string }> | Record<string, unknown>;
+}
 
 /**
  * Check if a message contains a set_stage tool call
  * Looks for tool role messages with "set_stage" in the content
  */
-function isSetStageTool(msg: CopilotMessage): boolean {
+function isSetStageTool(msg: AgentMessage): boolean {
   if (msg.role !== "tool") return false;
 
   const content = typeof msg.content === "string" ? msg.content : null;
@@ -44,7 +52,7 @@ function isSetStageTool(msg: CopilotMessage): boolean {
  * - Non-empty string content (not tool result)
  * - Substantial text (not a quick acknowledgment)
  */
-function isNarrativeResponse(msg: CopilotMessage): boolean {
+function isNarrativeResponse(msg: AgentMessage): boolean {
   if (msg.role !== "assistant") return false;
 
   const content = (() => {
@@ -88,7 +96,7 @@ function isNarrativeResponse(msg: CopilotMessage): boolean {
  * @param messages - Array of CopilotKit messages from agent
  * @returns Filtered message list with stage-narrative duplicates removed
  */
-export function filterStageNarrative(messages: CopilotMessage[]): CopilotMessage[] {
+export function filterStageNarrative<T extends AgentMessage>(messages: T[]): T[] {
   // Track indices of messages to suppress
   const indicesToSuppress = new Set<number>();
 
