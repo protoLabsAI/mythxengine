@@ -147,6 +147,24 @@ export function SoloView({
     [onAction]
   );
 
+  // Handle shop item purchase
+  const handleShopBuy = useCallback(
+    (item: { itemId: string; name: string; price: number }) => {
+      onAction?.(`[STAGE:SHOP_BUY] ${JSON.stringify(item)}`);
+    },
+    [onAction]
+  );
+
+  // Handle leaving shop
+  const handleShopLeave = useCallback(() => {
+    onAction?.("[STAGE:SHOP_LEAVE]");
+  }, [onAction]);
+
+  // Handle rest continuation
+  const handleRestContinue = useCallback(() => {
+    onAction?.("[STAGE:REST_CONTINUE]");
+  }, [onAction]);
+
   // Status Rail Header
   const StatusRailHeader = (
     <SidebarHeader
@@ -251,6 +269,9 @@ export function SoloView({
       className="h-full"
       onDialogueResponse={handleDialogueResponse}
       onCombatCommand={handleCombatCommand}
+      onShopBuy={handleShopBuy}
+      onShopLeave={handleShopLeave}
+      onRestContinue={handleRestContinue}
     />
   );
 
