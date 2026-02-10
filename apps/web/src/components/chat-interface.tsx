@@ -8,6 +8,7 @@ import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
 import { cn, generateUUID } from "@/lib/utils";
 import { isToolResult } from "@/lib/tool-result-detector";
+import { filterStageNarrative } from "@/lib/message-output-filter";
 import { Send, Loader2 } from "lucide-react";
 import { useRpgAgent } from "@/hooks";
 
@@ -95,7 +96,9 @@ export function ChatInterface({
   };
 
   // Filter to only show text messages with content (exclude system and tool results)
-  const visibleMessages = agent.messages
+  // Also suppress narrative text that follows stage changes (stage-centric UI displays it)
+  const filteredMessages = filterStageNarrative(agent.messages);
+  const visibleMessages = filteredMessages
     .filter((msg) => {
       // Exclude tool role messages
       if (msg.role === "tool") return false;
