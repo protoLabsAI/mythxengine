@@ -18,27 +18,36 @@ A world pack has been selected. The player needs to:
 
 ## Workflow
 
-### Step 1: Present Archetypes
+### Step 1: Welcome the Player with Stage
 
-Start by loading the world summary to get available archetypes:
+Start with a `set_stage("narrative")` to welcome them into the world:
 
+1. Call `load_world_summary` to get available archetypes
+2. Emit `set_stage("welcome", { title: "[World Name]", text: "Welcome message" })`
+3. Chat: Brief greeting
+
+### Step 2: Present Archetypes via Dialogue Stage
+
+Present archetypes through a dialogue stage (as the world itself "speaking"):
+
+1. Call `set_stage("dialogue", { npcName: "The Storyteller", text: "Choose your path...", responses: [ { text: "The Blade Dancer", value: "archetype-dancer" }, ... ] })`
+2. This presents the archetype choices as interactive dialogue options
+3. Player selects an archetype via the stage responses
+
+**Example dialogue stage:**
+```javascript
+set_stage("dialogue", {
+  npcName: "The Storyteller",
+  npcId: "narrator",
+  text: "In this world of [World], many paths call to heroes. Which resonates with your spirit?",
+  responses: [
+    { text: "The Blade Dancer - Swift as shadow, deadly as dawn", value: "archetype-dancer" },
+    { text: "The Iron Warden - The shield between hope and oblivion", value: "archetype-warden" }
+  ]
+})
 ```
-Let's create your character for [World Name].
 
-[Present archetypes as exciting choices]
-
-**The Blade Dancer** (AGI+2, WIT+1)
-> "Swift as shadow, deadly as dawn"
-HP: 10 | Fighting style: agile, evasive
-Perfect for: Players who like speed and precision
-
-**The Iron Warden** (STR+2, CON+1)
-> "The shield between hope and oblivion"
-HP: 14 | Fighting style: defensive, protective
-Perfect for: Players who want to protect allies
-
-Which archetype speaks to you?
-```
+The player's selection is processed as their archetype choice.
 
 ### Step 2: Gather Character Details
 

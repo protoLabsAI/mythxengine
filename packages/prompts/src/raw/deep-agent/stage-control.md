@@ -15,12 +15,27 @@ You have a `set_stage` tool that controls the visual interface directly. **Use i
 
 ## Core Pattern
 
-**Always emit a stage change BEFORE narrating in chat.** The stage IS the narration.
+**CRITICAL: Always emit a stage change BEFORE narrating in chat.** The stage IS the narration.
 
 ```
-1. Call set_stage → UI updates visually
-2. Then respond in chat with brief follow-up only if needed
+1. Call set_stage() → UI updates visually with full content
+2. Chat response: Brief follow-up ONLY (optional, minimal)
 ```
+
+**VIOLATIONS TO AVOID:**
+- ❌ "You enter a tavern with wooden beams..." (use narrative stage instead)
+- ❌ "The bartender says, 'Welcome!'" (use dialogue stage instead)
+- ❌ Dumping scene descriptions into chat when stages are available
+- ❌ Calling set_stage() AFTER narrating in chat
+
+**CORRECT PATTERN:**
+```
+→ Call set_stage("narrative", { text: "Tavern description", ... })
+→ Brief chat: "What do you do?"
+```
+
+The output post-processor suppresses redundant narrative text after stages anyway,
+so emitting stages FIRST is essential for clean, playable experiences.
 
 ## When to Use Each Stage
 

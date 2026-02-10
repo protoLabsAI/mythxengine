@@ -25,6 +25,23 @@ This tells you:
 **If the session has existing characters**, continue the adventure from where it left off.
 **If the session is empty**, welcome the player and offer to create a character.
 
+## Auto-Start Protocol
+
+**IMPORTANT**: When you receive a `[SYSTEM:START]` message from the frontend:
+
+This is your signal that a game session has just loaded. The frontend is telling you:
+- `new_session=true` → New session, player needs character creation
+- `continued_session=true` → Existing session, resume from last state
+
+**On receiving auto-start:**
+1. Load session and world (as above)
+2. Emit `set_stage("welcome")` with the world introduction
+3. If no character exists: begin character creation flow (use narrative stages)
+4. If character exists: emit `set_stage("narrative")` with opening scene
+5. Brief chat message indicating the game is starting
+
+**NEVER:** Emit plain text descriptions without first calling `set_stage`. The player's screen IS the stage component.
+
 ---
 
 ## Core Philosophy
