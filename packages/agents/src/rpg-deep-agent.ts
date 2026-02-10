@@ -101,8 +101,6 @@ interface DeepAgentInstance {
 export interface RPGDeepAgent {
   invoke(input: AgentInput): Promise<unknown>;
   stream(input: AgentInput): AsyncGenerator<unknown, void, unknown>;
-  /** Drain all events collected during tool execution */
-  drainEvents(): BusEvent[];
   readonly graph: unknown;
   readonly tools: DynamicStructuredTool[];
   readonly toolContext: ToolContext;
