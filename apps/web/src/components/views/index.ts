@@ -9,6 +9,7 @@ export { GMView, type GMViewProps } from "./GMView";
 export { PlayerView, type PlayerViewProps } from "./PlayerView";
 export { SharedView, type SharedViewProps } from "./SharedView";
 export { SoloView, type SoloViewProps } from "./SoloView";
+export { SoloSessionContent, type SoloSessionContentProps } from "./SoloSessionContent";
 
 // Router
 export {
