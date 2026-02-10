@@ -17,7 +17,6 @@ export {
   useAISuggestions,
   useActionConfirmation,
 } from "./use-ai-suggestions";
-export { useGameEventActions } from "./use-game-event-actions";
 export { useGameStateSync } from "./use-game-state-sync";
 export {
   useKeyboardNav,

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState, useRef, useEffect } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
-import { useRpgAgent } from "@/hooks";
+import { useRpgAgent, useGameStateSync } from "@/hooks";
 import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { ChatInterface } from "@/components/chat-interface";
 import { SoloView } from "./SoloView";
@@ -100,6 +100,9 @@ export function SoloSessionContent({
   const { state } = useGameState();
   const [actionLoading, setActionLoading] = useState(false);
   const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
+
+  // Subscribe to WebSocket events for real-time state sync
+  useGameStateSync(sessionId);
 
   // Track if we've sent start message (prevent duplicate sends)
   const startMessageSentRef = useRef(false);
