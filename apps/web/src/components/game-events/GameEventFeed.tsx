@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   useGameEventFeed,
   deriveOutcome,
@@ -148,22 +147,20 @@ export function GameEventFeed({ sessionId, className }: GameEventFeedProps) {
   }, [events.length]);
 
   return (
-    <div className={className} style={{ height: "100%" }}>
-      <ScrollArea variant="pixel" className="h-full">
-        <div className="p-2 space-y-1">
-          {events.length === 0 ? (
-            <p
-              className="text-center font-pixel text-[10px] py-8"
-              style={{ color: "var(--foreground-muted)" }}
-            >
-              No events yet
-            </p>
-          ) : (
-            events.map((event) => renderEvent(event))
-          )}
-          <div ref={bottomRef} />
-        </div>
-      </ScrollArea>
+    <div className={className}>
+      <div className="p-2 space-y-1">
+        {events.length === 0 ? (
+          <p
+            className="text-center font-pixel text-[10px] py-8"
+            style={{ color: "var(--foreground-muted)" }}
+          >
+            No events yet
+          </p>
+        ) : (
+          events.map((event) => renderEvent(event))
+        )}
+        <div ref={bottomRef} />
+      </div>
     </div>
   );
 }

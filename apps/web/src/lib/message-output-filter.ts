@@ -146,8 +146,7 @@ export function isStageContent(content: string): boolean {
     return (
       "stageType" in parsed ||
       "currentStage" in parsed ||
-      "narrative" in parsed ||
-      "content" in parsed
+      "narrative" in parsed
     );
   } catch {
     return false;

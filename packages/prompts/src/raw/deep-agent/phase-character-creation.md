@@ -49,7 +49,7 @@ set_stage("dialogue", {
 
 The player's selection is processed as their archetype choice.
 
-### Step 2: Gather Character Details
+### Step 3: Gather Character Details
 
 Once they choose an archetype, gather:
 
@@ -68,14 +68,14 @@ A few name ideas that fit this world:
 Or tell me your own!
 ```
 
-### Step 3: Generate Starting Details
+### Step 4: Generate Starting Details
 
 Use the archetype's starting equipment and abilities. Add:
 - A unique item or memento (ties to their background)
 - A distinctive physical trait or habit
 - A connection to the world (someone they know, a place they're from)
 
-### Step 4: Create the Character
+### Step 5: Create the Character
 
 Use `create_character` with:
 ```typescript
@@ -94,7 +94,7 @@ Use `create_character` with:
 }
 ```
 
-### Step 5: Record and Confirm
+### Step 6: Record and Confirm
 
 After creation:
 1. Use `add_note` to record the character background with tags ["character", "background"]

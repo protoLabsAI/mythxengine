@@ -192,7 +192,9 @@ export function useGameEventFeed(sessionId: string) {
     );
 
     return () => {
-      unsubscribes.forEach((unsub) => unsub());
+      unsubscribes.forEach((unsub) => {
+        unsub();
+      });
     };
   }, [sessionId, isConnected, subscribe, addEvent]);
 

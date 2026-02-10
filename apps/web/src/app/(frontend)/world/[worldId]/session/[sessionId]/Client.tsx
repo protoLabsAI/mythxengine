@@ -52,7 +52,7 @@ function validateRouteParams(params: ReturnType<typeof useParams>): {
  * Renders a stage-driven 16-bit RPG interface with:
  * - Left status rail: Character, party, situation panels
  * - Center: Dynamic stage content (narrative, dialogue, combat, etc.)
- * - Right: Collapsible OOC chat drawer
+ * - Right: Collapsible game event feed drawer
  * - Bottom: Command bar for player actions
  *
  * Layout hierarchy:
