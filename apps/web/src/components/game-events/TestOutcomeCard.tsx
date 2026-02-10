@@ -59,14 +59,14 @@ export interface TestOutcomeCardProps {
   difficulty?: number;
   /** Whether to show GM-only information */
   isGM?: boolean;
-  /** Render status from CopilotKit */
+  /** Render status */
   status?: "complete" | "executing" | "inProgress";
   /** Additional CSS classes */
   className?: string;
 }
 
 /**
- * TestOutcomeCard - Rendered by showTestOutcome CopilotKit action
+ * TestOutcomeCard - Rendered by GameEventFeed from WebSocket TEST_RESOLVED events
  *
  * Displays a complete test result with position/effect and GM moves.
  */

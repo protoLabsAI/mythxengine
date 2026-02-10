@@ -16,14 +16,14 @@ export interface DiceRollCardProps {
   total: number;
   /** Critical result type */
   critical?: "success" | "failure" | null;
-  /** Render status from CopilotKit */
+  /** Render status */
   status?: "complete" | "executing" | "inProgress";
   /** Additional CSS classes */
   className?: string;
 }
 
 /**
- * DiceRollCard - Rendered by showDiceRoll CopilotKit action
+ * DiceRollCard - Rendered by GameEventFeed from WebSocket DICE_ROLLED events
  *
  * Displays a dice roll result with animation. Uses GlyphKit theming
  * and the existing DiceDisplay component.

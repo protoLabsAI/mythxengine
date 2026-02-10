@@ -19,6 +19,12 @@ export {
 } from "./use-ai-suggestions";
 export { useGameStateSync } from "./use-game-state-sync";
 export {
+  useGameEventFeed,
+  deriveOutcome,
+  type GameEvent,
+  type GameEventType,
+} from "./use-game-event-feed";
+export {
   useKeyboardNav,
   type UseKeyboardNavOptions,
   type UseKeyboardNavReturn,

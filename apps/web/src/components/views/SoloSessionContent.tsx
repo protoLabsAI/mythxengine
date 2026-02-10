@@ -4,7 +4,6 @@ import React, { useCallback, useState, useRef, useEffect } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useRpgAgent, useGameStateSync } from "@/hooks";
 import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
-import { ChatInterface } from "@/components/chat-interface";
 import { SoloView } from "./SoloView";
 import { generateUUID } from "@/lib/utils";
 
@@ -276,12 +275,6 @@ export function SoloSessionContent({
       sessionId={sessionId}
       characterId={characterId}
       aiParty={aiParty}
-      chatComponent={
-        <ChatInterface
-          worldId={worldId}
-          sessionId={sessionId}
-        />
-      }
       onAction={handleAction}
       onQuickAction={handleQuickAction}
       sceneSummary={sceneSummary}
