@@ -30,7 +30,7 @@ function SessionLoadingFallback() {
  * GameSessionPage - Server component entry point
  *
  * This is a server component that wraps the client component in Suspense.
- * All client-only logic (providers, hooks, ViewRouter) is in Client.tsx.
+ * All client-only logic (providers, hooks, SoloSessionContent) is in Client.tsx.
  */
 export default function GameSessionPage() {
   return (
