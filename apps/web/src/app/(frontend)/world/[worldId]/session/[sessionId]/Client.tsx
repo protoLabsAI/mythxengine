@@ -2,8 +2,7 @@
 
 import { useParams, notFound } from "next/navigation";
 import { CopilotProvider } from "@/app/providers";
-import { ChatInterface } from "@/components/chat-interface";
-import { ViewRouter } from "@/components/views";
+import { SoloSessionContent } from "@/components/views";
 import { GameSessionLayout } from "@/components/layouts";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
@@ -49,15 +48,16 @@ function validateRouteParams(params: ReturnType<typeof useParams>): {
  * Handles all client-only logic including:
  * - Route param validation via useParams
  * - Context providers (CopilotProvider, EventBusProvider, GameStateProvider)
- * - ViewRouter rendering
+ * - SoloSessionContent rendering (stage-centric gameplay)
  *
- * Renders the appropriate view (GM, Player, Shared) based on role.
- * Currently hardcoded to "gm" role until auth is implemented.
+ * Renders a stage-driven 16-bit RPG interface with:
+ * - Left status rail: Character, party, situation panels
+ * - Center: Dynamic stage content (narrative, dialogue, combat, etc.)
+ * - Right: Collapsible OOC chat drawer
+ * - Bottom: Command bar for player actions
  *
- * Layout:
- * - Left sidebar: Characters, combat, clocks
- * - Center: Chat interface
- * - Right sidebar: OutcomePanel + GMToolsPanel (or just OutcomePanel for player/shared)
+ * Layout hierarchy:
+ * GameSessionLayout → providers → SoloSessionContent → SoloView → SplitLayout
  */
 export default function GameSessionClient() {
   const params = useParams();
@@ -78,13 +78,9 @@ export default function GameSessionClient() {
             <StageProvider>
               <InterruptProvider sessionId={sessionId}>
                 <GameEventActionsRegistrar sessionId={sessionId} />
-                <ViewRouter
-                  viewRole="gm" // Hardcoded for now until auth is added
+                <SoloSessionContent
                   sessionId={sessionId}
                   worldId={worldId}
-                  chatComponent={
-                    <ChatInterface worldId={worldId} sessionId={sessionId} />
-                  }
                 />
               </InterruptProvider>
             </StageProvider>
