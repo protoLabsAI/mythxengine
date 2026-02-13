@@ -139,6 +139,8 @@ export function emitSessionUpdated(
 
 /**
  * Emit a character updated event
+ *
+ * Includes a CharacterSnapshot so the frontend can replace state directly.
  */
 export function emitCharacterUpdated(
   eventBus: IEventBus,
@@ -147,6 +149,15 @@ export function emitCharacterUpdated(
     characterId: string;
     characterName: string;
     changes: Record<string, unknown>;
+    character?: {
+      id: string;
+      name: string;
+      hp: number;
+      maxHp: number;
+      conditions: string[];
+      isPlayer: boolean;
+      stress?: { current: number; max: number };
+    };
   },
   toolId: string
 ): void {
