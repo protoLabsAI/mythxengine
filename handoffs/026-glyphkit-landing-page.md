@@ -75,14 +75,33 @@ The `og:image` meta tag currently has a relative path (`og-image.png`). Once you
 
 Social platforms require absolute URLs for og:image to work.
 
-### Optional: Hosting
+### Hosting: Cloudflare Pages
 
-The page is static HTML — deploy anywhere:
+The repo already uses Cloudflare. Setup for the landing page:
 
-- **GitHub Pages**: Enable in repo settings, set source to `site/` directory
-- **Cloudflare Pages**: Point to `site/` as build output
-- **Netlify**: Set publish directory to `site/`
-- **Raw file**: Works as `file://` locally for demos
+1. [Cloudflare Dashboard](https://dash.cloudflare.com) → **Pages** → **Create a project**
+2. Connect to GitHub → select `proto-labs-ai/mythxengine`
+3. Build settings:
+   - **Production branch**: `main`
+   - **Build command**: _(leave empty — no build step)_
+   - **Build output directory**: `site`
+4. Save and deploy
+
+Every push to `main` that touches `site/` auto-deploys.
+
+**Custom domain** (e.g. `mythxengine.protolabs.studio`):
+
+- Pages project → **Custom domains** → Add domain → enter the subdomain
+- Cloudflare auto-creates the DNS record if the zone is already managed there
+
+**After deploy**, update the og:image meta tag to the absolute URL:
+
+```html
+<meta
+  property="og:image"
+  content="https://mythxengine.protolabs.studio/og-image.png"
+/>
+```
 
 ### Optional: Content Updates
 
