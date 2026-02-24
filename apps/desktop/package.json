@@ -1,0 +1,58 @@
+{
+  "name": "@mythxengine/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "vite --clearScreen false",
+    "dev:web": "cross-env VITE_SKIP_ELECTRON=true vite --clearScreen false",
+    "build": "vite build",
+    "build:electron": "vite build && electron-builder",
+    "build:electron:mac": "vite build && electron-builder --mac",
+    "build:electron:win": "vite build && electron-builder --win",
+    "build:electron:linux": "vite build && electron-builder --linux",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.4.0",
+    "cross-env": "^7.0.3",
+    "electron": "^39.2.7",
+    "electron-builder": "^26.7.0",
+    "typescript": "^5",
+    "vite": "^6.4.0",
+    "vite-plugin-electron": "^0.29.0",
+    "vite-plugin-electron-renderer": "^0.14.6"
+  },
+  "build": {
+    "appId": "com.mythxengine.app",
+    "productName": "MythxEngine",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/.next/standalone",
+        "to": "server",
+        "filter": ["**/*"]
+      }
+    ],
+    "mac": {
+      "target": ["dmg", "zip"],
+      "category": "public.app-category.games"
+    },
+    "win": {
+      "target": ["nsis", "zip"]
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Game"
+    }
+  }
+}

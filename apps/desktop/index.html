@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MythxEngine</title>
+    <meta name="description" content="AI-Powered Tabletop RPG Engine" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      /* Loading screen while Next.js server starts */
+      body, html {
+        margin: 0;
+        padding: 0;
+        background: #0a0a0c;
+        color: #f0f0f5;
+        font-family: system-ui, -apple-system, sans-serif;
+        height: 100%;
+      }
+      #app {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .loading-text {
+        font-size: 14px;
+        color: #a1a1aa;
+        animation: pulse 2s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 0.5; }
+        50% { opacity: 1; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <h1 style="font-size: 24px; font-weight: 600;">MythxEngine</h1>
+      <p class="loading-text">Starting server...</p>
+    </div>
+    <script type="module" src="/src/renderer.ts"></script>
+  </body>
+</html>
