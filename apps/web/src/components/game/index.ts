@@ -165,14 +165,12 @@ export {
 // Situation panel (Solo mode)
 export {
   SituationPanel,
-  SituationPanelCompact,
   type SituationPanelProps,
 } from "./SituationPanel";
 
 // Character detail panel (Player view)
 export {
   CharacterDetailPanel,
-  CharacterDetailPanelCompact,
   type CharacterDetailPanelProps,
 } from "./CharacterDetailPanel";
 
