@@ -110,9 +110,11 @@ export const tickClockTool = defineSharedTool({
         input.sessionId,
         EventTypes.CLOCK_TICKED,
         {
-          clockId: clock.clockId,
-          clockName: clock.name,
-          stage: clock.totalStages - 1,
+          id: clock.clockId,
+          name: clock.name,
+          segments: clock.totalStages,
+          filled: clock.totalStages,
+          type: "countdown" as const,
           doom: true,
         },
         "tick_clock"
@@ -164,10 +166,11 @@ export const tickClockTool = defineSharedTool({
       input.sessionId,
       EventTypes.CLOCK_TICKED,
       {
-        clockId: clock.clockId,
-        clockName: clock.name,
-        stage: clock.currentStage,
-        stagesRemaining: clock.totalStages - clock.currentStage - 1,
+        id: clock.clockId,
+        name: clock.name,
+        segments: clock.totalStages,
+        filled: clock.currentStage + 1,
+        type: "countdown" as const,
       },
       "tick_clock"
     );
