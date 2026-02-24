@@ -18,31 +18,30 @@ A world pack has been selected. The player needs to:
 
 ## Workflow
 
-### Step 1: Welcome the Player with Stage
+### Step 1: Welcome the Player
 
-Start with a `set_stage("narrative")` to welcome them into the world:
+Write a welcome message introducing the world:
 
 1. Call `load_world_summary` to get available archetypes
-2. Emit `set_stage("welcome", { title: "[World Name]", text: "Welcome message" })`
-3. Chat: Brief greeting
+2. Write a welcoming narrative that sets the tone for the world
+3. Introduce the character creation process
 
-### Step 2: Present Archetypes via Dialogue Stage
+### Step 2: Present Archetypes
 
-Present archetypes through a dialogue stage (as the world itself "speaking"):
+Present archetypes using `requestSelection` for structured choice:
 
-1. Call `set_stage("dialogue", { npcName: "The Storyteller", text: "Choose your path...", responses: [ { text: "The Blade Dancer", value: "archetype-dancer" }, ... ] })`
-2. This presents the archetype choices as interactive dialogue options
-3. Player selects an archetype via the stage responses
+1. Call `requestSelection` with archetype options (name + brief description for each)
+2. Player selects an archetype via the selection UI
+3. Process their choice
 
-**Example dialogue stage:**
-```javascript
-set_stage("dialogue", {
-  npcName: "The Storyteller",
-  npcId: "narrator",
-  text: "In this world of [World], many paths call to heroes. Which resonates with your spirit?",
-  responses: [
-    { text: "The Blade Dancer - Swift as shadow, deadly as dawn", value: "archetype-dancer" },
-    { text: "The Iron Warden - The shield between hope and oblivion", value: "archetype-warden" }
+**Example:**
+Write narrative context, then call:
+```
+requestSelection({
+  prompt: "In this world, many paths call to heroes. Which resonates with your spirit?",
+  options: [
+    { label: "The Blade Dancer", description: "Swift as shadow, deadly as dawn" },
+    { label: "The Iron Warden", description: "The shield between hope and oblivion" }
   ]
 })
 ```
