@@ -6,22 +6,32 @@ const meta: Meta<typeof ScenePacingPanel> = {
   title: "4 Game/Situation/ScenePacingPanel",
   component: ScenePacingPanel,
   parameters: { layout: "centered" },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 320 }}>
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 export default meta;
 type Story = StoryObj<typeof ScenePacingPanel>;
 
 const basePacing: ScenePacingState = {
-  status: "good",
-  sceneType: "exploration",
-  messageCount: 12,
-  avgResponseTime: 2500,
+  sceneType: "investigation",
+  pacing: "good",
+  minutesInScene: 12,
+  playerEnergy: "high",
   suggestions: [],
+  recommendation: "Scene is flowing well. Continue at this pace.",
+  thresholds: { normal: 20, long: 35 },
+  resetTimer: () => console.log("Reset timer"),
 };
 
 export const GoodPacing: Story = {
   args: {
-    pacing: { ...basePacing },
+    pacing: basePacing,
   },
 };
 
@@ -29,11 +39,17 @@ export const Dragging: Story = {
   args: {
     pacing: {
       ...basePacing,
-      status: "dragging",
-      sceneType: "social",
-      messageCount: 35,
-      avgResponseTime: 8000,
-      suggestions: ["Consider introducing a complication", "Cut to a new scene"],
+      sceneType: "conversation",
+      pacing: "dragging",
+      minutesInScene: 28,
+      playerEnergy: "low",
+      suggestions: [
+        "Introduce a new NPC or event",
+        "Move to the next scene",
+        "Add a time pressure element",
+      ],
+      recommendation: "Scene has been running long. Consider a transition.",
+      thresholds: { normal: 15, long: 25 },
     },
   },
 };
@@ -42,31 +58,30 @@ export const Rushed: Story = {
   args: {
     pacing: {
       ...basePacing,
-      status: "rushed",
       sceneType: "combat",
-      messageCount: 3,
-      avgResponseTime: 800,
-      suggestions: ["Slow down to describe the environment", "Add sensory details"],
+      pacing: "rushed",
+      minutesInScene: 3,
+      playerEnergy: "high",
+      suggestions: [
+        "Slow down and describe the environment",
+        "Give players a moment to plan",
+      ],
+      recommendation: "Scene is moving quickly. Let players absorb the moment.",
+      thresholds: { normal: 10, long: 20 },
     },
   },
 };
 
-export const CombatScene: Story = {
+export const Travel: Story = {
   args: {
     pacing: {
       ...basePacing,
-      sceneType: "combat",
-      messageCount: 8,
-    },
-  },
-};
-
-export const ExplorationScene: Story = {
-  args: {
-    pacing: {
-      ...basePacing,
-      sceneType: "exploration",
-      messageCount: 18,
+      sceneType: "travel",
+      pacing: "good",
+      minutesInScene: 8,
+      playerEnergy: "medium",
+      recommendation: "Travel scene on track.",
+      thresholds: { normal: 15, long: 30 },
     },
   },
 };
