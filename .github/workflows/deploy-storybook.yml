@@ -1,0 +1,56 @@
+name: Deploy Storybook
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stories/**"
+      - ".storybook/**"
+      - "apps/web/src/components/**"
+      - "packages/mythx-theme/src/**"
+      - "packages/types/src/**"
+      - "storybook-public/**"
+      - ".github/workflows/deploy-storybook.yml"
+  workflow_dispatch: # Allow manual deploys
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    name: Build & Deploy
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: |
+          pnpm --filter @rpg-mcp/types build
+          pnpm --filter @rpg-mcp/mythx-theme build
+
+      - name: Build Storybook
+        run: pnpm build-storybook
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy storybook-static --project-name=glyphkit-storybook
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}

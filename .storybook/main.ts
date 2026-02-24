@@ -23,7 +23,7 @@ const config: StorybookConfig = {
     getAbsolutePath("@storybook/addon-vitest")
   ],
   framework: getAbsolutePath("@storybook/react-vite"),
-  staticDirs: ["../apps/web/public"],
+  staticDirs: ["../apps/web/public", "../storybook-public"],
 
   async viteFinal(config) {
     const { mergeConfig } = await import("vite");
