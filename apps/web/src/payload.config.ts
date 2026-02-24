@@ -54,7 +54,7 @@ export default buildConfig({
   },
   db: sqliteAdapter({
     client: {
-      url: process.env.DB_PATH || './data/mythx.db',
+      url: process.env.DB_PATH || 'file:./data/mythx.db',
     },
   }),
   sharp,

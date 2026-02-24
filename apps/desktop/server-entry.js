@@ -22,8 +22,9 @@ const fs = require('fs');
 fs.mkdirSync(path.join(serverDir, 'data'), { recursive: true });
 
 // Set DB_PATH if not already set — SQLite database lives alongside the server
+// libsql 0.14+ requires file: protocol prefix for local paths
 if (!process.env.DB_PATH) {
-  process.env.DB_PATH = path.join(serverDir, 'data', 'mythx.db');
+  process.env.DB_PATH = 'file:' + path.join(serverDir, 'data', 'mythx.db');
 }
 
 // Start the bundled Next.js server
