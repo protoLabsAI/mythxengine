@@ -34,6 +34,9 @@ After calling a game tool, call the corresponding frontend action to render a ri
 | `tick_clock` | `showClockTick` | Clock progression visualization |
 | `take_rest` | `showRestResult` | Per-character HP/stress recovery cards |
 | `buy_item` / `sell_item` | `showInventoryChange` | Item acquired/sold with gold change |
+| `generate_scene_image` | `showSceneImage` | Generated scene/location image |
+| `generate_portrait` | `showPortrait` | Generated NPC portrait |
+| `generate_item_art` | `showItemArt` | Generated item icon/art |
 
 **Always call the display action AFTER the tool succeeds.** This renders a rich card inline in the chat alongside your narrative text.
 

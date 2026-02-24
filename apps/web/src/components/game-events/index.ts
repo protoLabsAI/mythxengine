@@ -14,3 +14,4 @@ export { StressChangeCard, type StressChangeCardProps } from "./StressChangeCard
 export { ClockTickCard, type ClockTickCardProps } from "./ClockTickCard";
 export { RestResultCard, type RestResultCardProps, type CharacterRestDisplay } from "./RestResultCard";
 export { InventoryChangeCard, type InventoryChangeCardProps } from "./InventoryChangeCard";
+export { ImageCard, type ImageCardProps } from "./ImageCard";

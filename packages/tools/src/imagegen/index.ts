@@ -22,8 +22,22 @@ export type {
   GeneratePortraitOutput,
 } from "./generate-portrait.js";
 
+export {
+  generateItemArtTool,
+  GenerateItemArtInputSchema,
+} from "./generate-item-art.js";
+export type {
+  GenerateItemArtInput,
+  GenerateItemArtOutput,
+} from "./generate-item-art.js";
+
 // Export all imagegen tools as an array
 import { generateSceneImageTool } from "./generate-scene-image.js";
 import { generatePortraitTool } from "./generate-portrait.js";
+import { generateItemArtTool } from "./generate-item-art.js";
 
-export const imagegenTools = [generateSceneImageTool, generatePortraitTool];
+export const imagegenTools = [
+  generateSceneImageTool,
+  generatePortraitTool,
+  generateItemArtTool,
+];

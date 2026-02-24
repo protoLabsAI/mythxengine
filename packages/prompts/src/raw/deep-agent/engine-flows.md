@@ -133,6 +133,60 @@ When a merchant NPC's dialogue option is "Browse wares":
 1. Use `browse_shop` with the NPC's ID
 2. After shopping, return to dialogue or narrative
 
+## Image Generation Flow
+
+When the scene calls for a visual, use the image generation tools. The SDXL pipeline runs asynchronously — call the tool, then display the result when it arrives.
+
+### Scene Images
+
+Generate a scene image when the party arrives at a visually significant location:
+
+1. **`generate_scene_image`** — Triggers SDXL scene generation for the current location.
+2. **`showSceneImage`** — Displays the generated image inline in chat.
+
+```
+generate_scene_image({ sessionId, locationId, quality: "lightning" })
+// When image URL is available:
+showSceneImage({ imageUrl, caption: "The Sunken Cathedral", entityName: "Sunken Cathedral" })
+```
+
+### NPC Portraits
+
+Generate a portrait when the player first meets a significant NPC:
+
+1. **`generate_portrait`** — Triggers SDXL portrait generation for an NPC.
+2. **`showPortrait`** — Displays the portrait inline in chat.
+
+```
+generate_portrait({ sessionId, npcId, quality: "lightning" })
+// When image URL is available:
+showPortrait({ imageUrl, caption: "A weathered half-elf ranger", entityName: "Thorne Ashwood" })
+```
+
+### Item Art
+
+Generate item art when the player discovers a significant item:
+
+1. **`generate_item_art`** — Triggers SDXL item icon generation.
+2. **`showItemArt`** — Displays the item art inline in chat.
+
+```
+generate_item_art({ sessionId, itemId, quality: "lightning" })
+// When image URL is available:
+showItemArt({ imageUrl, caption: "A blade that hums with cold energy", entityName: "Frostbrand Sword" })
+```
+
+**When to generate images:**
+- **Scene**: First visit to a location, or dramatic scene change (time of day, weather, event)
+- **Portrait**: First meeting with a named NPC, or NPC undergoes dramatic change
+- **Item**: Discovery of rare+ items, quest items, or items the player examines closely
+
+**When NOT to generate images:**
+- Generic/repeated locations the player has already seen
+- Minor NPCs or background characters
+- Common items (rations, rope, torches)
+- Mid-combat (don't interrupt action flow)
+
 ## General Rules
 
 - **Never describe transactions in chat** -- use `buy_item`/`sell_item`

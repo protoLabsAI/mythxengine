@@ -9,6 +9,7 @@ import { StressChangeCard, type StressChangeCardProps } from "@/components/game-
 import { ClockTickCard, type ClockTickCardProps } from "@/components/game-events/ClockTickCard";
 import { RestResultCard, type RestResultCardProps, type CharacterRestDisplay } from "@/components/game-events/RestResultCard";
 import { InventoryChangeCard, type InventoryChangeCardProps } from "@/components/game-events/InventoryChangeCard";
+import { ImageCard, type ImageCardProps } from "@/components/game-events/ImageCard";
 import { GameInteractionActions } from "./use-game-interaction-actions";
 
 /**
@@ -278,6 +279,81 @@ function useShowInventoryChange() {
 }
 
 /**
+ * Hook to register showSceneImage action
+ */
+function useShowSceneImage() {
+  useCopilotAction({
+    name: "showSceneImage",
+    description: "Display a generated scene image inline in chat",
+    parameters: [
+      { name: "imageUrl", type: "string", description: "URL of the generated image", required: true },
+      { name: "caption", type: "string", description: "Scene description caption", required: false },
+      { name: "entityName", type: "string", description: "Location name", required: false },
+    ],
+    render: ({ args, status }) => {
+      const props: ImageCardProps = {
+        imageUrl: args.imageUrl as string,
+        caption: args.caption as string | undefined,
+        entityName: args.entityName as string | undefined,
+        imageType: "scene",
+        status,
+      };
+      return <ImageCard {...props} />;
+    },
+  });
+}
+
+/**
+ * Hook to register showPortrait action
+ */
+function useShowPortrait() {
+  useCopilotAction({
+    name: "showPortrait",
+    description: "Display a generated NPC portrait inline in chat",
+    parameters: [
+      { name: "imageUrl", type: "string", description: "URL of the generated portrait", required: true },
+      { name: "caption", type: "string", description: "Portrait description", required: false },
+      { name: "entityName", type: "string", description: "NPC name", required: false },
+    ],
+    render: ({ args, status }) => {
+      const props: ImageCardProps = {
+        imageUrl: args.imageUrl as string,
+        caption: args.caption as string | undefined,
+        entityName: args.entityName as string | undefined,
+        imageType: "portrait",
+        status,
+      };
+      return <ImageCard {...props} />;
+    },
+  });
+}
+
+/**
+ * Hook to register showItemArt action
+ */
+function useShowItemArt() {
+  useCopilotAction({
+    name: "showItemArt",
+    description: "Display generated item art inline in chat",
+    parameters: [
+      { name: "imageUrl", type: "string", description: "URL of the generated item art", required: true },
+      { name: "caption", type: "string", description: "Item description", required: false },
+      { name: "entityName", type: "string", description: "Item name", required: false },
+    ],
+    render: ({ args, status }) => {
+      const props: ImageCardProps = {
+        imageUrl: args.imageUrl as string,
+        caption: args.caption as string | undefined,
+        entityName: args.entityName as string | undefined,
+        imageType: "item",
+        status,
+      };
+      return <ImageCard {...props} />;
+    },
+  });
+}
+
+/**
  * Wrapper component that registers all game event display actions
  *
  * Mount this inside the CopilotKit provider to enable all display actions
@@ -292,6 +368,9 @@ export function GameEventActions() {
   useShowClockTick();
   useShowRestResult();
   useShowInventoryChange();
+  useShowSceneImage();
+  useShowPortrait();
+  useShowItemArt();
 
   return <GameInteractionActions />;
 }
