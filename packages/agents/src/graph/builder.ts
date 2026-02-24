@@ -447,13 +447,15 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
     console.log("[rpgAgentNode] Processing", messages.length, "messages");
 
     try {
-      // Emit activity: processing
+      // Emit activity: processing (matches GameStateRenderer activity checks)
       await copilotkitEmitState(config, {
         sessionId: state.sessionId,
         worldPackId: state.worldPackId,
         gameSnapshot: state.gameSnapshot,
         initialized: true,
-        currentActivity: "The GM is thinking...",
+        currentActivity: state.gameSnapshot?.combat?.active
+          ? "resolving_combat"
+          : "narrating",
       });
 
       // Load session for dynamic context injection
