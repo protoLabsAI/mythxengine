@@ -1,7 +1,7 @@
 /**
  * Layout Components
  *
- * Reusable layout compositions for the 16-bit RPG stage system.
+ * Reusable layout compositions for the 16-bit RPG game interface.
  * These follow the design system standards documented in Storybook.
  */
 

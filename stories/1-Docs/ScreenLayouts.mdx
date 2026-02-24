@@ -15,22 +15,21 @@ ScreenFrame
     │   ├── PixelWindow (character)
     │   ├── PixelWindow (party)
     │   └── PixelWindow (clocks)
-    ├── MainStage (center)
-    │   └── [Screen Component]
+    ├── CopilotChat (center)
+    │   └── Narrative, dice, dialogue, shop — all inline
     └── GameLogDrawer (right)
-        └── Chat/Log
+        └── Event Feed
 ```
 
-## Screen Types
+## Content Delivery
 
-| Screen | Use Case | Center Content |
-|--------|----------|----------------|
-| WelcomeStage | Title, session start | Ornate window with prompt |
-| NarrativeStage | Scene transitions | Prose text, choices |
-| DialogueStage | NPC conversations | DialogueBox, responses |
-| CombatStage | Turn-based combat | Combat HUD, commands |
-| RollStage | Dice rolls | DiceDisplay, outcome |
-| MediaStage | Images, documents | Visual content |
+All game content is delivered through the CopilotChat component:
+
+| Channel | Mechanism | Examples |
+|---------|-----------|---------|
+| Narration | Chat text messages | Scene descriptions, NPC speech |
+| Rich events | Display actions (`render`) | Dice rolls, combat results, status changes |
+| Player decisions | Interactive actions (`renderAndWaitForResponse`) | Dialogue choices, shop, combat actions |
 
 ## Composition Rules
 
@@ -92,52 +91,19 @@ The left rail shows persistent status:
 
 Stack with `space-y-2` (16px gaps).
 
-## Main Stage Guidelines
+## Main Content Area
 
-### Centering Content
-
-For screens that center content (Welcome, Narrative):
+The center column hosts CopilotChat, which handles all game interaction:
 
 ```tsx
-<div className="flex-1 flex items-center justify-center">
-  <PixelWindow variant="ornate" className="max-w-lg">
-    {content}
-  </PixelWindow>
-</div>
-```
-
-### Combat HUD
-
-For combat screens, use a grid:
-
-```tsx
-<div className="grid grid-cols-12 gap-2">
-  <div className="col-span-5">
-    <PixelWindow title="PARTY" variant="simple">
-      {partyList}
-    </PixelWindow>
-  </div>
-  <div className="col-span-7">
-    <PixelWindow title="COMMANDS" variant="simple">
-      {commandGrid}
-    </PixelWindow>
-  </div>
-</div>
-```
-
-## Command Bar Pattern
-
-For player actions, place at bottom of center:
-
-```tsx
-<div className="mt-auto">
-  <PixelWindow variant="simple">
-    <div className="flex gap-2">
-      <Button variant="pixel">CONFIRM</Button>
-      <Button variant="ghost">CANCEL</Button>
-    </div>
-  </PixelWindow>
-</div>
+<CopilotChat
+  className="h-full"
+  labels={{
+    title: "Adventure",
+    initial: "The adventure awaits...",
+    placeholder: "What do you do?",
+  }}
+/>
 ```
 
 ## Motion Guidelines

@@ -46,8 +46,7 @@ import { GameSessionLayout } from "@/components/layouts";
 >
   <SplitLayout
     statusRail={<StatusRailContent />}
-    mainContent={<MainStage />}
-    commandBar={<CommandBar />}
+    mainContent={<CopilotChat />}
     drawer={<GameLogDrawer />}
   />
 </GameSessionLayout>
@@ -159,12 +158,8 @@ A flexible layout for the standard game interface with status rail, main content
 │  DRAWER (opt)    │                                 │  (optional)      │
 ├──────────────────┤  ┌─────────────────────────┐   │                  │
 │  STATUS RAIL     │  │                         │   │                  │
-│  (w-56)          │  │       Main Stage        │   │                  │
+│  (w-56)          │  │     Content Area        │   │                  │
 │                  │  │                         │   │                  │
-│                  │  └─────────────────────────┘   │                  │
-│                  │                                 │                  │
-│                  │  ┌─────────────────────────┐   │                  │
-│                  │  │     Command Bar         │   │                  │
 │                  │  └─────────────────────────┘   │                  │
 └──────────────────┴─────────────────────────────────┴──────────────────┘
 ```
@@ -174,8 +169,7 @@ import { SplitLayout } from "@/components/layouts/SplitLayout";
 
 <SplitLayout
   statusRail={<StatusRailContent />}
-  mainContent={<MainStage />}
-  commandBar={<CommandBar />}
+  mainContent={<CopilotChat />}
   drawer={<GameLogDrawer />}
   drawerPosition="right"
   secondaryDrawer={<LeftPanel />}  // Optional, appears opposite of drawer
@@ -233,8 +227,7 @@ import { SplitLayout } from "@/components/layouts/SplitLayout";
         <PixelWindow title="SITUATION">...</PixelWindow>
       </>
     }
-    mainContent={<MainStage />}
-    commandBar={<CommandBar />}
+    mainContent={<CopilotChat />}
     drawer={<GameLogDrawer />}
   />
 </GameSessionLayout>

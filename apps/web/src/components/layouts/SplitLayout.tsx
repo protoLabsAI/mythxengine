@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export interface SplitLayoutProps {
   /** Left status rail content (character, party, situation panels) */
   statusRail: React.ReactNode;
-  /** Main content area (stages) */
+  /** Main content area */
   mainContent: React.ReactNode;
   /** Bottom command bar (optional) */
   commandBar?: React.ReactNode;
@@ -34,12 +34,8 @@ export interface SplitLayoutProps {
  * │  DRAWER (opt)  │                                 │  (optional)  │
  * ├────────────────┤  ┌─────────────────────────┐   │              │
  * │  STATUS RAIL   │  │                         │   │              │
- * │                │  │       Main Stage        │   │              │
+ * │                │  │     Content Area        │   │              │
  * │                │  │                         │   │              │
- * │                │  └─────────────────────────┘   │              │
- * │                │                                 │              │
- * │                │  ┌─────────────────────────┐   │              │
- * │                │  │     Command Bar         │   │              │
  * │                │  └─────────────────────────┘   │              │
  * └────────────────┴─────────────────────────────────┴──────────────┘
  * ```
@@ -48,15 +44,14 @@ export interface SplitLayoutProps {
  * ```tsx
  * <SplitLayout
  *   statusRail={<StatusRailContent />}
- *   mainContent={<MainStage />}
- *   commandBar={<CommandBar />}
+ *   mainContent={<CopilotChat />}
  *   drawer={<GameLogDrawer />}
  * />
  *
  * // With secondary drawer
  * <SplitLayout
  *   statusRail={<StatusRailContent />}
- *   mainContent={<MainStage />}
+ *   mainContent={<CopilotChat />}
  *   drawer={<RightPanel />}
  *   secondaryDrawer={<LeftPanel />}
  * />

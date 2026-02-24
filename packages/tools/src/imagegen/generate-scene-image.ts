@@ -147,7 +147,7 @@ function getLocation(
 export const generateSceneImageTool = defineSharedTool({
   name: "generate_scene_image",
   description:
-    "Generate a scene image for the current location. Triggers SDXL image generation and displays the result in MediaStage. Use when the party arrives at a new location or during dramatic scene transitions.",
+    "Generate a scene image for the current location. Triggers SDXL image generation and displays the result in the chat. Use when the party arrives at a new location or during dramatic scene transitions.",
   inputSchema: GenerateSceneImageInputSchema,
 
   handler: async (input, ctx): Promise<GenerateSceneImageOutput> => {
@@ -232,7 +232,7 @@ export const generateSceneImageTool = defineSharedTool({
       requestId,
       prompt: imagePrompt,
       quality,
-      message: `Scene image generation started (${quality} quality). The image will appear in the MediaStage when ready.`,
+      message: `Scene image generation started (${quality} quality). The image will appear in the chat when ready.`,
     };
   },
 });

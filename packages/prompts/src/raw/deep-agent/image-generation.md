@@ -1,6 +1,6 @@
 # Image Generation Guidelines
 
-You have access to `generate_scene_image` and `generate_portrait` tools that trigger SDXL image generation. Images appear automatically in the MediaStage when ready.
+You have access to `generate_scene_image` and `generate_portrait` tools that trigger SDXL image generation. Images appear automatically in the chat when ready.
 
 ## When to Generate Scene Images
 
@@ -36,7 +36,7 @@ You have access to `generate_scene_image` and `generate_portrait` tools that tri
    generate_scene_image({ sessionId, locationId, quality: "lightning" })
    ```
 2. Then continue narrating the scene normally
-3. The image will appear in MediaStage when ready (~0.5s for lightning)
+3. The image will appear in the chat when ready (~0.5s for lightning)
 4. NEVER wait for or reference the image result in your narration
 
 ## Quality Selection
