@@ -30,6 +30,45 @@ export interface GameMenuLayoutProps {
 }
 
 /**
+ * Inner component that reads from SettingsContext.
+ * Separated so the useSettings hook is only called when the provider exists.
+ */
+function GameMenuLayoutWithSettings({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const settingsProps = useAppliedDisplaySettings();
+
+  return (
+    <GameViewport
+      maxWidth={settingsProps.viewport.maxWidth}
+      maxHeight={settingsProps.viewport.maxHeight}
+      aspectRatio={settingsProps.viewport.aspectRatio}
+      frameVariant={settingsProps.viewport.frameVariant}
+      centerOnPage={settingsProps.viewport.centerOnPage}
+    >
+      <ScreenFrame
+        effect={settingsProps.screenFrame.effect}
+        scanlines={settingsProps.screenFrame.scanlines}
+        effectsEnabled={settingsProps.screenFrame.effectsEnabled}
+      >
+        <div
+          className={cn(
+            "h-full w-full flex flex-col bg-[var(--background)] overflow-hidden",
+            className
+          )}
+        >
+          {children}
+        </div>
+      </ScreenFrame>
+    </GameViewport>
+  );
+}
+
+/**
  * GameMenuLayout - Wrapper for menu and navigation screens
  *
  * Simpler than GameSessionLayout, used for hub pages like:
@@ -46,12 +85,12 @@ export interface GameMenuLayoutProps {
  *
  * @example
  * ```tsx
- * // Using global settings (recommended)
+ * // Using global settings (requires SettingsProvider ancestor)
  * <GameMenuLayout useSettings>
  *   <TitleScreen />
  * </GameMenuLayout>
  *
- * // Manual props
+ * // Manual props (no provider needed — works in Storybook)
  * <GameMenuLayout preset="standard" screenEffect="vignette" frameVariant="ornate">
  *   <DashboardContent />
  * </GameMenuLayout>
@@ -68,38 +107,31 @@ export function GameMenuLayout({
   centerOnPage = true,
   className,
 }: GameMenuLayoutProps) {
-  // Get settings from context if enabled
-  const settingsProps = useAppliedDisplaySettings();
+  // When useSettings is true, delegate to the settings-aware inner component
+  // which calls useAppliedDisplaySettings() (requires SettingsProvider)
+  if (useSettingsFromContext) {
+    return (
+      <GameMenuLayoutWithSettings className={className}>
+        {children}
+      </GameMenuLayoutWithSettings>
+    );
+  }
 
-  // Use settings from context or props
-  const viewportProps = useSettingsFromContext
-    ? settingsProps.viewport
-    : {
-        ...viewportPresets[preset],
-        frameVariant,
-        centerOnPage,
-      };
-
-  const frameProps = useSettingsFromContext
-    ? settingsProps.screenFrame
-    : {
-        effect: screenEffect,
-        scanlines,
-        effectsEnabled,
-      };
+  // Use prop values directly — no SettingsProvider required
+  const presetValues = viewportPresets[preset];
 
   return (
     <GameViewport
-      maxWidth={viewportProps.maxWidth}
-      maxHeight={viewportProps.maxHeight}
-      aspectRatio={viewportProps.aspectRatio}
-      frameVariant={viewportProps.frameVariant}
-      centerOnPage={viewportProps.centerOnPage}
+      maxWidth={presetValues.maxWidth}
+      maxHeight={presetValues.maxHeight}
+      aspectRatio={presetValues.aspectRatio}
+      frameVariant={frameVariant}
+      centerOnPage={centerOnPage}
     >
       <ScreenFrame
-        effect={frameProps.effect}
-        scanlines={frameProps.scanlines}
-        effectsEnabled={frameProps.effectsEnabled}
+        effect={screenEffect}
+        scanlines={scanlines}
+        effectsEnabled={effectsEnabled}
       >
         <div
           className={cn(

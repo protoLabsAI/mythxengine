@@ -119,7 +119,7 @@ const themeConfigs: Record<string, {
   "deep-dungeon": {
     name: "deep-dungeon",
     genre: "dungeon",
-    effects: ["torch"],
+    effects: [],
     colors: {
       dark: {
         "--primary": "#4a4a58",
