@@ -3,7 +3,7 @@ import React from "react";
 
 /**
  * Genre Effects demonstrates the visual effects specific to each theme:
- * scanlines, CRT glow, vignette, torch flicker, and glitch.
+ * scanlines, CRT glow, vignette, torchlight glow, and glitch.
  */
 const meta: Meta = {
   title: "2 Foundation/Theme/Genre Effects",
@@ -134,16 +134,17 @@ function VignetteDemo() {
 }
 
 /**
- * Torch flicker effect demo (Dungeon)
+ * Torchlight glow demo (Dungeon)
+ * Static warm glow — torch-flicker animation removed as accessibility hazard.
  */
-function TorchFlickerDemo() {
+function TorchlightDemo() {
   return (
     <div className="space-y-4">
       <h2
         className="font-pixel text-sm"
         style={{ color: "var(--foreground)" }}
       >
-        Torch Flicker Effect (Dungeon)
+        Torchlight Glow (Dungeon)
       </h2>
       <div
         className="p-8 border-pixel-thick"
@@ -152,29 +153,27 @@ function TorchFlickerDemo() {
           borderColor: "var(--accent)",
         }}
       >
-        <div className="effect-torch">
-          <p
-            className="font-pixel text-lg"
-            style={{ color: "var(--accent)" }}
-          >
-            DUNGEON ENTRANCE
-          </p>
-          <p
-            className="mt-2"
-            style={{ color: "var(--foreground-secondary)" }}
-          >
-            The torchlight flickers, casting dancing shadows on the stone walls.
-          </p>
-        </div>
+        <p
+          className="font-pixel text-lg"
+          style={{ color: "var(--accent)" }}
+        >
+          DUNGEON ENTRANCE
+        </p>
+        <p
+          className="mt-2"
+          style={{ color: "var(--foreground-secondary)" }}
+        >
+          Warm torchlight glow on stone walls.
+        </p>
         <div
-          className="mt-4 p-4 effect-torch"
+          className="mt-4 p-4"
           style={{
             background: "var(--surface-elevated)",
             boxShadow: "0 0 32px rgba(224, 112, 32, 0.3)",
           }}
         >
           <span className="font-pixel text-xs" style={{ color: "var(--accent)" }}>
-            Flickering light source
+            Static warm light source
           </span>
         </div>
       </div>
@@ -354,7 +353,7 @@ function AllEffects() {
       <ScanlinesDemo />
       <CRTGlowDemo />
       <VignetteDemo />
-      <TorchFlickerDemo />
+      <TorchlightDemo />
       <GlitchDemo />
       <PixelShadowsDemo />
       <TransitionsDemo />
@@ -399,10 +398,10 @@ export const Vignette: Story = {
   ),
 };
 
-export const TorchFlicker: Story = {
+export const Torchlight: Story = {
   render: () => (
     <div className="p-4" style={{ background: "var(--background)" }}>
-      <TorchFlickerDemo />
+      <TorchlightDemo />
     </div>
   ),
 };

@@ -232,19 +232,6 @@ export function generateEffectCSS(theme: PixelThemeConfig): string {
 }`);
   }
 
-  if (effects.includes("torch-flicker")) {
-    lines.push(`
-@keyframes torch-flicker {
-  0%, 100% { opacity: 1; filter: brightness(1); }
-  25% { opacity: 0.95; filter: brightness(0.95); }
-  50% { opacity: 1; filter: brightness(1.05); }
-  75% { opacity: 0.97; filter: brightness(0.98); }
-}
-
-.effect-torch {
-  animation: torch-flicker 0.5s steps(4, end) infinite;
-}`);
-  }
 
   if (effects.includes("glitch")) {
     lines.push(`

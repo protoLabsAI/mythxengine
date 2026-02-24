@@ -173,7 +173,6 @@ function applyTheme(themeId: string, colorScheme: string) {
     "effect-scanlines",
     "effect-crt",
     "effect-vignette",
-    "effect-torch",
     "effect-glitch"
   );
 

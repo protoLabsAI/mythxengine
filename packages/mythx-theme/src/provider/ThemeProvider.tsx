@@ -207,7 +207,6 @@ export function ThemeProvider({
       "effect-scanlines",
       "effect-crt",
       "effect-vignette",
-      "effect-torch",
       "effect-glitch"
     );
 
@@ -215,8 +214,6 @@ export function ThemeProvider({
       if (effect !== "none") {
         if (effect === "crt-glow") {
           root.classList.add("effect-crt");
-        } else if (effect === "torch-flicker") {
-          root.classList.add("effect-torch");
         } else {
           root.classList.add(`effect-${effect}`);
         }

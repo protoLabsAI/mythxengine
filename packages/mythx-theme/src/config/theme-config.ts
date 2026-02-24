@@ -40,7 +40,6 @@ export const PixelEffectSchema = z.enum([
   "scanlines",
   "crt-glow",
   "vignette",
-  "torch-flicker",
   "glitch",
 ]);
 
