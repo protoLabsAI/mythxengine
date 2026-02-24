@@ -226,7 +226,7 @@ export function useGameStateSync(sessionId: string) {
     unsubscribes.push(
       subscribe<GMEventPayload>(`session:${sessionId}:gm`, (event) => {
         // Handle GM-specific events if needed
-        console.log("[useGameStateSync] GM event:", event.type, event.payload);
+        // Events are logged in the event bus if needed
       })
     );
 

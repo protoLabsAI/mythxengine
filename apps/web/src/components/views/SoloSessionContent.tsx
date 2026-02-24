@@ -156,7 +156,6 @@ export function SoloSessionContent({
             break;
           case "item":
             // Item opens inventory (local UI) - don't send to agent
-            console.log("[SoloSessionContent] Item action - opening inventory");
             setActionLoading(false);
             return;
           case "move":
@@ -208,11 +207,6 @@ export function SoloSessionContent({
         const startMessage = hasCharacters
           ? `[SYSTEM:START] continued_session=true sessionId=${sessionId} characterCount=${state.characters.length}`
           : `[SYSTEM:START] new_session=true worldPackId=${worldId}`;
-
-        console.log(
-          "[SoloSessionContent] Sending auto-start message:",
-          startMessage
-        );
 
         // Send start message to agent
         agent.addMessage({

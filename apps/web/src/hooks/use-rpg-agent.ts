@@ -31,13 +31,6 @@ export function useRpgAgent(sessionId: string, worldId: string) {
     return null;
   }, [sessionId, worldId]);
 
-  // Log only on valid params
-  useEffect(() => {
-    if (!validationError) {
-      console.log("[useRpgAgent] sessionId:", sessionId, "worldId:", worldId);
-    }
-  }, [sessionId, worldId, validationError]);
-
   // Provide readable context - the LangGraph agent receives these automatically
   useCopilotReadable({
     description: "Current session ID for the game",

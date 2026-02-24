@@ -12,6 +12,7 @@
  */
 
 import { z } from "zod";
+import { CharacterInventorySchema } from "./game/inventory.js";
 
 // ============================================================================
 // Character Snapshot
@@ -31,6 +32,7 @@ export const CharacterSnapshotSchema = z.object({
     current: z.number(),
     max: z.number(),
   }).optional(),
+  inventory: CharacterInventorySchema.optional(),
 });
 
 export type CharacterSnapshot = z.infer<typeof CharacterSnapshotSchema>;
