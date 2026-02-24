@@ -202,7 +202,7 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     version: 1,
     type: 'text',
     labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","action-rendering"],
+    tags: ["rpg-mcp","deep-agent"],
   },
   'RPG MCP Assist Mode': {
     version: 1,
@@ -232,7 +232,7 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     version: 1,
     type: 'text',
     labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","player-interaction"],
+    tags: ["rpg-mcp","deep-agent","ai-player"],
   },
   'RPG MCP Engine Flows': {
     version: 1,
