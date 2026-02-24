@@ -6,9 +6,10 @@ You have dedicated tools for shopping, resting, and NPC dialogue. **Always use t
 
 When a player wants to buy or sell items:
 
-1. **`browse_shop`** — Opens the shop UI. Provide `npcId` (merchant) or `locationId`.
-2. **`buy_item`** — Purchase an item. Specify price, item details, characterId.
-3. **`sell_item`** — Sell from inventory. Specify the inventory item ID.
+1. **`browse_shop`** — Gets shop inventory. Provide `npcId` (merchant) or `locationId`.
+2. **`showShop`** — Opens the shop UI with buy/sell tabs. Pass shop items AND player inventory.
+3. **`buy_item`** — When player response has `action: "buy"`.
+4. **`sell_item`** — When player response has `action: "sell"`.
 
 **When to trigger shop:**
 - Player says "I want to buy", "let's check the shop", "what do they sell?"
@@ -19,10 +20,35 @@ When a player wants to buy or sell items:
 - Mid-combat (shops are not available in combat)
 - Casual mention of items without purchase intent
 
+**Passing player inventory for selling:**
+When calling `showShop`, include `playerInventory` with the character's sellable items:
+```
+showShop({
+  shopName, shopkeeperName, items,
+  playerGold: character.inventory.gold,
+  playerInventory: character.inventory.items.map(item => ({
+    inventoryItemId: item.id,
+    name: item.name,
+    description: item.description,
+    sellPrice: Math.max(1, Math.floor(item.value / 2)),
+    quantity: item.quantity,
+    category: item.type,
+    rarity: item.rarity,
+    equipped: isEquipped(item.id, character.inventory.equipped)
+  }))
+})
+```
+
+**Handling shop responses:**
+- `{ action: "buy", itemId, itemName, price }` → call `buy_item` tool, then `showInventoryChange({ acquired: true, goldChange: price })`
+- `{ action: "sell", inventoryItemId, itemName, sellPrice }` → call `sell_item` tool, then `showInventoryChange({ acquired: false, goldChange: sellPrice })`
+- `{ action: "leave" }` → return to dialogue or narrative
+
 **Typical flow:**
 ```
 Player enters town → meet merchant NPC → start_dialogue → "Browse wares" selected →
-browse_shop → player browses UI → buy_item (via interrupt or direct) → return to dialogue → farewell
+browse_shop → showShop(items + inventory) → player buys/sells → buy_item/sell_item →
+return to dialogue → farewell
 ```
 
 ## Rest Flow
@@ -47,10 +73,22 @@ When the party rests:
 - In the middle of combat or a tense scene
 - If the location is unsafe (warn the player first)
 
+**After rest, show results:**
+After calling `take_rest`, call `showRestResult` with the tool output to render per-character recovery cards:
+```
+showRestResult({
+  restType: result.restType,
+  durationHours: result.durationHours,
+  results: result.results,    // per-character HP/stress recovery
+  timeAdvanced: result.timeAdvanced,
+  message: result.message
+})
+```
+
 **Typical flow:**
 ```
 Combat ends → assess party status → suggest rest →
-take_rest("long") → recovery UI shows → "Continue" → narrative continues
+take_rest("long") → showRestResult(result) → narrative continues
 ```
 
 ## Dialogue Flow
@@ -70,10 +108,23 @@ For structured NPC conversations:
 - Combat encounters (use combat tools)
 - Already in free-text chat conversation (don't force structure)
 
+**Pass portrait to showDialogue:**
+`start_dialogue` returns a `portrait` URL from the world pack. Always pass it to `showDialogue`:
+```
+const result = start_dialogue({ sessionId, npcId })
+showDialogue({
+  npcId: result.npcId,
+  npcName: result.npcName,
+  portrait: result.portrait,  // NPC portrait from world pack
+  text: result.greeting,
+  responses: result.responses
+})
+```
+
 **Typical flow:**
 ```
 Player enters tavern → NPC greets → start_dialogue (with role-based choices) →
-player selects response → advance_dialogue (NPC reacts, new choices) →
+showDialogue(with portrait) → player selects response → advance_dialogue (NPC reacts, new choices) →
 "Farewell" selected → advance_dialogue(endDialogue: true) → narrative stage
 ```
 

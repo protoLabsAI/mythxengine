@@ -7,7 +7,7 @@ import { CombatActionForm } from "@/components/interrupts/forms/CombatActionForm
 import { PlayerActionForm } from "@/components/interrupts/forms/PlayerActionForm";
 import { ConfirmationForm } from "@/components/interrupts/forms/ConfirmationForm";
 import { SelectionForm } from "@/components/interrupts/forms/SelectionForm";
-import type { DialogueContent, ShopContent, ShopItemDisplay } from "@/components/stage/types";
+import type { DialogueContent, ShopContent, ShopItemDisplay, PlayerInventoryItem } from "@/components/stage/types";
 import type { SelectionOption, InterruptRequest } from "@/components/interrupts/types";
 
 /**
@@ -59,7 +59,7 @@ function useShowDialogue() {
 function useShowShop() {
   useCopilotAction({
     name: "showShop",
-    description: "Display shop interface for item purchases. Agent waits for player to complete shopping.",
+    description: "Display shop interface for buying and selling items. Agent waits for player to complete shopping.",
     parameters: [
       { name: "shopName", type: "string", description: "Shop display name", required: true },
       { name: "shopkeeperName", type: "string", description: "Shopkeeper NPC name", required: false },
@@ -67,6 +67,7 @@ function useShowShop() {
       { name: "items", type: "object", description: "Available items array", required: true },
       { name: "playerGold", type: "number", description: "Player's current gold", required: true },
       { name: "flavor", type: "string", description: "Flavor text", required: false },
+      { name: "playerInventory", type: "object[]", description: "Player inventory items for selling. Each object has: inventoryItemId, name, description, sellPrice, quantity, category, rarity, equipped (boolean)", required: false },
     ],
     renderAndWaitForResponse: ({ args, respond }) => {
       const content: ShopContent = {
@@ -76,10 +77,15 @@ function useShowShop() {
         items: args.items as ShopItemDisplay[],
         playerGold: args.playerGold as number,
         flavor: args.flavor as string | undefined,
+        playerInventory: args.playerInventory as PlayerInventoryItem[] | undefined,
       };
 
       const handleBuy = (item: ShopItemDisplay) => {
         respond?.({ action: "buy", itemId: item.itemId, itemName: item.name, price: item.price });
+      };
+
+      const handleSell = (item: PlayerInventoryItem) => {
+        respond?.({ action: "sell", inventoryItemId: item.inventoryItemId, itemName: item.name, sellPrice: item.sellPrice });
       };
 
       const handleLeave = () => {
@@ -90,6 +96,7 @@ function useShowShop() {
         <ShopStage
           content={content}
           onBuy={handleBuy}
+          onSell={handleSell}
           onLeave={handleLeave}
         />
       );

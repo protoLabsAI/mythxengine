@@ -7,6 +7,8 @@ import { AttackResultCard, type AttackResultCardProps } from "@/components/game-
 import { CharacterUpdateCard, type CharacterUpdateCardProps } from "@/components/game-events/CharacterUpdateCard";
 import { StressChangeCard, type StressChangeCardProps } from "@/components/game-events/StressChangeCard";
 import { ClockTickCard, type ClockTickCardProps } from "@/components/game-events/ClockTickCard";
+import { RestResultCard, type RestResultCardProps, type CharacterRestDisplay } from "@/components/game-events/RestResultCard";
+import { InventoryChangeCard, type InventoryChangeCardProps } from "@/components/game-events/InventoryChangeCard";
 import { GameInteractionActions } from "./use-game-interaction-actions";
 
 /**
@@ -208,6 +210,74 @@ function useShowClockTick() {
 }
 
 /**
+ * Hook to register showRestResult action
+ */
+function useShowRestResult() {
+  useCopilotAction({
+    name: "showRestResult",
+    description: "Display rest recovery results showing per-character HP and stress recovery",
+    parameters: [
+      { name: "restType", type: "string", description: "Type of rest (short, long, camp)", required: true },
+      { name: "durationHours", type: "number", description: "Duration in hours", required: true },
+      { name: "results", type: "object[]", description: "Per-character recovery results. Each object has: characterName (string), hpRecovered (number), hpBefore (number), hpAfter (number), hpMax (number), stressRecovered (number), stressBefore (number), stressAfter (number), conditionsCleared (string[])", required: true },
+      { name: "timeAdvanced", type: "number", description: "Time advanced in minutes", required: true },
+      { name: "message", type: "string", description: "Flavor message about the rest", required: false },
+    ],
+    render: ({ args }) => {
+      const results = (args.results as Record<string, unknown>[])?.map((r): CharacterRestDisplay => ({
+        characterName: r.characterName as string,
+        hpRecovered: r.hpRecovered as number,
+        hpBefore: r.hpBefore as number,
+        hpAfter: r.hpAfter as number,
+        hpMax: r.hpMax as number,
+        stressRecovered: r.stressRecovered as number,
+        stressBefore: r.stressBefore as number,
+        stressAfter: r.stressAfter as number,
+        conditionsCleared: (r.conditionsCleared as string[]) ?? [],
+      })) ?? [];
+
+      const props: RestResultCardProps = {
+        restType: args.restType as RestResultCardProps["restType"],
+        durationHours: args.durationHours as number,
+        results,
+        timeAdvanced: args.timeAdvanced as number,
+        message: args.message as string | undefined,
+      };
+      return <RestResultCard {...props} />;
+    },
+  });
+}
+
+/**
+ * Hook to register showInventoryChange action
+ */
+function useShowInventoryChange() {
+  useCopilotAction({
+    name: "showInventoryChange",
+    description: "Display item acquisition or sale with gold change",
+    parameters: [
+      { name: "characterName", type: "string", description: "Character who gained/lost the item", required: true },
+      { name: "itemName", type: "string", description: "Item name", required: true },
+      { name: "acquired", type: "boolean", description: "True if acquired, false if sold/lost", required: true },
+      { name: "quantity", type: "number", description: "Quantity changed", required: true },
+      { name: "goldChange", type: "number", description: "Gold spent (if buying) or earned (if selling)", required: false },
+      { name: "currentGold", type: "number", description: "Current gold after transaction", required: false },
+    ],
+    render: ({ args }) => {
+      const props: InventoryChangeCardProps = {
+        characterName: args.characterName as string,
+        itemName: args.itemName as string,
+        acquired: args.acquired as boolean,
+        quantity: args.quantity as number,
+        goldChange: args.goldChange as number | undefined,
+        currentGold: args.currentGold as number | undefined,
+      };
+      return <InventoryChangeCard {...props} />;
+    },
+  });
+}
+
+/**
  * Wrapper component that registers all game event display actions
  *
  * Mount this inside the CopilotKit provider to enable all display actions
@@ -220,6 +290,8 @@ export function GameEventActions() {
   useShowCharacterUpdate();
   useShowStressChange();
   useShowClockTick();
+  useShowRestResult();
+  useShowInventoryChange();
 
   return <GameInteractionActions />;
 }

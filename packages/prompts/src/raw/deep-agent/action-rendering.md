@@ -32,6 +32,8 @@ After calling a game tool, call the corresponding frontend action to render a ri
 | `update_character` | `showCharacterUpdate` | HP/condition/item changes |
 | `push_roll`, `resist_consequence` | `showStressChange` | Stress bar with trauma warnings |
 | `tick_clock` | `showClockTick` | Clock progression visualization |
+| `take_rest` | `showRestResult` | Per-character HP/stress recovery cards |
+| `buy_item` / `sell_item` | `showInventoryChange` | Item acquired/sold with gold change |
 
 **Always call the display action AFTER the tool succeeds.** This renders a rich card inline in the chat alongside your narrative text.
 

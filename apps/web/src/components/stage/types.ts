@@ -37,6 +37,8 @@ export interface ShopContent {
   playerGold: number;
   /** Flavor text */
   flavor?: string;
+  /** Player's inventory items available for selling */
+  playerInventory?: PlayerInventoryItem[];
 }
 
 export interface ShopItemDisplay {
@@ -47,4 +49,21 @@ export interface ShopItemDisplay {
   quantity: number;
   category: string;
   rarity: string;
+}
+
+/**
+ * Player inventory item for the sell panel
+ */
+export interface PlayerInventoryItem {
+  /** Inventory item instance ID */
+  inventoryItemId: string;
+  name: string;
+  description: string;
+  /** Sell value (typically 50% of item value) */
+  sellPrice: number;
+  quantity: number;
+  category: string;
+  rarity: string;
+  /** Whether the item is currently equipped */
+  equipped: boolean;
 }

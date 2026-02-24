@@ -72,6 +72,23 @@ interface CharacterUpdatedPayload {
   changes: Record<string, unknown>;
 }
 
+interface PartyRestedPayload {
+  restType: "short" | "long" | "camp";
+  durationHours: number;
+  results: Array<{
+    characterId: string;
+    characterName: string;
+    hpRecovered: number;
+    hpBefore: number;
+    hpAfter: number;
+    hpMax: number;
+    stressRecovered: number;
+    stressBefore: number;
+    stressAfter: number;
+    conditionsCleared: string[];
+  }>;
+}
+
 // ============================================================================
 // Game Event Types
 // ============================================================================
@@ -82,7 +99,8 @@ export type GameEventType =
   | "DAMAGE_DEALT"
   | "STRESS_CHANGED"
   | "CLOCK_TICKED"
-  | "CHARACTER_UPDATED";
+  | "CHARACTER_UPDATED"
+  | "PARTY_RESTED";
 
 export interface GameEvent {
   id: string;
@@ -191,6 +209,15 @@ export function useGameEventFeed(sessionId: string) {
       })
     );
 
+    // GM events: PARTY_RESTED
+    unsubscribes.push(
+      subscribe(`session:${sessionId}:gm`, (event) => {
+        if (event.type === "PARTY_RESTED") {
+          addEvent("PARTY_RESTED", event);
+        }
+      })
+    );
+
     return () => {
       unsubscribes.forEach((unsub) => {
         unsub();
@@ -213,4 +240,5 @@ export type {
   StressChangedPayload,
   ClockTickedPayload,
   CharacterUpdatedPayload,
+  PartyRestedPayload,
 };

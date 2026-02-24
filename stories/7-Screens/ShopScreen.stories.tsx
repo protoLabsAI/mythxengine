@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { ShopStage } from "@/components/stage/ShopStage";
 import { ScreenFrame } from "@/components/layouts/ScreenFrame";
-import type { ShopContent, ShopItemDisplay } from "@/components/stage/types";
+import type { ShopContent, ShopItemDisplay, PlayerInventoryItem } from "@/components/stage/types";
 
 const meta: Meta<typeof ShopStage> = {
   title: "7 Screens/ShopScreen",
@@ -101,6 +101,69 @@ export const EmptyShop: Story = {
       ...mockShop,
       items: [],
       flavor: "Shelves are bare. The shopkeeper shrugs apologetically.",
+    },
+  },
+};
+
+const mockInventory: PlayerInventoryItem[] = [
+  {
+    inventoryItemId: "inv-1",
+    name: "Old Longsword",
+    description: "A well-worn blade, nicked and dull",
+    sellPrice: 15,
+    quantity: 1,
+    category: "weapon",
+    rarity: "common",
+    equipped: false,
+  },
+  {
+    inventoryItemId: "inv-2",
+    name: "Leather Armor",
+    description: "Standard-issue leather armor",
+    sellPrice: 5,
+    quantity: 1,
+    category: "armor",
+    rarity: "common",
+    equipped: true,
+  },
+  {
+    inventoryItemId: "inv-3",
+    name: "Healing Potion",
+    description: "Restores 2d4+2 HP",
+    sellPrice: 25,
+    quantity: 3,
+    category: "potion",
+    rarity: "common",
+    equipped: false,
+  },
+  {
+    inventoryItemId: "inv-4",
+    name: "Ruby Amulet",
+    description: "A glimmering red gem set in gold filigree",
+    sellPrice: 125,
+    quantity: 1,
+    category: "accessory",
+    rarity: "rare",
+    equipped: false,
+  },
+];
+
+export const WithSellTab: Story = {
+  args: {
+    content: {
+      ...mockShop,
+      playerInventory: mockInventory,
+    },
+  },
+};
+
+export const SellOnlyInventory: Story = {
+  args: {
+    content: {
+      ...mockShop,
+      items: [],
+      playerInventory: mockInventory,
+      flavor: "The shopkeeper eyes your pack. 'Got anything interesting to sell?'",
     },
   },
 };

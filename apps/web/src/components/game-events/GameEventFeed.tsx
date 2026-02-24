@@ -11,6 +11,7 @@ import {
   type StressChangedPayload,
   type ClockTickedPayload,
   type CharacterUpdatedPayload,
+  type PartyRestedPayload,
 } from "@/hooks/use-game-event-feed";
 import { DiceRollCard } from "./DiceRollCard";
 import { TestOutcomeCard } from "./TestOutcomeCard";
@@ -18,6 +19,7 @@ import { AttackResultCard } from "./AttackResultCard";
 import { StressChangeCard } from "./StressChangeCard";
 import { ClockTickCard } from "./ClockTickCard";
 import { CharacterUpdateCard } from "./CharacterUpdateCard";
+import { RestResultCard } from "./RestResultCard";
 
 // ============================================================================
 // Event Card Renderer
@@ -113,6 +115,19 @@ function renderEvent(event: GameEvent) {
           key={event.id}
           characterName={p.characterName}
           changes={changes}
+        />
+      );
+    }
+
+    case "PARTY_RESTED": {
+      const p = event.payload as PartyRestedPayload;
+      return (
+        <RestResultCard
+          key={event.id}
+          restType={p.restType}
+          durationHours={p.durationHours}
+          results={p.results}
+          timeAdvanced={p.durationHours * 60}
         />
       );
     }

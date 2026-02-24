@@ -37,6 +37,8 @@ export interface StartDialogueOutput {
   greeting: string;
   responses: string[];
   narrativeRole?: string;
+  /** NPC portrait URL from world pack (pass to showDialogue) */
+  portrait?: string;
 }
 
 /**
@@ -77,6 +79,7 @@ export const startDialogueTool = defineSharedTool({
     // Load NPC from world pack
     let npcName = "Unknown";
     let narrativeRole: string | undefined;
+    let portrait: string | undefined;
     let greeting = input.greeting ?? "...";
     let responses = input.responses ?? [];
 
@@ -98,6 +101,7 @@ export const startDialogueTool = defineSharedTool({
         if (npc) {
           npcName = npc.name;
           narrativeRole = npc.narrativeRole;
+          portrait = npc.images?.portrait?.url;
 
           // Auto-generate greeting from NPC data if not provided
           if (!input.greeting) {
@@ -156,6 +160,7 @@ export const startDialogueTool = defineSharedTool({
       greeting,
       responses,
       narrativeRole,
+      portrait,
     };
   },
 });
