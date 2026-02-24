@@ -6,7 +6,6 @@ import { SoloSessionContent } from "@/components/views";
 import { GameSessionLayout } from "@/components/layouts";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
-import { InterruptProvider } from "@/contexts/InterruptContext";
 import { StageProvider } from "@/contexts/StageContext";
 
 // ============================================================================
@@ -75,12 +74,10 @@ export default function GameSessionClient() {
         <EventBusProvider sessionId={sessionId}>
           <GameStateProvider sessionId={sessionId}>
             <StageProvider>
-              <InterruptProvider sessionId={sessionId}>
-                <SoloSessionContent
-                  sessionId={sessionId}
-                  worldId={worldId}
-                />
-              </InterruptProvider>
+              <SoloSessionContent
+                sessionId={sessionId}
+                worldId={worldId}
+              />
             </StageProvider>
           </GameStateProvider>
         </EventBusProvider>

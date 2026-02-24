@@ -7,7 +7,6 @@ import type { GameSnapshot } from "@rpg-mcp/types";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
 import { DialogProvider } from "@/contexts/DialogContext";
-import { InterruptProvider } from "@/contexts/InterruptContext";
 import { GameEventActions } from "@/hooks/use-game-event-actions";
 import { GameStateRenderer } from "@/hooks/use-game-state-render";
 
@@ -56,14 +55,13 @@ export function CopilotProvider({
  * Full game session provider stack
  *
  * Hierarchy:
- * CopilotProvider > GameStateProvider > EventBusProvider > DialogProvider > InterruptProvider
+ * CopilotProvider > GameStateProvider > EventBusProvider > DialogProvider
  *
  * This provides:
- * - CopilotKit agent integration
+ * - CopilotKit agent integration (includes interactive actions for player input)
  * - Game state management (characters, combat, time)
  * - Real-time event bus via WebSocket
  * - Dialog/modal queue system
- * - Agent interrupt handling for player input
  */
 export function GameSessionProvider({
   children,
@@ -79,9 +77,7 @@ export function GameSessionProvider({
       <GameStateProvider sessionId={sessionId} initialSnapshot={initialSnapshot}>
         <EventBusProvider sessionId={sessionId}>
           <DialogProvider>
-            <InterruptProvider sessionId={sessionId}>
-              {children}
-            </InterruptProvider>
+            {children}
           </DialogProvider>
         </EventBusProvider>
       </GameStateProvider>

@@ -18,7 +18,6 @@ import { InventoryPanel } from "@/components/inventory";
 import { MainStage, CommandBar } from "@/components/stage";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
-import { InterruptOverlay } from "@/components/interrupts";
 import { cn } from "@/lib/utils";
 
 /**
@@ -309,8 +308,6 @@ export function SoloView({
         drawerPosition="right"
         statusRailWidth="w-56"
       />
-      {/* Interrupt overlay for forms */}
-      <InterruptOverlay />
     </div>
   );
 }
