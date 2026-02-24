@@ -43,6 +43,8 @@ export interface SettingsOverlayProps {
   audioAvailable?: boolean;
   /** Tabs to hide (e.g., ["ai"] for non-admin users) */
   hiddenTabs?: Array<"display" | "audio" | "session" | "ai">;
+  /** Called on display setting changes for live preview (theme, effects, etc.) */
+  onPreviewDisplay?: (display: DisplaySettings) => void;
   /** Additional CSS classes for the dialog content */
   className?: string;
 }
@@ -83,6 +85,7 @@ export function SettingsOverlay({
   aiModels,
   audioAvailable = false,
   hiddenTabs = [],
+  onPreviewDisplay,
   className,
 }: SettingsOverlayProps) {
   // Filter out hidden tabs
@@ -189,9 +192,10 @@ export function SettingsOverlay({
               <PixelTabPanel id="display" activeTab={activeTab}>
                 <DisplayTab
                   settings={localSettings.display}
-                  onChange={(display) =>
-                    setLocalSettings((s) => ({ ...s, display }))
-                  }
+                  onChange={(display) => {
+                    setLocalSettings((s) => ({ ...s, display }));
+                    onPreviewDisplay?.(display);
+                  }}
                 />
               </PixelTabPanel>
             )}

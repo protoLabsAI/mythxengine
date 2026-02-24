@@ -106,11 +106,13 @@ class SDXLPipeline:
         )
 
         # Compile for speed (PyTorch 2.0+)
+        # Use "default" mode instead of "reduce-overhead" — CUDA graphs in
+        # reduce-overhead mode cause subprocess crashes in Docker containers.
         if self.config.use_torch_compile and not self._compiled:
             try:
-                logger.info("Compiling model with torch.compile...")
+                logger.info("Compiling model with torch.compile (default mode)...")
                 self._pipe.unet = torch.compile(
-                    self._pipe.unet, mode="reduce-overhead", fullgraph=True
+                    self._pipe.unet, mode="default", fullgraph=False
                 )
                 self._compiled = True
                 logger.info("Model compiled successfully")

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
+import { useSettingsHotkey } from "@/components/settings/SettingsHotkeyProvider";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/date-utils";
 import { PixelWindow } from "@/components/fantasy";
@@ -102,6 +103,7 @@ interface StatsData {
  * ```
  */
 export function DashboardClient() {
+  const { openSettings } = useSettingsHotkey();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<StatsData>({ sessions: 0, characters: 0, worlds: 0, hoursPlayed: 0 });
   const [sessions, setSessions] = useState<SessionData[]>([]);
@@ -198,7 +200,7 @@ export function DashboardClient() {
   const recentSession = sessions[0];
 
   return (
-    <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="vignette">
+    <GameMenuLayout useSettings>
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header Bar */}
         <header
@@ -231,6 +233,13 @@ export function DashboardClient() {
             >
               WORLDS
             </Link>
+            <button
+              onClick={() => openSettings()}
+              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              aria-label="Open settings"
+            >
+              SETTINGS
+            </button>
           </nav>
         </header>
 

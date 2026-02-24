@@ -71,23 +71,30 @@ export function SettingsHotkeyProvider({
 }: SettingsHotkeyProviderProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [initialTab, setInitialTab] = React.useState<"display" | "audio" | "session" | "ai">("display");
+  const settingsSnapshotRef = React.useRef<typeof settings | null>(null);
 
   // Get user role
   const { isAdmin, isLoading: userLoading } = useUser();
 
   // Get settings context
-  const { settings, updateSettings, resetToDefaults } = useSettings();
+  const { settings, updateSettings, updateDisplay, resetToDefaults } = useSettings();
 
-  // Open settings handler
+  // Open settings handler — snapshot current settings for Cancel restore
   const openSettings = React.useCallback((tab?: "display" | "audio" | "session" | "ai") => {
     if (tab) setInitialTab(tab);
+    settingsSnapshotRef.current = { ...settings, display: { ...settings.display } };
     setIsOpen(true);
-  }, []);
+  }, [settings]);
 
   // Close settings handler
   const closeSettings = React.useCallback(() => {
+    // Restore snapshot on Cancel (non-save close)
+    if (settingsSnapshotRef.current) {
+      updateSettings(settingsSnapshotRef.current);
+      settingsSnapshotRef.current = null;
+    }
     setIsOpen(false);
-  }, []);
+  }, [updateSettings]);
 
   // Register hotkey
   useHotkey(
@@ -101,12 +108,21 @@ export function SettingsHotkeyProvider({
     closeSettings
   );
 
-  // Handle save
+  // Handle save — clear snapshot so close doesn't restore
   const handleSave = React.useCallback(
     (newSettings: typeof settings) => {
+      settingsSnapshotRef.current = null;
       updateSettings(newSettings);
     },
     [updateSettings]
+  );
+
+  // Handle live display preview
+  const handlePreviewDisplay = React.useCallback(
+    (display: typeof settings.display) => {
+      updateDisplay(display);
+    },
+    [updateDisplay]
   );
 
   // Handle reset defaults
@@ -143,6 +159,7 @@ export function SettingsHotkeyProvider({
         initialTab={initialTab}
         settings={settings}
         onSave={handleSave}
+        onPreviewDisplay={handlePreviewDisplay}
         sessionInfo={sessionInfo}
         onClearData={onClearData}
         onExportData={onExportData}
