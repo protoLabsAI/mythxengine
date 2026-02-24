@@ -5,7 +5,7 @@ import {
   EffectSelector,
   PositionEffectSelector,
 } from "@/components/game/PositionSelector";
-import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
+import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
  * PositionSelector allows GM to set position (risk level) before a roll.

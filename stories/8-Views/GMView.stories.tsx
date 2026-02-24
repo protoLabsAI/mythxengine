@@ -11,7 +11,7 @@ import {
   GMGuidancePanel,
   type TestOutcome,
 } from "@/components/game";
-import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
+import type { Position, EffectLevel } from "@rpg-mcp/types";
 import {
   mockParty,
   mockNPCs,

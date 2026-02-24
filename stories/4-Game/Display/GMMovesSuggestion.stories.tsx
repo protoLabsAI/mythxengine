@@ -4,10 +4,9 @@ import {
   GMMoveBadge,
   GMGuidancePanel,
   getSuggestedMoves,
-  type GMMove,
 } from "@/components/game/GMMovesSuggestion";
 import { OutcomeBadge } from "@/components/game/OutcomeBadge";
-import type { OutcomeType, Position } from "@/components/game/OutcomeBadge";
+import type { GMMove, OutcomeType, Position } from "@rpg-mcp/types";
 
 /**
  * GMMovesSuggestion displays suggested GM moves based on outcome and position.

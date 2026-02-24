@@ -5,7 +5,7 @@ import {
   type OutcomePanelMode,
 } from "@/components/game/OutcomePanel";
 import type { TestOutcome } from "@/components/game/OutcomeDisplay";
-import type { OutcomeType } from "@/components/game/OutcomeBadge";
+import type { OutcomeType } from "@rpg-mcp/types";
 
 /**
  * OutcomePanel displays recent dice roll outcomes.

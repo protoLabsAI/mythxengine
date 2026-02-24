@@ -5,7 +5,7 @@ import {
   OutcomeDisplayInline,
   type TestOutcome,
 } from "@/components/game/OutcomeDisplay";
-import type { OutcomeType, Position, EffectLevel } from "@/components/game/OutcomeBadge";
+import type { OutcomeType, Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
  * OutcomeDisplay shows complete test results including roll, margin, position/effect, and GM moves.

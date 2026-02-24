@@ -5,10 +5,8 @@ import {
   PositionBadge,
   EffectBadge,
   PositionEffectBadge,
-  type OutcomeType,
-  type Position,
-  type EffectLevel,
 } from "@/components/game/OutcomeBadge";
+import type { OutcomeType, Position, EffectLevel } from "@rpg-mcp/types";
 
 // Shared constant for all outcome types
 const ALL_OUTCOMES: OutcomeType[] = [

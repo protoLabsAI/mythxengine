@@ -5,7 +5,7 @@ import {
   type GMQuickAction,
 } from "@/components/game/GMToolsPanel";
 import type { TestOutcome } from "@/components/game/OutcomeDisplay";
-import type { Position, EffectLevel } from "@/components/game/OutcomeBadge";
+import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
  * GMToolsPanel provides GM tools for roll framing and quick actions.
