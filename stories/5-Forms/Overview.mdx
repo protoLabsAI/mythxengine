@@ -2,56 +2,36 @@ import { Meta } from "@storybook/addon-docs/blocks";
 
 <Meta title="5-Forms/Overview" />
 
-# Forms (Interrupt System)
+# Forms (Game Interaction)
 
-Forms handle player input during gameplay. They're displayed as modal overlays that pause the game flow until the player responds.
+Forms handle player input during gameplay. They're rendered by CopilotKit's `renderAndWaitForResponse` within the chat interface, pausing the agent until the player responds.
 
 ## Architecture
 
-The interrupt system uses a React context-based queue:
+Forms are rendered inline by CopilotKit interactive actions:
 
 ```tsx
-// InterruptProvider manages the queue
-<InterruptProvider>
-  <GameContent />
-  <InterruptOverlay /> {/* Renders active interrupt */}
-</InterruptProvider>
-```
-
-```tsx
-// Request an interrupt from game code
-const { requestInterrupt } = useInterrupt();
-const result = await requestInterrupt({
-  type: "player_action",
-  title: "What do you do?",
-  suggestions: ["Attack", "Defend", "Flee"],
+// In use-game-interaction-actions.tsx
+useCopilotAction({
+  name: "proposeAction",
+  renderAndWaitForResponse: ({ respond }) => (
+    <PlayerActionForm
+      interrupt={interruptData}
+      onSubmit={(response) => respond(response)}
+      onCancel={() => respond(null)}
+    />
+  ),
 });
 ```
 
-## Form Types
+## Available Forms
 
 ### Player Actions
 
 - **PlayerActionForm** - Free-form action input with suggestions
-- **FreeTextForm** - Open-ended text input for dialogue/descriptions
 - **SelectionForm** - Choose from a list of options
 - **ConfirmationForm** - Yes/no decisions
-
-### Combat
-
 - **CombatActionForm** - Combat action selection with targets
-- **RollTestForm** - Dice rolling interface
-
-### FitD Mechanics
-
-- **PositionEffectForm** - GM sets position and effect before roll
-- **PushRollForm** - Spend stress to improve a failed roll
-- **ResistConsequenceForm** - Spend stress to reduce consequences
-
-### Infrastructure
-
-- **InterruptRouter** - Routes interrupt types to appropriate forms
-- **InterruptOverlay** - Modal container with backdrop
 
 ## Mock Data
 
@@ -69,7 +49,7 @@ import { interrupts, mockFormProps, createMockInterrupt } from "./_mocks";
 
 ### Form Layout
 
-- Center forms vertically and horizontally
+- Forms render inline within the CopilotKit chat
 - Use `PixelWindow` for form containers
 - Include clear title and instructions
 - Primary action on right, cancel on left
@@ -83,9 +63,8 @@ import { interrupts, mockFormProps, createMockInterrupt } from "./_mocks";
 ### Accessibility
 
 - All forms are keyboard navigable
-- Focus trapping within the overlay
-- Escape key cancels (when appropriate)
 - Clear focus indicators on all interactive elements
+- Escape key cancels (when appropriate)
 
 ### State Handling
 
