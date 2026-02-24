@@ -217,6 +217,19 @@ export const updateCharacterTool = defineSharedTool({
           characterId: input.characterId,
           characterName: character.name,
           changes: { updates: changes },
+          character: {
+            id: input.characterId,
+            name: character.name,
+            hp: character.hp.current,
+            maxHp: character.hp.max,
+            conditions: character.conditions.map((c) => c.name),
+            isPlayer: Object.values(session.players ?? {}).some(
+              (p) => p.characterId === input.characterId
+            ),
+            stress: character.stress
+              ? { current: character.stress.current, max: character.stress.max }
+              : undefined,
+          },
         },
         "update_character"
       );

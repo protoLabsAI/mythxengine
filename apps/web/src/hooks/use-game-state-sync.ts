@@ -9,7 +9,10 @@ import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot } from "@rpg-mcp/t
  * Event payload types for game state sync
  */
 interface CharacterUpdatedPayload {
-  character: CharacterSnapshot;
+  characterId: string;
+  characterName: string;
+  changes: Record<string, unknown>;
+  character?: CharacterSnapshot;
 }
 
 interface CombatPayload {
@@ -145,29 +148,17 @@ export function useGameStateSync(sessionId: string) {
 
     const unsubscribes: Array<() => void> = [];
 
-    // Subscribe to character updates
+    // Subscribe to character updates (CHARACTER_UPDATED, STRESS_CHANGED, TRAUMA_GAINED)
     unsubscribes.push(
       subscribe<CharacterUpdatedPayload>(`session:${sessionId}:character`, (event) => {
-        if (event.type === "CHARACTER_UPDATED" && event.payload?.character) {
-          dispatch({ type: "UPDATE_CHARACTER", payload: event.payload.character });
-        }
-      })
-    );
-
-    // Subscribe to combat updates
-    unsubscribes.push(
-      subscribe<CombatPayload>(`session:${sessionId}:combat`, (event) => {
-        const combatEvents = ["COMBAT_STARTED", "COMBAT_ENDED", "TURN_ADVANCED", "DAMAGE_DEALT", "DAMAGE_TAKEN"];
-        if (combatEvents.includes(event.type) && event.payload?.combat !== undefined) {
-          dispatch({ type: "UPDATE_COMBAT", payload: event.payload.combat });
-        }
-      })
-    );
-
-    // Subscribe to character-specific updates (stress, trauma, etc.)
-    unsubscribes.push(
-      subscribe<unknown>(`session:${sessionId}:character`, (event) => {
         switch (event.type) {
+          case "CHARACTER_UPDATED": {
+            // Use the full character snapshot from the payload if available
+            if (event.payload?.character) {
+              dispatch({ type: "UPDATE_CHARACTER", payload: event.payload.character });
+            }
+            break;
+          }
           case "STRESS_CHANGED": {
             if (hasStressChangedPayload(event.payload)) {
               dispatch({
@@ -182,19 +173,27 @@ export function useGameStateSync(sessionId: string) {
             break;
           }
           case "TRAUMA_GAINED": {
+            // Trauma events don't include a full snapshot, so we log for awareness.
+            // The character will be updated on the next CHARACTER_UPDATED or snapshot sync.
             if (hasTraumaGainedPayload(event.payload)) {
-              dispatch({
-                type: "UPDATE_CHARACTER",
-                payload: {
-                  id: event.payload.characterId,
-                  name: event.payload.characterName,
-                  traumaAdded: event.payload.trauma,
-                  totalTraumas: event.payload.totalTraumas,
-                } as unknown as CharacterSnapshot,
-              });
+              console.log(
+                "[useGameStateSync] Trauma gained:",
+                event.payload.characterName,
+                event.payload.trauma
+              );
             }
             break;
           }
+        }
+      })
+    );
+
+    // Subscribe to combat updates
+    unsubscribes.push(
+      subscribe<CombatPayload>(`session:${sessionId}:combat`, (event) => {
+        const combatEvents = ["COMBAT_STARTED", "COMBAT_ENDED", "TURN_ADVANCED", "DAMAGE_DEALT", "DAMAGE_TAKEN"];
+        if (combatEvents.includes(event.type) && event.payload?.combat !== undefined) {
+          dispatch({ type: "UPDATE_COMBAT", payload: event.payload.combat });
         }
       })
     );
