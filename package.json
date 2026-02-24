@@ -51,6 +51,9 @@
       "@ag-ui/client": "0.0.42",
       "@ag-ui/core": "0.0.42",
       "@ag-ui/encoder": "0.0.42"
+    },
+    "patchedDependencies": {
+      "payload@3.77.0": "patches/payload@3.77.0.patch"
     }
   }
 }
