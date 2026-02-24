@@ -1,0 +1,84 @@
+#!/bin/bash
+# Guard against dangerous bash patterns that can break Claude Code sessions.
+#
+# Rules enforced:
+# 1. Never cd into .worktrees/ — if the worktree gets deleted, CWD becomes
+#    invalid and posix_spawn fails for ALL subsequent commands (session death).
+# 2. Never force push to main or use --admin to bypass branch protection.
+# 3. Never push directly to main — all changes go through PRs.
+#
+# Uses jq to parse stdin JSON and outputs permissionDecision JSON on stdout.
+
+set -euo pipefail
+
+INPUT=$(cat)
+COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+
+# Strip heredoc content to avoid false positives from PR bodies, etc.
+STRIPPED=$(echo "$COMMAND" | sed '/<<.*EOF/,/^EOF/d; /<<.*END/,/^END/d')
+# Strip quotes from arguments so "cd '.worktrees/foo'" still matches
+STRIPPED=$(echo "$STRIPPED" | sed "s/['\"]//g")
+
+# Guard: cd into worktree paths
+if echo "$STRIPPED" | grep -qE '(^[[:space:]]*|&&[[:space:]]*|\|\|[[:space:]]*|;[[:space:]]*)cd[[:space:]]+[^ ]*\.worktrees'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: Never cd into worktree directories. If the worktree is deleted while it is your CWD, ALL bash commands fail for the rest of the session. Use absolute paths or git -C <path> instead."
+    }
+  }'
+  exit 0
+fi
+
+# Guard: force push to main
+if echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]].*(-f|--force|--force-with-lease)' && \
+   echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]].*\b(main|master)\b'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: Never force push to main/master. Create a feature branch and open a PR instead."
+    }
+  }'
+  exit 0
+fi
+
+# Guard: git push --force without explicit branch
+if echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]]+(-f|--force|--force-with-lease)[[:space:]]*$'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: Force push without specifying a branch is dangerous. Specify the branch explicitly: git push --force origin <branch-name>"
+    }
+  }'
+  exit 0
+fi
+
+# Guard: gh pr merge --admin (bypasses branch protection)
+if echo "$STRIPPED" | grep -qE 'gh[[:space:]]+pr[[:space:]]+merge[[:space:]].*--admin'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: Never use --admin to bypass branch protection. All PRs must pass required checks before merging."
+    }
+  }'
+  exit 0
+fi
+
+# Guard: git push directly to main (non-force, bypasses PR workflow)
+if echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]]+(origin[[:space:]]+)?\b(main|master)\b[[:space:]]*$'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: Never push directly to main. Create a feature branch and open a PR."
+    }
+  }'
+  exit 0
+fi
+
+# Allow everything else
+exit 0
