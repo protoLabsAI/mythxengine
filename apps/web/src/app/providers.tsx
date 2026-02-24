@@ -9,6 +9,7 @@ import { EventBusProvider } from "@/contexts/EventBusContext";
 import { DialogProvider } from "@/contexts/DialogContext";
 import { InterruptProvider } from "@/contexts/InterruptContext";
 import { GameEventActions } from "@/hooks/use-game-event-actions";
+import { GameStateRenderer } from "@/hooks/use-game-state-render";
 
 /**
  * Generate a valid UUID v4 with fallback for older browsers
@@ -45,6 +46,7 @@ export function CopilotProvider({
       threadId={sessionId}
     >
       <GameEventActions />
+      <GameStateRenderer />
       {children}
     </CopilotKit>
   );
