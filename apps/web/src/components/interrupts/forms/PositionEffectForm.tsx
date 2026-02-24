@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { z } from "zod";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import type { InterruptFormProps } from "../InterruptRouter";
 import {
@@ -11,18 +12,19 @@ import { PositionEffectBadge } from "@/components/game/OutcomeBadge";
 import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
+ * Zod schema for position/effect interrupt context
+ */
+const PositionEffectContextSchema = z.object({
+  action: z.string(),
+  characterName: z.string().optional(),
+  suggestedPosition: z.enum(["controlled", "risky", "desperate"]).optional(),
+  suggestedEffect: z.enum(["limited", "standard", "great"]).optional(),
+});
+
+/**
  * Context for position/effect interrupt
  */
-interface PositionEffectContext {
-  /** The action being framed */
-  action: string;
-  /** Character attempting the action */
-  characterName?: string;
-  /** Suggested position */
-  suggestedPosition?: Position;
-  /** Suggested effect */
-  suggestedEffect?: EffectLevel;
-}
+type PositionEffectContext = z.infer<typeof PositionEffectContextSchema>;
 
 /**
  * PositionEffectForm - GM sets position and effect before a roll
@@ -46,13 +48,24 @@ export function PositionEffectForm({
   onSubmit,
   onCancel,
 }: InterruptFormProps) {
-  const context = interrupt.context as unknown as PositionEffectContext;
+  // Validate and parse the interrupt context
+  const parseResult = PositionEffectContextSchema.safeParse(interrupt.context);
+  if (!parseResult.success) {
+    console.error("[PositionEffectForm] Invalid context:", parseResult.error);
+    return (
+      <div className="text-red-400 p-4">
+        Invalid interrupt context. Please contact support.
+      </div>
+    );
+  }
+
+  const context = parseResult.data;
   const {
     action = "Perform action",
     characterName,
     suggestedPosition = "risky",
     suggestedEffect = "standard",
-  } = context ?? {};
+  } = context;
 
   const [position, setPosition] = useState<Position>(suggestedPosition);
   const [effect, setEffect] = useState<EffectLevel>(suggestedEffect);

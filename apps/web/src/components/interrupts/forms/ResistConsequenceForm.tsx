@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { z } from "zod";
 import { PixelButton, PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import type { InterruptFormProps } from "../InterruptRouter";
@@ -8,29 +9,27 @@ import { StressBar } from "@/components/game/StressBar";
 import { cn } from "@/lib/utils";
 
 /**
- * Ability options for resistance rolls
+ * Zod schema for resist consequence interrupt context
  */
-type ResistAbility = "body" | "mind" | "resolve" | "reflexes";
+const ResistConsequenceContextSchema = z.object({
+  consequence: z.string(),
+  severity: z.enum(["minor", "moderate", "severe"]),
+  resistAbility: z.enum(["body", "mind", "resolve", "reflexes"]),
+  currentStress: z.number(),
+  maxStress: z.number(),
+  resistCost: z.number(),
+  abilityModifier: z.number(),
+});
 
 /**
  * Context for resist consequence interrupt
  */
-interface ResistConsequenceContext {
-  /** Description of the consequence */
-  consequence: string;
-  /** Severity level */
-  severity: "minor" | "moderate" | "severe";
-  /** What ability can be used to resist */
-  resistAbility: ResistAbility;
-  /** Current stress level */
-  currentStress: number;
-  /** Max stress */
-  maxStress: number;
-  /** Base stress cost to resist */
-  resistCost: number;
-  /** Character's ability modifier */
-  abilityModifier: number;
-}
+type ResistConsequenceContext = z.infer<typeof ResistConsequenceContextSchema>;
+
+/**
+ * Ability options for resistance rolls
+ */
+type ResistAbility = "body" | "mind" | "resolve" | "reflexes";
 
 const ABILITY_CONFIG: Record<ResistAbility, { label: string; iconId: string }> = {
   body: { label: "Body", iconId: "ui-ability-body" },
@@ -76,7 +75,18 @@ export function ResistConsequenceForm({
     traumaTriggered: boolean;
   } | null>(null);
 
-  const context = interrupt.context as unknown as ResistConsequenceContext;
+  // Validate and parse the interrupt context
+  const parseResult = ResistConsequenceContextSchema.safeParse(interrupt.context);
+  if (!parseResult.success) {
+    console.error("[ResistConsequenceForm] Invalid context:", parseResult.error);
+    return (
+      <div className="text-red-400 p-4">
+        Invalid interrupt context. Please contact support.
+      </div>
+    );
+  }
+
+  const context = parseResult.data;
   const {
     consequence = "Unknown consequence",
     severity = "moderate",
@@ -85,7 +95,7 @@ export function ResistConsequenceForm({
     maxStress = 9,
     resistCost: baseCost,
     abilityModifier = 0,
-  } = context ?? {};
+  } = context;
 
   const severityConfig = SEVERITY_CONFIG[severity];
   const abilityConfig = ABILITY_CONFIG[resistAbility];

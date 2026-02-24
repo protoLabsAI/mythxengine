@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { z } from "zod";
 import { PixelButton, PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import type { InterruptFormProps } from "../InterruptRouter";
 import { StressBar } from "@/components/game/StressBar";
@@ -10,26 +11,23 @@ import { cn } from "@/lib/utils";
 import type { OutcomeType } from "@rpg-mcp/types";
 
 /**
+ * Zod schema for push roll interrupt context
+ */
+const PushRollContextSchema = z.object({
+  currentOutcome: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+  originalRoll: z.number(),
+  difficulty: z.number(),
+  skill: z.string().optional(),
+  currentStress: z.number(),
+  maxStress: z.number(),
+  pushCost: z.number(),
+  bonusDice: z.string(),
+});
+
+/**
  * Context for push roll interrupt
  */
-interface PushRollContext {
-  /** Current outcome before push */
-  currentOutcome: OutcomeType;
-  /** Original roll total */
-  originalRoll: number;
-  /** Target difficulty */
-  difficulty: number;
-  /** Skill/ability being tested */
-  skill?: string;
-  /** Current stress level */
-  currentStress: number;
-  /** Max stress */
-  maxStress: number;
-  /** Cost to push (usually 2) */
-  pushCost: number;
-  /** Bonus dice expression (usually "1d6") */
-  bonusDice: string;
-}
+type PushRollContext = z.infer<typeof PushRollContextSchema>;
 
 /**
  * PushRollForm - Allows player to push a failed/partial roll
@@ -65,7 +63,18 @@ export function PushRollForm({
     traumaTriggered: boolean;
   } | null>(null);
 
-  const context = interrupt.context as unknown as PushRollContext;
+  // Validate and parse the interrupt context
+  const parseResult = PushRollContextSchema.safeParse(interrupt.context);
+  if (!parseResult.success) {
+    console.error("[PushRollForm] Invalid context:", parseResult.error);
+    return (
+      <div className="text-red-400 p-4">
+        Invalid interrupt context. Please contact support.
+      </div>
+    );
+  }
+
+  const context = parseResult.data;
   const {
     currentOutcome,
     originalRoll,
@@ -75,7 +84,7 @@ export function PushRollForm({
     maxStress = 9,
     pushCost = 2,
     bonusDice = "1d6",
-  } = context ?? {};
+  } = context;
 
   const newStressLevel = currentStress + pushCost;
   const wouldTriggerTrauma = newStressLevel > maxStress;
