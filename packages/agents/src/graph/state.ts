@@ -61,20 +61,6 @@ export const CopilotKitPropertiesAnnotation = Annotation.Root({
 export type CopilotKitProperties = typeof CopilotKitPropertiesAnnotation.State;
 
 // ============================================================================
-// Pending Interrupt
-// ============================================================================
-
-/**
- * Human-in-the-loop interrupt state
- */
-export interface PendingInterrupt {
-  type: "character_creation" | "death_choice" | "confirmation";
-  prompt: string;
-  options?: string[];
-  data?: Record<string, unknown>;
-}
-
-// ============================================================================
 // Agent State Annotation
 // ============================================================================
 
@@ -101,12 +87,6 @@ export const RPGAgentStateAnnotation = Annotation.Root({
 
   // Denormalized game state for frontend display
   gameSnapshot: Annotation<GameSnapshot | null>({
-    reducer: (_, val) => val,
-    default: () => null,
-  }),
-
-  // Human-in-the-loop interrupts
-  pendingInterrupt: Annotation<PendingInterrupt | null>({
     reducer: (_, val) => val,
     default: () => null,
   }),

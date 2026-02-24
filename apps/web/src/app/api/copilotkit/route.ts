@@ -19,25 +19,6 @@ const serviceAdapter = new ExperimentalEmptyAdapter();
 
 // 2. Build a Next.js API route that handles the CopilotKit runtime requests.
 export const POST = async (req: NextRequest) => {
-  // DEBUG: Clone request to inspect body without consuming it
-  const clonedReq = req.clone();
-  try {
-    const body = await clonedReq.json();
-    console.log("[/api/copilotkit] Incoming request:");
-    console.log("  - threadId:", body.threadId);
-    console.log("  - runId:", body.runId);
-    console.log("  - agentName:", body.agentName);
-    // Log context items if present
-    if (body.context) {
-      console.log("  - context items:", body.context.length);
-      body.context.forEach((c: { description: string; value: string }) => {
-        console.log(`    - ${c.description}: ${c.value}`);
-      });
-    }
-  } catch (err) {
-    console.error("[/api/copilotkit] Could not parse request body for debugging:", err);
-  }
-
   // Validate environment variables at the API route boundary
   const isProduction = process.env.NODE_ENV === "production";
   const envResult = envSchema.safeParse({

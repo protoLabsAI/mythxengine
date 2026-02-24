@@ -554,28 +554,9 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
   };
 }
 
-/**
- * Create wait for input node (human-in-the-loop)
- */
-function createWaitForInputNode() {
-  return async function waitForInputNode(
-    _state: RPGAgentState,
-    _config: RunnableConfig
-  ): Promise<Partial<RPGAgentState>> {
-    return { pendingInterrupt: null };
-  };
-}
-
 // ============================================================================
 // Routing Functions
 // ============================================================================
-
-function shouldContinue(state: RPGAgentState): string {
-  if (state.pendingInterrupt) {
-    return "wait_for_input";
-  }
-  return END;
-}
 
 function routeFromStart(state: RPGAgentState): string {
   if (!state.initialized || !state.sessionId) {
@@ -608,7 +589,6 @@ export function buildRPGStateGraph(graphConfig: RPGGraphConfig) {
     // Add nodes
     .addNode("initialize", createInitializeNode(graphConfig))
     .addNode("rpg_agent", createRPGAgentNode(graphConfig))
-    .addNode("wait_for_input", createWaitForInputNode())
 
     // Add edges
     .addConditionalEdges(START, routeFromStart, {
@@ -616,11 +596,7 @@ export function buildRPGStateGraph(graphConfig: RPGGraphConfig) {
       rpg_agent: "rpg_agent",
     })
     .addEdge("initialize", "rpg_agent")
-    .addEdge("wait_for_input", "rpg_agent")
-    .addConditionalEdges("rpg_agent", shouldContinue, {
-      wait_for_input: "wait_for_input",
-      [END]: END,
-    });
+    .addEdge("rpg_agent", END);
 
   // Compile with memory checkpointer
   const memory = new MemorySaver();

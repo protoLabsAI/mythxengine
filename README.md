@@ -307,3 +307,7 @@ The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph
 ## License
 
 MIT
+
+---
+
+Made with [protoLabs](https://protolabs.studio)

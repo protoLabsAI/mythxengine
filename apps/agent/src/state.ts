@@ -11,6 +11,5 @@ export {
   type CombatSnapshot,
   type TimeSnapshot,
   type GameSnapshot,
-  type PendingInterrupt,
   type CopilotKitContextItem,
 } from "@rpg-mcp/agents";
