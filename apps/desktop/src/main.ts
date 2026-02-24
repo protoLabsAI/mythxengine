@@ -130,7 +130,7 @@ function startServer(port: number, config: ServerConfig): ChildProcess {
     ? path.resolve(__dirname, '../../web')
     : path.join(process.resourcesPath, 'server');
 
-  const serverEntry = isDev ? 'server.ts' : 'server.js';
+  const serverEntry = isDev ? 'server.ts' : 'server-entry.js';
   const command = isDev ? 'npx' : 'node';
   const args = isDev ? ['tsx', serverEntry] : [serverEntry];
 
