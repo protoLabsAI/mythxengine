@@ -14,6 +14,7 @@
 import 'dotenv/config'
 
 import { createServer, IncomingMessage } from 'http'
+import { mkdirSync } from 'fs'
 import { parse } from 'url'
 import next from 'next'
 import { WebSocketServer, WebSocket } from 'ws'
@@ -87,6 +88,9 @@ function validateServiceToken(req: IncomingMessage): boolean {
 }
 
 app.prepare().then(async () => {
+  // Ensure data directory exists on startup
+  mkdirSync('./data', { recursive: true })
+
   const server = createServer(async (req, res) => {
     try {
       const parsedUrl = parse(req.url!, true)
