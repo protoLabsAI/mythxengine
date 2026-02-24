@@ -95,6 +95,12 @@ class ImageGenService:
         self.pipeline = SDXLPipeline(self.config)
         self.uploader = PayloadUploader(self.config)
 
+        # Build trusted hostname set from payload_url (we already upload to it)
+        self._trusted_hosts: set[str] = set()
+        payload_parsed = urlparse(self.config.payload_url)
+        if payload_parsed.hostname:
+            self._trusted_hosts.add(payload_parsed.hostname)
+
         self._shutdown_event = asyncio.Event()
         self._connect_task: asyncio.Task | None = None
 
@@ -429,8 +435,10 @@ class ImageGenService:
             ValueError: If URL is invalid or points to private IP
             httpx.HTTPError: If download fails
         """
-        # Validate URL before downloading
-        _validate_url(url)
+        # Skip SSRF check for trusted hosts (e.g. our own Payload CMS)
+        parsed = urlparse(url)
+        if parsed.hostname not in self._trusted_hosts:
+            _validate_url(url)
 
         # Stream download with size limit
         downloaded = 0

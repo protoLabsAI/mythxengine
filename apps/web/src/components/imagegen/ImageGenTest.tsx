@@ -154,6 +154,39 @@ export function ImageGenTest({
   const [mode, setMode] = React.useState<"txt2img" | "img2img">("txt2img");
   const [initImageUrl, setInitImageUrl] = React.useState("");
   const [strength, setStrength] = React.useState(0.7);
+  const [isUploading, setIsUploading] = React.useState(false);
+  const [uploadError, setUploadError] = React.useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    setUploadError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("alt", "img2img reference");
+
+      const res = await fetch("/api/media", { method: "POST", body: formData });
+      if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
+
+      const data = await res.json();
+      // Payload returns the doc with url field
+      const mediaUrl = data.doc?.url || data.url;
+      if (!mediaUrl) throw new Error("No URL in upload response");
+
+      setInitImageUrl(mediaUrl);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setIsUploading(false);
+      // Reset file input so the same file can be re-selected
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   // LoRA state - simplified with preset dropdown
   const [selectedStyle, setSelectedStyle] = React.useState<string>("characters");
@@ -438,30 +471,57 @@ export function ImageGenTest({
 
               {mode === "img2img" && (
                 <>
-                  <div className="flex flex-col gap-1">
+                  {/* Upload or URL input */}
+                  <div className="flex flex-col gap-2">
                     <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
-                      IMAGE URL
+                      SOURCE IMAGE
                     </label>
-                    <Input
-                      variant="pixel"
-                      value={initImageUrl}
-                      onChange={(e) => setInitImageUrl(e.target.value)}
-                      placeholder="https://... or /api/media/file/..."
-                    />
-                    {result && (
+                    <div className="flex gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileUpload}
+                        className="hidden"
+                      />
                       <Button
                         variant="pixel"
                         pixelFont
                         size="sm"
-                        className="mt-1"
-                        onClick={() => setInitImageUrl(result.imageUrl)}
+                        className="flex-1"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isUploading}
                         type="button"
                       >
-                        USE LAST RESULT
+                        {isUploading ? "UPLOADING..." : "UPLOAD FILE"}
                       </Button>
+                      {result && (
+                        <Button
+                          variant="pixel"
+                          pixelFont
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => setInitImageUrl(result.imageUrl)}
+                          type="button"
+                        >
+                          USE LAST RESULT
+                        </Button>
+                      )}
+                    </div>
+                    <Input
+                      variant="pixel"
+                      value={initImageUrl}
+                      onChange={(e) => setInitImageUrl(e.target.value)}
+                      placeholder="Or paste URL..."
+                    />
+                    {uploadError && (
+                      <p className="font-pixel text-[8px] text-[var(--error)]">
+                        {uploadError}
+                      </p>
                     )}
                   </div>
 
+                  {/* Reference image preview */}
                   {initImageUrl && (
                     <div className="relative aspect-video bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30 overflow-hidden">
                       <img
