@@ -21,6 +21,10 @@ export type PixelMotionElement = "div" | "button" | "span" | "section" | "articl
 
 /**
  * Base props for PixelMotion component (motion-specific)
+ *
+ * Includes explicit element-specific props (type, href, disabled, etc.)
+ * to avoid TypeScript intersection resolution issues with the polymorphic
+ * HTMLAttributes union.
  */
 interface PixelMotionBaseProps {
   /** HTML element to render as */
@@ -53,6 +57,18 @@ interface PixelMotionBaseProps {
   variants?: Variants;
   /** Children */
   children?: React.ReactNode;
+
+  // Explicit element-specific props — avoids TS intersection resolution issues
+  /** Button type (when as="button") */
+  type?: "button" | "submit" | "reset";
+  /** Link href (when as="a") */
+  href?: string;
+  /** Link target (when as="a") */
+  target?: React.HTMLAttributeAnchorTarget;
+  /** Link rel (when as="a") */
+  rel?: string;
+  /** Disabled state (when as="button") */
+  disabled?: boolean;
 }
 
 /**
