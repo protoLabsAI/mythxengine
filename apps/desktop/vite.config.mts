@@ -1,3 +1,4 @@
+import { resolve } from 'path';
 import { defineConfig } from 'vite';
 import electron from 'vite-plugin-electron/simple';
 
@@ -40,6 +41,10 @@ export default defineConfig(({ command }) => {
     build: {
       outDir: 'dist',
       rollupOptions: {
+        input: {
+          main: resolve(__dirname, 'index.html'),
+          setup: resolve(__dirname, 'setup.html'),
+        },
         external: [
           'child_process',
           'fs',

@@ -36,6 +36,12 @@ declare global {
       getVersion: () => Promise<string>;
       isPackaged: () => Promise<boolean>;
       quit: () => Promise<void>;
+      getApiKey: () => Promise<string>;
+      setApiKey: (key: string) => Promise<void>;
+      getLangGraphUrl: () => Promise<string>;
+      setLangGraphUrl: (url: string) => Promise<void>;
+      needsSetup: () => Promise<boolean>;
+      completeSetup: () => Promise<void>;
       onServerExit: (callback: (code: number | null) => void) => () => void;
     };
   }

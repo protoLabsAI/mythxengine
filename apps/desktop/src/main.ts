@@ -25,12 +25,45 @@ process.on('uncaughtException', (err) => {
 });
 
 import path from 'path';
+import fs from 'fs';
 import net from 'net';
 import { spawn, ChildProcess } from 'child_process';
 import http from 'http';
 import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 
 const isDev = !app.isPackaged;
+
+// --- Config persistence (userData directory) ---
+
+interface AppConfig {
+  anthropicApiKey?: string;
+  langGraphUrl?: string;
+}
+
+function getConfigPath(): string {
+  return path.join(app.getPath('userData'), 'config.json');
+}
+
+function readConfig(): AppConfig {
+  try {
+    const raw = fs.readFileSync(getConfigPath(), 'utf-8');
+    return JSON.parse(raw) as AppConfig;
+  } catch {
+    return {};
+  }
+}
+
+function writeConfig(config: AppConfig): void {
+  fs.mkdirSync(path.dirname(getConfigPath()), { recursive: true });
+  fs.writeFileSync(getConfigPath(), JSON.stringify(config, null, 2));
+}
+
+function needsSetup(): boolean {
+  // Skip setup if env vars are already set (dev workflow)
+  if (process.env.ANTHROPIC_API_KEY) return false;
+  const config = readConfig();
+  return !config.anthropicApiKey;
+}
 
 let serverPort = 0;
 let serverUrl = '';
@@ -87,7 +120,12 @@ function waitForServer(url: string, timeout = 60000): Promise<void> {
 /**
  * Spawn the Next.js server process.
  */
-function startServer(port: number): ChildProcess {
+interface ServerConfig {
+  anthropicApiKey: string;
+  langGraphUrl: string;
+}
+
+function startServer(port: number, config: ServerConfig): ChildProcess {
   const serverDir = isDev
     ? path.resolve(__dirname, '../../web')
     : path.join(process.resourcesPath, 'server');
@@ -104,9 +142,8 @@ function startServer(port: number): ChildProcess {
       ...process.env,
       PORT: String(port),
       NODE_ENV: isDev ? 'development' : 'production',
-      // Pass through API keys for LLM providers
-      ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
-      LANGGRAPH_DEPLOYMENT_URL: process.env.LANGGRAPH_DEPLOYMENT_URL || '',
+      ANTHROPIC_API_KEY: config.anthropicApiKey,
+      LANGGRAPH_DEPLOYMENT_URL: config.langGraphUrl,
       LANGFUSE_PUBLIC_KEY: process.env.LANGFUSE_PUBLIC_KEY || '',
       LANGFUSE_SECRET_KEY: process.env.LANGFUSE_SECRET_KEY || '',
     },
@@ -180,6 +217,29 @@ function registerIPC() {
   ipcMain.handle('app:getVersion', () => app.getVersion());
   ipcMain.handle('app:isPackaged', () => app.isPackaged);
   ipcMain.handle('app:quit', () => app.quit());
+
+  // Config persistence
+  ipcMain.handle('config:getApiKey', () => {
+    return process.env.ANTHROPIC_API_KEY || readConfig().anthropicApiKey || '';
+  });
+  ipcMain.handle('config:setApiKey', (_event, key: string) => {
+    const config = readConfig();
+    config.anthropicApiKey = key;
+    writeConfig(config);
+  });
+  ipcMain.handle('config:getLangGraphUrl', () => {
+    return process.env.LANGGRAPH_DEPLOYMENT_URL || readConfig().langGraphUrl || '';
+  });
+  ipcMain.handle('config:setLangGraphUrl', (_event, url: string) => {
+    const config = readConfig();
+    config.langGraphUrl = url;
+    writeConfig(config);
+  });
+  ipcMain.handle('config:needsSetup', () => needsSetup());
+  ipcMain.handle('config:completeSetup', () => {
+    // Signal that setup is done — launch the app
+    launchApp();
+  });
 }
 
 function killServer() {
@@ -189,25 +249,37 @@ function killServer() {
   }
 }
 
-app.whenReady().then(async () => {
-  registerIPC();
+/**
+ * Launch the game server and navigate the main window to it.
+ * Called after setup is complete (or skipped if config exists).
+ */
+async function launchApp() {
+  if (serverProcess) return; // Already launched
 
   // Find a free port for the server
   serverPort = await findFreePort();
   serverUrl = `http://localhost:${serverPort}`;
   console.log(`[main] Allocated port ${serverPort}`);
 
-  // Show loading window
-  mainWindow = createWindow();
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = createWindow();
+  }
 
+  // Show loading screen while server starts
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
+  // Merge persisted config with env vars for the server process
+  const config = readConfig();
+
   // Start the Next.js server
-  serverProcess = startServer(serverPort);
+  serverProcess = startServer(serverPort, {
+    anthropicApiKey: process.env.ANTHROPIC_API_KEY || config.anthropicApiKey || '',
+    langGraphUrl: process.env.LANGGRAPH_DEPLOYMENT_URL || config.langGraphUrl || '',
+  });
 
   try {
     await waitForServer(serverUrl);
@@ -222,6 +294,41 @@ app.whenReady().then(async () => {
       'MythxEngine - Server Error',
       `The game server failed to start.\n\n${error instanceof Error ? error.message : String(error)}\n\nPlease restart the application.`,
     );
+  }
+}
+
+function createSetupWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 520,
+    height: 480,
+    resizable: false,
+    title: 'MythxEngine — Setup',
+    backgroundColor: '#0a0a0c',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  win.once('ready-to-show', () => {
+    win.show();
+  });
+
+  return win;
+}
+
+app.whenReady().then(async () => {
+  registerIPC();
+
+  if (needsSetup()) {
+    // Show setup window first — launchApp() called via IPC after setup
+    mainWindow = createSetupWindow();
+    mainWindow.loadFile(path.join(__dirname, '../dist/setup.html'));
+  } else {
+    mainWindow = createWindow();
+    await launchApp();
   }
 });
 
