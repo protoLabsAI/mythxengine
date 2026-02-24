@@ -6,7 +6,6 @@ import { SoloSessionContent } from "@/components/views";
 import { GameSessionLayout } from "@/components/layouts";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
-import { StageProvider } from "@/contexts/StageContext";
 
 // ============================================================================
 // Route Param Validation
@@ -46,13 +45,7 @@ function validateRouteParams(params: ReturnType<typeof useParams>): {
  * Handles all client-only logic including:
  * - Route param validation via useParams
  * - Context providers (CopilotProvider, EventBusProvider, GameStateProvider)
- * - SoloSessionContent rendering (stage-centric gameplay)
- *
- * Renders a stage-driven 16-bit RPG interface with:
- * - Left status rail: Character, party, situation panels
- * - Center: Dynamic stage content (narrative, dialogue, combat, etc.)
- * - Right: Collapsible game event feed drawer
- * - Bottom: Command bar for player actions
+ * - SoloSessionContent rendering
  *
  * Layout hierarchy:
  * GameSessionLayout → providers → SoloSessionContent → SoloView → SplitLayout
@@ -73,12 +66,10 @@ export default function GameSessionClient() {
       <CopilotProvider sessionId={sessionId}>
         <EventBusProvider sessionId={sessionId}>
           <GameStateProvider sessionId={sessionId}>
-            <StageProvider>
               <SoloSessionContent
                 sessionId={sessionId}
                 worldId={worldId}
               />
-            </StageProvider>
           </GameStateProvider>
         </EventBusProvider>
       </CopilotProvider>

@@ -323,27 +323,6 @@ export function emitStressChanged(
   eventBus.publish(channel, event);
 }
 
-/**
- * Emit a stage changed event
- */
-export function emitStageChanged(
-  eventBus: IEventBus,
-  sessionId: string,
-  payload: {
-    stage: string;
-    content?: unknown;
-    pushHistory?: boolean;
-  },
-  toolId = "set_stage"
-): void {
-  const channel = GameChannels.state(sessionId);
-  const event = createEvent(EventTypes.STAGE_CHANGED, channel, payload, {
-    sessionId,
-    sourceType: "tool",
-    sourceId: toolId,
-  });
-  eventBus.publish(channel, event);
-}
 
 /**
  * Emit a trauma gained event

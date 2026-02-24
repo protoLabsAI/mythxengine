@@ -7,7 +7,7 @@
 
 import { z } from "zod";
 import { defineSharedTool, hasItemizedInventory, type CharacterInventory } from "@rpg-mcp/types";
-import { emitStageChanged } from "../events/emitters.js";
+
 
 export const BrowseShopInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -78,7 +78,6 @@ export const browseShopTool = defineSharedTool({
     // Resolve shop data from world pack
     let shopName = input.shopName ?? "Shop";
     let shopkeeperName: string | undefined;
-    let shopkeeperPortrait: string | undefined;
     const shopItems: ShopItem[] = [];
 
     // World pack type for shop-relevant fields
@@ -113,7 +112,6 @@ export const browseShopTool = defineSharedTool({
         if (npc) {
           shopkeeperName = npc.name;
           shopName = input.shopName ?? `${npc.name}'s Shop`;
-          shopkeeperPortrait = npc.images?.portrait?.url;
 
           // Load items from world pack that the NPC would sell
           const worldItems = worldPack.items ?? [];
@@ -152,7 +150,6 @@ export const browseShopTool = defineSharedTool({
 
           if (merchantNpcs.length > 0) {
             shopkeeperName = merchantNpcs[0].name;
-            shopkeeperPortrait = merchantNpcs[0].images?.portrait?.url;
           }
 
           // Load all world items for location-based shops
@@ -171,23 +168,6 @@ export const browseShopTool = defineSharedTool({
         }
       }
     }
-
-    // Set stage to "shop"
-    emitStageChanged(ctx.eventBus, input.sessionId, {
-      stage: "shop",
-      content: {
-        type: "shop",
-        data: {
-          shopName,
-          shopkeeperName,
-          shopkeeperPortrait,
-          items: shopItems,
-          playerGold: inventory.gold,
-          flavor: input.flavor,
-        },
-      },
-      pushHistory: true,
-    }, "browse_shop");
 
     return {
       message: `Opened ${shopName} with ${shopItems.length} items. ${character.name} has ${inventory.gold} gold.`,

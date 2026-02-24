@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
-import { emitGMEvent, emitStageChanged } from "../events/emitters.js";
+import { emitGMEvent } from "../events/emitters.js";
 
 export const TakeRestInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -132,29 +132,6 @@ export const takeRestTool = defineSharedTool({
     }
 
     await ctx.sessions.save(session);
-
-    // Set stage to "rest"
-    emitStageChanged(ctx.eventBus, input.sessionId, {
-      stage: "rest",
-      content: {
-        type: "rest",
-        data: {
-          restType: input.restType,
-          location: input.location,
-          durationHours: config.durationHours,
-          partyStatus: results.map((r) => ({
-            characterId: r.characterId,
-            characterName: r.characterName,
-            hpBefore: { current: r.hpBefore, max: r.hpMax },
-            hpAfter: { current: r.hpAfter, max: r.hpMax },
-            stressRecovered: r.stressRecovered,
-            conditionsCleared: r.conditionsCleared,
-          })),
-          flavor: input.flavor,
-        },
-      },
-      pushHistory: true,
-    }, "take_rest");
 
     // Emit rest event
     emitGMEvent(
