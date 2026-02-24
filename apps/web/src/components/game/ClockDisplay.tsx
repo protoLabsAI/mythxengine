@@ -36,7 +36,7 @@ function ClockSegment({ filled, index }: { filled: boolean; index: number }) {
       className={cn(
         "w-4 h-4 rounded-none border-2 transition-colors",
         filled
-          ? "bg-amber-500 border-amber-400"
+          ? "bg-[var(--warning)] border-[var(--warning)]"
           : "bg-[var(--surface)] border-[var(--foreground-muted)]/30"
       )}
     />
@@ -56,8 +56,8 @@ function PieClock({
   type: "countdown" | "progress";
 }) {
   const percentage = total > 0 ? (filled / total) * 100 : 0;
-  const color = type === "countdown" ? "#ef4444" : "#22c55e";
-  const bgColor = type === "countdown" ? "#7f1d1d" : "#14532d";
+  const color = type === "countdown" ? "var(--error)" : "var(--success)";
+  const bgColor = type === "countdown" ? "color-mix(in srgb, var(--error) 30%, black)" : "color-mix(in srgb, var(--success) 30%, black)";
 
   // Calculate SVG arc
   const radius = 32;
@@ -138,13 +138,13 @@ export function ClockDisplay({
   // Color based on type and state
   const getColor = () => {
     if (type === "countdown") {
-      if (filled <= 1) return "text-red-500";
-      if (filled <= segments / 3) return "text-orange-500";
-      return "text-amber-500";
+      if (filled <= 1) return "text-[var(--error)]";
+      if (filled <= segments / 3) return "text-[var(--warning)]";
+      return "text-[var(--warning)]";
     }
     // Progress type
-    if (isComplete) return "text-green-400";
-    return "text-blue-400";
+    if (isComplete) return "text-[var(--success)]";
+    return "text-[var(--info)]";
   };
 
   if (variant === "pie") {
@@ -196,8 +196,8 @@ export function ClockDisplay({
                 // Segment colors are semantic (countdown vs progress)
                 i < filled
                   ? type === "countdown"
-                    ? "bg-amber-500"
-                    : "bg-blue-500"
+                    ? "bg-[var(--warning)]"
+                    : "bg-[var(--info)]"
                   : "bg-[var(--foreground-muted)]/30"
               )}
             />
@@ -217,7 +217,7 @@ export function ClockDisplay({
       className={cn(
         "p-3 rounded-none bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
         onClick && "cursor-pointer",
-        isComplete && type === "countdown" && "ring-2 ring-red-500 animate-pixel-pulse",
+        isComplete && type === "countdown" && "ring-2 ring-[var(--error)] animate-pixel-pulse",
         className
       )}
     >
@@ -236,7 +236,7 @@ export function ClockDisplay({
         renderSegment={ClockSegment}
         gap={4}
         className={cn(
-          type === "countdown" ? "text-amber-500" : "text-blue-500"
+          type === "countdown" ? "text-[var(--warning)]" : "text-[var(--info)]"
         )}
       />
 
@@ -247,8 +247,8 @@ export function ClockDisplay({
             className={cn(
               "text-xs font-pixel font-medium px-2 py-0.5 rounded-none border",
               type === "countdown"
-                ? "bg-red-500/20 text-red-400 border-red-500/30"
-                : "bg-green-500/20 text-green-400 border-green-500/30"
+                ? "bg-[var(--error)]/20 text-[var(--error)] border-[var(--error)]/30"
+                : "bg-[var(--success)]/20 text-[var(--success)] border-[var(--success)]/30"
             )}
           >
             {type === "countdown" ? "TIME'S UP!" : "COMPLETE"}

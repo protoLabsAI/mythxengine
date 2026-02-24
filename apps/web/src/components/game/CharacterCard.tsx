@@ -63,7 +63,7 @@ export function CharacterCard({
         className={cn(
           "p-2 rounded-none",
           pixelSurface,
-          isCurrentTurn && "ring-2 ring-yellow-500",
+          isCurrentTurn && "ring-2 ring-[var(--warning)]",
           isDead && "opacity-50",
           onClick && "cursor-pointer",
           className
@@ -72,7 +72,7 @@ export function CharacterCard({
         <div className="flex items-center gap-2">
           <span className={cn(
             "text-sm font-medium font-pixel",
-            isPlayer ? "text-blue-300" : "text-[var(--foreground)]"
+            isPlayer ? "text-[var(--info)]" : "text-[var(--foreground)]"
           )}>
             {name}
           </span>
@@ -91,7 +91,7 @@ export function CharacterCard({
         className={cn(
           "p-2 rounded-none",
           pixelSurface,
-          isCurrentTurn && "ring-2 ring-yellow-500",
+          isCurrentTurn && "ring-2 ring-[var(--warning)]",
           isDead && "opacity-50 grayscale",
           onClick && "cursor-pointer",
           className
@@ -101,7 +101,7 @@ export function CharacterCard({
           <span
             className={cn(
               "text-sm font-medium font-pixel truncate",
-              isPlayer ? "text-blue-300" : "text-[var(--foreground)]"
+              isPlayer ? "text-[var(--info)]" : "text-[var(--foreground)]"
             )}
           >
             {name}
@@ -142,7 +142,7 @@ export function CharacterCard({
       className={cn(
         "p-3 rounded-none",
         pixelSurface,
-        isCurrentTurn && "ring-2 ring-yellow-500 ring-offset-1 ring-offset-[var(--background)]",
+        isCurrentTurn && "ring-2 ring-[var(--warning)] ring-offset-1 ring-offset-[var(--background)]",
         isDead && "opacity-50 grayscale",
         onClick && "cursor-pointer",
         className
@@ -155,13 +155,13 @@ export function CharacterCard({
           <div
             className={cn(
               "w-2 h-2 rounded-none",
-              isPlayer ? "bg-blue-500" : "bg-[var(--foreground-muted)]"
+              isPlayer ? "bg-[var(--info)]" : "bg-[var(--foreground-muted)]"
             )}
           />
           <span
             className={cn(
               "font-medium font-pixel",
-              isPlayer ? "text-blue-200" : "text-[var(--foreground)]"
+              isPlayer ? "text-[var(--info)]" : "text-[var(--foreground)]"
             )}
           >
             {name}
@@ -170,14 +170,14 @@ export function CharacterCard({
 
         {/* Turn indicator - semantic yellow */}
         {isCurrentTurn && (
-          <span className="text-xs font-pixel bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded-none border border-yellow-500/30">
+          <span className="text-xs font-pixel bg-[var(--warning)]/20 text-[var(--warning)] px-2 py-0.5 rounded-none border border-[var(--warning)]/30">
             TURN
           </span>
         )}
 
         {/* Dead indicator - semantic red */}
         {isDead && (
-          <span className="text-xs font-pixel bg-red-500/20 text-red-400 px-2 py-0.5 rounded-none border border-red-500/30">
+          <span className="text-xs font-pixel bg-[var(--error)]/20 text-[var(--error)] px-2 py-0.5 rounded-none border border-[var(--error)]/30">
             DEAD
           </span>
         )}

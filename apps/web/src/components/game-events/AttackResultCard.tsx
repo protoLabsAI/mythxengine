@@ -147,7 +147,7 @@ export function AttackResultCard({
           {conditionsApplied.map((condition) => (
             <span
               key={condition}
-              className="text-xs font-pixel px-2 py-0.5 rounded-none bg-amber-500/20 text-amber-400 border border-amber-500/30"
+              className="text-xs font-pixel px-2 py-0.5 rounded-none bg-[var(--warning)]/20 text-[var(--warning)] border border-[var(--warning)]/30"
             >
               +{condition}
             </span>

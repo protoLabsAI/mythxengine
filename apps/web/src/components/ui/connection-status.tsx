@@ -33,15 +33,15 @@ export interface ConnectionStatusProps {
 function getStatusColor(status: ConnectionState): string {
   switch (status) {
     case "connected":
-      return "bg-green-500";
+      return "bg-[var(--success)]";
     case "connecting":
-      return "bg-yellow-500 animate-pixel-pulse";
+      return "bg-[var(--warning)] animate-pixel-pulse";
     case "disconnected":
-      return "bg-red-500";
+      return "bg-[var(--error)]";
     case "error":
-      return "bg-red-500";
+      return "bg-[var(--error)]";
     default:
-      return "bg-gray-500";
+      return "bg-[var(--foreground-muted)]";
   }
 }
 

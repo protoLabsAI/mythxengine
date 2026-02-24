@@ -26,45 +26,45 @@ const OUTCOME_CONFIG: Record<OutcomeType, OutcomeConfig> = {
   critical_success: {
     label: "Critical Success",
     shortLabel: "CRIT!",
-    color: "text-yellow-300",
-    bgColor: "bg-yellow-500/20",
-    borderColor: "border-yellow-500",
+    color: "text-[var(--warning)]",
+    bgColor: "bg-[var(--warning)]/20",
+    borderColor: "border-[var(--warning)]",
     iconId: "ui-outcome-critical-success",
     animation: "bounce",
   },
   success: {
     label: "Success",
     shortLabel: "SUCCESS",
-    color: "text-green-400",
-    bgColor: "bg-green-500/20",
-    borderColor: "border-green-500",
+    color: "text-[var(--success)]",
+    bgColor: "bg-[var(--success)]/20",
+    borderColor: "border-[var(--success)]",
     iconId: "ui-outcome-success",
     animation: "none",
   },
   partial: {
     label: "Partial Success",
     shortLabel: "PARTIAL",
-    color: "text-amber-400",
-    bgColor: "bg-amber-500/20",
-    borderColor: "border-amber-500",
+    color: "text-[var(--warning)]",
+    bgColor: "bg-[var(--warning)]/20",
+    borderColor: "border-[var(--warning)]",
     iconId: "ui-outcome-partial",
     animation: "pulse",
   },
   failure: {
     label: "Failure",
     shortLabel: "FAIL",
-    color: "text-red-400",
-    bgColor: "bg-red-500/20",
-    borderColor: "border-red-500",
+    color: "text-[var(--error)]",
+    bgColor: "bg-[var(--error)]/20",
+    borderColor: "border-[var(--error)]",
     iconId: "ui-outcome-failure",
     animation: "none",
   },
   critical_failure: {
     label: "Critical Failure",
     shortLabel: "CRIT FAIL",
-    color: "text-red-300",
-    bgColor: "bg-red-600/30",
-    borderColor: "border-red-600",
+    color: "text-[var(--error)]",
+    bgColor: "bg-[var(--error)]/30",
+    borderColor: "border-[var(--error)]",
     iconId: "ui-outcome-critical-failure",
     animation: "shake",
   },
@@ -179,18 +179,18 @@ export interface PositionBadgeProps {
 const POSITION_CONFIG: Record<Position, { label: string; color: string; bg: string }> = {
   controlled: {
     label: "Controlled",
-    color: "text-blue-400",
-    bg: "bg-blue-500/20 border-blue-500/50",
+    color: "text-[var(--info)]",
+    bg: "bg-[var(--info)]/20 border-[var(--info)]/50",
   },
   risky: {
     label: "Risky",
-    color: "text-amber-400",
-    bg: "bg-amber-500/20 border-amber-500/50",
+    color: "text-[var(--warning)]",
+    bg: "bg-[var(--warning)]/20 border-[var(--warning)]/50",
   },
   desperate: {
     label: "Desperate",
-    color: "text-red-400",
-    bg: "bg-red-500/20 border-red-500/50",
+    color: "text-[var(--error)]",
+    bg: "bg-[var(--error)]/20 border-[var(--error)]/50",
   },
 };
 
@@ -234,18 +234,18 @@ export interface EffectBadgeProps {
 const EFFECT_CONFIG: Record<EffectLevel, { label: string; color: string; bg: string }> = {
   limited: {
     label: "Limited",
-    color: "text-gray-400",
-    bg: "bg-gray-500/20 border-gray-500/50",
+    color: "text-[var(--foreground-muted)]",
+    bg: "bg-[var(--foreground-muted)]/20 border-[var(--foreground-muted)]/50",
   },
   standard: {
     label: "Standard",
-    color: "text-blue-400",
-    bg: "bg-blue-500/20 border-blue-500/50",
+    color: "text-[var(--info)]",
+    bg: "bg-[var(--info)]/20 border-[var(--info)]/50",
   },
   great: {
     label: "Great",
-    color: "text-green-400",
-    bg: "bg-green-500/20 border-green-500/50",
+    color: "text-[var(--success)]",
+    bg: "bg-[var(--success)]/20 border-[var(--success)]/50",
   },
 };
 
@@ -293,7 +293,7 @@ export function PositionEffectBadge({
   return (
     <div className={cn("inline-flex items-center gap-1", className)}>
       <PositionBadge position={position} variant={variant} />
-      <span className="text-gray-500">/</span>
+      <span className="text-[var(--foreground-muted)]">/</span>
       <EffectBadge effect={effect} variant={variant} />
     </div>
   );

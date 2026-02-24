@@ -34,11 +34,11 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
       <PixelMotion
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-red-900/20 border-2 border-red-700 rounded-none p-6"
+        className="bg-[var(--error)]/10 border-2 border-[var(--error)] rounded-none p-6"
       >
         <div className="text-center mb-4">
-          <div className="text-red-400 font-pixel font-medium mb-2">Generation Failed</div>
-          <div className="text-red-300 text-sm">{status.message}</div>
+          <div className="text-[var(--error)] font-pixel font-medium mb-2">Generation Failed</div>
+          <div className="text-[var(--error)] text-sm">{status.message}</div>
         </div>
 
         {isServiceUnavailable && (
@@ -46,7 +46,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
             <p className="text-[var(--foreground)] text-sm mb-2">
               To generate worlds, you need to start the LangGraph agent server:
             </p>
-            <code className="block bg-[var(--background)] text-green-400 p-2 rounded-none border border-[var(--foreground-muted)]/20 text-xs font-mono">
+            <code className="block bg-[var(--background)] text-[var(--success)] p-2 rounded-none border border-[var(--foreground-muted)]/20 text-xs font-mono">
               cd apps/agent && pnpm dev
             </code>
           </div>
@@ -62,7 +62,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
           <PixelButton
             variant="pixel"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-red-700 text-sm font-pixel"
+            className="px-4 py-2 bg-[var(--error)] text-sm font-pixel"
           >
             Try Again
           </PixelButton>
@@ -127,7 +127,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
               className={cn(
                 "flex items-center gap-4 p-3 rounded-none transition-colors",
                 // Semantic colors: green for complete, accent for current
-                isComplete && "bg-green-900/20",
+                isComplete && "bg-[var(--success)]/10",
                 isCurrent && "bg-[var(--accent)]/10"
               )}
             >
@@ -140,7 +140,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
                     steps={4}
                     duration="fast"
                   >
-                    <CheckIcon className="w-5 h-5 text-green-400" />
+                    <CheckIcon className="w-5 h-5 text-[var(--success)]" />
                   </PixelMotion>
                 ) : isCurrent ? (
                   <PixelSpinner className="w-5 h-5 text-[var(--accent)]" />
@@ -154,7 +154,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
                 <div
                   className={cn(
                     "font-pixel font-medium",
-                    isComplete && "text-green-300",
+                    isComplete && "text-[var(--success)]",
                     isCurrent && "text-[var(--accent)]",
                     isPending && "text-[var(--foreground-muted)]"
                   )}
@@ -177,7 +177,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
           animate={{ opacity: 1, scale: 1 }}
           className="mt-6 text-center"
         >
-          <div className="text-green-400 font-pixel font-medium mb-2">
+          <div className="text-[var(--success)] font-pixel font-medium mb-2">
             World Created Successfully!
           </div>
           <div className="text-sm text-[var(--foreground-secondary)]">

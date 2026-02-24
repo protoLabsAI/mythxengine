@@ -7,6 +7,13 @@ import { cn } from "@/lib/utils";
 /**
  * Common condition types and their background colors
  */
+/**
+ * Condition colors use hardcoded Tailwind classes intentionally.
+ * Each condition type needs a visually distinct hue for quick identification.
+ * These are decorative/cosmetic colors, not semantic (success/error/warning).
+ * Genre themes override the semantic palette, but condition badges maintain
+ * consistent visual identity across themes.
+ */
 const CONDITION_COLORS: Record<string, string> = {
   // Negative conditions
   poisoned: "bg-green-700",

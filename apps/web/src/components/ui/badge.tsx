@@ -56,16 +56,16 @@ function Badge({
           "border-[var(--foreground-muted)]/30 bg-[var(--surface)] text-[var(--foreground-secondary)]",
         ],
         variant === "success" && [
-          "border-green-500/50 bg-green-500/10 text-green-400",
+          "border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)]",
         ],
         variant === "warning" && [
-          "border-amber-500/50 bg-amber-500/10 text-amber-400",
+          "border-[var(--warning)]/50 bg-[var(--warning)]/10 text-[var(--warning)]",
         ],
         variant === "error" && [
-          "border-red-500/50 bg-red-500/10 text-red-400",
+          "border-[var(--error)]/50 bg-[var(--error)]/10 text-[var(--error)]",
         ],
         variant === "info" && [
-          "border-blue-500/50 bg-blue-500/10 text-blue-400",
+          "border-[var(--info)]/50 bg-[var(--info)]/10 text-[var(--info)]",
         ],
         variant === "outline" && [
           "border-[var(--foreground-muted)]/50 bg-transparent text-[var(--foreground)]",

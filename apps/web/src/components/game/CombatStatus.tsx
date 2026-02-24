@@ -53,8 +53,8 @@ function CombatantRow({
       className={cn(
         "flex items-center gap-2 px-2 py-1.5 rounded-none transition-colors",
         // Turn indicator is semantic (yellow = active turn)
-        isCurrentTurn && "bg-yellow-500/10 border-l-4 border-yellow-500",
-        isSelected && !isCurrentTurn && "bg-blue-500/10",
+        isCurrentTurn && "bg-[var(--warning)]/10 border-l-4 border-[var(--warning)]",
+        isSelected && !isCurrentTurn && "bg-[var(--info)]/10",
         isDead && "opacity-50",
         onClick && "cursor-pointer"
       )}
@@ -68,7 +68,7 @@ function CombatantRow({
       <span
         className={cn(
           "flex-1 text-sm font-pixel truncate",
-          isEnemy ? "text-red-300" : "text-blue-300",
+          isEnemy ? "text-[var(--error)]" : "text-[var(--info)]",
           isDead && "line-through"
         )}
       >
@@ -166,7 +166,7 @@ export function CombatStatus({
           <Separator className="mt-2" />
           <div className="pt-2 flex items-center gap-2">
             <Label variant="pixel" className="text-[10px]">Current turn:</Label>
-            <span className="text-xs font-pixel text-yellow-400 font-medium">
+            <span className="text-xs font-pixel text-[var(--warning)] font-medium">
               {combatants.find((c) => c.id === currentTurnId)?.name ?? "Unknown"}
             </span>
           </div>
@@ -193,7 +193,7 @@ export function CombatStatusCompact({
     <div
       className={cn(
         "inline-flex items-center gap-2 px-2 py-1 rounded-none",
-        "bg-red-500/10 text-red-400 text-xs font-pixel border border-red-500/30",
+        "bg-[var(--error)]/10 text-[var(--error)] text-xs font-pixel border border-[var(--error)]/30",
         className
       )}
     >

@@ -112,7 +112,7 @@ export function SelectionForm({
           variant="pixel"
           disabled={!selectedId}
           onClick={handleSubmit}
-          className="px-4 py-2 bg-blue-600 text-white"
+          className="px-4 py-2 bg-[var(--accent)] text-[var(--foreground)]"
         >
           Select
         </PixelButton>

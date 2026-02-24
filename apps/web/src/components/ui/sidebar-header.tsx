@@ -68,7 +68,7 @@ export function SidebarHeader({
         "flex items-center justify-between",
         isPixel
           ? "px-3 py-2 border-b-4 border-[var(--primary)]"
-          : "px-3 py-2 border-b border-gray-800",
+          : "px-3 py-2 border-b border-[var(--foreground-muted)]/30",
         isCompact && "py-1.5",
         className
       )}
@@ -80,7 +80,7 @@ export function SidebarHeader({
           className={cn(
             isPixel
               ? "font-pixel text-[10px] text-[var(--primary)]"
-              : "text-xs text-gray-500 uppercase"
+              : "text-xs text-[var(--foreground-muted)] uppercase"
           )}
         >
           {title}
@@ -99,7 +99,7 @@ export function SidebarHeader({
               "flex items-center gap-1 text-xs",
               isPixel
                 ? "font-pixel text-[var(--primary)] hover:text-[var(--primary-hover)]"
-                : "text-gray-400 hover:text-gray-300"
+                : "text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"
             )}
           >
             {action.icon}

@@ -56,7 +56,7 @@ function PartyPanel({
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs text-gray-500 uppercase">Party</h3>
+      <h3 className="text-xs text-[var(--foreground-muted)] uppercase">Party</h3>
       {partyMembers.map((character) => (
         <CharacterCard
           key={character.id}
@@ -147,7 +147,7 @@ export function PlayerView({
   return (
     <div className={cn("flex h-full", className)}>
       {/* Left sidebar - Character & Party */}
-      <aside className="w-64 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden">
+      <aside className="w-64 bg-[var(--surface)] border-r border-[var(--foreground-muted)]/30 flex flex-col overflow-hidden">
         {/* Header */}
         <SidebarHeader
           title=""
@@ -158,7 +158,7 @@ export function PlayerView({
 
         {/* Combat status */}
         {combat && combat.active && (
-          <div className="px-3 py-2 border-b border-gray-800">
+          <div className="px-3 py-2 border-b border-[var(--foreground-muted)]/30">
             <CombatStatusCompact combat={combat} />
           </div>
         )}
@@ -173,7 +173,7 @@ export function PlayerView({
               showStress={true}
             />
           ) : (
-            <div className="text-center py-4 text-gray-500 text-sm">
+            <div className="text-center py-4 text-[var(--foreground-muted)] text-sm">
               No character assigned
             </div>
           )}
@@ -191,7 +191,7 @@ export function PlayerView({
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* AI Suggestions Panel (visible in assist mode) */}
         {controlMode === "assist" && (suggestions.length > 0 || suggestionsLoading) && (
-          <div className="p-3 border-b border-gray-800">
+          <div className="p-3 border-b border-[var(--foreground-muted)]/30">
             <AISuggestionsPanel
               suggestions={suggestions}
               isLoading={suggestionsLoading}
@@ -211,17 +211,17 @@ export function PlayerView({
           </div>
         )}
         {chatComponent ?? (
-          <div className="flex-1 flex items-center justify-center text-gray-500">
+          <div className="flex-1 flex items-center justify-center text-[var(--foreground-muted)]">
             Chat interface goes here
           </div>
         )}
       </main>
 
       {/* Right sidebar - Player's own outcomes */}
-      <aside className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col overflow-hidden">
+      <aside className="w-80 bg-[var(--surface)] border-l border-[var(--foreground-muted)]/30 flex flex-col overflow-hidden">
         {/* Control Mode Selector */}
-        <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between">
-          <span className="text-[10px] text-gray-500 uppercase">AI Mode</span>
+        <div className="px-3 py-2 border-b border-[var(--foreground-muted)]/30 flex items-center justify-between">
+          <span className="text-[10px] text-[var(--foreground-muted)] uppercase">AI Mode</span>
           <ControlModeSelector
             currentMode={controlMode}
             onChange={(mode) => setControlMode(participantId, mode)}

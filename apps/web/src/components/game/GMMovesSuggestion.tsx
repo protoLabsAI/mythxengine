@@ -142,9 +142,9 @@ export function GMMoveBadge({
 
   // Semantic colors for severity levels
   const severityColors = {
-    mild: "text-blue-400 bg-blue-500/10 border-blue-500/30",
-    moderate: "text-amber-400 bg-amber-500/10 border-amber-500/30",
-    severe: "text-red-400 bg-red-500/10 border-red-500/30",
+    mild: "text-[var(--info)] bg-[var(--info)]/10 border-[var(--info)]/30",
+    moderate: "text-[var(--warning)] bg-[var(--warning)]/10 border-[var(--warning)]/30",
+    severe: "text-[var(--error)] bg-[var(--error)]/10 border-[var(--error)]/30",
   };
 
   return (
@@ -229,9 +229,9 @@ export function GMMovesSuggestion({
             const config = GM_MOVE_CONFIG[move];
             // Semantic colors for severity
             const severityColors = {
-              mild: "border-blue-500/30",
-              moderate: "border-amber-500/30",
-              severe: "border-red-500/30",
+              mild: "border-[var(--info)]/30",
+              moderate: "border-[var(--warning)]/30",
+              severe: "border-[var(--error)]/30",
             };
 
             return (

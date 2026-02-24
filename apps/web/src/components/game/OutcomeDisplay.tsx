@@ -180,12 +180,12 @@ export function OutcomeDisplay({
               className={cn(
                 "text-lg font-bold font-mono",
                 outcome.margin >= 10
-                  ? "text-yellow-400"
+                  ? "text-[var(--warning)]"
                   : outcome.margin >= 0
-                    ? "text-green-400"
+                    ? "text-[var(--success)]"
                     : outcome.margin >= -4
-                      ? "text-amber-400"
-                      : "text-red-400"
+                      ? "text-[var(--warning)]"
+                      : "text-[var(--error)]"
               )}
             >
               {outcome.margin >= 0 ? "+" : ""}{outcome.margin}
@@ -229,7 +229,7 @@ export function OutcomeDisplay({
       transition={{ duration: 0.2 }}
       className={cn(
         "p-4 rounded-none border-2 bg-[var(--surface)]",
-        isSuccess ? "border-green-500/30" : "border-red-500/30",
+        isSuccess ? "border-[var(--success)]/30" : "border-[var(--error)]/30",
         className
       )}
     >
@@ -268,7 +268,7 @@ export function OutcomeDisplayInline({
       <span
         className={cn(
           "text-xs font-mono",
-          margin >= 0 ? "text-green-400" : "text-red-400"
+          margin >= 0 ? "text-[var(--success)]" : "text-[var(--error)]"
         )}
       >
         ({margin >= 0 ? "+" : ""}{margin})

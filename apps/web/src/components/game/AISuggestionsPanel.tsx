@@ -52,9 +52,9 @@ export interface AISuggestionsPanelProps {
  * Get confidence color classes - semantic colors for confidence levels
  */
 function getConfidenceClasses(confidence: number): string {
-  if (confidence >= 0.8) return "text-green-400"; // High confidence - semantic green
-  if (confidence >= 0.5) return "text-amber-400"; // Medium confidence - semantic amber
-  return "text-[var(--foreground-muted)]"; // Low confidence - theme muted
+  if (confidence >= 0.8) return "text-[var(--success)]";
+  if (confidence >= 0.5) return "text-[var(--warning)]";
+  return "text-[var(--foreground-muted)]";
 }
 
 /**
@@ -232,7 +232,7 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
               <button
                 type="button"
                 onClick={handleSubmitEdit}
-                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--success)]/30 text-[var(--success)] hover:bg-[var(--success)]/10 transition-colors"
               >
                 Send
               </button>
@@ -249,7 +249,7 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
               <button
                 type="button"
                 onClick={onAccept}
-                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--success)]/30 text-[var(--success)] hover:bg-[var(--success)]/10 transition-colors"
               >
                 Accept
               </button>

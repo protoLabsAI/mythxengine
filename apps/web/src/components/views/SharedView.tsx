@@ -53,11 +53,11 @@ export function SharedView({
   const npcCharacters = characters.filter((c) => !c.isPlayer);
 
   return (
-    <div className={cn("flex h-full bg-gray-950", className)}>
+    <div className={cn("flex h-full bg-[var(--background)]", className)}>
       {/* Left panel - Game state */}
-      <aside className="w-80 bg-gray-900/50 border-r border-gray-800 flex flex-col overflow-hidden">
+      <aside className="w-80 bg-[var(--surface)] border-r border-[var(--foreground-muted)]/30 flex flex-col overflow-hidden">
         {/* Header with time */}
-        <div className="p-4 border-b border-gray-800">
+        <div className="p-4 border-b border-[var(--foreground-muted)]/30">
           <TimeTracker time={time} variant="detailed" />
         </div>
 
@@ -66,7 +66,7 @@ export function SharedView({
           {/* Combat status */}
           {combat && combat.active && (
             <section>
-              <h3 className="text-sm font-medium text-gray-400 mb-3">
+              <h3 className="text-sm font-medium text-[var(--foreground-muted)] mb-3">
                 Combat
               </h3>
               <CombatStatus combat={combat} variant="default" />
@@ -75,7 +75,7 @@ export function SharedView({
 
           {/* Active characters (no stress shown - private) */}
           <section>
-            <h3 className="text-sm font-medium text-gray-400 mb-3">
+            <h3 className="text-sm font-medium text-[var(--foreground-muted)] mb-3">
               Heroes
             </h3>
             <CharacterCardList
@@ -89,7 +89,7 @@ export function SharedView({
           {/* NPCs (if any visible, no stress shown) */}
           {npcCharacters.length > 0 && (
             <section>
-              <h3 className="text-sm font-medium text-gray-400 mb-3">
+              <h3 className="text-sm font-medium text-[var(--foreground-muted)] mb-3">
                 Other Characters
               </h3>
               <CharacterCardList
@@ -104,7 +104,7 @@ export function SharedView({
           {/* Clocks */}
           {clocks.length > 0 && (
             <section>
-              <h3 className="text-sm font-medium text-gray-400 mb-3">
+              <h3 className="text-sm font-medium text-[var(--foreground-muted)] mb-3">
                 Clocks
               </h3>
               <ClockList clocks={clocks} variant="compact" />
@@ -113,8 +113,8 @@ export function SharedView({
         </div>
 
         {/* Connection status footer */}
-        <div className="p-3 border-t border-gray-800 flex items-center justify-between">
-          <span className="text-xs text-gray-600">Shared Display</span>
+        <div className="p-3 border-t border-[var(--foreground-muted)]/30 flex items-center justify-between">
+          <span className="text-xs text-[var(--foreground-muted)]">Shared Display</span>
           <ConnectionStatusInline
             status={isConnected ? "connected" : "disconnected"}
             label={isConnected ? "Live" : "Disconnected"}
@@ -126,7 +126,7 @@ export function SharedView({
       <main className="flex-1 flex flex-col overflow-hidden">
         {narrativeComponent ?? (
           <div className="flex-1 flex items-center justify-center">
-            <div className="text-center text-gray-600">
+            <div className="text-center text-[var(--foreground-muted)]">
               <div className="text-6xl mb-4">sword</div>
               <div className="text-xl">Adventure Awaits</div>
               <div className="text-sm mt-2">
@@ -138,7 +138,7 @@ export function SharedView({
       </main>
 
       {/* Right sidebar - Public outcomes */}
-      <aside className="w-80 bg-gray-900/50 border-l border-gray-800 flex flex-col overflow-hidden">
+      <aside className="w-80 bg-[var(--surface)] border-l border-[var(--foreground-muted)]/30 flex flex-col overflow-hidden">
         <OutcomePanel
           sessionId={sessionId}
           mode="shared"

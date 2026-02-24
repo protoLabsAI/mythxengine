@@ -74,14 +74,14 @@ const MODES: Array<{
 function getModeColorClasses(mode: ControlMode, isActive: boolean): string {
   const colors = {
     manual: isActive
-      ? "bg-blue-500/20 border-blue-500/50 text-blue-400"
-      : "border-gray-700 text-gray-500 hover:border-blue-500/30 hover:text-blue-400/70",
+      ? "bg-[var(--info)]/20 border-[var(--info)]/50 text-[var(--info)]"
+      : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--info)]/30 hover:text-[var(--info)]/70",
     assist: isActive
-      ? "bg-purple-500/20 border-purple-500/50 text-purple-400"
-      : "border-gray-700 text-gray-500 hover:border-purple-500/30 hover:text-purple-400/70",
+      ? "bg-[var(--primary)]/20 border-[var(--primary)]/50 text-[var(--primary)]"
+      : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--primary)]/30 hover:text-[var(--primary)]/70",
     auto: isActive
-      ? "bg-amber-500/20 border-amber-500/50 text-amber-400"
-      : "border-gray-700 text-gray-500 hover:border-amber-500/30 hover:text-amber-400/70",
+      ? "bg-[var(--warning)]/20 border-[var(--warning)]/50 text-[var(--warning)]"
+      : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--warning)]/30 hover:text-[var(--warning)]/70",
   };
   return colors[mode];
 }

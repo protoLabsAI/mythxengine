@@ -28,24 +28,24 @@ function getTimePeriod(hour: number): {
   color: string;
 } {
   if (hour >= 5 && hour < 7) {
-    return { label: "Dawn", icon: "🌅", color: "text-orange-400" };
+    return { label: "Dawn", icon: "🌅", color: "text-[var(--warning)]" };
   }
   if (hour >= 7 && hour < 12) {
-    return { label: "Morning", icon: "☀️", color: "text-yellow-400" };
+    return { label: "Morning", icon: "☀️", color: "text-[var(--warning)]" };
   }
   if (hour >= 12 && hour < 14) {
-    return { label: "Midday", icon: "🌞", color: "text-yellow-300" };
+    return { label: "Midday", icon: "🌞", color: "text-[var(--warning)]" };
   }
   if (hour >= 14 && hour < 18) {
-    return { label: "Afternoon", icon: "🌤️", color: "text-amber-400" };
+    return { label: "Afternoon", icon: "🌤️", color: "text-[var(--warning)]" };
   }
   if (hour >= 18 && hour < 20) {
-    return { label: "Dusk", icon: "🌇", color: "text-orange-500" };
+    return { label: "Dusk", icon: "🌇", color: "text-[var(--warning)]" };
   }
   if (hour >= 20 && hour < 23) {
-    return { label: "Evening", icon: "🌙", color: "text-indigo-400" };
+    return { label: "Evening", icon: "🌙", color: "text-[var(--primary)]" };
   }
-  return { label: "Night", icon: "🌑", color: "text-slate-400" };
+  return { label: "Night", icon: "🌑", color: "text-[var(--foreground-muted)]" };
 }
 
 /**

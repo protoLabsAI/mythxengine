@@ -154,7 +154,7 @@ export function GMView({
   return (
     <div className={cn("flex h-full", className)}>
       {/* Left sidebar - Characters & Combat */}
-      <aside className="w-72 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden">
+      <aside className="w-72 bg-[var(--surface)] border-r border-[var(--foreground-muted)]/30 flex flex-col overflow-hidden">
         {/* Connection status */}
         <SidebarHeader
           title="GM View"
@@ -162,7 +162,7 @@ export function GMView({
         />
 
         {/* Time display */}
-        <div className="px-3 py-2 border-b border-gray-800">
+        <div className="px-3 py-2 border-b border-[var(--foreground-muted)]/30">
           <TimeTracker time={time} variant="compact" />
         </div>
 
@@ -171,14 +171,14 @@ export function GMView({
           {/* Combat tracker */}
           {combat && combat.active && (
             <section>
-              <h3 className="text-xs text-gray-500 uppercase mb-2">Combat</h3>
+              <h3 className="text-xs text-[var(--foreground-muted)] uppercase mb-2">Combat</h3>
               <CombatStatus combat={combat} variant="compact" />
             </section>
           )}
 
           {/* Player characters with stress */}
           <section>
-            <h3 className="text-xs text-gray-500 uppercase mb-2">
+            <h3 className="text-xs text-[var(--foreground-muted)] uppercase mb-2">
               Players ({playerCharacters.length})
             </h3>
             <CharacterCardList
@@ -192,7 +192,7 @@ export function GMView({
           {/* NPCs with stress */}
           {npcCharacters.length > 0 && (
             <section>
-              <h3 className="text-xs text-gray-500 uppercase mb-2">
+              <h3 className="text-xs text-[var(--foreground-muted)] uppercase mb-2">
                 NPCs ({npcCharacters.length})
               </h3>
               <CharacterCardList
@@ -207,7 +207,7 @@ export function GMView({
           {/* Clocks */}
           {clocks.length > 0 && (
             <section>
-              <h3 className="text-xs text-gray-500 uppercase mb-2">
+              <h3 className="text-xs text-[var(--foreground-muted)] uppercase mb-2">
                 Clocks ({clocks.length})
               </h3>
               <ClockList clocks={clocks} variant="compact" />
@@ -216,8 +216,8 @@ export function GMView({
         </div>
 
         {/* GM Controls footer */}
-        <div className="px-3 py-2 border-t border-gray-800 bg-gray-800/50">
-          <span className="text-xs text-gray-500">
+        <div className="px-3 py-2 border-t border-[var(--foreground-muted)]/30 bg-[var(--surface-elevated)]">
+          <span className="text-xs text-[var(--foreground-muted)]">
             Full GM controls enabled
           </span>
         </div>
@@ -227,7 +227,7 @@ export function GMView({
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* AI Suggestions Panel (visible in assist mode) */}
         {controlMode === "assist" && (suggestions.length > 0 || suggestionsLoading) && (
-          <div className="p-3 border-b border-gray-800">
+          <div className="p-3 border-b border-[var(--foreground-muted)]/30">
             <AISuggestionsPanel
               suggestions={suggestions}
               isLoading={suggestionsLoading}
@@ -247,17 +247,17 @@ export function GMView({
           </div>
         )}
         {chatComponent ?? (
-          <div className="flex-1 flex items-center justify-center text-gray-500">
+          <div className="flex-1 flex items-center justify-center text-[var(--foreground-muted)]">
             Chat interface goes here
           </div>
         )}
       </main>
 
       {/* Right sidebar - Outcomes & GM Tools */}
-      <aside className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col overflow-hidden">
+      <aside className="w-80 bg-[var(--surface)] border-l border-[var(--foreground-muted)]/30 flex flex-col overflow-hidden">
         {/* Control Mode Selector */}
-        <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between">
-          <span className="text-[10px] text-gray-500 uppercase">AI Mode</span>
+        <div className="px-3 py-2 border-b border-[var(--foreground-muted)]/30 flex items-center justify-between">
+          <span className="text-[10px] text-[var(--foreground-muted)] uppercase">AI Mode</span>
           <ControlModeSelector
             currentMode={controlMode}
             onChange={(mode) => setControlMode("gm", mode)}
@@ -267,7 +267,7 @@ export function GMView({
         </div>
 
         {/* Outcome Panel (top section) */}
-        <div className="h-2/5 border-b border-gray-700 flex flex-col min-h-0">
+        <div className="h-2/5 border-b border-[var(--foreground-muted)]/20 flex flex-col min-h-0">
           <OutcomePanel
             sessionId={sessionId}
             mode="gm"
@@ -288,7 +288,7 @@ export function GMView({
         </div>
 
         {/* Scene Pacing Panel (bottom section) */}
-        <div className="border-t border-gray-700">
+        <div className="border-t border-[var(--foreground-muted)]/20">
           <ScenePacingPanel pacing={scenePacing} />
         </div>
       </aside>

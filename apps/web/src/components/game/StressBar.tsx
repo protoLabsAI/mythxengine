@@ -48,19 +48,19 @@ function getSegmentColor(
 
   if (!isFilled) {
     // Empty segments use theme surface or semantic red for trauma zone
-    return isTraumaZone ? "bg-red-900/30" : "bg-[var(--surface)]";
+    return isTraumaZone ? "bg-[var(--error)]/20" : "bg-[var(--surface)]";
   }
 
   if (traumaTriggered) {
-    return "bg-red-500";
+    return "bg-[var(--error)]";
   }
 
-  // Color progression is semantic: blue -> purple -> orange -> red
+  // Color progression is semantic: info -> primary -> warning -> error
   const fillPercent = current / max;
-  if (fillPercent <= 0.33) return "bg-blue-500";
-  if (fillPercent <= 0.66) return "bg-purple-500";
-  if (fillPercent <= 0.88) return "bg-orange-500";
-  return "bg-red-500";
+  if (fillPercent <= 0.33) return "bg-[var(--info)]";
+  if (fillPercent <= 0.66) return "bg-[var(--primary)]";
+  if (fillPercent <= 0.88) return "bg-[var(--warning)]";
+  return "bg-[var(--error)]";
 }
 
 /**
@@ -117,7 +117,7 @@ export function StressBar({
                 isFilled
                   ? "border-[var(--foreground-muted)]/50"
                   : isTraumaZone
-                    ? "border-red-800/50"
+                    ? "border-[var(--error)]/30"
                     : "border-[var(--foreground-muted)]/30",
                 isInteractive && "cursor-pointer hover:opacity-80",
                 traumaTriggered && isFilled && "animate-pixel-pulse"
@@ -135,9 +135,9 @@ export function StressBar({
             sizes.text,
             "font-mono ml-2",
             traumaTriggered
-              ? "text-red-400 font-bold"
+              ? "text-[var(--error)] font-bold"
               : current > max * 0.66
-                ? "text-orange-400"
+                ? "text-[var(--warning)]"
                 : "text-[var(--foreground-secondary)]"
           )}
         >

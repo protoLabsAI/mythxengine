@@ -51,25 +51,25 @@ const QUICK_ACTIONS: QuickActionConfig[] = [
     action: "add_stress",
     label: "Add Stress",
     icon: "+S",
-    color: "text-purple-400 hover:bg-purple-500/20",
+    color: "text-[var(--primary)] hover:bg-[var(--primary)]/20",
   },
   {
     action: "tick_clock",
     label: "Tick Clock",
     icon: "C+",
-    color: "text-amber-400 hover:bg-amber-500/20",
+    color: "text-[var(--warning)] hover:bg-[var(--warning)]/20",
   },
   {
     action: "add_condition",
     label: "Add Condition",
     icon: "+C",
-    color: "text-blue-400 hover:bg-blue-500/20",
+    color: "text-[var(--info)] hover:bg-[var(--info)]/20",
   },
   {
     action: "inflict_harm",
     label: "Inflict Harm",
     icon: "-HP",
-    color: "text-red-400 hover:bg-red-500/20",
+    color: "text-[var(--error)] hover:bg-[var(--error)]/20",
   },
 ];
 

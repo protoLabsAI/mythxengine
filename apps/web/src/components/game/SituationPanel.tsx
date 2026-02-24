@@ -130,7 +130,7 @@ export function SituationPanel({
           Situation
         </Label>
         {hasActiveCombat && (
-          <span className="text-[8px] font-pixel text-red-400 bg-red-500/20 px-1.5 py-0.5 rounded-none border border-red-500/30">
+          <span className="text-[8px] font-pixel text-[var(--error)] bg-[var(--error)]/20 px-1.5 py-0.5 rounded-none border border-[var(--error)]/30">
             IN COMBAT
           </span>
         )}
@@ -232,8 +232,8 @@ export function SituationPanelCompact({
         <span
           className={cn(
             "inline-flex items-center gap-1 px-2 py-1 rounded-none",
-            "bg-red-500/10 text-red-400 text-xs font-pixel",
-            "border border-red-500/30"
+            "bg-[var(--error)]/10 text-[var(--error)] text-xs font-pixel",
+            "border border-[var(--error)]/30"
           )}
         >
           <Icon name="ui-zap" size="xs" aria-hidden />
@@ -246,8 +246,8 @@ export function SituationPanelCompact({
         <span
           className={cn(
             "inline-flex items-center gap-1 px-2 py-1 rounded-none",
-            "bg-amber-500/10 text-amber-400 text-xs font-pixel",
-            "border border-amber-500/30"
+            "bg-[var(--warning)]/10 text-[var(--warning)] text-xs font-pixel",
+            "border border-[var(--warning)]/30"
           )}
         >
           <Icon name="ui-clock" size="xs" aria-hidden />

@@ -66,7 +66,7 @@ export function AIPartyMemberCard({
       className={cn(
         "p-2 rounded-none",
         pixelSurface,
-        isCurrentTurn && "ring-2 ring-yellow-500/50",
+        isCurrentTurn && "ring-2 ring-[var(--warning)]/50",
         isDead && "opacity-50 grayscale",
         onClick && "cursor-pointer",
         className
@@ -110,12 +110,12 @@ export function AIPartyMemberCard({
           HP: {hp}/{maxHp}
         </span>
         {isCurrentTurn && (
-          <span className="text-[8px] font-pixel text-yellow-400">
+          <span className="text-[8px] font-pixel text-[var(--warning)]">
             ACTING
           </span>
         )}
         {isDead && (
-          <span className="text-[8px] font-pixel text-red-400">
+          <span className="text-[8px] font-pixel text-[var(--error)]">
             DOWN
           </span>
         )}
