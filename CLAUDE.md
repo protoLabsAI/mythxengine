@@ -22,6 +22,16 @@ pnpm clean
 
 # Start the MCP server
 node packages/mcp-server/dist/index.js
+
+# Desktop app (Electron)
+pnpm --filter @mythxengine/desktop dev          # Dev mode with hot reload
+pnpm --filter @mythxengine/desktop build        # Build Vite + Electron
+pnpm --filter @mythxengine/desktop prepare-server  # Bundle Next.js server
+pnpm --filter @mythxengine/desktop build:desktop       # Full build + installer
+pnpm --filter @mythxengine/desktop build:desktop:dir   # Unpacked build for testing
+pnpm --filter @mythxengine/desktop build:desktop:mac   # macOS installer
+pnpm --filter @mythxengine/desktop build:desktop:win   # Windows installer
+pnpm --filter @mythxengine/desktop build:desktop:linux # Linux installer
 ```
 
 ## Architecture
@@ -30,6 +40,9 @@ node packages/mcp-server/dist/index.js
 
 ```
 rpg-mcp/
+├── apps/
+│   ├── web/             # Next.js web app (Payload CMS, WebSocket server)
+│   └── desktop/         # Electron desktop app (wraps web server)
 ├── packages/
 │   ├── types/           # Core type definitions (zero deps except zod)
 │   ├── engine/          # Pure game mechanics (RNG, dice, combat)
