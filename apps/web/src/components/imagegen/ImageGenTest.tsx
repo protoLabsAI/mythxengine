@@ -126,8 +126,8 @@ export function ImageGenTest({
   const [negativePrompt, setNegativePrompt] = React.useState(
     "blurry, low quality, deformed"
   );
-  const [width, setWidth] = React.useState<512 | 768 | 1024>(1024);
-  const [height, setHeight] = React.useState<512 | 768 | 1024>(1024);
+  const [width, setWidth] = React.useState<512 | 768 | 1024>(512);
+  const [height, setHeight] = React.useState<512 | 768 | 1024>(512);
   const [steps, setSteps] = React.useState(25); // Fast default for testing
   const [cfgScale, setCfgScale] = React.useState(7.5);
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
@@ -150,8 +150,13 @@ export function ImageGenTest({
   const [entityId, setEntityId] = React.useState("");
   const [imageRole, setImageRole] = React.useState<ImageRole>("portrait");
 
+  // img2img mode
+  const [mode, setMode] = React.useState<"txt2img" | "img2img">("txt2img");
+  const [initImageUrl, setInitImageUrl] = React.useState("");
+  const [strength, setStrength] = React.useState(0.7);
+
   // LoRA state - simplified with preset dropdown
-  const [selectedStyle, setSelectedStyle] = React.useState<string>("none");
+  const [selectedStyle, setSelectedStyle] = React.useState<string>("characters");
   // Pixel art cleanup
   const [pixelCleanup, setPixelCleanup] = React.useState(false);
   const [pixelUpscale, setPixelUpscale] = React.useState<number>(4);
@@ -174,6 +179,9 @@ export function ImageGenTest({
       seed,
       quality,
       loras,
+      mode,
+      initImageUrl: mode === "img2img" ? initImageUrl : undefined,
+      strength: mode === "img2img" ? strength : undefined,
       entityContext:
         useEntityContext && worldPackId && entityId
           ? { worldPackId, entityType, entityId, imageRole }
@@ -405,6 +413,83 @@ export function ImageGenTest({
                     className="w-full accent-[var(--primary)]"
                   />
                 </div>
+              )}
+            </div>
+          </PixelWindow>
+
+          {/* Reference Image (img2img) */}
+          <PixelWindow title="REFERENCE IMAGE">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                  MODE
+                </label>
+                <Select
+                  variant="pixel"
+                  value={mode}
+                  onChange={(e) =>
+                    setMode(e.target.value as "txt2img" | "img2img")
+                  }
+                >
+                  <option value="txt2img">TEXT TO IMAGE</option>
+                  <option value="img2img">IMAGE TO IMAGE</option>
+                </Select>
+              </div>
+
+              {mode === "img2img" && (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                      IMAGE URL
+                    </label>
+                    <Input
+                      variant="pixel"
+                      value={initImageUrl}
+                      onChange={(e) => setInitImageUrl(e.target.value)}
+                      placeholder="https://... or /api/media/file/..."
+                    />
+                    {result && (
+                      <Button
+                        variant="pixel"
+                        pixelFont
+                        size="sm"
+                        className="mt-1"
+                        onClick={() => setInitImageUrl(result.imageUrl)}
+                        type="button"
+                      >
+                        USE LAST RESULT
+                      </Button>
+                    )}
+                  </div>
+
+                  {initImageUrl && (
+                    <div className="relative aspect-video bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30 overflow-hidden">
+                      <img
+                        src={initImageUrl}
+                        alt="Reference"
+                        className="w-full h-full object-contain"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = "none";
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  <PixelSlider
+                    label="STRENGTH"
+                    value={strength}
+                    min={0.1}
+                    max={1.0}
+                    step={0.05}
+                    onChange={setStrength}
+                    showValue
+                    pixelFont
+                    formatValue={(v) => v.toFixed(2)}
+                  />
+                  <p className="font-pixel text-[8px] text-[var(--foreground-muted)] leading-relaxed">
+                    LOW = SUBTLE CHANGES. HIGH = MORE CREATIVE FREEDOM.
+                  </p>
+                </>
               )}
             </div>
           </PixelWindow>
