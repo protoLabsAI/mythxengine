@@ -7,6 +7,7 @@ import { AttackResultCard, type AttackResultCardProps } from "@/components/game-
 import { CharacterUpdateCard, type CharacterUpdateCardProps } from "@/components/game-events/CharacterUpdateCard";
 import { StressChangeCard, type StressChangeCardProps } from "@/components/game-events/StressChangeCard";
 import { ClockTickCard, type ClockTickCardProps } from "@/components/game-events/ClockTickCard";
+import { GameInteractionActions } from "./use-game-interaction-actions";
 
 /**
  * Local CopilotKit type interfaces (do NOT import from @copilotkit packages directly)
@@ -226,7 +227,8 @@ function useShowClockTick() {
 /**
  * Wrapper component that registers all game event display actions
  *
- * Mount this inside the CopilotKit provider to enable all display actions.
+ * Mount this inside the CopilotKit provider to enable all display actions
+ * and interactive actions.
  */
 export function GameEventActions() {
   useShowDiceRoll();
@@ -236,5 +238,5 @@ export function GameEventActions() {
   useShowStressChange();
   useShowClockTick();
 
-  return null;
+  return <GameInteractionActions />;
 }
