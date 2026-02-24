@@ -25,30 +25,51 @@ process.on('uncaughtException', (err) => {
 });
 
 import path from 'path';
+import net from 'net';
 import { spawn, ChildProcess } from 'child_process';
 import http from 'http';
 import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 
 const isDev = !app.isPackaged;
-const SERVER_PORT = 3000;
-const SERVER_URL = `http://localhost:${SERVER_PORT}`;
 
+let serverPort = 0;
+let serverUrl = '';
 let mainWindow: BrowserWindow | null = null;
 let serverProcess: ChildProcess | null = null;
 
 /**
+ * Find a free port by binding to port 0 and reading the assigned port.
+ */
+function findFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.listen(0, () => {
+      const addr = server.address();
+      if (addr && typeof addr === 'object') {
+        const port = addr.port;
+        server.close(() => resolve(port));
+      } else {
+        server.close(() => reject(new Error('Failed to get port')));
+      }
+    });
+    server.on('error', reject);
+  });
+}
+
+/**
  * Wait for the Next.js server to respond on the given URL.
  */
-function waitForServer(url: string, timeout = 30000): Promise<void> {
+function waitForServer(url: string, timeout = 60000): Promise<void> {
   const start = Date.now();
   return new Promise((resolve, reject) => {
     const check = () => {
       if (Date.now() - start > timeout) {
-        reject(new Error(`Server did not start within ${timeout}ms`));
+        reject(new Error(`Server did not start within ${timeout / 1000}s`));
         return;
       }
       http
         .get(url, (res) => {
+          res.resume(); // Drain response to free socket
           if (res.statusCode && res.statusCode < 500) {
             resolve();
           } else {
@@ -66,7 +87,7 @@ function waitForServer(url: string, timeout = 30000): Promise<void> {
 /**
  * Spawn the Next.js server process.
  */
-function startServer(): ChildProcess {
+function startServer(port: number): ChildProcess {
   const serverDir = isDev
     ? path.resolve(__dirname, '../../web')
     : path.join(process.resourcesPath, 'server');
@@ -75,14 +96,19 @@ function startServer(): ChildProcess {
   const command = isDev ? 'npx' : 'node';
   const args = isDev ? ['tsx', serverEntry] : [serverEntry];
 
-  console.log(`[main] Starting server in ${serverDir}`);
+  console.log(`[main] Starting server in ${serverDir} on port ${port}`);
 
   const child = spawn(command, args, {
     cwd: serverDir,
     env: {
       ...process.env,
-      PORT: String(SERVER_PORT),
+      PORT: String(port),
       NODE_ENV: isDev ? 'development' : 'production',
+      // Pass through API keys for LLM providers
+      ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
+      LANGGRAPH_DEPLOYMENT_URL: process.env.LANGGRAPH_DEPLOYMENT_URL || '',
+      LANGFUSE_PUBLIC_KEY: process.env.LANGFUSE_PUBLIC_KEY || '',
+      LANGFUSE_SECRET_KEY: process.env.LANGFUSE_SECRET_KEY || '',
     },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -132,7 +158,7 @@ function createWindow(): BrowserWindow {
 function registerIPC() {
   ipcMain.handle('ping', () => 'pong');
 
-  ipcMain.handle('server:getUrl', () => SERVER_URL);
+  ipcMain.handle('server:getUrl', () => serverUrl);
 
   ipcMain.handle('dialog:openDirectory', async () => {
     return dialog.showOpenDialog({ properties: ['openDirectory'] });
@@ -156,51 +182,65 @@ function registerIPC() {
   ipcMain.handle('app:quit', () => app.quit());
 }
 
+function killServer() {
+  if (serverProcess) {
+    serverProcess.kill();
+    serverProcess = null;
+  }
+}
+
 app.whenReady().then(async () => {
   registerIPC();
 
-  // Show loading window via Vite-served index.html
+  // Find a free port for the server
+  serverPort = await findFreePort();
+  serverUrl = `http://localhost:${serverPort}`;
+  console.log(`[main] Allocated port ${serverPort}`);
+
+  // Show loading window
   mainWindow = createWindow();
 
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
-    // During dev, Vite serves the loading page
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
   // Start the Next.js server
-  serverProcess = startServer();
+  serverProcess = startServer(serverPort);
 
   try {
-    await waitForServer(SERVER_URL);
+    await waitForServer(serverUrl);
     console.log('[main] Server ready, navigating to app');
-    mainWindow.loadURL(SERVER_URL);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.loadURL(serverUrl);
+    }
   } catch (error) {
     console.error('[main] Server failed to start:', error);
+    killServer();
+    dialog.showErrorBox(
+      'MythxEngine - Server Error',
+      `The game server failed to start.\n\n${error instanceof Error ? error.message : String(error)}\n\nPlease restart the application.`,
+    );
   }
 });
 
 app.on('window-all-closed', () => {
-  if (serverProcess) {
-    serverProcess.kill();
-    serverProcess = null;
-  }
+  killServer();
   if (process.platform !== 'darwin') {
     app.quit();
   }
 });
 
 app.on('before-quit', () => {
-  if (serverProcess) {
-    serverProcess.kill();
-    serverProcess = null;
-  }
+  killServer();
 });
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
     mainWindow = createWindow();
-    mainWindow.loadURL(SERVER_URL);
+    if (serverUrl) {
+      mainWindow.loadURL(serverUrl);
+    }
   }
 });
