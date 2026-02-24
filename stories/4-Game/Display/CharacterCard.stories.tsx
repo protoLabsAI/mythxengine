@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import type { CharacterSnapshot } from "@rpg-mcp/types";
 import React, { useState } from "react";
 import {
   CharacterCard,
