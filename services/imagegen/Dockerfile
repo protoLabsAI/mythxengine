@@ -40,6 +40,10 @@ RUN mkdir -p models/sdxl models/loras
 # Environment variables
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app/src
+# Disable torch.compile by default in Docker — reduce-overhead mode
+# causes subprocess crashes during triton JIT in containers.
+# Set USE_TORCH_COMPILE=true to opt in after verifying stability.
+ENV USE_TORCH_COMPILE=false
 
 # Health check - exits non-zero when CUDA is unavailable
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
