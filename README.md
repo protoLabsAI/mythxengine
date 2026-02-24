@@ -1,68 +1,124 @@
-# RPG MCP
+# MythxEngine
 
-A Model Context Protocol (MCP) server for tabletop RPG game mechanics. Provides tools for dice rolling, character management, combat tracking, world generation, session persistence, and runtime GM support.
+An AI-powered tabletop RPG engine. Play solo adventures with an AI Game Master, generate entire worlds from a prompt, and experience deep RPG mechanics through a chat-first interface.
 
-Built for use with Claude Desktop and other MCP-compatible clients.
+Built with [CopilotKit](https://copilotkit.ai), [LangGraph](https://langchain-ai.github.io/langgraph/), and [Claude](https://anthropic.com).
 
-## Features
+## What It Does
 
-- **Dice Rolling** - Standard notation support (`2d6+3`, `d20`, `4d6`)
-- **Character Management** - Create, update, and track characters with abilities, conditions, and gear
-- **Combat System** - Initiative, attacks, damage, conditions, turn tracking
-- **World Generation** - Create complete worlds with archetypes, monsters, NPCs, locations
-- **Session Persistence** - File-based storage with notes and search
-- **Multi-Player Support** - Human and AI players with turn coordination
-- **Runtime GM Tools** - Clocks, leads, relationships, pacing, investigations
-- **Deterministic RNG** - Seeded random generation for reproducible outcomes
-- **Agent Prompts** - Langfuse-integrated prompts for GM and World Creator agents
+**You talk. The AI GM runs the game.**
+
+MythxEngine turns natural conversation into full RPG sessions. Dice rolls, combat, NPC dialogue, inventory management, and narrative consequences all happen inline in the chat. No menus, no character sheets to juggle -- just tell the GM what your character does.
+
+### Key Features
+
+- **Chat-First Gameplay** -- CopilotKit powers a conversational interface where dice results, combat cards, shop interactions, and dialogue choices render inline
+- **World Generation** -- Describe a setting in a sentence, get a complete world pack with NPCs, monsters, locations, encounters, factions, and narrative arcs
+- **Five-Tier Outcomes** -- Every roll resolves to critical success, success, partial, failure, or critical failure -- not just pass/fail
+- **Position & Effect** -- Set risk level (controlled/risky/desperate) and effect scope (limited/standard/great) before rolling, like Forged in the Dark
+- **Stress Mechanics** -- Push rolls, resist consequences, trigger flashbacks. Exceed your stress limit and gain trauma
+- **Situation Clocks** -- Countdown timers that auto-tick on partial successes and failures, creating mounting tension
+- **AI Party Members** -- AI-controlled companions that make their own tactical decisions
+- **Investigation Mode** -- Evidence boards, hypothesis testing, portable clues, and Three Clue Rule enforcement
+- **Scene Pacing** -- The GM detects when scenes are dragging or rushing and adapts
+- **Pixel Art Aesthetic** -- GlyphKit theme system with 16-bit retro styling across 5 genre themes
 
 ## Quick Start
 
+### Prerequisites
+
+- Node.js 18+
+- [pnpm](https://pnpm.io/) 9+
+- An [Anthropic API key](https://console.anthropic.com/) for the AI GM agent
+
+### Install & Run
+
 ```bash
-# Install dependencies
+# Clone and install
+git clone https://github.com/proto-labs-ai/mythxengine.git
+cd mythxengine
 pnpm install
 
 # Build all packages
 pnpm build
 
-# Run tests
-pnpm test
+# Set up environment
+cp apps/web/.env.example apps/web/.env
+# Edit .env with your ANTHROPIC_API_KEY
+
+# Start the web app (Next.js dev server)
+cd apps/web && pnpm dev
+
+# In a second terminal, start the agent server (LangGraph)
+cd apps/agent && pnpm dev
 ```
 
-### Claude Desktop Configuration
+Open [localhost:3000](http://localhost:3000) and click **PLAY** to start a session.
 
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+### Alternative: Claude Desktop (MCP)
+
+If you prefer using Claude Desktop directly instead of the web UI:
 
 ```json
 {
   "mcpServers": {
     "rpg": {
       "command": "node",
-      "args": ["/path/to/rpg-mcp/packages/mcp-server/dist/index.js"]
+      "args": ["/path/to/mythxengine/packages/mcp-server/dist/index.js"]
     }
   }
 }
 ```
 
+This gives Claude access to all 116 game tools without the web interface.
+
 ## Architecture
 
 ```
-rpg-mcp/
+mythxengine/
+├── apps/
+│   ├── web/             # Next.js 15 -- player-facing UI
+│   └── agent/           # LangGraph -- AI GM orchestration
 ├── packages/
-│   ├── types/        # Core type definitions (Zod schemas)
-│   ├── engine/       # Pure game mechanics (dice, combat, RNG)
-│   ├── tools/        # Transport-agnostic shared tools
-│   ├── mcp-server/   # MCP server with tools and resources
-│   ├── prompts/      # Agent prompts with Langfuse integration
-│   └── worlds/       # World pack schemas and definitions
-├── plugins/          # Claude Code plugins (skills, subagents)
-├── docs/             # Documentation
-├── projects/         # Project tracking
-├── handoffs/         # Session handoff documents
-└── data/             # Runtime session data (gitignored)
+│   ├── types/           # Zod schemas (zero deps)
+│   ├── engine/          # Pure game mechanics (dice, combat, RNG)
+│   ├── tools/           # 116 transport-agnostic game tools
+│   ├── agents/          # Agent flows and subagent definitions
+│   ├── mcp-server/      # MCP server for Claude Desktop
+│   ├── prompts/         # GM and world creator prompt templates
+│   ├── mythx-theme/     # GlyphKit pixel-art design system
+│   └── worlds/          # World pack schemas and content types
+├── stories/             # Storybook stories (102 stories)
+└── docs/                # Architecture, guides, research
 ```
 
-### Package Dependencies
+### How It Fits Together
+
+```
+Player (browser)
+    │
+    ▼
+┌─────────────┐    CopilotKit     ┌──────────────┐
+│  Next.js UI  │ ◄──────────────► │ LangGraph GM │
+│  (apps/web)  │   actions/chat   │ (apps/agent) │
+└─────────────┘                   └──────┬───────┘
+                                         │
+                                    uses tools
+                                         │
+                                         ▼
+                              ┌─────────────────────┐
+                              │  @rpg-mcp/tools      │
+                              │  (116 game tools)    │
+                              │  ┌─────────────────┐ │
+                              │  │ @rpg-mcp/engine  │ │
+                              │  │ (pure mechanics) │ │
+                              │  └─────────────────┘ │
+                              └─────────────────────┘
+```
+
+The AI GM agent receives player messages via CopilotKit, calls game tools to resolve mechanics, and renders results back into the chat as rich cards (dice rolls, combat outcomes, dialogue choices, shop interfaces).
+
+### Package Dependency Graph
 
 ```
 @rpg-mcp/types          (zod only)
@@ -71,185 +127,182 @@ rpg-mcp/
      ↑
 @rpg-mcp/tools          (depends on types, engine)
      ↑
+@rpg-mcp/agents         (depends on tools, types, engine)
 @rpg-mcp/mcp-server     (depends on tools, types, engine, worlds)
 
-@rpg-mcp/prompts        (standalone, Langfuse integration)
+@rpg-mcp/prompts        (standalone -- Langfuse integration)
+@rpg-mcp/mythx-theme    (standalone -- design system)
 @rpg-mcp/worlds         (depends on types)
 ```
 
-## MCP Tools (~80 tools)
+## Game Mechanics
 
-### Core Gameplay
+### Five-Tier Outcomes
 
-| Category | Tools | Description |
-|----------|-------|-------------|
-| Dice | 2 | `roll_dice`, `roll_test` |
-| Characters | 5 | CRUD operations, HP, conditions, gear |
-| Sessions | 6 | Session management, notes, search |
-| Combat | 8 | Initiative, attacks, damage, turns |
-| Time | 5 | Game time, deadlines, countdowns |
+Every `roll_test` and `attack` returns one of five outcomes, replacing binary pass/fail:
 
-### Multi-Player
+| Outcome | Trigger | What Happens |
+|---------|---------|-------------|
+| Critical Success | Margin >= 10 or nat 20 | Full success + bonus effect |
+| Success | Margin >= 0 | Full intended effect |
+| Partial | Margin -4 to -1 | "Yes, but..." -- succeed with a complication |
+| Failure | Margin < -4 | No success + GM makes a move against you |
+| Critical Failure | Nat 1 | Disaster -- severe consequences |
 
-| Category | Tools | Description |
-|----------|-------|-------------|
-| Players | 6 | Human/AI players, character assignment |
-| Turns | 8 | Turn coordination, input handling |
+### Position & Effect
 
-### World Building
+Before rolling, the GM frames the situation:
 
-| Category | Tools | Description |
-|----------|-------|-------------|
-| Generation | 8 | World seed, archetypes, monsters, NPCs, locations |
-| Expansion | 4 | Detail expansion for locations, NPCs, monsters |
-| World Packs | 18 | Assembly, validation, export, tiered access |
+**Position** (how dangerous is this?)
+- **Controlled** -- safe approach, minor consequences on failure
+- **Risky** -- standard stakes (default)
+- **Desperate** -- high danger, severe consequences
 
-### Runtime GM Support
+**Effect** (how much do you accomplish?)
+- **Limited** -- partial progress even on success
+- **Standard** -- full intended result (default)
+- **Great** -- bonus effects beyond expectation
 
-| Category | Tools | Description |
-|----------|-------|-------------|
-| Clocks | 6 | Situation countdowns, stage triggers |
-| Leads | 5 | Clue discovery, Three Clue Rule support |
-| Relationships | 5 | NPC attitude tracking, history |
-| GM Guidance | 1 | Contextual advice (5 modes) |
-| Scene Framing | 3 | Pacing analysis, transitions |
-| Encounters | 3 | On-demand generation, scaling |
-| Investigation | 8 | Evidence, hypotheses, null results |
-| Portable Clues | 5 | Flexible revelation delivery |
-| Engagement | 4 | Personalization, treasure, mystery hooks |
+### GM Moves
 
-## MCP Resources
+On partial success or failure, the system suggests contextual GM moves based on position:
 
-| URI Pattern | Description |
-|-------------|-------------|
-| `rpg://sessions` | List all sessions |
-| `rpg://session/:id` | Full session data |
-| `rpg://session/:id/character/:charId` | Character data |
+| Position | Suggested Moves |
+|----------|----------------|
+| Controlled | Drain resources, reveal unwelcome truth |
+| Risky | Inflict harm, put someone in a spot, tick clock, offer hard bargain |
+| Desperate | Severe harm, use their flaw, turn their move against them |
 
-## Packages
+### Stress System
 
-### @rpg-mcp/types
-Core type definitions using Zod schemas. Zero runtime dependencies.
+Characters track stress (max 9) as a meta-currency for player agency:
 
-### @rpg-mcp/engine
-Pure game mechanics implementation:
-- Seeded RNG (Mulberry32)
-- Dice parsing and rolling
-- Combat resolution
-- Character state management
+| Action | Cost | Effect |
+|--------|------|--------|
+| **Push** | 2 stress | +1d6 bonus after failure or partial |
+| **Resist** | 1-3 stress | Reduce consequence severity |
+| **Flashback** | 2 stress | Retroactive preparation scene |
+| **Trauma** | -- | Triggered when stress exceeds max |
 
-### @rpg-mcp/tools
-Transport-agnostic shared tool definitions:
-- Zod schemas as single source of truth
-- MCP and LangGraph adapters
-- EventBus for real-time sync (optional)
-- Context injection for storage abstraction
+### Situation Clocks
 
-### @rpg-mcp/mcp-server
-MCP server implementation with:
-- Tool handlers (~80 tools)
-- Resource providers
-- Session persistence
-- State management
-- World pack management
+Clocks create mounting tension. They auto-tick on partial/failure outcomes:
 
-### @rpg-mcp/prompts
-Agent prompt templates with:
-- Langfuse integration for production tracking
-- Local markdown fallback for development
-- Type-safe prompt names
-- Variable injection
+- **Countdown clocks** -- "Reinforcements arrive in 6 ticks"
+- **Progress clocks** -- "Pick the lock: 4/6 segments filled"
+- Clocks tick automatically when attached to rolls via `autoTickClockIds`
 
-Available prompts:
-- `RPG MCP World Creator System` - Generate game worlds
-- `RPG MCP Seed Review` - Validate campaign seeds
-- `RPG MCP Game Master System` - Run game sessions
-- `RPG MCP Action Resolution` - Resolve player actions
-- `RPG MCP Combat Narration` - Narrate combat
-- `RPG MCP Tone Guide` - Narrative voice reference
+## Tools Reference
 
-### @rpg-mcp/worlds
-World pack definitions and schemas:
-- Archetypes, monsters, NPCs, locations
-- Items, encounters, conditions
-- Situations and arcs (node-based design)
-- Factions
+116 tools organized by domain:
+
+| Domain | Count | Examples |
+|--------|-------|---------|
+| Dice & Tests | 2 | `roll_dice`, `roll_test` |
+| Stress | 5 | `push_roll`, `resist_consequence`, `flashback` |
+| Characters | 5 | `create_character`, `update_character` |
+| Sessions | 6 | `create_session`, `add_note`, `search_notes` |
+| Combat | 8 | `start_combat`, `attack`, `next_turn` |
+| Time | 5 | `advance_time`, `add_deadline` |
+| Players | 6 | `create_player`, `assign_character` |
+| Turns | 8 | `start_turns`, `request_player_input` |
+| World Generation | 11 | `generate_world_seed`, `generate_npcs`, `generate_situations` |
+| World Packs | 14 | `load_world_pack`, `validate_world_pack` |
+| Clocks | 6 | `start_situation_clock`, `tick_clock` |
+| Leads & Clues | 10 | `reveal_lead`, `suggest_lead_opportunity`, `create_portable_clue` |
+| Relationships | 5 | `update_relationship`, `get_npc_disposition` |
+| Investigation | 8 | `add_evidence`, `test_hypothesis` |
+| Scene & Encounters | 6 | `analyze_scene`, `generate_encounter` |
+| Engagement | 4 | `personalize_content`, `treasurify_information` |
+| Lookup | 2 | `quick_research`, `batch_lookup` |
+| GM Guidance | 1 | `get_gm_guidance` (5 modes) |
+
+See [CLAUDE.md](CLAUDE.md) for the complete tool reference.
+
+## Development
+
+### Commands
+
+```bash
+pnpm install          # Install dependencies
+pnpm build            # Build all packages (Turbo)
+pnpm dev              # Dev mode with watch
+pnpm test             # Run all tests
+pnpm typecheck        # Full type check
+pnpm storybook        # Launch Storybook (port 6006)
+pnpm build-storybook  # Build static Storybook
+```
+
+### Adding a Game Tool
+
+All game tools are transport-agnostic -- they work with both MCP and LangGraph:
+
+```typescript
+// packages/tools/src/dice/roll-dice.ts
+import { z } from "zod";
+import { defineSharedTool } from "../helpers.js";
+
+export const rollDiceTool = defineSharedTool({
+  name: "roll_dice",
+  description: "Roll dice using standard notation",
+  inputSchema: z.object({
+    expression: z.string().describe("Dice expression like '2d6+3'"),
+    sessionId: z.string().optional(),
+  }),
+  handler: async (input, ctx) => {
+    // ctx provides sessions, worldPacks, eventBus
+    const result = rollDice(input.expression);
+    return { expression: input.expression, total: result.total };
+  },
+});
+```
+
+The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph adapter wraps tools as LangChain tools with dependency injection.
+
+### Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend | Next.js 15, React 19, Tailwind CSS 4 |
+| Chat | CopilotKit |
+| Agent | LangGraph, LangChain, Claude |
+| Design System | GlyphKit (`@rpg-mcp/mythx-theme`) |
+| Validation | Zod (all schemas, no `any` types) |
+| Build | Turbo, Tsup, pnpm workspaces |
+| Testing | Vitest, Storybook, Playwright |
+| Type Checking | tsgo (native TypeScript compiler) |
+
+### Design Principles
+
+1. **Deterministic Engine** -- Seeded RNG (Mulberry32) ensures same inputs produce same outputs
+2. **Pure Game Logic** -- Engine package has zero I/O, fully unit testable
+3. **Transport Agnostic** -- Tools work across MCP, LangGraph, and any future transport
+4. **Type Safety** -- Full TypeScript with Zod validation at boundaries, no `any`
+5. **Alexandrian GM Design** -- Three Clue Rule, fail forward, node-based situations
+6. **Chat is the Game** -- All game interactions flow through the conversational interface
 
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
-| [CLAUDE.md](CLAUDE.md) | Full tool reference |
+| [CLAUDE.md](CLAUDE.md) | Complete tool reference (116 tools) |
+| [Quick Start](docs/quick-start.md) | 10-minute setup guide |
 | [Architecture Patterns](docs/architecture-patterns.md) | Design decisions |
-| [Prompt Engineering](docs/prompt-engineering/) | Prompt writing guides |
+| [Play Flow](docs/play-flow-diagram.md) | Session flow visualization |
+| [GM Mastery 101](docs/gm/gm-mastery-101.md) | How the AI GM runs games |
+| [Agent Architecture](docs/dev/langgraph/rpgagent-architecture.md) | LangGraph agent design |
+| [Design System](docs/dev/design-system.md) | GlyphKit tokens and themes |
+| [Storybook Guide](docs/dev/storybook-guide.md) | Component documentation |
+| [Prompt Engineering](docs/prompt-engineering/) | Writing and managing prompts |
 
 ## Environment Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `RPG_MCP_DATA_DIR` | Session data directory | `./data` |
-| `LANGFUSE_PUBLIC_KEY` | Langfuse public key | (optional) |
-| `LANGFUSE_SECRET_KEY` | Langfuse secret key | (optional) |
-| `LANGFUSE_BASE_URL` | Langfuse API URL | `https://cloud.langfuse.com` |
-
-## Design Principles
-
-1. **Deterministic Engine** - Seeded RNG ensures same inputs produce same outputs
-2. **Pure Game Logic** - Engine has no I/O, fully unit testable
-3. **File-based Persistence** - Simple JSON storage, easy to inspect and backup
-4. **Type Safety** - Full TypeScript with Zod validation at boundaries
-5. **Graceful Degradation** - Prompts work without Langfuse via local fallback
-6. **Tiered Access** - World packs via summary (~15KB) or full, with lookup tools
-7. **Alexandrian Principles** - Three Clue Rule, fail forward, node-based design
-
-## Dependency Versioning
-
-Dependencies use caret ranges (^) for version pinning to allow patch and minor updates while maintaining compatibility.
-
-## Development
-
-### Adding a Shared Tool (Recommended)
-
-1. Create tool in `packages/tools/src/<domain>/`
-2. Define input schema with Zod
-3. Use `defineSharedTool()` helper
-4. Export from domain `index.ts`
-5. Re-export from `packages/tools/src/index.ts`
-6. MCP adapter automatically converts Zod → JSON Schema
-
-```typescript
-// packages/tools/src/dice/roll-dice.ts
-export const rollDiceTool = defineSharedTool({
-  name: "roll_dice",
-  description: "Roll dice using standard notation",
-  inputSchema: z.object({
-    expression: z.string().describe("e.g., '2d6+3'"),
-    sessionId: z.string().optional(),
-  }),
-  handler: async (input, ctx) => {
-    // Access ctx.sessions, ctx.worldPacks, ctx.eventBus
-    return { total: 7 };
-  },
-});
-```
-
-### Adding a Legacy MCP Tool
-
-1. Create tool in `packages/mcp-server/src/tools/`
-2. Define input schema with Zod and JSON Schema (manually synced)
-3. Create handler function
-4. Export `MCPToolEntry`
-5. Add to tools array in module
-
-### Adding a New Prompt
-
-1. Create markdown in `packages/prompts/src/raw/<category>/`
-2. Update `FILE_MAP` in `langfuse-executor.ts`
-3. Add to `generated/prompt-names.ts`
-4. Add types to `types.ts`
-5. Upload to Langfuse (optional)
-
-See [Prompt Engineering docs](docs/prompt-engineering/) for details.
+| Variable | Description | Required |
+|----------|-------------|----------|
+| `ANTHROPIC_API_KEY` | Claude API key for the AI GM | Yes |
+| `RPG_MCP_DATA_DIR` | Session data directory | No (default: `./data`) |
+| `LANGFUSE_PUBLIC_KEY` | Langfuse observability | No |
+| `LANGFUSE_SECRET_KEY` | Langfuse observability | No |
 
 ## License
 
