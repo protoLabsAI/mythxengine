@@ -27,12 +27,12 @@ function useGameStateRender() {
           "...";
 
         return (
-          <div className="my-2 px-3 py-2 bg-red-900/20 border border-red-500/30 rounded-none font-pixel">
+          <div className="my-2 px-3 py-2 bg-[var(--error)]/10 border border-[var(--error)]/30 rounded-none font-pixel">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-red-400 uppercase tracking-wider">
+              <span className="text-xs text-[var(--error)] uppercase tracking-wider">
                 Combat - Round {combat.round}
               </span>
-              <span className="text-xs text-red-300">
+              <span className="text-xs text-[var(--error)]">
                 Turn: {currentName}
               </span>
             </div>
@@ -47,8 +47,8 @@ function useGameStateRender() {
         activity === "resolving_action"
       ) {
         return (
-          <div className="my-2 px-3 py-2 bg-purple-900/20 border border-purple-500/30 rounded-none animate-pulse">
-            <span className="text-xs font-pixel text-purple-400">
+          <div className="my-2 px-3 py-2 bg-[var(--primary)]/10 border border-[var(--primary)]/30 rounded-none animate-pulse">
+            <span className="text-xs font-pixel text-[var(--primary)]">
               The GM contemplates...
             </span>
           </div>
@@ -58,8 +58,8 @@ function useGameStateRender() {
       // Waiting for player input indicator
       if (activity === "awaiting_input") {
         return (
-          <div className="my-2 px-3 py-2 bg-amber-900/20 border border-amber-500/30 rounded-none">
-            <span className="text-xs font-pixel text-amber-400">
+          <div className="my-2 px-3 py-2 bg-[var(--warning)]/10 border border-[var(--warning)]/30 rounded-none">
+            <span className="text-xs font-pixel text-[var(--warning)]">
               Awaiting your decision...
             </span>
           </div>
@@ -72,7 +72,7 @@ function useGameStateRender() {
         if (playerChars.length === 0) return null;
 
         return (
-          <div className="my-2 px-3 py-2 bg-slate-900/30 border border-slate-500/20 rounded-none font-pixel">
+          <div className="my-2 px-3 py-2 bg-[var(--surface)] border border-[var(--foreground-muted)]/20 rounded-none font-pixel">
             <div className="flex flex-wrap gap-3">
               {playerChars.map((char) => (
                 <CharacterSummary key={char.id} character={char} />
@@ -96,21 +96,21 @@ function CharacterSummary({ character }: { character: CharacterSnapshot }) {
     : 100;
 
   const hpColor =
-    hpPct > 60 ? "text-green-400" : hpPct > 30 ? "text-yellow-400" : "text-red-400";
+    hpPct > 60 ? "text-[var(--success)]" : hpPct > 30 ? "text-[var(--warning)]" : "text-[var(--error)]";
 
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="text-slate-300">{character.name}</span>
+      <span className="text-[var(--foreground-secondary)]">{character.name}</span>
       <span className={hpColor}>
         {character.hp}/{character.maxHp} HP
       </span>
       {character.stress && (
-        <span className="text-violet-400">
+        <span className="text-[var(--primary)]">
           {character.stress.current}/{character.stress.max} Stress
         </span>
       )}
       {character.conditions.length > 0 && (
-        <span className="text-orange-400">
+        <span className="text-[var(--warning)]">
           [{character.conditions.join(", ")}]
         </span>
       )}

@@ -287,7 +287,7 @@ function ConfirmDialogContent({
       <p className="mb-4">{message}</p>
       <div className="flex gap-2 justify-center">
         <button
-          className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-500"
+          className="px-4 py-2 bg-[var(--foreground-muted)] text-[var(--foreground)] rounded hover:bg-[var(--foreground-muted)]/80"
           onClick={() => dismiss()}
         >
           {cancelText}

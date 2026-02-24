@@ -14,7 +14,7 @@ export default function FrontendLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="antialiased bg-gray-900 text-gray-100 min-h-screen">
+    <div className="antialiased bg-[var(--background)] text-[var(--foreground)] min-h-screen">
       <SettingsProviders>{children}</SettingsProviders>
     </div>
   );
