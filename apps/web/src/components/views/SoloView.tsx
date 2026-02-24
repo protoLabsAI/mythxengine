@@ -3,7 +3,6 @@
 import { useCallback, useState } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import { useStage } from "@/contexts/StageContext";
 import { useHotkey } from "@/hooks";
 import { PixelWindow } from "@/components/fantasy";
 import { SplitLayout } from "@/components/layouts";
@@ -15,7 +14,7 @@ import {
 } from "@/components/game";
 import { AIPartyMemberList, type AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { InventoryPanel } from "@/components/inventory";
-import { MainStage, CommandBar } from "@/components/stage";
+import { CommandBar } from "@/components/stage";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { cn } from "@/lib/utils";
@@ -96,7 +95,6 @@ export function SoloView({
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
   const { isConnected } = useEventBusContext();
-  const { setStage } = useStage();
   const [showInventory, setShowInventory] = useState(false);
 
   // Keyboard shortcut: I to toggle inventory
@@ -109,14 +107,9 @@ export function SoloView({
   // Handle action submission
   const handleAction = useCallback(
     (action: string) => {
-      // When user starts typing, transition from welcome to narrative
-      setStage("narrative", {
-        type: "narrative",
-        data: { text: "Processing your action...", location },
-      });
       onAction?.(action);
     },
-    [onAction, setStage, location]
+    [onAction]
   );
 
   // Handle quick action
@@ -126,40 +119,6 @@ export function SoloView({
     },
     [onQuickAction]
   );
-
-  // Handle dialogue response
-  const handleDialogueResponse = useCallback(
-    (response: string) => {
-      onAction?.(response);
-    },
-    [onAction]
-  );
-
-  // Handle combat command
-  const handleCombatCommand = useCallback(
-    (command: string) => {
-      onAction?.(command);
-    },
-    [onAction]
-  );
-
-  // Handle shop item purchase
-  const handleShopBuy = useCallback(
-    (item: { itemId: string; name: string; price: number }) => {
-      onAction?.(`[STAGE:SHOP_BUY] ${JSON.stringify(item)}`);
-    },
-    [onAction]
-  );
-
-  // Handle leaving shop
-  const handleShopLeave = useCallback(() => {
-    onAction?.("[STAGE:SHOP_LEAVE]");
-  }, [onAction]);
-
-  // Handle rest continuation
-  const handleRestContinue = useCallback(() => {
-    onAction?.("[STAGE:REST_CONTINUE]");
-  }, [onAction]);
 
   // Status Rail Header
   const StatusRailHeader = (
@@ -259,16 +218,9 @@ export function SoloView({
     </>
   );
 
-  // Main Content
+  // Main Content — chat-first layout will be added in the next phase
   const MainContent = (
-    <MainStage
-      className="h-full"
-      onDialogueResponse={handleDialogueResponse}
-      onCombatCommand={handleCombatCommand}
-      onShopBuy={handleShopBuy}
-      onShopLeave={handleShopLeave}
-      onRestContinue={handleRestContinue}
-    />
+    <div className="h-full flex flex-col overflow-hidden bg-[var(--background)]" />
   );
 
   // Command Bar

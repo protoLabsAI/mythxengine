@@ -45,7 +45,6 @@ export * from "./generation/index.js";
 export * from "./stress/index.js";
 export * from "./inventory/index.js";
 export * from "./scene-framing/index.js";
-export * from "./stage/index.js";
 export * from "./gm-guidance/index.js";
 export * from "./encounters/index.js";
 export * from "./investigation/index.js";
@@ -74,7 +73,6 @@ import { relationshipsTools } from "./relationships/index.js";
 import { generationTools } from "./generation/index.js";
 import { stressTools } from "./stress/index.js";
 import { sceneFramingTools } from "./scene-framing/index.js";
-import { stageTools } from "./stage/index.js";
 import { researchTools } from "./lookup/index.js";
 import { gmGuidanceTools } from "./gm-guidance/index.js";
 import { encounterTools } from "./encounters/index.js";
@@ -113,6 +111,5 @@ export const allSharedTools = [
   ...shopTools,
   ...restTools,
   ...dialogueTools,
-  ...stageTools,
   ...imagegenTools,
 ];

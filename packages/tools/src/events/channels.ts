@@ -139,9 +139,6 @@ export const EventTypes = {
   DIALOGUE_STARTED: "DIALOGUE_STARTED",
   DIALOGUE_ADVANCED: "DIALOGUE_ADVANCED",
 
-  // Stage events
-  STAGE_CHANGED: "STAGE_CHANGED",
-
   // Error events
   ERROR: "ERROR",
 } as const;

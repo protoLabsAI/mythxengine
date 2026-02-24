@@ -6,7 +6,6 @@ import { SoloSessionContent } from "@/components/views";
 import { GameSessionLayout } from "@/components/layouts";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
-import { StageProvider } from "@/contexts/StageContext";
 
 // ============================================================================
 // Route Param Validation
@@ -62,9 +61,7 @@ export default function SoloSessionClient() {
       <CopilotProvider sessionId={sessionId}>
         <EventBusProvider sessionId={sessionId}>
           <GameStateProvider sessionId={sessionId}>
-            <StageProvider>
               <SoloSessionContent sessionId={sessionId} />
-            </StageProvider>
           </GameStateProvider>
         </EventBusProvider>
       </CopilotProvider>

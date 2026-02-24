@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
-import { emitGMEvent, emitStageChanged } from "../events/emitters.js";
+import { emitGMEvent } from "../events/emitters.js";
 
 export const StartDialogueInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -76,7 +76,6 @@ export const startDialogueTool = defineSharedTool({
 
     // Load NPC from world pack
     let npcName = "Unknown";
-    let portrait: string | undefined;
     let narrativeRole: string | undefined;
     let greeting = input.greeting ?? "...";
     let responses = input.responses ?? [];
@@ -98,7 +97,6 @@ export const startDialogueTool = defineSharedTool({
         );
         if (npc) {
           npcName = npc.name;
-          portrait = npc.images?.portrait?.url;
           narrativeRole = npc.narrativeRole;
 
           // Auto-generate greeting from NPC data if not provided
@@ -136,22 +134,6 @@ export const startDialogueTool = defineSharedTool({
         }
       }
     }
-
-    // Set stage to dialogue
-    emitStageChanged(ctx.eventBus, input.sessionId, {
-      stage: "dialogue",
-      content: {
-        type: "dialogue",
-        data: {
-          npcId: input.npcId,
-          npcName,
-          portrait,
-          text: greeting,
-          responses,
-        },
-      },
-      pushHistory: true,
-    }, "start_dialogue");
 
     // Emit dialogue started event
     emitGMEvent(

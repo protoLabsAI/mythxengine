@@ -38,16 +38,6 @@ export {
   type DialogState,
 } from "./DialogContext";
 
-// Stage
-export {
-  StageProvider,
-  useStage,
-  useCurrentStage,
-  useStageContent,
-  type StageState,
-  type StageContextValue,
-} from "./StageContext";
-
 // Settings
 export {
   SettingsProvider,

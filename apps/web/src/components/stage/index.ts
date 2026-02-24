@@ -1,47 +1,20 @@
 /**
- * Stage System Components
+ * Stage Components
  *
- * 16-bit RPG-inspired stage system for rendering different content types
- * (narrative, dialogue, media, combat) as classic RPG window compositions.
+ * Preserved components used by CopilotKit interactive actions.
+ * The stage switching system has been removed — these components
+ * are now rendered inline by CopilotKit's renderAndWaitForResponse.
  */
 
-// Types
-export type {
-  StageType,
-  NarrativeContent,
-  DialogueContent,
-  MediaContent,
-  RollContent,
-  CombatContent,
-  WelcomeContent,
-  StageContent,
-  StageHistoryEntry,
-  StageChangeEvent,
-} from "./types";
+// Types used by CopilotKit actions
+export type { DialogueContent, ShopContent, ShopItemDisplay } from "./types";
 
-// Main stage switcher
-export { MainStage } from "./MainStage";
-export type { MainStageProps } from "./MainStage";
-
-// Individual stages
-export { WelcomeStage } from "./WelcomeStage";
-export type { WelcomeStageProps } from "./WelcomeStage";
-
-export { NarrativeStage } from "./NarrativeStage";
-export type { NarrativeStageProps } from "./NarrativeStage";
-
+// Components used by CopilotKit actions
 export { DialogueStage } from "./DialogueStage";
 export type { DialogueStageProps } from "./DialogueStage";
 
-export { MediaStage } from "./MediaStage";
-export type { MediaStageProps } from "./MediaStage";
+export { ShopStage } from "./ShopStage";
 
-export { RollStage } from "./RollStage";
-export type { RollStageProps } from "./RollStage";
-
-export { CombatStage } from "./CombatStage";
-export type { CombatStageProps } from "./CombatStage";
-
-// Command bar (renamed ActionInput)
+// Command bar (independent of stage system)
 export { CommandBar } from "./CommandBar";
 export type { CommandBarProps, QuickActionDef } from "./CommandBar";

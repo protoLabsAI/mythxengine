@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
-import { emitGMEvent, emitStageChanged } from "../events/emitters.js";
+import { emitGMEvent } from "../events/emitters.js";
 
 export const AdvanceDialogueInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -48,36 +48,6 @@ export const advanceDialogueTool = defineSharedTool({
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
-    }
-
-    if (input.endDialogue) {
-      // Return to narrative stage
-      emitStageChanged(ctx.eventBus, input.sessionId, {
-        stage: "narrative",
-        content: {
-          type: "narrative",
-          data: {
-            text: `${input.npcName} nods and turns away. The conversation has ended.`,
-          },
-        },
-        pushHistory: true,
-      }, "advance_dialogue");
-    } else {
-      // Update dialogue stage with new content
-      emitStageChanged(ctx.eventBus, input.sessionId, {
-        stage: "dialogue",
-        content: {
-          type: "dialogue",
-          data: {
-            npcId: input.npcId,
-            npcName: input.npcName,
-            portrait: input.portrait,
-            text: input.text,
-            responses: input.responses,
-          },
-        },
-        pushHistory: false, // Don't flood history with each dialogue line
-      }, "advance_dialogue");
     }
 
     // Emit dialogue advanced event

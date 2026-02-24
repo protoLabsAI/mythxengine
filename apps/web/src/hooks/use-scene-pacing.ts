@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
-import { useStage } from "@/contexts/StageContext";
 
 /**
  * Pacing status for the current scene
@@ -55,14 +54,8 @@ const PACING_THRESHOLDS: Record<SceneType, { normal: number; long: number }> = {
 /**
  * Detect scene type from game state
  */
-function detectSceneType(
-  hasCombat: boolean,
-  stageType: string | undefined
-): SceneType {
+function detectSceneType(hasCombat: boolean): SceneType {
   if (hasCombat) return "combat";
-  if (stageType === "combat") return "combat";
-  if (stageType === "dialogue") return "conversation";
-  if (stageType === "roll") return "investigation";
   return "default";
 }
 
@@ -117,11 +110,10 @@ function generateSuggestions(
  * and computes pacing status using the same thresholds as the
  * backend analyze_scene tool.
  *
- * Resets automatically when stage type changes.
+ * Resets automatically when combat state changes.
  */
 export function useScenePacing(): ScenePacingState {
   const { state } = useGameState();
-  const { state: stageState } = useStage();
 
   const [minutesInScene, setMinutesInScene] = useState(0);
   const [playerEnergy, setPlayerEnergy] = useState<PlayerEnergy>("medium");
@@ -137,14 +129,15 @@ export function useScenePacing(): ScenePacingState {
     setPlayerEnergy("medium");
   }, []);
 
-  // Reset timer when stage type changes
-  const prevStageRef = useRef(stageState.currentStage);
+  // Reset timer when combat state changes
+  const hasCombat = state.combat !== null && state.combat.active;
+  const prevCombatRef = useRef(hasCombat);
   useEffect(() => {
-    if (stageState.currentStage !== prevStageRef.current) {
-      prevStageRef.current = stageState.currentStage;
+    if (hasCombat !== prevCombatRef.current) {
+      prevCombatRef.current = hasCombat;
       resetTimer();
     }
-  }, [stageState.currentStage, resetTimer]);
+  }, [hasCombat, resetTimer]);
 
   // Update elapsed time every 10 seconds
   useEffect(() => {
@@ -177,8 +170,7 @@ export function useScenePacing(): ScenePacingState {
   }, [state.characters, state.combat, state.time]);
 
   // Compute scene type
-  const hasCombat = state.combat !== null && state.combat.active;
-  const sceneType = detectSceneType(hasCombat, stageState.currentStage);
+  const sceneType = detectSceneType(hasCombat);
   const thresholds = PACING_THRESHOLDS[sceneType];
 
   // Compute pacing status
