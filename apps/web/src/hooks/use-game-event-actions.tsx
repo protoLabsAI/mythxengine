@@ -10,23 +10,6 @@ import { ClockTickCard, type ClockTickCardProps } from "@/components/game-events
 import { GameInteractionActions } from "./use-game-interaction-actions";
 
 /**
- * Local CopilotKit type interfaces (do NOT import from @copilotkit packages directly)
- */
-interface ParameterDefinition {
-  name: string;
-  type: "string" | "number" | "boolean" | "object" | "string[]";
-  description: string;
-  required?: boolean;
-}
-
-interface CopilotActionConfig {
-  name: string;
-  description: string;
-  parameters?: ParameterDefinition[];
-  render?: (props: { args: Record<string, unknown> }) => JSX.Element;
-}
-
-/**
  * Hook to register showDiceRoll action
  */
 function useShowDiceRoll() {

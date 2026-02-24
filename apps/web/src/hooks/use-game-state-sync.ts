@@ -42,7 +42,7 @@ interface GMEventPayload {
 /**
  * Type guard for TimePayload
  */
-function isTimePayload(payload: unknown): payload is TimePayload {
+function _isTimePayload(payload: unknown): payload is TimePayload {
   return (
     typeof payload === "object" &&
     payload !== null &&
@@ -68,7 +68,7 @@ function isClockPayload(payload: unknown): payload is ClockPayload {
 /**
  * Type guard for snapshot payload
  */
-function isSnapshotPayload(payload: unknown): payload is {
+function _isSnapshotPayload(payload: unknown): payload is {
   worldPackId: string | null;
   characters: CharacterSnapshot[];
   combat: CombatSnapshot | null;
@@ -224,7 +224,7 @@ export function useGameStateSync(sessionId: string) {
 
     // Subscribe to GM-specific updates
     unsubscribes.push(
-      subscribe<GMEventPayload>(`session:${sessionId}:gm`, (event) => {
+      subscribe<GMEventPayload>(`session:${sessionId}:gm`, (_event) => {
         // Handle GM-specific events if needed
         // Events are logged in the event bus if needed
       })

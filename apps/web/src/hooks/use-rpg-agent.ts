@@ -2,7 +2,7 @@
 
 import { useAgent } from "@copilotkit/react-core/v2";
 import { useCopilotReadable, useCoAgent } from "@copilotkit/react-core";
-import { useCallback, useMemo, useEffect } from "react";
+import { useCallback, useMemo } from "react";
 import type { AgentState } from "@rpg-mcp/types";
 
 // Re-export for convenience

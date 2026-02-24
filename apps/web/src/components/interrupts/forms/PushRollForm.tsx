@@ -27,7 +27,7 @@ const PushRollContextSchema = z.object({
 /**
  * Context for push roll interrupt
  */
-type PushRollContext = z.infer<typeof PushRollContextSchema>;
+type _PushRollContext = z.infer<typeof PushRollContextSchema>;
 
 /**
  * PushRollForm - Allows player to push a failed/partial roll

@@ -24,7 +24,7 @@ const ResistConsequenceContextSchema = z.object({
 /**
  * Context for resist consequence interrupt
  */
-type ResistConsequenceContext = z.infer<typeof ResistConsequenceContextSchema>;
+type _ResistConsequenceContext = z.infer<typeof ResistConsequenceContextSchema>;
 
 /**
  * Ability options for resistance rolls

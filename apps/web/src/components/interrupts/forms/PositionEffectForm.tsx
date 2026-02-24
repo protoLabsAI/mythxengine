@@ -24,7 +24,7 @@ const PositionEffectContextSchema = z.object({
 /**
  * Context for position/effect interrupt
  */
-type PositionEffectContext = z.infer<typeof PositionEffectContextSchema>;
+type _PositionEffectContext = z.infer<typeof PositionEffectContextSchema>;
 
 /**
  * PositionEffectForm - GM sets position and effect before a roll

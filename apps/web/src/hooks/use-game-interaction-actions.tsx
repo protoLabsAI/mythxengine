@@ -1,24 +1,14 @@
 "use client";
 
 import { useCopilotAction } from "@copilotkit/react-core";
-import { DialogueStage, type DialogueStageProps } from "@/components/stage/DialogueStage";
-import { ShopStage, type ShopStageProps } from "@/components/stage/ShopStage";
+import { DialogueStage } from "@/components/stage/DialogueStage";
+import { ShopStage } from "@/components/stage/ShopStage";
 import { CombatActionForm } from "@/components/interrupts/forms/CombatActionForm";
 import { PlayerActionForm } from "@/components/interrupts/forms/PlayerActionForm";
 import { ConfirmationForm } from "@/components/interrupts/forms/ConfirmationForm";
 import { SelectionForm } from "@/components/interrupts/forms/SelectionForm";
 import type { DialogueContent, ShopContent, ShopItemDisplay } from "@/components/stage/types";
 import type { SelectionOption, InterruptRequest } from "@/contexts/InterruptContext";
-
-/**
- * Local CopilotKit type interfaces (do NOT import from @copilotkit packages directly)
- */
-interface ParameterDefinition {
-  name: string;
-  type: "string" | "number" | "boolean" | "object" | "string[]";
-  description: string;
-  required?: boolean;
-}
 
 /**
  * Hook to register showDialogue interactive action
@@ -47,7 +37,7 @@ function useShowDialogue() {
       };
 
       const handleSelectResponse = (response: string) => {
-        respond({ selectedResponse: response });
+        respond?.({ selectedResponse: response });
       };
 
       return (
@@ -89,11 +79,11 @@ function useShowShop() {
       };
 
       const handleBuy = (item: ShopItemDisplay) => {
-        respond({ action: "buy", itemId: item.itemId, itemName: item.name, price: item.price });
+        respond?.({ action: "buy", itemId: item.itemId, itemName: item.name, price: item.price });
       };
 
       const handleLeave = () => {
-        respond({ action: "leave" });
+        respond?.({ action: "leave" });
       };
 
       return (
@@ -133,11 +123,11 @@ function useRequestCombatAction() {
       };
 
       const handleSubmit = (response: unknown) => {
-        respond(response);
+        respond?.(response);
       };
 
       const handleCancel = () => {
-        respond({ cancelled: true });
+        respond?.({ cancelled: true });
       };
 
       return (
@@ -174,11 +164,11 @@ function useRequestPlayerAction() {
       };
 
       const handleSubmit = (response: unknown) => {
-        respond(response);
+        respond?.(response);
       };
 
       const handleCancel = () => {
-        respond({ cancelled: true });
+        respond?.({ cancelled: true });
       };
 
       return (
@@ -218,11 +208,11 @@ function useRequestConfirmation() {
       };
 
       const handleSubmit = (response: unknown) => {
-        respond(response);
+        respond?.(response);
       };
 
       const handleCancel = () => {
-        respond({ cancelled: true });
+        respond?.({ cancelled: true });
       };
 
       return (
@@ -251,21 +241,22 @@ function useRequestSelection() {
       { name: "options", type: "object", description: "Selection options array", required: true },
     ],
     renderAndWaitForResponse: ({ args, respond }) => {
-      const interrupt = {
+      const interrupt: InterruptRequest = {
         id: "copilot-selection",
         type: "SELECTION" as const,
         prompt: args.prompt as string,
+        timestamp: Date.now(),
         context: {
           options: args.options as SelectionOption[],
         },
       };
 
-      const handleSubmit = (result: Record<string, unknown>) => {
-        respond(result);
+      const handleSubmit = (result: unknown) => {
+        respond?.(result);
       };
 
       const handleCancel = () => {
-        respond({ cancelled: true });
+        respond?.({ cancelled: true });
       };
 
       return (
