@@ -12,7 +12,9 @@
 set -euo pipefail
 
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+if ! COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null); then
+  COMMAND=""
+fi
 
 # Strip heredoc content to avoid false positives from PR bodies, etc.
 STRIPPED=$(echo "$COMMAND" | sed '/<<.*EOF/,/^EOF/d; /<<.*END/,/^END/d')
@@ -44,8 +46,9 @@ if echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]].*(-f|--force|--fo
   exit 0
 fi
 
-# Guard: git push --force without explicit branch
-if echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]]+(-f|--force|--force-with-lease)[[:space:]]*$'; then
+# Guard: git push --force without explicit branch (catches "git push --force origin" etc.)
+if echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]]+(-f|--force|--force-with-lease)([[:space:]]|$)' && \
+   ! echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]].*(-f|--force|--force-with-lease)[[:space:]]+[^ ]+[[:space:]]+[^ ]+'; then
   jq -n '{
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
@@ -68,8 +71,8 @@ if echo "$STRIPPED" | grep -qE 'gh[[:space:]]+pr[[:space:]]+merge[[:space:]].*--
   exit 0
 fi
 
-# Guard: git push directly to main (non-force, bypasses PR workflow)
-if echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]]+(origin[[:space:]]+)?\b(main|master)\b[[:space:]]*$'; then
+# Guard: git push directly to main (non-force, bypasses PR workflow, any remote)
+if echo "$STRIPPED" | grep -qE 'git[[:space:]]+push[[:space:]]+([^ ]+[[:space:]]+)?\b(main|master)\b'; then
   jq -n '{
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
