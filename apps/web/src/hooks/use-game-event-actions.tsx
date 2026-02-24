@@ -19,6 +19,7 @@ function useShowDiceRoll() {
   useCopilotAction({
     name: "showDiceRoll",
     description: "Display a dice roll result card with animation",
+    handler: async () => {},
     parameters: [
       { name: "expression", type: "string", description: "Dice expression (e.g., '2d6+3')", required: true },
       { name: "rolls", type: "string[]", description: "Individual roll results", required: true },
@@ -44,6 +45,7 @@ function useShowTestOutcome() {
   useCopilotAction({
     name: "showTestOutcome",
     description: "Display a skill test outcome with position/effect framing",
+    handler: async () => {},
     parameters: [
       { name: "characterName", type: "string", description: "Character who made the test", required: true },
       { name: "skill", type: "string", description: "Skill/ability tested", required: true },
@@ -83,6 +85,7 @@ function useShowAttackResult() {
   useCopilotAction({
     name: "showAttackResult",
     description: "Display an attack result with damage and HP changes",
+    handler: async () => {},
     parameters: [
       { name: "attackerName", type: "string", description: "Name of the attacker", required: true },
       { name: "defenderName", type: "string", description: "Name of the defender", required: true },
@@ -118,6 +121,7 @@ function useShowCharacterUpdate() {
   useCopilotAction({
     name: "showCharacterUpdate",
     description: "Display character state updates (HP, conditions, items)",
+    handler: async () => {},
     parameters: [
       { name: "characterName", type: "string", description: "Name of the character", required: true },
       { name: "changes", type: "string[]", description: "List of changes that occurred", required: true },
@@ -153,6 +157,7 @@ function useShowStressChange() {
   useCopilotAction({
     name: "showStressChange",
     description: "Display stress changes with bar animation and trauma warnings",
+    handler: async () => {},
     parameters: [
       { name: "characterName", type: "string", description: "Name of the character", required: true },
       { name: "previousStress", type: "number", description: "Previous stress level", required: true },
@@ -184,6 +189,7 @@ function useShowClockTick() {
   useCopilotAction({
     name: "showClockTick",
     description: "Display clock advancement with before/after visualization",
+    handler: async () => {},
     parameters: [
       { name: "clockName", type: "string", description: "Clock name", required: true },
       { name: "previousFilled", type: "number", description: "Previous segment count", required: true },
@@ -217,6 +223,7 @@ function useShowRestResult() {
   useCopilotAction({
     name: "showRestResult",
     description: "Display rest recovery results showing per-character HP and stress recovery",
+    handler: async () => {},
     parameters: [
       { name: "restType", type: "string", description: "Type of rest (short, long, camp)", required: true },
       { name: "durationHours", type: "number", description: "Duration in hours", required: true },
@@ -256,6 +263,7 @@ function useShowInventoryChange() {
   useCopilotAction({
     name: "showInventoryChange",
     description: "Display item acquisition or sale with gold change",
+    handler: async () => {},
     parameters: [
       { name: "characterName", type: "string", description: "Character who gained/lost the item", required: true },
       { name: "itemName", type: "string", description: "Item name", required: true },
@@ -285,6 +293,7 @@ function useShowSceneImage() {
   useCopilotAction({
     name: "showSceneImage",
     description: "Display a generated scene image inline in chat",
+    handler: async () => {},
     parameters: [
       { name: "imageUrl", type: "string", description: "URL of the generated image", required: true },
       { name: "caption", type: "string", description: "Scene description caption", required: false },
@@ -310,6 +319,7 @@ function useShowPortrait() {
   useCopilotAction({
     name: "showPortrait",
     description: "Display a generated NPC portrait inline in chat",
+    handler: async () => {},
     parameters: [
       { name: "imageUrl", type: "string", description: "URL of the generated portrait", required: true },
       { name: "caption", type: "string", description: "Portrait description", required: false },
@@ -335,6 +345,7 @@ function useShowItemArt() {
   useCopilotAction({
     name: "showItemArt",
     description: "Display generated item art inline in chat",
+    handler: async () => {},
     parameters: [
       { name: "imageUrl", type: "string", description: "URL of the generated item art", required: true },
       { name: "caption", type: "string", description: "Item description", required: false },
