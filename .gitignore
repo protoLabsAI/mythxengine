@@ -6,6 +6,7 @@ dist/
 dist-electron/
 build/
 release/
+server-bundle/
 *.tsbuildinfo
 
 # Runtime data
