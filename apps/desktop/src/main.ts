@@ -35,9 +35,18 @@ const isDev = !app.isPackaged;
 
 // --- Config persistence (userData directory) ---
 
+interface WindowBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  maximized?: boolean;
+}
+
 interface AppConfig {
   anthropicApiKey?: string;
   langGraphUrl?: string;
+  windowBounds?: WindowBounds;
 }
 
 function getConfigPath(): string {
@@ -63,6 +72,22 @@ function needsSetup(): boolean {
   if (process.env.ANTHROPIC_API_KEY) return false;
   const config = readConfig();
   return !config.anthropicApiKey;
+}
+
+function getSavedBounds(): WindowBounds {
+  const config = readConfig();
+  return config.windowBounds || { x: 0, y: 0, width: 1280, height: 800 };
+}
+
+function saveBounds(win: BrowserWindow): void {
+  if (win.isDestroyed()) return;
+  const config = readConfig();
+  const bounds = win.getBounds();
+  config.windowBounds = {
+    ...bounds,
+    maximized: win.isMaximized(),
+  };
+  writeConfig(config);
 }
 
 let serverPort = 0;
@@ -169,14 +194,21 @@ function startServer(port: number, config: ServerConfig): ChildProcess {
 }
 
 function createWindow(): BrowserWindow {
+  const saved = getSavedBounds();
+
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 900,
-    minHeight: 600,
+    width: saved.width,
+    height: saved.height,
+    ...(saved.x !== 0 || saved.y !== 0 ? { x: saved.x, y: saved.y } : {}),
+    minWidth: 1024,
+    minHeight: 768,
     title: 'MythxEngine',
     backgroundColor: '#0a0a0c',
     show: false,
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 16, y: 16 } }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -184,9 +216,23 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  if (saved.maximized) {
+    win.maximize();
+  }
+
   win.once('ready-to-show', () => {
     win.show();
   });
+
+  // Persist bounds on resize/move (debounced)
+  let boundsTimer: ReturnType<typeof setTimeout> | null = null;
+  const debounceSaveBounds = () => {
+    if (boundsTimer) clearTimeout(boundsTimer);
+    boundsTimer = setTimeout(() => saveBounds(win), 500);
+  };
+  win.on('resize', debounceSaveBounds);
+  win.on('move', debounceSaveBounds);
+  win.on('close', () => saveBounds(win));
 
   return win;
 }
