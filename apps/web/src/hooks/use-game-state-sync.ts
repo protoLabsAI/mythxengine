@@ -198,16 +198,10 @@ export function useGameStateSync(sessionId: string) {
       })
     );
 
-    // Subscribe to general state updates (time, clocks, etc.)
+    // Subscribe to general state updates (clocks, etc.)
     unsubscribes.push(
       subscribe<unknown>(`session:${sessionId}:state`, (event) => {
         switch (event.type) {
-          case "TIME_ADVANCED": {
-            if (isTimePayload(event.payload)) {
-              dispatch({ type: "UPDATE_TIME", payload: event.payload.time });
-            }
-            break;
-          }
           case "CLOCK_TICKED":
           case "CLOCK_STARTED": {
             if (isClockPayload(event.payload)) {
@@ -221,13 +215,6 @@ export function useGameStateSync(sessionId: string) {
                   type: event.payload.type,
                 },
               });
-            }
-            break;
-          }
-          case "SNAPSHOT_UPDATED": {
-            // Full snapshot sync
-            if (isSnapshotPayload(event.payload)) {
-              dispatch({ type: "SET_SNAPSHOT", payload: { ...event.payload, sessionId } });
             }
             break;
           }

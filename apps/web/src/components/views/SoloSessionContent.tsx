@@ -227,7 +227,7 @@ export function SoloSessionContent({
         console.error("[SoloSessionContent] Error sending auto-start:", error);
       }
     }
-  }, [agent, runAgentWithContext, state.isLoading, state.error, state.lastUpdated, state.characters, sessionId, worldId]);
+  }, [agent, runAgentWithContext, state.isLoading, state.error, state.lastUpdated, sessionId, worldId]);
 
   // Show loading state while game state is being fetched
   if (state.isLoading) {

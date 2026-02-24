@@ -137,6 +137,11 @@ export function EventBusProvider({
     wsRef.current = ws;
 
     ws.onopen = () => {
+      // Check if this WebSocket is still current (handles race conditions)
+      if (wsRef.current !== ws) {
+        ws.close(1000, 'Stale connection');
+        return;
+      }
       console.log("[EventBusContext] Connected");
       setConnectionState("connected");
       reconnectAttemptsRef.current = 0;
