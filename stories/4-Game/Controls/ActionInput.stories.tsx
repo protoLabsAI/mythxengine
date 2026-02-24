@@ -1,13 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { ActionInput } from "./ActionInput";
+import { ActionInput } from "@/components/game/ActionInput";
 
 const meta: Meta<typeof ActionInput> = {
-  title: "Game/ActionInput",
+  title: "4 Game/Controls/ActionInput",
   component: ActionInput,
   parameters: {
     layout: "centered",
   },
-  tags: ["autodocs"],
   decorators: [
     (Story) => (
       <div style={{ width: 400 }}>

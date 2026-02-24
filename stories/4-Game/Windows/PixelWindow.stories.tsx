@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
-import { StatBar } from "@/components/fantasy/StatBar";
+import { HPBar } from "@/components/game/HPBar";
 
 const meta: Meta<typeof PixelWindow> = {
   title: "4 Game/Windows/PixelWindow",
@@ -52,8 +52,14 @@ export const Simple: Story = {
     variant: "simple",
     children: (
       <div className="space-y-2">
-        <StatBar label="HP" current={75} max={100} variant="health" showValues />
-        <StatBar label="MP" current={30} max={50} variant="mana" showValues />
+        <div className="flex items-center gap-2">
+          <span className="font-pixel text-[10px] w-8" style={{ color: "var(--foreground-muted)" }}>HP</span>
+          <HPBar current={75} max={100} variant="compact" className="flex-1" />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="font-pixel text-[10px] w-8" style={{ color: "var(--foreground-muted)" }}>MP</span>
+          <HPBar current={30} max={50} variant="compact" className="flex-1" />
+        </div>
       </div>
     ),
   },
@@ -116,7 +122,7 @@ export const QuestLog: Story = {
             Defeat the dragon terrorizing the village.
           </p>
           <div className="mt-2">
-            <StatBar current={2} max={5} variant="xp" label="" showValues />
+            <HPBar current={2} max={5} variant="compact" showValue={false} />
           </div>
         </div>
         <div>
@@ -130,7 +136,7 @@ export const QuestLog: Story = {
             Gather 10 healing herbs for the alchemist.
           </p>
           <div className="mt-2">
-            <StatBar current={7} max={10} variant="xp" label="" showValues />
+            <HPBar current={7} max={10} variant="compact" showValue={false} />
           </div>
         </div>
       </div>

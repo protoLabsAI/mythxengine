@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
-import { StatBar } from "@/components/fantasy/StatBar";
+import { HPBar } from "@/components/game/HPBar";
 import { ScreenFrame } from "@/components/layouts/ScreenFrame";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 
@@ -86,10 +86,11 @@ function CombatHUDDemo({ round, currentTurn, party, enemies }: CombatHUDDemoProp
                   >
                     {member.name}
                   </span>
-                  <StatBar
+                  <HPBar
                     current={member.hp}
                     max={member.maxHp}
-                    variant="health"
+                    variant="compact"
+                    showValue={false}
                     className="flex-1"
                   />
                 </div>

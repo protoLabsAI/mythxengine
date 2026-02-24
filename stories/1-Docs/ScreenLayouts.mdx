@@ -47,12 +47,12 @@ Do not use generic `div` elements for panel containers:
 ```tsx
 // ✅ Good
 <PixelWindow title="STATUS" variant="simple">
-  <StatBar current={hp} max={maxHp} />
+  <HPBar current={hp} max={maxHp} />
 </PixelWindow>
 
 // ❌ Bad
 <div className="bg-gray-800 rounded-lg p-4">
-  <StatBar current={hp} max={maxHp} />
+  <HPBar current={hp} max={maxHp} />
 </div>
 ```
 

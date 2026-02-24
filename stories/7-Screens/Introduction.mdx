@@ -43,17 +43,17 @@ Design system standards for the game UI.
 
 | Do | Don't |
 |----|-------|
-| Use `StatBar` for HP, MP, XP, stress displays | Use continuous/smooth progress bars |
-| Segmented display (10 discrete segments) | |
-| Step-based fill animation | |
+| Use `HPBar`/`StressBar` for health and stress displays | Use raw progress bars without semantic colors |
+| Animated fill with color thresholds (healthy/warning/danger) | |
+| Low-health warning pulse and damage flash effects | |
 
 ## Screen Archetypes
 
 | Archetype | Use Case | Key Components |
 |-----------|----------|----------------|
 | Dialogue | NPC conversations | DialogueBox, response options |
-| Combat HUD | Turn-based battles | StatBars, command grid, party list |
-| Status | Character sheets | StatBars, equipment lists |
+| Combat HUD | Turn-based battles | HPBar, command grid, party list |
+| Status | Character sheets | HPBar, StressBar, equipment lists |
 | Inventory | Item management | List + detail split |
 
 ## CSS Classes Reference

@@ -1,13 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { ImageCard } from "./ImageCard";
+import { ImageCard } from "@/components/game-events/ImageCard";
 
 const meta: Meta<typeof ImageCard> = {
-  title: "Game Events/ImageCard",
+  title: "4 Game/Events/ImageCard",
   component: ImageCard,
   parameters: {
     layout: "centered",
   },
-  tags: ["autodocs"],
   decorators: [
     (Story) => (
       <div style={{ maxWidth: 400 }}>
