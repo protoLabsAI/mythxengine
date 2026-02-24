@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useState, useRef, useEffect } from "react";
+import React, { useRef, useEffect } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useRpgAgent, useGameStateSync } from "@/hooks";
 import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
@@ -77,27 +77,26 @@ export interface SoloSessionContentProps {
 }
 
 /**
- * SoloSessionContent - Shared component for stage-driven solo gameplay
+ * SoloSessionContent - Chat-first solo gameplay wrapper
  *
  * This component:
  * 1. Accesses GameStateContext to get session state
  * 2. Resolves the player's character ID (first non-NPC character)
  * 3. Builds the AI party list from remaining characters
- * 4. Handles player actions (command bar, quick actions)
- * 5. Renders SoloView with all appropriate props
+ * 4. Auto-starts the agent on first load
+ * 5. Renders SoloView with CopilotChat as the game surface
  *
  * Used by:
  * - Solo route: /solo/[sessionId]
  * - Main session route: /world/[worldId]/session/[sessionId]
  *
- * Handles the no-character-yet case gracefully (shows welcome state).
+ * Player input is handled directly by CopilotChat (no action callbacks needed).
  */
 export function SoloSessionContent({
   sessionId,
   worldId = "solo",
 }: SoloSessionContentProps) {
   const { state } = useGameState();
-  const [actionLoading, setActionLoading] = useState(false);
   const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
 
   // Subscribe to WebSocket events for real-time state sync
@@ -105,84 +104,6 @@ export function SoloSessionContent({
 
   // Track if we've sent start message (prevent duplicate sends)
   const startMessageSentRef = useRef(false);
-
-  // All hooks must be called before any conditional returns (Rules of Hooks)
-  const handleAction = useCallback(
-    async (action: string) => {
-      if (!agent) {
-        console.warn("[SoloSessionContent] Agent not ready");
-        return;
-      }
-
-      setActionLoading(true);
-      try {
-        // Send player action to agent as a structured message
-        agent.addMessage({
-          id: generateUUID(),
-          role: "user" as const,
-          content: `[PLAYER:ACTION] ${action}`,
-        });
-
-        // Trigger agent processing
-        runAgentWithContext();
-      } catch (error) {
-        console.error("[SoloSessionContent] Error sending action:", error);
-      } finally {
-        // Note: actionLoading state may persist while agent processes
-        // This is OK - CommandBar can handle being disabled during agent response
-        setActionLoading(false);
-      }
-    },
-    [agent, runAgentWithContext]
-  );
-
-  const handleQuickAction = useCallback(
-    (actionId: string) => {
-      if (!agent) {
-        console.warn("[SoloSessionContent] Agent not ready for quick action");
-        return;
-      }
-
-      setActionLoading(true);
-      try {
-        // Map quick actions to appropriate agent messages
-        let message = "";
-        switch (actionId.toLowerCase()) {
-          case "attack":
-            message = "[PLAYER:ACTION] attack";
-            break;
-          case "defend":
-            message = "[PLAYER:ACTION] defend";
-            break;
-          case "item":
-            // Item opens inventory (local UI) - don't send to agent
-            setActionLoading(false);
-            return;
-          case "move":
-            message = "[PLAYER:ACTION] move";
-            break;
-          default:
-            // Pass through unknown quick actions as-is
-            message = `[PLAYER:ACTION] ${actionId}`;
-        }
-
-        // Send mapped action to agent
-        agent.addMessage({
-          id: generateUUID(),
-          role: "user" as const,
-          content: message,
-        });
-
-        // Trigger agent processing
-        runAgentWithContext();
-      } catch (error) {
-        console.error("[SoloSessionContent] Error sending quick action:", error);
-      } finally {
-        setActionLoading(false);
-      }
-    },
-    [agent, runAgentWithContext]
-  );
 
   // Auto-start mechanism: Send [SYSTEM:START] on first load
   // This triggers the agent to open the game without requiring user input
@@ -261,19 +182,13 @@ export function SoloSessionContent({
       aiPersonality: "helpful", // Default personality
     }));
 
-  // Get current scene info from state (placeholder for now)
-  const sceneSummary = undefined; // TODO: Add scene tracking to GameState
-
   return (
     <SoloView
       sessionId={sessionId}
       characterId={characterId}
       aiParty={aiParty}
-      onAction={handleAction}
-      onQuickAction={handleQuickAction}
-      sceneSummary={sceneSummary}
-      location={undefined} // TODO: Add location tracking to GameState
-      loading={actionLoading}
+      sceneSummary={undefined}
+      location={undefined}
     />
   );
 }

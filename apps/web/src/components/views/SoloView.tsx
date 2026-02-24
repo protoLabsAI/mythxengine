@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
+import { CopilotChat } from "@copilotkit/react-ui";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import { useHotkey } from "@/hooks";
@@ -14,7 +15,6 @@ import {
 } from "@/components/game";
 import { AIPartyMemberList, type AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { InventoryPanel } from "@/components/inventory";
-import { CommandBar } from "@/components/stage";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { cn } from "@/lib/utils";
@@ -29,68 +29,48 @@ export interface SoloViewProps {
   characterId: string;
   /** AI party members */
   aiParty?: AIPartyMember[];
-  /** Callback when player submits an action */
-  onAction?: (action: string) => void;
-  /** Callback when quick action is clicked */
-  onQuickAction?: (actionId: string) => void;
   /** Current scene summary for situation panel */
   sceneSummary?: string;
   /** Current location name */
   location?: string;
-  /** Whether waiting for AI response */
-  loading?: boolean;
   /** Additional CSS classes */
   className?: string;
 }
 
 /**
- * SoloView - 16-bit RPG-inspired game interface
+ * SoloView - Chat-first RPG game interface
  *
- * Pixel-perfect layout with classic RPG window composition:
- * - Status Rail (left): Character, AI party, situation panels in PixelWindows
- * - Main Stage (center): Dynamic content (narrative, dialogue, combat, etc.)
- * - Game Event Feed (right): Collapsible event cards (dice, combat, etc.)
- * - Command Bar (bottom): Quick actions and text input
+ * Layout with CopilotKit chat as the primary game surface:
+ * - Status Rail (left): Character, AI party, situation panels
+ * - Chat (center): CopilotKit chat — narrative, dice cards, dialogue, combat inline
+ * - Game Event Feed (right): Collapsible event cards
  *
  * Uses SplitLayout for consistent game screen composition.
  *
  * Layout structure:
  * ```
  * ┌────────────────┬─────────────────────────────────┬──────────────┐
- * │  STATUS RAIL   │         MAIN STAGE              │  GAME LOG    │
- * │  (PixelWindow) │       (PixelWindow)             │  (drawer)    │
- * │ ┌────────────┐ │  ┌─────────────────────────┐   │ ┌──────────┐ │
- * │ │ CHARACTER  │ │  │  NarrativeStage /       │   │ │ Events   │ │
- * │ │ HP ████░░  │ │  │  DialogueStage /        │   │ │ Feed     │ │
- * │ └────────────┘ │  │  MediaStage / Combat    │   │ └──────────┘ │
- * │ ┌────────────┐ │  └─────────────────────────┘   │              │
- * │ │ PARTY      │ │  ┌─────────────────────────┐   │              │
- * │ └────────────┘ │  │      COMMAND BAR        │   │              │
- * │ ┌────────────┐ │  └─────────────────────────┘   │              │
- * │ │ SITUATION  │ │                                 │              │
- * │ └────────────┘ │                                 │              │
- * └────────────────┴─────────────────────────────────┴──────────────┘
- * ```
- *
- * @example
- * ```tsx
- * <SoloView
- *   sessionId={sessionId}
- *   characterId={myCharacter.id}
- *   aiParty={aiPartyMembers}
- *   onAction={(action) => sendToAgent(action)}
- * />
+ * │  STATUS RAIL   │         COPILOT CHAT             │  GAME LOG    │
+ * │  (PixelWindow) │                                  │  (drawer)    │
+ * │ ┌────────────┐ │  ┌─────────────────────────┐    │ ┌──────────┐ │
+ * │ │ CHARACTER  │ │  │  Game narrative,         │    │ │ Events   │ │
+ * │ │ HP ████░░  │ │  │  dice rolls, dialogue,   │    │ │ Feed     │ │
+ * │ └────────────┘ │  │  shop, combat — all      │    │ └──────────┘ │
+ * │ ┌────────────┐ │  │  inline in chat          │    │              │
+ * │ │ PARTY      │ │  └─────────────────────────┘    │              │
+ * │ └────────────┘ │  ┌─────────────────────────┐    │              │
+ * │ ┌────────────┐ │  │     Chat Input           │    │              │
+ * │ │ SITUATION  │ │  └─────────────────────────┘    │              │
+ * │ └────────────┘ │                                  │              │
+ * └────────────────┴──────────────────────────────────┴──────────────┘
  * ```
  */
 export function SoloView({
   sessionId,
   characterId,
   aiParty = [],
-  onAction,
-  onQuickAction,
   sceneSummary,
   location,
-  loading = false,
   className,
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
@@ -103,22 +83,6 @@ export function SoloView({
   const { combat, time, clocks } = state;
   const myCharacter = getCharacter(characterId);
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
-
-  // Handle action submission
-  const handleAction = useCallback(
-    (action: string) => {
-      onAction?.(action);
-    },
-    [onAction]
-  );
-
-  // Handle quick action
-  const handleQuickAction = useCallback(
-    (actionId: string) => {
-      onQuickAction?.(actionId);
-    },
-    [onQuickAction]
-  );
 
   // Status Rail Header
   const StatusRailHeader = (
@@ -218,32 +182,23 @@ export function SoloView({
     </>
   );
 
-  // Main Content — chat-first layout will be added in the next phase
+  // Main Content — CopilotKit chat as the game surface
   const MainContent = (
-    <div className="h-full flex flex-col overflow-hidden bg-[var(--background)]" />
+    <CopilotChat
+      className="h-full"
+      labels={{
+        title: "Adventure",
+        initial: isMyTurn
+          ? "It's your turn! What do you do?"
+          : "The adventure awaits...",
+        placeholder: isMyTurn
+          ? "It's your turn! What do you do?"
+          : "What do you do?",
+      }}
+    />
   );
 
-  // Command Bar
-  const CommandBarContent = (
-    <div className="px-2 pb-2">
-      <CommandBar
-        onAction={handleAction}
-        onQuickAction={handleQuickAction}
-        disabled={!myCharacter}
-        loading={loading}
-        isMyTurn={isMyTurn}
-        placeholder={
-          isMyTurn
-            ? "It's your turn! What do you do?"
-            : myCharacter
-              ? "What do you do?"
-              : "Create a character to begin..."
-        }
-      />
-    </div>
-  );
-
-  // Game Event Feed (replaces chat drawer)
+  // Game Event Feed
   const DrawerContent = (
     <GameLogDrawer defaultOpen={false}>
       <GameEventFeed sessionId={sessionId} />
@@ -255,7 +210,6 @@ export function SoloView({
       <SplitLayout
         statusRail={StatusRailContent}
         mainContent={MainContent}
-        commandBar={CommandBarContent}
         drawer={DrawerContent}
         drawerPosition="right"
         statusRailWidth="w-56"
