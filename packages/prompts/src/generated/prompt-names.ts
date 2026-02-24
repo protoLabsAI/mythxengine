@@ -29,12 +29,12 @@ export enum PromptName {
   ToneGuidance = 'RPG MCP Tone Guidance',
   ContentGenerator = 'RPG MCP Content Generator',
   WorldGenCoordinator = 'RPG MCP World Gen Coordinator',
-  StageControl = 'RPG MCP Stage Control',
+  ActionRendering = 'RPG MCP Action Rendering',
   AssistMode = 'RPG MCP Assist Mode',
   ScenePacing = 'RPG MCP Scene Pacing',
   ImageGeneration = 'RPG MCP Image Generation',
   AiPlayerResponse = 'RPG MCP AI Player Response',
-  InterruptGuidelines = 'RPG MCP Interrupt Guidelines',
+  PlayerInteraction = 'RPG MCP Player Interaction',
   EngineFlows = 'RPG MCP Engine Flows',
 }
 
@@ -61,12 +61,12 @@ export type PromptNameType =
   | 'RPG MCP Tone Guidance'
   | 'RPG MCP Content Generator'
   | 'RPG MCP World Gen Coordinator'
-  | 'RPG MCP Stage Control'
+  | 'RPG MCP Action Rendering'
   | 'RPG MCP Assist Mode'
   | 'RPG MCP Scene Pacing'
   | 'RPG MCP Image Generation'
   | 'RPG MCP AI Player Response'
-  | 'RPG MCP Interrupt Guidelines'
+  | 'RPG MCP Player Interaction'
   | 'RPG MCP Engine Flows';
 
 /**
@@ -198,11 +198,11 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     labels: ["production"],
     tags: ["rpg-mcp","deep-agent","world-gen","coordinator"],
   },
-  'RPG MCP Stage Control': {
+  'RPG MCP Action Rendering': {
     version: 1,
     type: 'text',
     labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","stage"],
+    tags: ["rpg-mcp","deep-agent","action-rendering"],
   },
   'RPG MCP Assist Mode': {
     version: 1,
@@ -228,11 +228,11 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     labels: ["production"],
     tags: ["rpg-mcp","deep-agent","ai-player"],
   },
-  'RPG MCP Interrupt Guidelines': {
+  'RPG MCP Player Interaction': {
     version: 1,
     type: 'text',
     labels: ["production"],
-    tags: ["rpg-mcp","deep-agent","interrupt"],
+    tags: ["rpg-mcp","deep-agent","player-interaction"],
   },
   'RPG MCP Engine Flows': {
     version: 1,

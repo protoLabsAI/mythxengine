@@ -45,8 +45,8 @@ const FILE_MAP: Record<string, string> = {
   // World generation subagent prompts
   'RPG MCP Content Generator': resolve(__dirname, './raw/deep-agent/content-generator.md'),
   'RPG MCP World Gen Coordinator': resolve(__dirname, './raw/deep-agent/world-gen-coordinator.md'),
-  // Stage control (UI stage transitions)
-  'RPG MCP Stage Control': resolve(__dirname, './raw/deep-agent/stage-control.md'),
+  // Action rendering (CopilotKit frontend actions)
+  'RPG MCP Action Rendering': resolve(__dirname, './raw/deep-agent/action-rendering.md'),
   // Assist mode (AI collaboration)
   'RPG MCP Assist Mode': resolve(__dirname, './raw/deep-agent/assist-mode.md'),
   // Scene pacing (auto-pacing for solo mode)
@@ -55,8 +55,8 @@ const FILE_MAP: Record<string, string> = {
   'RPG MCP Image Generation': resolve(__dirname, './raw/deep-agent/image-generation.md'),
   // AI player interrupt response
   'RPG MCP AI Player Response': resolve(__dirname, './raw/deep-agent/ai-player-response.md'),
-  // Interrupt coordination guidelines
-  'RPG MCP Interrupt Guidelines': resolve(__dirname, './raw/deep-agent/interrupt-guidelines.md'),
+  // Player interaction guidelines (CopilotKit interactive actions)
+  'RPG MCP Player Interaction': resolve(__dirname, './raw/deep-agent/player-interaction.md'),
   // Engine-driven flow guidelines (shop, rest, dialogue)
   'RPG MCP Engine Flows': resolve(__dirname, './raw/deep-agent/engine-flows.md'),
 };

@@ -84,8 +84,8 @@ When a merchant NPC's dialogue option is "Browse wares":
 
 ## General Rules
 
-- **Never describe transactions in chat** — use `buy_item`/`sell_item`
-- **Never describe HP recovery in chat** — use `take_rest`
-- **Use `set_stage` to return to narrative** after flows complete
-- **Combine with interrupts** — use `send_interrupt` for player confirmations during flows
-- **Keep flow transitions smooth** — narrate the transition before triggering the tool
+- **Never describe transactions in chat** -- use `buy_item`/`sell_item`
+- **Never describe HP recovery in chat** -- use `take_rest`
+- **Write narrative prose** to transition back to the story after flows complete
+- **Use interactive actions** -- use `requestConfirmation` or `requestSelection` for player decisions during flows
+- **Keep flow transitions smooth** -- narrate the transition before triggering the tool

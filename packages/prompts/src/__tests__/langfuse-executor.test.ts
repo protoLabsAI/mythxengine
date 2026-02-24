@@ -61,17 +61,17 @@ describe('getAvailablePrompts', () => {
     // World generation agent prompts
     expect(prompts).toContain('RPG MCP Content Generator');
     expect(prompts).toContain('RPG MCP World Gen Coordinator');
-    // Stage control prompt
-    expect(prompts).toContain('RPG MCP Stage Control');
+    // Action rendering prompt
+    expect(prompts).toContain('RPG MCP Action Rendering');
     // Assist mode (AI collaboration)
     expect(prompts).toContain('RPG MCP Assist Mode');
     // Scene pacing (auto-pacing)
     expect(prompts).toContain('RPG MCP Scene Pacing');
     // Image generation prompt
     expect(prompts).toContain('RPG MCP Image Generation');
-    // AI player response and interrupt guidelines
+    // AI player response and player interaction guidelines
     expect(prompts).toContain('RPG MCP AI Player Response');
-    expect(prompts).toContain('RPG MCP Interrupt Guidelines');
+    expect(prompts).toContain('RPG MCP Player Interaction');
     // Engine-driven flows
     expect(prompts).toContain('RPG MCP Engine Flows');
     expect(prompts.length).toBe(26);
