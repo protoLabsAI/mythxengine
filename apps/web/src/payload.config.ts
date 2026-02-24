@@ -4,7 +4,7 @@
  * Main Payload configuration for rpg-mcp web app.
  * Provides admin UI at /admin and REST/GraphQL APIs.
  */
-import { mongooseAdapter } from '@payloadcms/db-mongodb'
+import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import { buildConfig } from 'payload'
@@ -52,8 +52,10 @@ export default buildConfig({
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
-  db: mongooseAdapter({
-    url: process.env.MONGODB_URI || 'mongodb://localhost:27017/rpg-mcp',
+  db: sqliteAdapter({
+    client: {
+      url: process.env.DB_PATH || './data/mythx.db',
+    },
   }),
   sharp,
   plugins: [],
