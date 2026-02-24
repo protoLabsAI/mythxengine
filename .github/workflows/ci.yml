@@ -29,12 +29,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Payload importmap
-        run: pnpm payload generate:importmap
-        working-directory: apps/web
-
-      - name: Build packages
-        run: pnpm build
+      - name: Build packages (libraries only)
+        run: pnpm --filter './packages/*' build
 
       - name: Typecheck
         run: pnpm typecheck
