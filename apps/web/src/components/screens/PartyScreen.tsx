@@ -83,12 +83,12 @@ function PartyMemberRow({
       {/* Status badges */}
       <div className="flex items-center gap-2 w-20 justify-end">
         {isLeader && (
-          <span className="font-pixel text-xs text-yellow-500 bg-yellow-500/20 px-2 py-0.5 border border-yellow-500/30">
+          <span className="font-pixel text-xs text-[var(--warning)] bg-[var(--warning)]/20 px-2 py-0.5 border border-[var(--warning)]/30">
             LEAD
           </span>
         )}
         {isDead && (
-          <span className="font-pixel text-xs text-red-500 bg-red-500/20 px-2 py-0.5 border border-red-500/30">
+          <span className="font-pixel text-xs text-[var(--error)] bg-[var(--error)]/20 px-2 py-0.5 border border-[var(--error)]/30">
             DEAD
           </span>
         )}

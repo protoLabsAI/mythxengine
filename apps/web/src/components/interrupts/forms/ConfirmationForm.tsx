@@ -37,7 +37,7 @@ export function ConfirmationForm({
           className={
             defaultAnswer
               ? "px-6 py-3 text-[var(--foreground-secondary)]"
-              : "px-6 py-3 bg-red-600 text-white"
+              : "px-6 py-3 bg-[var(--error)] text-[var(--foreground)]"
           }
         >
           No
@@ -48,7 +48,7 @@ export function ConfirmationForm({
           onClick={handleYes}
           className={
             defaultAnswer
-              ? "px-6 py-3 bg-green-600 text-white"
+              ? "px-6 py-3 bg-[var(--success)] text-[var(--foreground)]"
               : "px-6 py-3 text-[var(--foreground-secondary)]"
           }
         >

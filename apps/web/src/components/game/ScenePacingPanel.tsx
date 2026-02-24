@@ -18,21 +18,21 @@ export interface ScenePacingPanelProps {
  */
 const PACING_COLORS: Record<PacingStatus, { bg: string; text: string; border: string; label: string }> = {
   good: {
-    bg: "bg-green-500/20",
-    text: "text-green-400",
-    border: "border-green-500/40",
+    bg: "bg-[var(--success)]/20",
+    text: "text-[var(--success)]",
+    border: "border-[var(--success)]/40",
     label: "Good",
   },
   dragging: {
-    bg: "bg-red-500/20",
-    text: "text-red-400",
-    border: "border-red-500/40",
+    bg: "bg-[var(--error)]/20",
+    text: "text-[var(--error)]",
+    border: "border-[var(--error)]/40",
     label: "Dragging",
   },
   rushed: {
-    bg: "bg-amber-500/20",
-    text: "text-amber-400",
-    border: "border-amber-500/40",
+    bg: "bg-[var(--warning)]/20",
+    text: "text-[var(--warning)]",
+    border: "border-[var(--warning)]/40",
     label: "Rushed",
   },
 };
@@ -149,10 +149,10 @@ export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
             className={cn(
               "h-full transition-all duration-1000 ease-linear",
               pacingStatus === "good"
-                ? "bg-green-500"
+                ? "bg-[var(--success)]"
                 : pacingStatus === "rushed"
-                  ? "bg-amber-500"
-                  : "bg-red-500"
+                  ? "bg-[var(--warning)]"
+                  : "bg-[var(--error)]"
             )}
             style={{ width: `${progress}%` }}
           />
@@ -175,10 +175,10 @@ export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
           className={cn(
             "text-[10px] font-pixel font-bold",
             playerEnergy === "high"
-              ? "text-green-400"
+              ? "text-[var(--success)]"
               : playerEnergy === "medium"
-                ? "text-amber-400"
-                : "text-red-400"
+                ? "text-[var(--warning)]"
+                : "text-[var(--error)]"
           )}
         >
           {playerEnergy.toUpperCase()}

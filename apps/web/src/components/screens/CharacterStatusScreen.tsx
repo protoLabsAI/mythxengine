@@ -55,7 +55,7 @@ function AttributeBar({ label, value, max = 20, showDiff }: AttributeBarProps) {
         <span
           className={cn(
             "font-pixel text-xs",
-            diffValue > 0 ? "text-green-400" : "text-red-400"
+            diffValue > 0 ? "text-[var(--success)]" : "text-[var(--error)]"
           )}
         >
           {diffValue > 0 ? `+${diffValue}` : diffValue}
@@ -97,7 +97,7 @@ function SkillEntry({ name, rank, maxRank = 5, modifier }: SkillEntryProps) {
           <span
             className={cn(
               "font-mono text-xs",
-              modifier > 0 ? "text-green-400" : "text-red-400"
+              modifier > 0 ? "text-[var(--success)]" : "text-[var(--error)]"
             )}
           >
             {modifier > 0 ? `+${modifier}` : modifier}

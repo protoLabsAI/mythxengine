@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
  * Color thresholds for HP bar
  */
 const HP_COLORS = {
-  healthy: "#22c55e", // success green
-  warning: "#f59e0b", // amber
-  danger: "#ef4444", // red
+  healthy: "var(--success)",
+  warning: "var(--warning)",
+  danger: "var(--error)",
 } as const;
 
 /**
@@ -82,17 +82,17 @@ export function HPBar({
   };
 
   return (
-    <div className={cn("relative", healed && "ring-2 ring-green-400/50", className)}>
+    <div className={cn("relative", healed && "ring-2 ring-[var(--success)]/50", className)}>
       {/* Main HP bar */}
       <PixelHealthBar
         value={current}
         max={max}
         damaged={damaged}
         criticalDamage={criticalDamage}
-        fillColor={healed ? "#22c55e" : fillColor}
+        fillColor={healed ? "var(--success)" : fillColor}
         backgroundColor="rgba(0, 0, 0, 0.4)"
         className={cn(
-          "border border-gray-700",
+          "border border-[var(--foreground-muted)]/30",
           sizeClasses[variant]
         )}
         showLowWarning
@@ -104,7 +104,7 @@ export function HPBar({
       {temp > 0 && (
         <div
           className={cn(
-            "absolute top-0 left-0 bg-blue-400/50",
+            "absolute top-0 left-0 bg-[var(--info)]/50",
             sizeClasses[variant]
           )}
           style={{
@@ -120,7 +120,7 @@ export function HPBar({
           <span className="text-xs font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]">
             {current}/{max}
             {temp > 0 && (
-              <span className="text-blue-300 ml-1">(+{temp})</span>
+              <span className="text-[var(--info)] ml-1">(+{temp})</span>
             )}
           </span>
         </div>

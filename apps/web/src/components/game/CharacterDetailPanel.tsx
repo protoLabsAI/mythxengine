@@ -55,7 +55,7 @@ export function CharacterDetailPanel({
   return (
     <div
       className={cn(
-        "rounded-lg",
+        "rounded-none",
         pixelSurface,
         isCompact ? "p-3" : "p-4",
         className
@@ -70,14 +70,14 @@ export function CharacterDetailPanel({
       >
         <h2
           className={cn(
-            "font-medium text-blue-200",
+            "font-medium text-[var(--foreground)]",
             isCompact ? "text-base" : "text-lg"
           )}
         >
           {character.name}
         </h2>
         {isMyTurn && (
-          <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded animate-pixel-pulse">
+          <span className="text-xs bg-[var(--warning)]/20 text-[var(--warning)] px-2 py-1 rounded-none animate-pixel-pulse">
             YOUR TURN
           </span>
         )}

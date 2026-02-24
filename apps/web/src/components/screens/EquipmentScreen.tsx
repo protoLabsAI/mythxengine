@@ -312,7 +312,7 @@ export function EquipmentScreen({
                           key={i}
                           className={cn(
                             "font-pixel text-xs",
-                            diff > 0 ? "text-green-400" : "text-red-400"
+                            diff > 0 ? "text-[var(--success)]" : "text-[var(--error)]"
                           )}
                         >
                           {c.stat}: {diff > 0 ? "▲" : "▼"}

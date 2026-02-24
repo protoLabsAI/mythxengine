@@ -74,7 +74,7 @@ export function ClockTickCard({
       >
         <div className="flex items-center gap-2">
           <div
-            className="w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-none animate-pixel-spin"
+            className="w-4 h-4 border-2 border-[var(--warning)] border-t-transparent rounded-none animate-pixel-spin"
             aria-hidden="true"
           />
           <span className="text-sm font-pixel text-[var(--foreground-muted)]">
@@ -91,9 +91,9 @@ export function ClockTickCard({
       animate={{ opacity: 1, scale: 1 }}
       className={cn(
         "my-2 p-4 rounded-none border-2 bg-[var(--surface)]",
-        completed && type === "countdown" && "border-red-500/50 ring-2 ring-red-500/30",
-        completed && type === "progress" && "border-green-500/50 ring-2 ring-green-500/30",
-        !completed && "border-amber-500/50",
+        completed && type === "countdown" && "border-[var(--error)]/50 ring-2 ring-[var(--error)]/30",
+        completed && type === "progress" && "border-[var(--success)]/50 ring-2 ring-[var(--success)]/30",
+        !completed && "border-[var(--warning)]/50",
         className
       )}
     >
@@ -105,8 +105,8 @@ export function ClockTickCard({
           animate={{ scale: 1 }}
           className={cn(
             "text-sm font-pixel font-bold px-2 py-0.5 rounded-none border",
-            type === "countdown" && "bg-amber-500/20 text-amber-400 border-amber-500/30",
-            type === "progress" && "bg-blue-500/20 text-blue-400 border-blue-500/30"
+            type === "countdown" && "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30",
+            type === "progress" && "bg-[var(--info)]/20 text-[var(--info)] border-[var(--info)]/30"
           )}
         >
           +{ticks} {ticks === 1 ? "tick" : "ticks"}
@@ -133,9 +133,9 @@ export function ClockTickCard({
           <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">After</div>
           <div className={cn(
             "text-lg font-mono font-bold",
-            completed && type === "countdown" && "text-red-400",
-            completed && type === "progress" && "text-green-400",
-            !completed && "text-amber-400"
+            completed && type === "countdown" && "text-[var(--error)]",
+            completed && type === "progress" && "text-[var(--success)]",
+            !completed && "text-[var(--warning)]"
           )}>
             {newFilled}/{totalSegments}
           </div>
@@ -157,13 +157,13 @@ export function ClockTickCard({
           className={cn(
             "mt-4 p-3 rounded-none border-2",
             type === "countdown"
-              ? "bg-red-500/10 border-red-500/30"
-              : "bg-green-500/10 border-green-500/30"
+              ? "bg-[var(--error)]/10 border-[var(--error)]/30"
+              : "bg-[var(--success)]/10 border-[var(--success)]/30"
           )}
         >
           <div className={cn(
             "flex items-center gap-2",
-            type === "countdown" ? "text-red-400" : "text-green-400"
+            type === "countdown" ? "text-[var(--error)]" : "text-[var(--success)]"
           )}>
             <span className="text-lg">{type === "countdown" ? "!" : "+"}</span>
             <div>
@@ -173,7 +173,7 @@ export function ClockTickCard({
               {triggerEffect && (
                 <div className={cn(
                   "text-xs font-pixel mt-1",
-                  type === "countdown" ? "text-red-300" : "text-green-300"
+                  type === "countdown" ? "text-[var(--error)]" : "text-[var(--success)]"
                 )}>
                   {triggerEffect}
                 </div>

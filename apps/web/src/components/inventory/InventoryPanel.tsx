@@ -163,7 +163,7 @@ export function InventoryPanel({
         </div>
         <div className="flex items-center gap-3">
           {/* Gold display */}
-          <span className="text-xs font-pixel text-yellow-500 font-mono">
+          <span className="text-xs font-pixel text-[var(--warning)] font-mono">
             {inventory.gold}g
           </span>
           {/* Slot counter */}
@@ -187,10 +187,10 @@ export function InventoryPanel({
               className={cn(
                 "h-full transition-all",
                 weightCurrent / weightMax > 1
-                  ? "bg-red-500"
+                  ? "bg-[var(--error)]"
                   : weightCurrent / weightMax > 0.66
-                    ? "bg-amber-500"
-                    : "bg-green-500"
+                    ? "bg-[var(--warning)]"
+                    : "bg-[var(--success)]"
               )}
               style={{ width: `${Math.min(100, (weightCurrent / weightMax) * 100)}%` }}
             />

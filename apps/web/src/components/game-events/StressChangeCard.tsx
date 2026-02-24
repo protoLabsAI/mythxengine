@@ -60,7 +60,7 @@ export function StressChangeCard({
         )}
       >
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-none animate-pixel-spin" />
+          <div className="w-4 h-4 border-2 border-[var(--warning)] border-t-transparent rounded-none animate-pixel-spin" />
           <span className="text-sm font-pixel text-[var(--foreground-muted)]">
             {characterName} stress changing...
           </span>
@@ -75,9 +75,9 @@ export function StressChangeCard({
       animate={{ opacity: 1, scale: 1 }}
       className={cn(
         "my-2 p-4 rounded-none border-2 bg-[var(--surface)]",
-        traumaTriggered && "border-red-500/50 ring-2 ring-red-500/30 animate-pixel-pulse",
-        isGaining && !traumaTriggered && "border-amber-500/50",
-        isRecovering && "border-blue-500/50",
+        traumaTriggered && "border-[var(--error)]/50 ring-2 ring-[var(--error)]/30 animate-pixel-pulse",
+        isGaining && !traumaTriggered && "border-[var(--warning)]/50",
+        isRecovering && "border-[var(--info)]/50",
         !isGaining && !isRecovering && !traumaTriggered && "border-[var(--foreground-muted)]/30",
         className
       )}
@@ -90,8 +90,8 @@ export function StressChangeCard({
           animate={{ scale: 1 }}
           className={cn(
             "text-sm font-pixel font-bold px-2 py-0.5 rounded-none border",
-            isGaining && "bg-amber-500/20 text-amber-400 border-amber-500/30",
-            isRecovering && "bg-blue-500/20 text-blue-400 border-blue-500/30"
+            isGaining && "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30",
+            isRecovering && "bg-[var(--info)]/20 text-[var(--info)] border-[var(--info)]/30"
           )}
         >
           {stressChange > 0 ? "+" : ""}{stressChange} Stress
@@ -120,9 +120,9 @@ export function StressChangeCard({
           <span className="font-pixel w-12">After:</span>
           <span className={cn(
             "font-mono font-bold",
-            traumaTriggered && "text-red-400",
-            !traumaTriggered && isGaining && "text-amber-400",
-            isRecovering && "text-blue-400"
+            traumaTriggered && "text-[var(--error)]",
+            !traumaTriggered && isGaining && "text-[var(--warning)]",
+            isRecovering && "text-[var(--info)]"
           )}>
             {newStress}/{maxStress}
           </span>
@@ -134,14 +134,14 @@ export function StressChangeCard({
         <PixelMotion
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
-          className="mt-4 p-3 bg-red-500/10 rounded-none border-2 border-red-500/30"
+          className="mt-4 p-3 bg-[var(--error)]/10 rounded-none border-2 border-[var(--error)]/30"
         >
-          <div className="flex items-center gap-2 text-red-400">
+          <div className="flex items-center gap-2 text-[var(--error)]">
             <span className="text-lg">!</span>
             <div>
               <div className="text-sm font-pixel font-bold">TRAUMA TRIGGERED</div>
               {traumaType && (
-                <div className="text-xs font-pixel text-red-300 mt-1">
+                <div className="text-xs font-pixel text-[var(--error)] mt-1">
                   {traumaType}
                 </div>
               )}

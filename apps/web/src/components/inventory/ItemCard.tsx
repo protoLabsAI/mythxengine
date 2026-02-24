@@ -18,10 +18,10 @@ import type {
  */
 const rarityColors: Record<ItemRarity, string> = {
   common: "var(--foreground-muted)",
-  uncommon: "#2ecc71",
-  rare: "#3498db",
-  epic: "#9b59b6",
-  legendary: "#f39c12",
+  uncommon: "var(--success)",
+  rare: "var(--info)",
+  epic: "var(--primary)",
+  legendary: "var(--warning)",
 };
 
 /**
@@ -29,10 +29,10 @@ const rarityColors: Record<ItemRarity, string> = {
  */
 const rarityTextClasses: Record<ItemRarity, string> = {
   common: "text-[var(--foreground-muted)]",
-  uncommon: "text-[#2ecc71]",
-  rare: "text-[#3498db]",
-  epic: "text-[#9b59b6]",
-  legendary: "text-[#f39c12]",
+  uncommon: "text-[var(--success)]",
+  rare: "text-[var(--info)]",
+  epic: "text-[var(--primary)]",
+  legendary: "text-[var(--warning)]",
 };
 
 /**
@@ -98,7 +98,7 @@ function StatModifier({ stat, value, type }: ItemStatModifier) {
     <span
       className={cn(
         "font-mono text-xs",
-        isPositive ? "text-green-400" : "text-red-400"
+        isPositive ? "text-[var(--success)]" : "text-[var(--error)]"
       )}
     >
       {isPositive ? "+" : ""}
@@ -124,7 +124,7 @@ function ComparisonArrow({
     <span
       className={cn(
         "text-xs font-pixel",
-        isUpgrade ? "text-green-400" : "text-red-400"
+        isUpgrade ? "text-[var(--success)]" : "text-[var(--error)]"
       )}
     >
       {isUpgrade ? "▲" : "▼"}
@@ -297,7 +297,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(
           <div className="space-y-1 mb-3">
             <div className="flex items-center justify-between">
               <span className="text-xs text-[var(--foreground-muted)]">Damage</span>
-              <span className="font-mono text-sm text-red-400">
+              <span className="font-mono text-sm text-[var(--error)]">
                 {(item as WeaponItem).damage}
               </span>
             </div>
@@ -308,7 +308,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(
               </span>
             </div>
             {(item as WeaponItem).twoHanded && (
-              <span className="text-xs text-yellow-500">Two-Handed</span>
+              <span className="text-xs text-[var(--warning)]">Two-Handed</span>
             )}
           </div>
         )}
@@ -318,7 +318,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(
           <div className="space-y-1 mb-3">
             <div className="flex items-center justify-between">
               <span className="text-xs text-[var(--foreground-muted)]">Armor</span>
-              <span className="font-mono text-sm text-blue-400">
+              <span className="font-mono text-sm text-[var(--info)]">
                 🛡 {(item as ArmorItem).armorValue}
               </span>
             </div>
@@ -331,7 +331,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(
             {(item as ConsumableItem).healAmount && (
               <div className="flex items-center justify-between">
                 <span className="text-xs text-[var(--foreground-muted)]">Heals</span>
-                <span className="font-mono text-sm text-green-400">
+                <span className="font-mono text-sm text-[var(--success)]">
                   +{(item as ConsumableItem).healAmount} HP
                 </span>
               </div>
@@ -379,7 +379,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(
         {/* Footer - value & weight */}
         <div className="flex items-center justify-between mt-3 pt-2 border-t border-[var(--foreground-muted)]/20">
           {item.value > 0 && (
-            <span className="text-xs text-yellow-500 font-mono">
+            <span className="text-xs text-[var(--warning)] font-mono">
               💰 {item.value}g
             </span>
           )}

@@ -164,7 +164,7 @@ export function CombatActionForm({
           variant="pixel"
           disabled={!selectedAction}
           onClick={handleSubmit}
-          className="px-4 py-2 bg-red-600 text-white"
+          className="px-4 py-2 bg-[var(--error)] text-[var(--foreground)]"
         >
           Execute Action
         </PixelButton>
