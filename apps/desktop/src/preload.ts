@@ -29,6 +29,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   isPackaged: (): Promise<boolean> => ipcRenderer.invoke('app:isPackaged'),
   quit: (): Promise<void> => ipcRenderer.invoke('app:quit'),
 
+  // Config persistence
+  getApiKey: (): Promise<string> => ipcRenderer.invoke('config:getApiKey'),
+  setApiKey: (key: string): Promise<void> => ipcRenderer.invoke('config:setApiKey', key),
+  getLangGraphUrl: (): Promise<string> => ipcRenderer.invoke('config:getLangGraphUrl'),
+  setLangGraphUrl: (url: string): Promise<void> => ipcRenderer.invoke('config:setLangGraphUrl', url),
+  needsSetup: (): Promise<boolean> => ipcRenderer.invoke('config:needsSetup'),
+  completeSetup: (): Promise<void> => ipcRenderer.invoke('config:completeSetup'),
+
   // Server lifecycle events
   onServerExit: (callback: (code: number | null) => void): (() => void) => {
     const handler = (_event: Electron.IpcRendererEvent, code: number | null) => callback(code);
