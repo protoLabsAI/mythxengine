@@ -15,6 +15,3 @@ export type { DialogueStageProps } from "./DialogueStage";
 
 export { ShopStage } from "./ShopStage";
 
-// Command bar (independent of stage system)
-export { CommandBar } from "./CommandBar";
-export type { CommandBarProps, QuickActionDef } from "./CommandBar";
