@@ -179,10 +179,9 @@ export const COORDINATOR_TOOLS = [
   "reveal_lead",
   // Relationship tools
   "update_relationship",
-  // Stage control
-  "set_stage",
-  // Interrupt tools
-  "send_interrupt",
+  // Stage control and interrupt tools removed — replaced by CopilotKit
+  // frontend actions (showDialogue, showShop, requestCombatAction, etc.)
+  // registered via useCopilotAction with render/renderAndWaitForResponse.
   // Engine flow tools (shop, rest, dialogue)
   "browse_shop",
   "buy_item",
