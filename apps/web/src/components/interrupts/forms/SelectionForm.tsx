@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { PixelButton, PixelCard } from "@rpg-mcp/mythx-theme/motion";
-import type { InterruptFormProps } from "../InterruptRouter";
-import type { SelectionOption } from "@/contexts/InterruptContext";
+import type { InterruptFormProps, SelectionOption } from "../types";
 import { cn } from "@/lib/utils";
 
 /**

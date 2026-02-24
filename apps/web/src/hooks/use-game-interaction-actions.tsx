@@ -8,7 +8,7 @@ import { PlayerActionForm } from "@/components/interrupts/forms/PlayerActionForm
 import { ConfirmationForm } from "@/components/interrupts/forms/ConfirmationForm";
 import { SelectionForm } from "@/components/interrupts/forms/SelectionForm";
 import type { DialogueContent, ShopContent, ShopItemDisplay } from "@/components/stage/types";
-import type { SelectionOption, InterruptRequest } from "@/contexts/InterruptContext";
+import type { SelectionOption, InterruptRequest } from "@/components/interrupts/types";
 
 /**
  * Hook to register showDialogue interactive action

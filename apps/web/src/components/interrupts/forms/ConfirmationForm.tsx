@@ -1,7 +1,7 @@
 "use client";
 
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
-import type { InterruptFormProps } from "../InterruptRouter";
+import type { InterruptFormProps } from "../types";
 
 /**
  * ConfirmationForm - Simple yes/no confirmation

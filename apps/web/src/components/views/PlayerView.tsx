@@ -15,7 +15,6 @@ import {
 } from "@/components/game";
 import { SidebarHeader } from "@/components/ui";
 import { useAISuggestions, useParticipantContext, useRpgAgent } from "@/hooks";
-import { InterruptOverlay } from "@/components/interrupts";
 import { cn, generateUUID } from "@/lib/utils";
 
 /**
@@ -240,8 +239,6 @@ export function PlayerView({
         />
       </aside>
 
-      {/* Interrupt overlay */}
-      <InterruptOverlay />
     </div>
   );
 }

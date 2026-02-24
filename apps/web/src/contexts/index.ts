@@ -5,7 +5,6 @@
  * - GameStateContext: Session data, characters, combat state
  * - EventBusContext: WebSocket connection, event subscriptions
  * - DialogContext: Modal queue with resolver pattern
- * - InterruptContext: Agent interrupt requests for player input
  */
 
 // GameState
@@ -38,18 +37,6 @@ export {
   type DialogOptions,
   type DialogState,
 } from "./DialogContext";
-
-// Interrupt
-export {
-  InterruptProvider,
-  useInterrupt,
-  useIsAwaitingInput,
-  type InterruptContextValue,
-  type InterruptRequest,
-  type InterruptResponse,
-  type InterruptType,
-  type SelectionOption,
-} from "./InterruptContext";
 
 // Stage
 export {

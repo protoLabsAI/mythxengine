@@ -30,8 +30,8 @@ export function useAISuggestions(_participantId: string) {
  * Hook stub for action confirmation.
  *
  * Previously used CopilotKit actions for confirmation dialogs.
- * Now a no-op - confirmations go through the interrupt system.
+ * Now a no-op - confirmations go through CopilotKit interactive actions.
  */
 export function useActionConfirmation() {
-  // No-op - confirmations handled by InterruptOverlay
+  // No-op - confirmations handled by CopilotKit requestConfirmation action
 }

@@ -17,7 +17,6 @@ import {
   type GMQuickAction,
 } from "@/components/game";
 import { SidebarHeader } from "@/components/ui";
-import { InterruptOverlay } from "@/components/interrupts";
 import { cn, generateUUID } from "@/lib/utils";
 import type { Position, EffectLevel } from "@rpg-mcp/types";
 
@@ -294,8 +293,6 @@ export function GMView({
         </div>
       </aside>
 
-      {/* Interrupt overlay */}
-      <InterruptOverlay />
     </div>
   );
 }
