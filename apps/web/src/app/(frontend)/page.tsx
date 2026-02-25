@@ -27,7 +27,7 @@ function MenuSkeleton() {
  * ```
  * ┌──────────────────────────────────────────┐
  * │                                          │
- * │              RPG MCP                     │
+ * │            MythxEngine                   │
  * │           ═══════════════                │
  * │                                          │
  * │          > NEW ADVENTURE                 │
@@ -46,11 +46,11 @@ export default function HomePage() {
         {/* Title Section */}
         <div className="text-center mb-12">
           <h1 className="font-pixel text-5xl text-[var(--primary)] mb-2 tracking-wider">
-            RPG MCP
+            MythxEngine
           </h1>
           <div className="flex items-center justify-center gap-2">
             <span className="block h-[2px] w-16 bg-[var(--accent)]" />
-            <span className="font-pixel text-xs text-[var(--accent)]">TABLETOP ENGINE</span>
+            <span className="font-pixel text-xs text-[var(--accent)]">AI TABLETOP RPG</span>
             <span className="block h-[2px] w-16 bg-[var(--accent)]" />
           </div>
         </div>

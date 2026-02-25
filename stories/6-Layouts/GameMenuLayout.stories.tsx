@@ -61,11 +61,11 @@ export const TitleScreen: Story = {
       <div className="flex-1 flex flex-col items-center justify-center p-8">
         <div className="text-center mb-12">
           <h1 className="font-pixel text-5xl text-[var(--primary)] mb-2 tracking-wider">
-            RPG MCP
+            MythxEngine
           </h1>
           <div className="flex items-center justify-center gap-2">
             <span className="block h-[2px] w-16 bg-[var(--accent)]" />
-            <span className="font-pixel text-xs text-[var(--accent)]">TABLETOP ENGINE</span>
+            <span className="font-pixel text-xs text-[var(--accent)]">AI TABLETOP RPG</span>
             <span className="block h-[2px] w-16 bg-[var(--accent)]" />
           </div>
         </div>
@@ -102,20 +102,30 @@ export const StatusScreen: Story = {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="text-center">
                     <div className="font-pixel text-2xl text-[var(--foreground)]">5</div>
-                    <div className="font-pixel text-[10px] text-[var(--foreground-muted)]">Sessions</div>
+                    <div className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                      Sessions
+                    </div>
                   </div>
                   <div className="text-center">
                     <div className="font-pixel text-2xl text-[var(--foreground)]">3</div>
-                    <div className="font-pixel text-[10px] text-[var(--foreground-muted)]">Worlds</div>
+                    <div className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                      Worlds
+                    </div>
                   </div>
                 </div>
               </PixelWindow>
               <PixelWindow title="QUICK ACTIONS" variant="simple">
                 <div className="space-y-2">
-                  <button type="button" className="w-full text-left px-3 py-2 border border-[var(--foreground-muted)]/30 hover:border-[var(--primary)]/50 font-pixel text-xs text-[var(--foreground)]">
+                  <button
+                    type="button"
+                    className="w-full text-left px-3 py-2 border border-[var(--foreground-muted)]/30 hover:border-[var(--primary)]/50 font-pixel text-xs text-[var(--foreground)]"
+                  >
                     Continue Last Session
                   </button>
-                  <button type="button" className="w-full text-left px-3 py-2 border border-[var(--foreground-muted)]/30 hover:border-[var(--primary)]/50 font-pixel text-xs text-[var(--foreground)]">
+                  <button
+                    type="button"
+                    className="w-full text-left px-3 py-2 border border-[var(--foreground-muted)]/30 hover:border-[var(--primary)]/50 font-pixel text-xs text-[var(--foreground)]"
+                  >
                     New Solo Adventure
                   </button>
                 </div>
@@ -126,21 +136,29 @@ export const StatusScreen: Story = {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 p-2 border border-[var(--foreground-muted)]/20">
                     <div className="w-2 h-2 bg-[var(--success)]" />
-                    <span className="font-pixel text-[10px] text-[var(--foreground)]">Dragon's Lair</span>
+                    <span className="font-pixel text-[10px] text-[var(--foreground)]">
+                      Dragon's Lair
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 p-2 border border-[var(--foreground-muted)]/20">
                     <div className="w-2 h-2 bg-[var(--warning)]" />
-                    <span className="font-pixel text-[10px] text-[var(--foreground)]">Misty Mountains</span>
+                    <span className="font-pixel text-[10px] text-[var(--foreground)]">
+                      Misty Mountains
+                    </span>
                   </div>
                 </div>
               </PixelWindow>
               <PixelWindow title="MY WORLDS" variant="simple">
                 <div className="space-y-2">
                   <div className="p-2 border border-[var(--foreground-muted)]/20">
-                    <span className="font-pixel text-[10px] text-[var(--foreground)]">Dark Fantasy Realm</span>
+                    <span className="font-pixel text-[10px] text-[var(--foreground)]">
+                      Dark Fantasy Realm
+                    </span>
                   </div>
                   <div className="p-2 border border-[var(--foreground-muted)]/20">
-                    <span className="font-pixel text-[10px] text-[var(--foreground)]">Cyberpunk City</span>
+                    <span className="font-pixel text-[10px] text-[var(--foreground)]">
+                      Cyberpunk City
+                    </span>
                   </div>
                 </div>
               </PixelWindow>
@@ -170,7 +188,9 @@ export const MultiplayerLobby: Story = {
         <div className="flex-1 overflow-y-auto p-4 space-y-6">
           <PixelWindow title="QUICK JOIN" variant="default">
             <div className="flex items-center gap-4">
-              <span className="font-pixel text-[10px] text-[var(--foreground-muted)]">Enter code:</span>
+              <span className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                Enter code:
+              </span>
               <input
                 type="text"
                 placeholder="XXXX-XXXX"
@@ -185,17 +205,30 @@ export const MultiplayerLobby: Story = {
             </div>
           </PixelWindow>
           <div className="grid grid-cols-3 gap-4">
-            <button type="button" className="p-4 border-2 border-[var(--foreground-muted)]/30 hover:border-[var(--primary)]/50 text-center bg-[var(--surface)]">
+            <button
+              type="button"
+              className="p-4 border-2 border-[var(--foreground-muted)]/30 hover:border-[var(--primary)]/50 text-center bg-[var(--surface)]"
+            >
               <div className="font-pixel text-xs text-[var(--foreground)] mb-1">Solo Adventure</div>
               <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">Play alone</div>
             </button>
-            <button type="button" className="p-4 border-2 border-[var(--foreground-muted)]/30 hover:border-[var(--accent)]/50 text-center bg-[var(--surface)]">
+            <button
+              type="button"
+              className="p-4 border-2 border-[var(--foreground-muted)]/30 hover:border-[var(--accent)]/50 text-center bg-[var(--surface)]"
+            >
               <div className="font-pixel text-xs text-[var(--foreground)] mb-1">Create World</div>
-              <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">Generate new</div>
+              <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                Generate new
+              </div>
             </button>
-            <button type="button" className="p-4 border-2 border-[var(--foreground-muted)]/30 hover:border-[var(--secondary)]/50 text-center bg-[var(--surface)]">
+            <button
+              type="button"
+              className="p-4 border-2 border-[var(--foreground-muted)]/30 hover:border-[var(--secondary)]/50 text-center bg-[var(--surface)]"
+            >
               <div className="font-pixel text-xs text-[var(--foreground)] mb-1">Browse Worlds</div>
-              <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">Explore packs</div>
+              <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                Explore packs
+              </div>
             </button>
           </div>
           <PixelWindow title="AVAILABLE GAMES" variant="simple">
@@ -203,23 +236,33 @@ export const MultiplayerLobby: Story = {
               <div className="flex items-center gap-3 p-3 border border-[var(--foreground-muted)]/20 hover:border-[var(--primary)]/50">
                 <div className="w-2 h-2 bg-[var(--success)]" />
                 <div className="flex-1">
-                  <div className="font-pixel text-xs text-[var(--foreground)]">Dragon's Lair Campaign</div>
-                  <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">Fantasy World</div>
+                  <div className="font-pixel text-xs text-[var(--foreground)]">
+                    Dragon's Lair Campaign
+                  </div>
+                  <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                    Fantasy World
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="font-pixel text-[10px] text-[var(--foreground)]">2/4</div>
-                  <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">players</div>
+                  <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                    players
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-3 p-3 border border-[var(--foreground-muted)]/20 hover:border-[var(--primary)]/50">
                 <div className="w-2 h-2 bg-[var(--success)]" />
                 <div className="flex-1">
                   <div className="font-pixel text-xs text-[var(--foreground)]">Neon Nights</div>
-                  <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">Cyberpunk</div>
+                  <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                    Cyberpunk
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="font-pixel text-[10px] text-[var(--foreground)]">3/6</div>
-                  <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">players</div>
+                  <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                    players
+                  </div>
                 </div>
               </div>
             </div>
@@ -340,7 +383,9 @@ export const WorldMap: Story = {
                 className="p-4 border-2 border-[var(--foreground-muted)]/30 hover:border-[var(--primary)]/50 text-left bg-[var(--surface)]"
               >
                 <div className="font-pixel text-xs text-[var(--foreground)] mb-1">{world.name}</div>
-                <div className="font-pixel text-[8px] text-[var(--foreground-muted)] mb-2">{world.genre}</div>
+                <div className="font-pixel text-[8px] text-[var(--foreground-muted)] mb-2">
+                  {world.genre}
+                </div>
                 <div className="font-pixel text-[8px] text-[var(--foreground-muted)]">
                   {world.sessions} sessions
                 </div>
