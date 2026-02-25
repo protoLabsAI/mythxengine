@@ -19,7 +19,10 @@ const SUGGESTIONS = [
   { label: "Cosmic Horror", seed: "cosmic horror investigators in a small New England town" },
   { label: "Steampunk", seed: "steampunk airship pirates in a world of floating islands" },
   { label: "Fantasy Heist", seed: "fantasy thieves guild planning an impossible heist" },
-  { label: "Post-Apocalypse", seed: "survivors in a post-apocalyptic wasteland with mutant creatures" },
+  {
+    label: "Post-Apocalypse",
+    seed: "survivors in a post-apocalyptic wasteland with mutant creatures",
+  },
   { label: "Space Station", seed: "crew of a deep space station encountering alien mysteries" },
 ];
 
@@ -122,46 +125,57 @@ export default function GeneratePage() {
     }
   }, [progress.phase, packId, router]);
 
-  const handleGenerate = useCallback(async (campaignSeed: string) => {
-    if (!campaignSeed.trim() || isStarting) return;
+  const handleGenerate = useCallback(
+    async (campaignSeed: string) => {
+      if (!campaignSeed.trim() || isStarting) return;
 
-    setIsStarting(true);
-    setError(null);
-    runTriggeredRef.current = false;
+      setIsStarting(true);
+      setError(null);
+      runTriggeredRef.current = false;
 
-    try {
-      const startRes = await fetch("/api/generate/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ campaignSeed: campaignSeed.trim() }),
-      });
+      try {
+        const startRes = await fetch("/api/generate/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ campaignSeed: campaignSeed.trim() }),
+        });
 
-      if (!startRes.ok) {
-        const data = await startRes.json();
-        throw new Error(data.error || "Failed to start generation");
+        if (!startRes.ok) {
+          const data = await startRes.json();
+          throw new Error(data.error || "Failed to start generation");
+        }
+
+        const { packId: newPackId } = await startRes.json();
+        setPendingCampaignSeed(campaignSeed.trim());
+        setPackId(newPackId);
+
+        console.log(
+          "[GeneratePage] Waiting for WebSocket connection before starting generation:",
+          newPackId
+        );
+      } catch (err) {
+        console.error("[GeneratePage] Error:", err);
+        setError(err instanceof Error ? err.message : "Failed to start generation");
+        setIsStarting(false);
+        setPackId(null);
       }
-
-      const { packId: newPackId } = await startRes.json();
-      setPendingCampaignSeed(campaignSeed.trim());
-      setPackId(newPackId);
-
-      console.log("[GeneratePage] Waiting for WebSocket connection before starting generation:", newPackId);
-    } catch (err) {
-      console.error("[GeneratePage] Error:", err);
-      setError(err instanceof Error ? err.message : "Failed to start generation");
-      setIsStarting(false);
-      setPackId(null);
-    }
-  }, [isStarting]);
+    },
+    [isStarting]
+  );
 
   const handleSuggestionClick = (seed: string) => {
     handleGenerate(seed);
   };
 
-  const isGenerating = isStarting || (packId && progress.phase !== "idle" && progress.phase !== "error" && progress.phase !== "complete");
+  const isGenerating =
+    isStarting ||
+    (packId &&
+      progress.phase !== "idle" &&
+      progress.phase !== "error" &&
+      progress.phase !== "complete");
 
   return (
-    <GameMenuLayout preset="standard" frameVariant="ornate" screenEffect="vignette">
+    <GameMenuLayout preset="retro" frameVariant="ornate" screenEffect="vignette">
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header Bar */}
         <header
@@ -192,13 +206,14 @@ export default function GeneratePage() {
         </header>
 
         {/* Main Content */}
-        <ScrollArea variant="pixel" className="flex-1 p-6 flex flex-col items-center justify-center">
+        <ScrollArea
+          variant="pixel"
+          className="flex-1 p-6 flex flex-col items-center justify-center"
+        >
           <div className="w-full max-w-xl">
             {/* Title */}
             <div className="text-center mb-8">
-              <h1 className="font-pixel text-2xl text-[var(--accent)] mb-2">
-                Create a New World
-              </h1>
+              <h1 className="font-pixel text-2xl text-[var(--accent)] mb-2">Create a New World</h1>
               <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
                 Describe your world and the AI will generate everything you need to play
               </p>
@@ -217,9 +232,15 @@ export default function GeneratePage() {
             {error && !packId && (
               <PixelWindow variant="simple" className="mb-6 border-[var(--destructive)]">
                 <div className="text-center">
-                  <Icon name="ui-alert-triangle" size="md" className="mx-auto mb-2 text-[var(--destructive)]" />
+                  <Icon
+                    name="ui-alert-triangle"
+                    size="md"
+                    className="mx-auto mb-2 text-[var(--destructive)]"
+                  />
                   <div className="font-pixel text-xs text-[var(--destructive)] mb-2">Error</div>
-                  <div className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-3">{error}</div>
+                  <div className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-3">
+                    {error}
+                  </div>
                   <button
                     type="button"
                     onClick={() => setError(null)}
@@ -242,11 +263,14 @@ export default function GeneratePage() {
                 Connection error - attempting to reconnect...
               </div>
             )}
-            {packId && connectionState === "disconnected" && progress.phase !== "complete" && progress.phase !== "error" && (
-              <div className="mb-4 text-center font-pixel text-[10px] text-[var(--warning)]">
-                Reconnecting...
-              </div>
-            )}
+            {packId &&
+              connectionState === "disconnected" &&
+              progress.phase !== "complete" &&
+              progress.phase !== "error" && (
+                <div className="mb-4 text-center font-pixel text-[10px] text-[var(--warning)]">
+                  Reconnecting...
+                </div>
+              )}
 
             {/* Suggestions or Progress */}
             {!packId && status.phase === "idle" && !error ? (

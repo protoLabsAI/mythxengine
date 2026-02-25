@@ -163,7 +163,7 @@ export default function WorldsClient() {
   }, [worlds, filters]);
 
   return (
-    <GameMenuLayout preset="standard" frameVariant="simple" screenEffect="none">
+    <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="none">
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header Bar */}
         <header
@@ -200,7 +200,11 @@ export default function WorldsClient() {
         </header>
 
         {/* Main Content */}
-        <ScrollArea variant="pixel" className="flex-1 p-4 flex flex-col" style={{ gap: "var(--spacing-3, 24px)" }}>
+        <ScrollArea
+          variant="pixel"
+          className="flex-1 p-4 flex flex-col"
+          style={{ gap: "var(--spacing-3, 24px)" }}
+        >
           {/* Create World CTA */}
           <PixelWindow title="WORLD FORGE" variant="default">
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -236,7 +240,9 @@ export default function WorldsClient() {
           {/* Results count */}
           <div className="flex items-center justify-between">
             <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
-              {loading ? "Loading..." : `${filteredWorlds.length} world${filteredWorlds.length !== 1 ? "s" : ""} found`}
+              {loading
+                ? "Loading..."
+                : `${filteredWorlds.length} world${filteredWorlds.length !== 1 ? "s" : ""} found`}
             </p>
           </div>
 
@@ -274,11 +280,7 @@ export default function WorldsClient() {
 function EmptyState({ onClearFilters }: { onClearFilters: () => void }) {
   return (
     <PixelWindow variant="simple" className="text-center">
-      <Icon
-        name="ui-search"
-        size="lg"
-        className="mx-auto mb-3 text-[var(--foreground-muted)]/50"
-      />
+      <Icon name="ui-search" size="lg" className="mx-auto mb-3 text-[var(--foreground-muted)]/50" />
       <p className="font-pixel text-xs text-[var(--foreground-muted)] mb-4">
         No worlds match your filters
       </p>

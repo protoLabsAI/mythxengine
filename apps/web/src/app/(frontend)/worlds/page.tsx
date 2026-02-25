@@ -8,7 +8,7 @@ import { GameMenuLayout } from "@/components/layouts";
  */
 function WorldsLoadingSkeleton() {
   return (
-    <GameMenuLayout preset="standard" frameVariant="simple">
+    <GameMenuLayout preset="retro" frameVariant="simple">
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header skeleton */}
         <div className="px-4 py-3 flex items-center justify-between border-b-4 border-[var(--primary)] bg-[var(--surface)]">
@@ -33,7 +33,10 @@ function WorldsLoadingSkeleton() {
           {/* Filters skeleton */}
           <div className="flex gap-2">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="w-24 h-8 bg-[var(--foreground-muted)]/10 animate-pixel-pulse" />
+              <div
+                key={i}
+                className="w-24 h-8 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+              />
             ))}
           </div>
 

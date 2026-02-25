@@ -8,7 +8,7 @@ import { GameMenuLayout } from "@/components/layouts";
  */
 function DashboardSkeleton() {
   return (
-    <GameMenuLayout preset="standard" frameVariant="simple">
+    <GameMenuLayout preset="retro" frameVariant="simple">
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header skeleton */}
         <div className="px-4 py-3 flex items-center justify-between border-b-4 border-[var(--primary)] bg-[var(--surface)]">
@@ -27,7 +27,10 @@ function DashboardSkeleton() {
                 <div className="h-4 w-32 bg-[var(--foreground-muted)]/20 animate-pixel-pulse mb-4" />
                 <div className="grid grid-cols-2 gap-4">
                   {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="h-12 bg-[var(--foreground-muted)]/10 animate-pixel-pulse" />
+                    <div
+                      key={i}
+                      className="h-12 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+                    />
                   ))}
                 </div>
               </div>
@@ -35,7 +38,10 @@ function DashboardSkeleton() {
                 <div className="h-4 w-24 bg-[var(--foreground-muted)]/20 animate-pixel-pulse mb-4" />
                 <div className="space-y-3">
                   {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="h-14 bg-[var(--foreground-muted)]/10 animate-pixel-pulse" />
+                    <div
+                      key={i}
+                      className="h-14 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+                    />
                   ))}
                 </div>
               </div>
@@ -47,7 +53,10 @@ function DashboardSkeleton() {
                 <div className="h-4 w-32 bg-[var(--foreground-muted)]/20 animate-pixel-pulse mb-4" />
                 <div className="space-y-2">
                   {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse" />
+                    <div
+                      key={i}
+                      className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+                    />
                   ))}
                 </div>
               </div>
@@ -55,7 +64,10 @@ function DashboardSkeleton() {
                 <div className="h-4 w-24 bg-[var(--foreground-muted)]/20 animate-pixel-pulse mb-4" />
                 <div className="space-y-2">
                   {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse" />
+                    <div
+                      key={i}
+                      className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+                    />
                   ))}
                 </div>
               </div>
