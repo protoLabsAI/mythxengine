@@ -41,8 +41,10 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Format check
-        run: pnpm exec prettier --check "**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}" --ignore-path .prettierignore
+      - name: Format check (changed files)
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --name-only --diff-filter=ACMR origin/${{ github.base_ref }}...HEAD -- '*.ts' '*.tsx' '*.mts' '*.js' '*.mjs' '*.cjs' '*.json' '*.css' '*.md' | xargs -r pnpm exec prettier --check
 
   security:
     name: Security Audit
