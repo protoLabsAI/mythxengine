@@ -8,7 +8,7 @@ import { GameMenuLayout } from "@/components/layouts";
  */
 function PlayPageSkeleton() {
   return (
-    <GameMenuLayout preset="standard" frameVariant="simple">
+    <GameMenuLayout preset="retro" frameVariant="simple">
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header skeleton */}
         <div className="px-4 py-3 flex items-center justify-between border-b-4 border-[var(--primary)] bg-[var(--surface)]">
@@ -33,7 +33,10 @@ function PlayPageSkeleton() {
           {/* Actions grid skeleton */}
           <div className="grid grid-cols-3 gap-4">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)] p-4 text-center">
+              <div
+                key={i}
+                className="border-2 border-[var(--foreground-muted)]/30 bg-[var(--surface)] p-4 text-center"
+              >
                 <div className="w-8 h-8 mx-auto mb-2 bg-[var(--foreground-muted)]/20 animate-pixel-pulse" />
                 <div className="h-4 w-24 mx-auto mb-1 bg-[var(--foreground-muted)]/20 animate-pixel-pulse" />
                 <div className="h-3 w-20 mx-auto bg-[var(--foreground-muted)]/10 animate-pixel-pulse" />

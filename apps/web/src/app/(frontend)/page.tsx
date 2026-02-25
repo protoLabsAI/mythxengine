@@ -41,7 +41,7 @@ function MenuSkeleton() {
  */
 export default function HomePage() {
   return (
-    <GameMenuLayout preset="standard" frameVariant="ornate" screenEffect="vignette">
+    <GameMenuLayout preset="retro" frameVariant="ornate" screenEffect="vignette">
       <div className="flex-1 flex flex-col items-center justify-center p-8">
         {/* Title Section */}
         <div className="text-center mb-12">
