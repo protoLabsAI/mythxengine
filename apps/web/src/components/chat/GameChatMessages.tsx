@@ -1,0 +1,969 @@
+"use client";
+
+import React, { useRef, useEffect, useCallback } from "react";
+import type { UIMessage } from "ai";
+import { isToolUIPart, isTextUIPart, getToolName } from "ai";
+import type { DynamicToolUIPart } from "ai";
+import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+// Display card components
+import { DiceRollCard } from "@/components/game-events/DiceRollCard";
+import { TestOutcomeCard } from "@/components/game-events/TestOutcomeCard";
+import type { TestOutcomeCardProps } from "@/components/game-events/TestOutcomeCard";
+import { AttackResultCard } from "@/components/game-events/AttackResultCard";
+import type { AttackResultCardProps } from "@/components/game-events/AttackResultCard";
+import { CharacterUpdateCard } from "@/components/game-events/CharacterUpdateCard";
+import { StressChangeCard } from "@/components/game-events/StressChangeCard";
+import { ClockTickCard } from "@/components/game-events/ClockTickCard";
+import { RestResultCard, type CharacterRestDisplay } from "@/components/game-events/RestResultCard";
+import type { RestResultCardProps } from "@/components/game-events/RestResultCard";
+import { InventoryChangeCard } from "@/components/game-events/InventoryChangeCard";
+import { ImageCard } from "@/components/game-events/ImageCard";
+
+// Interactive stage/form components
+import { DialogueStage } from "@/components/stage/DialogueStage";
+import { ShopStage } from "@/components/stage/ShopStage";
+import { CombatActionForm } from "@/components/interrupts/forms/CombatActionForm";
+import { PlayerActionForm } from "@/components/interrupts/forms/PlayerActionForm";
+import { ConfirmationForm } from "@/components/interrupts/forms/ConfirmationForm";
+import { SelectionForm } from "@/components/interrupts/forms/SelectionForm";
+import type {
+  DialogueContent,
+  ShopItemDisplay,
+  PlayerInventoryItem,
+  ShopContent,
+} from "@/components/stage/types";
+import type { InterruptRequest, SelectionOption } from "@/components/interrupts/types";
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+export interface GameChatMessagesProps {
+  /** AI SDK messages to render */
+  messages: UIMessage[];
+  /** Whether the agent is currently streaming */
+  isStreaming: boolean;
+  /** Provide tool output for interactive tools (dialogue, shop, etc.) */
+  addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
+  /** Whether the input should be disabled (active interactive tool) */
+  onInteractiveStateChange?: (hasActiveInteraction: boolean) => void;
+}
+
+// Type for the args on tool parts (they come as unknown from AI SDK)
+type ToolArgs = Record<string, unknown>;
+
+// ─── Tool State Helpers ─────────────────────────────────────────────────────
+
+/** Check if a tool part is still loading (input not yet fully available) */
+function isToolLoading(state: string): boolean {
+  return state === "input-streaming";
+}
+
+/** Check if a tool part has completed execution (output available) */
+function isToolComplete(state: string): boolean {
+  return state === "output-available" || state === "output-error" || state === "output-denied";
+}
+
+/** Map tool invocation state to card status */
+function toCardStatus(state: string): "executing" | "complete" {
+  if (isToolLoading(state)) return "executing";
+  return "complete";
+}
+
+// ─── User Message ───────────────────────────────────────────────────────────
+
+function UserBubble({ content }: { content: string }) {
+  if (!content.trim()) return null;
+
+  return (
+    <PixelMotion
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex justify-end"
+    >
+      <div className="max-w-[85%] border-2 border-[var(--primary)]/40 bg-[var(--primary)]/15 rounded-none">
+        <div className="px-3 py-1 border-b-2 border-[var(--primary)]/20 font-pixel text-[8px] uppercase tracking-wider text-[var(--primary)]">
+          You
+        </div>
+        <div className="px-3 py-2">
+          <p className="text-sm leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
+            {content}
+          </p>
+        </div>
+      </div>
+    </PixelMotion>
+  );
+}
+
+// ─── Assistant Text ─────────────────────────────────────────────────────────
+
+function AssistantTextBubble({ content }: { content: string }) {
+  if (!content.trim()) return null;
+
+  return (
+    <PixelMotion
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex justify-start"
+    >
+      <div className="max-w-[85%] border-2 border-[var(--accent)]/30 bg-[var(--surface-elevated)] rounded-none">
+        <div className="px-3 py-1 border-b-2 border-[var(--accent)]/15 font-pixel text-[8px] uppercase tracking-wider text-[var(--accent)]">
+          Game Master
+        </div>
+        <div className="px-3 py-2">
+          <div className="text-sm leading-relaxed text-[var(--foreground)] whitespace-pre-wrap [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)]">
+            {content}
+          </div>
+        </div>
+      </div>
+    </PixelMotion>
+  );
+}
+
+// ─── Typing Indicator ───────────────────────────────────────────────────────
+
+function TypingIndicator() {
+  return (
+    <PixelMotion initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
+      <div className="bg-[var(--surface-elevated)] border-2 border-[var(--accent)]/30 rounded-none px-3 py-2">
+        <div className="flex items-center gap-1.5">
+          <span className="font-pixel text-[8px] uppercase text-[var(--accent)] mr-1">GM</span>
+          <span
+            className="inline-block w-1.5 h-1.5 bg-[var(--accent)] animate-pixel-blink"
+            style={{ animationDelay: "0ms" }}
+          />
+          <span
+            className="inline-block w-1.5 h-1.5 bg-[var(--accent)] animate-pixel-blink"
+            style={{ animationDelay: "250ms" }}
+          />
+          <span
+            className="inline-block w-1.5 h-1.5 bg-[var(--accent)] animate-pixel-blink"
+            style={{ animationDelay: "500ms" }}
+          />
+        </div>
+      </div>
+    </PixelMotion>
+  );
+}
+
+// ─── Generic Tool Loading ───────────────────────────────────────────────────
+
+function GenericToolLoading({ name }: { name: string }) {
+  return (
+    <PixelMotion
+      initial={{ opacity: 0, y: -10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none"
+    >
+      <div className="flex items-center gap-2">
+        <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
+        <span className="text-sm font-pixel text-[var(--foreground-muted)]">{name}...</span>
+      </div>
+    </PixelMotion>
+  );
+}
+
+// ─── Display Tool Renderers ─────────────────────────────────────────────────
+
+function renderDisplayTool(
+  toolName: string,
+  args: ToolArgs,
+  status: "executing" | "complete"
+): React.ReactNode {
+  switch (toolName) {
+    case "showDiceRoll":
+      return (
+        <DiceRollCard
+          expression={args.expression as string}
+          rolls={((args.rolls as string[] | number[]) ?? []).map(Number)}
+          total={args.total as number}
+          critical={args.critical as "success" | "failure" | null | undefined}
+          status={status}
+        />
+      );
+
+    case "showTestOutcome":
+      return (
+        <TestOutcomeCard
+          characterName={args.characterName as string}
+          skill={args.skill as string}
+          outcome={args.outcome as TestOutcomeCardProps["outcome"]}
+          margin={args.margin as number}
+          position={args.position as TestOutcomeCardProps["position"]}
+          effect={args.effect as TestOutcomeCardProps["effect"]}
+          suggestedMoves={args.suggestedMoves as string[] | undefined}
+          roll={args.roll as number | undefined}
+          expression={args.expression as string | undefined}
+          difficulty={args.difficulty as number | undefined}
+          isGM={args.isGM as boolean | undefined}
+          status={status}
+        />
+      );
+
+    case "showAttackResult":
+      return (
+        <AttackResultCard
+          attackerName={args.attackerName as string}
+          defenderName={args.defenderName as string}
+          hit={args.hit as boolean}
+          damage={args.damage as number}
+          outcome={args.outcome as AttackResultCardProps["outcome"]}
+          defenderHp={args.defenderHp as number}
+          defenderMaxHp={args.defenderMaxHp as number}
+          conditionsApplied={args.conditionsApplied as string[] | undefined}
+          defeated={args.defeated as boolean | undefined}
+          status={status}
+        />
+      );
+
+    case "showCharacterUpdate":
+      return (
+        <CharacterUpdateCard
+          characterName={args.characterName as string}
+          changes={args.changes as string[]}
+          hpChange={args.hpChange as number | undefined}
+          currentHp={args.currentHp as number | undefined}
+          maxHp={args.maxHp as number | undefined}
+          conditionsAdded={args.conditionsAdded as string[] | undefined}
+          conditionsRemoved={args.conditionsRemoved as string[] | undefined}
+          itemsAdded={args.itemsAdded as string[] | undefined}
+          itemsRemoved={args.itemsRemoved as string[] | undefined}
+          status={status}
+        />
+      );
+
+    case "showStressChange":
+      return (
+        <StressChangeCard
+          characterName={args.characterName as string}
+          previousStress={args.previousStress as number}
+          newStress={args.newStress as number}
+          maxStress={args.maxStress as number}
+          reason={args.reason as string}
+          traumaTriggered={args.traumaTriggered as boolean | undefined}
+          traumaType={args.traumaType as string | undefined}
+          status={status}
+        />
+      );
+
+    case "showClockTick":
+      return (
+        <ClockTickCard
+          clockName={args.clockName as string}
+          previousFilled={args.previousFilled as number}
+          newFilled={args.newFilled as number}
+          totalSegments={args.totalSegments as number}
+          type={args.type as "countdown" | "progress"}
+          reason={args.reason as string | undefined}
+          completed={args.completed as boolean | undefined}
+          triggerEffect={args.triggerEffect as string | undefined}
+          status={status}
+        />
+      );
+
+    case "showRestResult": {
+      const rawResults = (args.results as Record<string, unknown>[]) ?? [];
+      const results: CharacterRestDisplay[] = rawResults.map((r) => ({
+        characterName: r.characterName as string,
+        hpRecovered: r.hpRecovered as number,
+        hpBefore: r.hpBefore as number,
+        hpAfter: r.hpAfter as number,
+        hpMax: r.hpMax as number,
+        stressRecovered: r.stressRecovered as number,
+        stressBefore: r.stressBefore as number,
+        stressAfter: r.stressAfter as number,
+        conditionsCleared: (r.conditionsCleared as string[]) ?? [],
+      }));
+
+      return (
+        <RestResultCard
+          restType={args.restType as RestResultCardProps["restType"]}
+          durationHours={args.durationHours as number}
+          results={results}
+          timeAdvanced={args.timeAdvanced as number}
+          message={args.message as string | undefined}
+          status={status}
+        />
+      );
+    }
+
+    case "showInventoryChange":
+      return (
+        <InventoryChangeCard
+          characterName={args.characterName as string}
+          itemName={args.itemName as string}
+          acquired={args.acquired as boolean}
+          quantity={args.quantity as number}
+          goldChange={args.goldChange as number | undefined}
+          currentGold={args.currentGold as number | undefined}
+          status={status}
+        />
+      );
+
+    case "showSceneImage":
+      return (
+        <ImageCard
+          imageUrl={args.imageUrl as string}
+          caption={args.caption as string | undefined}
+          entityName={args.entityName as string | undefined}
+          imageType="scene"
+          status={status}
+        />
+      );
+
+    case "showPortrait":
+      return (
+        <ImageCard
+          imageUrl={args.imageUrl as string}
+          caption={args.caption as string | undefined}
+          entityName={args.entityName as string | undefined}
+          imageType="portrait"
+          status={status}
+        />
+      );
+
+    case "showItemArt":
+      return (
+        <ImageCard
+          imageUrl={args.imageUrl as string}
+          caption={args.caption as string | undefined}
+          entityName={args.entityName as string | undefined}
+          imageType="item"
+          status={status}
+        />
+      );
+
+    default:
+      return null;
+  }
+}
+
+// ─── Set of known display tools ─────────────────────────────────────────────
+
+const DISPLAY_TOOLS = new Set([
+  "showDiceRoll",
+  "showTestOutcome",
+  "showAttackResult",
+  "showCharacterUpdate",
+  "showStressChange",
+  "showClockTick",
+  "showRestResult",
+  "showInventoryChange",
+  "showSceneImage",
+  "showPortrait",
+  "showItemArt",
+]);
+
+// ─── Set of known interactive tools ─────────────────────────────────────────
+
+const INTERACTIVE_TOOLS = new Set([
+  "showDialogue",
+  "showShop",
+  "requestCombatAction",
+  "requestPlayerAction",
+  "requestConfirmation",
+  "requestSelection",
+]);
+
+// ─── Interactive Tool Part Components ───────────────────────────────────────
+
+function DialogueToolPart({
+  args,
+  toolCallId,
+  state,
+  addToolOutput,
+}: {
+  args: ToolArgs;
+  toolCallId: string;
+  state: string;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+}) {
+  // Already responded - show completed state
+  if (isToolComplete(state)) {
+    return (
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
+        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+          Dialogue with {args.npcName as string} completed
+        </span>
+      </div>
+    );
+  }
+
+  const content: DialogueContent = {
+    npcId: args.npcId as string,
+    npcName: args.npcName as string,
+    portrait: args.portrait as string | undefined,
+    text: args.text as string,
+    responses: args.responses as string[],
+  };
+
+  return (
+    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <DialogueStage
+        content={content}
+        onSelectResponse={(response: string) => {
+          addToolOutput({
+            tool: "showDialogue",
+            toolCallId,
+            output: { selectedResponse: response },
+          });
+        }}
+      />
+    </PixelMotion>
+  );
+}
+
+function ShopToolPart({
+  args,
+  toolCallId,
+  state,
+  addToolOutput,
+}: {
+  args: ToolArgs;
+  toolCallId: string;
+  state: string;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+}) {
+  if (isToolComplete(state)) {
+    return (
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
+        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+          Left {args.shopName as string}
+        </span>
+      </div>
+    );
+  }
+
+  const content: ShopContent = {
+    shopName: args.shopName as string,
+    shopkeeperName: args.shopkeeperName as string | undefined,
+    shopkeeperPortrait: args.shopkeeperPortrait as string | undefined,
+    items: args.items as ShopItemDisplay[],
+    playerGold: args.playerGold as number,
+    flavor: args.flavor as string | undefined,
+    playerInventory: args.playerInventory as PlayerInventoryItem[] | undefined,
+  };
+
+  return (
+    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <ShopStage
+        content={content}
+        onBuy={(item: ShopItemDisplay) => {
+          addToolOutput({
+            tool: "showShop",
+            toolCallId,
+            output: { action: "buy", itemId: item.itemId, itemName: item.name, price: item.price },
+          });
+        }}
+        onSell={(item: PlayerInventoryItem) => {
+          addToolOutput({
+            tool: "showShop",
+            toolCallId,
+            output: {
+              action: "sell",
+              inventoryItemId: item.inventoryItemId,
+              itemName: item.name,
+              sellPrice: item.sellPrice,
+            },
+          });
+        }}
+        onLeave={() => {
+          addToolOutput({
+            tool: "showShop",
+            toolCallId,
+            output: { action: "leave" },
+          });
+        }}
+      />
+    </PixelMotion>
+  );
+}
+
+function CombatActionToolPart({
+  args,
+  toolCallId,
+  state,
+  addToolOutput,
+}: {
+  args: ToolArgs;
+  toolCallId: string;
+  state: string;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+}) {
+  if (isToolComplete(state)) {
+    return (
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
+        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+          Combat action selected
+        </span>
+      </div>
+    );
+  }
+
+  const interrupt: InterruptRequest = {
+    id: `tool-${toolCallId}`,
+    type: "CHOOSE_COMBAT_ACTION" as const,
+    prompt: args.prompt as string,
+    timestamp: Date.now(),
+    context: {
+      actions: args.actions as string[] | undefined,
+    },
+  };
+
+  return (
+    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--error)]/30 rounded-none">
+        <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+          {args.prompt as string}
+        </div>
+        <CombatActionForm
+          interrupt={interrupt}
+          onSubmit={(response: unknown) => {
+            addToolOutput({
+              tool: "requestCombatAction",
+              toolCallId,
+              output: response,
+            });
+          }}
+          onCancel={() => {
+            addToolOutput({
+              tool: "requestCombatAction",
+              toolCallId,
+              output: { cancelled: true },
+            });
+          }}
+        />
+      </div>
+    </PixelMotion>
+  );
+}
+
+function PlayerActionToolPart({
+  args,
+  toolCallId,
+  state,
+  addToolOutput,
+}: {
+  args: ToolArgs;
+  toolCallId: string;
+  state: string;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+}) {
+  if (isToolComplete(state)) {
+    return (
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
+        <span className="text-xs font-pixel text-[var(--foreground-muted)]">Action submitted</span>
+      </div>
+    );
+  }
+
+  const interrupt: InterruptRequest = {
+    id: `tool-${toolCallId}`,
+    type: "PROPOSE_ACTION" as const,
+    prompt: args.prompt as string,
+    timestamp: Date.now(),
+    context: {},
+  };
+
+  return (
+    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--primary)]/30 rounded-none">
+        <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+          {args.prompt as string}
+        </div>
+        <PlayerActionForm
+          interrupt={interrupt}
+          onSubmit={(response: unknown) => {
+            addToolOutput({
+              tool: "requestPlayerAction",
+              toolCallId,
+              output: response,
+            });
+          }}
+          onCancel={() => {
+            addToolOutput({
+              tool: "requestPlayerAction",
+              toolCallId,
+              output: { cancelled: true },
+            });
+          }}
+        />
+      </div>
+    </PixelMotion>
+  );
+}
+
+function ConfirmationToolPart({
+  args,
+  toolCallId,
+  state,
+  addToolOutput,
+}: {
+  args: ToolArgs;
+  toolCallId: string;
+  state: string;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+}) {
+  if (isToolComplete(state)) {
+    return (
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
+        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+          Confirmation responded
+        </span>
+      </div>
+    );
+  }
+
+  const interrupt: InterruptRequest = {
+    id: `tool-${toolCallId}`,
+    type: "CONFIRMATION" as const,
+    prompt: args.prompt as string,
+    timestamp: Date.now(),
+    context: {
+      defaultAnswer: args.defaultAnswer as boolean | undefined,
+    },
+  };
+
+  return (
+    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--warning)]/30 rounded-none">
+        <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+          {args.prompt as string}
+        </div>
+        <ConfirmationForm
+          interrupt={interrupt}
+          onSubmit={(response: unknown) => {
+            addToolOutput({
+              tool: "requestConfirmation",
+              toolCallId,
+              output: response,
+            });
+          }}
+          onCancel={() => {
+            addToolOutput({
+              tool: "requestConfirmation",
+              toolCallId,
+              output: { cancelled: true },
+            });
+          }}
+        />
+      </div>
+    </PixelMotion>
+  );
+}
+
+function SelectionToolPart({
+  args,
+  toolCallId,
+  state,
+  addToolOutput,
+}: {
+  args: ToolArgs;
+  toolCallId: string;
+  state: string;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+}) {
+  if (isToolComplete(state)) {
+    return (
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
+        <span className="text-xs font-pixel text-[var(--foreground-muted)]">Selection made</span>
+      </div>
+    );
+  }
+
+  const interrupt: InterruptRequest = {
+    id: `tool-${toolCallId}`,
+    type: "SELECTION" as const,
+    prompt: args.prompt as string,
+    timestamp: Date.now(),
+    context: {
+      options: args.options as SelectionOption[],
+    },
+  };
+
+  return (
+    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--accent)]/30 rounded-none">
+        <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+          {args.prompt as string}
+        </div>
+        <SelectionForm
+          interrupt={interrupt}
+          onSubmit={(response: unknown) => {
+            addToolOutput({
+              tool: "requestSelection",
+              toolCallId,
+              output: response,
+            });
+          }}
+          onCancel={() => {
+            addToolOutput({
+              tool: "requestSelection",
+              toolCallId,
+              output: { cancelled: true },
+            });
+          }}
+        />
+      </div>
+    </PixelMotion>
+  );
+}
+
+// ─── Tool Part Router ───────────────────────────────────────────────────────
+
+function ToolPartRenderer({
+  toolName,
+  toolCallId,
+  state,
+  input,
+  addToolOutput,
+}: {
+  toolName: string;
+  toolCallId: string;
+  state: string;
+  input: unknown;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+}) {
+  const args = (input ?? {}) as ToolArgs;
+  const status = toCardStatus(state);
+
+  // Display tools -- render card component
+  if (DISPLAY_TOOLS.has(toolName)) {
+    const card = renderDisplayTool(toolName, args, status);
+    if (card) return <>{card}</>;
+  }
+
+  // Interactive tools -- render form/stage
+  if (INTERACTIVE_TOOLS.has(toolName)) {
+    switch (toolName) {
+      case "showDialogue":
+        return (
+          <DialogueToolPart
+            args={args}
+            toolCallId={toolCallId}
+            state={state}
+            addToolOutput={addToolOutput}
+          />
+        );
+      case "showShop":
+        return (
+          <ShopToolPart
+            args={args}
+            toolCallId={toolCallId}
+            state={state}
+            addToolOutput={addToolOutput}
+          />
+        );
+      case "requestCombatAction":
+        return (
+          <CombatActionToolPart
+            args={args}
+            toolCallId={toolCallId}
+            state={state}
+            addToolOutput={addToolOutput}
+          />
+        );
+      case "requestPlayerAction":
+        return (
+          <PlayerActionToolPart
+            args={args}
+            toolCallId={toolCallId}
+            state={state}
+            addToolOutput={addToolOutput}
+          />
+        );
+      case "requestConfirmation":
+        return (
+          <ConfirmationToolPart
+            args={args}
+            toolCallId={toolCallId}
+            state={state}
+            addToolOutput={addToolOutput}
+          />
+        );
+      case "requestSelection":
+        return (
+          <SelectionToolPart
+            args={args}
+            toolCallId={toolCallId}
+            state={state}
+            addToolOutput={addToolOutput}
+          />
+        );
+    }
+  }
+
+  // Unknown tool -- show loading only while in progress, hide when complete
+  if (isToolLoading(state)) {
+    return <GenericToolLoading name={toolName} />;
+  }
+
+  // Server-executed tools (like roll_dice, attack, etc.) don't need UI
+  return null;
+}
+
+// ─── Message Renderer ───────────────────────────────────────────────────────
+
+function MessageRenderer({
+  message,
+  addToolOutput,
+}: {
+  message: UIMessage;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+}) {
+  if (message.role === "user") {
+    const text = message.parts
+      .filter(isTextUIPart)
+      .map((p) => p.text)
+      .join("");
+    return <UserBubble content={text} />;
+  }
+
+  // System messages
+  if (message.role === "system") {
+    const text = message.parts
+      .filter(isTextUIPart)
+      .map((p) => p.text)
+      .join("");
+    if (!text.trim()) return null;
+    return (
+      <div className="my-2 px-3 py-2 bg-[var(--surface)] border border-[var(--foreground-muted)]/20 rounded-none">
+        <span className="text-xs text-[var(--foreground-muted)] italic">{text}</span>
+      </div>
+    );
+  }
+
+  // Assistant message -- render each part
+  const renderedParts: React.ReactNode[] = [];
+  let hasVisibleContent = false;
+
+  for (let i = 0; i < message.parts.length; i++) {
+    const part = message.parts[i];
+
+    if (isTextUIPart(part)) {
+      if (part.text.trim()) {
+        hasVisibleContent = true;
+        renderedParts.push(<AssistantTextBubble key={`text-${i}`} content={part.text} />);
+      }
+    } else if (isToolUIPart(part)) {
+      // Extract tool info from the part
+      const toolName = getToolName(part);
+      const dynamicPart = part as DynamicToolUIPart;
+      const toolCallId = dynamicPart.toolCallId;
+      const state = dynamicPart.state;
+      const input = dynamicPart.input;
+
+      // Only render known display/interactive tools
+      if (DISPLAY_TOOLS.has(toolName) || INTERACTIVE_TOOLS.has(toolName)) {
+        hasVisibleContent = true;
+        renderedParts.push(
+          <ToolPartRenderer
+            key={toolCallId}
+            toolName={toolName}
+            toolCallId={toolCallId}
+            state={state}
+            input={input}
+            addToolOutput={addToolOutput}
+          />
+        );
+      }
+      // Server-side tools (roll_dice, attack, etc.) are intentionally not rendered
+    }
+    // Skip step-start, reasoning, source, and other non-visual parts
+  }
+
+  if (!hasVisibleContent) return null;
+
+  return <div className="space-y-2">{renderedParts}</div>;
+}
+
+// ─── Main Component ─────────────────────────────────────────────────────────
+
+/**
+ * GameChatMessages - Renders AI SDK UIMessage[] with game-specific tool parts
+ *
+ * Maps over message.parts to render:
+ * - Text parts as styled chat bubbles (user/assistant)
+ * - Tool invocation parts as game event cards (display) or interactive forms
+ * - Typing indicator when streaming
+ *
+ * Interactive tools (dialogue, shop, combat action, etc.) call addToolOutput
+ * when the player responds, allowing the agent to continue.
+ */
+export function GameChatMessages({
+  messages,
+  isStreaming,
+  addToolOutput,
+  onInteractiveStateChange,
+}: GameChatMessagesProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll to bottom on new messages or streaming changes
+  const scrollToBottom = useCallback(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isStreaming, scrollToBottom]);
+
+  // Track whether there's an active interactive tool
+  useEffect(() => {
+    if (!onInteractiveStateChange) return;
+
+    let hasActiveInteraction = false;
+    for (const message of messages) {
+      if (message.role !== "assistant") continue;
+      for (const part of message.parts) {
+        if (isToolUIPart(part)) {
+          const toolName = getToolName(part);
+          const dynamicPart = part as DynamicToolUIPart;
+          if (INTERACTIVE_TOOLS.has(toolName) && !isToolComplete(dynamicPart.state)) {
+            hasActiveInteraction = true;
+            break;
+          }
+        }
+      }
+      if (hasActiveInteraction) break;
+    }
+
+    onInteractiveStateChange(hasActiveInteraction);
+  }, [messages, onInteractiveStateChange]);
+
+  return (
+    <ScrollArea ref={scrollRef} variant="pixel" className="flex-1 min-h-0">
+      <div className="p-3 space-y-3">
+        {messages.length === 0 ? (
+          <EmptyState />
+        ) : (
+          messages.map((message) => (
+            <MessageRenderer key={message.id} message={message} addToolOutput={addToolOutput} />
+          ))
+        )}
+        {isStreaming && <TypingIndicator />}
+      </div>
+    </ScrollArea>
+  );
+}
+
+// ─── Empty State ────────────────────────────────────────────────────────────
+
+function EmptyState() {
+  return (
+    <div className="flex-1 flex items-center justify-center p-8">
+      <div className="text-center">
+        <div
+          className="font-pixel text-[10px] uppercase tracking-wider mb-3"
+          style={{ color: "var(--accent)" }}
+        >
+          Adventure Awaits
+        </div>
+        <p className="text-sm max-w-[300px]" style={{ color: "var(--foreground-muted)" }}>
+          The adventure awaits...
+        </p>
+      </div>
+    </div>
+  );
+}
