@@ -25,6 +25,7 @@ dependencies = [
 dev = [
     "pytest>=7.4",
     "pytest-asyncio>=0.23",
+    "pytest-cov>=4.1",
     "ruff>=0.1",
 ]
 
@@ -45,3 +46,12 @@ select = ["E", "F", "I", "N", "W"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+addopts = "--cov=imagegen --cov-report=term-missing --cov-report=html"
+
+[tool.coverage.run]
+source = ["src/imagegen"]
+omit = ["*/tests/*", "*/__init__.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
