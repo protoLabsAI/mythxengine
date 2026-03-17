@@ -18,6 +18,8 @@
     "migrate:dry-run": "tsx src/scripts/migrate-json-to-payload.ts --dry-run"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.58",
+    "ai": "^6.0.116",
     "@ag-ui/client": "0.0.42",
     "@ag-ui/core": "0.0.42",
     "@ag-ui/encoder": "0.0.42",

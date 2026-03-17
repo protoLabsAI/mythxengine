@@ -10,6 +10,11 @@ const mainRepoRoot = join(__dirname, "..", "..", "..", "..");
 const mainPackages = join(mainRepoRoot, "packages");
 const mainWebNodeModules = join(mainRepoRoot, "apps", "web", "node_modules");
 
+// AI SDK packages are installed locally in the worktree root node_modules
+// (added during AI SDK migration feature work)
+const worktreeRoot = join(__dirname, "..", "..");
+const worktreeNodeModules = join(worktreeRoot, "node_modules");
+
 export default defineConfig({
   test: {
     globals: true,
@@ -28,6 +33,9 @@ export default defineConfig({
       "@rpg-mcp/types": join(mainPackages, "types", "dist", "index.js"),
       "@rpg-mcp/engine": join(mainPackages, "engine", "dist", "index.js"),
       "@rpg-mcp/worlds": join(mainPackages, "worlds", "dist", "index.js"),
+      // AI SDK packages installed locally in worktree for migration feature
+      "ai": join(worktreeNodeModules, "ai"),
+      "@ai-sdk/anthropic": join(worktreeNodeModules, "@ai-sdk", "anthropic"),
     },
   },
 });
