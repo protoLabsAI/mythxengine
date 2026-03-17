@@ -4,6 +4,8 @@ import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -52,8 +54,8 @@ function AssistantBubble({ content }: { content: string }) {
           Assistant
         </div>
         <div className="px-3 py-2">
-          <div className="text-sm leading-relaxed text-[var(--foreground)] whitespace-pre-wrap [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)]">
-            {content}
+          <div className="text-sm leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)] [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-4 [&_ol]:mb-2 [&_li]:mb-1 [&_h1]:font-pixel [&_h1]:text-base [&_h1]:text-[var(--accent)] [&_h1]:mb-2 [&_h2]:font-pixel [&_h2]:text-sm [&_h2]:text-[var(--accent)] [&_h2]:mb-2 [&_h3]:font-pixel [&_h3]:text-xs [&_h3]:text-[var(--accent)] [&_h3]:mb-1 [&_code]:bg-[var(--surface)] [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[var(--primary)] [&_code]:text-xs [&_pre]:bg-[var(--surface)] [&_pre]:p-3 [&_pre]:mb-2 [&_pre]:overflow-x-auto [&_pre]:border-2 [&_pre]:border-[var(--foreground-muted)]/20 [&_blockquote]:border-l-4 [&_blockquote]:border-[var(--accent)]/30 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-[var(--foreground-secondary)]">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
           </div>
         </div>
       </div>

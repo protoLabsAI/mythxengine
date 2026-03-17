@@ -41,10 +41,25 @@ export async function POST(req: Request) {
 
     const model = getAnthropicModel();
 
+    // DefaultChatTransport sends UIMessage[] with parts array.
+    // streamText expects ModelMessage[] with content string/array.
+    // Convert UI format to model format.
+    const modelMessages = messages.map(
+      (msg: { role: string; parts?: { type: string; text?: string }[]; content?: string }) => ({
+        role: msg.role as "user" | "assistant",
+        content: msg.parts
+          ? msg.parts
+              .filter((p: { type: string }) => p.type === "text")
+              .map((p: { text?: string }) => p.text ?? "")
+              .join("")
+          : (msg.content ?? ""),
+      })
+    );
+
     const result = streamText({
       model,
       system: SYSTEM_PROMPT,
-      messages,
+      messages: modelMessages,
     });
 
     return result.toUIMessageStreamResponse();

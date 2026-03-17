@@ -1,4 +1,5 @@
 import "./globals.css";
+import { Analytics } from "@/components/Analytics";
 
 /**
  * Root Layout
@@ -15,6 +16,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <Analytics />
+      </head>
       <body>{children}</body>
     </html>
   );

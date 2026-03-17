@@ -31,17 +31,20 @@ export function createCMSWorkflowTools(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any[] {
   // Note: Return type uses any[] to avoid TS2589 (excessively deep type instantiation)
-  // This is a known issue with LangChain's DynamicStructuredTool generic types
+  // This is a known issue with LangChain's DynamicStructuredTool generic types in tsgo
+  // Cast the constructor to any to prevent tsgo from recursively instantiating deep generic types
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const DST = DynamicStructuredTool as any;
   return [
     // Query session state from CMS
-    new DynamicStructuredTool({
+    new DST({
       name: "query_session_state",
       description:
         "Get the current session state from the CMS database. Use this to understand the current game state.",
       schema: z.object({
         sessionId: z.string().describe("Session ID to query"),
       }),
-      func: async ({ sessionId }) => {
+      func: async ({ sessionId }: { sessionId: string }) => {
         const ctx = getContext();
         const result = await executePayloadTool(
           ctx.apiBaseUrl,
@@ -54,14 +57,14 @@ export function createCMSWorkflowTools(
     }),
 
     // Create a new session
-    new DynamicStructuredTool({
+    new DST({
       name: "create_session",
       description: "Create a new game session in the CMS database.",
       schema: z.object({
         name: z.string().optional().describe("Optional session name"),
         worldPackId: z.string().optional().describe("World pack to use"),
       }),
-      func: async ({ name, worldPackId }) => {
+      func: async ({ name, worldPackId }: { name?: string; worldPackId?: string }) => {
         const ctx = getContext();
         const sessionId = crypto.randomUUID();
         const result = await executePayloadTool(
@@ -75,7 +78,7 @@ export function createCMSWorkflowTools(
     }),
 
     // Add a chat message to the session
-    new DynamicStructuredTool({
+    new DST({
       name: "add_chat_message",
       description:
         "Add a message to the session chat history. Persisted in the CMS.",
@@ -87,7 +90,7 @@ export function createCMSWorkflowTools(
           .describe("Message type"),
         actorId: z.string().describe("Who sent the message (character ID, 'gm', etc.)"),
       }),
-      func: async ({ sessionId, text, type, actorId }) => {
+      func: async ({ sessionId, text, type, actorId }: { sessionId: string; text: string; type: string; actorId: string }) => {
         const ctx = getContext();
         // Direct API call to messages collection
         const response = await fetch(`${ctx.apiBaseUrl}/api/messages`, {
@@ -111,14 +114,14 @@ export function createCMSWorkflowTools(
     }),
 
     // Get chat history for a session
-    new DynamicStructuredTool({
+    new DST({
       name: "get_chat_history",
       description: "Get recent chat messages for a session.",
       schema: z.object({
         sessionId: z.string().describe("Session ID"),
         limit: z.number().optional().default(50).describe("Max messages to return"),
       }),
-      func: async ({ sessionId, limit }) => {
+      func: async ({ sessionId, limit }: { sessionId: string; limit?: number }) => {
         const ctx = getContext();
         const response = await fetch(
           `${ctx.apiBaseUrl}/api/messages?where[sessionId][equals]=${sessionId}&limit=${limit}&sort=-timestamp`
@@ -134,7 +137,7 @@ export function createCMSWorkflowTools(
     }),
 
     // Query world pack info
-    new DynamicStructuredTool({
+    new DST({
       name: "query_world_pack",
       description: "Get information about a world pack from the CMS.",
       schema: z.object({
@@ -145,7 +148,7 @@ export function createCMSWorkflowTools(
           .default(false)
           .describe("Include full compiled data"),
       }),
-      func: async ({ packId, includeFull }) => {
+      func: async ({ packId, includeFull }: { packId: string; includeFull?: boolean }) => {
         const ctx = getContext();
         const response = await fetch(
           `${ctx.apiBaseUrl}/api/worlds?where[packId][equals]=${packId}&limit=1`
@@ -172,7 +175,7 @@ export function createCMSWorkflowTools(
     }),
 
     // Update world generation progress
-    new DynamicStructuredTool({
+    new DST({
       name: "update_world_gen_progress",
       description:
         "Update the generation progress for a world pack. Publishes to event bus.",
@@ -184,7 +187,7 @@ export function createCMSWorkflowTools(
         progress: z.number().min(0).max(100).describe("Progress percentage"),
         error: z.string().optional().describe("Error message if phase is error"),
       }),
-      func: async ({ packId, phase, progress, error }) => {
+      func: async ({ packId, phase, progress, error }: { packId: string; phase: string; progress: number; error?: string }) => {
         const ctx = getContext();
 
         // Find and update the world
