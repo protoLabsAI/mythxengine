@@ -13,6 +13,13 @@ const baseMenuOptions: MenuOption[] = [
     transitionStyle: "scanline",
   },
   {
+    id: "chat",
+    label: "CHAT",
+    description: "Talk with your AI assistant",
+    href: "/chat",
+    transitionStyle: "fade",
+  },
+  {
     id: "worlds",
     label: "WORLDS",
     description: "Browse and manage world packs",
