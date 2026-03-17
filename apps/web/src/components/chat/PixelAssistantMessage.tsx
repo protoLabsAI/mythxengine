@@ -17,12 +17,12 @@ export function PixelAssistantMessage({
   isGenerating,
   isCurrentMessage,
 }: AssistantMessageProps) {
-  const content = message?.content ?? "";
+  const content = String(message?.content ?? "");
   const generativeUI = message?.generativeUI?.();
   const hasContent = content.trim().length > 0;
 
-  // Loading state — no content yet
-  if (isLoading && !hasContent && !generativeUI) {
+  // Loading/generating state — no content yet
+  if ((isLoading || isGenerating) && !hasContent && !generativeUI) {
     return (
       <PixelMotion initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
         <div className="bg-[var(--surface-elevated)] border-2 border-[var(--accent)]/30 rounded-none px-3 py-2">

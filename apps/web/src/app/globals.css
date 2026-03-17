@@ -985,9 +985,11 @@ body {
   text-transform: uppercase !important;
 }
 
-/* Hide default input — our PixelChatInput replaces it */
+/* Reset default input container styling — our PixelChatInput replaces the visuals */
 .copilot-pixel-chat [data-copilotkit-input] {
-  display: none !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
 }
 
 /* Suggestions strip default styling */
