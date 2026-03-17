@@ -10,6 +10,8 @@
     "lint": "eslint src/",
     "typecheck": "npx tsgo --noEmit",
     "type-check": "npx tsgo --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "generate:types": "payload generate:types",
     "generate:importmap": "payload generate:importmap",
     "migrate": "tsx src/scripts/migrate-json-to-payload.ts",
