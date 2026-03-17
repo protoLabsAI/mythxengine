@@ -39,6 +39,7 @@
     "@langchain/anthropic": "^1.3.13",
     "@langchain/core": "^1.1.18",
     "@langchain/langgraph": "^1.1.2",
+    "@langchain/openai": "^1.3.0",
     "@rpg-mcp/engine": "workspace:*",
     "@rpg-mcp/prompts": "workspace:*",
     "@rpg-mcp/tools": "workspace:*",
