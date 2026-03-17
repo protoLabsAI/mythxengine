@@ -1,7 +1,6 @@
 "use client";
 
 import { useParams, notFound } from "next/navigation";
-import { CopilotProvider } from "@/app/providers";
 import { SoloSessionContent } from "@/components/views";
 import { GameSessionLayout } from "@/components/layouts";
 import { GameStateProvider } from "@/contexts/GameStateContext";
@@ -44,11 +43,11 @@ function validateRouteParams(params: ReturnType<typeof useParams>): {
  *
  * Handles all client-only logic including:
  * - Route param validation via useParams
- * - Context providers (CopilotProvider, EventBusProvider, GameStateProvider)
+ * - Context providers (EventBusProvider, GameStateProvider)
  * - SoloSessionContent rendering
  *
  * Layout hierarchy:
- * GameSessionLayout → providers → SoloSessionContent → SoloView → SplitLayout
+ * GameSessionLayout -> providers -> SoloSessionContent -> SoloView -> SplitLayout
  */
 export default function GameSessionClient() {
   const params = useParams();
@@ -63,16 +62,11 @@ export default function GameSessionClient() {
 
   return (
     <GameSessionLayout useSettings>
-      <CopilotProvider sessionId={sessionId}>
-        <EventBusProvider sessionId={sessionId}>
-          <GameStateProvider sessionId={sessionId}>
-              <SoloSessionContent
-                sessionId={sessionId}
-                worldId={worldId}
-              />
-          </GameStateProvider>
-        </EventBusProvider>
-      </CopilotProvider>
+      <EventBusProvider sessionId={sessionId}>
+        <GameStateProvider sessionId={sessionId}>
+          <SoloSessionContent sessionId={sessionId} worldId={worldId} />
+        </GameStateProvider>
+      </EventBusProvider>
     </GameSessionLayout>
   );
 }

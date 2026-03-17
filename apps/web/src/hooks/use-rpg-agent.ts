@@ -1,28 +1,48 @@
 "use client";
 
-import { useAgent } from "@copilotkit/react-core/v2";
-import { useCopilotReadable, useCoAgent } from "@copilotkit/react-core";
 import { useCallback, useMemo } from "react";
-import type { AgentState } from "@rpg-mcp/types";
+import { useGameChat, type UseGameChatReturn } from "./use-game-chat";
 
 // Re-export for convenience
 export type { AgentState as RPGAgentState } from "@rpg-mcp/types";
 
-// No-op function for runAgentWithContext when validation fails
-const noop = () => {};
+/**
+ * Return type for useRpgAgent hook
+ */
+export interface UseRpgAgentReturn {
+  /** Send a text message to the agent */
+  sendMessage: UseGameChatReturn["sendMessage"];
+  /** All chat messages */
+  messages: UseGameChatReturn["messages"];
+  /** Whether the agent is streaming */
+  isStreaming: boolean;
+  /** Current chat status */
+  status: UseGameChatReturn["status"];
+  /** Stop the current response */
+  stop: UseGameChatReturn["stop"];
+  /** Set messages locally */
+  setMessages: UseGameChatReturn["setMessages"];
+  /** Add tool output for pending tool call */
+  addToolOutput: UseGameChatReturn["addToolOutput"];
+  /** Session ID */
+  sessionId: string;
+  /** World ID */
+  worldId: string;
+  /** Validation error, if any */
+  error: Error | null;
+}
 
 /**
- * Hook to access the RPG agent via CopilotKit transport.
+ * Hook to access the RPG agent via AI SDK transport.
  *
- * CopilotKit is used purely as a transport layer - no chat UI.
- * Context (sessionId, worldId) is provided via useCopilotReadable,
- * which the LangGraph agent receives automatically.
+ * Replaces the CopilotKit-based agent hook. Uses useGameChat internally,
+ * which connects to /api/chat with session context in the request body.
  *
  * @param sessionId - The session ID from the URL (required)
  * @param worldId - The world pack ID (required)
- * @returns Object with agent, state, and error if validation fails
+ * @returns Object with chat helpers and error if validation fails
  */
-export function useRpgAgent(sessionId: string, worldId: string) {
+export function useRpgAgent(sessionId: string, worldId: string): UseRpgAgentReturn {
   // Validate params without throwing during render
   const validationError = useMemo(() => {
     if (!sessionId || !worldId) {
@@ -31,49 +51,21 @@ export function useRpgAgent(sessionId: string, worldId: string) {
     return null;
   }, [sessionId, worldId]);
 
-  // Provide readable context - the LangGraph agent receives these automatically
-  useCopilotReadable({
-    description: "Current session ID for the game",
-    value: sessionId,
+  const chat = useGameChat({
+    sessionId,
+    worldPackId: worldId,
   });
-
-  useCopilotReadable({
-    description: "Current world pack ID",
-    value: worldId,
-  });
-
-  // CopilotKit v2 agent API (transport only)
-  const { agent } = useAgent({ agentId: "rpgAgent" });
-
-  // Get agent state (currentActivity, gameSnapshot, etc.)
-  const { state: agentState } = useCoAgent<AgentState>({
-    name: "rpgAgent",
-  });
-
-  // Simple wrapper - just run the agent
-  const runAgentWithContext = useCallback(() => {
-    if (!agent || validationError) return;
-    agent.runAgent();
-  }, [agent, validationError]);
-
-  // Return error-shaped result when validation fails
-  if (validationError) {
-    return {
-      agent: null,
-      agentState: null,
-      runAgentWithContext: noop,
-      sessionId,
-      worldId,
-      error: validationError,
-    };
-  }
 
   return {
-    agent,
-    agentState,
-    runAgentWithContext,
+    sendMessage: chat.sendMessage,
+    messages: chat.messages,
+    isStreaming: chat.isStreaming,
+    status: chat.status,
+    stop: chat.stop,
+    setMessages: chat.setMessages,
+    addToolOutput: chat.addToolOutput,
     sessionId,
     worldId,
-    error: null,
+    error: validationError ?? (chat.error ? chat.error : null),
   };
 }

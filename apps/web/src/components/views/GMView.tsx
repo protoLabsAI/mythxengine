@@ -17,7 +17,7 @@ import {
   type GMQuickAction,
 } from "@/components/game";
 import { SidebarHeader } from "@/components/ui";
-import { cn, generateUUID } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
@@ -48,12 +48,7 @@ export interface GMViewProps {
  * - Full chat with all messages
  * - Right sidebar with OutcomePanel and GMToolsPanel
  */
-export function GMView({
-  sessionId,
-  worldId = "",
-  chatComponent,
-  className,
-}: GMViewProps) {
+export function GMView({ sessionId, worldId = "", chatComponent, className }: GMViewProps) {
   const { state, setControlMode } = useGameState();
   const { isConnected } = useEventBusContext();
 
@@ -68,17 +63,21 @@ export function GMView({
   const controlMode = gmSettings?.controlMode ?? "manual";
   const gmParticipantId = gmSettings?.participantId ?? "gm";
 
-  // AI suggestions via CopilotKit frontend tools
-  const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions(gmParticipantId);
+  // AI suggestions via frontend tools
+  const {
+    suggestions,
+    isLoading: suggestionsLoading,
+    clearSuggestions,
+  } = useAISuggestions(gmParticipantId);
 
   // Scene pacing analysis for GM sidebar
   const scenePacing = useScenePacing();
 
-  // Participant context - exposes control modes to the agent
+  // Participant context - tracks control modes
   useParticipantContext();
 
   // Agent access for sending messages
-  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
+  const { sendMessage } = useRpgAgent(sessionId, worldId);
 
   // Split characters into players and NPCs
   const playerCharacters = characters.filter((c) => c.isPlayer);
@@ -130,25 +129,18 @@ export function GMView({
   const handleAcceptSuggestion = useCallback(
     (suggestionId: string, actionText?: string) => {
       const suggestion = suggestions.find((s) => s.id === suggestionId);
-      if (!suggestion || !agent) return;
+      if (!suggestion) return;
 
       const action = actionText ?? suggestion.action;
       console.log("[GMView] Sending accepted suggestion to agent:", action);
 
-      // Add the action as a user message
-      agent.addMessage({
-        id: generateUUID(),
-        role: "user" as const,
-        content: `[GM Action] ${action}`,
-      });
-
-      // Run the agent to process the action
-      runAgentWithContext();
+      // Send the action as a user message
+      sendMessage({ text: `[GM Action] ${action}` });
 
       // Clear suggestions after sending
       clearSuggestions();
     },
-    [suggestions, agent, runAgentWithContext, clearSuggestions]
+    [suggestions, sendMessage, clearSuggestions]
   );
 
   return (
@@ -217,9 +209,7 @@ export function GMView({
 
         {/* GM Controls footer */}
         <div className="px-3 py-2 border-t border-[var(--foreground-muted)]/30 bg-[var(--surface-elevated)]">
-          <span className="text-xs text-[var(--foreground-muted)]">
-            Full GM controls enabled
-          </span>
+          <span className="text-xs text-[var(--foreground-muted)]">Full GM controls enabled</span>
         </div>
       </aside>
 
@@ -292,7 +282,6 @@ export function GMView({
           <ScenePacingPanel pacing={scenePacing} />
         </div>
       </aside>
-
     </div>
   );
 }
