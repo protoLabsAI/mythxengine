@@ -340,7 +340,9 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
 
   // Create agent using langchain's createAgent for fine-grained control
   // This avoids createDeepAgent which automatically includes filesystem middleware
-  const agent = createAgent({
+  // Cast createAgent to any to avoid TS2589 (excessively deep type instantiation) in tsgo
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const agent = (createAgent as any)({
     model: config.orchestratorModel ?? "anthropic:claude-sonnet-4-5",
     systemPrompt,
     tools: coordinatorTools,

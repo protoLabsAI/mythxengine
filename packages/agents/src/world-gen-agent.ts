@@ -265,7 +265,9 @@ export async function createWorldGenAgent(config: WorldGenAgentConfig): Promise<
   const middleware = [todoListMiddleware(), subagentMiddleware];
 
   // Create agent using langchain's createAgent for fine-grained control
-  const agent = createAgent({
+  // Cast createAgent to any to avoid TS2589 (excessively deep type instantiation) in tsgo
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const agent = (createAgent as any)({
     model: config.orchestratorModel ?? DEFAULT_ORCHESTRATOR_MODEL,
     systemPrompt,
     tools: coordinatorTools,
