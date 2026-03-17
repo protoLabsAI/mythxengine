@@ -1,6 +1,5 @@
 "use client";
 
-import { useCopilotReadable } from "@copilotkit/react-core";
 import { useGameState, type ControlMode } from "@/contexts/GameStateContext";
 import { useEffect, useRef } from "react";
 
@@ -24,15 +23,13 @@ export interface ParticipantContext {
 }
 
 /**
- * Hook to expose participant control modes to the CopilotKit agent.
+ * Hook to track participant control modes.
  *
- * This allows the agent to know which participants are in "assist" mode
- * and generate suggestions for them when appropriate.
+ * Previously exposed context to the CopilotKit agent via useCopilotReadable.
+ * Now, context is passed via the request body (handled by useGameChat's body param).
+ * This hook still tracks mode changes and provides participant data to components.
  *
- * The hook also tracks mode changes and notifies the agent when a
- * participant switches to assist mode.
- *
- * @returns The list of participants in assist mode
+ * @returns The list of participants and those in assist mode
  */
 export function useParticipantContext() {
   const { state } = useGameState();
@@ -47,32 +44,14 @@ export function useParticipantContext() {
   }));
 
   // Participants currently in assist mode
-  const assistModeParticipants = participantContexts.filter(
-    (p) => p.controlMode === "assist"
-  );
-
-  // Expose all participants to the agent via CopilotKit readable
-  useCopilotReadable({
-    description: "Current participants and their control modes (manual/assist/auto)",
-    value: JSON.stringify(participantContexts),
-  });
-
-  // Expose specifically the participants in assist mode
-  useCopilotReadable({
-    description: "Participants in assist mode who need AI suggestions",
-    value: assistModeParticipants.length > 0
-      ? JSON.stringify(assistModeParticipants)
-      : "none",
-  });
+  const assistModeParticipants = participantContexts.filter((p) => p.controlMode === "assist");
 
   // Track mode changes and log when someone switches to assist
   useEffect(() => {
     const prevModes = prevModesRef.current;
 
     // Build set of current participant IDs for pruning stale entries
-    const currentParticipantIds = new Set(
-      state.participants.map((p) => p.participantId)
-    );
+    const currentParticipantIds = new Set(state.participants.map((p) => p.participantId));
 
     // Track mode changes for current participants
     for (const participant of state.participants) {
@@ -80,9 +59,7 @@ export function useParticipantContext() {
       const newMode = participant.controlMode;
 
       if (prevMode !== undefined && prevMode !== newMode) {
-        debugLog(
-          `${participant.participantId} mode changed: ${prevMode} → ${newMode}`
-        );
+        debugLog(`${participant.participantId} mode changed: ${prevMode} → ${newMode}`);
 
         // When switching TO assist mode, the agent should generate suggestions
         if (newMode === "assist") {

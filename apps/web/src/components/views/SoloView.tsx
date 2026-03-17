@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { CopilotChat } from "@copilotkit/react-ui";
+import { useState, useCallback } from "react";
+import type { UIMessage, ChatStatus } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import { useHotkey } from "@/hooks";
 import { PixelWindow } from "@/components/fantasy";
 import { SplitLayout } from "@/components/layouts";
 import { ScrollArea, SidebarHeader } from "@/components/ui";
-import { PixelAssistantMessage, PixelUserMessage, PixelChatInput } from "@/components/chat";
+import { GameChat, type ChatMessage } from "@/components/chat";
 import { CharacterCard, TimeTrackerInline, SituationPanel } from "@/components/game";
 import { AIPartyMemberList, type AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { InventoryPanel } from "@/components/inventory";
@@ -32,34 +32,75 @@ export interface SoloViewProps {
   location?: string;
   /** Additional CSS classes */
   className?: string;
+  /** AI SDK messages */
+  messages: UIMessage[];
+  /** Send a message to the agent */
+  sendMessage: (
+    message?: { text: string; messageId?: string },
+    options?: { body?: object }
+  ) => Promise<void>;
+  /** Whether the agent is currently streaming */
+  isStreaming: boolean;
+  /** Chat status */
+  status: ChatStatus;
+  /** Stop the current response */
+  stop: () => void;
+}
+
+/**
+ * Convert AI SDK UIMessage[] to GameChat ChatMessage[] for rendering.
+ *
+ * Extracts text content from message parts. Tool invocations and other
+ * non-text parts are skipped for now (they will be rendered as inline
+ * components in a future milestone).
+ */
+function toGameChatMessages(messages: UIMessage[]): ChatMessage[] {
+  return messages
+    .map((msg): ChatMessage | null => {
+      // Extract text from parts
+      const textContent = msg.parts
+        .filter((part): part is { type: "text"; text: string } => part.type === "text")
+        .map((part) => part.text)
+        .join("");
+
+      // Skip empty messages (e.g., tool-only assistant messages)
+      if (!textContent.trim() && msg.role !== "system") return null;
+
+      return {
+        id: msg.id,
+        role: msg.role as "user" | "assistant" | "system",
+        content: textContent,
+      };
+    })
+    .filter((msg): msg is ChatMessage => msg !== null);
 }
 
 /**
  * SoloView - Chat-first RPG game interface
  *
- * Layout with CopilotKit chat as the primary game surface:
+ * Layout with AI SDK chat as the primary game surface:
  * - Status Rail (left): Character, AI party, situation panels
- * - Chat (center): CopilotKit chat — narrative, dice cards, dialogue, combat inline
+ * - Chat (center): Game chat -- narrative, dice cards, dialogue, combat inline
  * - Game Event Feed (right): Collapsible event cards
  *
  * Uses SplitLayout for consistent game screen composition.
  *
  * Layout structure:
  * ```
- * ┌────────────────┬─────────────────────────────────┬──────────────┐
- * │  STATUS RAIL   │         COPILOT CHAT             │  GAME LOG    │
- * │  (PixelWindow) │                                  │  (drawer)    │
- * │ ┌────────────┐ │  ┌─────────────────────────┐    │ ┌──────────┐ │
- * │ │ CHARACTER  │ │  │  Game narrative,         │    │ │ Events   │ │
- * │ │ HP ████░░  │ │  │  dice rolls, dialogue,   │    │ │ Feed     │ │
- * │ └────────────┘ │  │  shop, combat — all      │    │ └──────────┘ │
- * │ ┌────────────┐ │  │  inline in chat          │    │              │
- * │ │ PARTY      │ │  └─────────────────────────┘    │              │
- * │ └────────────┘ │  ┌─────────────────────────┐    │              │
- * │ ┌────────────┐ │  │     Chat Input           │    │              │
- * │ │ SITUATION  │ │  └─────────────────────────┘    │              │
- * │ └────────────┘ │                                  │              │
- * └────────────────┴──────────────────────────────────┴──────────────┘
+ * +----------------+---------------------------------+--------------+
+ * |  STATUS RAIL   |         GAME CHAT               |  GAME LOG    |
+ * |  (PixelWindow) |                                 |  (drawer)    |
+ * | +------------+ |  +-------------------------+    | +----------+ |
+ * | | CHARACTER  | |  |  Game narrative,        |    | | Events   | |
+ * | | HP ----    | |  |  dice rolls, dialogue,  |    | | Feed     | |
+ * | +------------+ |  |  shop, combat -- all    |    | +----------+ |
+ * | +------------+ |  |  inline in chat         |    |              |
+ * | | PARTY      | |  +-------------------------+    |              |
+ * | +------------+ |  +-------------------------+    |              |
+ * | +------------+ |  |     Chat Input          |    |              |
+ * | | SITUATION  | |  +-------------------------+    |              |
+ * | +------------+ |                                 |              |
+ * +----------------+---------------------------------+--------------+
  * ```
  */
 export function SoloView({
@@ -69,6 +110,11 @@ export function SoloView({
   sceneSummary,
   location,
   className,
+  messages,
+  sendMessage,
+  isStreaming,
+  status,
+  stop,
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
   const { isConnected } = useEventBusContext();
@@ -80,6 +126,17 @@ export function SoloView({
   const { combat, time, clocks } = state;
   const myCharacter = getCharacter(characterId);
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
+
+  // Convert UIMessage[] to ChatMessage[] for the GameChat component
+  const chatMessages = toGameChatMessages(messages);
+
+  // Handle sending messages via GameChat
+  const handleSend = useCallback(
+    (content: string) => {
+      sendMessage({ text: content });
+    },
+    [sendMessage]
+  );
 
   // Status Rail Header
   const StatusRailHeader = (
@@ -179,18 +236,16 @@ export function SoloView({
     </>
   );
 
-  // Main Content — CopilotKit chat with GlyphKit-themed renderers
+  // Main Content -- AI SDK powered GameChat
   const MainContent = (
-    <CopilotChat
-      className="h-full copilot-pixel-chat"
-      labels={{
-        title: "Adventure",
-        initial: isMyTurn ? "It's your turn! What do you do?" : "The adventure awaits...",
-        placeholder: isMyTurn ? "It's your turn! What do you do?" : "What do you do?",
-      }}
-      AssistantMessage={PixelAssistantMessage}
-      UserMessage={PixelUserMessage}
-      Input={PixelChatInput}
+    <GameChat
+      messages={chatMessages}
+      onSend={handleSend}
+      isLoading={isStreaming}
+      title="Adventure"
+      initialMessage={isMyTurn ? "It's your turn! What do you do?" : "The adventure awaits..."}
+      placeholder={isMyTurn ? "It's your turn! What do you do?" : "What do you do?"}
+      className="h-full"
     />
   );
 

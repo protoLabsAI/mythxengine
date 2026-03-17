@@ -15,7 +15,7 @@ import {
 } from "@/components/game";
 import { SidebarHeader } from "@/components/ui";
 import { useAISuggestions, useParticipantContext, useRpgAgent } from "@/hooks";
-import { cn, generateUUID } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 /**
  * Props for PlayerView component
@@ -46,9 +46,7 @@ function PartyPanel({
   ownCharacterId?: string;
   currentTurnId?: string | null;
 }) {
-  const partyMembers = characters.filter(
-    (c) => c.isPlayer && c.id !== ownCharacterId
-  );
+  const partyMembers = characters.filter((c) => c.isPlayer && c.id !== ownCharacterId);
 
   if (partyMembers.length === 0) {
     return null;
@@ -101,19 +99,23 @@ export function PlayerView({
   // Find this player's participant settings - compute before hooks that depend on it
   // Use characterId as participantId, fallback to finding by character
   const myParticipant = characterId
-    ? getParticipant(characterId) ?? participants.find((p) => p.characterId === characterId)
+    ? (getParticipant(characterId) ?? participants.find((p) => p.characterId === characterId))
     : undefined;
   const controlMode = myParticipant?.controlMode ?? "manual";
   const participantId = myParticipant?.participantId ?? characterId ?? "player";
 
-  // AI suggestions via CopilotKit frontend tools
-  const { suggestions, isLoading: suggestionsLoading, clearSuggestions } = useAISuggestions(participantId);
+  // AI suggestions via frontend tools
+  const {
+    suggestions,
+    isLoading: suggestionsLoading,
+    clearSuggestions,
+  } = useAISuggestions(participantId);
 
-  // Participant context - exposes control modes to the agent
+  // Participant context - tracks control modes
   useParticipantContext();
 
   // Agent access for sending messages
-  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
+  const { sendMessage } = useRpgAgent(sessionId, worldId);
 
   /**
    * Send accepted/modified suggestion to the agent as a user message.
@@ -122,26 +124,19 @@ export function PlayerView({
   const handleAcceptSuggestion = useCallback(
     (suggestionId: string, actionText?: string) => {
       const suggestion = suggestions.find((s) => s.id === suggestionId);
-      if (!suggestion || !agent) return;
+      if (!suggestion) return;
 
       const action = actionText ?? suggestion.action;
       const charName = ownCharacter?.name ?? "Player";
       console.log("[PlayerView] Sending accepted suggestion to agent:", action);
 
-      // Add the action as a user message
-      agent.addMessage({
-        id: generateUUID(),
-        role: "user" as const,
-        content: `[${charName} Action] ${action}`,
-      });
-
-      // Run the agent to process the action
-      runAgentWithContext();
+      // Send the action as a user message
+      sendMessage({ text: `[${charName} Action] ${action}` });
 
       // Clear suggestions after sending
       clearSuggestions();
     },
-    [suggestions, agent, runAgentWithContext, clearSuggestions, ownCharacter?.name]
+    [suggestions, sendMessage, clearSuggestions, ownCharacter?.name]
   );
 
   return (
@@ -149,10 +144,7 @@ export function PlayerView({
       {/* Left sidebar - Character & Party */}
       <aside className="w-64 bg-[var(--surface)] border-r border-[var(--foreground-muted)]/30 flex flex-col overflow-hidden">
         {/* Header */}
-        <SidebarHeader
-          title=""
-          connectionStatus={isConnected ? "connected" : "disconnected"}
-        >
+        <SidebarHeader title="" connectionStatus={isConnected ? "connected" : "disconnected"}>
           <TimeTrackerInline time={time} />
         </SidebarHeader>
 
@@ -167,11 +159,7 @@ export function PlayerView({
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
           {/* Own character with stress */}
           {ownCharacter ? (
-            <CharacterDetailPanel
-              character={ownCharacter}
-              isMyTurn={isMyTurn}
-              showStress={true}
-            />
+            <CharacterDetailPanel character={ownCharacter} isMyTurn={isMyTurn} showStress={true} />
           ) : (
             <div className="text-center py-4 text-[var(--foreground-muted)] text-sm">
               No character assigned
@@ -238,7 +226,6 @@ export function PlayerView({
           className="flex-1"
         />
       </aside>
-
     </div>
   );
 }

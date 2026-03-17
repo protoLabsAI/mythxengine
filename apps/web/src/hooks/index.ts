@@ -1,4 +1,5 @@
-export { useRpgAgent } from "./use-rpg-agent";
+export { useGameChat, type UseGameChatOptions, type UseGameChatReturn } from "./use-game-chat";
+export { useRpgAgent, type UseRpgAgentReturn } from "./use-rpg-agent";
 export { useWorldGenAgent, type WorldGenState } from "./use-world-gen-agent";
 export {
   useEventBus,
@@ -9,14 +10,8 @@ export {
   type EventBusEvent,
   type ConnectionState,
 } from "./useEventBus";
-export {
-  useParticipantContext,
-  type ParticipantContext,
-} from "./use-participant-context";
-export {
-  useAISuggestions,
-  useActionConfirmation,
-} from "./use-ai-suggestions";
+export { useParticipantContext, type ParticipantContext } from "./use-participant-context";
+export { useAISuggestions, useActionConfirmation } from "./use-ai-suggestions";
 export { useGameStateSync } from "./use-game-state-sync";
 export {
   useGameEventFeed,
@@ -29,11 +24,7 @@ export {
   type UseKeyboardNavOptions,
   type UseKeyboardNavReturn,
 } from "./use-keyboard-nav";
-export {
-  useHotkey,
-  useHotkeys,
-  type HotkeyOptions,
-} from "./use-hotkey";
+export { useHotkey, useHotkeys, type HotkeyOptions } from "./use-hotkey";
 export { useUser } from "./use-user";
 export {
   useAppliedDisplaySettings,

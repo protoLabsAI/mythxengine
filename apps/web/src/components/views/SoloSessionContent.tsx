@@ -5,7 +5,6 @@ import { useGameState } from "@/contexts/GameStateContext";
 import { useRpgAgent, useGameStateSync } from "@/hooks";
 import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { SoloView } from "./SoloView";
-import { generateUUID } from "@/lib/utils";
 
 // ============================================================================
 // Loading and Error States
@@ -19,9 +18,7 @@ function LoadingState({ message }: { message: string }) {
     <div className="h-full flex items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
-        <span className="text-[var(--foreground-muted)] text-sm font-pixel">
-          {message}
-        </span>
+        <span className="text-[var(--foreground-muted)] text-sm font-pixel">{message}</span>
       </div>
     </div>
   );
@@ -34,14 +31,8 @@ function ErrorState({ message, detail }: { message: string; detail?: string }) {
   return (
     <div className="h-full flex items-center justify-center">
       <div className="flex flex-col items-center gap-4 max-w-md text-center p-6">
-        <span className="text-[var(--destructive)] text-sm font-pixel">
-          {message}
-        </span>
-        {detail && (
-          <span className="text-[var(--foreground-muted)] text-xs">
-            {detail}
-          </span>
-        )}
+        <span className="text-[var(--destructive)] text-sm font-pixel">{message}</span>
+        {detail && <span className="text-[var(--foreground-muted)] text-xs">{detail}</span>}
       </div>
     </div>
   );
@@ -84,20 +75,18 @@ export interface SoloSessionContentProps {
  * 2. Resolves the player's character ID (first non-NPC character)
  * 3. Builds the AI party list from remaining characters
  * 4. Auto-starts the agent on first load
- * 5. Renders SoloView with CopilotChat as the game surface
+ * 5. Renders SoloView with AI SDK chat as the game surface
  *
  * Used by:
  * - Solo route: /solo/[sessionId]
  * - Main session route: /world/[worldId]/session/[sessionId]
  *
- * Player input is handled directly by CopilotChat (no action callbacks needed).
+ * Player input is handled directly by the chat interface.
  */
-export function SoloSessionContent({
-  sessionId,
-  worldId = "solo",
-}: SoloSessionContentProps) {
+export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionContentProps) {
   const { state } = useGameState();
-  const { agent, runAgentWithContext } = useRpgAgent(sessionId, worldId);
+  const { sendMessage, messages, isStreaming, status, setMessages, addToolOutput, stop } =
+    useRpgAgent(sessionId, worldId);
 
   // Subscribe to WebSocket events for real-time state sync
   useGameStateSync(sessionId);
@@ -114,7 +103,6 @@ export function SoloSessionContent({
   // send new_session=true for an existing session.
   useEffect(() => {
     if (
-      agent &&
       !state.isLoading &&
       !state.error &&
       state.lastUpdated !== null && // Data has actually loaded from server
@@ -130,19 +118,20 @@ export function SoloSessionContent({
           : `[SYSTEM:START] new_session=true worldPackId=${worldId}`;
 
         // Send start message to agent
-        agent.addMessage({
-          id: generateUUID(),
-          role: "user" as const,
-          content: startMessage,
-        });
-
-        // Trigger agent processing
-        runAgentWithContext();
+        sendMessage({ text: startMessage });
       } catch (error) {
         console.error("[SoloSessionContent] Error sending auto-start:", error);
       }
     }
-  }, [agent, runAgentWithContext, state.isLoading, state.error, state.lastUpdated, sessionId, worldId]);
+  }, [
+    sendMessage,
+    state.isLoading,
+    state.error,
+    state.lastUpdated,
+    sessionId,
+    worldId,
+    state.characters,
+  ]);
 
   // Show loading state while game state is being fetched
   if (state.isLoading) {
@@ -189,6 +178,11 @@ export function SoloSessionContent({
       aiParty={aiParty}
       sceneSummary={undefined}
       location={undefined}
+      messages={messages}
+      sendMessage={sendMessage}
+      isStreaming={isStreaming}
+      status={status}
+      stop={stop}
     />
   );
 }
