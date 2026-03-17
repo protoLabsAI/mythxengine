@@ -113,7 +113,9 @@ export function SoloView({
   messages,
   sendMessage,
   isStreaming,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   status,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   stop,
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
