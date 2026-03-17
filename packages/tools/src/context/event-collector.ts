@@ -6,7 +6,7 @@
  * runs in a separate process from the WebSocket server.
  *
  * Events are collected and returned via agent state (pendingEvents),
- * then synced to the frontend via CopilotKit.
+ * then synced to the frontend via the WebSocket event bus.
  */
 
 import type { IEventBus, BusEvent } from "@rpg-mcp/types";
@@ -70,10 +70,7 @@ export function createEventCollector(): EventCollector {
     /**
      * No-op subscribe (collector doesn't broadcast)
      */
-    subscribe<T>(
-      _channel: string,
-      _handler: (event: T) => void
-    ): () => void {
+    subscribe<T>(_channel: string, _handler: (event: T) => void): () => void {
       // Collector doesn't support subscriptions
       return () => {};
     },
@@ -81,10 +78,7 @@ export function createEventCollector(): EventCollector {
     /**
      * No-op pattern subscribe (collector doesn't broadcast)
      */
-    psubscribe<T>(
-      _pattern: string,
-      _handler: (channel: string, event: T) => void
-    ): () => void {
+    psubscribe<T>(_pattern: string, _handler: (channel: string, event: T) => void): () => void {
       // Collector doesn't support subscriptions
       return () => {};
     },

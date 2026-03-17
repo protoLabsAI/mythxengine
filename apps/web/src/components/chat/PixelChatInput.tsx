@@ -1,12 +1,17 @@
 "use client";
 
 import React, { useState, useRef, useCallback } from "react";
-import type { InputProps } from "@copilotkit/react-ui";
+/** Props for chat input rendering */
+interface InputProps {
+  inProgress: boolean;
+  onSend: (message: string) => Promise<void>;
+  onStop: () => void;
+}
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 /**
- * Custom GlyphKit-themed input for CopilotChat.
+ * Custom GlyphKit-themed chat input.
  *
  * Pixel-styled input with hard borders and retro button.
  */

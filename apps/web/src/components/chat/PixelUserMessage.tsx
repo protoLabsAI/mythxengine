@@ -2,10 +2,15 @@
 
 import React from "react";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import type { UserMessageProps } from "@copilotkit/react-ui";
+/** Props for user message rendering */
+interface UserMessageProps {
+  message?: {
+    content?: string | Array<{ type: string; text?: string }>;
+  };
+}
 
 /**
- * Custom GlyphKit-themed user message for CopilotChat.
+ * Custom GlyphKit-themed user message.
  *
  * Right-aligned player message with primary color tint.
  */

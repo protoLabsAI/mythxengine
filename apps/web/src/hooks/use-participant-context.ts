@@ -25,8 +25,7 @@ export interface ParticipantContext {
 /**
  * Hook to track participant control modes.
  *
- * Previously exposed context to the CopilotKit agent via useCopilotReadable.
- * Now, context is passed via the request body (handled by useGameChat's body param).
+ * Context is passed via the request body (handled by useGameChat's body param).
  * This hook still tracks mode changes and provides participant data to components.
  *
  * @returns The list of participants and those in assist mode

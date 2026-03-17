@@ -1,7 +1,7 @@
 /**
  * Agent State Emitter
  *
- * Replaces CopilotKit's copilotkitEmitState with EventBus-based state emission.
+ * EventBus-based state emission for agent state changes.
  * Publishes agent state changes to the WebSocket EventBus so the frontend
  * can receive real-time updates about agent activity and game state.
  */

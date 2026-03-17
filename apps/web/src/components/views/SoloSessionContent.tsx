@@ -85,7 +85,10 @@ export interface SoloSessionContentProps {
  */
 export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionContentProps) {
   const { state } = useGameState();
-  const { sendMessage, messages, isStreaming, status, stop } = useRpgAgent(sessionId, worldId);
+  const { sendMessage, messages, isStreaming, status, stop, addToolOutput } = useRpgAgent(
+    sessionId,
+    worldId
+  );
 
   // Subscribe to WebSocket events for real-time state sync
   useGameStateSync(sessionId);
@@ -182,6 +185,7 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
       isStreaming={isStreaming}
       status={status}
       stop={stop}
+      addToolOutput={addToolOutput}
     />
   );
 }

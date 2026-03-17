@@ -1,9 +1,9 @@
 /**
  * Types for interrupt form components
  *
- * These types are used by form components rendered via CopilotKit interactive actions.
+ * These types are used by form components rendered via AI SDK interactive tools.
  * The interrupt infrastructure (InterruptContext, InterruptOverlay, InterruptRouter)
- * has been removed — forms are now rendered directly by CopilotKit's renderAndWaitForResponse.
+ * has been removed — forms are now rendered directly by client-side tool rendering.
  */
 
 /**

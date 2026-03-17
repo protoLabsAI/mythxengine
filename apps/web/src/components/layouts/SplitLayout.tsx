@@ -44,14 +44,14 @@ export interface SplitLayoutProps {
  * ```tsx
  * <SplitLayout
  *   statusRail={<StatusRailContent />}
- *   mainContent={<CopilotChat />}
+ *   mainContent={<GameChat />}
  *   drawer={<GameLogDrawer />}
  * />
  *
  * // With secondary drawer
  * <SplitLayout
  *   statusRail={<StatusRailContent />}
- *   mainContent={<CopilotChat />}
+ *   mainContent={<GameChat />}
  *   drawer={<RightPanel />}
  *   secondaryDrawer={<LeftPanel />}
  * />
@@ -83,10 +83,7 @@ export function SplitLayout({
 
       {/* Status Rail */}
       <aside
-        className={cn(
-          statusRailWidth,
-          "flex flex-col overflow-hidden"
-        )}
+        className={cn(statusRailWidth, "flex flex-col overflow-hidden")}
         style={{ gap: "var(--spacing-2, 16px)" }}
       >
         {statusRail}

@@ -34,8 +34,7 @@ function generateSessionId(): string {
  * - Real-time event bus via WebSocket
  * - Dialog/modal queue system
  *
- * Note: CopilotKit provider has been removed. Chat is now handled by
- * useGameChat hook which uses AI SDK's useChat directly.
+ * Chat is handled by useGameChat hook which uses AI SDK's useChat directly.
  */
 export function GameSessionProvider({
   children,

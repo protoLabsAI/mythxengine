@@ -7,12 +7,12 @@
  * - compileTemplate: Simple variable injection
  */
 
-import { resolve, dirname } from 'node:path';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { Langfuse } from 'langfuse';
-import type { PromptNameType } from './generated/prompt-names.js';
+import { resolve, dirname } from "node:path";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { Langfuse } from "langfuse";
+import type { PromptNameType } from "./generated/prompt-names.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -22,43 +22,49 @@ const __dirname = dirname(__filename);
  * Used for development and as fallback when Langfuse is unavailable
  */
 const FILE_MAP: Record<string, string> = {
-  'RPG MCP World Creator System': resolve(__dirname, './raw/world-creator/system.md'),
-  'RPG MCP Seed Review': resolve(__dirname, './raw/world-creator/seed-review.md'),
-  'RPG MCP Game Master System': resolve(__dirname, './raw/game-master/system.md'),
-  'RPG MCP Action Resolution': resolve(__dirname, './raw/game-master/action-resolution.md'),
-  'RPG MCP Combat Narration': resolve(__dirname, './raw/game-master/combat-narration.md'),
-  'RPG MCP Tone Guide': resolve(__dirname, './raw/shared/tone-guide.md'),
+  "RPG MCP World Creator System": resolve(__dirname, "./raw/world-creator/system.md"),
+  "RPG MCP Seed Review": resolve(__dirname, "./raw/world-creator/seed-review.md"),
+  "RPG MCP Game Master System": resolve(__dirname, "./raw/game-master/system.md"),
+  "RPG MCP Action Resolution": resolve(__dirname, "./raw/game-master/action-resolution.md"),
+  "RPG MCP Combat Narration": resolve(__dirname, "./raw/game-master/combat-narration.md"),
+  "RPG MCP Tone Guide": resolve(__dirname, "./raw/shared/tone-guide.md"),
   // Deep Agent prompts
-  'RPG MCP Deep Agent System': resolve(__dirname, './raw/deep-agent/system.md'),
-  'RPG MCP Combat Resolver': resolve(__dirname, './raw/deep-agent/combat-resolver.md'),
-  'RPG MCP World Generator': resolve(__dirname, './raw/deep-agent/world-generator.md'),
-  'RPG MCP AI Player': resolve(__dirname, './raw/deep-agent/ai-player.md'),
+  "RPG MCP Deep Agent System": resolve(__dirname, "./raw/deep-agent/system.md"),
+  "RPG MCP Combat Resolver": resolve(__dirname, "./raw/deep-agent/combat-resolver.md"),
+  "RPG MCP World Generator": resolve(__dirname, "./raw/deep-agent/world-generator.md"),
+  "RPG MCP AI Player": resolve(__dirname, "./raw/deep-agent/ai-player.md"),
   // Deep Agent subagent prompts
-  'RPG MCP Player Researcher': resolve(__dirname, './raw/deep-agent/player-researcher.md'),
-  'RPG MCP Deep Roleplay': resolve(__dirname, './raw/deep-agent/deep-roleplay.md'),
+  "RPG MCP Player Researcher": resolve(__dirname, "./raw/deep-agent/player-researcher.md"),
+  "RPG MCP Deep Roleplay": resolve(__dirname, "./raw/deep-agent/deep-roleplay.md"),
   // Deep Agent phase-specific prompts
-  'RPG MCP Phase Session Selection': resolve(__dirname, './raw/deep-agent/phase-session-selection.md'),
-  'RPG MCP Phase World Creation': resolve(__dirname, './raw/deep-agent/phase-world-creation.md'),
-  'RPG MCP Phase Character Creation': resolve(__dirname, './raw/deep-agent/phase-character-creation.md'),
-  'RPG MCP Phase Gameplay': resolve(__dirname, './raw/deep-agent/phase-gameplay.md'),
-  'RPG MCP Tone Guidance': resolve(__dirname, './raw/deep-agent/tone-guidance.md'),
+  "RPG MCP Phase Session Selection": resolve(
+    __dirname,
+    "./raw/deep-agent/phase-session-selection.md"
+  ),
+  "RPG MCP Phase World Creation": resolve(__dirname, "./raw/deep-agent/phase-world-creation.md"),
+  "RPG MCP Phase Character Creation": resolve(
+    __dirname,
+    "./raw/deep-agent/phase-character-creation.md"
+  ),
+  "RPG MCP Phase Gameplay": resolve(__dirname, "./raw/deep-agent/phase-gameplay.md"),
+  "RPG MCP Tone Guidance": resolve(__dirname, "./raw/deep-agent/tone-guidance.md"),
   // World generation subagent prompts
-  'RPG MCP Content Generator': resolve(__dirname, './raw/deep-agent/content-generator.md'),
-  'RPG MCP World Gen Coordinator': resolve(__dirname, './raw/deep-agent/world-gen-coordinator.md'),
-  // Action rendering (CopilotKit frontend actions)
-  'RPG MCP Action Rendering': resolve(__dirname, './raw/deep-agent/action-rendering.md'),
+  "RPG MCP Content Generator": resolve(__dirname, "./raw/deep-agent/content-generator.md"),
+  "RPG MCP World Gen Coordinator": resolve(__dirname, "./raw/deep-agent/world-gen-coordinator.md"),
+  // Action rendering (frontend display actions)
+  "RPG MCP Action Rendering": resolve(__dirname, "./raw/deep-agent/action-rendering.md"),
   // Assist mode (AI collaboration)
-  'RPG MCP Assist Mode': resolve(__dirname, './raw/deep-agent/assist-mode.md'),
+  "RPG MCP Assist Mode": resolve(__dirname, "./raw/deep-agent/assist-mode.md"),
   // Scene pacing (auto-pacing for solo mode)
-  'RPG MCP Scene Pacing': resolve(__dirname, './raw/deep-agent/scene-pacing.md'),
+  "RPG MCP Scene Pacing": resolve(__dirname, "./raw/deep-agent/scene-pacing.md"),
   // Image generation guidance
-  'RPG MCP Image Generation': resolve(__dirname, './raw/deep-agent/image-generation.md'),
+  "RPG MCP Image Generation": resolve(__dirname, "./raw/deep-agent/image-generation.md"),
   // AI player interrupt response
-  'RPG MCP AI Player Response': resolve(__dirname, './raw/deep-agent/ai-player-response.md'),
-  // Player interaction guidelines (CopilotKit interactive actions)
-  'RPG MCP Player Interaction': resolve(__dirname, './raw/deep-agent/player-interaction.md'),
+  "RPG MCP AI Player Response": resolve(__dirname, "./raw/deep-agent/ai-player-response.md"),
+  // Player interaction guidelines (interactive actions)
+  "RPG MCP Player Interaction": resolve(__dirname, "./raw/deep-agent/player-interaction.md"),
   // Engine-driven flow guidelines (shop, rest, dialogue)
-  'RPG MCP Engine Flows': resolve(__dirname, './raw/deep-agent/engine-flows.md'),
+  "RPG MCP Engine Flows": resolve(__dirname, "./raw/deep-agent/engine-flows.md"),
 };
 
 /**
@@ -74,7 +80,7 @@ function getLangfuseClient(): Langfuse | null {
 
   const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
   const secretKey = process.env.LANGFUSE_SECRET_KEY;
-  const baseUrl = process.env.LANGFUSE_BASE_URL || 'https://cloud.langfuse.com';
+  const baseUrl = process.env.LANGFUSE_BASE_URL || "https://cloud.langfuse.com";
 
   if (!publicKey || !secretKey) {
     return null;
@@ -100,7 +106,7 @@ export function compileTemplate(
   let compiled = template;
 
   for (const [key, value] of Object.entries(variables)) {
-    const placeholder = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+    const placeholder = new RegExp(`\\{\\{${key}\\}\\}`, "g");
     compiled = compiled.replace(placeholder, String(value));
   }
 
@@ -117,7 +123,7 @@ function loadLocalPrompt(promptName: string): string {
   }
 
   try {
-    return readFileSync(filePath, 'utf-8');
+    return readFileSync(filePath, "utf-8");
   } catch (error) {
     throw new Error(`Failed to load local prompt ${promptName}: ${error}`);
   }
@@ -218,11 +224,11 @@ export async function executeTrackedPrompt<T = string>(
     (model as unknown as { model?: string }).model ||
     (model as unknown as { modelName?: string }).modelName ||
     model.name ||
-    'unknown';
-  const modelType = (model as unknown as { _llmType?: () => string })._llmType?.() || 'unknown';
+    "unknown";
+  const modelType = (model as unknown as { _llmType?: () => string })._llmType?.() || "unknown";
 
   // Create trace if client available
-  let trace: ReturnType<Langfuse['trace']> | undefined;
+  let trace: ReturnType<Langfuse["trace"]> | undefined;
 
   if (client) {
     trace = client.trace({
@@ -236,7 +242,7 @@ export async function executeTrackedPrompt<T = string>(
 
     // Create generation span
     trace.generation({
-      name: 'llm-call',
+      name: "llm-call",
       model: modelName,
       input: compiledPrompt,
       metadata: {
@@ -252,13 +258,11 @@ export async function executeTrackedPrompt<T = string>(
 
     // Extract content from response
     const content =
-      typeof response.content === 'string'
-        ? response.content
-        : JSON.stringify(response.content);
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     // Extract usage metadata if available
-    const usage = (response as unknown as { usage_metadata?: Record<string, number> })
-      .usage_metadata || {};
+    const usage =
+      (response as unknown as { usage_metadata?: Record<string, number> }).usage_metadata || {};
 
     // Update trace with output
     if (trace) {
@@ -346,7 +350,7 @@ export async function prefetchPrompts(
   }
 
   if (errors.length > 0) {
-    const message = `Prompt validation failed:\n${errors.join('\n')}`;
+    const message = `Prompt validation failed:\n${errors.join("\n")}`;
     if (exitOnFailure) {
       console.error(message);
       process.exit(1);

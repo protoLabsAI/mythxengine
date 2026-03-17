@@ -35,7 +35,7 @@ export interface UseRpgAgentReturn {
 /**
  * Hook to access the RPG agent via AI SDK transport.
  *
- * Replaces the CopilotKit-based agent hook. Uses useGameChat internally,
+ * Uses useGameChat internally,
  * which connects to /api/chat with session context in the request body.
  *
  * @param sessionId - The session ID from the URL (required)

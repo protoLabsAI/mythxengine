@@ -46,4 +46,5 @@ export {
   type UseInventoryEventsReturn,
   type InventoryChange,
 } from "./use-inventory-events";
+export { useAgentState, CharacterSummary, type AgentStatePayload } from "./use-agent-state";
 export type { AISuggestion } from "@/components/game";

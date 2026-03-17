@@ -46,6 +46,7 @@ declare module "@rpg-mcp/agents" {
   export type CombatSnapshot = any;
   export type TimeSnapshot = any;
   export type GameSnapshot = any;
+  /** @deprecated Legacy type from CopilotKit era */
   export type CopilotKitContextItem = any;
 
   // World gen graph

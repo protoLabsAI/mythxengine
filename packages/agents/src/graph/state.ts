@@ -1,7 +1,7 @@
 /**
  * RPG Agent State Definition
  *
- * CopilotKit-compatible state annotation for the RPG deep agent.
+ * LangGraph state annotation for the RPG deep agent.
  * Imports shared types from @rpg-mcp/types for consistency.
  */
 
@@ -15,20 +15,14 @@ import type {
 } from "@rpg-mcp/types";
 
 // Re-export snapshot types for convenience
-export type {
-  CharacterSnapshot,
-  CombatSnapshot,
-  TimeSnapshot,
-  GameSnapshot,
-  GameEventForSync,
-};
+export type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, GameSnapshot, GameEventForSync };
 
 // ============================================================================
-// CopilotKit Types (local implementation to avoid SDK type issues)
+// Legacy Context Types (kept for backwards compatibility with existing graphs)
 // ============================================================================
 
 /**
- * CopilotKit action definition
+ * Action definition (legacy, from CopilotKit era)
  */
 export interface CopilotKitAction {
   name: string;
@@ -37,7 +31,7 @@ export interface CopilotKitAction {
 }
 
 /**
- * CopilotKit context item
+ * Context item (legacy, from CopilotKit era)
  */
 export interface CopilotKitContextItem {
   description: string;
@@ -45,7 +39,8 @@ export interface CopilotKitContextItem {
 }
 
 /**
- * CopilotKit properties annotation - actions and context from frontend
+ * Legacy properties annotation - kept for backwards compatibility.
+ * The `copilotkit` state key is preserved to avoid breaking existing graph schemas.
  */
 export const CopilotKitPropertiesAnnotation = Annotation.Root({
   ...MessagesAnnotation.spec,
@@ -65,11 +60,10 @@ export type CopilotKitProperties = typeof CopilotKitPropertiesAnnotation.State;
 // ============================================================================
 
 /**
- * RPG Agent State extending CopilotKit state
+ * RPG Agent State
  *
- * The CopilotKitPropertiesAnnotation provides:
+ * Extends the base annotation which provides:
  * - messages: BaseMessage[] - conversation history
- * - copilotkit: { actions, context } - frontend actions and context
  */
 export const RPGAgentStateAnnotation = Annotation.Root({
   ...CopilotKitPropertiesAnnotation.spec,
@@ -102,7 +96,6 @@ export const RPGAgentStateAnnotation = Annotation.Root({
     reducer: (_, val) => val,
     default: () => null,
   }),
-
 });
 
 export type RPGAgentState = typeof RPGAgentStateAnnotation.State;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import type { UIMessage, ChatStatus } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
@@ -8,7 +8,9 @@ import { useHotkey } from "@/hooks";
 import { PixelWindow } from "@/components/fantasy";
 import { SplitLayout } from "@/components/layouts";
 import { ScrollArea, SidebarHeader } from "@/components/ui";
-import { GameChat, type ChatMessage } from "@/components/chat";
+import { GameChatMessages } from "@/components/chat";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { CharacterCard, TimeTrackerInline, SituationPanel } from "@/components/game";
 import { AIPartyMemberList, type AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { InventoryPanel } from "@/components/inventory";
@@ -45,34 +47,8 @@ export interface SoloViewProps {
   status: ChatStatus;
   /** Stop the current response */
   stop: () => void;
-}
-
-/**
- * Convert AI SDK UIMessage[] to GameChat ChatMessage[] for rendering.
- *
- * Extracts text content from message parts. Tool invocations and other
- * non-text parts are skipped for now (they will be rendered as inline
- * components in a future milestone).
- */
-function toGameChatMessages(messages: UIMessage[]): ChatMessage[] {
-  return messages
-    .map((msg): ChatMessage | null => {
-      // Extract text from parts
-      const textContent = msg.parts
-        .filter((part): part is { type: "text"; text: string } => part.type === "text")
-        .map((part) => part.text)
-        .join("");
-
-      // Skip empty messages (e.g., tool-only assistant messages)
-      if (!textContent.trim() && msg.role !== "system") return null;
-
-      return {
-        id: msg.id,
-        role: msg.role as "user" | "assistant" | "system",
-        content: textContent,
-      };
-    })
-    .filter((msg): msg is ChatMessage => msg !== null);
+  /** Add tool output for interactive tool calls */
+  addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
 }
 
 /**
@@ -84,6 +60,7 @@ function toGameChatMessages(messages: UIMessage[]): ChatMessage[] {
  * - Game Event Feed (right): Collapsible event cards
  *
  * Uses SplitLayout for consistent game screen composition.
+ * Renders message.parts directly via GameChatMessages for inline tool cards.
  *
  * Layout structure:
  * ```
@@ -113,14 +90,17 @@ export function SoloView({
   messages,
   sendMessage,
   isStreaming,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  status,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
+  status: _status,
   stop,
+  addToolOutput,
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
   const { isConnected } = useEventBusContext();
   const [showInventory, setShowInventory] = useState(false);
+  const [inputValue, setInputValue] = useState("");
+  const [inputDisabled, setInputDisabled] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Keyboard shortcut: I to toggle inventory
   useHotkey({ key: "i" }, () => setShowInventory((prev) => !prev));
@@ -129,16 +109,33 @@ export function SoloView({
   const myCharacter = getCharacter(characterId);
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
 
-  // Convert UIMessage[] to ChatMessage[] for the GameChat component
-  const chatMessages = toGameChatMessages(messages);
-
-  // Handle sending messages via GameChat
-  const handleSend = useCallback(
-    (content: string) => {
-      sendMessage({ text: content });
+  // Handle sending messages
+  const handleSubmit = useCallback(
+    (e?: React.FormEvent) => {
+      e?.preventDefault();
+      const trimmed = inputValue.trim();
+      if (!trimmed || isStreaming || inputDisabled) return;
+      sendMessage({ text: trimmed });
+      setInputValue("");
+      inputRef.current?.focus();
     },
-    [sendMessage]
+    [inputValue, sendMessage, isStreaming, inputDisabled]
   );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleSubmit();
+      }
+    },
+    [handleSubmit]
+  );
+
+  // Track whether an interactive tool is active (disables input)
+  const handleInteractiveStateChange = useCallback((hasActiveInteraction: boolean) => {
+    setInputDisabled(hasActiveInteraction);
+  }, []);
 
   // Status Rail Header
   const StatusRailHeader = (
@@ -238,17 +235,89 @@ export function SoloView({
     </>
   );
 
-  // Main Content -- AI SDK powered GameChat
+  // Main Content -- AI SDK powered chat with message.parts rendering
   const MainContent = (
-    <GameChat
-      messages={chatMessages}
-      onSend={handleSend}
-      isLoading={isStreaming}
-      title="Adventure"
-      initialMessage={isMyTurn ? "It's your turn! What do you do?" : "The adventure awaits..."}
-      placeholder={isMyTurn ? "It's your turn! What do you do?" : "What do you do?"}
-      className="h-full"
-    />
+    <div
+      className={cn(
+        "h-full flex flex-col rounded-none",
+        "border-4 border-[var(--primary)]",
+        "shadow-pixel-raised"
+      )}
+      style={{ background: "var(--surface)" }}
+    >
+      {/* Header */}
+      <div
+        className="px-4 py-2 border-b-2 flex items-center justify-between flex-shrink-0"
+        style={{
+          background: "var(--primary)",
+          borderColor: "var(--accent)",
+        }}
+      >
+        <h3
+          className="font-pixel text-[10px] uppercase tracking-wider"
+          style={{ color: "var(--primary-foreground)" }}
+        >
+          Adventure
+        </h3>
+        {isStreaming && (
+          <span
+            className="font-pixel text-[8px] uppercase animate-pixel-pulse"
+            style={{ color: "var(--primary-foreground)" }}
+          >
+            Thinking...
+          </span>
+        )}
+      </div>
+
+      {/* Messages area -- renders message.parts with inline tool cards */}
+      <GameChatMessages
+        messages={messages}
+        isStreaming={isStreaming}
+        addToolOutput={addToolOutput}
+        onInteractiveStateChange={handleInteractiveStateChange}
+      />
+
+      {/* Input area */}
+      <form
+        onSubmit={handleSubmit}
+        className="flex-shrink-0 p-2 border-t-2"
+        style={{ borderColor: "var(--primary)" }}
+      >
+        <div className="flex gap-2">
+          <Input
+            ref={inputRef}
+            variant="pixel"
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={
+              inputDisabled
+                ? "Awaiting response..."
+                : isMyTurn
+                  ? "It's your turn! What do you do?"
+                  : "What do you do?"
+            }
+            disabled={inputDisabled || isStreaming}
+            className="flex-1 text-sm"
+          />
+          {isStreaming ? (
+            <Button type="button" variant="pixel" size="sm" pixelFont onClick={stop}>
+              Stop
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              variant="pixel"
+              size="sm"
+              pixelFont
+              disabled={!inputValue.trim() || inputDisabled}
+            >
+              Act
+            </Button>
+          )}
+        </div>
+      </form>
+    </div>
   );
 
   // Game Event Feed

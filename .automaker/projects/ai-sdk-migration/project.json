@@ -1,0 +1,238 @@
+{
+  "slug": "ai-sdk-migration",
+  "title": "AI SDK Migration",
+  "goal": "Replace CopilotKit with Vercel AI SDK v6 for full control over chat UI, tool rendering, and agent execution. Eliminate LangGraph server dependency. Establish TDD baseline.",
+  "status": "active",
+  "milestones": [
+    {
+      "number": 1,
+      "slug": "01-m1-tdd-baseline-provider-foundation",
+      "title": "M1: TDD Baseline + Provider Foundation",
+      "description": "Establish test coverage baseline for CopilotKit integration points. Create AI SDK provider and tool adapter infrastructure.",
+      "phases": [
+        {
+          "number": 1,
+          "name": "baseline-integration-tests-for-current-flow",
+          "title": "Baseline integration tests for current flow",
+          "description": "Write tests capturing current behavior: API route contract, tool registration, display action rendering, interactive action blocking, agent state emission. These define what the migration must preserve.",
+          "filesToModify": [
+            "apps/web/src/__tests__/api-chat.test.ts",
+            "apps/web/src/__tests__/tool-adapter.test.ts",
+            "apps/web/src/__tests__/display-actions.test.ts"
+          ],
+          "acceptanceCriteria": [
+            "Test suite for API route request/response contract",
+            "Test suite for tool adapter conversion",
+            "Test suite for display action card rendering with mock data",
+            "Test suite for interactive action blocking/resume flow",
+            "All tests pass"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1773728754767-l4nii05kq",
+          "executionStatus": "in-progress"
+        },
+        {
+          "number": 2,
+          "name": "ai-sdk-provider-toaisdktools-adapter",
+          "title": "AI SDK provider + toAISDKTools adapter",
+          "description": "Create Anthropic provider with credential chain. Build toAISDKTools() adapter converting @rpg-mcp/tools to AI SDK tool() format. Add activeTools phase selector.",
+          "filesToModify": [
+            "apps/web/src/lib/ai-provider.ts",
+            "apps/web/src/lib/tool-adapter.ts",
+            "apps/web/src/lib/active-tools.ts"
+          ],
+          "acceptanceCriteria": [
+            "getAnthropicModel() returns configured model",
+            "Credential chain: env var then CLI OAuth fallback",
+            "toAISDKTools() converts all 116 shared tools",
+            "activeTools() returns phase-appropriate subset",
+            "Unit tests pass for provider and adapter"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1773728754768-n04u1xyic",
+          "executionStatus": "completed"
+        }
+      ],
+      "status": "completed",
+      "epicId": "feature-1773728754765-k0eukkkev"
+    },
+    {
+      "number": 2,
+      "slug": "02-m2-server-side-migration",
+      "title": "M2: Server-Side Migration",
+      "description": "Replace /api/copilotkit with /api/chat using streamText(). Eliminate LangGraph dependency. Move agent loop inline.",
+      "phases": [
+        {
+          "number": 1,
+          "name": "new-api-chat-route-with-streamtext",
+          "title": "New /api/chat route with streamText()",
+          "description": "Chat API route accepting { messages, sessionId, worldPackId } returning SSE via streamText(). AI SDK provider for model, toAISDKTools for tools, maxSteps for loop. Client-side tools for interactive actions. Separate /api/chat/world-gen route.",
+          "filesToModify": [
+            "apps/web/src/app/api/chat/route.ts",
+            "apps/web/src/app/api/chat/world-gen/route.ts",
+            "apps/web/src/app/api/chat/tools.ts",
+            "apps/web/src/app/api/chat/system-prompt.ts"
+          ],
+          "acceptanceCriteria": [
+            "POST /api/chat streams SSE response",
+            "Agent loop via streamText maxSteps",
+            "All 116 tools callable through adapter",
+            "6 interactive tools as client-side (no execute)",
+            "World gen at /api/chat/world-gen",
+            "Integration test passes"
+          ],
+          "complexity": "large",
+          "featureId": "feature-1773728754770-1quxo4pqv",
+          "executionStatus": "blocked"
+        },
+        {
+          "number": 2,
+          "name": "agent-state-emission-via-websocket-eventbus",
+          "title": "Agent state emission via WebSocket EventBus",
+          "description": "Replace copilotkitEmitState() with WebSocket EventBus events. Remove CopilotKit middleware from agent definitions. Delete copilotkit-sdk.d.ts.",
+          "filesToModify": [
+            "apps/web/src/app/api/chat/state-emitter.ts",
+            "packages/agents/src/graph/builder.ts",
+            "packages/agents/src/rpg-deep-agent.ts",
+            "packages/agents/src/world-gen-agent.ts",
+            "packages/agents/src/copilotkit-sdk.d.ts"
+          ],
+          "acceptanceCriteria": [
+            "copilotkitEmitState replaced with EventBus publish",
+            "CopilotKit middleware removed from both agents",
+            "copilotkit-sdk.d.ts deleted",
+            "State updates appear on WebSocket channel",
+            "Build passes with no @copilotkit/sdk-js"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1773728754771-n14exsus3"
+        }
+      ],
+      "status": "pending",
+      "epicId": "feature-1773728754768-92u81iual"
+    },
+    {
+      "number": 3,
+      "slug": "03-m3-client-side-migration",
+      "title": "M3: Client-Side Migration",
+      "description": "Replace CopilotKit provider, hooks, and CopilotChat with AI SDK useChat() and message.parts rendering.",
+      "phases": [
+        {
+          "number": 1,
+          "name": "usegamechat-hook-agentprovider",
+          "title": "useGameChat hook + AgentProvider",
+          "description": "Create useGameChat() wrapping AI SDK useChat(). Create AgentProvider replacing CopilotProvider. Wire auto-start. Remove useCopilotReadable — pass context via request body.",
+          "filesToModify": [
+            "apps/web/src/hooks/use-game-chat.ts",
+            "apps/web/src/app/providers.tsx",
+            "apps/web/src/components/views/SoloSessionContent.tsx",
+            "apps/web/src/hooks/use-rpg-agent.ts",
+            "apps/web/src/hooks/use-world-gen-agent.ts",
+            "apps/web/src/hooks/use-participant-context.ts"
+          ],
+          "acceptanceCriteria": [
+            "useGameChat() returns messages, sendMessage, stop, isStreaming",
+            "AgentProvider replaces CopilotProvider",
+            "Auto-start sends SYSTEM:START on load",
+            "Context passed via request body",
+            "No @copilotkit/react-core imports remain"
+          ],
+          "complexity": "large",
+          "featureId": "feature-1773728754774-mz4d07ywr"
+        },
+        {
+          "number": 2,
+          "name": "message-parts-rendering-for-display-interactive-actions",
+          "title": "message.parts rendering for display + interactive actions",
+          "description": "Replace useCopilotAction with message.parts rendering. Each tool part maps to its card with typed Zod input. Interactive actions use client-side tool + addToolOutput + sendAutomaticallyWhen. Replace useCoAgentStateRender with WebSocket state subscription.",
+          "filesToModify": [
+            "apps/web/src/components/chat/GameChatMessages.tsx",
+            "apps/web/src/hooks/use-game-event-actions.tsx",
+            "apps/web/src/hooks/use-game-interaction-actions.tsx",
+            "apps/web/src/hooks/use-game-state-render.tsx",
+            "apps/web/src/hooks/use-interactive-tool.ts"
+          ],
+          "acceptanceCriteria": [
+            "All 11 display actions render via message.parts",
+            "Tool inputs typed from Zod schemas",
+            "All 6 interactive actions block via addToolOutput",
+            "Progressive loading states work",
+            "Agent state via WebSocket events",
+            "No renderAndWaitForResponse remains"
+          ],
+          "complexity": "large",
+          "featureId": "feature-1773728754774-49qazc4rb"
+        }
+      ],
+      "status": "pending",
+      "epicId": "feature-1773728754772-w92zuhjeg"
+    },
+    {
+      "number": 4,
+      "slug": "04-m4-chat-ui-cleanup",
+      "title": "M4: Chat UI + Cleanup",
+      "description": "Update SoloView, remove all CopilotKit packages and CSS, verify end-to-end.",
+      "phases": [
+        {
+          "number": 1,
+          "name": "soloview-chat-integration-storybook-update",
+          "title": "SoloView chat integration + Storybook update",
+          "description": "Replace CopilotChat with custom chat backed by useGameChat(). Update Pixel* components to local interfaces. Update Storybook.",
+          "filesToModify": [
+            "apps/web/src/components/views/SoloView.tsx",
+            "apps/web/src/components/chat/PixelAssistantMessage.tsx",
+            "apps/web/src/components/chat/PixelUserMessage.tsx",
+            "apps/web/src/components/chat/PixelChatInput.tsx",
+            "stories/4-Game/GameChat.stories.tsx"
+          ],
+          "acceptanceCriteria": [
+            "SoloView uses useGameChat() + GameChatMessages",
+            "No CopilotChat import remains",
+            "Pixel components use local interfaces",
+            "Storybook stories pass",
+            "Game event cards render inline"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1773728754776-8aln101k9"
+        },
+        {
+          "number": 2,
+          "name": "remove-copilotkit-packages-css-final-verification",
+          "title": "Remove CopilotKit packages + CSS + final verification",
+          "description": "Remove all @copilotkit/* deps. Delete /api/copilotkit. Remove CSS overrides. Full build + test + grep verification.",
+          "filesToModify": [
+            "apps/web/package.json",
+            "packages/agents/package.json",
+            "apps/web/src/app/api/copilotkit/route.ts",
+            "apps/web/src/app/(frontend)/layout.tsx",
+            "apps/web/src/app/globals.css"
+          ],
+          "acceptanceCriteria": [
+            "Zero @copilotkit/* in any package.json",
+            "/api/copilotkit deleted",
+            "CSS overrides removed",
+            "grep -r @copilotkit returns zero",
+            "pnpm build passes (19 tasks)",
+            "pnpm test passes (25 tasks)",
+            "Solo flow works end-to-end"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1773728754777-f3cvkuin8"
+        }
+      ],
+      "status": "pending",
+      "epicId": "feature-1773728754775-vrm3iwut5"
+    }
+  ],
+  "prd": {
+    "situation": "MythxEngine uses CopilotKit v1.51 + LangGraph for its AI game master chat interface. CopilotKit wraps the chat UI with opinionated chrome that conflicts with the GlyphKit 16-bit aesthetic. The agent runs as an external LangGraph Docker service on port 8123, adding deployment complexity for Electron. CopilotKit's action system provides display and interactive actions but with untyped args requiring manual casting. The Ava project has already proven the AI SDK v6 pattern in production.",
+    "problem": "1) CopilotKit UI requires 100+ lines of CSS overrides and still leaks default styling. 2) External LangGraph server adds Docker dependency and port conflicts. 3) useCopilotAction args are untyped — every display action casts manually. 4) No direct control over streaming, message persistence, or tool rendering. 5) Agent state emission tightly coupled to CopilotKit transport.",
+    "approach": "Big bang migration: rip out all 8 @copilotkit/* packages. Server: new /api/chat route using streamText() with tools from @rpg-mcp/tools via toAISDKTools() adapter. Agent loop runs inline via maxSteps. Client: useChat() replaces CopilotChat, message.parts replaces useCopilotAction. Interactive actions use client-side tools + addToolOutput(). State emission moves to WebSocket EventBus. Provider pattern from Ava for credential chain. TDD baseline before, verification after.",
+    "results": "1) Full visual control — GlyphKit aesthetic native. 2) No external LangGraph server — Electron-friendly. 3) Typed tool results via Zod. 4) Direct streaming control. 5) Explicit message persistence via Payload CMS. 6) Extensible provider pattern.",
+    "constraints": "Must preserve all 116 tools. All 11 display action cards must render identically. All 6 interactive actions must block agent. WebSocket EventBus must continue working. World gen stays separate. Electron must work. Build+tests must pass. Use activeTools to limit per-request tool count. Never await addToolOutput in handlers.",
+    "generatedAt": "2026-03-17T06:25:00.000Z"
+  },
+  "createdAt": "2026-03-17T06:25:40.538Z",
+  "updatedAt": "2026-03-17T09:00:37.372Z",
+  "health": "on-track"
+}

@@ -2,14 +2,24 @@
 
 import React from "react";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import { Markdown } from "@copilotkit/react-ui";
-import type { AssistantMessageProps } from "@copilotkit/react-ui";
+import ReactMarkdown from "react-markdown";
+
+/** Props for assistant message rendering */
+interface AssistantMessageProps {
+  message?: {
+    content?: string;
+    generativeUI?: () => React.ReactNode;
+  };
+  isLoading?: boolean;
+  isGenerating?: boolean;
+  isCurrentMessage?: boolean;
+}
 
 /**
- * Custom GlyphKit-themed assistant message for CopilotChat.
+ * Custom GlyphKit-themed assistant message.
  *
  * Renders GM narration with pixel borders, accent colors, and
- * inline generativeUI (display action cards like dice rolls, combat results).
+ * inline UI (action cards like dice rolls, combat results).
  */
 export function PixelAssistantMessage({
   message,
@@ -68,7 +78,7 @@ export function PixelAssistantMessage({
         <div className="px-3 py-2">
           {hasContent && (
             <div className="text-sm leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)]">
-              <Markdown content={content} />
+              <ReactMarkdown>{content}</ReactMarkdown>
             </div>
           )}
 
