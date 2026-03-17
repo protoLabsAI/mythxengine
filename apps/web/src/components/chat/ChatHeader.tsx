@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -49,8 +50,15 @@ export function ChatHeader({
       )}
       style={{ background: "var(--primary)" }}
     >
-      {/* Left: Branding */}
+      {/* Left: Home + Branding */}
       <div className="flex items-center gap-3">
+        <Link
+          href="/"
+          className="font-pixel text-[10px] text-[var(--primary-foreground)]/60 hover:text-[var(--primary-foreground)] transition-none"
+          title="Back to menu"
+        >
+          &larr;
+        </Link>
         <h1
           className="font-pixel text-[10px] uppercase tracking-wider"
           style={{ color: "var(--primary-foreground)" }}
