@@ -1,0 +1,81 @@
+"use client";
+
+import React from "react";
+import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { Markdown } from "@copilotkit/react-ui";
+import type { AssistantMessageProps } from "@copilotkit/react-ui";
+
+/**
+ * Custom GlyphKit-themed assistant message for CopilotChat.
+ *
+ * Renders GM narration with pixel borders, accent colors, and
+ * inline generativeUI (display action cards like dice rolls, combat results).
+ */
+export function PixelAssistantMessage({
+  message,
+  isLoading,
+  isGenerating,
+  isCurrentMessage,
+}: AssistantMessageProps) {
+  const content = message?.content ?? "";
+  const generativeUI = message?.generativeUI?.();
+  const hasContent = content.trim().length > 0;
+
+  // Loading state — no content yet
+  if (isLoading && !hasContent && !generativeUI) {
+    return (
+      <PixelMotion initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
+        <div className="bg-[var(--surface-elevated)] border-2 border-[var(--accent)]/30 rounded-none px-3 py-2">
+          <div className="flex items-center gap-1.5">
+            <span className="font-pixel text-[8px] uppercase text-[var(--accent)] mr-1">GM</span>
+            <span
+              className="inline-block w-1.5 h-1.5 bg-[var(--accent)] animate-pixel-blink"
+              style={{ animationDelay: "0ms" }}
+            />
+            <span
+              className="inline-block w-1.5 h-1.5 bg-[var(--accent)] animate-pixel-blink"
+              style={{ animationDelay: "250ms" }}
+            />
+            <span
+              className="inline-block w-1.5 h-1.5 bg-[var(--accent)] animate-pixel-blink"
+              style={{ animationDelay: "500ms" }}
+            />
+          </div>
+        </div>
+      </PixelMotion>
+    );
+  }
+
+  // Don't render empty messages with no generative UI
+  if (!hasContent && !generativeUI) return null;
+
+  return (
+    <PixelMotion
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex justify-start"
+    >
+      <div className="max-w-[85%] border-2 border-[var(--accent)]/30 bg-[var(--surface-elevated)] rounded-none">
+        {/* GM label */}
+        <div className="px-3 py-1 border-b-2 border-[var(--accent)]/15 font-pixel text-[8px] uppercase tracking-wider text-[var(--accent)]">
+          Game Master
+          {isCurrentMessage && isGenerating && (
+            <span className="ml-2 animate-pixel-pulse">...</span>
+          )}
+        </div>
+
+        {/* Message content */}
+        <div className="px-3 py-2">
+          {hasContent && (
+            <div className="text-sm leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)]">
+              <Markdown content={content} />
+            </div>
+          )}
+
+          {/* Inline generative UI (action cards: dice, combat, etc.) */}
+          {generativeUI && <div className="mt-2">{generativeUI}</div>}
+        </div>
+      </div>
+    </PixelMotion>
+  );
+}
