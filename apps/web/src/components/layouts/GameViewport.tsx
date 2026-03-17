@@ -95,11 +95,7 @@ export function GameViewport({
 
   // Calculate padding percentage for aspect ratio box technique
   const aspectPadding =
-    aspectRatio === "4:3"
-      ? "75%"
-      : aspectRatio === "16:9"
-        ? "56.25%"
-        : undefined;
+    aspectRatio === "4:3" ? "75%" : aspectRatio === "16:9" ? "56.25%" : undefined;
 
   const viewportStyle: CSSProperties = {
     maxWidth: gridMaxWidth,
@@ -127,28 +123,25 @@ export function GameViewport({
       )}
     >
       {aspectPadding ? (
-        // Aspect ratio box technique for fixed ratios
-        <div style={viewportStyle} className="relative">
+        <>
+          {/* Mobile: full-screen, no aspect ratio constraint */}
           <div
-            style={{ paddingBottom: aspectPadding }}
-            className="relative w-full"
+            className={cn("sm:hidden h-full w-full overflow-hidden", frameClasses[frameVariant])}
           >
-            <div
-              className={cn(
-                "absolute inset-0 overflow-hidden",
-                frameClasses[frameVariant]
-              )}
-            >
-              {children}
+            {children}
+          </div>
+          {/* Desktop: aspect ratio box technique for fixed ratios */}
+          <div style={viewportStyle} className="relative hidden sm:block">
+            <div style={{ paddingBottom: aspectPadding }} className="relative w-full">
+              <div className={cn("absolute inset-0 overflow-hidden", frameClasses[frameVariant])}>
+                {children}
+              </div>
             </div>
           </div>
-        </div>
+        </>
       ) : (
         // Auto aspect ratio - just constrain dimensions
-        <div
-          style={viewportStyle}
-          className={cn("overflow-hidden", frameClasses[frameVariant])}
-        >
+        <div style={viewportStyle} className={cn("overflow-hidden", frameClasses[frameVariant])}>
           {children}
         </div>
       )}

@@ -1,8 +1,6 @@
 export { ImageGenTest, type ImageGenTestProps } from "./ImageGenTest";
-export {
-  ImageGenTestConnected,
-  type ImageGenTestConnectedProps,
-} from "./ImageGenTestConnected";
+export { ImageGenTestConnected, type ImageGenTestConnectedProps } from "./ImageGenTestConnected";
+export { ImageGenCompact, type ImageGenCompactProps } from "./ImageGenCompact";
 export { ImageGenErrorBoundary } from "./ImageGenErrorBoundary";
 export {
   ImageGenerator,
