@@ -1,0 +1,312 @@
+{
+  "slug": "m2-chat-is-the-game",
+  "title": "M2: Chat IS the Game",
+  "goal": "Replace stage-driven viewport with CopilotKit-native rendering. Game events render inline in chat as rich cards, player choices are first-class chat interactions, persistent game state visible via agent state. Architecture ready for multiplayer (M3).",
+  "status": "active",
+  "milestones": [
+    {
+      "number": 1,
+      "slug": "01-event-flow-stabilization",
+      "title": "Event Flow Stabilization",
+      "description": "Fix remaining audit items 4-12. Clean foundation before architectural migration.",
+      "phases": [
+        {
+          "number": 1,
+          "name": "fix-clock-payloads-and-character-event-safety",
+          "title": "Fix clock payloads and character event safety",
+          "description": "Fix 3 critical event flow bugs:\n\n1. **Clock payload mismatch (item 4)**: Emitter sends {clockId, clockName, stage, stagesRemaining} but consumers expect {id, name, segments, filled}. Align field names in `packages/tools/src/events/emitters.ts` to match what `use-game-event-feed.ts` and `use-game-state-sync.ts` expect.\n\n2. **Duplicate character subscription (item 5)**: Two separate `subscribe()` calls on `session:{id}:character` channel at lines 150 and 169 of `use-game-state-sync.ts`. Merge into single subscription with unified handler.\n\n3. **Unsafe CharacterSnapshot cast (item 6)**: TRAUMA_GAINED handler at line 193 of `use-game-state-sync.ts` creates partial object and casts to full CharacterSnapshot, losing HP/stress/conditions. Fix to merge trauma data into existing character state instead of replacing.",
+          "filesToModify": [
+            "packages/tools/src/events/emitters.ts",
+            "apps/web/src/hooks/use-game-event-feed.ts",
+            "apps/web/src/hooks/use-game-state-sync.ts"
+          ],
+          "acceptanceCriteria": [
+            "Clock tick events render correctly in GameEventFeed with proper field names",
+            "Single subscription on character channel in use-game-state-sync",
+            "TRAUMA_GAINED events merge into existing character state without data loss",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "small",
+          "featureId": "feature-1771910303676-c33fzbd83"
+        },
+        {
+          "number": 2,
+          "name": "clean-dead-events-and-fix-race-conditions",
+          "title": "Clean dead events and fix race conditions",
+          "description": "Fix 3 medium-priority event flow issues:\n\n1. **Dead event types (item 7)**: Remove 11 event types defined in `packages/tools/src/events/channels.ts` that are never emitted: TIME_ADVANCED, SNAPSHOT_UPDATED, DEADLINE_ADDED, DEADLINE_EXPIRED, DEADLINE_REMOVED, PLAYER_JOINED, PLAYER_LEFT, INVESTIGATION_STARTED, EVIDENCE_ADDED, HYPOTHESIS_ADDED, CLUE_REVEALED, SCENE_ENTERED. Remove corresponding dead listeners in `use-game-state-sync.ts`.\n\n2. **Auto-start deps (item 8)**: In `SoloSessionContent.tsx` line ~230, remove `state.characters` from useEffect dependency array — it changes on every character update causing wasteful re-runs. The `startMessageSentRef` guard prevents bugs but the effect fires too often.\n\n3. **WebSocket onopen guard (item 9)**: In `EventBusContext.tsx` line ~139, add `wsRef.current === ws` check in onopen callback per CLAUDE.md WebSocket patterns. Prevents dev-only race conditions in React Strict Mode.",
+          "filesToModify": [
+            "packages/tools/src/events/channels.ts",
+            "apps/web/src/hooks/use-game-state-sync.ts",
+            "apps/web/src/components/views/SoloSessionContent.tsx",
+            "apps/web/src/contexts/EventBusContext.tsx"
+          ],
+          "acceptanceCriteria": [
+            "Dead event type definitions removed from channels.ts",
+            "Dead event listeners removed from use-game-state-sync.ts",
+            "Auto-start effect only depends on sessionId and lastUpdated",
+            "WebSocket onopen checks wsRef.current === ws before processing",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "small",
+          "featureId": "feature-1771910303677-kvwizw7my"
+        },
+        {
+          "number": 3,
+          "name": "fix-type-casts-and-remove-debug-artifacts",
+          "title": "Fix type casts and remove debug artifacts",
+          "description": "Fix 3 low-priority code quality issues:\n\n1. **Inventory type safety (item 10)**: In `SoloView.tsx` lines 241/244/252, three `as any` casts access `.inventory` on CharacterSnapshot. Either extend CharacterSnapshot type in `@rpg-mcp/types` to include optional inventory field, or create a local interface that extends it.\n\n2. **Debug console.log removal (item 11)**: Remove development logging from:\n   - `use-rpg-agent.ts:37` (logs sessionId/worldId)\n   - `SoloSessionContent.tsx:159` (logs item action)\n   - `SoloSessionContent.tsx:212-214` (logs auto-start)\n   - `use-game-state-sync.ts:243` (logs all GM events)\n\n3. **Interrupt context validation (item 12)**: In PushRollForm.tsx:68, ResistConsequenceForm.tsx:79, PositionEffectForm.tsx:49, add Zod runtime validation for `interrupt.context` instead of bare `as unknown as XContext` casts. Import or define schemas matching the expected context shapes.",
+          "filesToModify": [
+            "apps/web/src/components/views/SoloView.tsx",
+            "apps/web/src/hooks/use-rpg-agent.ts",
+            "apps/web/src/components/views/SoloSessionContent.tsx",
+            "apps/web/src/hooks/use-game-state-sync.ts",
+            "apps/web/src/components/interrupts/forms/PushRollForm.tsx",
+            "apps/web/src/components/interrupts/forms/ResistConsequenceForm.tsx",
+            "apps/web/src/components/interrupts/forms/PositionEffectForm.tsx"
+          ],
+          "acceptanceCriteria": [
+            "No as any casts for inventory access in SoloView",
+            "Zero console.log statements in listed files",
+            "Interrupt form contexts validated with Zod schemas",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "small",
+          "featureId": "feature-1771910303678-59esg199m"
+        }
+      ],
+      "status": "pending",
+      "epicId": "feature-1771910303674-c3isxad5i"
+    },
+    {
+      "number": 2,
+      "slug": "02-copilotkit-action-registration",
+      "title": "CopilotKit Action Registration",
+      "description": "Wire existing game components into CopilotKit action system. Game events and player choices render inline in chat.",
+      "phases": [
+        {
+          "number": 1,
+          "name": "register-display-event-actions",
+          "title": "Register display event actions",
+          "description": "Create `apps/web/src/hooks/use-game-event-actions.ts` that registers all existing game event card components as CopilotKit actions with `render` prop.\n\nRegister these actions using `useCopilotAction`:\n- `showDiceRoll` → renders DiceRollCard component\n- `showTestOutcome` → renders TestOutcomeCard component\n- `showAttackResult` → renders AttackResultCard component\n- `showCharacterUpdate` → renders CharacterUpdateCard component\n- `showStressChange` → renders StressChangeCard component\n- `showClockTick` → renders ClockTickCard component\n\nEach action defines parameters matching the card's props (using CopilotKit's parameter schema format). The `render` function returns the existing card component with those props.\n\nCreate a `<GameEventActions />` wrapper component that calls all 6 hooks. Mount it inside the CopilotKit provider in `apps/web/src/app/providers.tsx`.\n\nIMPORTANT: Use local type interfaces for CopilotKit — do NOT import types from @copilotkit packages directly (they change between versions).",
+          "filesToModify": [
+            "apps/web/src/hooks/use-game-event-actions.ts",
+            "apps/web/src/app/providers.tsx"
+          ],
+          "acceptanceCriteria": [
+            "6 display actions registered via useCopilotAction with render prop",
+            "GameEventActions component mounted in provider stack",
+            "Actions use existing card components without modification",
+            "Local CopilotKit type interfaces used (no direct type imports)",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1771910303679-70qm0z2rj"
+        },
+        {
+          "number": 2,
+          "name": "register-interactive-choice-actions",
+          "title": "Register interactive choice actions",
+          "description": "Create `apps/web/src/hooks/use-game-interaction-actions.ts` that registers player choice components as CopilotKit actions with `renderAndWaitForResponse`.\n\nRegister these interactive actions:\n- `showDialogue` → renders DialogueStage inline with response options. Uses `renderAndWaitForResponse` so agent pauses until player picks a dialogue option. The `respond()` callback sends the chosen option back.\n- `showShop` → renders ShopStage inline. Agent pauses until player finishes shopping (buy items or leave). The `respond()` callback sends purchase decisions.\n- `requestCombatAction` → renders CombatActionForm inline. Agent pauses until player chooses attack/defend/skill/item/flee. The `respond()` callback sends the action.\n- `requestPlayerAction` → renders PlayerActionForm inline for free-form actions. Agent pauses for text input.\n- `requestConfirmation` → renders ConfirmationForm inline for yes/no choices.\n- `requestSelection` → renders SelectionForm inline for multiple-choice.\n\nReuse existing form/stage components. Add to the GameEventActions wrapper component.\n\nIMPORTANT: The `renderAndWaitForResponse` pattern means the agent thread blocks until `respond()` is called. This replaces the entire InterruptContext flow.",
+          "filesToModify": [
+            "apps/web/src/hooks/use-game-interaction-actions.ts",
+            "apps/web/src/hooks/use-game-event-actions.ts"
+          ],
+          "acceptanceCriteria": [
+            "6 interactive actions registered with renderAndWaitForResponse",
+            "Existing form and stage components reused without modification",
+            "respond() callback wired to send player choice back to agent",
+            "Actions integrated into GameEventActions wrapper",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1771910303680-uudphe64k"
+        },
+        {
+          "number": 3,
+          "name": "register-agent-state-renderer",
+          "title": "Register agent state renderer",
+          "description": "Create `apps/web/src/hooks/use-game-state-render.ts` that uses `useCoAgentStateRender` to display persistent game status in the chat.\n\nThe hook subscribes to the RPG agent's state and renders status indicators:\n- When `state.currentActivity === 'resolving_combat'` → show combat round indicator\n- When `state.currentActivity === 'generating_content'` → show thinking spinner\n- When `state.currentActivity === 'awaiting_input'` → show waiting indicator\n- Show active character HP/stress summary from agent state\n- Show active situation clocks from agent state\n\nCreate a `<GameStateRenderer />` component that calls the hook and renders a compact status bar. Mount alongside GameEventActions in the provider stack.\n\nThis provides ambient game state without requiring tool calls — the agent just updates its internal state and the UI reflects it.",
+          "filesToModify": [
+            "apps/web/src/hooks/use-game-state-render.ts",
+            "apps/web/src/app/providers.tsx"
+          ],
+          "acceptanceCriteria": [
+            "useCoAgentStateRender subscribed to RPG agent state",
+            "Status indicators render for combat, thinking, and waiting states",
+            "GameStateRenderer component mounted in provider stack",
+            "No new tool calls required — driven by agent state changes",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1771910303680-qaco67cc3"
+        }
+      ],
+      "status": "pending",
+      "epicId": "feature-1771910303678-vmtspxc11"
+    },
+    {
+      "number": 3,
+      "slug": "03-agent-side-migration",
+      "title": "Agent-Side Migration",
+      "description": "Update the LangGraph agent to use CopilotKit frontend actions instead of set_stage tool and custom interrupt system.",
+      "phases": [
+        {
+          "number": 1,
+          "name": "update-agent-to-emit-frontend-actions",
+          "title": "Update agent to emit frontend actions",
+          "description": "Modify the LangGraph agent to call CopilotKit frontend actions instead of using the `set_stage` tool.\n\nChanges to `packages/agents/src/graph/builder.ts`:\n- Configure CopilotKit to emit tool calls: add `emit_tool_calls: true` to copilotkit config\n- Configure CopilotKit to emit messages: add `emit_messages: true`\n- Add `copilotkit_emit_state()` calls at key state transitions (combat start, turn change, activity change)\n\nChanges to `packages/agents/src/rpg-deep-agent.ts`:\n- Remove import/usage of `set_stage` tool from the agent's tool list\n- The LLM will now naturally call `showDiceRoll`, `showDialogue`, `showShop`, etc. as frontend actions registered in M2.2\n\nChanges to `packages/agents/src/graph/state.ts`:\n- Ensure `currentActivity` field is exposed in CopilotKit shared state\n- Add any missing fields needed by the GameStateRenderer\n\nThe agent no longer needs the `set_stage` tool — CopilotKit's action system handles rendering.",
+          "filesToModify": [
+            "packages/agents/src/graph/builder.ts",
+            "packages/agents/src/rpg-deep-agent.ts",
+            "packages/agents/src/graph/state.ts"
+          ],
+          "acceptanceCriteria": [
+            "Agent configured with emit_tool_calls and emit_messages",
+            "set_stage tool removed from agent tool list",
+            "copilotkit_emit_state called at key state transitions",
+            "currentActivity exposed in CopilotKit shared state",
+            "pnpm build passes"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1771910303682-8iiiw5bwa"
+        },
+        {
+          "number": 2,
+          "name": "update-agent-prompts-for-action-based-rendering",
+          "title": "Update agent prompts for action-based rendering",
+          "description": "Update the agent prompt files to reference the new CopilotKit action-based rendering instead of set_stage.\n\nChanges to `packages/prompts/src/raw/deep-agent/stage-control.md`:\n- Replace all references to `set_stage` tool with instructions to call frontend actions\n- Instead of 'set stage to combat', instruct agent to call `showAttackResult`, `requestCombatAction`\n- Instead of 'set stage to dialogue', instruct to call `showDialogue`\n- Instead of 'set stage to shop', instruct to call `showShop`\n- Instead of 'set stage to narrative', instruct to include narrative as chat messages\n- Rename file to `action-rendering.md`\n\nChanges to `packages/prompts/src/raw/deep-agent/interrupt-guidelines.md`:\n- Replace interrupt system references with CopilotKit action references\n- Instead of 'send interrupt', instruct to call `requestPlayerAction`, `requestCombatAction`, etc.\n- Explain that `renderAndWaitForResponse` actions pause the agent until the player responds\n- Rename file to `player-interaction.md`\n\nChanges to `packages/prompts/src/raw/deep-agent/system.md`:\n- Update any references to stages or interrupts to use new action terminology\n\nChanges to `packages/prompts/src/raw/deep-agent/phase-gameplay.md`:\n- Update gameplay loop to reference actions instead of stages",
+          "filesToModify": [
+            "packages/prompts/src/raw/deep-agent/stage-control.md",
+            "packages/prompts/src/raw/deep-agent/interrupt-guidelines.md",
+            "packages/prompts/src/raw/deep-agent/system.md",
+            "packages/prompts/src/raw/deep-agent/phase-gameplay.md"
+          ],
+          "acceptanceCriteria": [
+            "No references to set_stage tool in any prompt file",
+            "No references to interrupt system in any prompt file",
+            "Action-based rendering instructions clear and complete",
+            "Player interaction via renderAndWaitForResponse documented",
+            "pnpm build passes"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1771910303683-8pcil0556"
+        }
+      ],
+      "status": "pending",
+      "epicId": "feature-1771910303681-rkvbu3iah"
+    },
+    {
+      "number": 4,
+      "slug": "04-provider-cleanup-and-chat-first-layout",
+      "title": "Provider Cleanup and Chat-First Layout",
+      "description": "Remove old stage/interrupt systems and restructure UI to chat-centered layout.",
+      "phases": [
+        {
+          "number": 1,
+          "name": "remove-interrupt-system",
+          "title": "Remove interrupt system",
+          "description": "Remove the custom interrupt system now that CopilotKit actions handle all player choices.\n\nDelete files:\n- `apps/web/src/contexts/InterruptContext.tsx`\n- `apps/web/src/components/interrupts/InterruptOverlay.tsx`\n- `apps/web/src/components/interrupts/InterruptRouter.tsx`\n- `apps/web/src/components/interrupts/forms/` (all 9 form files — they're now rendered via CopilotKit actions)\n- `packages/tools/src/interrupts/send-interrupt.ts`\n- `packages/tools/src/interrupts/index.ts`\n- `packages/agents/src/interrupt-coordinator.ts`\n\nUpdate imports:\n- Remove InterruptProvider from `apps/web/src/app/providers.tsx`\n- Remove interrupt imports from any view components that reference them\n- Remove send-interrupt from tools package exports\n\nIMPORTANT: The form COMPONENTS (PushRollForm, CombatActionForm, etc.) are now rendered by the CopilotKit interactive actions from M2.2. They should NOT be deleted — only the interrupt infrastructure wrapping them.",
+          "filesToModify": [
+            "apps/web/src/contexts/InterruptContext.tsx",
+            "apps/web/src/components/interrupts/InterruptOverlay.tsx",
+            "apps/web/src/components/interrupts/InterruptRouter.tsx",
+            "apps/web/src/app/providers.tsx",
+            "packages/tools/src/interrupts/send-interrupt.ts",
+            "packages/tools/src/interrupts/index.ts",
+            "packages/agents/src/interrupt-coordinator.ts"
+          ],
+          "acceptanceCriteria": [
+            "InterruptContext and InterruptOverlay deleted",
+            "InterruptRouter deleted",
+            "send-interrupt tool removed from tools package",
+            "interrupt-coordinator removed from agents package",
+            "Form components preserved (used by CopilotKit actions)",
+            "Provider stack updated without InterruptProvider",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1771910303684-tzvv8vvjr"
+        },
+        {
+          "number": 2,
+          "name": "remove-stage-system",
+          "title": "Remove stage system",
+          "description": "Remove the stage-driven viewport now that CopilotKit actions handle all game rendering.\n\nDelete files:\n- `apps/web/src/contexts/StageContext.tsx`\n- `apps/web/src/components/stage/MainStage.tsx`\n- `apps/web/src/components/stage/WelcomeStage.tsx`\n- `apps/web/src/components/stage/NarrativeStage.tsx`\n- `apps/web/src/components/stage/RollStage.tsx`\n- `apps/web/src/components/stage/MediaStage.tsx`\n- `apps/web/src/components/stage/RestStage.tsx`\n- `apps/web/src/components/stage/CommandBar.tsx`\n- `apps/web/src/components/layouts/GameViewport.tsx`\n- `packages/tools/src/stage/set-stage.ts`\n- `packages/tools/src/stage/index.ts`\n\nPreserve (used by CopilotKit actions):\n- `DialogueStage.tsx` — rendered by showDialogue action\n- `ShopStage.tsx` — rendered by showShop action\n- `CombatStage.tsx` — rendered by combat actions\n\nMove preserved stage components to `apps/web/src/components/game-cards/` to reflect their new role as inline chat cards.\n\nUpdate imports:\n- Remove StageProvider from provider stack\n- Remove GameViewport from layout components\n- Update any remaining imports to stage components",
+          "filesToModify": [
+            "apps/web/src/contexts/StageContext.tsx",
+            "apps/web/src/components/stage/MainStage.tsx",
+            "apps/web/src/components/stage/WelcomeStage.tsx",
+            "apps/web/src/components/stage/NarrativeStage.tsx",
+            "apps/web/src/components/stage/RollStage.tsx",
+            "apps/web/src/components/stage/MediaStage.tsx",
+            "apps/web/src/components/stage/RestStage.tsx",
+            "apps/web/src/components/stage/CommandBar.tsx",
+            "apps/web/src/components/layouts/GameViewport.tsx",
+            "packages/tools/src/stage/set-stage.ts",
+            "packages/tools/src/stage/index.ts",
+            "apps/web/src/app/providers.tsx"
+          ],
+          "acceptanceCriteria": [
+            "StageContext and GameViewport deleted",
+            "Dead stage components deleted (Welcome, Narrative, Roll, Media, Rest, Command)",
+            "Dialogue, Shop, Combat stages moved to game-cards/",
+            "set_stage tool removed from tools package",
+            "Provider stack updated without StageProvider",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "medium",
+          "featureId": "feature-1771910303685-ils3n2y3q"
+        },
+        {
+          "number": 3,
+          "name": "chat-first-layout-restructure",
+          "title": "Chat-first layout restructure",
+          "description": "Restructure SoloView to make chat the primary game surface with sidebars for persistent state.\n\nNew layout structure:\n```\n┌──────────────────────────────────────────────────────┐\n│ Left Sidebar        │ Center (Chat)    │ Right Sidebar     │\n│ - Character panel   │ Game messages,   │ - Active clocks   │\n│ - HP/stress bars    │ dice cards,      │ - Quest tracker   │\n│ - Party roster      │ dialogue,        │ - Time display    │\n│ - Combat status     │ shop, combat     │ - Map/location    │\n│ - Inventory         │ all inline       │ - Recent events   │\n│                     │                  │                   │\n│ Driven by useCoAgent│ THE GAME IS HERE │ Driven by events  │\n└──────────────────────────────────────────────────────┘\n```\n\nModify `apps/web/src/components/views/SoloView.tsx`:\n- Replace GameViewport (deleted) with CopilotChat as center content\n- Move character display components to left sidebar\n- Move game info components to right sidebar\n- Keep GameEventFeed as right sidebar content (recent events log)\n\nModify `apps/web/src/components/views/SoloSessionContent.tsx`:\n- Remove stage/viewport references\n- Wire CopilotChat with session threadId\n- Simplify auto-start logic\n\nModify `apps/web/src/components/layouts/GameSessionLayout.tsx`:\n- Update to 3-column layout (sidebar-chat-sidebar)\n- Make sidebars collapsible on mobile",
+          "filesToModify": [
+            "apps/web/src/components/views/SoloView.tsx",
+            "apps/web/src/components/views/SoloSessionContent.tsx",
+            "apps/web/src/components/layouts/GameSessionLayout.tsx"
+          ],
+          "acceptanceCriteria": [
+            "CopilotChat is the center content area",
+            "Character info in left sidebar",
+            "Game state info in right sidebar",
+            "No references to GameViewport or stages",
+            "Layout responsive with collapsible sidebars",
+            "pnpm build passes",
+            "pnpm typecheck passes"
+          ],
+          "complexity": "large",
+          "featureId": "feature-1771910303686-a3pennapz"
+        }
+      ],
+      "status": "pending",
+      "epicId": "feature-1771910303684-c33po2nod"
+    }
+  ],
+  "prd": {
+    "situation": "MythxEngine has completed M1.5 (transport stabilization). CopilotKit is now an invisible transport layer — all game output flows through WebSocket EventBus into a stage-driven viewport. The app works but the UX is architecturally awkward: game events render in a custom viewport outside the natural chat flow, player choices appear in a modal interrupt overlay, and the conversation thread feels secondary.",
+    "problem": "The current architecture treats chat as plumbing and the stage viewport as the real UI. This creates three pain points: (1) Game events (combat, skill rolls, shop) render in a bespoke component hierarchy disconnected from context. (2) Player choices use a modal interrupt that blocks the entire screen and doesn't feel native. (3) Building multiplayer on this foundation requires rebuilding the rendering layer anyway — CopilotKit native patterns make multiplayer feel natural for free.",
+    "approach": "Replace the stage-driven viewport with CopilotKit-native rendering: useCopilotAction with render prop for all game event cards, renderAndWaitForResponse for player choices (replaces interrupt modal), useCoAgentStateRender for persistent status indicators. Clean up event flow audit items 4-12 as prerequisite stabilization. Remove dead viewport code after migration.",
+    "results": "Game events render inline in chat as rich interactive cards. Player choices are first-class chat interactions, not modal interruptions. Persistent game state visible in sidebar/overlay via agent state. Architecture ready for multiplayer (M3). Event flow audit fully resolved.",
+    "constraints": [
+      "PRs must stay under 200 lines of changes",
+      "All packages must build and typecheck after each phase",
+      "CopilotKit version pinned — use local interfaces not imported types",
+      "No restart of the dev server during development",
+      "Existing game card components reused — not rewritten from scratch",
+      "Each phase independently testable with build + typecheck passing"
+    ]
+  },
+  "createdAt": "2026-02-24T05:18:18.093Z",
+  "updatedAt": "2026-03-16T17:21:47.876Z",
+  "health": "on-track"
+}
