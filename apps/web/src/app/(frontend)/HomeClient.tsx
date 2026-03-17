@@ -33,6 +33,13 @@ const baseMenuOptions: MenuOption[] = [
     href: "/generate",
     transitionStyle: "fade",
   },
+  {
+    id: "image-gen",
+    label: "IMAGE GEN",
+    description: "Generate RPG artwork with AI",
+    href: "/image-gen",
+    transitionStyle: "fade",
+  },
 ];
 
 const adminOption: MenuOption = {
