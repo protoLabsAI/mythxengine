@@ -5,6 +5,15 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build", "^typecheck"],
+      "inputs": [
+        "src/**",
+        "package.json",
+        "tsconfig.json",
+        "tsconfig.*.json",
+        "tsup.config.*",
+        "next.config.*",
+        "vitest.config.*"
+      ],
       "outputs": ["dist/**", "build/**", ".next/**", "!.next/cache/**"]
     },
     "dev": {
@@ -14,13 +23,16 @@
     },
     "test": {
       "dependsOn": ["build"],
+      "inputs": ["src/**", "package.json", "vitest.config.*", "tsconfig.json"],
       "outputs": []
     },
     "lint": {
+      "inputs": ["src/**", "package.json", "eslint.config.*"],
       "outputs": []
     },
     "typecheck": {
       "dependsOn": ["^build"],
+      "inputs": ["src/**", "package.json", "tsconfig.json", "tsconfig.*.json"],
       "outputs": []
     },
     "clean": {
