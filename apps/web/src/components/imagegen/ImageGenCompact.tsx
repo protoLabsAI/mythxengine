@@ -144,9 +144,9 @@ export function ImageGenCompact({
     progress.phase !== "idle" && progress.phase !== "complete" && progress.phase !== "error";
 
   return (
-    <div className={cn("h-full flex", className)}>
-      {/* Left: Controls */}
-      <div className="w-[340px] flex-shrink-0 flex flex-col border-r-2 border-[var(--primary)]">
+    <div className={cn("h-full flex flex-col sm:flex-row", className)}>
+      {/* Controls — full width on mobile, sidebar on desktop */}
+      <div className="sm:w-[320px] flex-shrink-0 flex flex-col sm:border-r-2 border-b-2 sm:border-b-0 border-[var(--primary)] max-h-[40vh] sm:max-h-none">
         <ScrollArea variant="pixel" className="flex-1 min-h-0">
           <div className="p-3 space-y-3">
             {/* Connection status — inline, tiny */}
