@@ -69,11 +69,15 @@ function SessionItem({
 }) {
   return (
     <PixelMotion initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}>
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={onSelect}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") onSelect();
+        }}
         className={cn(
-          "w-full text-left px-3 py-2 rounded-none border-2 group",
+          "w-full text-left px-3 py-2 rounded-none border-2 group cursor-pointer",
           "transition-none",
           isActive
             ? "border-[var(--accent)] bg-[var(--surface-elevated)]"
@@ -120,7 +124,7 @@ function SessionItem({
             X
           </button>
         </div>
-      </button>
+      </div>
     </PixelMotion>
   );
 }
