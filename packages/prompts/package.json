@@ -14,10 +14,10 @@
   },
   "scripts": {
     "codegen": "tsx scripts/generate-prompt-types.ts",
-    "prebuild": "pnpm run codegen",
+    "prebuild": "echo 'Using committed prompt-names.ts (codegen requires Langfuse creds)'",
     "build": "tsup",
     "dev": "tsup --watch",
-    "pretypecheck": "pnpm run codegen",
+    "pretypecheck": "echo 'Using committed prompt-names.ts (codegen requires Langfuse creds)'",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest --coverage",
