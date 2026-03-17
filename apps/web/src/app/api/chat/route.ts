@@ -23,7 +23,7 @@
  * 5. Streams the response with up to 20 tool-call steps
  */
 
-import { streamText } from "ai";
+import { streamText, stepCountIs } from "ai";
 import { getPayload } from "payload";
 import config from "@payload-config";
 import { allSharedTools } from "@rpg-mcp/tools";
