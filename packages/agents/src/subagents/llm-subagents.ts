@@ -179,9 +179,9 @@ export const COORDINATOR_TOOLS = [
   "reveal_lead",
   // Relationship tools
   "update_relationship",
-  // Stage control and interrupt tools removed — replaced by CopilotKit
-  // frontend actions (showDialogue, showShop, requestCombatAction, etc.)
-  // registered via useCopilotAction with render/renderAndWaitForResponse.
+  // Stage control and interrupt tools removed — replaced by
+  // AI SDK client-side interactive tools (showDialogue, showShop,
+  // requestCombatAction, etc.).
   // Engine flow tools (shop, rest, dialogue)
   "browse_shop",
   "buy_item",
@@ -233,9 +233,7 @@ export async function createDeepRoleplaySubagent(
  * Create AI Player subagent
  * AI companion character decision making
  */
-export async function createAiPlayerSubagent(
-  tools: DynamicStructuredTool[]
-): Promise<RPGSubAgent> {
+export async function createAiPlayerSubagent(tools: DynamicStructuredTool[]): Promise<RPGSubAgent> {
   const systemPrompt = await getRawPrompt(PromptName.AiPlayer);
   return {
     name: "ai-player",

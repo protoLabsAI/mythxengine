@@ -4,7 +4,6 @@
  * These tools have NO execute function, causing the AI SDK stream to pause
  * and wait for the client to provide a tool result via addToolResult().
  *
- * This is the AI SDK equivalent of CopilotKit's renderAndWaitForResponse.
  * The client renders UI for these tools and submits results when the player
  * makes a choice.
  *

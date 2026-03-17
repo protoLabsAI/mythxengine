@@ -4,14 +4,14 @@
  * Adapters separate concerns:
  * - WebSocket: Client communication
  * - Database: State persistence
- * - Agent: LangGraph/CopilotKit integration
+ * - Agent: LangGraph integration
  *
  * Each adapter can fail independently without affecting others.
  */
 
-import type { EventBusProvider, BusEvent } from '../types'
-import type { SessionConnections } from '../../websocket/types'
-import type { Payload } from 'payload'
+import type { EventBusProvider, BusEvent } from "../types";
+import type { SessionConnections } from "../../websocket/types";
+import type { Payload } from "payload";
 
 /**
  * Adapter lifecycle interface
@@ -23,7 +23,7 @@ import type { Payload } from 'payload'
  */
 export interface EventBusAdapter {
   /** Unique adapter name for logging/debugging */
-  readonly name: string
+  readonly name: string;
 
   /**
    * Set up the adapter
@@ -32,20 +32,20 @@ export interface EventBusAdapter {
    * @param bus - The event bus provider to interact with
    * @param context - Shared context for adapters
    */
-  setup(bus: EventBusProvider, context: AdapterContext): void | Promise<void>
+  setup(bus: EventBusProvider, context: AdapterContext): void | Promise<void>;
 
   /**
    * Tear down the adapter
    * Called when the bus is shutting down or adapter is being removed
    * Should clean up all subscriptions and resources
    */
-  teardown(): void | Promise<void>
+  teardown(): void | Promise<void>;
 
   /**
    * Check if the adapter is healthy
    * Used for status monitoring
    */
-  isHealthy(): boolean
+  isHealthy(): boolean;
 }
 
 /**
@@ -53,13 +53,13 @@ export interface EventBusAdapter {
  */
 export interface AdapterContext {
   /** Publish an event to the bus (with adapter source tracking) */
-  publish: <T>(channel: string, event: BusEvent<T>) => void
+  publish: <T>(channel: string, event: BusEvent<T>) => void;
 
   /** Get current session connections for WebSocket routing */
-  getSessionConnections?: (sessionId: string) => SessionConnections | undefined
+  getSessionConnections?: (sessionId: string) => SessionConnections | undefined;
 
   /** Get payload CMS client (for DB adapter) */
-  getPayload?: () => Promise<Payload>
+  getPayload?: () => Promise<Payload>;
 }
 
 /**
@@ -67,82 +67,82 @@ export interface AdapterContext {
  */
 export interface AdapterRegistry {
   /** Register an adapter */
-  register(adapter: EventBusAdapter): void
+  register(adapter: EventBusAdapter): void;
 
   /** Unregister an adapter by name */
-  unregister(name: string): void
+  unregister(name: string): void;
 
   /** Get an adapter by name */
-  get(name: string): EventBusAdapter | undefined
+  get(name: string): EventBusAdapter | undefined;
 
   /** Get all registered adapters */
-  getAll(): EventBusAdapter[]
+  getAll(): EventBusAdapter[];
 
   /** Set up all adapters */
-  setupAll(bus: EventBusProvider, context: AdapterContext): Promise<void>
+  setupAll(bus: EventBusProvider, context: AdapterContext): Promise<void>;
 
   /** Tear down all adapters */
-  teardownAll(): Promise<void>
+  teardownAll(): Promise<void>;
 }
 
 /**
  * Create a new adapter registry
  */
 export function createAdapterRegistry(): AdapterRegistry {
-  const adapters = new Map<string, EventBusAdapter>()
+  const adapters = new Map<string, EventBusAdapter>();
 
   return {
     register(adapter: EventBusAdapter): void {
       if (adapters.has(adapter.name)) {
-        console.warn(`[AdapterRegistry] Replacing existing adapter: ${adapter.name}`)
+        console.warn(`[AdapterRegistry] Replacing existing adapter: ${adapter.name}`);
       }
-      adapters.set(adapter.name, adapter)
-      console.log(`[AdapterRegistry] Registered adapter: ${adapter.name}`)
+      adapters.set(adapter.name, adapter);
+      console.log(`[AdapterRegistry] Registered adapter: ${adapter.name}`);
     },
 
     unregister(name: string): void {
-      const adapter = adapters.get(name)
+      const adapter = adapters.get(name);
       if (adapter) {
-        adapters.delete(name)
-        console.log(`[AdapterRegistry] Unregistered adapter: ${name}`)
+        adapters.delete(name);
+        console.log(`[AdapterRegistry] Unregistered adapter: ${name}`);
       }
     },
 
     get(name: string): EventBusAdapter | undefined {
-      return adapters.get(name)
+      return adapters.get(name);
     },
 
     getAll(): EventBusAdapter[] {
-      return Array.from(adapters.values())
+      return Array.from(adapters.values());
     },
 
     async setupAll(bus: EventBusProvider, context: AdapterContext): Promise<void> {
       const setupPromises = Array.from(adapters.values()).map(async (adapter) => {
         try {
-          console.log(`[AdapterRegistry] Setting up adapter: ${adapter.name}`)
-          await adapter.setup(bus, context)
-          console.log(`[AdapterRegistry] Adapter ready: ${adapter.name}`)
+          console.log(`[AdapterRegistry] Setting up adapter: ${adapter.name}`);
+          await adapter.setup(bus, context);
+          console.log(`[AdapterRegistry] Adapter ready: ${adapter.name}`);
         } catch (error) {
-          console.error(`[AdapterRegistry] Failed to set up adapter ${adapter.name}:`, error)
+          console.error(`[AdapterRegistry] Failed to set up adapter ${adapter.name}:`, error);
           // Continue with other adapters - one failure shouldn't break others
         }
-      })
+      });
 
-      await Promise.all(setupPromises)
+      await Promise.all(setupPromises);
     },
 
     async teardownAll(): Promise<void> {
       const teardownPromises = Array.from(adapters.values()).map(async (adapter) => {
         try {
-          console.log(`[AdapterRegistry] Tearing down adapter: ${adapter.name}`)
-          await adapter.teardown()
+          console.log(`[AdapterRegistry] Tearing down adapter: ${adapter.name}`);
+          await adapter.teardown();
         } catch (error) {
-          console.error(`[AdapterRegistry] Failed to tear down adapter ${adapter.name}:`, error)
+          console.error(`[AdapterRegistry] Failed to tear down adapter ${adapter.name}:`, error);
         }
-      })
+      });
 
-      await Promise.all(teardownPromises)
-      adapters.clear()
+      await Promise.all(teardownPromises);
+      adapters.clear();
     },
-  }
+  };
 }

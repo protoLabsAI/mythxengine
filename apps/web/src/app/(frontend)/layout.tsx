@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import "@copilotkit/react-ui/styles.css";
 import { SettingsProviders } from "./SettingsProviders";
 
 export const metadata: Metadata = {

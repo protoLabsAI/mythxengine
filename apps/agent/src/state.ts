@@ -11,5 +11,6 @@ export {
   type CombatSnapshot,
   type TimeSnapshot,
   type GameSnapshot,
+  /** @deprecated Legacy type from CopilotKit era */
   type CopilotKitContextItem,
 } from "@rpg-mcp/agents";

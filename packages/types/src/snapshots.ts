@@ -28,10 +28,12 @@ export const CharacterSnapshotSchema = z.object({
   maxHp: z.number(),
   conditions: z.array(z.string()),
   isPlayer: z.boolean(),
-  stress: z.object({
-    current: z.number(),
-    max: z.number(),
-  }).optional(),
+  stress: z
+    .object({
+      current: z.number(),
+      max: z.number(),
+    })
+    .optional(),
   inventory: CharacterInventorySchema.optional(),
 });
 
@@ -107,7 +109,7 @@ export const GameSnapshotSchema = z.object({
 export type GameSnapshot = z.infer<typeof GameSnapshotSchema>;
 
 // ============================================================================
-// Agent State (for CopilotKit frontend sync)
+// Agent State (for frontend sync)
 // ============================================================================
 
 /**

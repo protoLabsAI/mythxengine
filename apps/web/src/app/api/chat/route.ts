@@ -3,7 +3,7 @@
  *
  * POST /api/chat
  *
- * Replaces the CopilotKit /api/copilotkit route with a Vercel AI SDK v6
+ * Vercel AI SDK v6
  * streamText()-based route. Uses the same shared tools from @rpg-mcp/tools
  * and the same system prompt assembly from @rpg-mcp/prompts.
  *

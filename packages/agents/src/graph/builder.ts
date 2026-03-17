@@ -77,7 +77,7 @@ export interface RPGGraphConfig {
 // ============================================================================
 
 /**
- * Extract a value from CopilotKit context by description keyword
+ * Extract a value from legacy context items by description keyword
  */
 function extractFromContext(
   context: CopilotKitContextItem[] | undefined,
@@ -286,14 +286,14 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
     const messagesContext = parseContextFromMessages(state.messages ?? []);
     console.log("[initializeNode] Context from messages:", messagesContext);
 
-    // Priority 2: CopilotKit context (fallback)
+    // Priority 2: Legacy context (fallback, from former CopilotKit state)
     const copilotkitContext = state.copilotkit?.context as CopilotKitContextItem[] | undefined;
-    console.log("[initializeNode] CopilotKit context items:", copilotkitContext?.length ?? 0);
+    console.log("[initializeNode] Legacy context items:", copilotkitContext?.length ?? 0);
 
     // Get session ID from (in priority order):
     // 1. State (from previous runs)
     // 2. Context message in conversation (injected by frontend)
-    // 3. CopilotKit readable context
+    // 3. Legacy context (fallback)
     // 4. LangGraph config.configurable.thread_id
     // 5. Generate new UUID as last resort (should never happen)
     let sessionId = state.sessionId;
@@ -303,7 +303,7 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
     }
     if (!sessionId) {
       sessionId = extractFromContext(copilotkitContext, "session id");
-      if (sessionId) console.log("[initializeNode] Session ID from CopilotKit context:", sessionId);
+      if (sessionId) console.log("[initializeNode] Session ID from legacy context:", sessionId);
     }
     if (!sessionId) {
       sessionId = _config.configurable?.thread_id as string;
@@ -314,7 +314,7 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       const errorMsg =
         "[initializeNode] CRITICAL: No session ID found from any source. " +
         "This indicates a configuration issue - session ID should be provided via context message, " +
-        "CopilotKit context, or LangGraph thread_id.";
+        "legacy context, or LangGraph thread_id.";
 
       if (process.env.NODE_ENV === "production") {
         console.error(errorMsg);
@@ -347,7 +347,7 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
     if (!worldPackId) {
       worldPackId = extractFromContext(copilotkitContext, "world pack id");
       if (worldPackId)
-        console.log("[initializeNode] World pack ID from CopilotKit context:", worldPackId);
+        console.log("[initializeNode] World pack ID from legacy context:", worldPackId);
     }
 
     // Check if session already exists

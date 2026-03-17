@@ -2,7 +2,7 @@
  * Stage Component Types
  *
  * Types for components preserved from the stage system.
- * Used by CopilotKit interactive actions (showDialogue, showShop).
+ * Used by AI SDK interactive tools (showDialogue, showShop).
  */
 
 /**

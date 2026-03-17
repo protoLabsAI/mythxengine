@@ -1,17 +1,13 @@
 /**
  * RPG Deep Agent Graph
  *
- * CopilotKit-compatible LangGraph agent integrating the RPG deep agent
+ * LangGraph agent integrating the RPG deep agent
  * with 80+ tools for tabletop RPG gameplay.
  *
  * Uses the graph builder from @rpg-mcp/agents library.
  */
 
-import {
-  createRPGDeepAgent,
-  createRPGGraph,
-  type RPGDeepAgent,
-} from "@rpg-mcp/agents";
+import { createRPGDeepAgent, createRPGGraph, type RPGDeepAgent } from "@rpg-mcp/agents";
 import { createInMemoryEventBus } from "@rpg-mcp/tools";
 
 // Use HTTP-based storage to read from Payload CMS (MongoDB)
