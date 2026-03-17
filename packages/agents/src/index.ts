@@ -19,6 +19,14 @@ export * from "./middleware/index.js";
 // Subagents
 export * from "./subagents/index.js";
 
+// State emission via EventBus
+export {
+  emitAgentState,
+  noopEmitAgentState,
+  AGENT_STATE_CHANGED,
+  type AgentStatePayload,
+} from "./state-emitter.js";
+
 // Graph builder and state types
 export * from "./graph/index.js";
 

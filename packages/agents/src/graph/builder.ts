@@ -1,17 +1,23 @@
 /**
  * RPG State Graph Builder
  *
- * Constructs the CopilotKit-compatible LangGraph StateGraph
- * for the RPG deep agent system.
+ * Constructs the LangGraph StateGraph for the RPG deep agent system.
+ * Emits agent state changes via EventBus for real-time frontend updates.
  */
 
 import { z } from "zod";
 import { RunnableConfig } from "@langchain/core/runnables";
 import { AIMessage, type BaseMessageLike } from "@langchain/core/messages";
 import { MemorySaver, START, StateGraph, END } from "@langchain/langgraph";
-// Ambient module declaration in src/copilotkit-sdk.d.ts
-import { copilotkitEmitState } from "@copilotkit/sdk-js/langgraph";
-import type { ISessionManager, IWorldPackManager, SessionState, Character, Player } from "@rpg-mcp/types";
+import type {
+  ISessionManager,
+  IWorldPackManager,
+  IEventBus,
+  SessionState,
+  Character,
+  Player,
+} from "@rpg-mcp/types";
+import { emitAgentState, noopEmitAgentState, type AgentStatePayload } from "../state-emitter.js";
 
 import {
   RPGAgentStateAnnotation,
@@ -33,26 +39,33 @@ import type { RPGDeepAgent } from "../rpg-deep-agent.js";
  * Note: We can't fully validate interface implementations with Zod,
  * but we can verify the required properties exist
  */
-export const RPGGraphConfigSchema = z.object({
-  sessionManager: z.object({
-    get: z.function(),
-    getOrCreate: z.function(),
-    save: z.function(),
-  }).passthrough(),
-  worldPackManager: z.object({
-    get: z.function(),
-    list: z.function(),
-  }).passthrough(),
-  deepAgent: z.any().optional(),
-  getAgent: z.function().optional(),
-}).refine(
-  (config) => config.deepAgent || config.getAgent,
-  { message: "Either deepAgent or getAgent must be provided" }
-);
+export const RPGGraphConfigSchema = z
+  .object({
+    sessionManager: z
+      .object({
+        get: z.function(),
+        getOrCreate: z.function(),
+        save: z.function(),
+      })
+      .passthrough(),
+    worldPackManager: z
+      .object({
+        get: z.function(),
+        list: z.function(),
+      })
+      .passthrough(),
+    deepAgent: z.any().optional(),
+    getAgent: z.function().optional(),
+  })
+  .refine((config) => config.deepAgent || config.getAgent, {
+    message: "Either deepAgent or getAgent must be provided",
+  });
 
 export interface RPGGraphConfig {
   sessionManager: ISessionManager;
   worldPackManager: IWorldPackManager;
+  /** Optional EventBus for real-time agent state emission to frontend */
+  eventBus?: IEventBus;
   /** Optional: Pre-created deep agent. If not provided, getAgent must be. */
   deepAgent?: RPGDeepAgent;
   /** Factory function to get/create agent for a session */
@@ -71,9 +84,7 @@ function extractFromContext(
   keyword: string
 ): string | null {
   if (!context) return null;
-  const item = context.find((c) =>
-    c.description.toLowerCase().includes(keyword.toLowerCase())
-  );
+  const item = context.find((c) => c.description.toLowerCase().includes(keyword.toLowerCase()));
   return item?.value ?? null;
 }
 
@@ -85,9 +96,10 @@ const CONTEXT_MESSAGE_PREFIX = "[SYSTEM:CONTEXT]";
 /**
  * Parse session and world IDs from context message in conversation
  */
-function parseContextFromMessages(
-  messages: unknown[]
-): { sessionId: string | null; worldPackId: string | null } {
+function parseContextFromMessages(messages: unknown[]): {
+  sessionId: string | null;
+  worldPackId: string | null;
+} {
   for (const msg of messages) {
     const typedMsg = msg as { content?: unknown };
     const content = typedMsg.content;
@@ -112,10 +124,7 @@ function parseContextFromMessages(
 /**
  * Build a GameSnapshot from session state
  */
-function buildGameSnapshot(
-  session: SessionState,
-  worldPackId: string | null
-): GameSnapshot {
+function buildGameSnapshot(session: SessionState, worldPackId: string | null): GameSnapshot {
   // Get players record (may be undefined in older sessions)
   const playersRecord = session.players ?? {};
   const playersList = Object.values(playersRecord);
@@ -135,7 +144,10 @@ function buildGameSnapshot(
   // Build combat snapshot if active
   let combat: CombatSnapshot | null = null;
   if (session.combat && session.combat.active) {
-    const allCombatants: Record<string, { id: string; name: string; hp: { current: number; max: number } }> = {
+    const allCombatants: Record<
+      string,
+      { id: string; name: string; hp: { current: number; max: number } }
+    > = {
       ...session.characters,
       ...session.enemies,
     };
@@ -197,9 +209,10 @@ function buildGameContext(session: SessionState): string {
     lines.push("");
     lines.push("### Party Status");
     for (const char of characters) {
-      const conditions = char.conditions.length > 0
-        ? ` | ${char.conditions.map((c: { name: string }) => c.name).join(", ")}`
-        : "";
+      const conditions =
+        char.conditions.length > 0
+          ? ` | ${char.conditions.map((c: { name: string }) => c.name).join(", ")}`
+          : "";
       lines.push(`- **${char.name}**: ${char.hp.current}/${char.hp.max} HP${conditions}`);
     }
   }
@@ -231,7 +244,9 @@ function buildGameContext(session: SessionState): string {
   const toneNote = session.notes?.find((n: { tags?: string[] }) => n.tags?.includes("tone"));
   if (toneNote) {
     lines.push("");
-    lines.push(`**Session Tone:** ${(toneNote as { content: string }).content.replace("Session tone: ", "")}`);
+    lines.push(
+      `**Session Tone:** ${(toneNote as { content: string }).content.replace("Session tone: ", "")}`
+    );
   }
 
   return lines.join("\n");
@@ -245,11 +260,16 @@ function buildGameContext(session: SessionState): string {
  * Create the initialize node
  */
 function createInitializeNode(graphConfig: RPGGraphConfig) {
-  const { sessionManager } = graphConfig;
+  const { sessionManager, eventBus } = graphConfig;
+
+  // Bind the emitter: use real EventBus if available, otherwise no-op
+  const emit = eventBus
+    ? (sessionId: string, state: AgentStatePayload) => emitAgentState(eventBus, sessionId, state)
+    : noopEmitAgentState;
 
   return async function initializeNode(
     state: RPGAgentState,
-    config: RunnableConfig
+    _config: RunnableConfig
   ): Promise<Partial<RPGAgentState>> {
     console.log("[initializeNode] ========== DEBUG ==========");
     console.log("[initializeNode] state.initialized:", state.initialized);
@@ -261,12 +281,6 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       console.log("[initializeNode] Already initialized, skipping");
       return {};
     }
-
-    // Emit: starting initialization
-    await copilotkitEmitState(config, {
-      ...state,
-      currentActivity: "Loading session...",
-    });
 
     // Priority 1: Parse context from messages (most reliable - injected by frontend)
     const messagesContext = parseContextFromMessages(state.messages ?? []);
@@ -292,18 +306,21 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       if (sessionId) console.log("[initializeNode] Session ID from CopilotKit context:", sessionId);
     }
     if (!sessionId) {
-      sessionId = config.configurable?.thread_id as string;
+      sessionId = _config.configurable?.thread_id as string;
       if (sessionId) console.log("[initializeNode] Session ID from config.thread_id:", sessionId);
     }
     if (!sessionId) {
       // In production, this indicates a configuration issue - the frontend should always provide session ID
-      const errorMsg = "[initializeNode] CRITICAL: No session ID found from any source. " +
+      const errorMsg =
+        "[initializeNode] CRITICAL: No session ID found from any source. " +
         "This indicates a configuration issue - session ID should be provided via context message, " +
         "CopilotKit context, or LangGraph thread_id.";
 
       if (process.env.NODE_ENV === "production") {
         console.error(errorMsg);
-        throw new Error("Session ID not provided. Please ensure the frontend injects session context.");
+        throw new Error(
+          "Session ID not provided. Please ensure the frontend injects session context."
+        );
       }
 
       // In development, generate a UUID but log prominently
@@ -313,15 +330,24 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       console.log("[initializeNode] Generated fallback session ID:", sessionId);
     }
 
+    // Emit: starting initialization (now that we have a sessionId)
+    emit(sessionId, {
+      sessionId,
+      worldPackId: state.worldPackId,
+      currentActivity: "Loading session...",
+    });
+
     // Get worldPackId (same priority order)
     let worldPackId = state.worldPackId;
     if (!worldPackId) {
       worldPackId = messagesContext.worldPackId;
-      if (worldPackId) console.log("[initializeNode] World pack ID from context message:", worldPackId);
+      if (worldPackId)
+        console.log("[initializeNode] World pack ID from context message:", worldPackId);
     }
     if (!worldPackId) {
       worldPackId = extractFromContext(copilotkitContext, "world pack id");
-      if (worldPackId) console.log("[initializeNode] World pack ID from CopilotKit context:", worldPackId);
+      if (worldPackId)
+        console.log("[initializeNode] World pack ID from CopilotKit context:", worldPackId);
     }
 
     // Check if session already exists
@@ -334,8 +360,9 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
       }
     } else {
       console.log("[initializeNode] Creating new session:", sessionId);
-      await copilotkitEmitState(config, {
-        ...state,
+      emit(sessionId, {
+        sessionId,
+        worldPackId,
         currentActivity: "Creating new session...",
       });
       const sessionName = worldPackId
@@ -352,10 +379,15 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
     // Build initial game snapshot
     const gameSnapshot = buildGameSnapshot(session, worldPackId);
 
-    console.log("[initializeNode] Initialized session:", session.metadata.id, "worldPackId:", worldPackId);
+    console.log(
+      "[initializeNode] Initialized session:",
+      session.metadata.id,
+      "worldPackId:",
+      worldPackId
+    );
 
-    // Emit initial state to CopilotKit frontend
-    await copilotkitEmitState(config, {
+    // Emit initial state via EventBus
+    emit(session.metadata.id, {
       sessionId: session.metadata.id,
       worldPackId,
       gameSnapshot,
@@ -376,7 +408,12 @@ function createInitializeNode(graphConfig: RPGGraphConfig) {
  * Create the main RPG agent node
  */
 function createRPGAgentNode(graphConfig: RPGGraphConfig) {
-  const { sessionManager, deepAgent, getAgent } = graphConfig;
+  const { sessionManager, eventBus, deepAgent, getAgent } = graphConfig;
+
+  // Bind the emitter: use real EventBus if available, otherwise no-op
+  const emit = eventBus
+    ? (sessionId: string, state: AgentStatePayload) => emitAgentState(eventBus, sessionId, state)
+    : noopEmitAgentState;
 
   return async function rpgAgentNode(
     state: RPGAgentState,
@@ -397,9 +434,12 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
     if (deepAgent) {
       agent = deepAgent;
     } else if (getAgent) {
-      await copilotkitEmitState(config, {
-        ...state,
+      emit(state.sessionId, {
+        sessionId: state.sessionId,
+        worldPackId: state.worldPackId,
         currentActivity: "Preparing the Game Master...",
+        gameSnapshot: state.gameSnapshot,
+        initialized: true,
       });
       agent = await getAgent(state.sessionId, state.worldPackId ?? undefined);
     } else {
@@ -433,9 +473,7 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
       }
 
       const content =
-        typeof typedMsg.content === "string"
-          ? typedMsg.content
-          : JSON.stringify(typedMsg.content);
+        typeof typedMsg.content === "string" ? typedMsg.content : JSON.stringify(typedMsg.content);
       return { role, content };
     });
 
@@ -448,14 +486,12 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
 
     try {
       // Emit activity: processing (matches GameStateRenderer activity checks)
-      await copilotkitEmitState(config, {
+      emit(state.sessionId, {
         sessionId: state.sessionId,
         worldPackId: state.worldPackId,
         gameSnapshot: state.gameSnapshot,
         initialized: true,
-        currentActivity: state.gameSnapshot?.combat?.active
-          ? "resolving_combat"
-          : "narrating",
+        currentActivity: state.gameSnapshot?.combat?.active ? "resolving_combat" : "narrating",
       });
 
       // Load session for dynamic context injection
@@ -500,7 +536,7 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
         "I processed your request.";
 
       // Emit: updating game state
-      await copilotkitEmitState(config, {
+      emit(state.sessionId, {
         sessionId: state.sessionId,
         worldPackId: state.worldPackId,
         gameSnapshot: state.gameSnapshot,
@@ -514,9 +550,9 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
         ? buildGameSnapshot(updatedSession, state.worldPackId)
         : state.gameSnapshot;
 
-      // Emit state to CopilotKit frontend (clear activity)
+      // Emit state via EventBus (clear activity)
       console.log("[rpgAgentNode] Emitting state with gameSnapshot");
-      await copilotkitEmitState(config, {
+      emit(state.sessionId, {
         sessionId: state.sessionId,
         worldPackId: state.worldPackId,
         gameSnapshot,
@@ -535,7 +571,7 @@ function createRPGAgentNode(graphConfig: RPGGraphConfig) {
       console.error("RPG Agent error:", error);
 
       // Clear activity on error
-      await copilotkitEmitState(config, {
+      emit(state.sessionId, {
         sessionId: state.sessionId,
         worldPackId: state.worldPackId,
         gameSnapshot: state.gameSnapshot,
@@ -581,7 +617,7 @@ export function buildRPGStateGraph(graphConfig: RPGGraphConfig) {
   const validationResult = RPGGraphConfigSchema.safeParse(graphConfig);
   if (!validationResult.success) {
     throw new Error(
-      `Invalid RPGGraphConfig: ${validationResult.error.errors.map(e => e.message).join(", ")}`
+      `Invalid RPGGraphConfig: ${validationResult.error.errors.map((e) => e.message).join(", ")}`
     );
   }
 
@@ -615,7 +651,7 @@ export function createRPGGraph(graphConfig: RPGGraphConfig) {
   const validationResult = RPGGraphConfigSchema.safeParse(graphConfig);
   if (!validationResult.success) {
     throw new Error(
-      `Invalid RPGGraphConfig: ${validationResult.error.errors.map(e => e.message).join(", ")}`
+      `Invalid RPGGraphConfig: ${validationResult.error.errors.map((e) => e.message).join(", ")}`
     );
   }
 

@@ -9,8 +9,6 @@
 import { createAgent, todoListMiddleware } from "langchain";
 // Import subagent middleware from deepagents (but NOT filesystem middleware)
 import { createSubAgentMiddleware } from "deepagents";
-// Ambient module declaration in src/copilotkit-sdk.d.ts
-import { copilotkitMiddleware } from "@copilotkit/sdk-js/langgraph";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
 import type {
@@ -20,15 +18,8 @@ import type {
   IEventBus,
   GetRulesFunction,
 } from "@rpg-mcp/types";
-import {
-  allSharedTools,
-  createLangGraphContext,
-} from "@rpg-mcp/tools";
-import {
-  getRawPrompt,
-  compileTemplate,
-  PromptName,
-} from "@rpg-mcp/prompts";
+import { allSharedTools, createLangGraphContext } from "@rpg-mcp/tools";
+import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { toStructuredTools } from "./tools/adapter.js";
 import {
   createDeepRoleplaySubagent,
@@ -265,9 +256,7 @@ async function loadSystemPrompt(
 // Agent Factory
 // ============================================================================
 
-export async function createRPGDeepAgent(
-  config: RPGDeepAgentConfig
-): Promise<RPGDeepAgent> {
+export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RPGDeepAgent> {
   // Validate config
   RPGDeepAgentConfigSchema.parse({
     sessionId: config.sessionId,
@@ -280,9 +269,7 @@ export async function createRPGDeepAgent(
     throw new Error("Invalid sessions manager: must implement ISessionManager");
   }
   if (!config.worldPacks || typeof config.worldPacks.get !== "function") {
-    throw new Error(
-      "Invalid worldPacks manager: must implement IWorldPackManager"
-    );
+    throw new Error("Invalid worldPacks manager: must implement IWorldPackManager");
   }
 
   // Use provided event bus (MCP server provides WebSocket EventBus)
@@ -290,12 +277,11 @@ export async function createRPGDeepAgent(
   if (!config.eventBus) {
     throw new Error(
       "RPG agent requires an eventBus (WebSocket EventBus). " +
-      "Pass config.eventBus from the MCP server or LangGraph context."
+        "Pass config.eventBus from the MCP server or LangGraph context."
     );
   }
   const eventBus = config.eventBus;
-  const getRules: GetRulesFunction =
-    config.getRules ?? (async () => ({ rules: {} }));
+  const getRules: GetRulesFunction = config.getRules ?? (async () => ({ rules: {} }));
 
   const toolContext = createLangGraphContext({
     sessions: config.sessions,
@@ -310,12 +296,8 @@ export async function createRPGDeepAgent(
   // Create subagents with filtered tools (async to load prompts from @rpg-mcp/prompts)
   // Note: GM Researcher is replaced by deterministic quick_research/batch_lookup tools
   const subagents: RPGSubAgent[] = await Promise.all([
-    createDeepRoleplaySubagent(
-      filterToolsByName(structuredTools, DEEP_ROLEPLAY_TOOLS)
-    ),
-    createAiPlayerSubagent(
-      filterToolsByName(structuredTools, AI_PLAYER_TOOLS)
-    ),
+    createDeepRoleplaySubagent(filterToolsByName(structuredTools, DEEP_ROLEPLAY_TOOLS)),
+    createAiPlayerSubagent(filterToolsByName(structuredTools, AI_PLAYER_TOOLS)),
   ]);
 
   // Detect game phase if not provided
@@ -338,25 +320,23 @@ export async function createRPGDeepAgent(
   // Filter tools for coordinator - it should only have delegation-capable tools
   // All RPG mechanics (combat, dice, characters) should be delegated to subagents
   const coordinatorTools = filterToolsByName(structuredTools, COORDINATOR_TOOLS);
-  console.log(`[createRPGDeepAgent] Coordinator tools: ${coordinatorTools.length} (filtered from ${structuredTools.length})`);
+  console.log(
+    `[createRPGDeepAgent] Coordinator tools: ${coordinatorTools.length} (filtered from ${structuredTools.length})`
+  );
 
   // Build middleware list - IMPORTANT: We intentionally do NOT include FilesystemMiddleware
   // The RPG agent should not have access to filesystem tools (ls, glob, grep, etc.)
   // We only include:
   // - todoListMiddleware: For task planning/tracking
   // - createSubAgentMiddleware: For delegating to specialized subagents
-  // - copilotkitMiddleware: For CopilotKit frontend integration
+  // Agent state is emitted via EventBus (see state-emitter.ts), not middleware
   const subagentMiddleware = createSubAgentMiddleware({
     defaultModel: "anthropic:claude-sonnet-4-5",
     defaultTools: [],
     subagents,
   });
 
-  const middleware = [
-    todoListMiddleware(),
-    subagentMiddleware,
-    copilotkitMiddleware,
-  ];
+  const middleware = [todoListMiddleware(), subagentMiddleware];
 
   // Create agent using langchain's createAgent for fine-grained control
   // This avoids createDeepAgent which automatically includes filesystem middleware

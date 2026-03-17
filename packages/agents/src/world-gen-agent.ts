@@ -14,8 +14,6 @@
 import { createAgent, todoListMiddleware } from "langchain";
 // Import subagent middleware from deepagents (but NOT filesystem middleware)
 import { createSubAgentMiddleware } from "deepagents";
-// Ambient module declaration in src/copilotkit-sdk.d.ts
-import { copilotkitMiddleware } from "@copilotkit/sdk-js/langgraph";
 
 // ============================================================================
 // Constants
@@ -32,16 +30,8 @@ import type {
   IEventBus,
   GetRulesFunction,
 } from "@rpg-mcp/types";
-import {
-  allSharedTools,
-  createLangGraphContext,
-  createInMemoryEventBus,
-} from "@rpg-mcp/tools";
-import {
-  getRawPrompt,
-  compileTemplate,
-  PromptName,
-} from "@rpg-mcp/prompts";
+import { allSharedTools, createLangGraphContext, createInMemoryEventBus } from "@rpg-mcp/tools";
+import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { toStructuredTools, filterTools } from "./tools/adapter.js";
 import {
   createContentGeneratorSubagent,
@@ -196,9 +186,7 @@ async function loadSystemPrompt(
  * });
  * ```
  */
-export async function createWorldGenAgent(
-  config: WorldGenAgentConfig
-): Promise<WorldGenAgent> {
+export async function createWorldGenAgent(config: WorldGenAgentConfig): Promise<WorldGenAgent> {
   // Validate config
   WorldGenAgentConfigSchema.parse({
     sessionId: config.sessionId,
@@ -212,9 +200,7 @@ export async function createWorldGenAgent(
   const requiredSessionMethods = ["get", "save", "list"] as const;
   for (const method of requiredSessionMethods) {
     if (!config.sessions || typeof config.sessions[method] !== "function") {
-      throw new Error(
-        `Invalid sessions manager: must implement ISessionManager.${method}()`
-      );
+      throw new Error(`Invalid sessions manager: must implement ISessionManager.${method}()`);
     }
   }
 
@@ -222,16 +208,13 @@ export async function createWorldGenAgent(
   const requiredWorldPackMethods = ["get", "save", "list"] as const;
   for (const method of requiredWorldPackMethods) {
     if (!config.worldPacks || typeof config.worldPacks[method] !== "function") {
-      throw new Error(
-        `Invalid worldPacks manager: must implement IWorldPackManager.${method}()`
-      );
+      throw new Error(`Invalid worldPacks manager: must implement IWorldPackManager.${method}()`);
     }
   }
 
   // Create tool context
   const eventBus = config.eventBus ?? createInMemoryEventBus();
-  const getRules: GetRulesFunction =
-    config.getRules ?? (async () => ({ rules: {} }));
+  const getRules: GetRulesFunction = config.getRules ?? (async () => ({ rules: {} }));
 
   const toolContext = createLangGraphContext({
     sessions: config.sessions,
@@ -255,11 +238,7 @@ export async function createWorldGenAgent(
 
   // Load system prompt from @rpg-mcp/prompts
   const tier = config.tier ?? "medium";
-  const systemPrompt = await loadSystemPrompt(
-    config.sessionId,
-    config.campaignSeed,
-    tier
-  );
+  const systemPrompt = await loadSystemPrompt(config.sessionId, config.campaignSeed, tier);
   console.log(`[createWorldGenAgent] Session: ${config.sessionId}, Tier: ${tier}`);
 
   // Filter tools for coordinator
@@ -276,18 +255,14 @@ export async function createWorldGenAgent(
   // We only include:
   // - todoListMiddleware: For task planning/tracking
   // - createSubAgentMiddleware: For delegating to content-generator subagents
-  // - copilotkitMiddleware: For CopilotKit frontend integration
+  // Agent state is emitted via EventBus (see state-emitter.ts), not middleware
   const subagentMiddleware = createSubAgentMiddleware({
     defaultModel: DEFAULT_ORCHESTRATOR_MODEL,
     defaultTools: [],
     subagents,
   });
 
-  const middleware = [
-    todoListMiddleware(),
-    subagentMiddleware,
-    copilotkitMiddleware,
-  ];
+  const middleware = [todoListMiddleware(), subagentMiddleware];
 
   // Create agent using langchain's createAgent for fine-grained control
   const agent = createAgent({
