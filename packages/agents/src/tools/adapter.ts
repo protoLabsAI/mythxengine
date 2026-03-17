@@ -52,17 +52,21 @@ export function toStructuredTools(
   getContext: () => ToolContext
 ): DynamicStructuredTool[] {
   return tools.map((t) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return new DynamicStructuredTool({
       name: t.name,
       description: t.description,
-      schema: t.inputSchema,
+      // Cast to z.ZodTypeAny to avoid TS2589 (excessively deep type instantiation) in tsgo
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      schema: t.inputSchema as any,
       func: async (input: Record<string, unknown>): Promise<string> => {
         const ctx = getContext();
         // Schema validates input at runtime, handler receives validated data
         const result = await (t.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>)(input, ctx);
         return typeof result === "string" ? result : JSON.stringify(result);
       },
-    });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any) as DynamicStructuredTool;
   });
 }
 

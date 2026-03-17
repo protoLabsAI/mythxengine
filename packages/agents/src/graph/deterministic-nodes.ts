@@ -262,7 +262,8 @@ export function createResearchNode(ctx: DeterministicNodeContext) {
     }
 
     // Perform lookup
-    const result = researchWorldPack(pack, {
+    // IWorldPackManager.get() returns `unknown` to avoid circular dep; cast to WorldContentPack is safe here
+    const result = researchWorldPack(pack as WorldContentPack, {
       query: researchQuery,
       worldPackId,
       gmAccess: gmAccess ?? true,
