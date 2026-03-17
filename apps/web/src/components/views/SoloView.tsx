@@ -8,11 +8,8 @@ import { useHotkey } from "@/hooks";
 import { PixelWindow } from "@/components/fantasy";
 import { SplitLayout } from "@/components/layouts";
 import { ScrollArea, SidebarHeader } from "@/components/ui";
-import {
-  CharacterCard,
-  TimeTrackerInline,
-  SituationPanel,
-} from "@/components/game";
+import { PixelAssistantMessage, PixelUserMessage, PixelChatInput } from "@/components/chat";
+import { CharacterCard, TimeTrackerInline, SituationPanel } from "@/components/game";
 import { AIPartyMemberList, type AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { InventoryPanel } from "@/components/inventory";
 import { GameLogDrawer } from "@/components/game-log";
@@ -126,10 +123,7 @@ export function SoloView({
         {/* AI Party Members */}
         {aiParty.length > 0 && (
           <PixelWindow title="PARTY" variant="simple">
-            <AIPartyMemberList
-              members={aiParty}
-              currentTurnId={combat?.currentTurnId}
-            />
+            <AIPartyMemberList members={aiParty} currentTurnId={combat?.currentTurnId} />
           </PixelWindow>
         )}
 
@@ -173,7 +167,10 @@ export function SoloView({
         {/* Inventory not available message */}
         {showInventory && (!myCharacter || !myCharacter.inventory) && (
           <PixelWindow title="INVENTORY" variant="simple">
-            <p className="text-center font-pixel text-[10px] py-4" style={{ color: "var(--foreground-muted)" }}>
+            <p
+              className="text-center font-pixel text-[10px] py-4"
+              style={{ color: "var(--foreground-muted)" }}
+            >
               No inventory data available
             </p>
           </PixelWindow>
@@ -182,19 +179,18 @@ export function SoloView({
     </>
   );
 
-  // Main Content — CopilotKit chat as the game surface
+  // Main Content — CopilotKit chat with GlyphKit-themed renderers
   const MainContent = (
     <CopilotChat
-      className="h-full"
+      className="h-full copilot-pixel-chat"
       labels={{
         title: "Adventure",
-        initial: isMyTurn
-          ? "It's your turn! What do you do?"
-          : "The adventure awaits...",
-        placeholder: isMyTurn
-          ? "It's your turn! What do you do?"
-          : "What do you do?",
+        initial: isMyTurn ? "It's your turn! What do you do?" : "The adventure awaits...",
+        placeholder: isMyTurn ? "It's your turn! What do you do?" : "What do you do?",
       }}
+      AssistantMessage={PixelAssistantMessage}
+      UserMessage={PixelUserMessage}
+      Input={PixelChatInput}
     />
   );
 
