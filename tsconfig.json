@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/types" },
+    { "path": "./packages/engine" },
+    { "path": "./packages/worlds" },
+    { "path": "./packages/tools" },
+    { "path": "./packages/mcp-server" },
+    { "path": "./packages/prompts" },
+    { "path": "./packages/agents" },
+    { "path": "./packages/mythx-theme" },
+    { "path": "./apps/agent" }
+  ]
+}
