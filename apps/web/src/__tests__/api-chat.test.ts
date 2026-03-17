@@ -5,7 +5,7 @@
  * and define what any migration must preserve.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { z } from "zod";
 
 // ─── Environment Validation Schema ──────────────────────────────────────────
