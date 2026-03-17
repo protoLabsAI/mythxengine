@@ -7,6 +7,12 @@ const nextConfig: NextConfig = {
     // This avoids redundant type checking during `next build`.
     ignoreBuildErrors: true,
   },
+  serverExternalPackages: [
+    "@rpg-mcp/agents",
+    "@langchain/openai",
+    "@langchain/core",
+    "@langchain/langgraph",
+  ],
 };
 
 export default withPayload(nextConfig);
