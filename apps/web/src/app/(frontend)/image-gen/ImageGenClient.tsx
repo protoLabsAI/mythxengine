@@ -1,79 +1,46 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { ImageGenTestConnected, ImageGenErrorBoundary } from "@/components/imagegen";
+import { useImageGen } from "@/hooks/useImageGen";
+import { ImageGenCompact } from "@/components/imagegen";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { Button } from "@/components/ui/button";
 import { GameSessionLayout } from "@/components/layouts";
 
-function LoadingFallback() {
-  return (
-    <div className="h-full flex items-center justify-center">
-      <PixelWindow title="LOADING" className="w-64">
-        <div className="flex flex-col items-center gap-4 py-4">
-          <div className="relative w-8 h-8">
-            <div className="absolute inset-0 border-4 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
-          </div>
-          <p className="font-pixel text-[8px] uppercase tracking-wider text-[var(--foreground-muted)]">
-            Loading...
-          </p>
-        </div>
-      </PixelWindow>
-    </div>
-  );
-}
-
-function InitializingSession() {
-  return (
-    <div className="h-full flex items-center justify-center">
-      <PixelWindow title="CONNECTING" className="w-64">
-        <div className="flex flex-col items-center gap-3 py-3">
-          <div className="relative w-8 h-8">
-            <div className="absolute inset-0 border-4 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
-          </div>
-          <p className="font-pixel text-[8px] uppercase tracking-wider text-[var(--foreground)]">
-            Preparing Image Gen...
-          </p>
-        </div>
-      </PixelWindow>
-    </div>
-  );
-}
-
 export function ImageGenClient() {
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [errorBoundaryKey, setErrorBoundaryKey] = useState(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const storedSessionId = localStorage.getItem("imagegen-session");
-      if (storedSessionId) {
-        setSessionId(storedSessionId);
-      } else {
-        const newSessionId = `imagegen-${Date.now()}`;
-        localStorage.setItem("imagegen-session", newSessionId);
-        setSessionId(newSessionId);
-      }
-    }, 200);
-    return () => clearTimeout(timer);
+    const stored = localStorage.getItem("imagegen-session");
+    if (stored) {
+      setSessionId(stored);
+    } else {
+      const id = `imagegen-${Date.now()}`;
+      localStorage.setItem("imagegen-session", id);
+      setSessionId(id);
+    }
   }, []);
 
   const handleResetSession = useCallback(() => {
-    const newSessionId = `imagegen-${Date.now()}`;
-    localStorage.setItem("imagegen-session", newSessionId);
-    setSessionId(newSessionId);
-    setErrorBoundaryKey((k) => k + 1);
-  }, []);
-
-  const handleErrorReset = useCallback(() => {
-    setErrorBoundaryKey((k) => k + 1);
+    const id = `imagegen-${Date.now()}`;
+    localStorage.setItem("imagegen-session", id);
+    setSessionId(id);
   }, []);
 
   if (!sessionId) {
     return (
       <GameSessionLayout preset="retro" frameVariant="simple">
-        <InitializingSession />
+        <div className="h-full flex items-center justify-center bg-[var(--background)]">
+          <PixelWindow title="CONNECTING" className="w-56">
+            <div className="flex flex-col items-center gap-2 py-2">
+              <div className="w-6 h-6 border-4 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
+              <p className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                Preparing...
+              </p>
+            </div>
+          </PixelWindow>
+        </div>
       </GameSessionLayout>
     );
   }
@@ -81,9 +48,9 @@ export function ImageGenClient() {
   return (
     <GameSessionLayout preset="retro" frameVariant="simple">
       <div className="h-full flex flex-col bg-[var(--background)]">
-        {/* Compact header with back nav */}
+        {/* Compact header */}
         <div
-          className="px-4 py-2 border-b-4 flex items-center justify-between flex-shrink-0"
+          className="px-4 py-1.5 border-b-4 flex items-center justify-between flex-shrink-0"
           style={{ background: "var(--primary)", borderColor: "var(--accent)" }}
         >
           <div className="flex items-center gap-3">
@@ -101,20 +68,52 @@ export function ImageGenClient() {
               Image Gen
             </h1>
           </div>
-          <Button variant="secondary" pixelFont size="sm" onClick={handleResetSession}>
+          <Button
+            variant="secondary"
+            pixelFont
+            size="sm"
+            onClick={handleResetSession}
+            className="h-6 text-[8px]"
+          >
             Reset
           </Button>
         </div>
 
-        {/* Content — fills viewport, no max-width constraint */}
-        <div className="flex-1 overflow-auto min-h-0">
-          <ImageGenErrorBoundary key={errorBoundaryKey} onReset={handleErrorReset}>
-            <Suspense fallback={<LoadingFallback />}>
-              <ImageGenTestConnected sessionId={sessionId} connectionTimeout={15000} />
-            </Suspense>
-          </ImageGenErrorBoundary>
+        {/* Image gen fills remaining space */}
+        <div className="flex-1 min-h-0">
+          <ImageGenInner key={sessionId} sessionId={sessionId} />
         </div>
       </div>
     </GameSessionLayout>
+  );
+}
+
+/** Inner component that uses the hook — keyed by sessionId for reset */
+function ImageGenInner({ sessionId }: { sessionId: string }) {
+  const {
+    progress,
+    result,
+    error,
+    isGenerating,
+    isConnected,
+    connectionState,
+    generate,
+    cancel,
+    reset,
+  } = useImageGen(sessionId);
+
+  return (
+    <ImageGenCompact
+      progress={progress}
+      result={result}
+      error={error}
+      isGenerating={isGenerating}
+      isConnected={isConnected}
+      connectionState={connectionState}
+      onGenerate={generate}
+      onCancel={cancel}
+      onReset={reset}
+      className="h-full"
+    />
   );
 }
