@@ -6,6 +6,7 @@
  */
 
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { execSync } from "child_process";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
@@ -19,7 +20,7 @@ const DEFAULT_MODEL = "claude-sonnet-4-6";
  * 2. Claude CLI OAuth credentials file (~/.claude/.credentials.json)
  * 3. ANTHROPIC_AUTH_TOKEN environment variable (OAuth token)
  */
-function resolveCredentials(): { apiKey?: string; headers?: Record<string, string> } {
+function resolveCredentials(): { apiKey: string } | { authToken: string } {
   // 1. Direct API key (most common)
   if (process.env.ANTHROPIC_API_KEY) {
     return { apiKey: process.env.ANTHROPIC_API_KEY };
@@ -31,17 +32,8 @@ function resolveCredentials(): { apiKey?: string; headers?: Record<string, strin
     const raw = readFileSync(credPath, "utf-8");
     const creds = JSON.parse(raw);
 
-    // Claude CLI stores OAuth tokens — find the first valid one
-    if (creds.claudeAiOauth) {
-      const oauth = creds.claudeAiOauth;
-      if (oauth.accessToken) {
-        return {
-          headers: {
-            Authorization: `Bearer ${oauth.accessToken}`,
-            "anthropic-beta": "oauth-2025-04-20",
-          },
-        };
-      }
+    if (creds.claudeAiOauth?.accessToken) {
+      return { authToken: creds.claudeAiOauth.accessToken };
     }
   } catch {
     // File doesn't exist or can't be parsed — continue to next fallback
@@ -49,12 +41,24 @@ function resolveCredentials(): { apiKey?: string; headers?: Record<string, strin
 
   // 3. Direct OAuth token from env
   if (process.env.ANTHROPIC_AUTH_TOKEN) {
-    return {
-      headers: {
-        Authorization: `Bearer ${process.env.ANTHROPIC_AUTH_TOKEN}`,
-        "anthropic-beta": "oauth-2025-04-20",
-      },
-    };
+    return { authToken: process.env.ANTHROPIC_AUTH_TOKEN };
+  }
+
+  // 4. macOS Keychain (where Claude Code actually stores OAuth tokens)
+  if (process.platform === "darwin") {
+    try {
+      const raw = execSync('security find-generic-password -s "Claude Code-credentials" -w', {
+        encoding: "utf-8",
+        timeout: 5000,
+        stdio: ["pipe", "pipe", "pipe"],
+      }).trim();
+      const creds = JSON.parse(raw);
+      if (creds.claudeAiOauth?.accessToken) {
+        return { authToken: creds.claudeAiOauth.accessToken };
+      }
+    } catch {
+      // Keychain entry not found
+    }
   }
 
   throw new Error(
@@ -71,10 +75,13 @@ function resolveCredentials(): { apiKey?: string; headers?: Record<string, strin
 export function getAnthropicModel(modelId?: string) {
   const creds = resolveCredentials();
 
-  const anthropic = createAnthropic({
-    apiKey: creds.apiKey ?? "",
-    headers: creds.headers,
-  });
+  const anthropic =
+    "apiKey" in creds
+      ? createAnthropic({ apiKey: creds.apiKey })
+      : createAnthropic({
+          authToken: creds.authToken,
+          headers: { "anthropic-beta": "oauth-2025-04-20" },
+        });
 
   return anthropic(modelId || DEFAULT_MODEL);
 }

@@ -211,22 +211,27 @@ export default function GeneratePage() {
           className="flex-1 p-6 flex flex-col items-center justify-center"
         >
           <div className="w-full max-w-xl">
-            {/* Title */}
-            <div className="text-center mb-8">
-              <h1 className="font-pixel text-2xl text-[var(--accent)] mb-2">Create a New World</h1>
-              <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
-                Describe your world and the AI will generate everything you need to play
-              </p>
-            </div>
+            {/* Title + Input — hidden during generation */}
+            {!isGenerating && (
+              <>
+                <div className="text-center mb-8">
+                  <h1 className="font-pixel text-2xl text-[var(--accent)] mb-2">
+                    Create a New World
+                  </h1>
+                  <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                    Describe your world and the AI will generate everything you need to play
+                  </p>
+                </div>
 
-            {/* Main Input */}
-            <PixelWindow title="WORLD DESCRIPTION" variant="ornate" className="mb-6">
-              <GenerateInput
-                onSubmit={handleGenerate}
-                disabled={!!isGenerating}
-                placeholder="Describe your world... (e.g., 'cyberpunk megacity with corporate espionage')"
-              />
-            </PixelWindow>
+                <PixelWindow title="WORLD DESCRIPTION" variant="ornate" className="mb-6">
+                  <GenerateInput
+                    onSubmit={handleGenerate}
+                    disabled={!!isGenerating}
+                    placeholder="Describe your world... (e.g., 'cyberpunk megacity with corporate espionage')"
+                  />
+                </PixelWindow>
+              </>
+            )}
 
             {/* Error Display */}
             {error && !packId && (
