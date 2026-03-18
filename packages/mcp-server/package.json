@@ -17,7 +17,9 @@
       "default": "./dist/state/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
@@ -32,6 +34,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "@rpg-mcp/engine": "workspace:*",
+    "@rpg-mcp/storage": "workspace:*",
     "@rpg-mcp/tools": "workspace:*",
     "@rpg-mcp/types": "workspace:*",
     "@rpg-mcp/worlds": "workspace:*",
