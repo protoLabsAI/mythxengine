@@ -57,24 +57,16 @@ const adminOption: MenuOption = {
  * the parent page to remain a server component.
  */
 export function HomeClient() {
-  const { isAdmin, isLoading } = useUser();
+  const { isAdmin } = useUser();
 
+  // Show menu immediately — don't block on user check.
+  // Admin option appears once the check completes.
   const menuOptions = useMemo(() => {
     if (isAdmin) {
       return [...baseMenuOptions, adminOption];
     }
     return baseMenuOptions;
   }, [isAdmin]);
-
-  if (isLoading) {
-    return (
-      <div className="bg-(--surface) border-2 border-(--foreground-muted)/30 p-8">
-        <p className="font-pixel text-sm text-(--foreground-muted) text-center animate-pixel-pulse">
-          Loading...
-        </p>
-      </div>
-    );
-  }
 
   return <GameMenu options={menuOptions} />;
 }
