@@ -22,7 +22,7 @@ export default defineConfig(({ command }) => {
                   build: {
                     outDir: "dist-electron",
                     rollupOptions: {
-                      external: ["electron"],
+                      external: ["electron", "bufferutil", "utf-8-validate"],
                     },
                   },
                 },
@@ -33,7 +33,7 @@ export default defineConfig(({ command }) => {
                   build: {
                     outDir: "dist-electron",
                     rollupOptions: {
-                      external: ["electron"],
+                      external: ["electron", "bufferutil", "utf-8-validate"],
                     },
                   },
                 },
