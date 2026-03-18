@@ -114,6 +114,46 @@ Display completion summary:
 - Total page/word counts if available
 - Instructions for printing
 
+---
+
+## Progress Tracking (todo.md)
+
+Maintain a `todo.md` file throughout book generation to track progress across parallel agent launches. This is especially important since agents run concurrently and results arrive out of order.
+
+**Create `todo.md` before launching any subagents:**
+
+```markdown
+# Generate Books: <pack-id>
+
+## Completed
+- [x] Phase 1: Pack selected
+- [x] Phase 2: Pack validated
+
+## In Progress
+- [ ] Phase 3: Rulebook generation
+
+## Remaining
+- [ ] Phase 4: World books (gm, player, bestiary, setting)
+- [ ] Phase 5: Appendices (items, conditions, encounters)
+- [ ] Phase 6: Report
+
+## Agent Status
+### World Books
+- [ ] gm-book
+- [ ] player-book
+- [ ] bestiary
+- [ ] campaign-setting
+
+### Appendices
+- [ ] items
+- [ ] conditions
+- [ ] encounters
+```
+
+**Update `todo.md` after each batch of agents completes** — mark individual books as done as results arrive.
+
+**Re-read `todo.md` before launching each new phase** to confirm what has and hasn't completed, preventing duplicate launches.
+
 ## Book Descriptions
 
 ### Rulebook (Cached)

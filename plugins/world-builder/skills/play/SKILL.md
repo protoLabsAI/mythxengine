@@ -833,6 +833,41 @@ Memory files persist to `.claude/memory/` and are loaded at the start of each se
 
 ---
 
+## Session Progress Tracking (todo.md)
+
+For long play sessions, maintain a `todo.md` file to keep your objectives in recent attention as conversation history grows.
+
+**Create `todo.md` at session start** (new or resumed):
+
+```markdown
+# Session: <session-name>
+
+## Completed
+- [x] Phase 1: Session selection
+- [x] Phase 2: World loaded / created
+
+## In Progress
+- [ ] Phase 3: Character creation
+
+## Remaining
+- [ ] Phase 4: Gameplay loop
+
+## Session State
+- Session ID: <id>
+- Tone: <chosen-tone>
+- Characters: <list>
+- Current location: <location>
+- Last note: <summary>
+```
+
+**Update `todo.md` after each phase completes** — character created, major scene resolved, combat ended, significant plot development.
+
+**Re-read `todo.md` at the start of each response** during long sessions to stay oriented.
+
+This prevents objective drift when context windows grow large during extended play.
+
+---
+
 ## GM Reminders
 
 **Do:**
