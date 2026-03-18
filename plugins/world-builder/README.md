@@ -1,35 +1,103 @@
 # RPG World Builder Plugin
 
-A Claude Code plugin for interactive RPG gameplay with parallel world building.
+A Claude Code plugin for interactive RPG gameplay with parallel world building, GM-driven combat, exploration, and world expansion tools.
 
 ## Overview
 
-This plugin provides the `/play` command which handles the complete RPG experience:
+This plugin provides skills and agents for the complete RPG experience:
 - Session management (start new or resume existing games)
 - World generation with parallel content creation
 - Character creation from generated archetypes
 - Game Master-driven gameplay with dice mechanics
+- Book generation for print-ready zine output
+- World augmentation and expansion tools
 
 ## Installation
 
 1. Ensure the RPG MCP server is configured in your Claude Code settings
 2. Launch Claude Code with the plugin:
    ```bash
-   claude --plugin-dir /Users/kj/dev/rpg-mcp/plugins/world-builder
+   claude --plugin-dir /path/to/plugins/world-builder
    ```
 
-## Usage
+## Configuration
+
+The plugin ships with a `settings.json` file that controls which models are used for each agent:
+
+```json
+{
+  "defaultAgent": { "model": "claude-sonnet-4-6" },
+  "contentGenerator": { "model": "claude-sonnet-4-6" },
+  "bookGenerator": { "model": "claude-sonnet-4-6" },
+  "playerResearcher": { "model": "claude-haiku-4-5-20251001" }
+}
+```
+
+Edit `settings.json` to switch models. Use `claude-haiku-4-5-20251001` for faster/cheaper content generation.
+
+## Skills
+
+Skills are user-invocable commands. Trigger with `/rpg:<skill-name>` or by describing your intent.
+
+| Skill | Command | Description |
+|-------|---------|-------------|
+| **play** | `/rpg:play` | Start or resume a full RPG session. Handles session selection, world generation, character creation, and GM-driven gameplay loop. |
+| **generate-books** | `/rpg:generate-books` | Generate print-ready zine books from an existing world pack (GM book, player book, bestiary, campaign setting, appendices). |
+| **combat-mode** | `/rpg:combat-mode` | Enter structured combat mode with initiative, turns, attacks, and conditions. |
+| **exploration-mode** | `/rpg:exploration-mode` | Enter exploration mode for scene-by-scene travel, discovery, and investigation. |
+| **augment-world** | `/rpg:augment-world` | Add new content to an existing world pack (new locations, NPCs, monsters, items, encounters). |
+| **situation-generator** | `/rpg:situation-generator` | Generate Alexandrian node-based situations with clues, leads, and three-clue-rule support. |
+| **npc-expansion** | `/rpg:npc-expansion` | Expand an NPC with full backstory, secrets, relationships, and dialogue hooks. |
+| **roleplay-npc** | `/rpg:roleplay-npc` | Enter deep NPC roleplay mode — Claude embodies a specific NPC with full personality and knowledge limits. |
+
+## Agents
+
+Agents are subagent workers launched by skills. Reference as `rpg:<agent-name>`.
+
+| Agent | File | Description |
+|-------|------|-------------|
+| **content-generator** | `agents/content-generator.md` | Parallel world content generation worker. Generates one content type (archetypes, monsters, items, encounters, locations, NPCs, or narrative) and saves to world pack. |
+| **book-generator** | `agents/book-generator.md` | Generates a single formatted book (GM book, player book, bestiary, etc.) in plain text zine format. |
+| **player-researcher** | `agents/player-researcher.md` | Player-safe world lookups with no GM spoilers. Answers questions about known locations, NPCs, and lore. |
+| **ai-player** | `agents/ai-player.md` | Autonomous AI player that takes character turns in multi-player sessions. Makes decisions based on character personality and world context. |
+| **deep-roleplay** | `agents/deep-roleplay.md` | Extended NPC embodiment agent for complex social encounters, negotiations, and dramatic scenes. |
+
+## Hooks
+
+This plugin does not define any Claude Code hooks.
+
+## Plugin Structure
 
 ```
-/rpg:play
+plugins/world-builder/
+├── .claude-plugin/
+│   └── plugin.json              # Plugin manifest (name, version, description)
+├── settings.json                # Default agent and model configuration
+├── agents/
+│   ├── ai-player.md             # Autonomous AI player agent
+│   ├── book-generator.md        # Print-ready book generator
+│   ├── content-generator.md     # Parallel world content worker
+│   ├── deep-roleplay.md         # Extended NPC embodiment agent
+│   └── player-researcher.md     # Player-safe world lookup agent
+├── skills/
+│   ├── play                     # Main play skill (session + gameplay loop)
+│   ├── generate-books           # World pack → zine books
+│   ├── combat-mode              # Structured combat skill
+│   ├── exploration-mode         # Exploration and discovery skill
+│   ├── augment-world            # World expansion skill
+│   ├── situation-generator.md   # Node-based situation generator
+│   ├── npc-expansion.md         # NPC detail expansion
+│   └── roleplay-npc.md          # NPC embodiment skill
+├── source/
+│   ├── rules/                   # Core rulebook source files
+│   └── worlds/                  # World pack schema and examples
+└── README.md
 ```
-
-Or simply tell Claude "let's play a game" and it will guide you through the flow.
 
 ## Game Flow
 
 ```
-/play
+/rpg:play
    ↓
 ┌─────────────────────────────────┐
 │  Session Selection              │
@@ -63,41 +131,7 @@ Or simply tell Claude "let's play a game" and it will guide you through the flow
 └─────────────────────────────────┘
 ```
 
-## Architecture
-
-### Plugin Structure
-
-```
-plugins/world-builder/
-├── .claude-plugin/
-│   └── plugin.json              # Plugin manifest
-├── commands/
-│   ├── play.md                  # Main /play command (user-invoked)
-│   └── generate-books.md        # Generate print-ready books
-├── agents/
-│   ├── content-generator.md     # Parallel content generation worker
-│   ├── book-generator.md        # Generate formatted book content
-│   └── player-researcher.md     # Player research agent (no spoilers)
-└── README.md
-
-# Generated books are saved to data/ directory (not in plugin):
-data/
-├── rules/                       # Cached core rulebook (shared)
-│   ├── core-rules.txt
-│   ├── quick-reference.txt
-│   └── character-sheet.txt
-└── books/<pack-id>/             # World-specific books
-    ├── gm-book.txt
-    ├── player-book.txt
-    ├── bestiary.txt
-    ├── campaign-setting.txt
-    └── appendices/
-        ├── items.txt
-        ├── conditions.txt
-        └── encounters.txt
-```
-
-### Content Generation
+## Content Generation
 
 During world creation, 7 subagents run simultaneously:
 
@@ -111,74 +145,29 @@ During world creation, 7 subagents run simultaneously:
 | NPCs | Non-player characters |
 | Narrative | Plot hooks and story guidance |
 
-### Gameplay Mechanics
+## Book Generation
 
-The Game Master uses RPG MCP tools for:
-- **Skill tests**: `roll_test` with difficulty levels (EASY/STANDARD/HARD/EXTREME)
-- **Combat**: Full turn-based system with initiative, attacks, and conditions
-- **Character state**: HP tracking, conditions, gear management
-- **Session notes**: Tagged notes for plot, NPCs, locations, and decisions
+Generate print-ready books from any world pack:
+
+```
+/rpg:generate-books <world-pack-id>
+```
+
+Books are saved to `data/` (configurable via `RPG_MCP_DATA_DIR`):
+
+| Directory | Contents |
+|-----------|----------|
+| `data/rules/` | Core rulebook, quick reference, character sheet |
+| `data/books/<pack-id>/` | GM book, player book, bestiary, campaign setting |
+| `data/books/<pack-id>/appendices/` | Items, conditions, encounters reference |
+
+All books use plain text zine format (50-char max width, `===` headers, `<<<PAGE>>>` breaks).
 
 ## Requirements
 
 - Claude Code with plugin support
 - RPG MCP server configured with `mcp__rpg__*` tools available
 
-## World Tiers
-
-World generation uses "medium" tier by default:
-- 4 archetypes
-- 6 locations
-- Standard monster/item/encounter counts
-
 ## Session Persistence
 
-Games are automatically saved. Resume any time by running `/play` and selecting your session.
-
-## Customization
-
-### Model Selection
-
-Content generators use Sonnet by default. Edit `agents/content-generator.md` to change to Haiku for faster/cheaper generation.
-
-## Book Generation
-
-Generate print-ready books from any world pack using `/generate-books`:
-
-```
-/generate-books <world-pack-id>
-```
-
-### Output Files
-
-Books are saved to the data directory (`data/` by default, configurable via `RPG_MCP_DATA_DIR`):
-
-| Directory | Contents |
-|-----------|----------|
-| `data/rules/` | Shared core rulebook, quick reference, character sheet |
-| `data/books/<pack-id>/` | World-specific GM book, player book, bestiary, setting |
-| `data/books/<pack-id>/appendices/` | Items, conditions, encounters reference |
-
-### Book Types
-
-| Book | Audience | Contents |
-|------|----------|----------|
-| **Core Rulebook** | All | d20 system, abilities, combat, character creation |
-| **GM Book** | GM only | Situations, NPC secrets, encounter tables, running tips |
-| **Player Book** | Players | Archetypes, known locations/NPCs, equipment (no spoilers) |
-| **Bestiary** | GM | All monsters by threat tier with full stats |
-| **Campaign Setting** | All | World lore, geography, factions, cultures |
-| **Appendices** | Varies | Items catalog, conditions reference, encounter tables |
-
-### Text Format
-
-All books use plain text optimized for zine printing:
-- `===` for major section headers
-- `---` for subsection headers
-- `*text*` for emphasis
-- 50-character max line width
-- `<<<PAGE>>>` for page breaks
-
-### Automatic Generation
-
-Books are optionally generated after world creation during `/play`. They run in background subagents so gameplay can start immediately.
+Games are automatically saved. Resume any time by running `/rpg:play` and selecting your session.

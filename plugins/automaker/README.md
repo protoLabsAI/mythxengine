@@ -14,7 +14,7 @@ Claude Code plugin for managing Automaker's Kanban board, AI agents, and feature
 2. Symlink the plugin to Claude's plugins directory:
 
    ```bash
-   ln -s /Users/kj/dev/automaker/packages/mcp-server/plugins/automaker ~/.claude/plugins/automaker
+   ln -s /path/to/automaker/plugins/automaker ~/.claude/plugins/automaker
    ```
 
 3. Restart Claude Code
@@ -24,48 +24,67 @@ Claude Code plugin for managing Automaker's Kanban board, AI agents, and feature
 - Automaker server must be running (`npm run dev` from automaker root)
 - Default API URL: `http://localhost:3008`
 
-## Commands
+## Skills
 
-### /board
+Skills are user-invocable commands. Trigger with `/automaker:<skill-name>` or by describing your intent.
 
-View and manage the Kanban board.
+| Skill | Command | Description |
+|-------|---------|-------------|
+| **board** | `/automaker:board` | View and manage the Kanban board. Show overview, feature details, or review agent output. |
+| **auto-mode** | `/automaker:auto-mode` | Control autonomous feature processing. Start, stop, or check status of auto-mode. |
+| **orchestrate** | `/automaker:orchestrate` | Manage feature dependencies and execution order. View dependency graph and set execution sequences. |
+| **context** | `/automaker:context` | Manage context files for AI agents. List, view, add, or edit project context and spec files. |
+| **create-project** | `/automaker:create-project` | Create a new project with Kanban board, initial features, and agent configuration. |
+| **create-project-features** | `/automaker:create-project-features` | Add a batch of features to an existing project with proper dependencies and ordering. |
+| **scaffold-project** | `/automaker:scaffold-project` | Scaffold project boilerplate (directory structure, config files, initial code). |
+| **sparc-prd** | `/automaker:sparc-prd` | Generate a SPARC-formatted PRD (Product Requirements Document) for a project or feature. |
+| **deep-research** | `/automaker:deep-research` | Conduct deep research on a topic and produce a structured report for agent context. |
+
+## Agents
+
+Agents are subagent workers launched by skills. Reference as `automaker:<agent-name>`.
+
+| Agent | File | Description |
+|-------|------|-------------|
+| **feature-planner** | `agents/feature-planner.md` | Breaks down complex features into smaller, implementable tasks with proper dependencies. |
+| **feature-factory** | `agents/feature-factory.md` | Implements features end-to-end: reads spec, writes code, runs tests, and creates a PR. |
+| **agent-reviewer** | `agents/agent-reviewer.md` | Reviews completed agent work and provides structured feedback on correctness, security, and tests. |
+| **codebase-analyzer** | `agents/codebase-analyzer.md` | Analyzes codebase structure, patterns, and suggests optimal feature execution order. |
+| **prd-reviewer** | `agents/prd-reviewer.md` | Reviews a PRD for completeness, ambiguity, and implementability. |
+| **project-scaffold** | `agents/project-scaffold.md` | Generates project scaffolding based on PRD and tech stack requirements. |
+| **deep-research** | `agents/deep-research.md` | Deep research agent for gathering technical context, competitive analysis, and best practices. |
+| **sparc-prd** | `agents/sparc-prd.md` | Generates SPARC-formatted PRDs from high-level descriptions. |
+
+## Hooks
+
+This plugin does not define any Claude Code hooks.
+
+## Plugin Structure
 
 ```
-/board                    # Show board overview
-/board create             # Create a new feature
-/board [feature-id]       # Show feature details
-/board agent-output       # Review what an agent did
-```
-
-### /auto-mode
-
-Control autonomous feature processing.
-
-```
-/auto-mode start          # Start auto-mode
-/auto-mode stop           # Stop auto-mode
-/auto-mode status         # Check if running
-```
-
-### /orchestrate
-
-Manage feature dependencies and execution order.
-
-```
-/orchestrate              # View dependency graph
-/orchestrate [feature]    # Set dependencies for a feature
-/orchestrate order        # Show execution order
-```
-
-### /context
-
-Manage context files for AI agents.
-
-```
-/context                  # List context files
-/context add              # Add a new context file
-/context [filename]       # View a context file
-/context spec             # View/edit project spec
+plugins/automaker/
+├── .claude-plugin/
+│   └── plugin.json              # Plugin manifest (name, version, description, MCP config)
+├── agents/
+│   ├── agent-reviewer.md        # Agent work reviewer
+│   ├── codebase-analyzer.md     # Architecture and dependency analyzer
+│   ├── deep-research.md         # Deep research agent
+│   ├── feature-factory.md       # End-to-end feature implementer
+│   ├── feature-planner.md       # Feature breakdown and planning
+│   ├── prd-reviewer.md          # PRD review and feedback
+│   ├── project-scaffold.md      # Project scaffolding generator
+│   └── sparc-prd.md             # SPARC PRD generator
+├── skills/
+│   ├── auto-mode                # Autonomous processing control
+│   ├── board                    # Kanban board management
+│   ├── context                  # Context file management
+│   ├── create-project           # New project creation
+│   ├── create-project-features  # Batch feature creation
+│   ├── deep-research            # Deep research skill
+│   ├── orchestrate              # Dependency and execution order
+│   ├── scaffold-project         # Project scaffolding skill
+│   └── sparc-prd                # SPARC PRD generation
+└── README.md
 ```
 
 ## MCP Tools Available
@@ -119,40 +138,9 @@ Manage context files for AI agents.
 - `health_check` - Check server status
 - `get_board_summary` - Get feature counts by status
 
-## Subagents
-
-The plugin includes specialized agents for complex tasks:
-
-### automaker:feature-planner
-
-Breaks down complex features into smaller, implementable tasks with proper dependencies.
-
-```
-Task(subagent_type: "automaker:feature-planner",
-     prompt: "Project: /path/to/project. Feature: Add user authentication system.")
-```
-
-### automaker:agent-reviewer
-
-Reviews completed agent work and provides feedback.
-
-```
-Task(subagent_type: "automaker:agent-reviewer",
-     prompt: "Project: /path/to/project. Feature ID: abc-123. Focus: security, tests")
-```
-
-### automaker:codebase-analyzer
-
-Analyzes codebase structure, patterns, and suggests optimal execution order.
-
-```
-Task(subagent_type: "automaker:codebase-analyzer",
-     prompt: "Project: /path/to/project. Map architecture and suggest feature dependencies.")
-```
-
 ## Configuration
 
-The plugin connects to Automaker via the MCP server. Configure the API URL in `plugin.json`:
+The plugin connects to Automaker via the MCP server. Configure the API URL in `.claude-plugin/plugin.json`:
 
 ```json
 {
@@ -166,25 +154,4 @@ The plugin connects to Automaker via the MCP server. Configure the API URL in `p
     }
   }
 }
-```
-
-## Development
-
-To modify the plugin:
-
-1. Edit files in `packages/mcp-server/plugins/automaker/`
-2. Restart Claude Code to pick up changes
-
-Commands are markdown files in `commands/`. Follow the frontmatter format:
-
-```yaml
----
-name: command-name
-description: What the command does
-allowed-tools:
-  - mcp__automaker__tool_name
----
-# Command Instructions
-
-Your prompt content here...
 ```
