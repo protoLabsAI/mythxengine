@@ -26,6 +26,15 @@
         ]
       },
       {
+        "matcher": "mcp__.*__save_generation_result",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/validate-world-save.sh"
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write",
         "hooks": [
           {
@@ -61,6 +70,14 @@
           {
             "type": "command",
             "command": ".claude/hooks/session-context.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/evaluate-session.js"
           }
         ]
       }
