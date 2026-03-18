@@ -1,14 +1,19 @@
 /**
  * File-based session state persistence
- * Adapted from rogue-borg shared-mcp-state
+ *
+ * Delegates to @rpg-mcp/storage for session management.
+ * Generation helpers remain local (sessionId-keyed flat layout).
  */
 
-import { readFile, writeFile, mkdir, rm, readdir, rename } from "fs/promises";
+import { readFile, writeFile, mkdir, readdir, rename } from "fs/promises";
 import { join } from "path";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import type { SessionState, GenerationManifest, ManifestStep } from "@rpg-mcp/types";
-import { createEmptySession } from "@rpg-mcp/types";
+import {
+  FileSessionManager,
+  type FileSessionManager as FileSessionManagerType,
+} from "@rpg-mcp/storage";
 
 // Zod schema for manifest validation
 const ManifestStepSchema = z.object({
@@ -26,12 +31,16 @@ const GenerationManifestSchema = z.object({
   campaignSeed: z.string(),
   tier: z.enum(["small", "medium", "large"]),
   rulesConfig: z.unknown().optional(),
-  settings: z.object({
-    lethality: z.enum(["low", "medium", "high", "brutal"]).optional(),
-    magicLevel: z.enum(["none", "rare", "common", "high"]).optional(),
-    technologyLevel: z.enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"]).optional(),
-    supernaturalPresence: z.enum(["subtle", "common", "pervasive"]).optional(),
-  }).optional(),
+  settings: z
+    .object({
+      lethality: z.enum(["low", "medium", "high", "brutal"]).optional(),
+      magicLevel: z.enum(["none", "rare", "common", "high"]).optional(),
+      technologyLevel: z
+        .enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"])
+        .optional(),
+      supernaturalPresence: z.enum(["subtle", "common", "pervasive"]).optional(),
+    })
+    .optional(),
   createdAt: z.string(),
   status: z.enum(["seeding", "generating", "expanding", "assembling", "complete"]),
   steps: z.array(ManifestStepSchema),
@@ -41,12 +50,102 @@ const GenerationManifestSchema = z.object({
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
 const GENERATION_DIR = join(DATA_DIR, "generation");
 
-function getSessionPath(sessionId: string): string {
-  return join(DATA_DIR, `${sessionId}.session.json`);
+// ============================================================================
+// Session Manager (delegated to @rpg-mcp/storage)
+// ============================================================================
+
+const _fileSessionManager = new FileSessionManager(DATA_DIR);
+
+/**
+ * Validate session ID format
+ */
+function validateSessionId(sessionId: string): void {
+  if (!/^[a-z0-9-_]+$/i.test(sessionId)) {
+    throw new Error(
+      `Invalid session ID: ${sessionId}. Must contain only alphanumeric characters, hyphens, and underscores`
+    );
+  }
 }
 
+/**
+ * Load a session from disk
+ */
+export async function loadSession(sessionId: string): Promise<SessionState | null> {
+  validateSessionId(sessionId);
+  return _fileSessionManager.get(sessionId);
+}
+
+/**
+ * Save a session to disk
+ */
+export async function saveSession(state: SessionState): Promise<void> {
+  return _fileSessionManager.save(state);
+}
+
+/**
+ * Get or create a session
+ */
+export async function getOrCreateSession(sessionId: string, name?: string): Promise<SessionState> {
+  validateSessionId(sessionId);
+  return _fileSessionManager.getOrCreate(sessionId, name);
+}
+
+/**
+ * Delete a session
+ */
+export async function deleteSession(sessionId: string): Promise<void> {
+  validateSessionId(sessionId);
+  return _fileSessionManager.delete(sessionId);
+}
+
+/**
+ * List all sessions
+ */
+export async function listSessions(): Promise<string[]> {
+  return _fileSessionManager.list();
+}
+
+/**
+ * Session state manager class for convenient access
+ * Wraps FileSessionManager with validation
+ */
+export class SessionManager {
+  private delegate: FileSessionManagerType;
+
+  constructor() {
+    this.delegate = _fileSessionManager;
+  }
+
+  async get(sessionId: string): Promise<SessionState | null> {
+    return this.delegate.get(sessionId);
+  }
+
+  async getOrCreate(sessionId: string, name?: string): Promise<SessionState> {
+    return this.delegate.getOrCreate(sessionId, name);
+  }
+
+  async save(state: SessionState): Promise<void> {
+    return this.delegate.save(state);
+  }
+
+  async delete(sessionId: string): Promise<void> {
+    return this.delegate.delete(sessionId);
+  }
+
+  async list(): Promise<string[]> {
+    return this.delegate.list();
+  }
+
+  clearCache(): void {
+    this.delegate.clearCache();
+  }
+}
+
+// Singleton instance
+export const sessionManager = new SessionManager();
+
 // ============================================================================
-// Generation Directory Helpers
+// Generation Directory Helpers (kept local — sessionId-keyed flat layout)
 // ============================================================================
 
 /**
@@ -86,10 +185,7 @@ export async function writeStepFile(
 /**
  * Read a step file
  */
-export async function readStepFile(
-  sessionId: string,
-  filename: string
-): Promise<unknown | null> {
+export async function readStepFile(sessionId: string, filename: string): Promise<unknown | null> {
   const dir = getGenerationDir(sessionId);
   const path = join(dir, filename);
 
@@ -113,7 +209,6 @@ export async function readManifest(sessionId: string): Promise<GenerationManifes
     return null;
   }
 
-  // Validate manifest structure
   const parsed = GenerationManifestSchema.safeParse(result);
   if (!parsed.success) {
     throw new Error(`Invalid manifest format: ${parsed.error.message}`);
@@ -229,150 +324,3 @@ export async function listExpansionFiles(sessionId: string): Promise<string[]> {
     throw error;
   }
 }
-
-// ============================================================================
-// Session State Persistence
-// ============================================================================
-
-/**
- * Validate session ID format
- */
-function validateSessionId(sessionId: string): void {
-  if (!/^[a-z0-9-_]+$/i.test(sessionId)) {
-    throw new Error(
-      `Invalid session ID: ${sessionId}. Must contain only alphanumeric characters, hyphens, and underscores`
-    );
-  }
-}
-
-/**
- * Load a session from disk
- */
-export async function loadSession(sessionId: string): Promise<SessionState | null> {
-  validateSessionId(sessionId);
-
-  try {
-    const path = getSessionPath(sessionId);
-    const content = await readFile(path, "utf-8");
-    return JSON.parse(content) as SessionState;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return null;
-    }
-    throw error;
-  }
-}
-
-/**
- * Save a session to disk
- */
-export async function saveSession(state: SessionState): Promise<void> {
-  await mkdir(DATA_DIR, { recursive: true });
-
-  const path = getSessionPath(state.metadata.id);
-  const updated: SessionState = {
-    ...state,
-    metadata: {
-      ...state.metadata,
-      updatedAt: new Date().toISOString(),
-    },
-  };
-
-  await writeFile(path, JSON.stringify(updated, null, 2), "utf-8");
-}
-
-/**
- * Get or create a session
- */
-export async function getOrCreateSession(
-  sessionId: string,
-  name?: string
-): Promise<SessionState> {
-  validateSessionId(sessionId);
-
-  const existing = await loadSession(sessionId);
-  if (existing) {
-    return existing;
-  }
-
-  const newSession = createEmptySession(sessionId, name || sessionId);
-  await saveSession(newSession);
-  return newSession;
-}
-
-/**
- * Delete a session
- */
-export async function deleteSession(sessionId: string): Promise<void> {
-  validateSessionId(sessionId);
-
-  try {
-    const path = getSessionPath(sessionId);
-    await rm(path, { force: true });
-  } catch {
-    // Ignore errors (file may not exist)
-  }
-}
-
-/**
- * List all sessions
- */
-export async function listSessions(): Promise<string[]> {
-  try {
-    await mkdir(DATA_DIR, { recursive: true });
-    const files = await readdir(DATA_DIR);
-    return files
-      .filter((f) => f.endsWith(".session.json"))
-      .map((f) => f.replace(".session.json", ""));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Session state manager class for convenient access
- */
-export class SessionManager {
-  private cache: Map<string, SessionState> = new Map();
-
-  async get(sessionId: string): Promise<SessionState | null> {
-    // Check cache first
-    const cached = this.cache.get(sessionId);
-    if (cached) {
-      return cached;
-    }
-
-    const session = await loadSession(sessionId);
-    if (session) {
-      this.cache.set(sessionId, session);
-    }
-    return session;
-  }
-
-  async getOrCreate(sessionId: string, name?: string): Promise<SessionState> {
-    const session = await getOrCreateSession(sessionId, name);
-    this.cache.set(sessionId, session);
-    return session;
-  }
-
-  async save(state: SessionState): Promise<void> {
-    await saveSession(state);
-    this.cache.set(state.metadata.id, state);
-  }
-
-  async delete(sessionId: string): Promise<void> {
-    await deleteSession(sessionId);
-    this.cache.delete(sessionId);
-  }
-
-  async list(): Promise<string[]> {
-    return listSessions();
-  }
-
-  clearCache(): void {
-    this.cache.clear();
-  }
-}
-
-// Singleton instance
-export const sessionManager = new SessionManager();
