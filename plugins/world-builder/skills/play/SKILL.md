@@ -816,6 +816,23 @@ Use the `situation-generator` skill to create rich circumstances:
 
 ---
 
+## Player Preference Memory
+
+Use `memory:user` to track player preferences across sessions. Save and recall:
+- **Tone preferences**: Does the player gravitate toward dark/gritty, heroic, comedy, etc.?
+- **Engagement patterns**: Do they prefer combat-heavy, roleplay-focused, or exploration-heavy sessions?
+- **Decision patterns**: Do they take risks or play cautiously? Prefer diplomacy or force?
+- **Content preferences**: What kinds of NPCs, locations, or story hooks excite them most?
+- **Pacing preferences**: Do they like quick action or slow immersive description?
+
+Memory files persist to `.claude/memory/` and are loaded at the start of each session.
+
+**At session start:** Check memory for returning players to personalize tone and content from the first scene.
+**During play:** Note surprising preferences or strong reactions that should inform future sessions.
+**At session end:** Save any new player preference patterns discovered during the session.
+
+---
+
 ## GM Reminders
 
 **Do:**

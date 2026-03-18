@@ -11,6 +11,7 @@ allowed-tools:
   - mcp__rpg__generate_narrative
   - mcp__rpg__save_generation_result
 model: sonnet
+memory: project
 ---
 
 # RPG Content Generator
