@@ -3,7 +3,33 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from "ai";
 import type { ChatStatus, UIMessage } from "ai";
-import { useMemo } from "react";
+import { useMemo, useEffect, useRef } from "react";
+
+// ============================================================================
+// Chat History Persistence (localStorage)
+// ============================================================================
+
+const STORAGE_PREFIX = "mythx-chat-";
+
+function saveChatHistory(sessionId: string, messages: UIMessage[]): void {
+  try {
+    // Only save user + assistant text messages (skip tool-only messages to save space)
+    const toSave = messages.filter((m) => m.role === "user" || m.role === "assistant");
+    localStorage.setItem(STORAGE_PREFIX + sessionId, JSON.stringify(toSave));
+  } catch {
+    // localStorage full or unavailable — silently ignore
+  }
+}
+
+function loadChatHistory(sessionId: string): UIMessage[] | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + sessionId);
+    if (!raw) return null;
+    return JSON.parse(raw) as UIMessage[];
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Options for the useGameChat hook
@@ -84,6 +110,25 @@ export function useGameChat({
       console.error("[GameChat] Error:", err);
     },
   });
+
+  // Restore chat history from localStorage on mount
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+
+    const saved = loadChatHistory(sessionId);
+    if (saved && saved.length > 0) {
+      setMessages(saved);
+    }
+  }, [sessionId, setMessages]);
+
+  // Persist messages to localStorage when they change
+  useEffect(() => {
+    if (messages.length > 0 && status === "ready") {
+      saveChatHistory(sessionId, messages);
+    }
+  }, [messages, sessionId, status]);
 
   const isStreaming = status === "streaming" || status === "submitted";
 

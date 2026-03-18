@@ -108,7 +108,8 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
       !state.isLoading &&
       !state.error &&
       state.lastUpdated !== null && // Data has actually loaded from server
-      !startMessageSentRef.current
+      !startMessageSentRef.current &&
+      messages.length === 0 // Skip auto-start if chat history was restored
     ) {
       startMessageSentRef.current = true;
 
@@ -127,6 +128,7 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
     }
   }, [
     sendMessage,
+    messages.length,
     state.isLoading,
     state.error,
     state.lastUpdated,
