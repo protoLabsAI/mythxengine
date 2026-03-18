@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
-import { emitGMEvent } from "../events/emitters.js";
+import { emitClockTicked } from "../events/emitters.js";
 
 /**
  * Input schema for tick_clock
@@ -105,10 +105,9 @@ export const tickClockTool = defineSharedTool({
       await ctx.sessions.save(session);
 
       // Emit doom event
-      emitGMEvent(
+      emitClockTicked(
         ctx.eventBus,
         input.sessionId,
-        EventTypes.CLOCK_TICKED,
         {
           id: clock.clockId,
           name: clock.name,
@@ -116,6 +115,7 @@ export const tickClockTool = defineSharedTool({
           filled: clock.totalStages,
           type: "countdown" as const,
           doom: true,
+          completed: true,
         },
         "tick_clock"
       );
@@ -161,10 +161,9 @@ export const tickClockTool = defineSharedTool({
     await ctx.sessions.save(session);
 
     // Emit tick event
-    emitGMEvent(
+    emitClockTicked(
       ctx.eventBus,
       input.sessionId,
-      EventTypes.CLOCK_TICKED,
       {
         id: clock.clockId,
         name: clock.name,

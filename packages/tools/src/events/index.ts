@@ -18,4 +18,6 @@ export {
   emitInventoryEvent,
   emitImageGenRequest,
   emitImageGenStarted,
+  emitClockTicked,
+  emitClockStarted,
 } from "./emitters.js";

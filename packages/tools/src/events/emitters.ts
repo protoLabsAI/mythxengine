@@ -195,7 +195,7 @@ export function emitCombatEvent(
 }
 
 /**
- * Emit a GM tool event (clocks, leads, relationships)
+ * Emit a GM tool event (leads, relationships)
  */
 export function emitGMEvent(
   eventBus: IEventBus,
@@ -206,6 +206,72 @@ export function emitGMEvent(
 ): void {
   const channel = GameChannels.gm(sessionId);
   const event = createEvent(type, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
+ * Emit a clock tick event on the state channel.
+ *
+ * Uses field names {id, name, segments, filled} matching what
+ * use-game-event-feed.ts and use-game-state-sync.ts expect.
+ * Published to the state channel (session:{id}:state) so both hooks
+ * receive it.
+ */
+export function emitClockTicked(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    id: string;
+    name: string;
+    segments: number;
+    filled: number;
+    type: "countdown" | "progress";
+    doom?: boolean;
+    completed?: boolean;
+    triggerEffect?: string;
+    reason?: string;
+    autoTicked?: boolean;
+    triggerOutcome?: string;
+  },
+  toolId: string
+): void {
+  const channel = GameChannels.state(sessionId);
+  const event = createEvent(EventTypes.CLOCK_TICKED, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
+ * Emit a clock started event on the state channel.
+ *
+ * Uses field names {id, name, segments, filled} matching what
+ * use-game-state-sync.ts expects via isClockPayload().
+ * Published to the state channel (session:{id}:state) so both hooks
+ * receive it.
+ */
+export function emitClockStarted(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    id: string;
+    name: string;
+    segments: number;
+    filled: number;
+    type: "countdown" | "progress";
+    doom?: string;
+    situationId?: string;
+  },
+  toolId: string
+): void {
+  const channel = GameChannels.state(sessionId);
+  const event = createEvent(EventTypes.CLOCK_STARTED, channel, payload, {
     sessionId,
     sourceType: "tool",
     sourceId: toolId,

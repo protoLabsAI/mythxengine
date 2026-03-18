@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { defineSharedTool, type ActiveClock, type GameTime } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
-import { emitGMEvent } from "../events/emitters.js";
+import { emitClockStarted } from "../events/emitters.js";
 
 /**
  * Input schema for start_situation_clock
@@ -166,13 +166,15 @@ export const startSituationClockTool = defineSharedTool({
     const firstStage = clock.stages[0];
 
     // Emit clock started event
-    emitGMEvent(
+    emitClockStarted(
       ctx.eventBus,
       input.sessionId,
-      EventTypes.CLOCK_STARTED,
       {
-        clockId: clock.id,
-        clockName: clock.name,
+        id: clock.id,
+        name: clock.name,
+        segments: clock.stages.length,
+        filled: 0,
+        type: "countdown" as const,
         doom: clock.doom,
         situationId: input.situationId,
       },

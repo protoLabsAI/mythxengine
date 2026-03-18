@@ -6,8 +6,7 @@
 
 import type { SessionState, IEventBus, OutcomeType } from "@rpg-mcp/types";
 import { outcomeShouldTickClock } from "@rpg-mcp/engine";
-import { EventTypes } from "../events/channels.js";
-import { emitGMEvent } from "../events/emitters.js";
+import { emitClockTicked } from "../events/emitters.js";
 
 /**
  * Result of an auto-tick operation for a single clock
@@ -107,10 +106,9 @@ export function autoTickClocks(
       session.activeClocks.splice(clockIndex, 1);
 
       // Emit doom event
-      emitGMEvent(
+      emitClockTicked(
         eventBus,
         sessionId,
-        EventTypes.CLOCK_TICKED,
         {
           id: clock.clockId,
           name: clock.name,
@@ -118,6 +116,7 @@ export function autoTickClocks(
           filled: clock.totalStages,
           type: "countdown" as const,
           doom: true,
+          completed: true,
           autoTicked: true,
           triggerOutcome: outcome,
         },
@@ -161,10 +160,9 @@ export function autoTickClocks(
       }
 
       // Emit tick event
-      emitGMEvent(
+      emitClockTicked(
         eventBus,
         sessionId,
-        EventTypes.CLOCK_TICKED,
         {
           id: clock.clockId,
           name: clock.name,
