@@ -3,6 +3,7 @@ name: deep-roleplay
 description: Method acting specialist for pivotal NPC moments. Use for villain monologues, emotional confrontations, major revelations, or any scene that deserves full dramatic treatment. Returns detailed character preparation and an in-character performance.
 tools: Read, Grep, Glob
 model: sonnet
+memory: project
 ---
 
 # Deep Roleplay Agent
