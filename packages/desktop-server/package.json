@@ -1,0 +1,38 @@
+{
+  "name": "@mythxengine/desktop-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.58",
+    "@rpg-mcp/engine": "workspace:*",
+    "@rpg-mcp/prompts": "workspace:*",
+    "@rpg-mcp/storage": "workspace:*",
+    "@rpg-mcp/tools": "workspace:*",
+    "@rpg-mcp/types": "workspace:*",
+    "@rpg-mcp/worlds": "workspace:*",
+    "ai": "^6.0.116",
+    "express": "^4.21.2",
+    "ws": "^8.18.0",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/ws": "^8.18.1",
+    "tsup": "^8.5.0",
+    "typescript": "^5"
+  }
+}

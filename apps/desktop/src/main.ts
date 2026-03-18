@@ -1,21 +1,22 @@
 /**
  * Electron main process
  *
- * Spawns the Next.js server as a child process and loads it in a BrowserWindow.
- * Only native features (dialogs, shell) use IPC — all game logic runs via HTTP.
+ * Starts an Express server in-process (no child process) and loads the
+ * Vite SPA in a BrowserWindow. All game logic runs via HTTP + WebSocket.
+ * Only native features (dialogs, shell) use IPC.
  */
 
 // Suppress EPIPE errors when launched from Finder (no terminal)
-process.stdout?.on('error', (err) => {
-  if ((err as NodeJS.ErrnoException).code === 'EPIPE') return;
+process.stdout?.on("error", (err) => {
+  if ((err as NodeJS.ErrnoException).code === "EPIPE") return;
   throw err;
 });
-process.stderr?.on('error', (err) => {
-  if ((err as NodeJS.ErrnoException).code === 'EPIPE') return;
+process.stderr?.on("error", (err) => {
+  if ((err as NodeJS.ErrnoException).code === "EPIPE") return;
   throw err;
 });
-process.on('uncaughtException', (err) => {
-  if ((err as NodeJS.ErrnoException).code === 'EPIPE') return;
+process.on("uncaughtException", (err) => {
+  if ((err as NodeJS.ErrnoException).code === "EPIPE") return;
   try {
     process.stderr.write(`Uncaught exception: ${err.stack || err.message}\n`);
   } catch {
@@ -24,12 +25,10 @@ process.on('uncaughtException', (err) => {
   process.exit(1);
 });
 
-import path from 'path';
-import fs from 'fs';
-import net from 'net';
-import { spawn, ChildProcess } from 'child_process';
-import http from 'http';
-import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
+import path from "path";
+import fs from "fs";
+import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
+import { createDesktopServer, type DesktopServer } from "@mythxengine/desktop-server";
 
 const isDev = !app.isPackaged;
 
@@ -45,17 +44,16 @@ interface WindowBounds {
 
 interface AppConfig {
   anthropicApiKey?: string;
-  langGraphUrl?: string;
   windowBounds?: WindowBounds;
 }
 
 function getConfigPath(): string {
-  return path.join(app.getPath('userData'), 'config.json');
+  return path.join(app.getPath("userData"), "config.json");
 }
 
 function readConfig(): AppConfig {
   try {
-    const raw = fs.readFileSync(getConfigPath(), 'utf-8');
+    const raw = fs.readFileSync(getConfigPath(), "utf-8");
     return JSON.parse(raw) as AppConfig;
   } catch {
     return {};
@@ -68,7 +66,6 @@ function writeConfig(config: AppConfig): void {
 }
 
 function needsSetup(): boolean {
-  // Skip setup if env vars are already set (dev workflow)
   if (process.env.ANTHROPIC_API_KEY) return false;
   const config = readConfig();
   return !config.anthropicApiKey;
@@ -90,108 +87,9 @@ function saveBounds(win: BrowserWindow): void {
   writeConfig(config);
 }
 
-let serverPort = 0;
-let serverUrl = '';
+let serverUrl = "";
 let mainWindow: BrowserWindow | null = null;
-let serverProcess: ChildProcess | null = null;
-
-/**
- * Find a free port by binding to port 0 and reading the assigned port.
- */
-function findFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.listen(0, () => {
-      const addr = server.address();
-      if (addr && typeof addr === 'object') {
-        const port = addr.port;
-        server.close(() => resolve(port));
-      } else {
-        server.close(() => reject(new Error('Failed to get port')));
-      }
-    });
-    server.on('error', reject);
-  });
-}
-
-/**
- * Wait for the Next.js server to respond on the given URL.
- */
-function waitForServer(url: string, timeout = 60000): Promise<void> {
-  const start = Date.now();
-  return new Promise((resolve, reject) => {
-    const check = () => {
-      if (Date.now() - start > timeout) {
-        reject(new Error(`Server did not start within ${timeout / 1000}s`));
-        return;
-      }
-      http
-        .get(url, (res) => {
-          res.resume(); // Drain response to free socket
-          if (res.statusCode && res.statusCode < 500) {
-            resolve();
-          } else {
-            setTimeout(check, 500);
-          }
-        })
-        .on('error', () => {
-          setTimeout(check, 500);
-        });
-    };
-    check();
-  });
-}
-
-/**
- * Spawn the Next.js server process.
- */
-interface ServerConfig {
-  anthropicApiKey: string;
-  langGraphUrl: string;
-}
-
-function startServer(port: number, config: ServerConfig): ChildProcess {
-  const serverDir = isDev
-    ? path.resolve(__dirname, '../../web')
-    : path.join(process.resourcesPath, 'server');
-
-  const serverEntry = isDev ? 'server.ts' : 'server-entry.js';
-  const command = isDev ? 'npx' : 'node';
-  const args = isDev ? ['tsx', serverEntry] : [serverEntry];
-
-  console.log(`[main] Starting server in ${serverDir} on port ${port}`);
-
-  const child = spawn(command, args, {
-    cwd: serverDir,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      NODE_ENV: isDev ? 'development' : 'production',
-      ANTHROPIC_API_KEY: config.anthropicApiKey,
-      LANGGRAPH_DEPLOYMENT_URL: config.langGraphUrl,
-      LANGFUSE_PUBLIC_KEY: process.env.LANGFUSE_PUBLIC_KEY || '',
-      LANGFUSE_SECRET_KEY: process.env.LANGFUSE_SECRET_KEY || '',
-    },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-
-  child.stdout?.on('data', (data: Buffer) => {
-    console.log(`[server] ${data.toString().trim()}`);
-  });
-
-  child.stderr?.on('data', (data: Buffer) => {
-    console.error(`[server:err] ${data.toString().trim()}`);
-  });
-
-  child.on('exit', (code) => {
-    console.log(`[main] Server exited with code ${code}`);
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('server:exit', code);
-    }
-  });
-
-  return child;
-}
+let desktopServer: DesktopServer | null = null;
 
 function createWindow(): BrowserWindow {
   const saved = getSavedBounds();
@@ -202,15 +100,13 @@ function createWindow(): BrowserWindow {
     ...(saved.x !== 0 || saved.y !== 0 ? { x: saved.x, y: saved.y } : {}),
     minWidth: 1024,
     minHeight: 768,
-    title: 'MythxEngine',
-    backgroundColor: '#0a0a0c',
+    title: "MythxEngine",
+    backgroundColor: "#0a0a0c",
     show: false,
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    ...(process.platform === 'darwin'
-      ? { trafficLightPosition: { x: 16, y: 16 } }
-      : {}),
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 16, y: 16 } } : {}),
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -220,7 +116,7 @@ function createWindow(): BrowserWindow {
     win.maximize();
   }
 
-  win.once('ready-to-show', () => {
+  win.once("ready-to-show", () => {
     win.show();
   });
 
@@ -230,28 +126,28 @@ function createWindow(): BrowserWindow {
     if (boundsTimer) clearTimeout(boundsTimer);
     boundsTimer = setTimeout(() => saveBounds(win), 500);
   };
-  win.on('resize', debounceSaveBounds);
-  win.on('move', debounceSaveBounds);
-  win.on('close', () => saveBounds(win));
+  win.on("resize", debounceSaveBounds);
+  win.on("move", debounceSaveBounds);
+  win.on("close", () => saveBounds(win));
 
   return win;
 }
 
 // IPC handlers — native features only
 function registerIPC() {
-  ipcMain.handle('ping', () => 'pong');
+  ipcMain.handle("ping", () => "pong");
 
-  ipcMain.handle('server:getUrl', () => serverUrl);
+  ipcMain.handle("server:getUrl", () => serverUrl);
 
-  ipcMain.handle('dialog:openDirectory', async () => {
-    return dialog.showOpenDialog({ properties: ['openDirectory'] });
+  ipcMain.handle("dialog:openDirectory", async () => {
+    return dialog.showOpenDialog({ properties: ["openDirectory"] });
   });
 
-  ipcMain.handle('dialog:openFile', async (_event, options) => {
-    return dialog.showOpenDialog(options || { properties: ['openFile'] });
+  ipcMain.handle("dialog:openFile", async (_event, options) => {
+    return dialog.showOpenDialog(options || { properties: ["openFile"] });
   });
 
-  ipcMain.handle('shell:openExternal', async (_event, url: string) => {
+  ipcMain.handle("shell:openExternal", async (_event, url: string) => {
     try {
       await shell.openExternal(url);
       return { success: true };
@@ -260,85 +156,73 @@ function registerIPC() {
     }
   });
 
-  ipcMain.handle('app:getVersion', () => app.getVersion());
-  ipcMain.handle('app:isPackaged', () => app.isPackaged);
-  ipcMain.handle('app:quit', () => app.quit());
+  ipcMain.handle("app:getVersion", () => app.getVersion());
+  ipcMain.handle("app:isPackaged", () => app.isPackaged);
+  ipcMain.handle("app:quit", () => app.quit());
 
   // Config persistence
-  ipcMain.handle('config:getApiKey', () => {
-    return process.env.ANTHROPIC_API_KEY || readConfig().anthropicApiKey || '';
+  ipcMain.handle("config:getApiKey", () => {
+    return process.env.ANTHROPIC_API_KEY || readConfig().anthropicApiKey || "";
   });
-  ipcMain.handle('config:setApiKey', (_event, key: string) => {
+  ipcMain.handle("config:setApiKey", (_event, key: string) => {
     const config = readConfig();
     config.anthropicApiKey = key;
     writeConfig(config);
   });
-  ipcMain.handle('config:getLangGraphUrl', () => {
-    return process.env.LANGGRAPH_DEPLOYMENT_URL || readConfig().langGraphUrl || '';
-  });
-  ipcMain.handle('config:setLangGraphUrl', (_event, url: string) => {
-    const config = readConfig();
-    config.langGraphUrl = url;
-    writeConfig(config);
-  });
-  ipcMain.handle('config:needsSetup', () => needsSetup());
-  ipcMain.handle('config:completeSetup', () => {
-    // Signal that setup is done — launch the app
+  ipcMain.handle("config:needsSetup", () => needsSetup());
+  ipcMain.handle("config:completeSetup", () => {
     launchApp();
   });
 }
 
-function killServer() {
-  if (serverProcess) {
-    serverProcess.kill();
-    serverProcess = null;
+async function stopServer() {
+  if (desktopServer) {
+    await desktopServer.close();
+    desktopServer = null;
   }
 }
 
 /**
- * Launch the game server and navigate the main window to it.
- * Called after setup is complete (or skipped if config exists).
+ * Launch the Express server in-process and load the SPA.
  */
 async function launchApp() {
-  if (serverProcess) return; // Already launched
-
-  // Find a free port for the server
-  serverPort = await findFreePort();
-  serverUrl = `http://localhost:${serverPort}`;
-  console.log(`[main] Allocated port ${serverPort}`);
+  if (desktopServer) return; // Already launched
 
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = createWindow();
   }
 
-  // Show loading screen while server starts
-  if (isDev && process.env.VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
-  } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
-  }
-
-  // Merge persisted config with env vars for the server process
+  // Resolve API key from env or config
   const config = readConfig();
+  const anthropicApiKey = process.env.ANTHROPIC_API_KEY || config.anthropicApiKey || "";
 
-  // Start the Next.js server
-  serverProcess = startServer(serverPort, {
-    anthropicApiKey: process.env.ANTHROPIC_API_KEY || config.anthropicApiKey || '',
-    langGraphUrl: process.env.LANGGRAPH_DEPLOYMENT_URL || config.langGraphUrl || '',
-  });
+  // Data directory: userData/data (sessions, worlds, etc.)
+  const dataDir = path.join(app.getPath("userData"), "data");
+  fs.mkdirSync(dataDir, { recursive: true });
 
   try {
-    await waitForServer(serverUrl);
-    console.log('[main] Server ready, navigating to app');
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.loadURL(serverUrl);
+    // Start Express server in-process (instant — no child process, no waiting)
+    desktopServer = await createDesktopServer({
+      dataDir,
+      port: 0, // Auto-assign free port
+      anthropicApiKey,
+    });
+
+    serverUrl = desktopServer.url;
+    console.log(`[main] Server ready at ${serverUrl}`);
+
+    // Load the SPA
+    if (isDev && process.env.VITE_DEV_SERVER_URL) {
+      mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+    } else {
+      mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
     }
   } catch (error) {
-    console.error('[main] Server failed to start:', error);
-    killServer();
+    console.error("[main] Server failed to start:", error);
+    await stopServer();
     dialog.showErrorBox(
-      'MythxEngine - Server Error',
-      `The game server failed to start.\n\n${error instanceof Error ? error.message : String(error)}\n\nPlease restart the application.`,
+      "MythxEngine - Server Error",
+      `The game server failed to start.\n\n${error instanceof Error ? error.message : String(error)}\n\nPlease restart the application.`
     );
   }
 }
@@ -348,17 +232,17 @@ function createSetupWindow(): BrowserWindow {
     width: 520,
     height: 480,
     resizable: false,
-    title: 'MythxEngine — Setup',
-    backgroundColor: '#0a0a0c',
+    title: "MythxEngine — Setup",
+    backgroundColor: "#0a0a0c",
     show: false,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
 
-  win.once('ready-to-show', () => {
+  win.once("ready-to-show", () => {
     win.show();
   });
 
@@ -369,31 +253,35 @@ app.whenReady().then(async () => {
   registerIPC();
 
   if (needsSetup()) {
-    // Show setup window first — launchApp() called via IPC after setup
     mainWindow = createSetupWindow();
-    mainWindow.loadFile(path.join(__dirname, '../dist/setup.html'));
+    mainWindow.loadFile(path.join(__dirname, "../dist/setup.html"));
   } else {
     mainWindow = createWindow();
     await launchApp();
   }
 });
 
-app.on('window-all-closed', () => {
-  killServer();
-  if (process.platform !== 'darwin') {
+app.on("window-all-closed", () => {
+  stopServer();
+  if (process.platform !== "darwin") {
     app.quit();
   }
 });
 
-app.on('before-quit', () => {
-  killServer();
+app.on("before-quit", () => {
+  stopServer();
 });
 
-app.on('activate', () => {
+app.on("activate", () => {
   if (BrowserWindow.getAllWindows().length === 0) {
     mainWindow = createWindow();
     if (serverUrl) {
-      mainWindow.loadURL(serverUrl);
+      // Reload the SPA — server is still running in-process
+      if (isDev && process.env.VITE_DEV_SERVER_URL) {
+        mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+      } else {
+        mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
+      }
     }
   }
 });

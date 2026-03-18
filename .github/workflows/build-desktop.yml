@@ -3,7 +3,7 @@ name: Build Desktop App
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -43,9 +43,6 @@ jobs:
 
       - name: Build workspace packages
         run: pnpm build
-
-      - name: Prepare server bundle
-        run: pnpm --filter @mythxengine/desktop prepare-server
 
       - name: Build Electron app
         run: pnpm --filter @mythxengine/desktop build:desktop:${{ matrix.platform }}

@@ -23,10 +23,9 @@ pnpm clean
 # Start the MCP server
 node packages/mcp-server/dist/index.js
 
-# Desktop app (Electron)
+# Desktop app (Electron + in-process Express)
 pnpm --filter @mythxengine/desktop dev          # Dev mode with hot reload
-pnpm --filter @mythxengine/desktop build        # Build Vite + Electron
-pnpm --filter @mythxengine/desktop prepare-server  # Bundle Next.js server
+pnpm --filter @mythxengine/desktop build        # Build Vite SPA + Electron
 pnpm --filter @mythxengine/desktop build:desktop       # Full build + installer
 pnpm --filter @mythxengine/desktop build:desktop:dir   # Unpacked build for testing
 pnpm --filter @mythxengine/desktop build:desktop:mac   # macOS installer
@@ -42,12 +41,14 @@ pnpm --filter @mythxengine/desktop build:desktop:linux # Linux installer
 rpg-mcp/
 ├── apps/
 │   ├── web/             # Next.js web app (Payload CMS, WebSocket server)
-│   └── desktop/         # Electron desktop app (wraps web server)
+│   └── desktop/         # Electron desktop app (Vite SPA + in-process Express)
 ├── packages/
 │   ├── types/           # Core type definitions (zero deps except zod)
 │   ├── engine/          # Pure game mechanics (RNG, dice, combat)
 │   ├── tools/           # Transport-agnostic shared tools
 │   ├── mcp-server/      # MCP server with tools and state
+│   ├── desktop-server/  # Express API server for Electron (file-based storage)
+│   ├── storage/         # File-based persistence managers
 │   ├── prompts/         # Agent prompts with Langfuse integration
 │   └── worlds/          # World pack schemas and definitions
 ├── plugins/             # Claude Code plugins (skills, subagents)
@@ -79,16 +80,19 @@ rpg-mcp/
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@rpg-mcp/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 
 ### Dice Tools (2)
+
 - `roll_dice` - Roll any dice expression (e.g., "2d6+3", "d20")
 - `roll_test` - Perform skill/ability tests with position/effect framing, returns five-tier outcome and suggested GM moves
 
 ### Stress Tools (4) - FitD-Style Mechanics
+
 - `push_roll` - Spend 2 stress for +1d6 bonus after failure/partial
 - `resist_consequence` - Spend 1-3 stress to reduce consequence severity
 - `recover_stress` - Recover stress during rest (2 per short rest, all on long rest)
 - `flashback` - Spend 2 stress for retroactive preparation
 
 ### Character Tools (5)
+
 - `create_character` - Create a new character
 - `get_character` - Get character details
 - `update_character` - Modify HP, conditions, flags, gear
@@ -96,6 +100,7 @@ rpg-mcp/
 - `delete_character` - Remove a character
 
 ### Session Tools (6)
+
 - `create_session` - Start a new game session
 - `get_session` - Get session details
 - `list_sessions` - List all sessions
@@ -104,6 +109,7 @@ rpg-mcp/
 - `delete_session` - Delete a session
 
 ### Combat Tools (8)
+
 - `start_combat` - Initialize combat with combatants
 - `roll_initiative` - Roll initiative and set turn order
 - `attack` - Perform an attack
@@ -114,6 +120,7 @@ rpg-mcp/
 - `get_combat_state` - Get current combat state
 
 ### Time Tools (5)
+
 - `get_time` - Get current game time and active deadlines
 - `set_time` - Set game time (GM override)
 - `advance_time` - Advance time by minutes
@@ -121,6 +128,7 @@ rpg-mcp/
 - `remove_deadline` - Remove a deadline
 
 ### Player Tools (6)
+
 - `create_player` - Add human or AI player
 - `get_player` - Get player details
 - `list_players` - List all players in session
@@ -129,6 +137,7 @@ rpg-mcp/
 - `assign_character` - Link player to character
 
 ### Turn Coordination Tools (8)
+
 - `start_turns` - Begin turn-based coordination
 - `get_current_turn` - Get active player info
 - `advance_turn` - Move to next player
@@ -139,6 +148,7 @@ rpg-mcp/
 - `submit_ai_player_action` - Record AI player's action
 
 ### World Generation Tools (11)
+
 - `generate_world_seed` - Create world foundation from prompt
 - `generate_archetypes` - Create playable character classes
 - `generate_monsters` - Create enemies by threat tier
@@ -152,16 +162,19 @@ rpg-mcp/
 - `resume_generation` - Resume interrupted generation from file state
 
 ### World Expansion Tools (4)
+
 - `expand_location` - Add detail to a location
 - `expand_archetype` - Add detail to an archetype
 - `expand_npc` - Add detail to an NPC
 - `expand_monster` - Add detail to a monster
 
 ### World Augmentation Tools (2)
+
 - `start_augmentation` - Begin adding new content to existing world pack
 - `merge_augmentation` - Merge generated content into world pack
 
 ### World Pack Tools (14)
+
 - `save_generation_result` - Save LLM-generated content
 - `assemble_world_pack` - Combine content into final pack
 - `validate_world_pack` - Check for errors and missing references
@@ -182,10 +195,12 @@ rpg-mcp/
 - `get_faction` - Get full faction details
 
 ### Lookup Tools (2) - Deterministic Research
+
 - `quick_research` - Fast entity lookup with fuzzy matching (~5ms per lookup)
 - `batch_lookup` - Efficient multi-entity lookup in one call
 
 ### Clock Tools (6) - Runtime GM Support
+
 - `start_situation_clock` - Begin tracking situation countdown
 - `tick_clock` - Advance clock by one stage
 - `get_active_clocks` - Query all running clocks
@@ -194,6 +209,7 @@ rpg-mcp/
 - `check_clock_triggers` - Check for triggered effects
 
 ### Lead/Clue Tools (5) - Runtime GM Support
+
 - `get_available_leads` - Query discoverable leads
 - `reveal_lead` - Mark lead as discovered
 - `search_leads` - Find leads by situation/location/NPC
@@ -201,6 +217,7 @@ rpg-mcp/
 - `suggest_lead_opportunity` - Three Clue Rule support
 
 ### Relationship Tools (5) - Runtime GM Support
+
 - `get_relationship` - Query NPC relationship state
 - `initialize_relationship` - Set up NPC tracking
 - `update_relationship` - Record interactions, shift attitude
@@ -208,19 +225,23 @@ rpg-mcp/
 - `get_npc_disposition` - Quick attitude check
 
 ### GM Guidance Tool (1) - Runtime GM Support
+
 - `get_gm_guidance` - Contextual advice (stuck, resolution, pacing, tone, npc modes)
 
 ### Scene Framing Tools (3) - Session Flow
+
 - `analyze_scene` - Detect pacing issues (dragging/rushed)
 - `suggest_scene_cut` - Transition recommendations
 - `frame_scene` - Generate scene descriptions
 
 ### Encounter Tools (3) - Session Flow
+
 - `generate_encounter` - Create balanced encounters on-demand
 - `scale_encounter` - Adjust difficulty
 - `get_encounter_suggestions` - Context-appropriate encounters
 
 ### Investigation Tools (8) - Mystery Mode
+
 - `start_investigation` - Begin mystery tracking
 - `add_evidence` - Record discovered evidence
 - `add_hypothesis` - Track player theories
@@ -231,6 +252,7 @@ rpg-mcp/
 - `update_investigation_status` - Mark solved/cold/abandoned
 
 ### Portable Clue Tools (5) - Flexible Revelations
+
 - `create_portable_clue` - Create flexible revelation
 - `get_unrevealed_clues` - Query available clues
 - `reveal_clue` - Mark discovered
@@ -238,6 +260,7 @@ rpg-mcp/
 - `import_leads_as_clues` - Convert leads to portable format
 
 ### Engagement Tools (4) - Player Investment
+
 - `personalize_content` - Connect to PC backstory
 - `treasurify_information` - Package as items/documents
 - `mystify_content` - Fragment into discoveries
@@ -296,13 +319,13 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 Every `roll_test` and `attack` returns an outcome:
 
-| Outcome | Margin | Description |
-|---------|--------|-------------|
-| `critical_success` | ≥10 or nat 20 | Full success + bonus effect |
-| `success` | ≥0 | Full intended effect |
-| `partial` | -4 to -1 | "Yes, but..." - effect + complication |
-| `failure` | <-4 | No success + GM move |
-| `critical_failure` | nat 1 | Disaster, severe consequences |
+| Outcome            | Margin        | Description                           |
+| ------------------ | ------------- | ------------------------------------- |
+| `critical_success` | ≥10 or nat 20 | Full success + bonus effect           |
+| `success`          | ≥0            | Full intended effect                  |
+| `partial`          | -4 to -1      | "Yes, but..." - effect + complication |
+| `failure`          | <-4           | No success + GM move                  |
+| `critical_failure` | nat 1         | Disaster, severe consequences         |
 
 The `success` boolean is kept for backwards compatibility: `true` for critical_success/success, `false` otherwise.
 
@@ -311,11 +334,13 @@ The `success` boolean is kept for backwards compatibility: `true` for critical_s
 Set before rolling to calibrate stakes:
 
 **Position (Risk Level):**
+
 - `controlled` - Safe approach, minor consequences on failure
 - `risky` - Standard stakes (default)
 - `desperate` - High danger, severe consequences
 
 **Effect Level:**
+
 - `limited` - Partial progress even on success
 - `standard` - Full intended result (default)
 - `great` - Bonus effects beyond expectation
@@ -324,11 +349,11 @@ Set before rolling to calibrate stakes:
 
 On partial/failure, the system suggests contextual GM moves based on position:
 
-| Position | Suggested Moves |
-|----------|-----------------|
-| Controlled | drain_resources, reveal_unwelcome_truth |
-| Risky | inflict_harm, put_someone_in_spot, tick_clock, offer_hard_bargain |
-| Desperate | inflict_harm (severe), use_their_flaw, turn_move_against_them |
+| Position   | Suggested Moves                                                   |
+| ---------- | ----------------------------------------------------------------- |
+| Controlled | drain_resources, reveal_unwelcome_truth                           |
+| Risky      | inflict_harm, put_someone_in_spot, tick_clock, offer_hard_bargain |
+| Desperate  | inflict_harm (severe), use_their_flaw, turn_move_against_them     |
 
 ### Stress Mechanics
 
@@ -342,6 +367,7 @@ Characters track stress (max 9 by default) for FitD-style meta-currency:
 ### Clock Auto-Tick
 
 Both `roll_test` and `attack` support `autoTickClockIds` parameter:
+
 - On partial/failure outcomes, specified clocks automatically tick
 - Results include `clocksTicked` array with stage changes
 - Events emitted for real-time sync
@@ -377,9 +403,7 @@ export const rollDiceTool = defineSharedTool({
   handler: async (input, ctx) => {
     // Access storage via ctx.sessions, ctx.worldPacks
     // Emit events via ctx.eventBus (no-op for MCP, real for LangGraph)
-    const session = input.sessionId
-      ? await ctx.sessions.get(input.sessionId)
-      : null;
+    const session = input.sessionId ? await ctx.sessions.get(input.sessionId) : null;
     // ... implementation
     return { expression: input.expression, total: 7 };
   },
@@ -387,6 +411,7 @@ export const rollDiceTool = defineSharedTool({
 ```
 
 The MCP adapter in `packages/mcp-server/src/tools/` automatically:
+
 - Converts Zod schema to JSON Schema
 - Injects the ToolContext
 - Validates input at runtime
@@ -405,6 +430,7 @@ For tools not yet migrated to shared format:
 ### Engine Extensions
 
 Engine code in `packages/engine/src/` should:
+
 - Have no external dependencies except types
 - Be pure functions (state in, state out)
 - Use the RNG interface for randomness
@@ -416,12 +442,14 @@ Engine code in `packages/engine/src/` should:
 The monorepo enforces a strict dependency hierarchy: `types → engine → tools → mcp-server`
 
 **Engine Layer** (`packages/engine/src/`):
+
 - **Responsibility**: Pure game mechanics only
 - **Returns**: Outcome type (`critical_success`, `success`, `partial`, `failure`, `critical_failure`)
 - **Accepts**: Position as input parameter (for context), but does NOT interpret it
 - **Example**: `resolveAttack()` computes hit/miss, damage, and outcome based on mechanics
 
 **Tools Layer** (`packages/tools/src/`):
+
 - **Responsibility**: Business logic, GM support, and user-facing features
 - **Uses**: Engine functions to compute mechanics
 - **Derives**: GM moves by calling `getGMMoves(outcome, position)` from `@rpg-mcp/types`
@@ -429,12 +457,14 @@ The monorepo enforces a strict dependency hierarchy: `types → engine → tools
 - **Example**: `attackTool` calls `resolveAttack()`, then derives GM moves based on outcome + position
 
 **Why this matters**:
+
 - Engine remains pure, testable, and reusable across different contexts
 - GM guidance logic lives in one place (`@rpg-mcp/types/src/game/outcome.ts`)
 - Tools layer provides the contextual support GMs need without polluting core mechanics
 - Violations of this boundary break the dependency graph and should be rejected in code review
 
 **Example of correct implementation**:
+
 ```typescript
 // ❌ WRONG - Engine calling getGMMoves()
 export function resolveAttack(options: AttackOptions): AttackResult {
@@ -493,6 +523,7 @@ tools/
 React Strict Mode in development double-mounts components to catch side-effect bugs. This creates race conditions with WebSocket connections:
 
 **The Problem:**
+
 1. Effect runs, starts WebSocket connection
 2. Cleanup runs immediately (Strict Mode unmount)
 3. Cleanup closes WebSocket, sets ref to `null`
@@ -503,53 +534,54 @@ React Strict Mode in development double-mounts components to catch side-effect b
 **The Solution - Always follow this pattern for WebSocket hooks:**
 
 ```typescript
-const wsRef = useRef<WebSocket | null>(null)
-const reconnectAttemptRef = useRef(0)
+const wsRef = useRef<WebSocket | null>(null);
+const reconnectAttemptRef = useRef(0);
 
 const connect = useCallback(() => {
   // Close existing WebSocket before creating new one
   if (wsRef.current) {
-    const oldWs = wsRef.current
-    wsRef.current = null
-    oldWs.close(1000, 'Reconnecting')
+    const oldWs = wsRef.current;
+    wsRef.current = null;
+    oldWs.close(1000, "Reconnecting");
   }
 
-  const ws = new WebSocket(url)
-  wsRef.current = ws
+  const ws = new WebSocket(url);
+  wsRef.current = ws;
 
   ws.onopen = () => {
     // Check if this WebSocket is still current (handles race conditions)
     if (wsRef.current !== ws) {
-      ws.close(1000, 'Stale connection')
-      return
+      ws.close(1000, "Stale connection");
+      return;
     }
     // ... handle open
-  }
+  };
 
   ws.onclose = (event) => {
     // Only process if still current WebSocket
-    if (wsRef.current !== ws) return
-    wsRef.current = null
+    if (wsRef.current !== ws) return;
+    wsRef.current = null;
     // ... handle close/reconnect
-  }
-}, [url])
+  };
+}, [url]);
 
 useEffect(() => {
   // Reset reconnect counter on fresh mount
-  reconnectAttemptRef.current = 0
-  connect()
+  reconnectAttemptRef.current = 0;
+  connect();
 
   return () => {
-    const ws = wsRef.current
+    const ws = wsRef.current;
     if (ws) {
-      wsRef.current = null  // Clear ref BEFORE closing
-      ws.close(1000, 'Component unmounting')
+      wsRef.current = null; // Clear ref BEFORE closing
+      ws.close(1000, "Component unmounting");
     }
-  }
-}, [connect])
+  };
+}, [connect]);
 ```
 
 **Key rules:**
+
 1. **Clear ref before closing** - Set `wsRef.current = null` before calling `close()` to prevent stale callbacks
 2. **Check ref in callbacks** - Always verify `wsRef.current === ws` before processing events
 3. **Reset counters on mount** - Don't set reconnect counters to max during cleanup
@@ -560,23 +592,24 @@ useEffect(() => {
 Use `@uidotdev/usehooks`'s `useLocalStorage` for state that should persist across page refreshes and sync across tabs:
 
 ```typescript
-import { useLocalStorage } from '@uidotdev/usehooks'
+import { useLocalStorage } from "@uidotdev/usehooks";
 
 function useMyHook() {
-  const [persistedState, setPersistedState] = useLocalStorage<MyState | null>('key', null)
+  const [persistedState, setPersistedState] = useLocalStorage<MyState | null>("key", null);
 
   // Keep a ref to the setter for use in callbacks without causing re-renders
-  const setPersistedStateRef = useRef(setPersistedState)
-  setPersistedStateRef.current = setPersistedState
+  const setPersistedStateRef = useRef(setPersistedState);
+  setPersistedStateRef.current = setPersistedState;
 
   const someCallback = useCallback(() => {
     // Use the ref to avoid stale closures and unnecessary deps
-    setPersistedStateRef.current({ ...newState })
-  }, []) // No dependency on setPersistedState needed
+    setPersistedStateRef.current({ ...newState });
+  }, []); // No dependency on setPersistedState needed
 }
 ```
 
 **Use cases:**
+
 - Pending async operations (e.g., image generation requests)
 - User preferences that should sync across tabs
 - Draft state that survives refreshes

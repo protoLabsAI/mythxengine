@@ -7,22 +7,36 @@
     "dev": "vite --clearScreen false",
     "dev:web": "cross-env VITE_SKIP_ELECTRON=true vite --clearScreen false",
     "build": "vite build",
-    "prepare-server": "node scripts/prepare-server.mjs",
-    "build:desktop": "vite build && node scripts/prepare-server.mjs && electron-builder",
-    "build:desktop:dir": "vite build && node scripts/prepare-server.mjs && electron-builder --dir",
-    "build:desktop:mac": "vite build && node scripts/prepare-server.mjs && electron-builder --mac",
-    "build:desktop:win": "vite build && node scripts/prepare-server.mjs && electron-builder --win",
-    "build:desktop:linux": "vite build && node scripts/prepare-server.mjs && electron-builder --linux",
+    "build:desktop": "vite build && electron-builder",
+    "build:desktop:dir": "vite build && electron-builder --dir",
+    "build:desktop:mac": "vite build && electron-builder --mac",
+    "build:desktop:win": "vite build && electron-builder --win",
+    "build:desktop:linux": "vite build && electron-builder --linux",
     "postinstall": "electron-builder install-app-deps"
   },
   "dependencies": {
-    "electron-updater": "^6.8.3"
+    "@mythxengine/desktop-server": "workspace:*",
+    "@rpg-mcp/mythx-theme": "workspace:*",
+    "@uidotdev/usehooks": "^2.4.1",
+    "clsx": "^2.1.1",
+    "electron-updater": "^6.8.3",
+    "express": "^4.21.2",
+    "framer-motion": "^11.0.0",
+    "lucide-react": "^0.563.0",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "react-router-dom": "^7.6.2",
+    "zod": "^3.24.4"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^4.4.0",
     "cross-env": "^7.0.3",
     "electron": "^39.2.7",
     "electron-builder": "^26.7.0",
+    "tailwindcss": "^4",
     "typescript": "^5",
     "vite": "^6.4.0",
     "vite-plugin-electron": "^0.29.0",
@@ -38,24 +52,21 @@
       "dist/**/*",
       "dist-electron/**/*"
     ],
-    "extraResources": [
-      {
-        "from": "server-bundle",
-        "to": "server",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ],
     "mac": {
       "target": [
         {
           "target": "dmg",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         },
         {
           "target": "zip",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ],
       "category": "public.app-category.games",
@@ -66,7 +77,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -78,18 +91,19 @@
       "target": [
         {
           "target": "AppImage",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "deb",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "category": "Game"
     },
-    "asar": true,
-    "asarUnpack": [
-      "node_modules/sharp/**/*"
-    ]
+    "asar": true
   }
 }
