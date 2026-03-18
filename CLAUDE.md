@@ -22,15 +22,6 @@ pnpm clean
 
 # Start the MCP server
 node packages/mcp-server/dist/index.js
-
-# Desktop app (Electron + in-process Express)
-pnpm --filter @mythxengine/desktop dev          # Dev mode with hot reload
-pnpm --filter @mythxengine/desktop build        # Build Vite SPA + Electron
-pnpm --filter @mythxengine/desktop build:desktop       # Full build + installer
-pnpm --filter @mythxengine/desktop build:desktop:dir   # Unpacked build for testing
-pnpm --filter @mythxengine/desktop build:desktop:mac   # macOS installer
-pnpm --filter @mythxengine/desktop build:desktop:win   # Windows installer
-pnpm --filter @mythxengine/desktop build:desktop:linux # Linux installer
 ```
 
 ## Architecture
@@ -40,14 +31,12 @@ pnpm --filter @mythxengine/desktop build:desktop:linux # Linux installer
 ```
 rpg-mcp/
 ├── apps/
-│   ├── web/             # Next.js web app (Payload CMS, WebSocket server)
-│   └── desktop/         # Electron desktop app (Vite SPA + in-process Express)
+│   └── web/             # Next.js web app (Payload CMS, WebSocket server)
 ├── packages/
 │   ├── types/           # Core type definitions (zero deps except zod)
 │   ├── engine/          # Pure game mechanics (RNG, dice, combat)
 │   ├── tools/           # Transport-agnostic shared tools
 │   ├── mcp-server/      # MCP server with tools and state
-│   ├── desktop-server/  # Express API server for Electron (file-based storage)
 │   ├── storage/         # File-based persistence managers
 │   ├── prompts/         # Agent prompts with Langfuse integration
 │   └── worlds/          # World pack schemas and definitions
