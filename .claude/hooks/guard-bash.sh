@@ -21,6 +21,54 @@ STRIPPED=$(echo "$COMMAND" | sed '/<<.*EOF/,/^EOF/d; /<<.*END/,/^END/d')
 # Strip quotes from arguments so "cd '.worktrees/foo'" still matches
 STRIPPED=$(echo "$STRIPPED" | sed "s/['\"]//g")
 
+# Guard: rm -rf with dangerous targets
+if echo "$STRIPPED" | grep -qE 'rm[[:space:]]+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive)[[:space:]]+(/|/[[:space:]]|\*|~[[:space:]]|~$|\.\.[[:space:]]|\.\.$)'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: rm -rf with root, wildcard, home, or parent-directory target is not allowed. Specify a precise path."
+    }
+  }'
+  exit 0
+fi
+
+# Guard: rm -rf / (root filesystem wipe, various forms)
+if echo "$STRIPPED" | grep -qE 'rm[[:space:]]+((-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)[[:space:]]+)+/$'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: rm -rf / is never allowed."
+    }
+  }'
+  exit 0
+fi
+
+# Guard: git reset --hard
+if echo "$STRIPPED" | grep -qE 'git[[:space:]]+reset[[:space:]]+--hard'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: git reset --hard discards uncommitted changes permanently. Use git stash or git checkout -- <file> for targeted rollbacks."
+    }
+  }'
+  exit 0
+fi
+
+# Guard: git clean -f (force-removes untracked files)
+if echo "$STRIPPED" | grep -qE 'git[[:space:]]+clean[[:space:]]+.*-[a-zA-Z]*f'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "BLOCKED: git clean -f permanently deletes untracked files. Use git clean -n first to preview, or remove files individually."
+    }
+  }'
+  exit 0
+fi
+
 # Guard: cd into worktree paths
 if echo "$STRIPPED" | grep -qE '(^[[:space:]]*|&&[[:space:]]*|\|\|[[:space:]]*|;[[:space:]]*)cd[[:space:]]+[^ ]*\.worktrees'; then
   jq -n '{
