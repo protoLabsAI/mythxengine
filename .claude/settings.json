@@ -1,4 +1,8 @@
 {
+  "statusLine": {
+    "type": "command",
+    "command": ".claude/statusline.sh"
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -13,11 +17,67 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/handle-mcp-failure.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__save_generation_result",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/validate-world-save.sh"
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
             "command": "jq -r '.tool_input.file_path // empty' | xargs -I {} sh -c 'case \"{}\" in *.ts|*.tsx|*.js|*.jsx|*.json|*.css|*.md|*.html|*.yml|*.yaml) npx prettier --write \"{}\" || true ;; esac'"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/pre-compact-save-state.sh"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/session-context.sh"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/session-context.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/evaluate-session.js"
           }
         ]
       }
