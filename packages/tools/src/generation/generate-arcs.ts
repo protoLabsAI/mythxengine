@@ -17,10 +17,7 @@ export const GenerateArcsInputSchema = z.object({
     .max(10)
     .optional()
     .describe("Number of arcs to generate (default: from world seed or 2)"),
-  focusOn: z
-    .array(z.string())
-    .optional()
-    .describe("Specific arc seeds to focus on (by name)"),
+  focusOn: z.array(z.string()).optional().describe("Specific arc seeds to focus on (by name)"),
 });
 
 export type GenerateArcsInput = z.infer<typeof GenerateArcsInputSchema>;
@@ -41,7 +38,7 @@ interface WorldSeedForArcs {
   aesthetic: { tone: string; themes: string[] };
   coreConflict: string;
   arcSeeds?: Array<{ name: string; concept: string; structure?: string }>;
-  npcSeeds: Array<{ name: string; concept: string }>;
+  npcSeeds: Array<{ id?: string; name: string; concept: string }>;
 }
 
 export const generateArcsTool = defineSharedTool({
@@ -63,8 +60,7 @@ export const generateArcsTool = defineSharedTool({
     const worldSeed = session.generation.worldSeed as WorldSeedForArcs;
 
     // Get existing situations for references - be defensive about undefined
-    const existingSituations = (session.generation.generatedContent?.situations ??
-      []) as Array<{
+    const existingSituations = (session.generation.generatedContent?.situations ?? []) as Array<{
       id: string;
       name: string;
       description: string;
@@ -127,14 +123,36 @@ Tone: ${worldSeed.aesthetic.tone}
 Themes: ${worldSeed.aesthetic.themes.join(", ")}
 Core Conflict: ${worldSeed.coreConflict}
 
-${arcSeeds.length > 0 ? `Arc seeds to develop:\n${arcSeeds.slice(0, count).map((a, i) => `${i + 1}. ${a.name}: ${a.concept}${a.structure ? ` (structure: ${a.structure})` : ""}`).join("\n")}` : "Create arcs that explore the core conflict from different angles."}
+${
+  arcSeeds.length > 0
+    ? `Arc seeds to develop:\n${arcSeeds
+        .slice(0, count)
+        .map(
+          (a, i) =>
+            `${i + 1}. ${a.name}: ${a.concept}${a.structure ? ` (structure: ${a.structure})` : ""}`
+        )
+        .join("\n")}`
+    : "Create arcs that explore the core conflict from different angles."
+}
 
 Existing Situations to organize into arcs:
 ${situationList}
 
 NPCs available for key roles:
 ${worldSeed.npcSeeds.map((n) => `- ${n.name}: ${n.concept}`).join("\n")}
+${
+  worldSeed.npcSeeds.some((s) => s.id)
+    ? `
+ID Manifest:
+NPC IDs: ${worldSeed.npcSeeds
+        .filter((s) => s.id)
+        .map((s) => `${s.id}: ${s.name}`)
+        .join(", ")}
 
+IMPORTANT: Reference NPC IDs in gmGuidance.keyNpcs[]. For situationIds[], reference situation IDs that exist or will be generated.
+`
+    : ""
+}
 Output a JSON object:
 {
   "arcs": [

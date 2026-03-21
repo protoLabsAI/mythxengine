@@ -12,20 +12,12 @@ import { buildRulesPromptSection, buildMonsterHPGuidelines } from "./rules-promp
 
 export const GenerateMonstersInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  count: z
-    .number()
-    .min(1)
-    .max(20)
-    .optional()
-    .describe("Number of monsters to generate"),
+  count: z.number().min(1).max(20).optional().describe("Number of monsters to generate"),
   threatTiers: z
     .array(z.enum(["minion", "standard", "elite", "boss"]))
     .optional()
     .describe("Filter by threat tiers"),
-  focusOn: z
-    .array(z.string())
-    .optional()
-    .describe("Specific monster seeds to focus on (by name)"),
+  focusOn: z.array(z.string()).optional().describe("Specific monster seeds to focus on (by name)"),
 });
 
 export type GenerateMonstersInput = z.infer<typeof GenerateMonstersInputSchema>;
@@ -46,14 +38,14 @@ interface WorldSeedForMonsters {
   aesthetic: { visualStyle: string; tone: string; themes: string[] };
   settings: { lethality: string; magicLevel: string; supernaturalPresence: string };
   coreConflict: string;
-  monsterSeeds: Array<{ name: string; concept: string; threat: string }>;
+  monsterSeeds: Array<{ id?: string; name: string; concept: string; threat: string }>;
+  locationSeeds?: Array<{ id?: string; name: string; concept: string }>;
   rules?: WorldRulesConfig;
 }
 
 export const generateMonstersTool = defineSharedTool({
   name: "generate_monsters",
-  description:
-    "Generate monsters based on the world seed. Returns a prompt for LLM execution.",
+  description: "Generate monsters based on the world seed. Returns a prompt for LLM execution.",
   inputSchema: GenerateMonstersInputSchema,
 
   handler: async (input, ctx): Promise<GenerateMonstersOutput> => {
@@ -77,9 +69,7 @@ export const generateMonstersTool = defineSharedTool({
     }
     if (input.threatTiers) {
       filteredSeeds = filteredSeeds.filter((m) =>
-        input.threatTiers!.includes(
-          m.threat as "minion" | "standard" | "elite" | "boss"
-        )
+        input.threatTiers!.includes(m.threat as "minion" | "standard" | "elite" | "boss")
       );
     }
 
@@ -147,6 +137,12 @@ Supernatural Presence: ${worldSeed.settings.supernaturalPresence}
 
 Monster seeds to develop:
 ${monsterSeeds.map((m, i) => `${i + 1}. ${m.name} (${m.threat}): ${m.concept}`).join("\n")}
+
+ID Manifest (use these exact IDs):
+Monster IDs: ${monsterSeeds.map((s) => `${s.id || `monster:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name} (${s.threat})`).join(", ")}
+Location IDs for habitat references: ${worldSeed.locationSeeds?.map((s) => `${s.id || `location:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name}`).join(", ") || "none available"}
+
+IMPORTANT: Use the monster IDs above as-is for each monster you generate.
 
 Output a JSON object:
 {

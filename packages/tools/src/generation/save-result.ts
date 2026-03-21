@@ -70,9 +70,7 @@ export interface SaveGenerationResultOutput {
 /**
  * Clamp ability values to valid range [-3, 3]
  */
-function clampAbilities(
-  abilities: Record<string, number>
-): Record<string, number> {
+function clampAbilities(abilities: Record<string, number>): Record<string, number> {
   const clamped: Record<string, number> = {};
   for (const [key, value] of Object.entries(abilities)) {
     if (typeof value === "number") {
@@ -108,9 +106,7 @@ function clampAbilitiesInContent(content: unknown): unknown {
         const starting = value as Record<string, unknown>;
         result[key] = {
           ...starting,
-          abilities: clampAbilities(
-            starting.abilities as Record<string, number>
-          ),
+          abilities: clampAbilities(starting.abilities as Record<string, number>),
         };
       } else {
         result[key] = clampAbilitiesInContent(value);
@@ -181,9 +177,7 @@ function parseResultByType(
           normalizedResult && typeof normalizedResult === "object"
             ? (normalizedResult as Record<string, unknown>)
             : {};
-        archetypes = z
-          .array(WorldArchetypeSchema)
-          .parse(jsonResult.archetypes || normalizedResult);
+        archetypes = z.array(WorldArchetypeSchema).parse(jsonResult.archetypes || normalizedResult);
       }
       return { parsed: archetypes, ids: archetypes.map((a) => a.id) };
     }
@@ -197,9 +191,7 @@ function parseResultByType(
           normalizedResult && typeof normalizedResult === "object"
             ? (normalizedResult as Record<string, unknown>)
             : {};
-        monsters = z
-          .array(WorldMonsterSchema)
-          .parse(jsonResult.monsters || normalizedResult);
+        monsters = z.array(WorldMonsterSchema).parse(jsonResult.monsters || normalizedResult);
       }
       return { parsed: monsters, ids: monsters.map((m) => m.id) };
     }
@@ -213,9 +205,7 @@ function parseResultByType(
           normalizedResult && typeof normalizedResult === "object"
             ? (normalizedResult as Record<string, unknown>)
             : {};
-        items = z
-          .array(WorldItemSchema)
-          .parse(jsonResult.items || normalizedResult);
+        items = z.array(WorldItemSchema).parse(jsonResult.items || normalizedResult);
       }
       return { parsed: items, ids: items.map((i) => i.id) };
     }
@@ -229,9 +219,7 @@ function parseResultByType(
           normalizedResult && typeof normalizedResult === "object"
             ? (normalizedResult as Record<string, unknown>)
             : {};
-        encounters = z
-          .array(WorldEncounterSchema)
-          .parse(jsonResult.encounters || normalizedResult);
+        encounters = z.array(WorldEncounterSchema).parse(jsonResult.encounters || normalizedResult);
       }
       return { parsed: encounters, ids: encounters.map((e) => e.id) };
     }
@@ -245,9 +233,7 @@ function parseResultByType(
           normalizedResult && typeof normalizedResult === "object"
             ? (normalizedResult as Record<string, unknown>)
             : {};
-        locations = z
-          .array(WorldLocationSchema)
-          .parse(jsonResult.locations || normalizedResult);
+        locations = z.array(WorldLocationSchema).parse(jsonResult.locations || normalizedResult);
       }
       return { parsed: locations, ids: locations.map((l) => l.id) };
     }
@@ -275,9 +261,7 @@ function parseResultByType(
           normalizedResult && typeof normalizedResult === "object"
             ? (normalizedResult as Record<string, unknown>)
             : {};
-        narrative = NarrativeGuidanceSchema.parse(
-          jsonResult.narrative || normalizedResult
-        );
+        narrative = NarrativeGuidanceSchema.parse(jsonResult.narrative || normalizedResult);
       }
       return { parsed: narrative, ids: ["narrative"] };
     }
@@ -291,9 +275,7 @@ function parseResultByType(
           normalizedResult && typeof normalizedResult === "object"
             ? (normalizedResult as Record<string, unknown>)
             : {};
-        situations = z
-          .array(WorldSituationSchema)
-          .parse(jsonResult.situations || normalizedResult);
+        situations = z.array(WorldSituationSchema).parse(jsonResult.situations || normalizedResult);
       }
       return { parsed: situations, ids: situations.map((s) => s.id) };
     }
@@ -331,17 +313,13 @@ function parseResultByType(
 
     case "expand_npc": {
       const jsonResult = normalizedResult as Record<string, unknown>;
-      const expanded = ExpandedNPCSchema.parse(
-        jsonResult.expandedNPC || normalizedResult
-      );
+      const expanded = ExpandedNPCSchema.parse(jsonResult.expandedNPC || normalizedResult);
       return { parsed: expanded, ids: [expanded.id] };
     }
 
     case "expand_monster": {
       const jsonResult = normalizedResult as Record<string, unknown>;
-      const expanded = ExpandedMonsterSchema.parse(
-        jsonResult.expandedMonster || normalizedResult
-      );
+      const expanded = ExpandedMonsterSchema.parse(jsonResult.expandedMonster || normalizedResult);
       return { parsed: expanded, ids: [expanded.id] };
     }
 
@@ -431,65 +409,92 @@ export const saveGenerationResultTool = defineSharedTool({
       exp.npcs ??= [];
       exp.monsters ??= [];
 
+      // Deduplicated push: skip entities whose ID already exists in the array
+      function dedupPush<T extends { id: string }>(arr: T[], items: T[]): void {
+        const existingIds = new Set(arr.map((e) => e.id));
+        for (const item of items) {
+          if (!existingIds.has(item.id)) {
+            arr.push(item);
+            existingIds.add(item.id);
+          }
+        }
+      }
+
       // Store the parsed result in the appropriate location
       switch (step.type) {
         case "seed":
           session.generation.worldSeed = parsed as WorldSeed;
           break;
         case "archetypes":
-          session.generation.generatedContent.archetypes.push(
-            ...(parsed as WorldArchetype[])
+          dedupPush(
+            session.generation.generatedContent.archetypes as Array<{ id: string }>,
+            parsed as WorldArchetype[]
           );
           break;
         case "monsters":
-          session.generation.generatedContent.monsters.push(
-            ...(parsed as WorldMonster[])
+          dedupPush(
+            session.generation.generatedContent.monsters as Array<{ id: string }>,
+            parsed as WorldMonster[]
           );
           break;
         case "items":
-          session.generation.generatedContent.items.push(
-            ...(parsed as WorldItem[])
+          dedupPush(
+            session.generation.generatedContent.items as Array<{ id: string }>,
+            parsed as WorldItem[]
           );
           break;
         case "encounters":
-          session.generation.generatedContent.encounters.push(
-            ...(parsed as WorldEncounter[])
+          dedupPush(
+            session.generation.generatedContent.encounters as Array<{ id: string }>,
+            parsed as WorldEncounter[]
           );
           break;
         case "locations":
-          session.generation.generatedContent.locations.push(
-            ...(parsed as WorldLocation[])
+          dedupPush(
+            session.generation.generatedContent.locations as Array<{ id: string }>,
+            parsed as WorldLocation[]
           );
           break;
         case "npcs":
-          session.generation.generatedContent.npcs.push(
-            ...(parsed as WorldNPC[])
+          dedupPush(
+            session.generation.generatedContent.npcs as Array<{ id: string }>,
+            parsed as WorldNPC[]
           );
           break;
         case "narrative":
           session.generation.generatedContent.narrative = parsed as NarrativeGuidance;
           break;
         case "situations":
-          session.generation.generatedContent.situations.push(
-            ...(parsed as WorldSituation[])
+          dedupPush(
+            session.generation.generatedContent.situations as Array<{ id: string }>,
+            parsed as WorldSituation[]
           );
           break;
         case "arcs":
-          session.generation.generatedContent.arcs.push(
-            ...(parsed as WorldArc[])
+          dedupPush(
+            session.generation.generatedContent.arcs as Array<{ id: string }>,
+            parsed as WorldArc[]
           );
           break;
         case "expand_location":
-          session.generation.expansions.locations.push(parsed as ExpandedLocation);
+          dedupPush(session.generation.expansions.locations as Array<{ id: string }>, [
+            parsed as ExpandedLocation,
+          ]);
           break;
         case "expand_archetype":
-          session.generation.expansions.archetypes.push(parsed as ExpandedArchetype);
+          dedupPush(session.generation.expansions.archetypes as Array<{ id: string }>, [
+            parsed as ExpandedArchetype,
+          ]);
           break;
         case "expand_npc":
-          session.generation.expansions.npcs.push(parsed as ExpandedNPC);
+          dedupPush(session.generation.expansions.npcs as Array<{ id: string }>, [
+            parsed as ExpandedNPC,
+          ]);
           break;
         case "expand_monster":
-          session.generation.expansions.monsters.push(parsed as ExpandedMonster);
+          dedupPush(session.generation.expansions.monsters as Array<{ id: string }>, [
+            parsed as ExpandedMonster,
+          ]);
           break;
       }
 
@@ -507,20 +512,17 @@ export const saveGenerationResultTool = defineSharedTool({
     step.completedAt = new Date().toISOString();
 
     // Update overall status
-    const hasInProgress = session.generation.history.some(
-      (s) => s.status === "in_progress"
-    );
+    const hasInProgress = session.generation.history.some((s) => s.status === "in_progress");
     if (!hasInProgress) {
       if (session.generation.status === "seeding") {
         session.generation.status = "generating";
       } else if (session.generation.status === "expanding") {
         // Check if all expansion steps are completed
-        const expansionSteps = session.generation.history.filter(
-          (s) => s.type.startsWith("expand_")
+        const expansionSteps = session.generation.history.filter((s) =>
+          s.type.startsWith("expand_")
         );
         const allExpanded =
-          expansionSteps.length === 0 ||
-          expansionSteps.every((s) => s.status === "completed");
+          expansionSteps.length === 0 || expansionSteps.every((s) => s.status === "completed");
         if (allExpanded) {
           session.generation.status = "generating";
         }

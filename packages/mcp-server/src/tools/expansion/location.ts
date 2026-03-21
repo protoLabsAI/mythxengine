@@ -8,7 +8,6 @@ import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
 import { sessionManager } from "../../state/manager.js";
-import { readManifest, writeManifest, addManifestStep } from "../../state/generation-helpers.js";
 
 const ExpandLocationInput = z.object({
   sessionId: z.string(),
@@ -92,14 +91,6 @@ export const expandLocationTool: MCPToolEntry = {
     });
     session.generation.status = "expanding";
     await sessionManager.save(session);
-
-    // Update manifest
-    const manifest = await readManifest(input.sessionId);
-    if (manifest) {
-      addManifestStep(manifest, "expand_location", `expansions/location-${input.locationId}.json`);
-      manifest.status = "expanding";
-      await writeManifest(input.sessionId, manifest);
-    }
 
     const systemPrompt = `You are expanding a location for a tabletop RPG. Add detailed areas, random encounters, and treasure while maintaining consistency with the existing description.
 

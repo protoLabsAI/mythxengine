@@ -42,7 +42,9 @@ interface WorldSeedForArchetypes {
   aesthetic: { visualStyle: string; tone: string; themes: string[] };
   settings: { lethality: string; magicLevel: string; technologyLevel: string };
   coreConflict: string;
-  archetypeSeeds: Array<{ name: string; concept: string }>;
+  archetypeSeeds: Array<{ id?: string; name: string; concept: string }>;
+  locationSeeds?: Array<{ id?: string; name: string; concept: string }>;
+  itemSeeds?: Array<{ id?: string; name: string; kind?: string }>;
   rules?: WorldRulesConfig;
 }
 
@@ -121,6 +123,13 @@ Magic Level: ${worldSeed.settings.magicLevel}
 
 Archetype seeds to develop:
 ${archetypeSeeds.map((a, i) => `${i + 1}. ${a.name}: ${a.concept}`).join("\n")}
+
+ID Manifest (use these exact IDs — do not invent new ones):
+Archetype IDs: ${archetypeSeeds.map((s) => `${s.id || `archetype:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name}`).join(", ")}
+Item IDs available for starting equipment: ${worldSeed.itemSeeds?.map((s) => `${s.id || `item:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name} (${s.kind || "misc"})`).join(", ") || "generate item:slug-name IDs"}
+Location IDs: ${worldSeed.locationSeeds?.map((s) => `${s.id || `location:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name}`).join(", ") || "none available"}
+
+IMPORTANT: Use the archetype IDs above as-is. Reference item IDs from the manifest for startingItems arrays.
 
 Output a JSON object:
 {
