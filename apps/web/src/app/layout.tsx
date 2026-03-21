@@ -3,6 +3,7 @@
 import "./globals.css";
 import { Analytics } from "@/components/Analytics";
 import { OfflineBanner } from "@/components/ui/offline-banner";
+import { PWATitleBar } from "@/components/layouts/PWATitleBar";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useEffect, useState } from "react";
 
@@ -39,6 +40,7 @@ export default function RootLayout({
         <link rel="manifest" href="/manifest.json" />
       </head>
       <body>
+        <PWATitleBar appName="AutoMaker" />
         <OfflineBanner
           isOffline={isOffline}
           onDismiss={() => setDismissed(true)}

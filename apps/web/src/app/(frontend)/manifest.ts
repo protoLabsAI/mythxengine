@@ -1,12 +1,13 @@
-import type { MetadataRoute } from "next";
+import type { NextRequest } from "next/server";
 
-export default function manifest(): MetadataRoute.Manifest {
-  return {
+export async function GET(_request: NextRequest): Promise<Response> {
+  const manifest = {
     name: "MythX Engine",
     short_name: "MythX",
     description: "An AI-powered tabletop RPG engine",
     start_url: "/",
     display: "standalone",
+    display_override: ["window-controls-overlay", "standalone"],
     background_color: "#0a0a0f",
     theme_color: "#7c3aed",
     orientation: "portrait-primary",
@@ -31,4 +32,10 @@ export default function manifest(): MetadataRoute.Manifest {
       },
     ],
   };
+
+  return new Response(JSON.stringify(manifest), {
+    headers: {
+      "Content-Type": "application/manifest+json",
+    },
+  });
 }
