@@ -14,10 +14,13 @@
  */
 
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
-import config from "@/payload.config";
+import { getDb, findPushSubscriptionsByUser, deletePushSubscriptionById } from "@rpg-mcp/storage";
 import webpush from "web-push";
 import { z } from "zod";
+import { join } from "path";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 // Configure VAPID details lazily (only when env vars are available)
 function getVapidConfig() {
@@ -76,25 +79,11 @@ export async function POST(request: Request) {
     const vapid = getVapidConfig();
     webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
 
-    // Fetch subscriptions for userId
-    const payload = await getPayload({ config });
-    const result = await payload.find({
-      collection: "push-subscriptions",
-      where: {
-        and: [
-          { userId: { equals: userId } },
-          {
-            or: [
-              { expiresAt: { exists: false } },
-              { expiresAt: { greater_than: new Date().toISOString() } },
-            ],
-          },
-        ],
-      },
-      limit: 100,
-    });
+    // Fetch subscriptions for userId (already filters expired)
+    const db = getDb(DB_PATH);
+    const subs = findPushSubscriptionsByUser(db, userId);
 
-    if (result.docs.length === 0) {
+    if (subs.length === 0) {
       return NextResponse.json({ message: "No active subscriptions found", sent: 0, failed: 0 });
     }
 
@@ -109,15 +98,15 @@ export async function POST(request: Request) {
 
     let sent = 0;
     let failed = 0;
-    const expiredIds: string[] = [];
+    const expiredIds: number[] = [];
 
     await Promise.all(
-      result.docs.map(async (sub) => {
+      subs.map(async (sub) => {
         const subscription: webpush.PushSubscription = {
-          endpoint: sub.endpoint as string,
+          endpoint: sub.endpoint,
           keys: {
-            auth: sub.authKey as string,
-            p256dh: sub.p256dhKey as string,
+            auth: sub.auth_key,
+            p256dh: sub.p256dh_key,
           },
         };
 
@@ -138,7 +127,7 @@ export async function POST(request: Request) {
               (err as { statusCode?: number }).statusCode === 410 ||
               (err as { statusCode?: number }).statusCode === 404
             ) {
-              expiredIds.push(sub.id as string);
+              expiredIds.push(sub.id);
               break;
             }
             // For other errors, retry once
@@ -151,24 +140,25 @@ export async function POST(request: Request) {
         if (lastErr) {
           failed++;
           console.error(
-            `[/api/push/send] Failed to send to ${(sub.endpoint as string).slice(0, 50)}:`,
+            `[/api/push/send] Failed to send to ${sub.endpoint.slice(0, 50)}:`,
             lastErr.message
           );
         }
       })
     );
 
-    // Clean up expired subscriptions (fire-and-forget)
+    // Clean up expired subscriptions
     if (expiredIds.length > 0) {
-      Promise.all(
-        expiredIds.map((id) =>
-          payload
-            .delete({ collection: "push-subscriptions", id })
-            .catch((e) =>
-              console.warn("[/api/push/send] Failed to delete expired subscription:", e.message)
-            )
-        )
-      ).catch(() => {});
+      for (const id of expiredIds) {
+        try {
+          deletePushSubscriptionById(db, id);
+        } catch (e) {
+          console.warn(
+            "[/api/push/send] Failed to delete expired subscription:",
+            (e as Error).message
+          );
+        }
+      }
     }
 
     return NextResponse.json({ sent, failed });

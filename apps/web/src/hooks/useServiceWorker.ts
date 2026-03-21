@@ -68,9 +68,9 @@ export function useServiceWorker(): UseServiceWorkerReturn {
           if (!installingWorker) return;
 
           installingWorker.addEventListener("statechange", () => {
-            if (installingWorker.state === "waiting") {
+            if ((installingWorker.state as string) === "waiting") {
               // Only show update toast if there is already an active controller
-              if (registration.controller !== null) {
+              if ((registration as unknown as { controller: unknown }).controller !== null) {
                 registrationRef.current = registration;
                 if (!cancelled) {
                   setUpdateAvailable(true);

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
-import config from "@/payload.config";
+import { getDb, getWorldCompiled } from "@rpg-mcp/storage";
+import { join } from "path";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 /**
  * Archetype type for API response
@@ -33,42 +36,20 @@ interface ArchetypeResponse {
  * GET /api/worlds/[worldId]/archetypes
  * Fetch archetypes from a world pack
  */
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ worldId: string }> }
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
   const { worldId } = await params;
 
   try {
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
-    // Fetch the world by packId
-    const result = await payload.find({
-      collection: "worlds",
-      where: {
-        packId: { equals: worldId },
-      },
-      limit: 1,
-    });
+    // Fetch the compiled world data
+    const compiledJson = getWorldCompiled(db, worldId);
 
-    if (result.docs.length === 0) {
-      return NextResponse.json(
-        { error: "World not found", archetypes: [] },
-        { status: 404 }
-      );
+    if (!compiledJson) {
+      return NextResponse.json({ error: "World not found", archetypes: [] }, { status: 404 });
     }
 
-    const world = result.docs[0];
-
-    // Check for compiled data
-    if (!world.compiled || typeof world.compiled !== "object") {
-      return NextResponse.json(
-        { error: "World has no compiled data", archetypes: [] },
-        { status: 404 }
-      );
-    }
-
-    const compiled = world.compiled as {
+    let compiled: {
       archetypes?: Record<
         string,
         {
@@ -88,6 +69,15 @@ export async function GET(
         }
       >;
     };
+
+    try {
+      compiled = JSON.parse(compiledJson);
+    } catch {
+      return NextResponse.json(
+        { error: "World has invalid compiled data", archetypes: [] },
+        { status: 404 }
+      );
+    }
 
     // Extract archetypes from compiled data
     const archetypesRecord = compiled.archetypes ?? {};

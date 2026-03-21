@@ -4,7 +4,7 @@
  * These tests capture the current behavior of:
  * 1. The tool execute route request schema (POST /api/tools/execute)
  * 2. The allSharedTools registry (which tools are available)
- * 3. The createPayloadToolContext interface contract
+ * 3. The createSqliteToolContext interface contract
  *
  * Any migration must preserve these contracts.
  */
@@ -200,9 +200,9 @@ describe("Tool Execute API: GET endpoint contract", () => {
 
 // ─── PayloadToolContext Interface Contract ────────────────────────────────────
 
-describe("createPayloadToolContext: interface contract", () => {
+describe("createSqliteToolContext: interface contract", () => {
   it("returns a ToolContext with sessions, worldPacks, eventBus, getRules", () => {
-    // Documents the shape of ToolContext - the contract for createPayloadToolContext
+    // Documents the shape of ToolContext - the contract for createSqliteToolContext
     // We test the shape without importing the function (which requires Payload runtime)
     const toolContextShape = {
       sessions: {
@@ -252,9 +252,11 @@ describe("createPayloadToolContext: interface contract", () => {
   });
 
   it("session manager getOrCreate creates new session when missing", async () => {
-    const mockGetOrCreate = vi.fn().mockImplementation((id: string, name?: string) =>
-      Promise.resolve({ metadata: { id, name: name || `Session ${id}` } })
-    );
+    const mockGetOrCreate = vi
+      .fn()
+      .mockImplementation((id: string, name?: string) =>
+        Promise.resolve({ metadata: { id, name: name || `Session ${id}` } })
+      );
 
     const session = await mockGetOrCreate("new-session-id", "My Campaign");
     expect(session.metadata.id).toBe("new-session-id");

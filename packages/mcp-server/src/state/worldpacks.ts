@@ -1,24 +1,25 @@
 /**
  * World pack persistence
  *
- * Delegates to @rpg-mcp/storage for world pack management.
+ * Delegates to @rpg-mcp/storage SQLite manager for world pack management.
  * Helper functions (getWorldBooksDir, getRulesDir) remain local.
  */
 
 import { join } from "path";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
-import { FileWorldPackManager } from "@rpg-mcp/storage";
+import { getDb, SqliteWorldPackManager } from "@rpg-mcp/storage";
 
-// Default data directory
+// Default data directory and database path
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 const BOOKS_DIR = join(DATA_DIR, "books");
 const RULES_DIR = join(DATA_DIR, "rules");
 
 // ============================================================================
-// World Pack Manager (delegated to @rpg-mcp/storage)
+// World Pack Manager (SQLite-backed via @rpg-mcp/storage)
 // ============================================================================
 
-const _fileWorldPackManager = new FileWorldPackManager(DATA_DIR);
+const _sqliteWorldPackManager = new SqliteWorldPackManager(getDb(DB_PATH));
 
 /**
  * Get the directory for a world's generated books
@@ -35,31 +36,31 @@ export function getRulesDir(): string {
 }
 
 /**
- * Save a world pack to disk
+ * Save a world pack
  */
 export async function saveWorldPack(packId: string, worldPack: WorldContentPack): Promise<void> {
-  return _fileWorldPackManager.save(packId, worldPack);
+  return _sqliteWorldPackManager.save(packId, worldPack);
 }
 
 /**
- * Load a world pack from disk
+ * Load a world pack
  */
 export async function loadWorldPack(packId: string): Promise<WorldContentPack | null> {
-  return _fileWorldPackManager.get(packId);
+  return _sqliteWorldPackManager.get(packId);
 }
 
 /**
  * Delete a world pack
  */
 export async function deleteWorldPack(packId: string): Promise<void> {
-  return _fileWorldPackManager.delete(packId);
+  return _sqliteWorldPackManager.delete(packId);
 }
 
 /**
  * List all world packs
  */
 export async function listWorldPacks(): Promise<string[]> {
-  return _fileWorldPackManager.list();
+  return _sqliteWorldPackManager.list();
 }
 
 /**
@@ -67,23 +68,27 @@ export async function listWorldPacks(): Promise<string[]> {
  */
 export class WorldPackManager {
   async get(packId: string): Promise<WorldContentPack | null> {
-    return _fileWorldPackManager.get(packId);
+    return _sqliteWorldPackManager.get(packId);
+  }
+
+  async getSummary(packId: string): Promise<WorldContentPack | null> {
+    return _sqliteWorldPackManager.getSummary(packId);
   }
 
   async save(packId: string, pack: WorldContentPack): Promise<void> {
-    return _fileWorldPackManager.save(packId, pack);
+    return _sqliteWorldPackManager.save(packId, pack);
   }
 
   async delete(packId: string): Promise<void> {
-    return _fileWorldPackManager.delete(packId);
+    return _sqliteWorldPackManager.delete(packId);
   }
 
   async list(): Promise<string[]> {
-    return _fileWorldPackManager.list();
+    return _sqliteWorldPackManager.list();
   }
 
   clearCache(): void {
-    _fileWorldPackManager.clearCache();
+    _sqliteWorldPackManager.clearCache();
   }
 }
 

@@ -2,18 +2,26 @@
  * POST /api/push/subscribe
  *
  * Registers a Web Push subscription for the current user (identified by
- * IP address in anonymous-session mode, or Payload user if authenticated).
+ * IP address in anonymous-session mode).
  *
  * Request body: PushSubscription JSON (endpoint, keys.auth, keys.p256dh)
  * Returns: 201 Created | 409 Conflict (already subscribed) | 400 | 429 | 500
  */
 
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
-import config from "@/payload.config";
+import {
+  getDb,
+  findPushSubscription,
+  createPushSubscription,
+  updatePushSubscriptionAccess,
+} from "@rpg-mcp/storage";
 import { hashEndpoint } from "@/lib/crypto";
 import { isRateLimited, getRetryAfterSeconds } from "@/lib/rateLimit";
 import { z } from "zod";
+import { join } from "path";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 const MAX_REQUESTS = 10;
 const WINDOW_MS = 60_000; // 1 minute
@@ -69,41 +77,25 @@ export async function POST(request: Request) {
     // Use IP as anonymous user ID (can be replaced with actual user ID when auth is added)
     const userId = ip;
 
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
-    // Check for existing subscription (upsert semantics)
-    const existing = await payload.find({
-      collection: "push-subscriptions",
-      where: {
-        and: [{ userId: { equals: userId } }, { endpointHash: { equals: endpointHash } }],
-      },
-      limit: 1,
-    });
+    // Check for existing subscription
+    const existing = findPushSubscription(db, endpointHash);
 
-    if (existing.docs.length > 0) {
+    if (existing && existing.user_id === userId) {
       // Update lastAccessedAt
-      await payload.update({
-        collection: "push-subscriptions",
-        id: existing.docs[0].id as string,
-        data: {
-          lastAccessedAt: new Date().toISOString(),
-        },
-      });
+      updatePushSubscriptionAccess(db, endpointHash);
       return NextResponse.json({ message: "Subscription already registered" }, { status: 409 });
     }
 
     // Create subscription
-    await payload.create({
-      collection: "push-subscriptions",
-      data: {
-        userId,
-        endpoint,
-        endpointHash,
-        authKey: keys.auth,
-        p256dhKey: keys.p256dh,
-        expiresAt: expirationTime ? new Date(expirationTime).toISOString() : undefined,
-        lastAccessedAt: new Date().toISOString(),
-      },
+    createPushSubscription(db, {
+      userId,
+      endpoint,
+      endpointHash,
+      authKey: keys.auth,
+      p256dhKey: keys.p256dh,
+      expiresAt: expirationTime ? new Date(expirationTime).toISOString() : undefined,
     });
 
     return NextResponse.json({ message: "Subscription registered" }, { status: 201 });

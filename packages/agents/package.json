@@ -50,7 +50,7 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^22.19.11",
     "cross-env": "^7.0.3",
     "tsup": "^8.0.1",
     "typescript": "^5.7.0",

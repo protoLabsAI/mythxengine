@@ -7,12 +7,8 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
-import {
-  sessionManager,
-  readManifest,
-  writeManifest,
-  addManifestStep,
-} from "../../state/manager.js";
+import { sessionManager } from "../../state/manager.js";
+import { readManifest, writeManifest, addManifestStep } from "../../state/generation-helpers.js";
 
 const ExpandArchetypeInput = z.object({
   sessionId: z.string(),
@@ -24,7 +20,8 @@ const ExpandArchetypeInput = z.object({
  */
 export const expandArchetypeTool: MCPToolEntry = {
   name: "expand_archetype",
-  description: "Expand an archetype with additional detail (skill progression, party role, RP hooks). Returns a prompt for LLM execution.",
+  description:
+    "Expand an archetype with additional detail (skill progression, party role, RP hooks). Returns a prompt for LLM execution.",
   inputSchema: {
     type: "object",
     properties: {
@@ -53,20 +50,20 @@ export const expandArchetypeTool: MCPToolEntry = {
 
     // Find the archetype
     const archetypes = session.generation.generatedContent.archetypes as Array<{ id: string }>;
-    const archetype = archetypes.find(
-      (a) => a.id === input.archetypeId
-    ) as {
-      id: string;
-      name: string;
-      tagline: string;
-      description: string;
-      starting: { abilities: Record<string, number>; hp: number; maxHp: number };
-      startingItems: string[];
-      features: Array<{ id: string; name: string; description: string }>;
-      playstyle: string;
-      background: string;
-      flavor: string;
-    } | undefined;
+    const archetype = archetypes.find((a) => a.id === input.archetypeId) as
+      | {
+          id: string;
+          name: string;
+          tagline: string;
+          description: string;
+          starting: { abilities: Record<string, number>; hp: number; maxHp: number };
+          startingItems: string[];
+          features: Array<{ id: string; name: string; description: string }>;
+          playstyle: string;
+          background: string;
+          flavor: string;
+        }
+      | undefined;
 
     if (!archetype) {
       throw new Error(`Archetype not found: ${input.archetypeId}`);
@@ -74,9 +71,7 @@ export const expandArchetypeTool: MCPToolEntry = {
 
     // Check if already expanded
     const expandedArchetypes = session.generation.expansions.archetypes as Array<{ id: string }>;
-    const alreadyExpanded = expandedArchetypes.find(
-      (a) => a.id === input.archetypeId
-    );
+    const alreadyExpanded = expandedArchetypes.find((a) => a.id === input.archetypeId);
     if (alreadyExpanded) {
       throw new Error(`Archetype already expanded: ${input.archetypeId}`);
     }
@@ -84,8 +79,13 @@ export const expandArchetypeTool: MCPToolEntry = {
     const stepId = randomUUID();
 
     // Get other archetypes for party role context
-    const otherArchetypes = (session.generation.generatedContent.archetypes as Array<{ id: string; name: string; tagline: string }>)
-      .filter(a => a.id !== input.archetypeId);
+    const otherArchetypes = (
+      session.generation.generatedContent.archetypes as Array<{
+        id: string;
+        name: string;
+        tagline: string;
+      }>
+    ).filter((a) => a.id !== input.archetypeId);
 
     // Record the generation step
     session.generation.history.push({
@@ -102,7 +102,11 @@ export const expandArchetypeTool: MCPToolEntry = {
     // Update manifest
     const manifest = await readManifest(input.sessionId);
     if (manifest) {
-      addManifestStep(manifest, "expand_archetype", `expansions/archetype-${input.archetypeId}.json`);
+      addManifestStep(
+        manifest,
+        "expand_archetype",
+        `expansions/archetype-${input.archetypeId}.json`
+      );
       manifest.status = "expanding";
       await writeManifest(input.sessionId, manifest);
     }
@@ -131,12 +135,12 @@ Archetype to expand:
 - Description: ${archetype.description}
 - Starting Abilities: ${JSON.stringify(archetype.starting.abilities)}
 - HP: ${archetype.starting.hp}
-- Features: ${archetype.features.map(f => f.name).join(", ")}
+- Features: ${archetype.features.map((f) => f.name).join(", ")}
 - Playstyle: ${archetype.playstyle}
 - Background: ${archetype.background}
 
 Other archetypes in the world (for party role context):
-${otherArchetypes.map(a => `- ${a.name}: ${a.tagline}`).join("\n")}
+${otherArchetypes.map((a) => `- ${a.name}: ${a.tagline}`).join("\n")}
 
 Output a JSON object with the expanded archetype (include ALL original fields plus new ones):
 {

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
-import config from "@/payload.config";
 import { z } from "zod";
+import { join } from "path";
+import { getDb, getSessionState, getSessionMeta } from "@rpg-mcp/storage";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";
@@ -43,11 +46,14 @@ interface SessionState {
   hiddenNPCs?: SessionCharacter[];
   upcomingEvents?: Array<{ id: string; name: string; trigger: string }>;
   // Player private data (keyed by actorId)
-  playerPrivate?: Record<string, {
-    privateInventory?: Array<{ id: string; name: string; secret?: string }>;
-    secretGoals?: string[];
-    personalNotes?: string[];
-  }>;
+  playerPrivate?: Record<
+    string,
+    {
+      privateInventory?: Array<{ id: string; name: string; secret?: string }>;
+      secretGoals?: string[];
+      personalNotes?: string[];
+    }
+  >;
 }
 
 export async function GET(
@@ -59,7 +65,7 @@ export async function GET(
   // Parse and validate query params
   const url = new URL(request.url);
   const searchParams = Object.fromEntries(url.searchParams.entries());
-  
+
   const parseResult = QueryParamsSchema.safeParse(searchParams);
   if (!parseResult.success) {
     return NextResponse.json(
@@ -69,10 +75,10 @@ export async function GET(
   }
 
   const { role: roleParam, actorId } = parseResult.data;
-  
+
   // TODO: SECURITY - Currently trusting client-supplied role/actorId
   // This should be replaced with server-side authentication:
-  // 1. Get authenticated user from Payload session
+  // 1. Get authenticated user from session
   // 2. Look up user's membership in this session
   // 3. Derive role from membership (host = gm, member = player)
   // 4. Derive actorId from user's assigned character
@@ -80,16 +86,13 @@ export async function GET(
   const role: StateRole = roleParam;
 
   try {
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
-    // Fetch session from Payload
-    const result = await payload.find({
-      collection: "sessions",
-      where: { sessionId: { equals: sessionId } },
-      limit: 1,
-    });
+    // Fetch session metadata and state from SQLite
+    const meta = getSessionMeta(db, sessionId);
+    const stateJson = getSessionState(db, sessionId);
 
-    if (result.docs.length === 0) {
+    if (!meta || !stateJson) {
       // Session doesn't exist yet - return empty state
       return NextResponse.json({
         session: null,
@@ -97,28 +100,26 @@ export async function GET(
       });
     }
 
-    const doc = result.docs[0];
-    const state = (doc.state ?? {}) as SessionState;
+    const state = JSON.parse(stateJson) as SessionState;
 
     // Build a game snapshot from the session data with role-based filtering
     const allCharacters = Object.values(state.characters ?? {});
 
     // Filter characters based on role
-    const visibleCharacters = role === "gm"
-      ? allCharacters // GM sees all
-      : allCharacters.filter((char) => !char.hidden); // Others don't see hidden
+    const visibleCharacters =
+      role === "gm"
+        ? allCharacters // GM sees all
+        : allCharacters.filter((char) => !char.hidden); // Others don't see hidden
 
     const characters = visibleCharacters.map((char) => {
-      const hpValue = typeof char.hp === 'object' ? char.hp : { current: char.hp, max: char.maxHp };
+      const hpValue = typeof char.hp === "object" ? char.hp : { current: char.hp, max: char.maxHp };
       return {
         id: char.id,
         name: char.name,
         hp: hpValue?.current ?? 0,
         maxHp: hpValue?.max ?? char.maxHp ?? 10,
-        conditions: (char.conditions ?? []).map((c) => typeof c === 'string' ? c : c.name),
-        isPlayer: Object.values(state.players ?? {}).some(
-          (p) => p.characterId === char.id
-        ),
+        conditions: (char.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
+        isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
       };
     });
 
@@ -132,8 +133,8 @@ export async function GET(
             const char = state.characters?.[id] ?? state.enemies?.[id];
             const isEnemy = id in (state.enemies ?? {});
             const hpValue = char?.hp;
-            const hp = typeof hpValue === 'object' ? hpValue?.current ?? 0 : hpValue ?? 0;
-            const maxHp = typeof hpValue === 'object' ? hpValue?.max ?? 10 : char?.maxHp ?? 10;
+            const hp = typeof hpValue === "object" ? (hpValue?.current ?? 0) : (hpValue ?? 0);
+            const maxHp = typeof hpValue === "object" ? (hpValue?.max ?? 10) : (char?.maxHp ?? 10);
             return {
               id,
               name: char?.name ?? id,
@@ -146,12 +147,12 @@ export async function GET(
         }
       : null;
 
-    const gameTime = doc.gameTime ?? state.gameTime;
+    const gameTime = state.gameTime;
 
     // Build base game snapshot
     const gameSnapshot: Record<string, unknown> = {
-      sessionId: doc.sessionId,
-      worldPackId: doc.worldPackId ?? state.worldPackId ?? null,
+      sessionId: meta.id,
+      worldPackId: meta.world_pack_id ?? state.worldPackId ?? null,
       characters,
       combat,
       time: {
@@ -160,7 +161,7 @@ export async function GET(
         minute: gameTime?.minute ?? 0,
         formatted: `Day ${gameTime?.day ?? 1}, ${String(gameTime?.hour ?? 8).padStart(2, "0")}:${String(gameTime?.minute ?? 0).padStart(2, "0")}`,
       },
-      lastUpdated: doc.updatedAt ?? new Date().toISOString(),
+      lastUpdated: meta.updated_at ?? new Date().toISOString(),
     };
 
     // Include GM-only state if role is GM
@@ -168,13 +169,13 @@ export async function GET(
       gameSnapshot.gm = {
         secretNotes: state.gmNotes ?? [],
         hiddenNPCs: (state.hiddenNPCs ?? []).map((npc) => {
-          const hpValue = typeof npc.hp === 'object' ? npc.hp : { current: npc.hp, max: npc.maxHp };
+          const hpValue = typeof npc.hp === "object" ? npc.hp : { current: npc.hp, max: npc.maxHp };
           return {
             id: npc.id,
             name: npc.name,
             hp: hpValue?.current ?? 0,
             maxHp: hpValue?.max ?? npc.maxHp ?? 10,
-            conditions: (npc.conditions ?? []).map((c) => typeof c === 'string' ? c : c.name),
+            conditions: (npc.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
             isPlayer: false,
           };
         }),
@@ -190,9 +191,9 @@ export async function GET(
 
     return NextResponse.json({
       session: {
-        id: doc.sessionId,
-        name: doc.name ?? `Session ${doc.sessionId?.slice(0, 8) ?? "unknown"}`,
-        worldPackId: doc.worldPackId ?? state.worldPackId,
+        id: meta.id,
+        name: meta.name ?? `Session ${meta.id.slice(0, 8)}`,
+        worldPackId: meta.world_pack_id ?? state.worldPackId,
       },
       gameSnapshot,
     });

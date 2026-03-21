@@ -2,7 +2,7 @@
  * World Pack Import API
  *
  * POST /api/worlds/import
- * Upload a world pack JSON file to import into PayloadCMS.
+ * Upload a world pack JSON file to import into SQLite.
  *
  * Body: JSON world pack data OR multipart form with 'file' field
  * Query params:
@@ -11,119 +11,163 @@
  *   - status=draft|published: Set status (default: published)
  */
 
-import { NextRequest, NextResponse } from 'next/server'
-import { getPayload } from 'payload'
-import { z } from 'zod'
-import config from '@payload-config'
-import {
-  importWorldPackFromJson,
-  type ImportOptions,
-} from '@/lib/world-pack-importer'
+import { NextRequest, NextResponse } from "next/server";
+import { getDb, worldExists, createWorldStub, updateWorldGeneration } from "@rpg-mcp/storage";
+import { z } from "zod";
+import { join } from "path";
+// Inline world pack validation (replaces deleted world-pack-importer.ts)
+interface WorldPackFile {
+  meta: { id: string; name: string; tagline?: string; tier?: string };
+  [key: string]: unknown;
+}
+
+function validateWorldPack(data: unknown): { valid: boolean; error?: string } {
+  if (!data || typeof data !== "object") return { valid: false, error: "Not an object" };
+  const obj = data as Record<string, unknown>;
+  if (!obj.meta || typeof obj.meta !== "object")
+    return { valid: false, error: "Missing meta field" };
+  const meta = obj.meta as Record<string, unknown>;
+  if (!meta.id || typeof meta.id !== "string") return { valid: false, error: "Missing meta.id" };
+  if (!meta.name || typeof meta.name !== "string")
+    return { valid: false, error: "Missing meta.name" };
+  return { valid: true };
+}
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 // Query params schema
 const ImportQuerySchema = z.object({
-  upsert: z.enum(['true', 'false']).optional().transform(v => v === 'true'),
+  upsert: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
   packId: z.string().min(1).optional(),
-  status: z.enum(['draft', 'published', 'generating']).optional().default('published'),
-})
+  status: z.enum(["draft", "published", "generating"]).optional().default("published"),
+});
 
 export async function POST(req: NextRequest) {
   try {
     // Validate query params
     const queryParams = {
-      upsert: req.nextUrl.searchParams.get('upsert') ?? undefined,
-      packId: req.nextUrl.searchParams.get('packId') ?? undefined,
-      status: req.nextUrl.searchParams.get('status') ?? undefined,
-    }
+      upsert: req.nextUrl.searchParams.get("upsert") ?? undefined,
+      packId: req.nextUrl.searchParams.get("packId") ?? undefined,
+      status: req.nextUrl.searchParams.get("status") ?? undefined,
+    };
 
-    const queryResult = ImportQuerySchema.safeParse(queryParams)
+    const queryResult = ImportQuerySchema.safeParse(queryParams);
     if (!queryResult.success) {
       return NextResponse.json(
         {
-          error: 'Invalid query parameters',
+          error: "Invalid query parameters",
           details: queryResult.error.format(),
         },
         { status: 400 }
-      )
+      );
     }
 
-    const { upsert, packId, status } = queryResult.data
-
-    const payload = await getPayload({ config })
-
-    const options: ImportOptions = {
-      upsert,
-      overridePackId: packId,
-      status,
-    }
+    const { upsert, packId: overridePackId, status } = queryResult.data;
 
     // Get JSON content - handle both raw JSON and multipart form
-    let jsonString: string
+    let jsonString: string;
 
-    const contentType = req.headers.get('content-type') || ''
+    const contentType = req.headers.get("content-type") || "";
 
-    if (contentType.includes('multipart/form-data')) {
+    if (contentType.includes("multipart/form-data")) {
       // Handle file upload
-      const formData = await req.formData()
-      const file = formData.get('file')
+      const formData = await req.formData();
+      const file = formData.get("file");
 
       if (!file || !(file instanceof File)) {
         return NextResponse.json(
           { error: 'No file provided. Use form field "file".' },
           { status: 400 }
-        )
+        );
       }
 
-      if (!file.name.endsWith('.json')) {
-        return NextResponse.json(
-          { error: 'File must be a .json file' },
-          { status: 400 }
-        )
+      if (!file.name.endsWith(".json")) {
+        return NextResponse.json({ error: "File must be a .json file" }, { status: 400 });
       }
 
-      jsonString = await file.text()
+      jsonString = await file.text();
     } else {
       // Handle raw JSON body
-      jsonString = await req.text()
+      jsonString = await req.text();
     }
 
     if (!jsonString.trim()) {
-      return NextResponse.json(
-        { error: 'Empty request body' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: "Empty request body" }, { status: 400 });
     }
 
-    // Import the world pack
-    const result = await importWorldPackFromJson(payload, jsonString, options)
-
-    if (!result.success) {
-      return NextResponse.json(
-        {
-          error: result.error,
-          packId: result.packId,
-        },
-        { status: 400 }
-      )
+    // Parse JSON
+    let data: unknown;
+    try {
+      data = JSON.parse(jsonString);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON", packId: "unknown" }, { status: 400 });
     }
+
+    // Validate structure
+    const validation = validateWorldPack(data);
+    if (!validation.valid) {
+      return NextResponse.json({ error: validation.error, packId: "unknown" }, { status: 400 });
+    }
+
+    const pack = data as WorldPackFile;
+    const packId = overridePackId || pack.meta.id;
+
+    const db = getDb(DB_PATH);
+
+    // Check if world pack already exists
+    const exists = worldExists(db, packId);
+
+    if (exists && !upsert) {
+      return NextResponse.json({
+        success: true,
+        packId,
+        action: "skipped",
+        message: `World pack "${packId}" already exists (use ?upsert=true to update)`,
+      });
+    }
+
+    if (exists) {
+      // Update existing
+      updateWorldGeneration(db, packId, {
+        status,
+        compiled: jsonString,
+      });
+
+      return NextResponse.json({
+        success: true,
+        packId,
+        action: "updated",
+        message: `World pack "${packId}" updated successfully`,
+      });
+    }
+
+    // Create new world pack
+    createWorldStub(db, packId, pack.meta.name, {
+      tier: pack.meta.tier || "medium",
+      tagline: pack.meta.tagline,
+      status,
+    });
+    updateWorldGeneration(db, packId, {
+      status,
+      compiled: jsonString,
+    });
 
     return NextResponse.json({
       success: true,
-      packId: result.packId,
-      action: result.action,
-      message:
-        result.action === 'created'
-          ? `World pack "${result.packId}" imported successfully`
-          : result.action === 'updated'
-            ? `World pack "${result.packId}" updated successfully`
-            : `World pack "${result.packId}" already exists (use ?upsert=true to update)`,
-    })
+      packId,
+      action: "created",
+      message: `World pack "${packId}" imported successfully`,
+    });
   } catch (err) {
-    console.error('World pack import error:', err)
+    console.error("World pack import error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Import failed' },
+      { error: err instanceof Error ? err.message : "Import failed" },
       { status: 500 }
-    )
+    );
   }
 }
 
@@ -133,30 +177,32 @@ export async function POST(req: NextRequest) {
  */
 export async function GET() {
   return NextResponse.json({
-    endpoint: '/api/worlds/import',
-    method: 'POST',
-    description: 'Import a world pack JSON file into PayloadCMS',
+    endpoint: "/api/worlds/import",
+    method: "POST",
+    description: "Import a world pack JSON file",
     usage: {
-      'Raw JSON': {
-        contentType: 'application/json',
+      "Raw JSON": {
+        contentType: "application/json",
         body: '{ "meta": { "id": "...", "name": "..." }, ... }',
       },
-      'File Upload': {
-        contentType: 'multipart/form-data',
+      "File Upload": {
+        contentType: "multipart/form-data",
         body: 'Form field "file" with .json file',
       },
     },
     queryParams: {
-      upsert: 'true to update existing world pack (default: false)',
-      packId: 'Override the pack ID from the file',
-      status: 'draft | published (default: published)',
+      upsert: "true to update existing world pack (default: false)",
+      packId: "Override the pack ID from the file",
+      status: "draft | published (default: published)",
     },
     examples: {
       curl: {
-        rawJson: 'curl -X POST http://localhost:3000/api/worlds/import -H "Content-Type: application/json" -d @world.json',
+        rawJson:
+          'curl -X POST http://localhost:3000/api/worlds/import -H "Content-Type: application/json" -d @world.json',
         fileUpload: 'curl -X POST http://localhost:3000/api/worlds/import -F "file=@world.json"',
-        withUpsert: 'curl -X POST "http://localhost:3000/api/worlds/import?upsert=true" -d @world.json',
+        withUpsert:
+          'curl -X POST "http://localhost:3000/api/worlds/import?upsert=true" -d @world.json',
       },
     },
-  })
+  });
 }

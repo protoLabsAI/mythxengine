@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mergeById } from "../tools/worldpack/assemble.js";
+import { mergeById } from "@rpg-mcp/tools";
 
 interface TestItem {
   id: string;
@@ -33,12 +33,8 @@ describe("mergeById", () => {
   });
 
   it("deep merges matching items by ID", () => {
-    const base: TestItem[] = [
-      { id: "x", name: "Original", value: 1, nested: { a: 10, b: 20 } },
-    ];
-    const expanded: TestItem[] = [
-      { id: "x", value: 99, nested: { b: 200 } },
-    ];
+    const base: TestItem[] = [{ id: "x", name: "Original", value: 1, nested: { a: 10, b: 20 } }];
+    const expanded: TestItem[] = [{ id: "x", value: 99, nested: { b: 200 } }];
 
     const result = mergeById(base, expanded);
     expect(result[0]).toEqual({
