@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "dev:next": "next dev",
-    "build": "cross-env NODE_OPTIONS=\"--max-old-space-size=8000\" next build",
+    "build": "cross-env NODE_OPTIONS=\"--max-old-space-size=8000\" next build && node scripts/build-sw.mjs",
     "start": "node --import=tsx server.ts",
     "lint": "eslint src/",
     "typecheck": "npx tsgo --noEmit",
@@ -65,6 +65,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "cross-env": "^7.0.3",
     "dotenv": "^16.4.0",
+    "esbuild": "^0.27.4",
     "eslint": "^9",
     "eslint-config-next": "~15.4.11",
     "fake-indexeddb": "^4.0.2",

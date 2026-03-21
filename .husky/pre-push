@@ -17,4 +17,10 @@ else
 fi
 
 echo "Using base ref: $BASE_REF"
-pnpm turbo typecheck test --filter="...[$BASE_REF...HEAD]"
+
+# Resolve to a single commit SHA to handle repositories with multiple merge bases
+# (e.g. branches created from criss-cross merges). git merge-base --octopus
+# returns one canonical ancestor even when --all would return several.
+BASE_SHA=$(git merge-base --octopus "$BASE_REF" HEAD 2>/dev/null || git rev-parse "$BASE_REF")
+echo "Resolved base SHA: $BASE_SHA"
+pnpm turbo typecheck test --filter="...[$BASE_SHA...HEAD]"

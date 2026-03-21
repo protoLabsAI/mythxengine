@@ -16,11 +16,10 @@ export default defineConfig({
       "src/lib/cache/**/*.test.ts",
       "src/app/sw.test.ts",
     ],
-    environmentMatchGlobs: [
-      ["src/**/__tests__/**/*.test.tsx", "jsdom"],
-      ["src/__tests__/offline-integration.test.tsx", "jsdom"],
-      ["src/hooks/__tests__/**/*.test.ts", "jsdom"],
-    ],
+    // Per-file environment is set via the @vitest-environment comment at the
+    // top of each test file (e.g. "// @vitest-environment jsdom"). The
+    // environmentMatchGlobs option was removed in vitest v4; the comment-based
+    // approach is the supported alternative.
   },
   resolve: {
     alias: {
