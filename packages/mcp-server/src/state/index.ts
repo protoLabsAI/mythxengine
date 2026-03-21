@@ -12,7 +12,11 @@ export {
   getOrCreateSession,
   deleteSession,
   listSessions,
-  // Generation helpers
+} from "./manager.js";
+
+// Generation helpers (used by legacy expansion tools — will be removed
+// when expansion tools are migrated to shared tools)
+export {
   getGenerationDir,
   ensureGenerationDir,
   writeStepFile,
@@ -25,7 +29,7 @@ export {
   updateManifestStep,
   listStepFiles,
   listExpansionFiles,
-} from "./manager.js";
+} from "./generation-helpers.js";
 
 export {
   WorldPackManager,

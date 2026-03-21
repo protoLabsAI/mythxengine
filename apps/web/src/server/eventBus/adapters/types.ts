@@ -11,7 +11,7 @@
 
 import type { EventBusProvider, BusEvent } from "../types";
 import type { SessionConnections } from "../../websocket/types";
-import type { Payload } from "payload";
+import type Database from "better-sqlite3";
 
 /**
  * Adapter lifecycle interface
@@ -58,8 +58,8 @@ export interface AdapterContext {
   /** Get current session connections for WebSocket routing */
   getSessionConnections?: (sessionId: string) => SessionConnections | undefined;
 
-  /** Get payload CMS client (for DB adapter) */
-  getPayload?: () => Promise<Payload>;
+  /** Get shared database connection */
+  getDb?: () => Database.Database;
 }
 
 /**

@@ -7,12 +7,8 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
-import {
-  sessionManager,
-  readManifest,
-  writeManifest,
-  addManifestStep,
-} from "../../state/manager.js";
+import { sessionManager } from "../../state/manager.js";
+import { readManifest, writeManifest, addManifestStep } from "../../state/generation-helpers.js";
 
 const ExpandMonsterInput = z.object({
   sessionId: z.string(),
@@ -24,7 +20,8 @@ const ExpandMonsterInput = z.object({
  */
 export const expandMonsterTool: MCPToolEntry = {
   name: "expand_monster",
-  description: "Expand a monster with additional detail (lair, variants, ecology). Returns a prompt for LLM execution.",
+  description:
+    "Expand a monster with additional detail (lair, variants, ecology). Returns a prompt for LLM execution.",
   inputSchema: {
     type: "object",
     properties: {
@@ -53,24 +50,24 @@ export const expandMonsterTool: MCPToolEntry = {
 
     // Find the monster
     const monsters = session.generation.generatedContent.monsters as Array<{ id: string }>;
-    const monster = monsters.find(
-      (m) => m.id === input.monsterId
-    ) as {
-      id: string;
-      name: string;
-      description: string;
-      hp: number;
-      armor: number;
-      abilities: Record<string, number>;
-      threat: string;
-      attacks: Array<{ name: string; ability: string; damage: string; flavor: string }>;
-      specialAbilities: string[];
-      morale: { threshold: number; checkWhen: string; fleesBelowHP?: number };
-      tactics: { preferredRange: string; targetPriority: string; specialBehavior?: string };
-      lore: string;
-      encounterText: string;
-      deathText: string;
-    } | undefined;
+    const monster = monsters.find((m) => m.id === input.monsterId) as
+      | {
+          id: string;
+          name: string;
+          description: string;
+          hp: number;
+          armor: number;
+          abilities: Record<string, number>;
+          threat: string;
+          attacks: Array<{ name: string; ability: string; damage: string; flavor: string }>;
+          specialAbilities: string[];
+          morale: { threshold: number; checkWhen: string; fleesBelowHP?: number };
+          tactics: { preferredRange: string; targetPriority: string; specialBehavior?: string };
+          lore: string;
+          encounterText: string;
+          deathText: string;
+        }
+      | undefined;
 
     if (!monster) {
       throw new Error(`Monster not found: ${input.monsterId}`);
@@ -78,9 +75,7 @@ export const expandMonsterTool: MCPToolEntry = {
 
     // Check if already expanded
     const expandedMonsters = session.generation.expansions.monsters as Array<{ id: string }>;
-    const alreadyExpanded = expandedMonsters.find(
-      (m) => m.id === input.monsterId
-    );
+    const alreadyExpanded = expandedMonsters.find((m) => m.id === input.monsterId);
     if (alreadyExpanded) {
       throw new Error(`Monster already expanded: ${input.monsterId}`);
     }
@@ -139,13 +134,16 @@ Monster to expand:
 - Threat: ${monster.threat}
 - HP: ${monster.hp}, Armor: ${monster.armor}
 - Abilities: ${JSON.stringify(monster.abilities)}
-- Attacks: ${monster.attacks.map(a => a.name).join(", ")}
+- Attacks: ${monster.attacks.map((a) => a.name).join(", ")}
 - Special Abilities: ${monster.specialAbilities.join("; ")}
 - Lore: ${monster.lore}
 - Tactics: ${monster.tactics.specialBehavior || `${monster.tactics.preferredRange}, targets ${monster.tactics.targetPriority}`}
 
 Available items for treasure:
-${items.slice(0, 15).map(i => `- ${i.id}: ${i.name} (${i.kind})`).join("\n")}
+${items
+  .slice(0, 15)
+  .map((i) => `- ${i.id}: ${i.name} (${i.kind})`)
+  .join("\n")}
 
 Output a JSON object with the expanded monster (include ALL original fields plus new ones):
 {

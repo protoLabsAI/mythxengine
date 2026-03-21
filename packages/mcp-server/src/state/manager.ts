@@ -1,60 +1,22 @@
 /**
- * File-based session state persistence
+ * Session state persistence
  *
- * Delegates to @rpg-mcp/storage for session management.
- * Generation helpers remain local (sessionId-keyed flat layout).
+ * Delegates to @rpg-mcp/storage SQLite manager for session management.
  */
 
-import { readFile, writeFile, mkdir, readdir, rename } from "fs/promises";
 import { join } from "path";
-import { randomUUID } from "crypto";
-import { z } from "zod";
-import type { SessionState, GenerationManifest, ManifestStep } from "@rpg-mcp/types";
-import {
-  FileSessionManager,
-  type FileSessionManager as FileSessionManagerType,
-} from "@rpg-mcp/storage";
+import type { SessionState, ISessionManager } from "@rpg-mcp/types";
+import { getDb, SqliteSessionManager } from "@rpg-mcp/storage";
 
-// Zod schema for manifest validation
-const ManifestStepSchema = z.object({
-  type: z.string(),
-  stepId: z.string().optional(),
-  status: z.enum(["in_progress", "completed", "failed"]),
-  file: z.string().optional(),
-  completedAt: z.string().optional(),
-  error: z.string().optional(),
-  generatedIds: z.array(z.string()).optional(),
-});
-
-const GenerationManifestSchema = z.object({
-  sessionId: z.string(),
-  campaignSeed: z.string(),
-  tier: z.enum(["small", "medium", "large"]),
-  rulesConfig: z.unknown().optional(),
-  settings: z
-    .object({
-      lethality: z.enum(["low", "medium", "high", "brutal"]).optional(),
-      magicLevel: z.enum(["none", "rare", "common", "high"]).optional(),
-      technologyLevel: z
-        .enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"])
-        .optional(),
-      supernaturalPresence: z.enum(["subtle", "common", "pervasive"]).optional(),
-    })
-    .optional(),
-  createdAt: z.string(),
-  status: z.enum(["seeding", "generating", "expanding", "assembling", "complete"]),
-  steps: z.array(ManifestStepSchema),
-});
-
-// Default data directory
+// Default data directory and database path
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const GENERATION_DIR = join(DATA_DIR, "generation");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 // ============================================================================
-// Session Manager (delegated to @rpg-mcp/storage)
+// Session Manager (SQLite-backed via @rpg-mcp/storage)
 // ============================================================================
 
-const _fileSessionManager = new FileSessionManager(DATA_DIR);
+const _sqliteSessionManager = new SqliteSessionManager(getDb(DB_PATH));
 
 /**
  * Validate session ID format
@@ -68,18 +30,18 @@ function validateSessionId(sessionId: string): void {
 }
 
 /**
- * Load a session from disk
+ * Load a session
  */
 export async function loadSession(sessionId: string): Promise<SessionState | null> {
   validateSessionId(sessionId);
-  return _fileSessionManager.get(sessionId);
+  return _sqliteSessionManager.get(sessionId);
 }
 
 /**
- * Save a session to disk
+ * Save a session
  */
 export async function saveSession(state: SessionState): Promise<void> {
-  return _fileSessionManager.save(state);
+  return _sqliteSessionManager.save(state);
 }
 
 /**
@@ -87,7 +49,7 @@ export async function saveSession(state: SessionState): Promise<void> {
  */
 export async function getOrCreateSession(sessionId: string, name?: string): Promise<SessionState> {
   validateSessionId(sessionId);
-  return _fileSessionManager.getOrCreate(sessionId, name);
+  return _sqliteSessionManager.getOrCreate(sessionId, name);
 }
 
 /**
@@ -95,26 +57,22 @@ export async function getOrCreateSession(sessionId: string, name?: string): Prom
  */
 export async function deleteSession(sessionId: string): Promise<void> {
   validateSessionId(sessionId);
-  return _fileSessionManager.delete(sessionId);
+  return _sqliteSessionManager.delete(sessionId);
 }
 
 /**
  * List all sessions
  */
 export async function listSessions(): Promise<string[]> {
-  return _fileSessionManager.list();
+  return _sqliteSessionManager.list();
 }
 
 /**
  * Session state manager class for convenient access
- * Wraps FileSessionManager with validation
+ * Wraps SqliteSessionManager with validation
  */
-export class SessionManager {
-  private delegate: FileSessionManagerType;
-
-  constructor() {
-    this.delegate = _fileSessionManager;
-  }
+export class SessionManager implements ISessionManager {
+  private delegate = _sqliteSessionManager;
 
   async get(sessionId: string): Promise<SessionState | null> {
     return this.delegate.get(sessionId);
@@ -143,184 +101,3 @@ export class SessionManager {
 
 // Singleton instance
 export const sessionManager = new SessionManager();
-
-// ============================================================================
-// Generation Directory Helpers (kept local — sessionId-keyed flat layout)
-// ============================================================================
-
-/**
- * Get the generation directory for a session
- */
-export function getGenerationDir(sessionId: string): string {
-  validateSessionId(sessionId);
-  return join(GENERATION_DIR, sessionId);
-}
-
-/**
- * Ensure the generation directory exists
- */
-export async function ensureGenerationDir(sessionId: string): Promise<string> {
-  const dir = getGenerationDir(sessionId);
-  await mkdir(dir, { recursive: true });
-  await mkdir(join(dir, "expansions"), { recursive: true });
-  return dir;
-}
-
-/**
- * Write a step file atomically (temp file + rename)
- */
-export async function writeStepFile(
-  sessionId: string,
-  filename: string,
-  data: unknown
-): Promise<void> {
-  const dir = getGenerationDir(sessionId);
-  const targetPath = join(dir, filename);
-  const tempPath = join(dir, `.${randomUUID()}.tmp`);
-
-  await writeFile(tempPath, JSON.stringify(data, null, 2), "utf-8");
-  await rename(tempPath, targetPath);
-}
-
-/**
- * Read a step file
- */
-export async function readStepFile(sessionId: string, filename: string): Promise<unknown | null> {
-  const dir = getGenerationDir(sessionId);
-  const path = join(dir, filename);
-
-  try {
-    const content = await readFile(path, "utf-8");
-    return JSON.parse(content);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return null;
-    }
-    throw error;
-  }
-}
-
-/**
- * Read the generation manifest with validation
- */
-export async function readManifest(sessionId: string): Promise<GenerationManifest | null> {
-  const result = await readStepFile(sessionId, "manifest.json");
-  if (result === null) {
-    return null;
-  }
-
-  const parsed = GenerationManifestSchema.safeParse(result);
-  if (!parsed.success) {
-    throw new Error(`Invalid manifest format: ${parsed.error.message}`);
-  }
-
-  return parsed.data;
-}
-
-/**
- * Write the generation manifest atomically
- */
-export async function writeManifest(
-  sessionId: string,
-  manifest: GenerationManifest
-): Promise<void> {
-  await writeStepFile(sessionId, "manifest.json", manifest);
-}
-
-/**
- * Create initial manifest for a new generation session
- */
-export function createManifest(
-  sessionId: string,
-  campaignSeed: string,
-  tier: "small" | "medium" | "large",
-  settings?: GenerationManifest["settings"],
-  rulesConfig?: unknown
-): GenerationManifest {
-  return {
-    sessionId,
-    campaignSeed,
-    tier,
-    rulesConfig,
-    settings,
-    createdAt: new Date().toISOString(),
-    status: "seeding",
-    steps: [],
-  };
-}
-
-/**
- * Add a step to the manifest
- */
-export function addManifestStep(
-  manifest: GenerationManifest,
-  type: string,
-  file?: string
-): ManifestStep {
-  const step: ManifestStep = {
-    type,
-    status: "in_progress",
-    file,
-  };
-  manifest.steps.push(step);
-  return step;
-}
-
-/**
- * Find a step in the manifest by type
- */
-export function findManifestStep(
-  manifest: GenerationManifest,
-  type: string
-): ManifestStep | undefined {
-  return manifest.steps.find((s) => s.type === type);
-}
-
-/**
- * Update a step's status in the manifest
- * @returns true if step was found and updated, false otherwise
- */
-export function updateManifestStep(
-  manifest: GenerationManifest,
-  type: string,
-  updates: Partial<ManifestStep>
-): boolean {
-  const step = manifest.steps.find((s) => s.type === type);
-  if (step) {
-    Object.assign(step, updates);
-    return true;
-  }
-  return false;
-}
-
-/**
- * List all step files in the generation directory
- */
-export async function listStepFiles(sessionId: string): Promise<string[]> {
-  const dir = getGenerationDir(sessionId);
-  try {
-    const files = await readdir(dir);
-    return files.filter((f) => f.endsWith(".json") && f !== "manifest.json");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
-}
-
-/**
- * List all expansion files in the generation directory
- */
-export async function listExpansionFiles(sessionId: string): Promise<string[]> {
-  const dir = join(getGenerationDir(sessionId), "expansions");
-  try {
-    const files = await readdir(dir);
-    return files.filter((f) => f.endsWith(".json"));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
-}

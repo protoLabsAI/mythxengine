@@ -1,0 +1,48 @@
+/**
+ * SQLite Connection Factory
+ *
+ * Singleton per resolved file path. Enables WAL mode for
+ * safe multi-process access (MCP server + web app).
+ */
+
+import Database from "better-sqlite3";
+import { resolve } from "path";
+import { initializeSchema } from "./schema.js";
+
+const connections = new Map<string, Database.Database>();
+
+/**
+ * Get or create a SQLite database connection.
+ *
+ * - Opens the database file (creates if missing)
+ * - Enables WAL mode for concurrent read/write across processes
+ * - Sets busy timeout to 5s for write contention
+ * - Initializes schema on first open
+ *
+ * Returns the same instance for the same resolved path.
+ */
+export function getDb(dbPath: string): Database.Database {
+  const resolved = resolve(dbPath);
+  const existing = connections.get(resolved);
+  if (existing) return existing;
+
+  const db = new Database(resolved);
+  db.pragma("journal_mode = WAL");
+  db.pragma("busy_timeout = 5000");
+  db.pragma("foreign_keys = ON");
+
+  initializeSchema(db);
+
+  connections.set(resolved, db);
+  return db;
+}
+
+/**
+ * Close all cached connections. Used in tests.
+ */
+export function closeAll(): void {
+  for (const db of connections.values()) {
+    db.close();
+  }
+  connections.clear();
+}

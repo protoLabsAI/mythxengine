@@ -1,0 +1,280 @@
+/**
+ * SQLite Metadata Queries
+ *
+ * Web-app-specific queries that operate on metadata columns
+ * without loading full JSON blobs. Used by API routes for
+ * list views and filtering.
+ */
+
+import type Database from "better-sqlite3";
+
+// ============================================================================
+// Session Queries
+// ============================================================================
+
+export interface SessionListItem {
+  id: string;
+  name: string;
+  world_pack_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function listSessionsMeta(
+  db: Database.Database,
+  opts?: { worldPackId?: string; limit?: number }
+): SessionListItem[] {
+  const limit = opts?.limit ?? 100;
+
+  if (opts?.worldPackId) {
+    const stmt = db.prepare(
+      "SELECT id, name, world_pack_id, created_at, updated_at FROM sessions WHERE world_pack_id = ? ORDER BY updated_at DESC LIMIT ?"
+    );
+    return stmt.all(opts.worldPackId, limit) as SessionListItem[];
+  }
+
+  const stmt = db.prepare(
+    "SELECT id, name, world_pack_id, created_at, updated_at FROM sessions ORDER BY updated_at DESC LIMIT ?"
+  );
+  return stmt.all(limit) as SessionListItem[];
+}
+
+export function getSessionMeta(db: Database.Database, sessionId: string): SessionListItem | null {
+  const stmt = db.prepare(
+    "SELECT id, name, world_pack_id, created_at, updated_at FROM sessions WHERE id = ?"
+  );
+  return (stmt.get(sessionId) as SessionListItem) ?? null;
+}
+
+export function getSessionState(db: Database.Database, sessionId: string): string | null {
+  const stmt = db.prepare("SELECT state FROM sessions WHERE id = ?");
+  const row = stmt.get(sessionId) as { state: string } | undefined;
+  return row?.state ?? null;
+}
+
+export function sessionExists(db: Database.Database, sessionId: string): boolean {
+  const stmt = db.prepare("SELECT 1 FROM sessions WHERE id = ?");
+  return stmt.get(sessionId) !== undefined;
+}
+
+// ============================================================================
+// World Pack Queries
+// ============================================================================
+
+export interface WorldListItem {
+  id: string;
+  name: string;
+  tagline: string | null;
+  tier: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function listWorldsMeta(
+  db: Database.Database,
+  opts?: { status?: string[]; limit?: number }
+): WorldListItem[] {
+  const limit = opts?.limit ?? 100;
+
+  if (opts?.status && opts.status.length > 0) {
+    const placeholders = opts.status.map(() => "?").join(", ");
+    const stmt = db.prepare(
+      `SELECT id, name, tagline, tier, status, created_at, updated_at FROM world_packs WHERE status IN (${placeholders}) ORDER BY updated_at DESC LIMIT ?`
+    );
+    return stmt.all(...opts.status, limit) as WorldListItem[];
+  }
+
+  const stmt = db.prepare(
+    "SELECT id, name, tagline, tier, status, created_at, updated_at FROM world_packs ORDER BY updated_at DESC LIMIT ?"
+  );
+  return stmt.all(limit) as WorldListItem[];
+}
+
+export function getWorldMeta(db: Database.Database, packId: string): WorldListItem | null {
+  const stmt = db.prepare(
+    "SELECT id, name, tagline, tier, status, created_at, updated_at FROM world_packs WHERE id = ?"
+  );
+  return (stmt.get(packId) as WorldListItem) ?? null;
+}
+
+export function getWorldCompiled(db: Database.Database, packId: string): string | null {
+  const stmt = db.prepare("SELECT compiled FROM world_packs WHERE id = ?");
+  const row = stmt.get(packId) as { compiled: string } | undefined;
+  return row?.compiled ?? null;
+}
+
+export function worldExists(db: Database.Database, packId: string): boolean {
+  const stmt = db.prepare("SELECT 1 FROM world_packs WHERE id = ?");
+  return stmt.get(packId) !== undefined;
+}
+
+export function createWorldStub(
+  db: Database.Database,
+  packId: string,
+  name: string,
+  opts?: { tier?: string; status?: string; tagline?: string }
+): void {
+  const now = new Date().toISOString();
+  const stmt = db.prepare(`
+    INSERT INTO world_packs (id, name, tagline, tier, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  stmt.run(
+    packId,
+    name,
+    opts?.tagline ?? null,
+    opts?.tier ?? "medium",
+    opts?.status ?? "generating",
+    now,
+    now
+  );
+}
+
+export function updateWorldGeneration(
+  db: Database.Database,
+  packId: string,
+  updates: { status?: string; compiled?: string }
+): void {
+  const now = new Date().toISOString();
+  if (updates.compiled !== undefined) {
+    const stmt = db.prepare(
+      "UPDATE world_packs SET status = ?, compiled = ?, updated_at = ? WHERE id = ?"
+    );
+    stmt.run(updates.status ?? "draft", updates.compiled, now, packId);
+  } else if (updates.status !== undefined) {
+    const stmt = db.prepare("UPDATE world_packs SET status = ?, updated_at = ? WHERE id = ?");
+    stmt.run(updates.status, now, packId);
+  }
+}
+
+// ============================================================================
+// Push Subscription Queries
+// ============================================================================
+
+export interface PushSubscriptionRow {
+  id: number;
+  user_id: string;
+  endpoint: string;
+  endpoint_hash: string;
+  auth_key: string;
+  p256dh_key: string;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function findPushSubscription(
+  db: Database.Database,
+  endpointHash: string
+): PushSubscriptionRow | null {
+  const stmt = db.prepare("SELECT * FROM push_subscriptions WHERE endpoint_hash = ?");
+  return (stmt.get(endpointHash) as PushSubscriptionRow) ?? null;
+}
+
+export function findPushSubscriptionsByUser(
+  db: Database.Database,
+  userId: string
+): PushSubscriptionRow[] {
+  const stmt = db.prepare(
+    "SELECT * FROM push_subscriptions WHERE user_id = ? AND (expires_at IS NULL OR expires_at > ?)"
+  );
+  return stmt.all(userId, new Date().toISOString()) as PushSubscriptionRow[];
+}
+
+export function createPushSubscription(
+  db: Database.Database,
+  sub: {
+    userId: string;
+    endpoint: string;
+    endpointHash: string;
+    authKey: string;
+    p256dhKey: string;
+    expiresAt?: string;
+  }
+): void {
+  const now = new Date().toISOString();
+  const stmt = db.prepare(`
+    INSERT INTO push_subscriptions (user_id, endpoint, endpoint_hash, auth_key, p256dh_key, expires_at, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  stmt.run(
+    sub.userId,
+    sub.endpoint,
+    sub.endpointHash,
+    sub.authKey,
+    sub.p256dhKey,
+    sub.expiresAt ?? null,
+    now,
+    now
+  );
+}
+
+export function updatePushSubscriptionAccess(db: Database.Database, endpointHash: string): void {
+  const now = new Date().toISOString();
+  const stmt = db.prepare("UPDATE push_subscriptions SET updated_at = ? WHERE endpoint_hash = ?");
+  stmt.run(now, endpointHash);
+}
+
+export function deletePushSubscription(db: Database.Database, endpointHash: string): void {
+  const stmt = db.prepare("DELETE FROM push_subscriptions WHERE endpoint_hash = ?");
+  stmt.run(endpointHash);
+}
+
+export function deletePushSubscriptionById(db: Database.Database, id: number): void {
+  const stmt = db.prepare("DELETE FROM push_subscriptions WHERE id = ?");
+  stmt.run(id);
+}
+
+// ============================================================================
+// Message Queries
+// ============================================================================
+
+export interface MessageRow {
+  id: number;
+  session_id: string;
+  actor_id: string;
+  text: string;
+  type: string;
+  metadata: string | null;
+  created_at: string;
+}
+
+export function listMessages(
+  db: Database.Database,
+  sessionId: string,
+  opts?: { limit?: number; offset?: number }
+): MessageRow[] {
+  const limit = opts?.limit ?? 50;
+  const offset = opts?.offset ?? 0;
+  const stmt = db.prepare(
+    "SELECT * FROM messages WHERE session_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?"
+  );
+  return stmt.all(sessionId, limit, offset) as MessageRow[];
+}
+
+export function createMessage(
+  db: Database.Database,
+  msg: {
+    sessionId: string;
+    actorId: string;
+    text: string;
+    type?: string;
+    metadata?: unknown;
+  }
+): number {
+  const now = new Date().toISOString();
+  const stmt = db.prepare(`
+    INSERT INTO messages (session_id, actor_id, text, type, metadata, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const result = stmt.run(
+    msg.sessionId,
+    msg.actorId,
+    msg.text,
+    msg.type ?? "system",
+    msg.metadata ? JSON.stringify(msg.metadata) : null,
+    now
+  );
+  return Number(result.lastInsertRowid);
+}

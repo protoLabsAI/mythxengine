@@ -8,11 +8,14 @@
  */
 
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
-import config from "@/payload.config";
+import { getDb, findPushSubscription, deletePushSubscription } from "@rpg-mcp/storage";
 import { hashEndpoint } from "@/lib/crypto";
 import { isRateLimited, getRetryAfterSeconds } from "@/lib/rateLimit";
 import { z } from "zod";
+import { join } from "path";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 const MAX_REQUESTS = 10;
 const WINDOW_MS = 60_000; // 1 minute
@@ -58,25 +61,16 @@ export async function DELETE(request: Request) {
     const { endpoint } = parsed.data;
     const endpointHash = await hashEndpoint(endpoint);
 
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
     // Find matching subscription
-    const result = await payload.find({
-      collection: "push-subscriptions",
-      where: {
-        endpointHash: { equals: endpointHash },
-      },
-      limit: 1,
-    });
+    const existing = findPushSubscription(db, endpointHash);
 
-    if (result.docs.length === 0) {
+    if (!existing) {
       return NextResponse.json({ message: "Subscription not found" }, { status: 404 });
     }
 
-    await payload.delete({
-      collection: "push-subscriptions",
-      id: result.docs[0].id as string,
-    });
+    deletePushSubscription(db, endpointHash);
 
     return NextResponse.json({ message: "Subscription removed" }, { status: 200 });
   } catch (err) {

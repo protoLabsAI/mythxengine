@@ -6,18 +6,21 @@
  *
  * This endpoint triggers the deterministic world generation workflow.
  * The workflow uses parallel execution via LangGraph's Send API for efficiency.
- * Progress updates are published to the event bus and Payload CMS.
+ * Progress updates are published to the event bus and SQLite.
  */
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
+import { getDb, getWorldMeta, updateWorldGeneration } from "@rpg-mcp/storage";
 import { z } from "zod";
-import config from "@/payload.config";
+import { join } from "path";
 import {
   createWorldGenWorkflow,
   registerProgressPublisher,
   unregisterProgressPublisher,
 } from "@rpg-mcp/agents";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 // Request body validation schema
 const RunRequestSchema = z.object({
@@ -65,9 +68,9 @@ async function publishProgress(
 }
 
 /**
- * Update the Worlds document in Payload
+ * Update the world_packs row in SQLite
  */
-async function updateWorldsDoc(
+function updateWorldsDoc(
   packId: string,
   data: {
     name?: string;
@@ -80,25 +83,22 @@ async function updateWorldsDoc(
   }
 ) {
   try {
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
-    // Find the doc by packId
-    const existing = await payload.find({
-      collection: "worlds",
-      where: { packId: { equals: packId } },
-      limit: 1,
-    });
-
-    if (existing.docs.length === 0) {
+    // Check that the world exists
+    const existing = getWorldMeta(db, packId);
+    if (!existing) {
       console.error(`[generate/run] Worlds doc not found: ${packId}`);
       return;
     }
 
-    await payload.update({
-      collection: "worlds",
-      id: existing.docs[0].id,
-      data,
-    });
+    // Update status and/or compiled data
+    if (data.compiled || data.status) {
+      updateWorldGeneration(db, packId, {
+        status: data.status,
+        compiled: data.compiled ? JSON.stringify(data.compiled) : undefined,
+      });
+    }
 
     console.log(`[generate/run] Updated world ${packId}:`, {
       phase: data.generationPhase,
@@ -127,20 +127,31 @@ async function runWorldGeneration(
   const targetChannel = Channels.worldGen(packId);
   console.log(`[generate/run] Active channels: ${channels.join(", ") || "(none)"}`);
   console.log(`[generate/run] Target channel: ${targetChannel}`);
-  console.log(`[generate/run] Subscribers on target: ${eventBus.getSubscriberCount(targetChannel)}`);
+  console.log(
+    `[generate/run] Subscribers on target: ${eventBus.getSubscriberCount(targetChannel)}`
+  );
 
   // Register progress publisher for this specific packId (concurrent-safe)
-  registerProgressPublisher(packId, async (pId: string, phase: string, progress: number, message: string, details?: Record<string, unknown>) => {
-    await publishProgress(pId, phase, progress, message, details);
-    // Also update Payload on significant phase changes
-    if (["seed", "wave1", "wave2", "assembly", "complete", "error"].includes(phase)) {
-      await updateWorldsDoc(pId, {
-        generationPhase: phase,
-        generationProgress: progress,
-        generationError: details?.error as string | undefined,
-      });
+  registerProgressPublisher(
+    packId,
+    async (
+      pId: string,
+      phase: string,
+      progress: number,
+      message: string,
+      details?: Record<string, unknown>
+    ) => {
+      await publishProgress(pId, phase, progress, message, details);
+      // Also update SQLite on significant phase changes
+      if (["seed", "wave1", "wave2", "assembly", "complete", "error"].includes(phase)) {
+        updateWorldsDoc(pId, {
+          generationPhase: phase,
+          generationProgress: progress,
+          generationError: details?.error as string | undefined,
+        });
+      }
     }
-  });
+  );
 
   // Create a new workflow instance
   const workflow = createWorldGenWorkflow();
@@ -148,7 +159,7 @@ async function runWorldGeneration(
   try {
     // Initial state update
     await publishProgress(packId, "seed", 5, "Initializing world generation...");
-    await updateWorldsDoc(packId, {
+    updateWorldsDoc(packId, {
       generationPhase: "seed",
       generationProgress: 5,
     });
@@ -174,7 +185,7 @@ async function runWorldGeneration(
       const errorMsg = result.error ?? "Unknown error";
       console.error(`[generate/run] Workflow error for ${packId}:`, errorMsg);
       await publishProgress(packId, "error", 0, "Generation failed", { error: errorMsg });
-      await updateWorldsDoc(packId, {
+      updateWorldsDoc(packId, {
         generationPhase: "error",
         generationProgress: 0,
         generationError: errorMsg,
@@ -185,7 +196,7 @@ async function runWorldGeneration(
       console.log(`[generate/run] Workflow completed for ${packId}`);
       const worldPack = result.worldPack as WorldContentPack;
 
-      await updateWorldsDoc(packId, {
+      updateWorldsDoc(packId, {
         name: worldPack.meta.name,
         tagline: worldPack.meta.tagline,
         generationPhase: "complete",
@@ -203,9 +214,9 @@ async function runWorldGeneration(
       console.error(`[generate/run] Unexpected result state for ${packId}:`, result.phase);
       await publishProgress(packId, "error", 0, "Unexpected workflow state", {
         error: "Unexpected workflow state",
-        phase: result.phase
+        phase: result.phase,
       });
-      await updateWorldsDoc(packId, {
+      updateWorldsDoc(packId, {
         generationPhase: "error",
         generationProgress: 0,
         generationError: "Unexpected workflow state",
@@ -217,7 +228,7 @@ async function runWorldGeneration(
 
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
     await publishProgress(packId, "error", 0, "Generation failed", { error: errorMessage });
-    await updateWorldsDoc(packId, {
+    updateWorldsDoc(packId, {
       generationPhase: "error",
       generationProgress: 0,
       generationError: errorMessage,
@@ -235,7 +246,9 @@ export async function POST(request: Request) {
     if (!process.env.ANTHROPIC_API_KEY) {
       console.error("[generate/run] ANTHROPIC_API_KEY not set");
       return NextResponse.json(
-        { error: "Server configuration error: ANTHROPIC_API_KEY not set. Add it to your .env file." },
+        {
+          error: "Server configuration error: ANTHROPIC_API_KEY not set. Add it to your .env file.",
+        },
         { status: 500 }
       );
     }
@@ -254,7 +267,7 @@ export async function POST(request: Request) {
     const { packId, campaignSeed, tier } = parseResult.data;
 
     // Fire and forget - run in background
-    // We don't await this; the agent updates Worlds doc as it progresses
+    // We don't await this; the agent updates world_packs row as it progresses
     runWorldGeneration(packId, campaignSeed, tier).catch((error) => {
       console.error("[generate/run] Background error:", error);
     });
@@ -262,10 +275,7 @@ export async function POST(request: Request) {
     console.log(`[generate/run] Triggered generation for ${packId}`);
 
     // Return 202 Accepted to indicate async processing started
-    return NextResponse.json(
-      { accepted: true, packId },
-      { status: 202 }
-    );
+    return NextResponse.json({ accepted: true, packId }, { status: 202 });
   } catch (error) {
     console.error("[generate/run] Error:", error);
     return NextResponse.json(

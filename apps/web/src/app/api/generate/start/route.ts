@@ -1,16 +1,19 @@
 /**
- * /api/generate/start - Create a Worlds doc and return packId
+ * /api/generate/start - Create a world_packs row and return packId
  *
  * POST: { campaignSeed: string, tier?: string }
  * Returns: { packId: string }
  *
- * This endpoint creates the initial Worlds document in Payload
+ * This endpoint creates the initial world_packs row in SQLite
  * which triggers the WebSocket subscription infrastructure.
  */
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
+import { getDb, createWorldStub } from "@rpg-mcp/storage";
 import { z } from "zod";
-import config from "@/payload.config";
+import { join } from "path";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 // Request body validation schema
 const StartRequestSchema = z.object({
@@ -36,24 +39,14 @@ export async function POST(request: Request) {
     // Generate a unique pack ID
     const packId = crypto.randomUUID();
 
-    // Get Payload instance
-    const payload = await getPayload({ config });
-
-    // Create the Worlds document
-    await payload.create({
-      collection: "worlds",
-      data: {
-        packId,
-        name: "Generating...",
-        campaignSeed,
-        tier,
-        status: "generating",
-        generationPhase: "seed",
-        generationProgress: 0,
-      },
+    // Create the world_packs row
+    const db = getDb(DB_PATH);
+    createWorldStub(db, packId, "Generating...", {
+      tier,
+      status: "generating",
     });
 
-    console.log(`[generate/start] Created world: ${packId}`);
+    console.log(`[generate/start] Created world: ${packId} (seed: ${campaignSeed})`);
 
     return NextResponse.json({ packId });
   } catch (error) {

@@ -1,14 +1,15 @@
 /**
  * @rpg-mcp/storage
  *
- * File-based storage layer for MythxEngine.
- * Provides managers for sessions, world packs, config, chat history, and media.
+ * Storage layer for MythxEngine.
+ * Provides file-based and SQLite-backed managers for sessions, world packs,
+ * config, chat history, and media.
  */
 
 // Schemas
 export * from "./schemas/index.js";
 
-// Managers
+// File-based managers
 export { FileSessionManager } from "./managers/session-manager.js";
 export { FileWorldPackManager } from "./managers/worldpack-manager.js";
 export { FileGenerationManager } from "./managers/generation-manager.js";
@@ -16,8 +17,17 @@ export { FileConfigManager } from "./managers/config-manager.js";
 export { FileChatHistoryManager } from "./managers/chat-history-manager.js";
 export { FileMediaManager } from "./managers/media-manager.js";
 
+// SQLite-backed managers
+export { SqliteSessionManager } from "./managers/sqlite-session-manager.js";
+export { SqliteWorldPackManager } from "./managers/sqlite-worldpack-manager.js";
+
+// SQLite connection and queries
+export { getDb, closeAll as closeSqliteConnections } from "./sqlite/connection.js";
+export { initializeSchema } from "./sqlite/schema.js";
+export * from "./sqlite/queries.js";
+
 // StorageRoot
-export { createStorageRoot, type StorageRoot } from "./storage-root.js";
+export { createStorageRoot, createSqliteStorageRoot, type StorageRoot } from "./storage-root.js";
 
 // Migration
 export { needsMigration, migrateV0ToV1, type MigrationResult } from "./migrate-v0-to-v1.js";

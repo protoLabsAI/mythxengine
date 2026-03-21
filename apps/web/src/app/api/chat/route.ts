@@ -16,7 +16,7 @@
  * - toolPhase?: Tool phase override (exploration, combat, dialogue)
  *
  * The route:
- * 1. Builds a ToolContext with PayloadCMS-backed session/world managers
+ * 1. Builds a ToolContext with SQLite-backed session/world managers
  * 2. Converts shared tools to AI SDK format
  * 3. Adds client-side interactive tools (no execute, stream pauses)
  * 4. Assembles the system prompt based on game phase
@@ -24,14 +24,12 @@
  */
 
 import { streamText, stepCountIs } from "ai";
-import { getPayload } from "payload";
-import config from "@payload-config";
 import { allSharedTools } from "@rpg-mcp/tools";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
-import { createPayloadToolContext } from "@/lib/payload-tool-context";
+import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt";
 
 /**
@@ -78,11 +76,8 @@ export async function POST(req: Request) {
       });
     }
 
-    // Initialize Payload for database access
-    const payload = await getPayload({ config });
-
-    // Build tool context with PayloadCMS backend
-    const toolContext = createPayloadToolContext(payload);
+    // Build tool context with SQLite backend
+    const toolContext = createSqliteToolContext();
 
     // Detect game phase (auto-detect from session state or use override)
     let phase: GamePhase;

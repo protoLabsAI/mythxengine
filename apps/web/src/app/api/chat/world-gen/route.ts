@@ -18,13 +18,11 @@
  */
 
 import { streamText, stepCountIs } from "ai";
-import { getPayload } from "payload";
-import config from "@payload-config";
 import { allSharedTools } from "@rpg-mcp/tools";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools } from "@/lib/active-tools";
-import { createPayloadToolContext } from "@/lib/payload-tool-context";
+import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { buildWorldGenSystemPrompt } from "../system-prompt";
 
 export async function POST(req: Request) {
@@ -53,11 +51,8 @@ export async function POST(req: Request) {
       });
     }
 
-    // Initialize Payload for database access
-    const payload = await getPayload({ config });
-
-    // Build tool context with PayloadCMS backend
-    const toolContext = createPayloadToolContext(payload);
+    // Build tool context with SQLite backend
+    const toolContext = createSqliteToolContext();
 
     // Convert all shared tools to AI SDK format, then filter to world-gen phase
     const allAITools = toAISDKTools(allSharedTools, toolContext);

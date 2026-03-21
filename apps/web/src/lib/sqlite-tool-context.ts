@@ -1,0 +1,121 @@
+/**
+ * SQLite-backed Tool Context
+ *
+ * Creates a ToolContext that uses the shared SQLite database
+ * for persistence and the Event Bus for real-time updates.
+ *
+ * Replaces payload-tool-context.ts — same interface, direct SQLite backend.
+ */
+
+import { join } from "path";
+import type {
+  ToolContext,
+  IEventBus,
+  GetRulesFunction,
+  SessionState,
+  BusEvent,
+} from "@rpg-mcp/types";
+import { getDb, SqliteSessionManager, SqliteWorldPackManager } from "@rpg-mcp/storage";
+import type Database from "better-sqlite3";
+import { getEventBus } from "../server/eventBus";
+
+// Database path — same as MCP server uses
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+
+// Cached singleton instances
+let _db: Database.Database | null = null;
+let _sessionManager: SqliteSessionManager | null = null;
+let _worldPackManager: SqliteWorldPackManager | null = null;
+
+/**
+ * Get the shared database connection
+ */
+export function getSharedDb(): Database.Database {
+  if (!_db) {
+    _db = getDb(DB_PATH);
+  }
+  return _db;
+}
+
+/**
+ * Get the shared session manager
+ */
+export function getSessionManager(): SqliteSessionManager {
+  if (!_sessionManager) {
+    _sessionManager = new SqliteSessionManager(getSharedDb());
+  }
+  return _sessionManager;
+}
+
+/**
+ * Get the shared world pack manager
+ */
+export function getWorldPackManager(): SqliteWorldPackManager {
+  if (!_worldPackManager) {
+    _worldPackManager = new SqliteWorldPackManager(getSharedDb());
+  }
+  return _worldPackManager;
+}
+
+/**
+ * Create an event bus adapter that bridges to our EventBus
+ */
+function createEventBusAdapter(): IEventBus {
+  const eventBus = getEventBus();
+
+  return {
+    publish<T>(channel: string, event: BusEvent<T>) {
+      eventBus.publish(channel, {
+        id: event.id || `tool_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        type: event.type,
+        channel,
+        timestamp: event.timestamp || Date.now(),
+        source: { type: "server" },
+        sessionId: event.sessionId,
+        payload: event.payload,
+      });
+    },
+
+    subscribe<T>(channel: string, handler: (event: BusEvent<T>) => void): () => void {
+      return eventBus.subscribe(channel, (event) => {
+        handler(event as BusEvent<T>);
+      });
+    },
+
+    psubscribe<T>(
+      pattern: string,
+      handler: (channel: string, event: BusEvent<T>) => void
+    ): () => void {
+      return eventBus.psubscribe(pattern, (channel, event) => {
+        handler(channel, event as BusEvent<T>);
+      });
+    },
+  };
+}
+
+/**
+ * Default rules getter (returns empty rules)
+ */
+const defaultGetRules: GetRulesFunction = async () => ({
+  rules: {},
+});
+
+/**
+ * Create a ToolContext backed by SQLite
+ *
+ * Drop-in replacement for createPayloadToolContext.
+ */
+export function createSqliteToolContext(options?: { getRules?: GetRulesFunction }): ToolContext {
+  return {
+    sessions: getSessionManager(),
+    worldPacks: getWorldPackManager(),
+    eventBus: createEventBusAdapter(),
+    getRules: options?.getRules || defaultGetRules,
+  };
+}
+
+/**
+ * Re-export for convenience
+ */
+export type { ToolContext, SessionState };

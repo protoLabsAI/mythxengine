@@ -1,43 +1,36 @@
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
-import config from "@/payload.config";
+import { getDb, getWorldCompiled } from "@rpg-mcp/storage";
+import { join } from "path";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 /**
  * GET /api/worlds/[worldId]/name-suggestions
  * Extract first names from world pack NPCs for character name suggestions
  */
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ worldId: string }> }
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
   const { worldId } = await params;
 
   try {
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
-    // Fetch the world by packId
-    const result = await payload.find({
-      collection: "worlds",
-      where: {
-        packId: { equals: worldId },
-      },
-      limit: 1,
-    });
+    // Fetch compiled world data
+    const compiledJson = getWorldCompiled(db, worldId);
 
-    if (result.docs.length === 0) {
+    if (!compiledJson) {
       return NextResponse.json({ suggestions: [] });
     }
 
-    const world = result.docs[0];
-
-    // Check for compiled data
-    if (!world.compiled || typeof world.compiled !== "object") {
-      return NextResponse.json({ suggestions: [] });
-    }
-
-    const compiled = world.compiled as {
+    let compiled: {
       npcs?: Record<string, { name?: string }>;
     };
+
+    try {
+      compiled = JSON.parse(compiledJson);
+    } catch {
+      return NextResponse.json({ suggestions: [] });
+    }
 
     // Extract first names from NPCs
     const npcNames = Object.values(compiled.npcs ?? {})

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
-import config from "@/payload.config";
+import { getDb, listWorldsMeta, getWorldCompiled } from "@rpg-mcp/storage";
+import { join } from "path";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 interface WorldSummary {
   id: string;
@@ -11,41 +14,34 @@ interface WorldSummary {
 
 export async function GET() {
   try {
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
-    // Fetch all completed worlds from Payload
-    const result = await payload.find({
-      collection: "worlds",
-      where: {
-        // Only show worlds that have compiled data (generation complete)
-        status: { in: ["draft", "published"] },
-      },
-      limit: 100,
-      sort: "-createdAt",
-    });
+    // Fetch all completed worlds from SQLite
+    const rows = listWorldsMeta(db, { status: ["draft", "published"] });
 
     const worlds: WorldSummary[] = [];
 
-    for (const doc of result.docs) {
+    for (const row of rows) {
       // Only include worlds with compiled data
-      if (!doc.compiled || typeof doc.compiled !== "object") {
+      const compiled = getWorldCompiled(db, row.id);
+      if (!compiled) {
         continue;
       }
 
-      const compiled = doc.compiled as {
-        meta?: {
-          id?: string;
-          name?: string;
-          tagline?: string;
-          settings?: { lethality?: string };
-        };
-      };
+      // Parse compiled to extract meta details if needed
+      let meta: { name?: string; tagline?: string; settings?: { lethality?: string } } | undefined;
+      try {
+        const parsed = JSON.parse(compiled);
+        meta = parsed.meta;
+      } catch {
+        // If compiled JSON is invalid, use row metadata
+      }
 
       worlds.push({
-        id: doc.packId,
-        name: compiled.meta?.name ?? doc.name ?? doc.packId,
-        description: compiled.meta?.tagline ?? doc.tagline ?? undefined,
-        tier: doc.tier ?? compiled.meta?.settings?.lethality,
+        id: row.id,
+        name: meta?.name ?? row.name ?? row.id,
+        description: meta?.tagline ?? row.tagline ?? undefined,
+        tier: row.tier ?? meta?.settings?.lethality,
       });
     }
 

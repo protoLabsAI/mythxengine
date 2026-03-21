@@ -7,12 +7,8 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
-import {
-  sessionManager,
-  readManifest,
-  writeManifest,
-  addManifestStep,
-} from "../../state/manager.js";
+import { sessionManager } from "../../state/manager.js";
+import { readManifest, writeManifest, addManifestStep } from "../../state/generation-helpers.js";
 
 const ExpandLocationInput = z.object({
   sessionId: z.string(),
@@ -24,7 +20,8 @@ const ExpandLocationInput = z.object({
  */
 export const expandLocationTool: MCPToolEntry = {
   name: "expand_location",
-  description: "Expand a location with additional detail (areas, random encounters, treasure). Returns a prompt for LLM execution.",
+  description:
+    "Expand a location with additional detail (areas, random encounters, treasure). Returns a prompt for LLM execution.",
   inputSchema: {
     type: "object",
     properties: {
@@ -53,16 +50,16 @@ export const expandLocationTool: MCPToolEntry = {
 
     // Find the location
     const locations = session.generation.generatedContent.locations as Array<{ id: string }>;
-    const location = locations.find(
-      (l) => l.id === input.locationId
-    ) as {
-      id: string;
-      name: string;
-      description: string;
-      type: string;
-      atmosphere: string;
-      features: string[];
-    } | undefined;
+    const location = locations.find((l) => l.id === input.locationId) as
+      | {
+          id: string;
+          name: string;
+          description: string;
+          type: string;
+          atmosphere: string;
+          features: string[];
+        }
+      | undefined;
 
     if (!location) {
       throw new Error(`Location not found: ${input.locationId}`);
@@ -70,9 +67,7 @@ export const expandLocationTool: MCPToolEntry = {
 
     // Check if already expanded
     const expandedLocations = session.generation.expansions.locations as Array<{ id: string }>;
-    const alreadyExpanded = expandedLocations.find(
-      (l) => l.id === input.locationId
-    );
+    const alreadyExpanded = expandedLocations.find((l) => l.id === input.locationId);
     if (alreadyExpanded) {
       throw new Error(`Location already expanded: ${input.locationId}`);
     }
@@ -132,7 +127,7 @@ Location to expand:
 - Features: ${location.features.join(", ")}
 
 Available encounters for random table:
-${encounters.map(e => `- ${e.id}: ${e.name} (${e.type})`).join("\n")}
+${encounters.map((e) => `- ${e.id}: ${e.name} (${e.type})`).join("\n")}
 
 Output a JSON object with the expanded location (include ALL original fields plus new ones):
 {

@@ -1,5 +1,4 @@
 import type { NextConfig } from "next";
-import { withPayload } from "@payloadcms/next/withPayload";
 import withSerwistInit from "@serwist/next";
 
 // The service worker is compiled by a dedicated post-build script (scripts/build-sw.mjs)
@@ -24,6 +23,8 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: [
     "@rpg-mcp/agents",
+    "@rpg-mcp/storage",
+    "better-sqlite3",
     "@langchain/openai",
     "@langchain/core",
     "@langchain/langgraph",
@@ -31,4 +32,4 @@ const nextConfig: NextConfig = {
   ],
 };
 
-export default withSerwist(withPayload(nextConfig));
+export default withSerwist(nextConfig);

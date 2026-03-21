@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
-import { getPayload } from "payload";
 import { z } from "zod";
-import config from "@/payload.config";
+import { join } from "path";
+import {
+  getDb,
+  getSessionState,
+  sessionExists,
+  getWorldCompiled,
+  SqliteSessionManager,
+} from "@rpg-mcp/storage";
+
+const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
 
 /**
  * POST request body validation schema
@@ -23,21 +32,43 @@ export async function GET(
   const { sessionId } = await params;
 
   try {
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
-    const result = await payload.find({
-      collection: "characters",
-      where: { sessionId: { equals: sessionId } },
-      limit: 100,
-    });
+    // Characters are embedded in session state
+    const stateJson = getSessionState(db, sessionId);
+    if (!stateJson) {
+      return NextResponse.json({ characters: [] });
+    }
 
-    const characters = result.docs.map((doc) => ({
-      characterId: doc.characterId,
-      sessionId: doc.sessionId,
-      name: doc.name,
-      archetypeId: doc.archetypeId,
-      isPlayer: doc.isPlayer,
-      sheet: doc.sheet,
+    const state = JSON.parse(stateJson) as {
+      characters?: Record<
+        string,
+        {
+          id: string;
+          name: string;
+          archetypeId?: string;
+          hp?: { current?: number; max?: number };
+          abilities?: Record<string, number>;
+          conditions?: unknown[];
+          flags?: string[];
+        }
+      >;
+      players?: Record<string, { characterId?: string; type?: string }>;
+    };
+
+    const characters = Object.values(state.characters ?? {}).map((char) => ({
+      characterId: char.id,
+      sessionId,
+      name: char.name,
+      archetypeId: char.archetypeId,
+      isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
+      sheet: {
+        hp: char.hp ?? { current: 10, max: 10 },
+        abilities: char.abilities ?? {},
+        inventory: [],
+        conditions: char.conditions ?? [],
+        flags: char.flags ?? [],
+      },
     }));
 
     return NextResponse.json({ characters });
@@ -73,23 +104,19 @@ export async function POST(
     }
 
     const { name, archetypeId, isPlayer } = parseResult.data;
-    const payload = await getPayload({ config });
+    const db = getDb(DB_PATH);
 
     // Check if session exists
-    const sessionResult = await payload.find({
-      collection: "sessions",
-      where: { sessionId: { equals: sessionId } },
-      limit: 1,
-    });
-
-    if (sessionResult.docs.length === 0) {
-      return NextResponse.json(
-        { error: "Session not found" },
-        { status: 404 }
-      );
+    if (!sessionExists(db, sessionId)) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
-    const session = sessionResult.docs[0];
+    // Load session state
+    const manager = new SqliteSessionManager(db);
+    const session = await manager.get(sessionId);
+    if (!session) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
 
     // Try to fetch archetype data from the world pack
     let archetypeData: {
@@ -100,27 +127,29 @@ export async function POST(
       };
     } | null = null;
 
-    if (session.worldPackId) {
-      const worldResult = await payload.find({
-        collection: "worlds",
-        where: { packId: { equals: session.worldPackId } },
-        limit: 1,
-      });
+    const worldPackId = session.worldPackId;
+    if (worldPackId) {
+      const compiledJson = getWorldCompiled(db, worldPackId);
+      if (compiledJson) {
+        try {
+          const compiled = JSON.parse(compiledJson) as {
+            archetypes?: Record<
+              string,
+              {
+                starting?: {
+                  abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
+                  hp?: number;
+                  maxHp?: number;
+                };
+              }
+            >;
+          };
 
-      if (worldResult.docs.length > 0) {
-        const world = worldResult.docs[0];
-        const compiled = world.compiled as {
-          archetypes?: Record<string, {
-            starting?: {
-              abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
-              hp?: number;
-              maxHp?: number;
-            };
-          }>;
-        } | null;
-
-        if (compiled?.archetypes?.[archetypeId]) {
-          archetypeData = compiled.archetypes[archetypeId];
+          if (compiled?.archetypes?.[archetypeId]) {
+            archetypeData = compiled.archetypes[archetypeId];
+          }
+        } catch {
+          // ignore parse errors
         }
       }
     }
@@ -133,52 +162,35 @@ export async function POST(
 
     const characterId = crypto.randomUUID();
 
-    // Create the character
-    const character = await payload.create({
-      collection: "characters",
-      data: {
-        characterId,
-        sessionId,
-        name,
-        archetypeId,
-        isPlayer,
-        sheet: {
-          hp: { current: hp, max: maxHp },
-          abilities: {
-            STR: abilities.STR ?? 0,
-            AGI: abilities.AGI ?? 0,
-            WIT: abilities.WIT ?? 0,
-            CON: abilities.CON ?? 0,
-          },
-          inventory: [],
-          conditions: [],
-          flags: [],
-        },
-      },
-    });
+    // Update session state with the new character
+    const existingCharacters = session.characters ?? {};
+    const existingPlayers = session.players ?? {};
 
-    // Also update the session state to include the character
-    // Preserve ALL existing state fields to avoid losing data
-    const sessionState = (session.state ?? {}) as Record<string, unknown>;
-    const existingCharacters = (sessionState.characters ?? {}) as Record<string, unknown>;
-    const existingPlayers = (sessionState.players ?? {}) as Record<string, unknown>;
+    // Add character to session (cast to any for flexible character shape)
+    const newCharacter = {
+      id: characterId,
+      name,
+      archetypeId,
+      hp: { current: hp, max: maxHp },
+      abilities: {
+        STR: abilities.STR ?? 0,
+        AGI: abilities.AGI ?? 0,
+        WIT: abilities.WIT ?? 0,
+        CON: abilities.CON ?? 0,
+      },
+      conditions: [],
+      flags: [],
+      skills: {},
+      specialAbilities: [],
+      equipment: { worn: {}, carried: [] },
+      personality: {},
+      background: "",
+      stress: { current: 0, max: 9, trauma: [] },
+    };
 
     const updatedCharacters = {
       ...existingCharacters,
-      [characterId]: {
-        id: characterId,
-        name,
-        archetypeId,
-        hp: { current: hp, max: maxHp },
-        abilities: {
-          STR: abilities.STR ?? 0,
-          AGI: abilities.AGI ?? 0,
-          WIT: abilities.WIT ?? 0,
-          CON: abilities.CON ?? 0,
-        },
-        conditions: [],
-        flags: [],
-      },
+      [characterId]: newCharacter,
     };
 
     // If player character, also add to players
@@ -187,36 +199,28 @@ export async function POST(
           ...existingPlayers,
           [characterId]: {
             characterId,
-            type: "human",
+            type: "human" as const,
           },
         }
       : existingPlayers;
 
-    // Preserve ALL existing session state fields (gameTime, combat, enemies, etc.)
-    await payload.update({
-      collection: "sessions",
-      id: session.id,
-      data: {
-        state: {
-          ...sessionState,
-          characters: updatedCharacters,
-          players: updatedPlayers,
-        },
-      },
-    });
+    // Save updated session state
+    const updatedSession = {
+      ...session,
+      characters: updatedCharacters as typeof session.characters,
+      players: updatedPlayers as typeof session.players,
+    };
+    await manager.save(updatedSession);
 
     return NextResponse.json({
-      characterId: character.characterId,
-      sessionId: character.sessionId,
-      name: character.name,
-      archetypeId: character.archetypeId,
-      isPlayer: character.isPlayer,
+      characterId,
+      sessionId,
+      name,
+      archetypeId,
+      isPlayer,
     });
   } catch (err) {
     console.error(`[/api/sessions/${sessionId}/characters POST] Error:`, err);
-    return NextResponse.json(
-      { error: "Failed to create character" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to create character" }, { status: 500 });
   }
 }

@@ -7,12 +7,8 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
-import {
-  sessionManager,
-  readManifest,
-  writeManifest,
-  addManifestStep,
-} from "../../state/manager.js";
+import { sessionManager } from "../../state/manager.js";
+import { readManifest, writeManifest, addManifestStep } from "../../state/generation-helpers.js";
 
 const ExpandNPCInput = z.object({
   sessionId: z.string(),
@@ -24,7 +20,8 @@ const ExpandNPCInput = z.object({
  */
 export const expandNPCTool: MCPToolEntry = {
   name: "expand_npc",
-  description: "Expand an NPC with additional detail (backstory, combat stats, quest hooks). Returns a prompt for LLM execution.",
+  description:
+    "Expand an NPC with additional detail (backstory, combat stats, quest hooks). Returns a prompt for LLM execution.",
   inputSchema: {
     type: "object",
     properties: {
@@ -54,21 +51,21 @@ export const expandNPCTool: MCPToolEntry = {
 
     // Find the NPC
     const npcs = session.generation.generatedContent.npcs as Array<{ id: string }>;
-    const npc = npcs.find(
-      (n) => n.id === input.npcId
-    ) as {
-      id: string;
-      name: string;
-      description: string;
-      personality: string;
-      motivation: string;
-      attitude: string;
-      dialogueHints: string[];
-      narrativeRole: string;
-      locations?: string[];
-      relationships?: Record<string, string>;
-      secrets?: string[];
-    } | undefined;
+    const npc = npcs.find((n) => n.id === input.npcId) as
+      | {
+          id: string;
+          name: string;
+          description: string;
+          personality: string;
+          motivation: string;
+          attitude: string;
+          dialogueHints: string[];
+          narrativeRole: string;
+          locations?: string[];
+          relationships?: Record<string, string>;
+          secrets?: string[];
+        }
+      | undefined;
 
     if (!npc) {
       throw new Error(`NPC not found: ${input.npcId}`);
@@ -76,9 +73,7 @@ export const expandNPCTool: MCPToolEntry = {
 
     // Check if already expanded
     const expandedNPCs = session.generation.expansions.npcs as Array<{ id: string }>;
-    const alreadyExpanded = expandedNPCs.find(
-      (n) => n.id === input.npcId
-    );
+    const alreadyExpanded = expandedNPCs.find((n) => n.id === input.npcId);
     if (alreadyExpanded) {
       throw new Error(`NPC already expanded: ${input.npcId}`);
     }
@@ -143,7 +138,10 @@ NPC to expand:
 ${npc.secrets ? `- Secrets: ${npc.secrets.join("; ")}` : ""}
 
 Available items for inventory:
-${items.slice(0, 20).map(i => `- ${i.id}: ${i.name} (${i.kind})`).join("\n")}
+${items
+  .slice(0, 20)
+  .map((i) => `- ${i.id}: ${i.name} (${i.kind})`)
+  .join("\n")}
 
 Output a JSON object with the expanded NPC (include ALL original fields plus new ones):
 {
