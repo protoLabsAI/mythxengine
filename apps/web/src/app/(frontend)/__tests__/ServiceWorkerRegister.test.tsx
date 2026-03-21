@@ -77,11 +77,11 @@ describe("ServiceWorkerRegister", () => {
 
     // Delete from prototype chain temporarily
     if (protoDescriptor) {
-      delete (navProto as Record<string, unknown>).serviceWorker;
+      delete (navProto as unknown as Record<string, unknown>).serviceWorker;
     }
     // Also delete own property
     if (descriptor) {
-      delete (navigator as Record<string, unknown>).serviceWorker;
+      delete (navigator as unknown as Record<string, unknown>).serviceWorker;
     }
 
     render(<ServiceWorkerRegister />);
