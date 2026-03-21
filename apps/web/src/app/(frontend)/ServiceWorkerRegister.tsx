@@ -13,8 +13,8 @@ export function ServiceWorkerRegister() {
   useEffect(() => {
     if (
       typeof window !== "undefined" &&
-      "serviceWorker" in navigator &&
-      typeof caches !== "undefined"
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator
     ) {
       navigator.serviceWorker
         .register("/sw.js", { scope: "/" })
