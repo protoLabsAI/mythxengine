@@ -53,11 +53,23 @@ const WorldSeedForEncountersSchema = z.object({
     supernaturalPresence: z.string(),
   }),
   coreConflict: z.string(),
-  locationSeeds: z.array(z.object({ name: z.string(), concept: z.string() })),
-  monsterSeeds: z.array(z.object({ name: z.string(), concept: z.string(), threat: z.string() })),
-  npcSeeds: z.array(z.object({ name: z.string(), concept: z.string() })),
+  locationSeeds: z.array(
+    z.object({ id: z.string().optional(), name: z.string(), concept: z.string() })
+  ),
+  monsterSeeds: z.array(
+    z.object({
+      id: z.string().optional(),
+      name: z.string(),
+      concept: z.string(),
+      threat: z.string(),
+    })
+  ),
+  npcSeeds: z.array(z.object({ id: z.string().optional(), name: z.string(), concept: z.string() })),
   // Use passthrough for rules - already validated when saved to session
-  rules: z.any().optional().transform((v) => v as WorldRulesConfig | undefined),
+  rules: z
+    .any()
+    .optional()
+    .transform((v) => v as WorldRulesConfig | undefined),
 });
 
 /** Format a seed array or return fallback text if empty */
@@ -74,8 +86,7 @@ function formatSeedList<T extends { name: string; concept: string }>(
 
 export const generateEncountersTool = defineSharedTool({
   name: "generate_encounters",
-  description:
-    "Generate encounters based on the world seed. Returns a prompt for LLM execution.",
+  description: "Generate encounters based on the world seed. Returns a prompt for LLM execution.",
   inputSchema: GenerateEncountersInputSchema,
 
   handler: async (input, ctx): Promise<GenerateEncountersOutput> => {
@@ -171,8 +182,38 @@ ${formatSeedList(
   "(No NPCs defined yet - create generic social encounters)"
 )}
 
-Encounter distribution:
-${Object.entries(distribution).map(([type, n]) => `- ${type}: ${n} encounters`).join("\n")}
+${
+  worldSeed.monsterSeeds.some((s) => s.id) ||
+  worldSeed.npcSeeds.some((s) => s.id) ||
+  worldSeed.locationSeeds.some((s) => s.id)
+    ? `ID Manifest (reference these exact IDs in your encounters):
+Monster IDs:
+${
+  worldSeed.monsterSeeds
+    .filter((s) => s.id)
+    .map((s) => `${s.id}: ${s.name} (${s.threat})`)
+    .join("\n") || "(none pre-allocated)"
+}
+NPC IDs: ${
+        worldSeed.npcSeeds
+          .filter((s) => s.id)
+          .map((s) => `${s.id}: ${s.name}`)
+          .join(", ") || "(none pre-allocated)"
+      }
+Location IDs: ${
+        worldSeed.locationSeeds
+          .filter((s) => s.id)
+          .map((s) => `${s.id}: ${s.name}`)
+          .join(", ") || "(none pre-allocated)"
+      }
+
+IMPORTANT: Use monster IDs from this manifest in combat.monsters[].monsterId fields. Use NPC IDs in social.npcIds[] fields. Reference location IDs where encounters occur.
+`
+    : ""
+}Encounter distribution:
+${Object.entries(distribution)
+  .map(([type, n]) => `- ${type}: ${n} encounters`)
+  .join("\n")}
 
 Output a JSON object:
 {

@@ -40,9 +40,9 @@ interface WorldSeedForSituations {
   tagline: string;
   aesthetic: { tone: string; themes: string[] };
   coreConflict: string;
-  situationSeeds?: Array<{ name: string; concept: string; urgency?: string }>;
-  npcSeeds: Array<{ name: string; concept: string }>;
-  locationSeeds: Array<{ name: string; concept: string }>;
+  situationSeeds?: Array<{ id?: string; name: string; concept: string; urgency?: string }>;
+  npcSeeds: Array<{ id?: string; name: string; concept: string }>;
+  locationSeeds: Array<{ id?: string; name: string; concept: string }>;
 }
 
 export const generateSituationsTool = defineSharedTool({
@@ -121,10 +121,42 @@ Tone: ${worldSeed.aesthetic.tone}
 Themes: ${worldSeed.aesthetic.themes.join(", ")}
 Core Conflict: ${worldSeed.coreConflict}
 
-${situationSeeds.length > 0 ? `Situation seeds to develop:\n${situationSeeds.slice(0, count).map((s, i) => `${i + 1}. ${s.name}: ${s.concept}${s.urgency ? ` (urgency: ${s.urgency})` : ""}`).join("\n")}` : "Create situations that explore the core conflict from different angles."}
+${
+  situationSeeds.length > 0
+    ? `Situation seeds to develop:\n${situationSeeds
+        .slice(0, count)
+        .map(
+          (s, i) =>
+            `${i + 1}. ${s.name}: ${s.concept}${s.urgency ? ` (urgency: ${s.urgency})` : ""}`
+        )
+        .join("\n")}`
+    : "Create situations that explore the core conflict from different angles."
+}
 ${npcList}
 ${locationList}
+${
+  worldSeed.npcSeeds.some((s) => s.id) || worldSeed.locationSeeds.some((s) => s.id)
+    ? `
+ID Manifest (use these exact entity IDs):
+NPC IDs:
+${
+  worldSeed.npcSeeds
+    .filter((s) => s.id)
+    .map((s) => `${s.id}: ${s.name}`)
+    .join("\n") || "(none pre-allocated)"
+}
+Location IDs:
+${
+  worldSeed.locationSeeds
+    .filter((s) => s.id)
+    .map((s) => `${s.id}: ${s.name}`)
+    .join("\n") || "(none pre-allocated)"
+}
 
+IMPORTANT: Use NPC IDs from the manifest in actors[].entityId. Use location IDs in locations.primary[] and locations.related[]. For outgoingLeads[].targetSituationId, use situation IDs you define in this batch (e.g., situation:slug-name).
+`
+    : ""
+}
 Output a JSON object:
 {
   "situations": [

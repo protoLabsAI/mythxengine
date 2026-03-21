@@ -39,24 +39,15 @@ export const GenerateWorldSeedInputSchema = z.object({
       lethality: z.enum(["low", "medium", "high", "brutal"]).optional(),
       magicLevel: z.enum(["none", "rare", "common", "high"]).optional(),
       technologyLevel: z
-        .enum([
-          "primitive",
-          "medieval",
-          "renaissance",
-          "industrial",
-          "modern",
-          "futuristic",
-        ])
+        .enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"])
         .optional(),
       supernaturalPresence: z.enum(["subtle", "common", "pervasive"]).optional(),
     })
     .optional()
     .describe("Optional world settings overrides"),
-  rulesConfig: WorldRulesConfigSchema
-    .optional()
-    .describe(
-      "Optional rules configuration for custom abilities, mechanics, or tests"
-    ),
+  rulesConfig: WorldRulesConfigSchema.optional().describe(
+    "Optional rules configuration for custom abilities, mechanics, or tests"
+  ),
 });
 
 export type GenerateWorldSeedInput = z.infer<typeof GenerateWorldSeedInputSchema>;
@@ -95,7 +86,10 @@ export const generateWorldSeedTool = defineSharedTool({
     // Auto-create a generation session if one doesn't exist
     // This allows world gen to work without requiring a pre-existing session
     if (!session) {
-      const newSession = createEmptySession(input.sessionId, `Generation: ${input.campaignSeed.slice(0, 50)}`);
+      const newSession = createEmptySession(
+        input.sessionId,
+        `Generation: ${input.campaignSeed.slice(0, 50)}`
+      );
       newSession.generation = createEmptyGenerationSession();
       await ctx.sessions.save(newSession);
       session = newSession;
@@ -109,9 +103,7 @@ export const generateWorldSeedTool = defineSharedTool({
 
     // Check if already seeded
     if (session.generation.worldSeed) {
-      throw new Error(
-        "World already seeded. Create a new session to generate a different world."
-      );
+      throw new Error("World already seeded. Create a new session to generate a different world.");
     }
 
     // Check for concurrent seeding attempt
@@ -151,9 +143,7 @@ export const generateWorldSeedTool = defineSharedTool({
     // Type assertion needed: Zod schema uses z.string() for ability in effects
     // to support custom abilities, while TypeScript types use strict AbilityName.
     // The function only uses data for string building, so the looser type is safe.
-    const rulesSection = buildRulesPromptSection(
-      input.rulesConfig as WorldRulesConfig | undefined
-    );
+    const rulesSection = buildRulesPromptSection(input.rulesConfig as WorldRulesConfig | undefined);
 
     // Build the system prompt
     const systemPrompt = `You are a world-building expert for tabletop RPGs. You create compelling, internally consistent worlds that are immediately playable.
@@ -194,7 +184,10 @@ World size tier: ${tier}
 - ${counts.locations} location seeds (name + brief concept)
 - ${counts.npcs} NPC seeds (name + brief concept)
 - ${counts.monsters} monster seeds (name + concept + threat tier)
+- 15-20 item seeds covering weapons, armor, consumables, special items, and misc gear that fit the archetypes and world
 ${settingsOverrides}
+Generate unique slugified IDs for all seed entities using the format \`type:slug-name\` (e.g., \`archetype:shadow-knight\`, \`location:iron-citadel\`). These IDs will be used by all subsequent generators for cross-referencing.
+
 Output a JSON object with this structure:
 {
   "id": "world-id-slug",
@@ -214,10 +207,11 @@ Output a JSON object with this structure:
     "supernaturalPresence": "subtle|common|pervasive"
   },${rulesConfigJson}
   "coreConflict": "Description of the central conflict",
-  "archetypeSeeds": [{"name": "Name", "concept": "Brief concept"}],
-  "locationSeeds": [{"name": "Name", "concept": "Brief concept"}],
-  "npcSeeds": [{"name": "Name", "concept": "Brief concept"}],
-  "monsterSeeds": [{"name": "Name", "concept": "Brief concept", "threat": "minion|standard|elite|boss"}],
+  "archetypeSeeds": [{"id": "archetype:slug-name", "name": "Name", "concept": "Brief concept"}],
+  "locationSeeds": [{"id": "location:slug-name", "name": "Name", "concept": "Brief concept"}],
+  "npcSeeds": [{"id": "npc:slug-name", "name": "Name", "concept": "Brief concept"}],
+  "monsterSeeds": [{"id": "monster:slug-name", "name": "Name", "concept": "Brief concept", "threat": "minion|standard|elite|boss"}],
+  "itemSeeds": [{"id": "item:slug-name", "name": "Name", "kind": "weapon|armor|consumable|special|misc"}],
   "createdAt": "${new Date().toISOString()}"
 }
 
