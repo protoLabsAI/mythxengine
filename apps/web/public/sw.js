@@ -1,11 +1,10 @@
-self.addEventListener('install', (event) => {
+/* global self */
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener('fetch', (event) => {
-  // Minimal fetch handler: required for activation, no request interception
-});
+self.addEventListener("fetch", () => {});
