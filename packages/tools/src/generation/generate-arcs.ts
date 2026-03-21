@@ -57,6 +57,19 @@ export const generateArcsTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "arcs" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null as unknown as GenerateArcsOutput["prompt"],
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      } as GenerateArcsOutput;
+    }
+
     const worldSeed = session.generation.worldSeed as WorldSeedForArcs;
 
     // Get existing situations for references - be defensive about undefined

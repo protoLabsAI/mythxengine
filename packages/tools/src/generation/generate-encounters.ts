@@ -99,6 +99,19 @@ export const generateEncountersTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "encounters" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null as unknown as GenerateEncountersOutput["prompt"],
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      } as GenerateEncountersOutput;
+    }
+
     // Validate worldSeed shape before use
     const parseResult = WorldSeedForEncountersSchema.safeParse(session.generation.worldSeed);
     if (!parseResult.success) {

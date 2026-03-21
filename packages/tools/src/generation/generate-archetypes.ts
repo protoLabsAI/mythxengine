@@ -64,6 +64,19 @@ export const generateArchetypesTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "archetypes" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null as unknown as GenerateArchetypesOutput["prompt"],
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      } as GenerateArchetypesOutput;
+    }
+
     const worldSeed = session.generation.worldSeed as WorldSeedForArchetypes;
 
     const stepId = randomUUID();

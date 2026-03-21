@@ -16,6 +16,8 @@ allowed-tools:
   - mcp__rpg__generate_encounters
   - mcp__rpg__generate_locations
   - mcp__rpg__generate_npcs
+  - mcp__rpg__generate_conditions
+  - mcp__rpg__generate_factions
   - mcp__rpg__generate_narrative
   - mcp__rpg__generate_situations
   - mcp__rpg__generate_arcs
@@ -133,6 +135,12 @@ Task: generate npcs
 Task: generate encounters
   mcp__rpg__generate_encounters({ sessionId: "<id>", count: 10 })
 
+Task: generate conditions
+  mcp__rpg__generate_conditions({ sessionId: "<id>" })
+
+Task: generate factions
+  mcp__rpg__generate_factions({ sessionId: "<id>" })
+
 Task: generate narrative
   mcp__rpg__generate_narrative({ sessionId: "<id>" })
 
@@ -215,6 +223,8 @@ The tool reports which phases completed and which need to be re-run.
 | Items        | 8       | 12–20 |
 | NPCs         | 4       | 6–12  |
 | Encounters   | 4       | 8–15  |
+| Conditions   | 4       | 6–10  |
+| Factions     | 2       | 3–5   |
 | Situations   | 2       | 3–6   |
 | Arcs         | 1       | 2–3   |
 

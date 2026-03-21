@@ -76,6 +76,20 @@ export {
   type GenerateArcsOutput,
 } from "./generate-arcs.js";
 
+export {
+  generateConditionsTool,
+  GenerateConditionsInputSchema,
+  type GenerateConditionsInput,
+  type GenerateConditionsOutput,
+} from "./generate-conditions.js";
+
+export {
+  generateFactionsTool,
+  GenerateFactionsInputSchema,
+  type GenerateFactionsInput,
+  type GenerateFactionsOutput,
+} from "./generate-factions.js";
+
 // Result saving
 export {
   saveGenerationResultTool,
@@ -148,6 +162,8 @@ import { generateNPCsTool } from "./generate-npcs.js";
 import { generateNarrativeTool } from "./generate-narrative.js";
 import { generateSituationsTool } from "./generate-situations.js";
 import { generateArcsTool } from "./generate-arcs.js";
+import { generateConditionsTool } from "./generate-conditions.js";
+import { generateFactionsTool } from "./generate-factions.js";
 import { saveGenerationResultTool } from "./save-result.js";
 import { resumeGenerationTool } from "./resume.js";
 import { assembleWorldPackTool } from "./assemble.js";
@@ -171,6 +187,8 @@ export const generationTools = [
   generateEncountersTool,
   generateLocationsTool,
   generateNPCsTool,
+  generateConditionsTool,
+  generateFactionsTool,
   generateNarrativeTool,
   generateSituationsTool,
   generateArcsTool,
@@ -195,6 +213,8 @@ export const contentGenerationTools = [
   generateEncountersTool,
   generateLocationsTool,
   generateNPCsTool,
+  generateConditionsTool,
+  generateFactionsTool,
   generateNarrativeTool,
   generateSituationsTool,
   generateArcsTool,
@@ -213,7 +233,4 @@ export const contentGenerationTools = [
  * Domain tools (generate_world_seed, assemble_world_pack, etc.) are handled
  * by delegation to content-generator subagents.
  */
-export const coordinatorGenerationTools = [
-  resumeGenerationTool,
-  saveGenerationResultTool,
-];
+export const coordinatorGenerationTools = [resumeGenerationTool, saveGenerationResultTool];

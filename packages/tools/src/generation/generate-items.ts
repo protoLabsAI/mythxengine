@@ -58,6 +58,19 @@ export const generateItemsTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "items" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null as unknown as GenerateItemsOutput["prompt"],
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      } as GenerateItemsOutput;
+    }
+
     const worldSeed = session.generation.worldSeed as WorldSeedForItems;
 
     const stepId = randomUUID();

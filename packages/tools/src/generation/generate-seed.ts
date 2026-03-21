@@ -101,6 +101,19 @@ export const generateWorldSeedTool = defineSharedTool({
       session.generation = createEmptyGenerationSession();
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "seed" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null as unknown as GenerateWorldSeedOutput["prompt"],
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      } as GenerateWorldSeedOutput;
+    }
+
     // Check if already seeded
     if (session.generation.worldSeed) {
       throw new Error("World already seeded. Create a new session to generate a different world.");

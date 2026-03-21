@@ -16,12 +16,12 @@ import { WorldRulesConfigSchema } from "./rules.js";
  * Image role types for different entity contexts
  */
 export const ImageRoleSchema = z.enum([
-  "portrait",    // Character/NPC face/bust shot
-  "fullBody",    // Full character illustration
-  "icon",        // Small iconic representation (items, etc.)
-  "banner",      // Wide format for headers/covers
-  "scene",       // Environmental/location scene
-  "token",       // Combat/map token
+  "portrait", // Character/NPC face/bust shot
+  "fullBody", // Full character illustration
+  "icon", // Small iconic representation (items, etc.)
+  "banner", // Wide format for headers/covers
+  "scene", // Environmental/location scene
+  "token", // Combat/map token
 ]);
 
 export type ImageRole = z.infer<typeof ImageRoleSchema>;
@@ -110,7 +110,14 @@ export const WorldSettingsSchema = z.object({
   /** How common is magic? */
   magicLevel: z.enum(["none", "rare", "common", "high"]),
   /** Technology era */
-  technologyLevel: z.enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"]),
+  technologyLevel: z.enum([
+    "primitive",
+    "medieval",
+    "renaissance",
+    "industrial",
+    "modern",
+    "futuristic",
+  ]),
   /** How present is the supernatural? */
   supernaturalPresence: z.enum(["subtle", "common", "pervasive"]),
 });
@@ -420,18 +427,22 @@ export type EncounterType = z.infer<typeof EncounterTypeSchema>;
  */
 export const CombatSetupSchema = z.object({
   /** Monster spawns */
-  monsters: z.array(z.object({
-    monsterId: z.string(),
-    count: z.union([z.number(), z.string()]), // number or dice expression
-  })),
+  monsters: z.array(
+    z.object({
+      monsterId: z.string(),
+      count: z.union([z.number(), z.string()]), // number or dice expression
+    })
+  ),
   /** Starting conditions */
   surprise: z.enum(["none", "enemies", "party"]).optional(),
   /** Environment */
-  environment: z.object({
-    lighting: z.enum(["bright", "dim", "dark"]),
-    terrain: z.enum(["open", "cramped", "hazardous"]),
-    hazards: z.array(z.string()).optional(),
-  }).optional(),
+  environment: z
+    .object({
+      lighting: z.enum(["bright", "dim", "dark"]),
+      terrain: z.enum(["open", "cramped", "hazardous"]),
+      hazards: z.array(z.string()).optional(),
+    })
+    .optional(),
 });
 
 export type CombatSetup = z.infer<typeof CombatSetupSchema>;
@@ -441,10 +452,12 @@ export type CombatSetup = z.infer<typeof CombatSetupSchema>;
  */
 export const EventChoiceSchema = z.object({
   text: z.string(),
-  test: z.object({
-    ability: AbilityNameSchema,
-    difficulty: z.number(),
-  }).optional(),
+  test: z
+    .object({
+      ability: AbilityNameSchema,
+      difficulty: z.number(),
+    })
+    .optional(),
   successOutcome: z.string(),
   failureOutcome: z.string().optional(),
 });
@@ -622,17 +635,32 @@ export const WorldFactionSchema = z.object({
   /** Faction goals */
   goals: z.array(z.string()),
 
-  /** Faction values/principles */
-  values: z.array(z.string()),
-
-  /** Member NPC IDs */
-  members: z.array(z.string()),
-
-  /** Relationships to other factions */
-  relationships: z.record(z.enum(["allied", "neutral", "hostile", "unknown"])),
-
   /** Resources or power the faction commands */
   resources: z.array(z.string()),
+
+  /** Location IDs the faction controls or operates from */
+  territory: z.array(z.string()),
+
+  /** NPC IDs of important faction members */
+  keyMembers: z.array(z.string()),
+
+  /** Relationships to other factions */
+  relationships: z.record(
+    z.object({
+      attitude: z.enum(["hostile", "unfriendly", "neutral", "friendly", "allied"]),
+      reason: z.string(),
+    })
+  ),
+
+  /** Plot hooks involving this faction */
+  hooks: z.array(z.string()),
+
+  /** Hidden truths about the faction */
+  secrets: z.array(z.string()),
+
+  /** Legacy fields for backwards compatibility */
+  values: z.array(z.string()).optional(),
+  members: z.array(z.string()).optional(),
 
   /** Visual description for image generation (emblem, banner style) */
   visualDescription: z.string().optional(),
@@ -654,14 +682,34 @@ export const WorldConditionSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
-  duration: z.union([z.number(), z.literal("permanent"), z.literal("until_rest")]),
-  effects: z.array(z.object({
-    type: z.string(),
-    target: z.string().optional(),
-    amount: z.number().optional(),
-    description: z.string().optional(),
-  })),
-  stackable: z.boolean(),
+
+  /** Mechanical effect (e.g., -2 to AGI checks, d4 damage per round) */
+  mechanics: z.string(),
+
+  /** Duration type */
+  duration: z.enum(["rounds", "minutes", "hours", "permanent", "until-cured"]),
+
+  /** How severe the condition is */
+  severity: z.enum(["minor", "moderate", "severe"]),
+
+  /** How to remove the condition */
+  cure: z.string(),
+
+  /** Entity IDs that inflict or cause this condition */
+  sources: z.array(z.string()),
+
+  /** Legacy fields for backwards compatibility */
+  effects: z
+    .array(
+      z.object({
+        type: z.string(),
+        target: z.string().optional(),
+        amount: z.number().optional(),
+        description: z.string().optional(),
+      })
+    )
+    .optional(),
+  stackable: z.boolean().optional(),
 });
 
 export type WorldCondition = z.infer<typeof WorldConditionSchema>;
@@ -705,45 +753,51 @@ export const LeadSchema = z.object({
   discovery: z.object({
     /** Method of discovery */
     method: z.enum([
-      "location",      // Found at a specific place
-      "npc",           // Given by an NPC
+      "location", // Found at a specific place
+      "npc", // Given by an NPC
       "investigation", // Requires active searching
-      "observation",   // Noticed passively
-      "document",      // Found in written materials
-      "consequence",   // Result of another action
-      "rumor",         // Heard through gossip
-      "item",          // Discovered via an item
+      "observation", // Noticed passively
+      "document", // Found in written materials
+      "consequence", // Result of another action
+      "rumor", // Heard through gossip
+      "item", // Discovered via an item
     ]),
     /** NPC/location/item providing the lead */
     sourceId: z.string().optional(),
     /** Description of how to find it */
     description: z.string(),
     /** Optional skill test to discover */
-    test: z.object({
-      ability: AbilityNameSchema,
-      difficulty: z.number(),
-      skill: z.string().optional(),
-    }).optional(),
+    test: z
+      .object({
+        ability: AbilityNameSchema,
+        difficulty: z.number(),
+        skill: z.string().optional(),
+      })
+      .optional(),
   }),
   /** How obvious the lead is */
   prominence: z.enum([
-    "obvious",    // Cannot be missed
-    "available",  // Easily found with basic effort
-    "hidden",     // Requires specific action or skill
-    "obscured",   // Actively concealed
+    "obvious", // Cannot be missed
+    "available", // Easily found with basic effort
+    "hidden", // Requires specific action or skill
+    "obscured", // Actively concealed
   ]),
   /** Conditions for the lead to be available */
-  prerequisites: z.object({
-    /** Flags that must be set */
-    requiredFlags: z.array(z.string()).optional(),
-    /** Flags that block this lead */
-    blockedByFlags: z.array(z.string()).optional(),
-    /** Time window when available */
-    timeWindow: z.object({
-      after: z.object({ day: z.number(), hour: z.number() }).optional(),
-      before: z.object({ day: z.number(), hour: z.number() }).optional(),
-    }).optional(),
-  }).optional(),
+  prerequisites: z
+    .object({
+      /** Flags that must be set */
+      requiredFlags: z.array(z.string()).optional(),
+      /** Flags that block this lead */
+      blockedByFlags: z.array(z.string()).optional(),
+      /** Time window when available */
+      timeWindow: z
+        .object({
+          after: z.object({ day: z.number(), hour: z.number() }).optional(),
+          before: z.object({ day: z.number(), hour: z.number() }).optional(),
+        })
+        .optional(),
+    })
+    .optional(),
   /** GM notes for running this lead */
   gmNotes: z.string().optional(),
 });
@@ -791,20 +845,32 @@ export const ClockStageSchema = z.object({
     /** Flags to remove */
     removeFlags: z.array(z.string()).optional(),
     /** Changes to NPCs */
-    npcChanges: z.array(z.object({
-      npcId: z.string(),
-      change: z.string(),
-    })).optional(),
+    npcChanges: z
+      .array(
+        z.object({
+          npcId: z.string(),
+          change: z.string(),
+        })
+      )
+      .optional(),
     /** Changes to locations */
-    locationChanges: z.array(z.object({
-      locationId: z.string(),
-      change: z.string(),
-    })).optional(),
+    locationChanges: z
+      .array(
+        z.object({
+          locationId: z.string(),
+          change: z.string(),
+        })
+      )
+      .optional(),
     /** Changes to lead availability */
-    leadChanges: z.array(z.object({
-      leadId: z.string(),
-      available: z.boolean(),
-    })).optional(),
+    leadChanges: z
+      .array(
+        z.object({
+          leadId: z.string(),
+          available: z.boolean(),
+        })
+      )
+      .optional(),
     /** Narrative text for this stage */
     narrative: z.string(),
   }),
@@ -829,11 +895,13 @@ export const SituationClockSchema = z.object({
   /** Current stage index (runtime state, null if not started) */
   currentStage: z.number().nullable(),
   /** When the clock started (runtime state) */
-  startedAt: z.object({
-    day: z.number(),
-    hour: z.number(),
-    minute: z.number(),
-  }).nullable(),
+  startedAt: z
+    .object({
+      day: z.number(),
+      hour: z.number(),
+      minute: z.number(),
+    })
+    .nullable(),
   /** Is the clock paused? */
   paused: z.boolean(),
 });
@@ -872,18 +940,20 @@ export const WorldSituationSchema = z.object({
   }),
 
   // Actors - who's involved
-  actors: z.array(z.object({
-    /** NPC or faction ID */
-    entityId: z.string(),
-    /** What they want from this situation */
-    agenda: z.string(),
-    /** What power they have */
-    leverage: z.string(),
-    /** What they do if not opposed */
-    defaultAction: z.string(),
-    /** Is this the main antagonist? */
-    isPrimaryAntagonist: z.boolean().optional(),
-  })),
+  actors: z.array(
+    z.object({
+      /** NPC or faction ID */
+      entityId: z.string(),
+      /** What they want from this situation */
+      agenda: z.string(),
+      /** What power they have */
+      leverage: z.string(),
+      /** What they do if not opposed */
+      defaultAction: z.string(),
+      /** Is this the main antagonist? */
+      isPrimaryAntagonist: z.boolean().optional(),
+    })
+  ),
 
   // Locations - where it happens
   locations: z.object({
@@ -906,32 +976,36 @@ export const WorldSituationSchema = z.object({
     /** Lead IDs from other situations pointing here */
     incomingLeadIds: z.array(z.string()),
     /** Ways to discover this directly */
-    directDiscovery: z.array(z.object({
-      method: z.string(),
-      description: z.string(),
-      locationId: z.string().optional(),
-      npcId: z.string().optional(),
-    })),
+    directDiscovery: z.array(
+      z.object({
+        method: z.string(),
+        description: z.string(),
+        locationId: z.string().optional(),
+        npcId: z.string().optional(),
+      })
+    ),
     /** Target number of entry points (Three Clue Rule) */
     minimumLeadsTarget: z.number().default(3),
   }),
 
   // Complications - what makes this hard
-  complications: z.array(z.object({
-    id: z.string(),
-    description: z.string(),
-    type: z.enum([
-      "obstacle",      // Physical barrier
-      "opposition",    // Active resistance
-      "moral",         // Ethical dilemma
-      "resource",      // Missing tools/info
-      "time",          // Deadline pressure
-      "information",   // Unknown factors
-      "relationship",  // Social complications
-    ]),
-    /** Possible ways to resolve */
-    resolutions: z.array(z.string()),
-  })),
+  complications: z.array(
+    z.object({
+      id: z.string(),
+      description: z.string(),
+      type: z.enum([
+        "obstacle", // Physical barrier
+        "opposition", // Active resistance
+        "moral", // Ethical dilemma
+        "resource", // Missing tools/info
+        "time", // Deadline pressure
+        "information", // Unknown factors
+        "relationship", // Social complications
+      ]),
+      /** Possible ways to resolve */
+      resolutions: z.array(z.string()),
+    })
+  ),
 
   // Outcomes - how this can end
   outcomes: z.object({
@@ -948,12 +1022,16 @@ export const WorldSituationSchema = z.object({
       flagsSet: z.array(z.string()).optional(),
     }),
     /** Partial successes */
-    partial: z.array(z.object({
-      name: z.string(),
-      description: z.string(),
-      consequences: z.array(z.string()),
-      flagsSet: z.array(z.string()).optional(),
-    })).optional(),
+    partial: z
+      .array(
+        z.object({
+          name: z.string(),
+          description: z.string(),
+          consequences: z.array(z.string()),
+          flagsSet: z.array(z.string()).optional(),
+        })
+      )
+      .optional(),
     /** Unexpected outcomes */
     wildcards: z.array(z.string()).optional(),
   }),
@@ -965,10 +1043,12 @@ export const WorldSituationSchema = z.object({
     /** Tone notes for running this */
     toneNotes: z.string(),
     /** Common approaches and responses */
-    anticipatedApproaches: z.array(z.object({
-      approach: z.string(),
-      response: z.string(),
-    })),
+    anticipatedApproaches: z.array(
+      z.object({
+        approach: z.string(),
+        response: z.string(),
+      })
+    ),
     /** Elements to hint at earlier */
     foreshadowing: z.array(z.string()).optional(),
     /** Connections to arcs */
@@ -1008,11 +1088,13 @@ export const WorldArcSchema = z.object({
     /** Source of the conflict */
     source: z.string(),
     /** Opposing forces */
-    opposingForces: z.array(z.object({
-      name: z.string(),
-      goal: z.string(),
-      factionId: z.string().optional(),
-    })),
+    opposingForces: z.array(
+      z.object({
+        name: z.string(),
+        goal: z.string(),
+        factionId: z.string().optional(),
+      })
+    ),
     /** Why this matters now */
     urgency: z.string().optional(),
   }),
@@ -1024,11 +1106,11 @@ export const WorldArcSchema = z.object({
   structure: z.object({
     /** Arc structure type */
     type: z.enum([
-      "funnel",      // Multiple entry points narrow to climax
-      "layer_cake",  // Situations unlock in layers
-      "hub_spoke",   // Central hub with satellite situations
-      "chain",       // Linear progression
-      "web",         // Interconnected without clear structure
+      "funnel", // Multiple entry points narrow to climax
+      "layer_cake", // Situations unlock in layers
+      "hub_spoke", // Central hub with satellite situations
+      "chain", // Linear progression
+      "web", // Interconnected without clear structure
     ]),
     /** Situation ID -> layer number mapping */
     layers: z.record(z.number()).optional(),
@@ -1045,11 +1127,13 @@ export const WorldArcSchema = z.object({
   // Resolution
   resolution: z.object({
     /** How this arc can conclude */
-    patterns: z.array(z.object({
-      name: z.string(),
-      description: z.string(),
-      triggerConditions: z.array(z.string()),
-    })),
+    patterns: z.array(
+      z.object({
+        name: z.string(),
+        description: z.string(),
+        triggerConditions: z.array(z.string()),
+      })
+    ),
     /** Arcs unlocked by completing this one */
     unlocksArcs: z.array(z.string()).optional(),
     /** Changes to the world on resolution */

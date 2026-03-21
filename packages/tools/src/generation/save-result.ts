@@ -22,6 +22,8 @@ import {
   ExpandedMonsterSchema,
   WorldSituationSchema,
   WorldArcSchema,
+  WorldConditionSchema,
+  WorldFactionSchema,
   type WorldSeed,
   type WorldArchetype,
   type WorldMonster,
@@ -29,6 +31,8 @@ import {
   type WorldEncounter,
   type WorldLocation,
   type WorldNPC,
+  type WorldCondition,
+  type WorldFaction,
   type NarrativeGuidance,
   type WorldSituation,
   type WorldArc,
@@ -266,6 +270,26 @@ function parseResultByType(
       return { parsed: narrative, ids: ["narrative"] };
     }
 
+    case "conditions": {
+      const jsonResult =
+        normalizedResult && typeof normalizedResult === "object"
+          ? (normalizedResult as Record<string, unknown>)
+          : {};
+      const conditions = z
+        .array(WorldConditionSchema)
+        .parse(jsonResult.conditions || normalizedResult);
+      return { parsed: conditions, ids: conditions.map((c) => c.id) };
+    }
+
+    case "factions": {
+      const jsonResult =
+        normalizedResult && typeof normalizedResult === "object"
+          ? (normalizedResult as Record<string, unknown>)
+          : {};
+      const factions = z.array(WorldFactionSchema).parse(jsonResult.factions || normalizedResult);
+      return { parsed: factions, ids: factions.map((f) => f.id) };
+    }
+
     case "situations": {
       let situations: WorldSituation[];
       if (isXmlInput) {
@@ -351,7 +375,12 @@ export const saveGenerationResultTool = defineSharedTool({
     }
 
     if (step.status === "completed") {
-      throw new Error(`Step already completed: ${input.stepId}`);
+      return {
+        message: "Step already completed",
+        stepId: input.stepId,
+        generatedIds: step.generatedIds || [],
+        status: String(session.generation.status),
+      };
     }
 
     try {
@@ -464,6 +493,20 @@ export const saveGenerationResultTool = defineSharedTool({
         case "narrative":
           session.generation.generatedContent.narrative = parsed as NarrativeGuidance;
           break;
+        case "conditions":
+          gc.conditions ??= [];
+          dedupPush(
+            session.generation.generatedContent.conditions as Array<{ id: string }>,
+            parsed as WorldCondition[]
+          );
+          break;
+        case "factions":
+          gc.factions ??= [];
+          dedupPush(
+            session.generation.generatedContent.factions as Array<{ id: string }>,
+            parsed as WorldFaction[]
+          );
+          break;
         case "situations":
           dedupPush(
             session.generation.generatedContent.situations as Array<{ id: string }>,
@@ -533,9 +576,9 @@ export const saveGenerationResultTool = defineSharedTool({
 
     return {
       message: `Saved ${step.type} result`,
-      stepId: step.id,
-      generatedIds: step.generatedIds,
-      status: session.generation.status,
+      stepId: String(step.id),
+      generatedIds: (step.generatedIds || []).map(String),
+      status: String(session.generation.status),
     };
   },
 });

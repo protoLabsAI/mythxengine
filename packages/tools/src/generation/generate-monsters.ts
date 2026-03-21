@@ -58,6 +58,19 @@ export const generateMonstersTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "monsters" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null as unknown as GenerateMonstersOutput["prompt"],
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      } as GenerateMonstersOutput;
+    }
+
     const worldSeed = session.generation.worldSeed as WorldSeedForMonsters;
 
     const stepId = randomUUID();

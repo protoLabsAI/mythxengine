@@ -61,6 +61,19 @@ export const generateSituationsTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "situations" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null as unknown as GenerateSituationsOutput["prompt"],
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      } as GenerateSituationsOutput;
+    }
+
     const worldSeed = session.generation.worldSeed as WorldSeedForSituations;
 
     // Get existing content for references
