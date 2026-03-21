@@ -18,10 +18,7 @@ export const GenerateLocationsInputSchema = z.object({
     .max(20)
     .optional()
     .describe("Number of locations to generate (default: from world seed)"),
-  focusOn: z
-    .array(z.string())
-    .optional()
-    .describe("Specific location seeds to focus on (by name)"),
+  focusOn: z.array(z.string()).optional().describe("Specific location seeds to focus on (by name)"),
 });
 
 export type GenerateLocationsInput = z.infer<typeof GenerateLocationsInputSchema>;
@@ -42,15 +39,15 @@ interface WorldSeedForLocations {
   aesthetic: { visualStyle: string; tone: string; themes: string[] };
   settings: { technologyLevel: string; supernaturalPresence: string };
   coreConflict: string;
-  locationSeeds: Array<{ name: string; concept: string }>;
-  npcSeeds: Array<{ name: string; concept: string }>;
+  locationSeeds: Array<{ id?: string; name: string; concept: string }>;
+  npcSeeds: Array<{ id?: string; name: string; concept: string }>;
+  monsterSeeds?: Array<{ id: string; name: string; concept: string; threat: string }>;
   rules?: WorldRulesConfig;
 }
 
 export const generateLocationsTool = defineSharedTool({
   name: "generate_locations",
-  description:
-    "Generate locations based on the world seed. Returns a prompt for LLM execution.",
+  description: "Generate locations based on the world seed. Returns a prompt for LLM execution.",
   inputSchema: GenerateLocationsInputSchema,
 
   handler: async (input, ctx): Promise<GenerateLocationsOutput> => {
@@ -143,6 +140,14 @@ Output a JSON object:
     }
   ]
 }
+
+ID Manifest (use these exact IDs):
+Location IDs: ${worldSeed.locationSeeds?.map((s) => `${s.id || "location:" + s.name.toLowerCase().replace(/\s+/g, "-")}: ${s.name}`).join("\n")}
+NPC IDs for resident placement: ${worldSeed.npcSeeds?.map((s) => `${s.id || s.name}: ${s.name}`).join(", ")}
+Monster IDs for encounter references: ${worldSeed.monsterSeeds?.map((s) => `${s.id}: ${s.name}`).join(", ") || "No monster seeds available"}
+
+IMPORTANT: Use the location IDs above as-is. Reference NPC and monster IDs from the manifest for npcs[] and encounters[] arrays.
+For connections[], use the pre-allocated location IDs (e.g., "location:cinderwall").
 
 Notes:
 - Connections should form a logical network (paths, roads, doors)

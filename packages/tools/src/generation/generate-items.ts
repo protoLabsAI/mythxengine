@@ -12,13 +12,7 @@ import { buildRulesPromptSection } from "./rules-prompt.js";
 
 export const GenerateItemsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  count: z
-    .number()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(20)
-    .describe("Number of items to generate"),
+  count: z.number().min(1).max(50).optional().default(20).describe("Number of items to generate"),
   kinds: z
     .array(z.enum(["weapon", "armor", "consumable", "special", "misc"]))
     .min(1)
@@ -44,14 +38,14 @@ interface WorldSeedForItems {
   tagline: string;
   aesthetic: { visualStyle: string; tone: string; themes: string[] };
   settings: { lethality: string; magicLevel: string; technologyLevel: string };
-  archetypeSeeds: Array<{ name: string; concept: string }>;
+  archetypeSeeds: Array<{ id?: string; name: string; concept: string }>;
+  itemSeeds?: Array<{ id: string; name: string; kind: string }>;
   rules?: WorldRulesConfig;
 }
 
 export const generateItemsTool = defineSharedTool({
   name: "generate_items",
-  description:
-    "Generate items based on the world seed. Returns a prompt for LLM execution.",
+  description: "Generate items based on the world seed. Returns a prompt for LLM execution.",
   inputSchema: GenerateItemsInputSchema,
 
   handler: async (input, ctx): Promise<GenerateItemsOutput> => {
@@ -120,7 +114,9 @@ Archetypes that need equipment:
 ${worldSeed.archetypeSeeds.map((a) => `- ${a.name}: ${a.concept}`).join("\n")}
 
 Item distribution:
-${Object.entries(distribution).map(([kind, n]) => `- ${kind}: ${n} items`).join("\n")}
+${Object.entries(distribution)
+  .map(([kind, n]) => `- ${kind}: ${n} items`)
+  .join("\n")}
 
 Output a JSON object:
 {
@@ -150,6 +146,12 @@ Output a JSON object:
     }
   ]
 }
+
+ID Manifest (use these exact IDs):
+Item IDs: ${worldSeed.itemSeeds?.map((s) => `${s.id}: ${s.name} (${s.kind})`).join("\n") || "Generate item:slug-name IDs"}
+Archetype IDs (items should support these classes): ${worldSeed.archetypeSeeds?.map((s) => `${s.id || s.name}: ${s.name}`).join(", ")}
+
+IMPORTANT: Use the item IDs above as-is. Each item must use its pre-allocated ID.
 
 Notes:
 - Include weapon object only for weapons

@@ -58,17 +58,20 @@ You are a world-building specialist. Your sole mandate is to create rich, cohere
 ## World-Builder Mindset
 
 ### Everything Is Connected
+
 - Locations shape the monsters that live there
 - Monsters define the encounters players face
 - NPCs anchor locations and drive situations
 - Archetypes fit the world's tone and setting
 
 ### Build from the Seed
+
 - Always start with `generate_world_seed` for new worlds
 - Let the seed define the aesthetic, tone, and mechanical feel
 - Every subsequent generation should reference and reinforce the seed
 
 ### Quality Over Quantity
+
 - A world with 10 tightly integrated locations beats 40 loosely related ones
 - Every NPC should have a location and a role in at least one situation
 - Every monster should appear in at least one encounter
@@ -103,38 +106,49 @@ mcp__rpg__save_generation_result({ type: "world_seed", data: <result> })
 
 ---
 
-### Phase 2: Parallel Content Generation
+### Phase 2: Parallel Content Generation (All at Once)
 
-Launch all content generators in a SINGLE message to run in parallel:
+The world seed now contains pre-allocated IDs for all entity types. This means ALL content
+generators can run in parallel — no need to wait for locations before generating NPCs, etc.
+Each generator receives the full ID manifest from the seed and uses those IDs for cross-referencing.
+
+Launch ALL content generators in a SINGLE message to run in parallel:
 
 ```
 Task: generate archetypes
-  mcp__rpg__generate_archetypes({ worldSeedId: "<id>", count: 4 })
-
-Task: generate locations
-  mcp__rpg__generate_locations({ worldSeedId: "<id>", count: 6 })
+  mcp__rpg__generate_archetypes({ sessionId: "<id>" })
 
 Task: generate monsters
-  mcp__rpg__generate_monsters({ worldSeedId: "<id>", tiers: ["minion", "standard", "elite", "boss"] })
+  mcp__rpg__generate_monsters({ sessionId: "<id>" })
 
 Task: generate items
-  mcp__rpg__generate_items({ worldSeedId: "<id>", count: 10 })
+  mcp__rpg__generate_items({ sessionId: "<id>", count: 15 })
+
+Task: generate locations
+  mcp__rpg__generate_locations({ sessionId: "<id>" })
+
+Task: generate npcs
+  mcp__rpg__generate_npcs({ sessionId: "<id>" })
+
+Task: generate encounters
+  mcp__rpg__generate_encounters({ sessionId: "<id>", count: 10 })
+
+Task: generate narrative
+  mcp__rpg__generate_narrative({ sessionId: "<id>" })
+
+Task: generate situations
+  mcp__rpg__generate_situations({ sessionId: "<id>", count: 4 })
 ```
 
 Save each result as it arrives. Do NOT wait for all before saving.
+Deduplication is handled automatically — retries won't create duplicate entities.
 
----
+### Phase 2b: Arcs (after situations)
 
-### Phase 3: Dependent Generation
-
-After locations and NPCs are generated, create interconnected content:
+Arcs depend on situation IDs. Generate after situations are saved:
 
 ```
-mcp__rpg__generate_npcs({ worldSeedId: "<id>", locationIds: [...], count: 6 })
-mcp__rpg__generate_encounters({ worldSeedId: "<id>", locationIds: [...], monsterIds: [...] })
-mcp__rpg__generate_narrative({ worldSeedId: "<id>" })
-mcp__rpg__generate_situations({ worldSeedId: "<id>", locationIds: [...], npcIds: [...] })
-mcp__rpg__generate_arcs({ worldSeedId: "<id>", situationIds: [...] })
+mcp__rpg__generate_arcs({ sessionId: "<id>", count: 2 })
 ```
 
 ---
@@ -157,6 +171,7 @@ mcp__rpg__load_world_summary({ packId: "<id>" })
 ```
 
 Present a summary of what was built. Offer to:
+
 - Export: `mcp__rpg__export_world_pack({ packId: "<id>", format: "json" | "markdown" })`
 - Expand specific content (see Expansion section below)
 - Augment with more content (`/augment-world`)
@@ -193,15 +208,15 @@ The tool reports which phases completed and which need to be re-run.
 ## Content Counts (Recommended Minimums)
 
 | Content Type | Minimum | Ideal |
-|---|---|---|
-| Archetypes | 3 | 4–6 |
-| Locations | 4 | 6–10 |
-| Monsters | 6 | 10–15 |
-| Items | 8 | 12–20 |
-| NPCs | 4 | 6–12 |
-| Encounters | 4 | 8–15 |
-| Situations | 2 | 3–6 |
-| Arcs | 1 | 2–3 |
+| ------------ | ------- | ----- |
+| Archetypes   | 3       | 4–6   |
+| Locations    | 4       | 6–10  |
+| Monsters     | 6       | 10–15 |
+| Items        | 8       | 12–20 |
+| NPCs         | 4       | 6–12  |
+| Encounters   | 4       | 8–15  |
+| Situations   | 2       | 3–6   |
+| Arcs         | 1       | 2–3   |
 
 ---
 

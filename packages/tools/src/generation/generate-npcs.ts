@@ -18,10 +18,7 @@ export const GenerateNPCsInputSchema = z.object({
     .max(20)
     .optional()
     .describe("Number of NPCs to generate (default: from world seed)"),
-  focusOn: z
-    .array(z.string())
-    .optional()
-    .describe("Specific NPC seeds to focus on (by name)"),
+  focusOn: z.array(z.string()).optional().describe("Specific NPC seeds to focus on (by name)"),
 });
 
 export type GenerateNPCsInput = z.infer<typeof GenerateNPCsInputSchema>;
@@ -41,15 +38,14 @@ interface WorldSeedForNPCs {
   tagline: string;
   aesthetic: { tone: string; themes: string[] };
   coreConflict: string;
-  npcSeeds: Array<{ name: string; concept: string }>;
-  locationSeeds: Array<{ name: string; concept: string }>;
+  npcSeeds: Array<{ id?: string; name: string; concept: string }>;
+  locationSeeds: Array<{ id?: string; name: string; concept: string }>;
   rules?: WorldRulesConfig;
 }
 
 export const generateNPCsTool = defineSharedTool({
   name: "generate_npcs",
-  description:
-    "Generate NPCs based on the world seed. Returns a prompt for LLM execution.",
+  description: "Generate NPCs based on the world seed. Returns a prompt for LLM execution.",
   inputSchema: GenerateNPCsInputSchema,
 
   handler: async (input, ctx): Promise<GenerateNPCsOutput> => {
@@ -108,7 +104,10 @@ Themes: ${worldSeed.aesthetic.themes.join(", ")}
 Core Conflict: ${worldSeed.coreConflict}
 
 NPC seeds to develop:
-${npcSeeds.slice(0, count).map((n, i) => `${i + 1}. ${n.name}: ${n.concept}`).join("\n")}
+${npcSeeds
+  .slice(0, count)
+  .map((n, i) => `${i + 1}. ${n.name}: ${n.concept}`)
+  .join("\n")}
 
 Locations where NPCs might be found:
 ${worldSeed.locationSeeds.map((l) => `- ${l.name}: ${l.concept}`).join("\n")}
@@ -137,6 +136,13 @@ Output a JSON object:
     }
   ]
 }
+
+ID Manifest (use these exact IDs):
+NPC IDs: ${worldSeed.npcSeeds?.map((s) => `${s.id || "npc:" + s.name.toLowerCase().replace(/\s+/g, "-")}: ${s.name}`).join("\n")}
+Location IDs for placement: ${worldSeed.locationSeeds?.map((s) => `${s.id || s.name}: ${s.name}`).join(", ")}
+Other NPC IDs for relationships: ${worldSeed.npcSeeds?.map((s) => s.id || s.name).join(", ")}
+
+IMPORTANT: Use the NPC IDs above as-is. Reference location IDs for the locations[] array. Reference other NPC IDs in the relationships{} object.
 
 Notes:
 - Mix narrative roles for variety

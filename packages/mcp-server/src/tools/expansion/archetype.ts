@@ -8,7 +8,6 @@ import { z } from "zod";
 import { randomUUID } from "crypto";
 import type { MCPToolEntry } from "@rpg-mcp/types";
 import { sessionManager } from "../../state/manager.js";
-import { readManifest, writeManifest, addManifestStep } from "../../state/generation-helpers.js";
 
 const ExpandArchetypeInput = z.object({
   sessionId: z.string(),
@@ -98,18 +97,6 @@ export const expandArchetypeTool: MCPToolEntry = {
     });
     session.generation.status = "expanding";
     await sessionManager.save(session);
-
-    // Update manifest
-    const manifest = await readManifest(input.sessionId);
-    if (manifest) {
-      addManifestStep(
-        manifest,
-        "expand_archetype",
-        `expansions/archetype-${input.archetypeId}.json`
-      );
-      manifest.status = "expanding";
-      await writeManifest(input.sessionId, manifest);
-    }
 
     const systemPrompt = `You are expanding a character archetype for a tabletop RPG. Add skill progression, party role guidance, and roleplay hooks while maintaining the archetype's established identity.
 
