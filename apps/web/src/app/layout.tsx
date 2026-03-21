@@ -1,5 +1,10 @@
+'use client'
+
 import "./globals.css";
 import { Analytics } from "@/components/Analytics";
+import { OfflineBanner } from "@/components/ui/offline-banner";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { useEffect, useState } from "react";
 
 /**
  * Root Layout
@@ -14,13 +19,32 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const isOnline = useOnlineStatus();
+  const [dismissed, setDismissed] = useState(false);
+
+  // Reset dismissed state when connectivity is restored so the banner
+  // reappears on subsequent offline events (acceptance criterion).
+  useEffect(() => {
+    if (isOnline) {
+      setDismissed(false);
+    }
+  }, [isOnline]);
+
+  const isOffline = !isOnline && !dismissed;
+
   return (
     <html lang="en">
       <head>
         <Analytics />
         <link rel="manifest" href="/manifest.json" />
       </head>
-      <body>{children}</body>
+      <body>
+        <OfflineBanner
+          isOffline={isOffline}
+          onDismiss={() => setDismissed(true)}
+        />
+        {children}
+      </body>
     </html>
   );
 }

@@ -10,7 +10,11 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["src/__tests__/**/*.test.ts", "src/**/__tests__/**/*.test.tsx"],
+    include: ["src/__tests__/**/*.test.{ts,tsx}", "src/**/__tests__/**/*.test.tsx"],
+    environmentMatchGlobs: [
+      ["src/**/__tests__/**/*.test.tsx", "jsdom"],
+      ["src/__tests__/offline-integration.test.tsx", "jsdom"],
+    ],
   },
   resolve: {
     alias: {
