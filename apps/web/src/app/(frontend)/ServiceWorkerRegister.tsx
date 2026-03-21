@@ -1,17 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+// Service worker registration is handled automatically by @serwist/next.
+// The Serwist plugin injects a registration script that calls window.serwist.register()
+// during page load. Manual registration is not needed.
 
 export function ServiceWorkerRegister() {
-  useEffect(() => {
-    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((err) => {
-        if (process.env.NODE_ENV === "development") {
-          console.error("[ServiceWorkerRegister] Registration failed:", err);
-        }
-      });
-    }
-  }, []);
-
   return null;
 }
