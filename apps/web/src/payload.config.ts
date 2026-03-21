@@ -18,6 +18,7 @@ import { Characters } from "./collections/Characters";
 import { Worlds } from "./collections/Worlds";
 import { Messages } from "./collections/Messages";
 import { Media } from "./collections/Media";
+import { PushSubscriptions } from "./collections/PushSubscriptions";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -46,7 +47,7 @@ export default buildConfig({
       titleSuffix: "- MythxEngine",
     },
   },
-  collections: [Users, Sessions, Characters, Worlds, Messages, Media],
+  collections: [Users, Sessions, Characters, Worlds, Messages, Media, PushSubscriptions],
   editor: lexicalEditor(),
   secret: getPayloadSecret(),
   typescript: {

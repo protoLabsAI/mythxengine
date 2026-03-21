@@ -27,6 +27,7 @@ const nextConfig: NextConfig = {
     "@langchain/openai",
     "@langchain/core",
     "@langchain/langgraph",
+    "web-push",
   ],
 };
 

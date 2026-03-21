@@ -164,3 +164,47 @@ self.addEventListener("message", (event: ExtendableMessageEvent) => {
     // Silently ignore malformed payloads
   }
 });
+
+// Push notification handler
+self.addEventListener("push", (event: PushEvent) => {
+  if (!event.data) return;
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = event.data.json() as Record<string, unknown>;
+  } catch {
+    return;
+  }
+  const title = (parsed.title as string)?.substring(0, 100) ?? "Notification";
+  const body = (parsed.body as string)?.substring(0, 500) ?? "";
+  const options: NotificationOptions = {
+    body,
+    icon: (parsed.icon as string) ?? undefined,
+    badge: (parsed.badge as string) ?? undefined,
+    tag: (parsed.tag as string) ?? "default",
+    data: (parsed.data as Record<string, unknown>) ?? {},
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Notification click — open or focus the relevant route
+self.addEventListener("notificationclick", (event: NotificationEvent) => {
+  const route: string = event.notification.data?.route ?? "/";
+  event.notification.close();
+  event.waitUntil(
+    (self as unknown as ServiceWorkerGlobalScope).clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if (new URL(client.url).pathname === route && "focus" in client) {
+            return client.focus();
+          }
+        }
+        return (self as unknown as ServiceWorkerGlobalScope).clients.openWindow(route);
+      })
+  );
+});
+
+// Notification close — analytics hook point
+self.addEventListener("notificationclose", (_event: NotificationEvent) => {
+  // Future: send analytics event
+});
