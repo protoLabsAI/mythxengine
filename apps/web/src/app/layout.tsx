@@ -18,6 +18,7 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <Analytics />
+        <link rel="manifest" href="/manifest.json" />
       </head>
       <body>{children}</body>
     </html>
