@@ -14,7 +14,7 @@ declare const self: ServiceWorkerGlobalScope & {
   __SW_MANIFEST: (string | { url: string; revision: string | null })[];
 };
 
-declare var __worldPacksStorePromise: Promise<void> | undefined;
+declare let __worldPacksStorePromise: Promise<void> | undefined;
 
 // CacheFirst strategy used as network fallback for world packs
 const cacheFirst = new CacheFirst({
@@ -27,7 +27,7 @@ const serwist = new Serwist({
   precacheOptions: {
     cleanupOutdatedCaches: true,
   },
-  skipWaiting: true,
+  skipWaiting: false,
   clientsClaim: true,
   runtimeCaching: [
     {
@@ -110,10 +110,13 @@ serwist.registerRoute(
         try {
           const fallbackResponse = await WorldPacksCacheManager.validateAndRetrieve(metadataKey);
           if (fallbackResponse !== null) {
-            console.warn("[WorldPacksCache] Returning stale cache after network failure for:", metadataKey);
+            console.warn(
+              "[WorldPacksCache] Returning stale cache after network failure for:",
+              metadataKey
+            );
             return fallbackResponse;
           }
-        } catch (_err) {
+        } catch {
           // ignore
         }
         return new Response("Service Unavailable", { status: 503 });
@@ -139,7 +142,9 @@ serwist.registerRoute(
       storePromise.catch((err: Error) =>
         console.warn("[WorldPacksCache] Store async error:", err.message)
       );
-      (globalThis as unknown as { __worldPacksStorePromise: Promise<void> }).__worldPacksStorePromise = storePromise;
+      (
+        globalThis as unknown as { __worldPacksStorePromise: Promise<void> }
+      ).__worldPacksStorePromise = storePromise;
 
       return finalResponse;
     },
@@ -148,3 +153,14 @@ serwist.registerRoute(
 );
 
 serwist.addEventListeners();
+
+// Handle SKIP_WAITING message from the useServiceWorker hook
+self.addEventListener("message", (event: ExtendableMessageEvent) => {
+  try {
+    if (event.data && event.data.type === "SKIP_WAITING") {
+      self.skipWaiting();
+    }
+  } catch {
+    // Silently ignore malformed payloads
+  }
+});

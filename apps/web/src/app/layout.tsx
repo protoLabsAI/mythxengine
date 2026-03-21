@@ -1,10 +1,12 @@
-'use client'
+"use client";
 
 import "./globals.css";
 import { Analytics } from "@/components/Analytics";
 import { OfflineBanner } from "@/components/ui/offline-banner";
+import { SWUpdateToast } from "@/components/ui/sw-update-toast";
 import { PWATitleBar } from "@/components/layouts/PWATitleBar";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { useEffect, useState } from "react";
 
 /**
@@ -22,6 +24,7 @@ export default function RootLayout({
 }>) {
   const isOnline = useOnlineStatus();
   const [dismissed, setDismissed] = useState(false);
+  const { updateAvailable, onUpdateClick, isLoading, error, onDismiss } = useServiceWorker();
 
   // Reset dismissed state when connectivity is restored so the banner
   // reappears on subsequent offline events (acceptance criterion).
@@ -41,9 +44,13 @@ export default function RootLayout({
       </head>
       <body>
         <PWATitleBar appName="AutoMaker" />
-        <OfflineBanner
-          isOffline={isOffline}
-          onDismiss={() => setDismissed(true)}
+        <OfflineBanner isOffline={isOffline} onDismiss={() => setDismissed(true)} />
+        <SWUpdateToast
+          isOpen={updateAvailable}
+          onDismiss={onDismiss}
+          onUpdate={onUpdateClick}
+          isLoading={isLoading}
+          error={error}
         />
         {children}
       </body>
