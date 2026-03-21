@@ -5,6 +5,8 @@ import withSerwistInit from "@serwist/next";
 const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
   swDest: "public/sw.js",
+  globPatterns: ["public/**/*.{woff2,woff,ttf,js,css}", "**/*.html"],
+  globIgnores: ["**/*.map", "**/*.json"],
   cacheOnNavigation: true,
 });
 
