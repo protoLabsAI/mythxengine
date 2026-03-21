@@ -31,7 +31,8 @@ node packages/mcp-server/dist/index.js
 ```
 rpg-mcp/
 ├── apps/
-│   └── web/             # Next.js web app (Payload CMS, WebSocket server)
+│   ├── web/             # Next.js 15 web app — player-facing UI, PWA-enabled
+│   └── agent/           # LangGraph agent server — AI GM orchestration
 ├── packages/
 │   ├── types/           # Core type definitions (zero deps except zod)
 │   ├── engine/          # Pure game mechanics (RNG, dice, combat)

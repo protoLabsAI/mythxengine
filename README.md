@@ -22,6 +22,7 @@ MythxEngine turns natural conversation into full RPG sessions. Dice rolls, comba
 - **Investigation Mode** -- Evidence boards, hypothesis testing, portable clues, and Three Clue Rule enforcement
 - **Scene Pacing** -- The GM detects when scenes are dragging or rushing and adapts
 - **Pixel Art Aesthetic** -- GlyphKit theme system with 16-bit retro styling across 5 genre themes
+- **PWA Installable** -- Install directly from Chrome/Edge/Opera as a standalone app; self-hosted pixel fonts (Press Start 2P, VT323) load offline
 
 ## Quick Start
 
@@ -264,6 +265,7 @@ The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph
 | Layer | Technology |
 |-------|-----------|
 | Frontend | Next.js 15, React 19, Tailwind CSS 4 |
+| PWA | Web App Manifest, Service Worker (`/sw.js`), self-hosted fonts |
 | Chat | CopilotKit |
 | Agent | LangGraph, LangChain, Claude |
 | Design System | GlyphKit (`@rpg-mcp/mythx-theme`) |
