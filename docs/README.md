@@ -1,6 +1,6 @@
 # Documentation
 
-Guides for building MCP servers.
+Guides for MythxEngine — the AI-powered tabletop RPG engine.
 
 ## Contents
 
@@ -9,15 +9,18 @@ Guides for building MCP servers.
 | [Quick Start](./quick-start.md) | Get a minimal server running in 10 minutes |
 | [Building MCP Servers](./building-mcp-servers.md) | Comprehensive guide to MCP server development |
 | [Architecture Patterns](./architecture-patterns.md) | Design patterns used in this project |
+| [PWA Installability](./pwa/installability.md) | Service worker, manifest, and install prompt details |
+| [Agent Systems Best Practices](./research/agent-systems-best-practices.md) | LangGraph/AI agent design research |
 
 ## Overview
 
-This project demonstrates a production-ready MCP server architecture:
+This project is a production-ready AI-powered TTRPG engine:
 
-- **Monorepo structure** with separate packages for types, engine, and server
-- **Pure game engine** with deterministic mechanics
+- **Monorepo structure** with separate packages for types, engine, tools, and agents
+- **Pure game engine** with deterministic seeded RNG mechanics
 - **File-based persistence** for session state
-- **19 MCP tools** for RPG gameplay
+- **116 game tools** for RPG gameplay (MCP and LangGraph transport-agnostic)
+- **PWA-enabled web app** — installable from Chrome/Edge/Opera, self-hosted pixel fonts
 
 ## Quick Links
 
