@@ -1,5 +1,12 @@
 import type { NextConfig } from "next";
 import { withPayload } from "@payloadcms/next/withPayload";
+import withSerwistInit from "@serwist/next";
+
+const withSerwist = withSerwistInit({
+  swSrc: "src/app/sw.ts",
+  swDest: "public/sw.js",
+  cacheOnNavigation: true,
+});
 
 const nextConfig: NextConfig = {
   typescript: {
@@ -15,4 +22,4 @@ const nextConfig: NextConfig = {
   ],
 };
 
-export default withPayload(nextConfig);
+export default withSerwist(withPayload(nextConfig));

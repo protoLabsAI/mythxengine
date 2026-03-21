@@ -54,6 +54,7 @@
     "zustand": "^5.0.12"
   },
   "devDependencies": {
+    "@serwist/next": "10.0.0-preview.14",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
@@ -67,6 +68,7 @@
     "eslint": "^9",
     "eslint-config-next": "~15.4.11",
     "jsdom": "^29.0.0",
+    "serwist": "10.0.0-preview.14",
     "shadcn": "^2.5.0",
     "tailwindcss": "^4",
     "tsx": "^4.7.0",
