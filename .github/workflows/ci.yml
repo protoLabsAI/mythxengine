@@ -33,7 +33,7 @@ jobs:
         run: pnpm --filter './packages/*' build
 
       - name: Generate Payload importMap stub
-        run: echo 'export const importMap = {}' > apps/web/src/app/\(payload\)/admin/importMap.js
+        run: mkdir -p apps/web/src/app/\(payload\)/admin && echo 'export const importMap = {}' > apps/web/src/app/\(payload\)/admin/importMap.js
 
       - name: Typecheck
         run: pnpm typecheck
