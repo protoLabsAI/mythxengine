@@ -54,6 +54,8 @@ interface SessionState {
       personalNotes?: string[];
     }
   >;
+  // Play mode
+  playMode?: "interactive" | "auto";
 }
 
 export async function GET(
@@ -196,6 +198,7 @@ export async function GET(
         worldPackId: meta.world_pack_id ?? state.worldPackId,
       },
       gameSnapshot,
+      playMode: state.playMode ?? "interactive",
     });
   } catch (err) {
     console.error(`[/api/sessions/${sessionId}] Error:`, err);
