@@ -65,6 +65,8 @@ const FILE_MAP: Record<string, string> = {
   "RPG MCP Player Interaction": resolve(__dirname, "./raw/deep-agent/player-interaction.md"),
   // Engine-driven flow guidelines (shop, rest, dialogue)
   "RPG MCP Engine Flows": resolve(__dirname, "./raw/deep-agent/engine-flows.md"),
+  // Companion intelligence rules (playstyle, tool call gates, combat orchestration)
+  "RPG MCP Companion Intelligence": resolve(__dirname, "./raw/deep-agent/companion-intelligence.md"),
 };
 
 /**
