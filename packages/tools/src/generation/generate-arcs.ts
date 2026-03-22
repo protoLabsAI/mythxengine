@@ -28,9 +28,10 @@ export interface GenerateArcsOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 interface WorldSeedForArcs {
@@ -65,11 +66,11 @@ export const generateArcsTool = defineSharedTool({
     );
     if (existingStep) {
       return {
-        prompt: null as unknown as GenerateArcsOutput["prompt"],
+        prompt: null,
         stepId: existingStep.id,
         message: "Step already completed. Use resume_generation to check status.",
         alreadyCompleted: true,
-      } as GenerateArcsOutput;
+      };
     }
 
     const worldSeed = session.generation.worldSeed as WorldSeedForArcs;

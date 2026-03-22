@@ -61,11 +61,12 @@ export interface GenerateWorldSeedOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
   /** Recommended content counts based on the selected tier */
   recommendedCounts: Record<string, number>;
+  alreadyCompleted?: boolean;
 }
 
 // Use the comprehensive tier counts from manifest-helpers
@@ -107,12 +108,12 @@ export const generateWorldSeedTool = defineSharedTool({
     );
     if (existingStep) {
       return {
-        prompt: null as unknown as GenerateWorldSeedOutput["prompt"],
+        prompt: null,
         stepId: existingStep.id,
         recommendedCounts: {},
         message: "Step already completed. Use resume_generation to check status.",
         alreadyCompleted: true,
-      } as GenerateWorldSeedOutput;
+      };
     }
 
     // Check if already seeded

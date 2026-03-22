@@ -31,9 +31,10 @@ export interface GenerateSituationsOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 interface WorldSeedForSituations {
@@ -68,11 +69,11 @@ export const generateSituationsTool = defineSharedTool({
     );
     if (existingStep) {
       return {
-        prompt: null as unknown as GenerateSituationsOutput["prompt"],
+        prompt: null,
         stepId: existingStep.id,
         message: "Step already completed. Use resume_generation to check status.",
         alreadyCompleted: true,
-      } as GenerateSituationsOutput;
+      };
     }
 
     const worldSeed = session.generation.worldSeed as WorldSeedForSituations;

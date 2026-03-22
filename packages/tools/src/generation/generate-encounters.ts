@@ -40,9 +40,10 @@ export interface GenerateEncountersOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 /** Schema for validating worldSeed has the required properties */
@@ -71,9 +72,11 @@ const WorldSeedForEncountersSchema = z.object({
     })
   ),
   npcSeeds: z.array(z.object({ id: z.string().optional(), name: z.string(), concept: z.string() })),
-  // Use passthrough for rules - already validated when saved to session
+  // Passthrough for rules — already validated when saved to session.
+  // Using z.unknown() instead of WorldRulesConfigSchema to avoid type mismatch
+  // between @rpg-mcp/worlds schema output and @rpg-mcp/types WorldRulesConfig.
   rules: z
-    .any()
+    .unknown()
     .optional()
     .transform((v) => v as WorldRulesConfig | undefined),
 });
@@ -111,11 +114,11 @@ export const generateEncountersTool = defineSharedTool({
     );
     if (existingStep) {
       return {
-        prompt: null as unknown as GenerateEncountersOutput["prompt"],
+        prompt: null,
         stepId: existingStep.id,
         message: "Step already completed. Use resume_generation to check status.",
         alreadyCompleted: true,
-      } as GenerateEncountersOutput;
+      };
     }
 
     // Validate worldSeed shape before use

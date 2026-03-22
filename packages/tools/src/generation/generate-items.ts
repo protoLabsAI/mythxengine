@@ -34,9 +34,10 @@ export interface GenerateItemsOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 interface WorldSeedForItems {
@@ -70,11 +71,11 @@ export const generateItemsTool = defineSharedTool({
     );
     if (existingStep) {
       return {
-        prompt: null as unknown as GenerateItemsOutput["prompt"],
+        prompt: null,
         stepId: existingStep.id,
         message: "Step already completed. Use resume_generation to check status.",
         alreadyCompleted: true,
-      } as GenerateItemsOutput;
+      };
     }
 
     const worldSeed = session.generation.worldSeed as WorldSeedForItems;

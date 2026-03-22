@@ -26,9 +26,10 @@ export interface GenerateConditionsOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 interface WorldSeedForConditions {
@@ -57,10 +58,23 @@ export const generateConditionsTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed or in progress
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "conditions" && (s.status === "completed" || s.status === "in_progress")
+    );
+    if (existingStep) {
+      return {
+        prompt: null,
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      };
+    }
+
     const worldSeed = session.generation.worldSeed as WorldSeedForConditions;
 
     const stepId = randomUUID();
-    const count = input.count ?? 8;
+    const count = input.count;
 
     // Record the generation step
     session.generation.history.push({

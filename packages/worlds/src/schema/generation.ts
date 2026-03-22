@@ -28,86 +28,107 @@ import {
 /**
  * Initial world concept generated from a campaign seed
  */
-export const WorldSeedSchema = z.object({
-  /** Generated world ID */
-  id: z.string(),
+export const WorldSeedSchema = z
+  .object({
+    /** Generated world ID */
+    id: z.string(),
 
-  /** World name */
-  name: z.string(),
+    /** World name */
+    name: z.string(),
 
-  /** One-line hook */
-  tagline: z.string(),
+    /** One-line hook */
+    tagline: z.string(),
 
-  /** Original campaign seed prompt */
-  campaignSeed: z.string(),
+    /** Original campaign seed prompt */
+    campaignSeed: z.string(),
 
-  /** Aesthetic guidance */
-  aesthetic: WorldAestheticSchema,
+    /** Aesthetic guidance */
+    aesthetic: WorldAestheticSchema,
 
-  /** Gameplay settings */
-  settings: WorldSettingsSchema,
+    /** Gameplay settings */
+    settings: WorldSettingsSchema,
 
-  /** Core story conflict */
-  coreConflict: z.string(),
+    /** Core story conflict */
+    coreConflict: z.string(),
 
-  /** Initial archetype names/concepts */
-  archetypeSeeds: z.array(
-    z.object({
-      name: z.string(),
-      concept: z.string(),
-    })
-  ),
-
-  /** Initial location names/concepts */
-  locationSeeds: z.array(
-    z.object({
-      name: z.string(),
-      concept: z.string(),
-    })
-  ),
-
-  /** Initial NPC names/concepts */
-  npcSeeds: z.array(
-    z.object({
-      name: z.string(),
-      concept: z.string(),
-    })
-  ),
-
-  /** Initial monster names/concepts */
-  monsterSeeds: z.array(
-    z.object({
-      name: z.string(),
-      concept: z.string(),
-      threat: z.enum(["minion", "standard", "elite", "boss"]),
-    })
-  ),
-
-  /** Initial situation names/concepts (Alexandrian node-based design) */
-  situationSeeds: z
-    .array(
+    /** Initial archetype names/concepts */
+    archetypeSeeds: z.array(
       z.object({
+        id: z.string().optional(),
         name: z.string(),
         concept: z.string(),
-        urgency: z.enum(["low", "medium", "high", "critical"]).optional(),
       })
-    )
-    .optional(),
+    ),
 
-  /** Initial arc names/concepts (clusters of situations) */
-  arcSeeds: z
-    .array(
+    /** Initial location names/concepts */
+    locationSeeds: z.array(
       z.object({
+        id: z.string().optional(),
         name: z.string(),
         concept: z.string(),
-        structure: z.enum(["funnel", "layer_cake", "hub_spoke", "chain", "web"]).optional(),
       })
-    )
-    .optional(),
+    ),
 
-  /** Creation timestamp */
-  createdAt: z.string(),
-});
+    /** Initial NPC names/concepts */
+    npcSeeds: z.array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string(),
+        concept: z.string(),
+      })
+    ),
+
+    /** Initial monster names/concepts */
+    monsterSeeds: z.array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string(),
+        concept: z.string(),
+        threat: z.enum(["minion", "standard", "elite", "boss"]),
+      })
+    ),
+
+    /** Initial item names/concepts */
+    itemSeeds: z
+      .array(
+        z.object({
+          id: z.string().optional(),
+          name: z.string(),
+          kind: z.string().optional(),
+        })
+      )
+      .optional(),
+
+    /** Initial situation names/concepts (Alexandrian node-based design) */
+    situationSeeds: z
+      .array(
+        z.object({
+          id: z.string().optional(),
+          name: z.string(),
+          concept: z.string(),
+          urgency: z.enum(["low", "medium", "high", "critical"]).optional(),
+        })
+      )
+      .optional(),
+
+    /** Initial arc names/concepts (clusters of situations) */
+    arcSeeds: z
+      .array(
+        z.object({
+          name: z.string(),
+          concept: z.string(),
+          structure: z.enum(["funnel", "layer_cake", "hub_spoke", "chain", "web"]).optional(),
+        })
+      )
+      .optional(),
+
+    /** Optional rules configuration */
+    rules: z.unknown().optional(),
+
+    /** Creation timestamp */
+    createdAt: z.string(),
+  })
+  .passthrough();
 
 export type WorldSeed = z.infer<typeof WorldSeedSchema>;
 

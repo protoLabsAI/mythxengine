@@ -270,6 +270,8 @@ function parseResultByType(
       return { parsed: narrative, ids: ["narrative"] };
     }
 
+    // Conditions and factions are JSON-only — no XML parsers exist for these types
+    // since they were added after the XML parsing system was established.
     case "conditions": {
       const jsonResult =
         normalizedResult && typeof normalizedResult === "object"
@@ -494,14 +496,12 @@ export const saveGenerationResultTool = defineSharedTool({
           session.generation.generatedContent.narrative = parsed as NarrativeGuidance;
           break;
         case "conditions":
-          gc.conditions ??= [];
           dedupPush(
             session.generation.generatedContent.conditions as Array<{ id: string }>,
             parsed as WorldCondition[]
           );
           break;
         case "factions":
-          gc.factions ??= [];
           dedupPush(
             session.generation.generatedContent.factions as Array<{ id: string }>,
             parsed as WorldFaction[]

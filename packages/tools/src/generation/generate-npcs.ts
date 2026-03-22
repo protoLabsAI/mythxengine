@@ -29,9 +29,10 @@ export interface GenerateNPCsOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 interface WorldSeedForNPCs {
@@ -65,11 +66,11 @@ export const generateNPCsTool = defineSharedTool({
     );
     if (existingStep) {
       return {
-        prompt: null as unknown as GenerateNPCsOutput["prompt"],
+        prompt: null,
         stepId: existingStep.id,
         message: "Step already completed. Use resume_generation to check status.",
         alreadyCompleted: true,
-      } as GenerateNPCsOutput;
+      };
     }
 
     const worldSeed = session.generation.worldSeed as WorldSeedForNPCs;
