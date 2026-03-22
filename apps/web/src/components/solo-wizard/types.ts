@@ -43,12 +43,18 @@ export interface WorldData {
 }
 
 /**
+ * Playstyle options for AI party members
+ */
+export type PlaystyleOption = 'tactical' | 'roleplay' | 'cautious' | 'reckless';
+
+/**
  * AI party member configuration
  */
 export interface PartyMember {
   archetypeId: string;
   archetypeName: string;
   customName?: string; // Optional, defaults to archetypeName
+  playstyle?: PlaystyleOption; // Optional, defaults to 'tactical'
 }
 
 /**
@@ -110,6 +116,7 @@ export type WizardAction =
   | { type: "ADD_PARTY_MEMBER"; archetypeId: string; archetypeName: string }
   | { type: "REMOVE_PARTY_MEMBER"; archetypeId: string }
   | { type: "SET_PARTY_MEMBER_NAME"; archetypeId: string; name: string }
+  | { type: "SET_PARTY_MEMBER_PLAYSTYLE"; archetypeId: string; playstyle: PlaystyleOption }
   | { type: "NEXT" }
   | { type: "BACK" }
   | { type: "GO_TO_STEP"; step: WizardStep }
@@ -229,6 +236,20 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
           members: state.aiParty.members.map((m) =>
             m.archetypeId === action.archetypeId
               ? { ...m, customName: action.name || undefined }
+              : m
+          ),
+        },
+        error: null,
+      };
+
+    case "SET_PARTY_MEMBER_PLAYSTYLE":
+      return {
+        ...state,
+        aiParty: {
+          ...state.aiParty,
+          members: state.aiParty.members.map((m) =>
+            m.archetypeId === action.archetypeId
+              ? { ...m, playstyle: action.playstyle }
               : m
           ),
         },

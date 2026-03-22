@@ -7,7 +7,7 @@ import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
-import type { ArchetypeData, PartyMember } from "./types";
+import type { ArchetypeData, PartyMember, PlaystyleOption } from "./types";
 
 /**
  * API response validation schema
@@ -62,6 +62,8 @@ export interface PartyConfigStepProps {
   onRemoveMember: (archetypeId: string) => void;
   /** Callback when a party member's custom name changes */
   onSetMemberName: (archetypeId: string, name: string) => void;
+  /** Callback when a party member's playstyle changes */
+  onSetMemberPlaystyle: (archetypeId: string, playstyle: PlaystyleOption) => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -179,17 +181,35 @@ function MiniArchetypeCard({
 }
 
 /**
- * Party member preview card with inline name input
+ * Playstyle definitions with labels and short descriptions
+ */
+const PLAYSTYLE_OPTIONS: {
+  value: PlaystyleOption;
+  label: string;
+  description: string;
+}[] = [
+  { value: "tactical", label: "Tactical", description: "Strategic, calculated decisions focused on optimal outcomes" },
+  { value: "roleplay", label: "Roleplay", description: "Deep character immersion and narrative-driven choices" },
+  { value: "cautious", label: "Cautious", description: "Careful, risk-averse, methodical approach" },
+  { value: "reckless", label: "Reckless", description: "Bold, high-risk actions and improvised solutions" },
+];
+
+/**
+ * Party member preview card with inline name input and playstyle selector
  */
 function PartyMemberPreview({
   member,
   onRemove,
   onNameChange,
+  onPlaystyleChange,
 }: {
   member: PartyMember;
   onRemove: () => void;
   onNameChange: (name: string) => void;
+  onPlaystyleChange: (playstyle: PlaystyleOption) => void;
 }) {
+  const activePlaystyle = member.playstyle ?? "tactical";
+
   return (
     <div
       className={cn(
@@ -225,6 +245,34 @@ function PartyMemberPreview({
         className="h-7 text-[10px]"
         aria-label={`Name for ${member.archetypeName}`}
       />
+
+      {/* Playstyle selector */}
+      <div className="flex flex-col gap-1">
+        <span className="font-pixel text-[8px] text-(--foreground-muted) uppercase tracking-wide">
+          Playstyle
+        </span>
+        <div className="grid grid-cols-2 gap-1">
+          {PLAYSTYLE_OPTIONS.map(({ value, label, description }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onPlaystyleChange(value)}
+              title={description}
+              aria-label={`${label}: ${description}`}
+              aria-pressed={activePlaystyle === value}
+              className={cn(
+                "px-2 py-1 rounded-none border text-left transition-none",
+                "font-pixel text-[8px] leading-tight",
+                activePlaystyle === value
+                  ? "bg-(--accent) border-(--accent) text-(--accent-foreground)"
+                  : "bg-(--surface-elevated) border-(--foreground-muted)/30 text-(--foreground-muted) hover:border-(--primary)/50"
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -256,6 +304,7 @@ export function PartyConfigStep({
   onAddMember,
   onRemoveMember,
   onSetMemberName,
+  onSetMemberPlaystyle,
   className,
 }: PartyConfigStepProps) {
   const [loading, setLoading] = useState(true);
@@ -367,6 +416,7 @@ export function PartyConfigStep({
                     member={member}
                     onRemove={() => onRemoveMember(member.archetypeId)}
                     onNameChange={(name) => onSetMemberName(member.archetypeId, name)}
+                    onPlaystyleChange={(playstyle) => onSetMemberPlaystyle(member.archetypeId, playstyle)}
                   />
                 ))}
               </div>
