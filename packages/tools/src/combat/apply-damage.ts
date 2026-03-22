@@ -16,7 +16,7 @@ import { getCombatant } from "./helpers.js";
 export const ApplyDamageInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   targetId: z.string().describe("Target combatant ID"),
-  amount: z.number().nonnegative().describe("Damage amount (must be >= 0)"),
+  amount: z.coerce.number().nonnegative().describe("Damage amount (must be >= 0)"),
 });
 
 export type ApplyDamageInput = z.infer<typeof ApplyDamageInputSchema>;
