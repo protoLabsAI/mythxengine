@@ -17,7 +17,7 @@ const CreateCharacterSchema = z.object({
   name: z.string().min(1).max(100),
   archetypeId: z.string().min(1),
   isPlayer: z.boolean().default(true),
-  playstyle: z.enum(['tactical', 'roleplay', 'cautious', 'reckless']).optional(),
+  playstyle: z.enum(["tactical", "roleplay", "cautious", "reckless"]).optional(),
 });
 
 /**
@@ -197,35 +197,47 @@ export async function POST(
     };
 
     // Build players update
-    let updatedPlayers = { ...existingPlayers };
+    const updatedPlayers = { ...existingPlayers };
 
     // Auto-create GM player record if it doesn't exist
-    if (!updatedPlayers['gm']) {
-      updatedPlayers['gm'] = {
-        role: 'gm',
-        controlType: 'ai',
+    if (!updatedPlayers["gm"]) {
+      updatedPlayers["gm"] = {
+        role: "gm",
+        controlType: "ai",
       } as (typeof updatedPlayers)[string];
     }
 
+    const now = new Date().toISOString();
     if (isPlayer) {
       // Human player character
       updatedPlayers[characterId] = {
+        id: characterId,
+        name,
+        role: "pc" as const,
+        controlType: "human" as const,
         characterId,
-        type: "human",
-      } as (typeof updatedPlayers)[string];
+        status: "active" as const,
+        joinedAt: now,
+        lastActiveAt: now,
+      };
     } else {
       // AI party member — create player record with aiPersona
-      const personalityNotes =
-        archetypeData?.description || archetypeData?.tagline || '';
+      const personalityNotes = archetypeData?.description || archetypeData?.tagline || "";
       updatedPlayers[characterId] = {
+        id: characterId,
+        name,
+        role: "pc" as const,
+        controlType: "ai" as const,
         characterId,
-        controlType: 'ai',
+        status: "active" as const,
+        joinedAt: now,
+        lastActiveAt: now,
         aiPersona: {
-          playstyle: playstyle || 'tactical',
+          playstyle: (playstyle as "tactical" | "roleplay" | "cautious" | "reckless") || "tactical",
           talkativeness: 5,
           personalityNotes,
         },
-      } as (typeof updatedPlayers)[string];
+      };
     }
 
     // Save updated session state

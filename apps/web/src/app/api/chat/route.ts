@@ -88,6 +88,15 @@ export async function POST(req: Request) {
       phase = detectGamePhase(session, worldPackId);
     }
 
+    // Read play mode from session state
+    let playMode: "interactive" | "auto" | undefined;
+    try {
+      const session = await toolContext.sessions.get(sessionId);
+      playMode = (session?.playMode as "interactive" | "auto") ?? undefined;
+    } catch {
+      // Session may not exist yet
+    }
+
     // Convert all shared tools to AI SDK format
     const allAITools = toAISDKTools(allSharedTools, toolContext);
 
@@ -105,6 +114,7 @@ export async function POST(req: Request) {
       worldPackId,
       phase,
       tone,
+      playMode,
     });
 
     console.log(

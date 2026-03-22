@@ -52,19 +52,13 @@ export default function NewSoloClient() {
   }, []);
 
   // Selection handlers
-  const handleWorldSelect = useCallback(
-    (worldId: string, worldName: string) => {
-      dispatch({ type: "SELECT_WORLD", worldId, worldName });
-    },
-    []
-  );
+  const handleWorldSelect = useCallback((worldId: string, worldName: string) => {
+    dispatch({ type: "SELECT_WORLD", worldId, worldName });
+  }, []);
 
-  const handleArchetypeSelect = useCallback(
-    (archetypeId: string, archetypeName: string) => {
-      dispatch({ type: "SELECT_ARCHETYPE", archetypeId, archetypeName });
-    },
-    []
-  );
+  const handleArchetypeSelect = useCallback((archetypeId: string, archetypeName: string) => {
+    dispatch({ type: "SELECT_ARCHETYPE", archetypeId, archetypeName });
+  }, []);
 
   const handleNameChange = useCallback((name: string) => {
     dispatch({ type: "SET_NAME", name });
@@ -74,23 +68,17 @@ export default function NewSoloClient() {
     dispatch({ type: "TOGGLE_PARTY", enabled });
   }, []);
 
-  const handleAddPartyMember = useCallback(
-    (archetypeId: string, archetypeName: string) => {
-      dispatch({ type: "ADD_PARTY_MEMBER", archetypeId, archetypeName });
-    },
-    []
-  );
+  const handleAddPartyMember = useCallback((archetypeId: string, archetypeName: string) => {
+    dispatch({ type: "ADD_PARTY_MEMBER", archetypeId, archetypeName });
+  }, []);
 
   const handleRemovePartyMember = useCallback((archetypeId: string) => {
     dispatch({ type: "REMOVE_PARTY_MEMBER", archetypeId });
   }, []);
 
-  const handleSetPartyMemberName = useCallback(
-    (archetypeId: string, name: string) => {
-      dispatch({ type: "SET_PARTY_MEMBER_NAME", archetypeId, name });
-    },
-    []
-  );
+  const handleSetPartyMemberName = useCallback((archetypeId: string, name: string) => {
+    dispatch({ type: "SET_PARTY_MEMBER_NAME", archetypeId, name });
+  }, []);
 
   const handleSetPartyMemberPlaystyle = useCallback(
     (archetypeId: string, playstyle: PlaystyleOption) => {
@@ -114,14 +102,14 @@ export default function NewSoloClient() {
         sessionId = crypto.randomUUID();
       } catch {
         // Fallback: generate a simple UUID v4
-        sessionId = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-          const r = Math.random() * 16 | 0;
-          const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        sessionId = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === "x" ? r : (r & 0x3) | 0x8;
           return v.toString(16);
         });
       }
 
-      // Create session
+      // Create session (skip if already exists from world gen)
       const sessionResponse = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -134,13 +122,18 @@ export default function NewSoloClient() {
 
       if (!sessionResponse.ok) {
         const errorData = await sessionResponse.json().catch(() => ({}));
-        throw new Error(errorData.error || "Failed to create session");
+        // Session may already exist from world gen — that's fine
+        if (!errorData.error?.includes("already exists")) {
+          throw new Error(errorData.error || "Failed to create session");
+        }
       }
 
-      // Create player character
-      const characterResponse = await fetch(
-        `/api/sessions/${sessionId}/characters`,
-        {
+      // Build all character creation requests in parallel
+      const characterRequests: Promise<Response>[] = [];
+
+      // Player character
+      characterRequests.push(
+        fetch(`/api/sessions/${sessionId}/characters`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -148,40 +141,41 @@ export default function NewSoloClient() {
             archetypeId: state.archetypeId,
             isPlayer: true,
           }),
-        }
+        })
       );
 
-      if (!characterResponse.ok) {
-        const errorData = await characterResponse.json().catch(() => ({}));
-        throw new Error(errorData.error || "Failed to create character");
-      }
-
-      // Create AI party members if enabled
+      // AI party members
       if (state.aiParty.enabled && state.aiParty.members.length > 0) {
         for (const member of state.aiParty.members) {
-          // Use custom name if provided, otherwise use archetype name
           const aiName = member.customName?.trim() || member.archetypeName;
-
-          const partyResponse = await fetch(
-            `/api/sessions/${sessionId}/characters`,
-            {
+          characterRequests.push(
+            fetch(`/api/sessions/${sessionId}/characters`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 name: aiName,
                 archetypeId: member.archetypeId,
                 isPlayer: false,
-                playstyle: member.playstyle || 'tactical',
+                playstyle: member.playstyle || "tactical",
               }),
-            }
+            })
           );
+        }
+      }
 
-          if (!partyResponse.ok) {
-            console.error(
-              `Failed to create party member ${aiName} (${member.archetypeName})`
-            );
-            // Continue with other party members
-          }
+      // Execute all character creations in parallel
+      const results = await Promise.all(characterRequests);
+      const playerResult = results[0];
+      if (!playerResult.ok) {
+        const errorData = await playerResult.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to create character");
+      }
+
+      // Log AI party member failures but don't block
+      for (let i = 1; i < results.length; i++) {
+        if (!results[i].ok) {
+          const member = state.aiParty.members[i - 1];
+          console.error(`Failed to create party member ${member?.archetypeName}`);
         }
       }
 
@@ -221,10 +215,7 @@ export default function NewSoloClient() {
               </Link>
             }
           >
-            <WizardProgress
-              state={state}
-              onStepClick={handleStepClick}
-            />
+            <WizardProgress state={state} onStepClick={handleStepClick} />
           </PixelWindow>
 
           {/* Main Content */}
@@ -256,9 +247,7 @@ export default function NewSoloClient() {
                     <div className="flex items-center gap-3">
                       <Icon name="ui-close" size="md" className="text-(--destructive)" />
                       <div className="flex-1">
-                        <p className="font-pixel text-sm text-(--destructive)">
-                          {state.error}
-                        </p>
+                        <p className="font-pixel text-sm text-(--destructive)">{state.error}</p>
                       </div>
                       <button
                         type="button"
