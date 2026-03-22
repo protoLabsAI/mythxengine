@@ -43,10 +43,41 @@ export function zodToJsonSchema(
   // Remove $schema if requested (MCP doesn't need it)
   if (options?.removeSchema !== false) {
     const { $schema: _$schema, ...rest } = converted as Record<string, unknown>;
-    return rest as JsonSchema;
+    return upgradeToDraft202012(rest) as JsonSchema;
   }
 
-  return converted as JsonSchema;
+  return upgradeToDraft202012(converted) as JsonSchema;
+}
+
+/**
+ * Recursively upgrade JSON Schema 7 constructs to draft 2020-12.
+ *
+ * The Claude API validates tool schemas against draft 2020-12.
+ * zod-to-json-schema produces draft 7 which uses `items: [schema, schema]`
+ * for tuple validation. Draft 2020-12 requires `prefixItems` instead.
+ */
+function upgradeToDraft202012(node: unknown): unknown {
+  if (Array.isArray(node)) {
+    return node.map(upgradeToDraft202012);
+  }
+  if (node === null || typeof node !== "object") {
+    return node;
+  }
+
+  const obj = node as Record<string, unknown>;
+  const result: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(obj)) {
+    if (key === "items" && Array.isArray(value)) {
+      // Draft 7 tuple: items: [schemaA, schemaB]
+      // Draft 2020-12: prefixItems: [schemaA, schemaB]
+      result["prefixItems"] = value.map(upgradeToDraft202012);
+    } else {
+      result[key] = upgradeToDraft202012(value);
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -59,10 +90,7 @@ export function getRequiredFields(schema: z.ZodTypeAny): string[] {
 
     for (const [key, value] of Object.entries(shape)) {
       // A field is required if it's not optional and not nullable without default
-      if (
-        !(value instanceof z.ZodOptional) &&
-        !(value instanceof z.ZodDefault)
-      ) {
+      if (!(value instanceof z.ZodOptional) && !(value instanceof z.ZodDefault)) {
         required.push(key);
       }
     }
@@ -76,9 +104,7 @@ export function getRequiredFields(schema: z.ZodTypeAny): string[] {
 /**
  * Get property descriptions from a Zod object schema
  */
-export function getPropertyDescriptions(
-  schema: z.ZodTypeAny
-): Record<string, string> {
+export function getPropertyDescriptions(schema: z.ZodTypeAny): Record<string, string> {
   const descriptions: Record<string, string> = {};
 
   if (schema instanceof z.ZodObject) {
