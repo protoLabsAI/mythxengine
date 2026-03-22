@@ -20,6 +20,7 @@ import {
   initialWizardState,
   canProceed,
   type WizardStep,
+  type PlaystyleOption,
 } from "@/components/solo-wizard";
 
 /**
@@ -87,6 +88,13 @@ export default function NewSoloClient() {
   const handleSetPartyMemberName = useCallback(
     (archetypeId: string, name: string) => {
       dispatch({ type: "SET_PARTY_MEMBER_NAME", archetypeId, name });
+    },
+    []
+  );
+
+  const handleSetPartyMemberPlaystyle = useCallback(
+    (archetypeId: string, playstyle: PlaystyleOption) => {
+      dispatch({ type: "SET_PARTY_MEMBER_PLAYSTYLE", archetypeId, playstyle });
     },
     []
   );
@@ -299,6 +307,7 @@ export default function NewSoloClient() {
                     onAddMember={handleAddPartyMember}
                     onRemoveMember={handleRemovePartyMember}
                     onSetMemberName={handleSetPartyMemberName}
+                    onSetMemberPlaystyle={handleSetPartyMemberPlaystyle}
                   />
                 )}
               </div>
