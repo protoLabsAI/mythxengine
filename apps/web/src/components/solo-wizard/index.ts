@@ -22,6 +22,7 @@ export {
   type ArchetypeData,
   type WorldData,
   type PartyMember,
+  type PlaystyleOption,
   initialWizardState,
   wizardReducer,
   canNavigateToStep,
