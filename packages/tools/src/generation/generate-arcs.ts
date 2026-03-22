@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import { defineSharedTool } from "@rpg-mcp/types";
+import { formatManifestInline, getRecommendedCount, type WorldTier } from "./manifest-helpers.js";
 
 export const GenerateArcsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -38,6 +39,7 @@ interface WorldSeedForArcs {
   aesthetic: { tone: string; themes: string[] };
   coreConflict: string;
   arcSeeds?: Array<{ name: string; concept: string; structure?: string }>;
+  situationSeeds?: Array<{ id?: string; name: string; concept: string; urgency?: string }>;
   npcSeeds: Array<{ id?: string; name: string; concept: string }>;
 }
 
@@ -80,18 +82,24 @@ export const generateArcsTool = defineSharedTool({
       layer?: number;
     }>;
 
-    if (!existingSituations || existingSituations.length === 0) {
+    // Get situation seeds from the world seed (pre-allocated IDs)
+    const situationSeeds = worldSeed.situationSeeds || [];
+
+    // Arcs can run in parallel with situations if the seed has pre-allocated situation IDs.
+    // We need either existing generated situations OR situation seeds with IDs.
+    if (existingSituations.length === 0 && situationSeeds.length === 0) {
       throw new Error(
-        "No situations found. Call generate_situations first to create situations to group into arcs."
+        "No situations or situation seeds found. Either generate situations first, or ensure the world seed includes situation seeds with pre-allocated IDs."
       );
     }
 
     const stepId = randomUUID();
+    const tier = (session.generation?.tier || "medium") as WorldTier;
     const arcSeeds =
       input.focusOn && worldSeed.arcSeeds
         ? worldSeed.arcSeeds.filter((a) => input.focusOn!.includes(a.name))
         : worldSeed.arcSeeds || [];
-    const count = input.count || arcSeeds.length || 2;
+    const count = input.count || arcSeeds.length || getRecommendedCount("arcs", tier);
 
     // Record the generation step
     session.generation.history.push({
@@ -122,12 +130,26 @@ Arc Structure Types:
 
 Output valid JSON only.`;
 
-    const situationList = existingSituations
-      .map(
-        (s) =>
-          `- ${s.id}: ${s.name} - ${s.description.substring(0, 100)}...${s.layer !== undefined ? ` (layer ${s.layer})` : ""}`
-      )
-      .join("\n");
+    // Build situation reference section - use existing situations if available, fall back to seeds
+    let situationSection: string;
+    if (existingSituations.length > 0) {
+      const situationList = existingSituations
+        .map(
+          (s) =>
+            `- ${s.id}: ${s.name} - ${s.description.substring(0, 100)}...${s.layer !== undefined ? ` (layer ${s.layer})` : ""}`
+        )
+        .join("\n");
+      situationSection = `Existing Situations to organize into arcs:\n${situationList}`;
+    } else {
+      // Use pre-allocated situation seed IDs for parallel generation
+      const seedList = situationSeeds
+        .map(
+          (s) =>
+            `- ${s.id || `situation:${s.name.toLowerCase().replace(/\\s+/g, "-")}`}: ${s.name} - ${s.concept}${s.urgency ? ` (urgency: ${s.urgency})` : ""}`
+        )
+        .join("\n");
+      situationSection = `Situation seeds (use these pre-allocated IDs — situations are being generated in parallel):\n${seedList}\n\nIMPORTANT: Reference the situation IDs above in situationIds[] and structure fields. These situations are being generated concurrently.`;
+    }
 
     const userPrompt = `Generate ${count} story arc(s) for this world:
 
@@ -148,24 +170,16 @@ ${
     : "Create arcs that explore the core conflict from different angles."
 }
 
-Existing Situations to organize into arcs:
-${situationList}
+${situationSection}
 
 NPCs available for key roles:
 ${worldSeed.npcSeeds.map((n) => `- ${n.name}: ${n.concept}`).join("\n")}
-${
-  worldSeed.npcSeeds.some((s) => s.id)
-    ? `
+
 ID Manifest:
-NPC IDs: ${worldSeed.npcSeeds
-        .filter((s) => s.id)
-        .map((s) => `${s.id}: ${s.name}`)
-        .join(", ")}
+NPC IDs: ${formatManifestInline(worldSeed.npcSeeds, "npc")}
 
 IMPORTANT: Reference NPC IDs in gmGuidance.keyNpcs[]. For situationIds[], reference situation IDs that exist or will be generated.
-`
-    : ""
-}
+
 Output a JSON object:
 {
   "arcs": [

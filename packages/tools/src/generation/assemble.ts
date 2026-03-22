@@ -30,6 +30,12 @@ export const AssembleWorldPackInputSchema = z.object({
 
 export type AssembleWorldPackInput = z.infer<typeof AssembleWorldPackInputSchema>;
 
+interface ValidationIssue {
+  type: "error" | "warning";
+  path: string;
+  message: string;
+}
+
 export interface AssembleWorldPackOutput {
   message: string;
   packId: string;
@@ -43,6 +49,12 @@ export interface AssembleWorldPackOutput {
     locations: number;
     npcs?: number;
     factions?: number;
+  };
+  validation: {
+    valid: boolean;
+    errorCount: number;
+    warningCount: number;
+    issues: ValidationIssue[];
   };
 }
 
@@ -98,8 +110,7 @@ function toRecord<T extends { id: string }>(items: T[]): Record<string, T> {
 
 export const assembleWorldPackTool = defineSharedTool({
   name: "assemble_world_pack",
-  description:
-    "Combine all generated content into a complete WorldContentPack and save it.",
+  description: "Combine all generated content into a complete WorldContentPack and save it.",
   inputSchema: AssembleWorldPackInputSchema,
 
   handler: async (input, ctx): Promise<AssembleWorldPackOutput> => {
@@ -133,10 +144,7 @@ export const assembleWorldPackTool = defineSharedTool({
       content.locations as WorldLocation[],
       expansions.locations as WorldLocation[]
     );
-    const npcs = mergeById(
-      content.npcs as WorldNPC[],
-      expansions.npcs as WorldNPC[]
-    );
+    const npcs = mergeById(content.npcs as WorldNPC[], expansions.npcs as WorldNPC[]);
 
     // Get situations and arcs (no expansion merging for these yet)
     const situations = content.situations as WorldSituation[];
@@ -155,16 +163,8 @@ export const assembleWorldPackTool = defineSharedTool({
         inspirations: worldSeed.aesthetic.inspirations || [],
       },
       settings: {
-        lethality: worldSeed.settings.lethality as
-          | "low"
-          | "medium"
-          | "high"
-          | "brutal",
-        magicLevel: worldSeed.settings.magicLevel as
-          | "none"
-          | "rare"
-          | "common"
-          | "high",
+        lethality: worldSeed.settings.lethality as "low" | "medium" | "high" | "brutal",
+        magicLevel: worldSeed.settings.magicLevel as "none" | "rare" | "common" | "high",
         technologyLevel: worldSeed.settings.technologyLevel as
           | "primitive"
           | "medieval"
@@ -215,7 +215,12 @@ export const assembleWorldPackTool = defineSharedTool({
       rules: worldSeed.rules,
     };
 
-    // Save the world pack
+    // Run validation before saving
+    const validationIssues = validateWorldPack(worldPack);
+    const errorCount = validationIssues.filter((i) => i.type === "error").length;
+    const warningCount = validationIssues.filter((i) => i.type === "warning").length;
+
+    // Save the world pack (even with warnings — only block on errors if desired)
     const packId = worldSeed.id;
     await ctx.worldPacks.save(packId, worldPack);
 
@@ -224,14 +229,122 @@ export const assembleWorldPackTool = defineSharedTool({
     session.generation.status = "complete";
     await ctx.sessions.save(session);
 
+    const validSuffix =
+      errorCount > 0
+        ? ` Validation: ${errorCount} errors, ${warningCount} warnings.`
+        : warningCount > 0
+          ? ` Validation: ${warningCount} warnings (no errors).`
+          : " Validation: passed.";
+
     return {
-      message: `World pack assembled and saved`,
+      message: `World pack assembled and saved.${validSuffix}`,
       packId,
       name: meta.name,
       contentCounts: meta.contentCounts,
+      validation: {
+        valid: errorCount === 0,
+        errorCount,
+        warningCount,
+        issues: validationIssues,
+      },
     };
   },
 });
 
 // Export merge utility for testing
 export { mergeById };
+
+/**
+ * Inline validation for assembled world packs.
+ * Checks references, duplicates, and minimum content requirements.
+ */
+function validateWorldPack(pack: WorldContentPack): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const allIds = new Set<string>();
+  const seenIds = new Set<string>();
+
+  // Collect all entity IDs
+  const collectIds = (record: Record<string, { id: string }>, prefix: string) => {
+    for (const [key, value] of Object.entries(record)) {
+      if (seenIds.has(value.id)) {
+        issues.push({
+          type: "error",
+          path: `${prefix}.${key}`,
+          message: `Duplicate ID: ${value.id}`,
+        });
+      }
+      seenIds.add(value.id);
+      allIds.add(value.id);
+    }
+  };
+
+  collectIds(pack.archetypes, "archetypes");
+  collectIds(pack.items, "items");
+  collectIds(pack.monsters, "monsters");
+  collectIds(pack.encounters, "encounters");
+  collectIds(pack.conditions, "conditions");
+  collectIds(pack.locations, "locations");
+  collectIds(pack.npcs, "npcs");
+  if (pack.factions) collectIds(pack.factions, "factions");
+  if (pack.situations) collectIds(pack.situations, "situations");
+  if (pack.arcs) collectIds(pack.arcs, "arcs");
+
+  const checkRef = (ref: string, context: string) => {
+    if (!allIds.has(ref)) {
+      issues.push({ type: "warning", path: context, message: `Missing reference: ${ref}` });
+    }
+  };
+
+  // Check archetype starting item references
+  for (const [id, arch] of Object.entries(pack.archetypes)) {
+    for (const itemId of arch.startingItems) {
+      checkRef(itemId, `archetypes.${id}.startingItems`);
+    }
+  }
+
+  // Check encounter references
+  for (const [id, enc] of Object.entries(pack.encounters)) {
+    if (enc.combat?.monsters) {
+      for (const spawn of enc.combat.monsters) {
+        checkRef(spawn.monsterId, `encounters.${id}.combat.monsters`);
+      }
+    }
+    if (enc.social?.npcIds) {
+      for (const npcId of enc.social.npcIds) {
+        checkRef(npcId, `encounters.${id}.social.npcIds`);
+      }
+    }
+  }
+
+  // Check location references
+  for (const [id, loc] of Object.entries(pack.locations)) {
+    for (const connId of loc.connections) {
+      checkRef(connId, `locations.${id}.connections`);
+    }
+    for (const encId of loc.encounters) {
+      checkRef(encId, `locations.${id}.encounters`);
+    }
+    for (const npcId of loc.npcs) {
+      checkRef(npcId, `locations.${id}.npcs`);
+    }
+  }
+
+  // Check NPC location references
+  for (const [id, npc] of Object.entries(pack.npcs)) {
+    if (npc.locations) {
+      for (const locId of npc.locations) {
+        checkRef(locId, `npcs.${id}.locations`);
+      }
+    }
+  }
+
+  // Minimum content checks
+  if (Object.keys(pack.archetypes).length === 0) {
+    issues.push({ type: "error", path: "archetypes", message: "No archetypes defined" });
+  }
+  if (Object.keys(pack.locations).length === 0) {
+    issues.push({ type: "warning", path: "locations", message: "No locations defined" });
+  }
+
+  return issues;
+}

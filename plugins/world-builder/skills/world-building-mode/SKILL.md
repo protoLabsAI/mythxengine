@@ -22,6 +22,8 @@ allowed-tools:
   - mcp__rpg__generate_situations
   - mcp__rpg__generate_arcs
   - mcp__rpg__resume_generation
+  - mcp__rpg__get_generation_status
+  - mcp__rpg__batch_generate
   # World pack tools
   - mcp__rpg__save_generation_result
   - mcp__rpg__assemble_world_pack
@@ -108,55 +110,46 @@ mcp__rpg__save_generation_result({ type: "world_seed", data: <result> })
 
 ---
 
-### Phase 2: Parallel Content Generation (All at Once)
+### Phase 2: Content Generation
 
-The world seed now contains pre-allocated IDs for all entity types. This means ALL content
-generators can run in parallel — no need to wait for locations before generating NPCs, etc.
-Each generator receives the full ID manifest from the seed and uses those IDs for cross-referencing.
+**Option A: Batch Generate (Recommended — Fastest)**
 
-Launch ALL content generators in a SINGLE message to run in parallel:
+Call `batch_generate` to get ALL generation prompts in a single tool call:
 
 ```
-Task: generate archetypes
-  mcp__rpg__generate_archetypes({ sessionId: "<id>" })
-
-Task: generate monsters
-  mcp__rpg__generate_monsters({ sessionId: "<id>" })
-
-Task: generate items
-  mcp__rpg__generate_items({ sessionId: "<id>", count: 15 })
-
-Task: generate locations
-  mcp__rpg__generate_locations({ sessionId: "<id>" })
-
-Task: generate npcs
-  mcp__rpg__generate_npcs({ sessionId: "<id>" })
-
-Task: generate encounters
-  mcp__rpg__generate_encounters({ sessionId: "<id>", count: 10 })
-
-Task: generate conditions
-  mcp__rpg__generate_conditions({ sessionId: "<id>" })
-
-Task: generate factions
-  mcp__rpg__generate_factions({ sessionId: "<id>" })
-
-Task: generate narrative
-  mcp__rpg__generate_narrative({ sessionId: "<id>" })
-
-Task: generate situations
-  mcp__rpg__generate_situations({ sessionId: "<id>", count: 4 })
+mcp__rpg__batch_generate({ sessionId: "<id>" })
 ```
 
-Save each result as it arrives. Do NOT wait for all before saving.
-Deduplication is handled automatically — retries won't create duplicate entities.
-
-### Phase 2b: Arcs (after situations)
-
-Arcs depend on situation IDs. Generate after situations are saved:
+This returns an array of `{ phase, stepId, prompt }` objects. Execute each prompt with an LLM in parallel, then save each result:
 
 ```
-mcp__rpg__generate_arcs({ sessionId: "<id>", count: 2 })
+mcp__rpg__save_generation_result({ sessionId: "<id>", stepId: "<stepId>", result: <llm_output> })
+```
+
+Content counts are auto-calculated from the world tier. No need to specify counts manually.
+
+**Option B: Individual Generators (More Control)**
+
+Call each generator individually. All generators can run in parallel — including arcs, which use pre-allocated situation IDs:
+
+```
+mcp__rpg__generate_archetypes({ sessionId: "<id>" })
+mcp__rpg__generate_monsters({ sessionId: "<id>" })
+mcp__rpg__generate_items({ sessionId: "<id>" })
+mcp__rpg__generate_locations({ sessionId: "<id>" })
+mcp__rpg__generate_npcs({ sessionId: "<id>" })
+mcp__rpg__generate_encounters({ sessionId: "<id>" })
+mcp__rpg__generate_narrative({ sessionId: "<id>" })
+mcp__rpg__generate_situations({ sessionId: "<id>" })
+mcp__rpg__generate_arcs({ sessionId: "<id>" })
+```
+
+Save each result as it arrives. Deduplication is handled automatically.
+
+**Monitoring progress:**
+
+```
+mcp__rpg__get_generation_status({ sessionId: "<id>" })
 ```
 
 ---

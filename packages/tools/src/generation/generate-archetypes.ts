@@ -9,6 +9,7 @@ import { randomUUID } from "crypto";
 import { defineSharedTool } from "@rpg-mcp/types";
 import type { WorldRulesConfig } from "@rpg-mcp/types";
 import { buildRulesPromptSection, buildHPGuidelines } from "./rules-prompt.js";
+import { formatManifestInline, formatItemManifest } from "./manifest-helpers.js";
 
 export const GenerateArchetypesInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -138,9 +139,9 @@ Archetype seeds to develop:
 ${archetypeSeeds.map((a, i) => `${i + 1}. ${a.name}: ${a.concept}`).join("\n")}
 
 ID Manifest (use these exact IDs — do not invent new ones):
-Archetype IDs: ${archetypeSeeds.map((s) => `${s.id || `archetype:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name}`).join(", ")}
-Item IDs available for starting equipment: ${worldSeed.itemSeeds?.map((s) => `${s.id || `item:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name} (${s.kind || "misc"})`).join(", ") || "generate item:slug-name IDs"}
-Location IDs: ${worldSeed.locationSeeds?.map((s) => `${s.id || `location:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name}`).join(", ") || "none available"}
+Archetype IDs: ${formatManifestInline(archetypeSeeds, "archetype")}
+Item IDs available for starting equipment: ${formatItemManifest(worldSeed.itemSeeds || [], true)}
+Location IDs: ${formatManifestInline(worldSeed.locationSeeds || [], "location")}
 
 IMPORTANT: Use the archetype IDs above as-is. Reference item IDs from the manifest for startingItems arrays.
 

@@ -9,6 +9,7 @@ import { randomUUID } from "crypto";
 import { defineSharedTool } from "@rpg-mcp/types";
 import type { WorldRulesConfig } from "@rpg-mcp/types";
 import { buildRulesPromptSection } from "./rules-prompt.js";
+import { formatManifestList, formatManifestInline } from "./manifest-helpers.js";
 
 export const GenerateNPCsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -151,9 +152,9 @@ Output a JSON object:
 }
 
 ID Manifest (use these exact IDs):
-NPC IDs: ${worldSeed.npcSeeds?.map((s) => `${s.id || "npc:" + s.name.toLowerCase().replace(/\s+/g, "-")}: ${s.name}`).join("\n")}
-Location IDs for placement: ${worldSeed.locationSeeds?.map((s) => `${s.id || s.name}: ${s.name}`).join(", ")}
-Other NPC IDs for relationships: ${worldSeed.npcSeeds?.map((s) => s.id || s.name).join(", ")}
+NPC IDs: ${formatManifestList(npcSeeds.slice(0, count), "npc")}
+Location IDs for placement: ${formatManifestInline(worldSeed.locationSeeds, "location")}
+Other NPC IDs for relationships: ${formatManifestInline(worldSeed.npcSeeds, "npc")}
 
 IMPORTANT: Use the NPC IDs above as-is. Reference location IDs for the locations[] array. Reference other NPC IDs in the relationships{} object.
 

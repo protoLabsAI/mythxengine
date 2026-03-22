@@ -9,6 +9,11 @@ import { randomUUID } from "crypto";
 import { defineSharedTool } from "@rpg-mcp/types";
 import type { WorldRulesConfig } from "@rpg-mcp/types";
 import { buildRulesPromptSection } from "./rules-prompt.js";
+import {
+  formatManifestList,
+  formatManifestInline,
+  formatMonsterManifest,
+} from "./manifest-helpers.js";
 
 export const GenerateLocationsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -146,7 +151,7 @@ Output a JSON object:
       "atmosphere": "Sensory details - what players see, hear, smell",
       "features": ["Notable feature 1", "Notable feature 2", "Notable feature 3"],
       "connections": ["location:other-location-id"],
-      "encounters": ["encounter:relevant-encounter-id"],
+      "encounters": [],
       "npcs": ["npc:resident-npc-id"],
       "secrets": ["Hidden thing players might discover"],
       "gmNotes": "Tips for running scenes here"
@@ -155,12 +160,15 @@ Output a JSON object:
 }
 
 ID Manifest (use these exact IDs):
-Location IDs: ${worldSeed.locationSeeds?.map((s) => `${s.id || "location:" + s.name.toLowerCase().replace(/\s+/g, "-")}: ${s.name}`).join("\n")}
-NPC IDs for resident placement: ${worldSeed.npcSeeds?.map((s) => `${s.id || s.name}: ${s.name}`).join(", ")}
-Monster IDs for encounter references: ${worldSeed.monsterSeeds?.map((s) => `${s.id}: ${s.name}`).join(", ") || "No monster seeds available"}
+Location IDs: ${formatManifestList(locationSeeds, "location")}
+NPC IDs for resident placement: ${formatManifestInline(worldSeed.npcSeeds, "npc")}
+Monster IDs for encounter references: ${formatMonsterManifest(worldSeed.monsterSeeds || [], true)}
 
-IMPORTANT: Use the location IDs above as-is. Reference NPC and monster IDs from the manifest for npcs[] and encounters[] arrays.
-For connections[], use the pre-allocated location IDs (e.g., "location:cinderwall").
+IMPORTANT:
+- Use the location IDs above as-is for each location you generate.
+- Reference NPC IDs from the manifest for npcs[] arrays.
+- For connections[], use the pre-allocated location IDs (e.g., "location:cinderwall").
+- Leave encounters[] as an EMPTY ARRAY []. Encounters are generated separately and reference locations, not the other way around. Do NOT invent encounter IDs.
 
 Notes:
 - Connections should form a logical network (paths, roads, doors)

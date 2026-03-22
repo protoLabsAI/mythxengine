@@ -15,6 +15,7 @@ import {
 } from "@rpg-mcp/types";
 import { WorldRulesConfigSchema } from "@rpg-mcp/worlds";
 import { buildRulesPromptSection } from "./rules-prompt.js";
+import { tierContentCounts } from "./manifest-helpers.js";
 
 /**
  * Input schema for generate_world_seed
@@ -63,13 +64,12 @@ export interface GenerateWorldSeedOutput {
   };
   stepId: string;
   message: string;
+  /** Recommended content counts based on the selected tier */
+  recommendedCounts: Record<string, number>;
 }
 
-const tierCounts = {
-  small: { archetypes: 3, locations: 4, npcs: 3, monsters: 6 },
-  medium: { archetypes: 4, locations: 6, npcs: 5, monsters: 10 },
-  large: { archetypes: 6, locations: 10, npcs: 8, monsters: 15 },
-};
+// Use the comprehensive tier counts from manifest-helpers
+const tierCounts = tierContentCounts;
 
 /**
  * Generate world seed tool definition
@@ -109,6 +109,7 @@ export const generateWorldSeedTool = defineSharedTool({
       return {
         prompt: null as unknown as GenerateWorldSeedOutput["prompt"],
         stepId: existingStep.id,
+        recommendedCounts: {},
         message: "Step already completed. Use resume_generation to check status.",
         alreadyCompleted: true,
       } as GenerateWorldSeedOutput;
@@ -150,6 +151,7 @@ export const generateWorldSeedTool = defineSharedTool({
       generatedIds: [],
     });
     session.generation.status = "seeding";
+    session.generation.tier = tier;
     await ctx.sessions.save(session);
 
     // Build the rules section for the prompt
@@ -237,7 +239,8 @@ Return ONLY the JSON object, no markdown formatting or explanation.`;
         outputSchemaName: "WorldSeed",
       },
       stepId,
-      message: `World seed generation initiated for: "${input.campaignSeed}". Execute the prompt with an LLM and call save_generation_result with the output.`,
+      recommendedCounts: counts,
+      message: `World seed generation initiated for: "${input.campaignSeed}". Execute the prompt with an LLM and call save_generation_result with the output. Recommended content counts for ${tier} tier: ${JSON.stringify(counts)}`,
     };
   },
 });
