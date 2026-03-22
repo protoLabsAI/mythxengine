@@ -12,9 +12,9 @@ import { defineSharedTool, createInitialGameTime, type GameTime } from "@rpg-mcp
  */
 export const SetTimeInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  day: z.number().min(1).optional().describe("Day number (1+)"),
-  hour: z.number().min(0).max(23).optional().describe("Hour (0-23)"),
-  minute: z.number().min(0).max(59).optional().describe("Minute (0-59)"),
+  day: z.coerce.number().min(1).optional().describe("Day number (1+)"),
+  hour: z.coerce.number().min(0).max(23).optional().describe("Hour (0-23)"),
+  minute: z.coerce.number().min(0).max(59).optional().describe("Minute (0-59)"),
 });
 
 export type SetTimeInput = z.infer<typeof SetTimeInputSchema>;

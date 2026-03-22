@@ -21,7 +21,7 @@ import {
  */
 export const AdvanceTimeInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  minutes: z.number().min(1).describe("Minutes to advance"),
+  minutes: z.coerce.number().min(1).describe("Minutes to advance"),
 });
 
 export type AdvanceTimeInput = z.infer<typeof AdvanceTimeInputSchema>;

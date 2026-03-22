@@ -18,22 +18,35 @@ import {
 /**
  * Input schema for add_deadline
  */
+/**
+ * Preprocess expiresAt: LLMs sometimes pass JSON strings instead of objects.
+ */
+const coerceGameTime = z.preprocess(
+  (val) => (typeof val === "string" ? JSON.parse(val) : val),
+  z.object({
+    day: z.coerce.number().min(1),
+    hour: z.coerce.number().min(0).max(23),
+    minute: z.coerce.number().min(0).max(59),
+  })
+);
+
+/**
+ * Preprocess boolean: LLMs sometimes pass "true"/"false" strings.
+ */
+const coerceBoolean = z.preprocess(
+  (val) => (val === "true" ? true : val === "false" ? false : val),
+  z.boolean()
+);
+
 export const AddDeadlineInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   id: z.string().describe("Unique deadline ID"),
   name: z.string().describe("Deadline name (e.g., 'Midnight')"),
   description: z.string().describe("What happens when deadline expires"),
-  expiresIn: z.number().min(1).optional().describe("Minutes from now until expiration"),
-  expiresAt: z
-    .object({
-      day: z.number().min(1),
-      hour: z.number().min(0).max(23),
-      minute: z.number().min(0).max(59),
-    })
-    .optional()
-    .describe("Specific game time when deadline expires"),
+  expiresIn: z.coerce.number().min(1).optional().describe("Minutes from now until expiration"),
+  expiresAt: coerceGameTime.optional().describe("Specific game time when deadline expires"),
   onExpireFlag: z.string().optional().describe("Flag to set when deadline expires"),
-  warnOnApproach: z.boolean().default(true).describe("Warn when within 1 hour (default: true)"),
+  warnOnApproach: coerceBoolean.default(true).describe("Warn when within 1 hour (default: true)"),
 });
 
 export type AddDeadlineInput = z.infer<typeof AddDeadlineInputSchema>;
