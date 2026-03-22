@@ -270,6 +270,10 @@ export interface SessionState {
   /** NPC relationship tracking */
   relationships?: Record<string, NPCRelationship>;
 
+  // Play mode
+  /** Play mode: "interactive" prompts the player, "auto" plays all characters autonomously */
+  playMode?: "interactive" | "auto";
+
   // World pack & rules (Phase 3: Extensible Rules)
   /** ID of the active world pack (for rules context) */
   worldPackId?: string;

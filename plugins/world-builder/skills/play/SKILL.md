@@ -48,6 +48,8 @@ allowed-tools:
   - mcp__rpg__advance_time
   - mcp__rpg__add_deadline
   - mcp__rpg__remove_deadline
+  # Play mode
+  - mcp__rpg__set_play_mode
   # Player management (multi-player support)
   - mcp__rpg__create_player
   - mcp__rpg__get_player
@@ -474,6 +476,54 @@ With everything created, describe the full party and their starting situation **
 
 ---
 
+## Auto-Mode
+
+Auto-mode lets the GM play all characters autonomously — no "What do you do?" prompts. The user watches the story unfold and can interrupt at any time.
+
+### Activating Auto-Mode
+
+When the user says "auto", "autoplay", "play automatically", "set to auto", or similar:
+
+```
+mcp__rpg__set_play_mode({ sessionId: "<id>", mode: "auto" })
+```
+
+This persists to the session state. After context compaction, check `session.playMode` (returned by `get_session`) to know if you're in auto-mode.
+
+### Auto-Mode Behavior
+
+**CRITICAL:** In auto-mode, NEVER ask "What do you do?" or prompt the user for actions. Instead:
+
+1. Determine the player character's action the same way you'd determine an AI companion's:
+   - Call `get_ai_player_context({ sessionId, playerId: "player-1" })` to get their character's stats, personality, and conditions
+   - Choose an action aligned with their personality traits, abilities, and the situation
+   - Use the character's strongest abilities for skill checks
+   - Narrate their action in third person
+2. Continue the scene loop: narrate situation → all characters act → resolve → advance time → next beat
+3. Pause naturally at dramatic moments (cliffhangers, major revelations, scene transitions) to let the story breathe — but don't ask for input
+
+### Exiting Auto-Mode
+
+If the user types any action or dialogue (not a meta-command), that means they want to take control:
+
+```
+mcp__rpg__set_play_mode({ sessionId: "<id>", mode: "interactive" })
+```
+
+Then resolve their stated action and continue in interactive mode.
+
+### Play Mode in Context
+
+The `playMode` field is part of the session state returned by `get_session` (already called during Phase 2a resume). After context compaction, it will be re-loaded automatically when the session is resumed. You do NOT need to query it separately — it's in the session data you already have.
+
+Include play mode in your status line so it's always visible:
+
+```
+Solven: 9/12 HP | Vex: 6/10 HP | 10:25 PM | The Burn Ward | AUTO
+```
+
+---
+
 ## Phase 4: Gameplay Loop
 
 Now become the Game Master. Adapt your narration style to the session's tone throughout.
@@ -668,29 +718,37 @@ When the party has AI companions, use turn coordination for complex scenes.
 
 ### Voicing Companions (GM Responsibility)
 
-AI companions only act when you spawn the ai-player subagent. But companions shouldn't feel like silent tools waiting to be activated.
+Companions should feel alive — not silent tools waiting to be activated.
 
-**As GM, voice companions briefly during narration:**
+**Flavor interjections (no tool calls needed):**
+
+Brief one-liners with no mechanical effect. Voice them yourself:
 
 - When entering a location matching their background: _Vera's eyes narrow. "I know this place."_
 - When the player suggests something risky: _Hank scratches his head. "Uh, you sure about that, boss?"_
 - During travel or downtime: _Danny mutters something about the heat._
-- When something threatens the party: _"Watch out!" Vera shoves you aside as the beam crashes down._
 
-**Guidelines:**
+Guidelines: ONE line max, 2-3 per scene, match their talkativeness level.
 
-- Keep it to ONE line, not a paragraph
-- Match their established personality and talkativeness
-- Don't steal the player's moment or make decisions for them
-- Use sparingly—2-3 interjections per scene max
-- Don't spawn the ai-player agent for these—just voice them yourself
+**Mechanically meaningful actions (MUST use tools):**
 
-**When to spawn ai-player instead:**
+When a companion rolls dice, uses items, makes decisions that affect the story, or takes any action with consequences:
 
-- Combat turns (always)
-- When a companion has a meaningful choice to make
-- When the player explicitly asks "What do you think?"
-- When the companion's expertise is directly relevant
+1. Call `get_ai_player_context({ sessionId, playerId: "<ai-player-id>" })` first
+2. Use the returned data to ground decisions in the character's actual stats:
+   - **Tactical playstyle**: Pick the action with the highest success probability. Use their strongest ability. Consider positioning and synergies.
+   - **Roleplay playstyle**: Pick the action most aligned with their `personalityNotes`, even if suboptimal. Let their personality drive the choice.
+   - **Cautious playstyle**: Prefer defensive, information-gathering, or retreat actions. Protect the party.
+   - **Reckless playstyle**: Pick the most dramatic option. Big risks, big moments.
+3. Use their actual `character.abilities` to pick the right ability for `roll_test`
+4. Reference their `character.equipment` — they can only use items they actually have
+5. Check their `character.conditions` — wounded companions act differently
+
+**When to spawn ai-player subagent instead of voicing:**
+
+- Combat turns (always — use the turn loop below)
+- Complex decisions with multiple valid options where the playstyle matters
+- The player explicitly asks "What do you think?"
 
 ### Starting Turns
 
