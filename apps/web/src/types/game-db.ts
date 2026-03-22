@@ -40,18 +40,14 @@ export interface UserPreferences {
 /**
  * Error codes for GameDBError.
  */
-export type GameDBErrorCode =
-  | "QUOTA_EXCEEDED"
-  | "DB_UNAVAILABLE"
-  | "CORRUPTED_SCHEMA"
-  | "UNKNOWN";
+export type GameDBErrorCode = "QUOTA_EXCEEDED" | "DB_UNAVAILABLE" | "CORRUPTED_SCHEMA" | "UNKNOWN";
 
 /**
  * Custom error class for GameDB operations.
  */
 export class GameDBError extends Error {
   code: GameDBErrorCode;
-  name: "GameDBError" = "GameDBError";
+  override name = "GameDBError" as const;
 
   constructor(code: GameDBErrorCode, message?: string) {
     super(message ?? code);

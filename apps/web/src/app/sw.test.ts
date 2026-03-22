@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-function-type, @typescript-eslint/no-unused-vars */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // ─── Mock Serwist and strategies ─────────────────────────────────────────────
@@ -6,14 +7,16 @@ const mockRoutes: Array<{ regex: RegExp; handler: Function; method: string }> = 
 const mockInstallHandlers: Array<Function> = [];
 
 const mockSerwistInstance = {
-  registerRoute: vi.fn((route: { match: Function; handler: { handle: Function }; method: string }) => {
-    // Extract the route's regex and handler for testing
-    mockRoutes.push({
-      regex: /world-packs/,
-      handler: route.handler.handle,
-      method: route.method || "GET",
-    });
-  }),
+  registerRoute: vi.fn(
+    (route: { match: Function; handler: { handle: Function }; method: string }) => {
+      // Extract the route's regex and handler for testing
+      mockRoutes.push({
+        regex: /world-packs/,
+        handler: route.handler.handle,
+        method: route.method || "GET",
+      });
+    }
+  ),
   addEventListeners: vi.fn(),
 };
 
@@ -67,7 +70,10 @@ vi.stubGlobal("self", mockSelf);
 
 // ─── Helper to create FetchEvent-like object ──────────────────────────────────
 
-function createFetchEvent(url: string, method = "GET"): {
+function createFetchEvent(
+  url: string,
+  method = "GET"
+): {
   event: { request: Request; waitUntil: Function };
   request: Request;
 } {
@@ -85,15 +91,20 @@ function createFetchEvent(url: string, method = "GET"): {
 // We need to get the handler function from the registered route
 // After importing sw.ts, the Serwist constructor and registerRoute should have been called
 
-let worldPacksHandler: ((opts: { event: { request: Request; waitUntil: Function }; request: Request }) => Promise<Response>) | null = null;
-let installHandler: ((event: { waitUntil: Function }) => void) | null = null;
+const worldPacksHandler:
+  | ((opts: {
+      event: { request: Request; waitUntil: Function };
+      request: Request;
+    }) => Promise<Response>)
+  | null = null;
+const installHandler: ((event: { waitUntil: Function }) => void) | null = null;
 
 // Get CacheFirst mock instance
 let mockCacheFirstHandle: ReturnType<typeof vi.fn>;
 
 beforeEach(async () => {
   mockRoutes.length = 0;
-  Object.keys(mockEventListeners).forEach(k => delete mockEventListeners[k]);
+  Object.keys(mockEventListeners).forEach((k) => delete mockEventListeners[k]);
   mockValidateAndRetrieve.mockReset();
   mockStore.mockReset();
   mockInit.mockReset();
@@ -191,10 +202,13 @@ async function simulateWorldPacksHandler(
     try {
       const fallbackResponse = await mockValidateAndRetrieve(metadataKey);
       if (fallbackResponse !== null) {
-        console.warn("[WorldPacksCache] Returning stale cache after network failure for:", metadataKey);
+        console.warn(
+          "[WorldPacksCache] Returning stale cache after network failure for:",
+          metadataKey
+        );
         return fallbackResponse;
       }
-    } catch (_err) {
+    } catch {
       // ignore
     }
     return new Response("Service Unavailable", { status: 503 });
@@ -276,9 +290,7 @@ describe("Service Worker: world-packs route handler - cache hits", () => {
     const response = await simulateWorldPacksHandler(request, networkFn);
 
     expect(networkFn).toHaveBeenCalled();
-    expect(mockValidateAndRetrieve).not.toHaveBeenCalledWith(
-      expect.stringContaining("wp:")
-    );
+    expect(mockValidateAndRetrieve).not.toHaveBeenCalledWith(expect.stringContaining("wp:"));
     expect(response.status).toBe(200);
   });
 });
@@ -310,10 +322,7 @@ describe("Service Worker: world-packs route handler - cache misses", () => {
     const request = new Request("https://example.com/api/world-packs/store-test");
     await simulateWorldPacksHandler(request, networkFn);
 
-    expect(mockStore).toHaveBeenCalledWith(
-      expect.stringContaining("wp:"),
-      expect.any(Response)
-    );
+    expect(mockStore).toHaveBeenCalledWith(expect.stringContaining("wp:"), expect.any(Response));
   });
 
   it("injects Cache-Control header if absent from network response", async () => {
@@ -431,7 +440,7 @@ describe("Service Worker: world-packs route handler - network errors", () => {
 describe("Service Worker: world-packs route handler - metadata key generation", () => {
   it("generates correct metadataKey from URL pathname", async () => {
     mockValidateAndRetrieve.mockResolvedValueOnce(null);
-    const networkResponse = new Response('{}', {
+    const networkResponse = new Response("{}", {
       status: 200,
       headers: { "cache-control": "public, max-age=2592000" },
     });
@@ -447,7 +456,7 @@ describe("Service Worker: world-packs route handler - metadata key generation", 
 
   it("uses only pathname (not query string) for metadataKey", async () => {
     mockValidateAndRetrieve.mockResolvedValueOnce(null);
-    const networkResponse = new Response('{}', {
+    const networkResponse = new Response("{}", {
       status: 200,
       headers: { "cache-control": "public, max-age=2592000" },
     });
@@ -554,7 +563,7 @@ describe("Service Worker: world-packs route handler - concurrent requests", () =
   it("each request gets its own metadataKey", async () => {
     mockValidateAndRetrieve.mockResolvedValue(null);
     const networkFn = vi.fn().mockResolvedValue(
-      new Response('{}', {
+      new Response("{}", {
         status: 200,
         headers: { "cache-control": "public, max-age=2592000" },
       })
@@ -568,7 +577,7 @@ describe("Service Worker: world-packs route handler - concurrent requests", () =
       simulateWorldPacksHandler(req2, networkFn),
     ]);
 
-    const calls = mockStore.mock.calls.map(c => c[0]);
+    const calls = mockStore.mock.calls.map((c) => c[0]);
     const key1 = "wp:" + encodeURIComponent("/api/world-packs/pack-a");
     const key2 = "wp:" + encodeURIComponent("/api/world-packs/pack-b");
     expect(calls).toContain(key1);

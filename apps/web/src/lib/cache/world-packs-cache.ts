@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
 
-const DB_NAME = 'world-packs-db';
+const DB_NAME = "world-packs-db";
 const DB_VERSION = 1;
-const STORE_NAME = 'world-packs-metadata';
-const CACHE_NAME = 'world-packs-v1';
+const STORE_NAME = "world-packs-metadata";
+const CACHE_NAME = "world-packs-v1";
 const TTL_MS = 2592000000; // 30 days
 const MAX_CAPACITY = 20;
 
@@ -35,22 +35,24 @@ export class WorldPacksCacheManager {
       request.onupgradeneeded = (event) => {
         const db = (event.target as IDBOpenDBRequest).result;
         if (!db.objectStoreNames.contains(STORE_NAME)) {
-          const store = db.createObjectStore(STORE_NAME, { keyPath: 'metadataKey' });
-          store.createIndex('lastAccessedAt', 'lastAccessedAt', { unique: false });
-          store.createIndex('createdAt', 'createdAt', { unique: false });
-          store.createIndex('accessCount', 'accessCount', { unique: false });
+          const store = db.createObjectStore(STORE_NAME, { keyPath: "metadataKey" });
+          store.createIndex("lastAccessedAt", "lastAccessedAt", { unique: false });
+          store.createIndex("createdAt", "createdAt", { unique: false });
+          store.createIndex("accessCount", "accessCount", { unique: false });
         }
       };
 
       request.onsuccess = (event) => {
         WorldPacksCacheManager.dbInstance = (event.target as IDBOpenDBRequest).result;
-        console.log('[WorldPacksCacheManager] IndexedDB initialized');
+        console.log("[WorldPacksCacheManager] IndexedDB initialized");
         resolve();
       };
 
       request.onerror = (event) => {
         const error = (event.target as IDBOpenDBRequest).error;
-        console.error(`[WorldPacksCacheManager] init() failed: ${error?.message ?? 'unknown error'}`);
+        console.error(
+          `[WorldPacksCacheManager] init() failed: ${error?.message ?? "unknown error"}`
+        );
         WorldPacksCacheManager.dbInstance = null;
         resolve();
       };
@@ -59,7 +61,7 @@ export class WorldPacksCacheManager {
 
   static async store(metadataKey: string, response: Response): Promise<void> {
     if (WorldPacksCacheManager.dbInstance === null) {
-      console.warn('[WorldPacksCacheManager] store() skipped: IndexedDB unavailable');
+      console.warn("[WorldPacksCacheManager] store() skipped: IndexedDB unavailable");
       return;
     }
 
@@ -74,9 +76,9 @@ export class WorldPacksCacheManager {
       return;
     }
 
-    const contentType = response.headers.get('content-type');
-    const etag = response.headers.get('etag');
-    const lastModified = response.headers.get('last-modified');
+    const contentType = response.headers.get("content-type");
+    const etag = response.headers.get("etag");
+    const lastModified = response.headers.get("last-modified");
 
     const metadata: WorldPackMetadata = {
       metadataKey,
@@ -94,36 +96,42 @@ export class WorldPacksCacheManager {
 
     await new Promise<void>((resolve) => {
       try {
-        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, 'readwrite');
+        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, "readwrite");
         const store = tx.objectStore(STORE_NAME);
         const putRequest = store.put(metadata);
         putRequest.onsuccess = () => resolve();
         putRequest.onerror = (event) => {
           const error = (event.target as IDBRequest).error;
-          console.warn(`[WorldPacksCacheManager] store() IndexedDB put failed: ${error?.message ?? 'unknown error'}`);
+          console.warn(
+            `[WorldPacksCacheManager] store() IndexedDB put failed: ${error?.message ?? "unknown error"}`
+          );
           resolve();
         };
         tx.onerror = (event) => {
           const error = (event.target as IDBTransaction).error;
-          console.warn(`[WorldPacksCacheManager] store() transaction failed: ${error?.message ?? 'unknown error'}`);
+          console.warn(
+            `[WorldPacksCacheManager] store() transaction failed: ${error?.message ?? "unknown error"}`
+          );
           resolve();
         };
       } catch (err) {
         const error = err as Error;
-        console.warn(`[WorldPacksCacheManager] store() IndexedDB operation failed: ${error.message}`);
+        console.warn(
+          `[WorldPacksCacheManager] store() IndexedDB operation failed: ${error.message}`
+        );
         resolve();
       }
     });
 
     try {
       WorldPacksCacheManager.enforceCapacity();
-    } catch (_err) {
+    } catch {
       // fire-and-forget, ignore errors
     }
 
     try {
       const cacheInstance = await caches.open(CACHE_NAME);
-      await cacheInstance.put(new Request(metadataKey, { method: 'GET' }), response.clone());
+      await cacheInstance.put(new Request(metadataKey, { method: "GET" }), response.clone());
     } catch (err) {
       const error = err as Error;
       console.warn(`[WorldPacksCacheManager] store() CacheAPI put failed: ${error.message}`);
@@ -139,7 +147,7 @@ export class WorldPacksCacheManager {
     try {
       metadata = await new Promise<WorldPackMetadata | undefined>((resolve) => {
         try {
-          const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, 'readonly');
+          const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, "readonly");
           const store = tx.objectStore(STORE_NAME);
           const getRequest = store.get(metadataKey);
           getRequest.onsuccess = (event) => {
@@ -147,12 +155,16 @@ export class WorldPacksCacheManager {
           };
           getRequest.onerror = (event) => {
             const error = (event.target as IDBRequest).error;
-            console.warn(`[WorldPacksCacheManager] validateAndRetrieve() get failed: ${error?.message ?? 'unknown error'}`);
+            console.warn(
+              `[WorldPacksCacheManager] validateAndRetrieve() get failed: ${error?.message ?? "unknown error"}`
+            );
             resolve(undefined);
           };
         } catch (err) {
           const error = err as Error;
-          console.warn(`[WorldPacksCacheManager] validateAndRetrieve() transaction failed: ${error.message}`);
+          console.warn(
+            `[WorldPacksCacheManager] validateAndRetrieve() transaction failed: ${error.message}`
+          );
           resolve(undefined);
         }
       });
@@ -170,16 +182,16 @@ export class WorldPacksCacheManager {
     if (ageMs > TTL_MS) {
       // Delete stale entry from both layers
       try {
-        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, 'readwrite');
+        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, "readwrite");
         const store = tx.objectStore(STORE_NAME);
         store.delete(metadataKey);
-      } catch (_err) {
+      } catch {
         // ignore
       }
       try {
         const cacheInstance = await caches.open(CACHE_NAME);
-        await cacheInstance.delete(new Request(metadataKey, { method: 'GET' }));
-      } catch (_err) {
+        await cacheInstance.delete(new Request(metadataKey, { method: "GET" }));
+      } catch {
         // ignore
       }
       return null;
@@ -191,37 +203,45 @@ export class WorldPacksCacheManager {
     try {
       await new Promise<void>((resolve) => {
         try {
-          const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, 'readwrite');
+          const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, "readwrite");
           const store = tx.objectStore(STORE_NAME);
           const putRequest = store.put(metadata);
           putRequest.onsuccess = () => resolve();
           putRequest.onerror = (event) => {
             const error = (event.target as IDBRequest).error;
-            console.warn(`[WorldPacksCacheManager] validateAndRetrieve() update failed: ${error?.message ?? 'unknown error'}`);
+            console.warn(
+              `[WorldPacksCacheManager] validateAndRetrieve() update failed: ${error?.message ?? "unknown error"}`
+            );
             resolve();
           };
           tx.onerror = () => resolve();
         } catch (err) {
           const error = err as Error;
-          console.warn(`[WorldPacksCacheManager] validateAndRetrieve() update transaction failed: ${error.message}`);
+          console.warn(
+            `[WorldPacksCacheManager] validateAndRetrieve() update transaction failed: ${error.message}`
+          );
           resolve();
         }
       });
-    } catch (_err) {
+    } catch {
       // continue even if update fails
     }
 
     try {
       const cacheInstance = await caches.open(CACHE_NAME);
-      const cachedResponse = await cacheInstance.match(new Request(metadataKey, { method: 'GET' }));
+      const cachedResponse = await cacheInstance.match(new Request(metadataKey, { method: "GET" }));
       if (!cachedResponse) {
-        console.warn(`[WorldPacksCacheManager] validateAndRetrieve() CacheAPI mismatch for key: ${metadataKey}`);
+        console.warn(
+          `[WorldPacksCacheManager] validateAndRetrieve() CacheAPI mismatch for key: ${metadataKey}`
+        );
         return null;
       }
       return cachedResponse;
     } catch (err) {
       const error = err as Error;
-      console.warn(`[WorldPacksCacheManager] validateAndRetrieve() CacheAPI match failed: ${error.message}`);
+      console.warn(
+        `[WorldPacksCacheManager] validateAndRetrieve() CacheAPI match failed: ${error.message}`
+      );
       return null;
     }
   }
@@ -233,7 +253,7 @@ export class WorldPacksCacheManager {
 
     const entries = await new Promise<WorldPackMetadata[]>((resolve) => {
       try {
-        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, 'readonly');
+        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, "readonly");
         const store = tx.objectStore(STORE_NAME);
         const countRequest = store.count();
         countRequest.onsuccess = async () => {
@@ -257,7 +277,7 @@ export class WorldPacksCacheManager {
           cursorRequest.onerror = () => resolve([]);
         };
         countRequest.onerror = () => resolve([]);
-      } catch (_err) {
+      } catch {
         resolve([]);
       }
     });
@@ -282,23 +302,23 @@ export class WorldPacksCacheManager {
       try {
         await new Promise<void>((resolve) => {
           try {
-            const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, 'readwrite');
+            const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, "readwrite");
             const store = tx.objectStore(STORE_NAME);
             const deleteRequest = store.delete(entry.metadataKey);
             deleteRequest.onsuccess = () => resolve();
             deleteRequest.onerror = () => resolve();
-          } catch (_err) {
+          } catch {
             resolve();
           }
         });
-      } catch (_err) {
+      } catch {
         // continue
       }
 
       try {
         const cacheInstance = await caches.open(CACHE_NAME);
-        await cacheInstance.delete(new Request(entry.metadataKey, { method: 'GET' }));
-      } catch (_err) {
+        await cacheInstance.delete(new Request(entry.metadataKey, { method: "GET" }));
+      } catch {
         // continue
       }
     }
@@ -311,13 +331,15 @@ export class WorldPacksCacheManager {
 
     await new Promise<void>((resolve) => {
       try {
-        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, 'readwrite');
+        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, "readwrite");
         const store = tx.objectStore(STORE_NAME);
         const clearRequest = store.clear();
         clearRequest.onsuccess = () => resolve();
         clearRequest.onerror = (event) => {
           const error = (event.target as IDBRequest).error;
-          console.warn(`[WorldPacksCacheManager] clearAll() IndexedDB clear failed: ${error?.message ?? 'unknown error'}`);
+          console.warn(
+            `[WorldPacksCacheManager] clearAll() IndexedDB clear failed: ${error?.message ?? "unknown error"}`
+          );
           resolve();
         };
       } catch (err) {
@@ -334,7 +356,7 @@ export class WorldPacksCacheManager {
       console.warn(`[WorldPacksCacheManager] clearAll() CacheAPI delete failed: ${error.message}`);
     }
 
-    console.log('[WorldPacksCacheManager] All caches cleared');
+    console.log("[WorldPacksCacheManager] All caches cleared");
   }
 
   static async getStats(): Promise<{ count: number; totalSize: number; oldestEntry: number }> {
@@ -344,7 +366,7 @@ export class WorldPacksCacheManager {
 
     return new Promise((resolve) => {
       try {
-        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, 'readonly');
+        const tx = WorldPacksCacheManager.dbInstance!.transaction(STORE_NAME, "readonly");
         const store = tx.objectStore(STORE_NAME);
         let count = 0;
         let totalSize = 0;

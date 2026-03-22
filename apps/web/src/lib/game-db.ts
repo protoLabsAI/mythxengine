@@ -1,11 +1,5 @@
 import { openDB, IDBPDatabase } from "idb";
-import {
-  GameState,
-  Session,
-  UserPreferences,
-  GameDBError,
-  GameDBConfig,
-} from "../types/game-db";
+import { GameState, Session, UserPreferences, GameDBError, GameDBConfig } from "../types/game-db";
 
 const DEFAULT_CONFIG: GameDBConfig = {
   dbName: "gamedb",
@@ -58,65 +52,60 @@ export class GameDB {
     }
 
     try {
-      const db = await openDB(
-        this._config.dbName,
-        this._config.schemaVersion,
-        {
-          upgrade(db, oldVersion) {
-            try {
-              if (oldVersion === 0) {
-                // Fresh install
-                const sessionsStore = db.createObjectStore("sessions", {
-                  keyPath: "sessionId",
-                });
-                sessionsStore.createIndex("userId", "userId", {
-                  unique: false,
-                });
-                db.createObjectStore("preferences", { keyPath: "userId" });
-              }
-              // oldVersion > 0: no-op (future migrations go here)
-            } catch (err) {
-              // Corrupted schema recovery
-              console.log("GameDB: schema reset due to corruption");
-              try {
-                db.deleteObjectStore("sessions");
-              } catch {}
-              try {
-                db.deleteObjectStore("preferences");
-              } catch {}
-              try {
-                const sessionsStore = db.createObjectStore("sessions", {
-                  keyPath: "sessionId",
-                });
-                sessionsStore.createIndex("userId", "userId", {
-                  unique: false,
-                });
-                db.createObjectStore("preferences", { keyPath: "userId" });
-              } catch {}
-              // Do NOT rethrow
+      const db = await openDB(this._config.dbName, this._config.schemaVersion, {
+        upgrade(db, oldVersion) {
+          try {
+            if (oldVersion === 0) {
+              // Fresh install
+              const sessionsStore = db.createObjectStore("sessions", {
+                keyPath: "sessionId",
+              });
+              sessionsStore.createIndex("userId", "userId", {
+                unique: false,
+              });
+              db.createObjectStore("preferences", { keyPath: "userId" });
             }
-          },
-        }
-      );
+            // oldVersion > 0: no-op (future migrations go here)
+          } catch {
+            // Corrupted schema recovery
+            console.log("GameDB: schema reset due to corruption");
+            try {
+              db.deleteObjectStore("sessions");
+            } catch {
+              /* may not exist */
+            }
+            try {
+              db.deleteObjectStore("preferences");
+            } catch {
+              /* may not exist */
+            }
+            try {
+              const sessionsStore = db.createObjectStore("sessions", {
+                keyPath: "sessionId",
+              });
+              sessionsStore.createIndex("userId", "userId", {
+                unique: false,
+              });
+              db.createObjectStore("preferences", { keyPath: "userId" });
+            } catch {
+              /* recovery failed — will retry on next open */
+            }
+            // Do NOT rethrow
+          }
+        },
+      });
       this._dbInstance = db;
       return db;
     } catch (err) {
       this._isAvailable = false;
-      throw new GameDBError(
-        "DB_UNAVAILABLE",
-        `Failed to open database: ${err}`
-      );
+      throw new GameDBError("DB_UNAVAILABLE", `Failed to open database: ${err}`);
     }
   }
 
   /**
    * Saves a game session. On quota exceeded: evicts oldest 10%, retries once.
    */
-  async saveSession(
-    sessionId: string,
-    userId: string,
-    gameState: GameState
-  ): Promise<void> {
+  async saveSession(sessionId: string, userId: string, gameState: GameState): Promise<void> {
     if (!sessionId) throw new TypeError("sessionId is required");
     if (!userId) throw new TypeError("userId is required");
     if (!gameState) throw new TypeError("gameState is required");
@@ -143,26 +132,15 @@ export class GameDB {
         await this._evictOldestSessions();
         try {
           await db.put("sessions", session);
-          console.log(
-            "GameDB: Quota exceeded, LRU eviction succeeded, save succeeded"
-          );
+          console.log("GameDB: Quota exceeded, LRU eviction succeeded, save succeeded");
         } catch {
-          throw new GameDBError(
-            "QUOTA_EXCEEDED",
-            "Storage quota exceeded after eviction"
-          );
+          throw new GameDBError("QUOTA_EXCEEDED", "Storage quota exceeded after eviction");
         }
-      } else if (
-        domErr?.name === "NotFoundError" ||
-        domErr?.name === "InvalidStateError"
-      ) {
+      } else if (domErr?.name === "NotFoundError" || domErr?.name === "InvalidStateError") {
         throw new GameDBError("DB_UNAVAILABLE", domErr.message);
       } else {
         const anyErr = err as { message?: string };
-        throw new GameDBError(
-          "UNKNOWN",
-          anyErr?.message ?? String(err)
-        );
+        throw new GameDBError("UNKNOWN", anyErr?.message ?? String(err));
       }
     }
   }
@@ -215,10 +193,7 @@ export class GameDB {
         } catch {
           throw new GameDBError("QUOTA_EXCEEDED");
         }
-      } else if (
-        domErr?.name === "NotFoundError" ||
-        domErr?.name === "InvalidStateError"
-      ) {
+      } else if (domErr?.name === "NotFoundError" || domErr?.name === "InvalidStateError") {
         throw new GameDBError("DB_UNAVAILABLE", domErr.message);
       } else {
         const anyErr = err as { message?: string };
@@ -236,9 +211,7 @@ export class GameDB {
     const all: Session[] = await db.getAll("sessions");
     const active = all.filter((s) => s.deleted !== true);
     active.sort((a, b) => a.timestamp - b.timestamp); // ascending (oldest first)
-    const toDeleteCount = Math.ceil(
-      active.length * (this._config.lruEvictionPercentage / 100)
-    );
+    const toDeleteCount = Math.ceil(active.length * (this._config.lruEvictionPercentage / 100));
     const toDelete = active.slice(0, toDeleteCount);
     let deleted = 0;
     for (const session of toDelete) {
@@ -246,10 +219,7 @@ export class GameDB {
         await db.delete("sessions", session.sessionId);
         deleted++;
       } catch (err) {
-        console.warn(
-          `GameDB: Failed to evict session ${session.sessionId}:`,
-          err
-        );
+        console.warn(`GameDB: Failed to evict session ${session.sessionId}:`, err);
       }
     }
     console.log(`GameDB: LRU eviction deleted ${deleted} oldest sessions`);
@@ -259,10 +229,7 @@ export class GameDB {
    * Saves user preferences, merging with defaults and existing prefs.
    * Merge order: defaults ← existing ← provided.
    */
-  async savePreferences(
-    userId: string,
-    prefs: Partial<UserPreferences>
-  ): Promise<void> {
+  async savePreferences(userId: string, prefs: Partial<UserPreferences>): Promise<void> {
     if (!userId) throw new TypeError("userId is required");
     const db = await this.open();
     const defaults: UserPreferences = {
@@ -309,9 +276,7 @@ export class GameDB {
     const db = await this.open();
     const index = db.transaction("sessions").store.index("userId");
     const sessions: Session[] = await index.getAll(IDBKeyRange.only(userId));
-    return sessions
-      .filter((s) => s.deleted !== true)
-      .sort((a, b) => b.timestamp - a.timestamp);
+    return sessions.filter((s) => s.deleted !== true).sort((a, b) => b.timestamp - a.timestamp);
   }
 
   /**

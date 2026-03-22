@@ -8,12 +8,7 @@
 import { join } from "path";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
 import { getDb, SqliteWorldPackManager } from "@rpg-mcp/storage";
-
-// Default data directory and database path
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
-const BOOKS_DIR = join(DATA_DIR, "books");
-const RULES_DIR = join(DATA_DIR, "rules");
+import { DB_PATH, BOOKS_DIR, RULES_DIR } from "../config/paths.js";
 
 // ============================================================================
 // World Pack Manager (SQLite-backed via @rpg-mcp/storage)
