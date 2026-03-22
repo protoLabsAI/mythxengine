@@ -5,20 +5,54 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool, createDefaultAbilities } from "@rpg-mcp/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { getCombatant } from "./helpers.js";
+
+/**
+ * Inline enemy definition for start_combat.
+ * Creates enemies on the fly without requiring pre-creation.
+ */
+const InlineEnemySchema = z.object({
+  id: z.string().describe("Unique enemy ID (e.g., 'goblin-1')"),
+  name: z.string().describe("Enemy display name"),
+  hp: z.coerce.number().positive().describe("Hit points"),
+  armor: z.coerce.number().min(0).optional().default(0).describe("Armor/damage reduction"),
+  abilities: z
+    .object({
+      STR: z.coerce.number(),
+      AGI: z.coerce.number(),
+      WIT: z.coerce.number(),
+      CON: z.coerce.number(),
+    })
+    .optional()
+    .describe("Ability modifiers"),
+  attacks: z
+    .array(z.string())
+    .optional()
+    .default([])
+    .describe("Attack descriptions in format 'Name (damage)'"),
+});
 
 /**
  * Input schema for start_combat
  */
 export const StartCombatInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  characterIds: z
+  characterIds: z.array(z.string()).describe("Character IDs participating in combat"),
+  enemyIds: z
     .array(z.string())
-    .describe("Character IDs participating in combat"),
-  enemyIds: z.array(z.string()).describe("Enemy IDs participating in combat"),
+    .optional()
+    .default([])
+    .describe("IDs of enemies already in the session"),
+  enemies: z
+    .array(InlineEnemySchema)
+    .optional()
+    .default([])
+    .describe(
+      "Inline enemy definitions — creates enemies automatically. Use this instead of pre-creating enemies with create_character."
+    ),
 });
 
 export type StartCombatInput = z.infer<typeof StartCombatInputSchema>;
@@ -54,8 +88,50 @@ export const startCombatTool = defineSharedTool({
       throw new Error("Combat is already active. End current combat first.");
     }
 
+    // Create inline enemies if provided
+    const inlineEnemyIds: string[] = [];
+    if (input.enemies && input.enemies.length > 0) {
+      if (!session.enemies) {
+        session.enemies = {};
+      }
+      for (const e of input.enemies) {
+        if (session.enemies[e.id]) {
+          // Enemy with this ID already exists — skip
+          inlineEnemyIds.push(e.id);
+          continue;
+        }
+        session.enemies[e.id] = {
+          id: e.id,
+          name: e.name,
+          description: e.name,
+          threat: "standard",
+          abilities: e.abilities || createDefaultAbilities(),
+          hp: { current: e.hp, max: e.hp },
+          armor: e.armor || 0,
+          conditions: [],
+          attacks: e.attacks.map((a) => {
+            const match = a.match(/^(.+?)\s*\((\w+)\)$/);
+            if (match) {
+              return {
+                name: match[1].trim(),
+                damage: match[2],
+                ability: "STR" as const,
+                properties: [],
+                flavor: "",
+              };
+            }
+            return { name: a, damage: "d6", ability: "STR" as const, properties: [], flavor: "" };
+          }),
+        };
+        inlineEnemyIds.push(e.id);
+      }
+    }
+
+    // Combine explicit enemyIds with inline-created ones
+    const allEnemyIds = [...(input.enemyIds || []), ...inlineEnemyIds];
+
     // Validate all combatants exist
-    const allIds = [...input.characterIds, ...input.enemyIds];
+    const allIds = [...input.characterIds, ...allEnemyIds];
     for (const id of allIds) {
       if (!getCombatant(session, id)) {
         throw new Error(`Combatant not found: ${id}`);
@@ -80,16 +156,16 @@ export const startCombatTool = defineSharedTool({
       EventTypes.COMBAT_STARTED,
       {
         characterIds: input.characterIds,
-        enemyIds: input.enemyIds,
+        enemyIds: allEnemyIds,
       },
       "start_combat"
     );
 
     return {
-      message: "Combat started",
+      message: `Combat started${inlineEnemyIds.length > 0 ? ` (${inlineEnemyIds.length} enemies created inline)` : ""}`,
       combatants: {
         characters: input.characterIds,
-        enemies: input.enemyIds,
+        enemies: allEnemyIds,
       },
       hint: "Use roll_initiative to determine turn order",
     };
