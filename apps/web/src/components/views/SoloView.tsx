@@ -95,7 +95,8 @@ export function SoloView({
   stop,
   addToolOutput,
 }: SoloViewProps) {
-  const { state, getCharacter } = useGameState();
+  const { state, getCharacter, setPlayMode } = useGameState();
+  const playMode = state.playMode ?? "interactive";
   const { isConnected } = useEventBusContext();
   const [showInventory, setShowInventory] = useState(false);
   const [inputValue, setInputValue] = useState("");
@@ -111,15 +112,20 @@ export function SoloView({
 
   // Handle sending messages
   const handleSubmit = useCallback(
-    (e?: React.FormEvent) => {
+    async (e?: React.FormEvent) => {
       e?.preventDefault();
       const trimmed = inputValue.trim();
       if (!trimmed || isStreaming || inputDisabled) return;
-      sendMessage({ text: trimmed });
       setInputValue("");
+      // If in auto mode, switch back to interactive before sending the user's message
+      if (playMode === "auto") {
+        setPlayMode("interactive");
+        await sendMessage({ text: "[SYSTEM:SET_PLAY_MODE] mode=interactive" });
+      }
+      await sendMessage({ text: trimmed });
       inputRef.current?.focus();
     },
-    [inputValue, sendMessage, isStreaming, inputDisabled]
+    [inputValue, sendMessage, isStreaming, inputDisabled, playMode, setPlayMode]
   );
 
   const handleKeyDown = useCallback(
@@ -259,14 +265,47 @@ export function SoloView({
         >
           Adventure
         </h3>
-        {isStreaming && (
-          <span
-            className="font-pixel text-[8px] uppercase animate-pixel-pulse"
-            style={{ color: "var(--primary-foreground)" }}
+        <div className="flex items-center gap-2">
+          {isStreaming && (
+            <span
+              className="font-pixel text-[8px] uppercase animate-pixel-pulse"
+              style={{ color: "var(--primary-foreground)" }}
+            >
+              Thinking...
+            </span>
+          )}
+          {/* AUTO badge — shown when in auto mode */}
+          {playMode === "auto" && (
+            <span
+              className="font-pixel text-[8px] uppercase px-1.5 py-0.5 border"
+              style={{
+                background: "var(--accent)",
+                color: "var(--accent-foreground, var(--primary))",
+                borderColor: "var(--accent)",
+              }}
+            >
+              AUTO
+            </span>
+          )}
+          {/* Play mode toggle button */}
+          <button
+            type="button"
+            onClick={async () => {
+              const newMode = playMode === "auto" ? "interactive" : "auto";
+              setPlayMode(newMode);
+              await sendMessage({ text: `[SYSTEM:SET_PLAY_MODE] mode=${newMode}` });
+            }}
+            className={cn(
+              "font-pixel text-[8px] uppercase px-2 py-0.5 border-2 transition-colors",
+              playMode === "auto"
+                ? "border-[var(--accent)] text-[var(--primary)] bg-[var(--accent)]/30 hover:bg-[var(--accent)]/20"
+                : "border-[var(--primary-foreground)]/40 text-[var(--primary-foreground)]/70 hover:text-[var(--primary-foreground)]"
+            )}
+            title={playMode === "auto" ? "Switch to interactive mode" : "Switch to auto mode"}
           >
-            Thinking...
-          </span>
-        )}
+            {playMode === "auto" ? "◉ Auto" : "○ Auto"}
+          </button>
+        </div>
       </div>
 
       {/* Messages area -- renders message.parts with inline tool cards */}

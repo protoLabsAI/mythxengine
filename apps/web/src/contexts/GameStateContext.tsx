@@ -20,6 +20,11 @@ import type {
 // ============================================================================
 
 /**
+ * Play mode for the session
+ */
+export type PlayMode = "interactive" | "auto";
+
+/**
  * Control mode for human-AI collaboration
  */
 export type ControlMode = "manual" | "assist" | "auto";
@@ -99,6 +104,8 @@ export interface GameState {
   lastUpdated: string | null;
   isLoading: boolean;
   error: string | null;
+  /** Play mode: "interactive" prompts the player, "auto" plays autonomously */
+  playMode: PlayMode;
   // Role-filtered state partitions
   gm?: GMState;
   playerPrivate?: PlayerPrivateState;
@@ -123,6 +130,7 @@ type GameStateAction =
   | { type: "UPDATE_PARTICIPANT"; payload: ParticipantSettings }
   | { type: "ADD_PARTICIPANT"; payload: ParticipantSettings }
   | { type: "REMOVE_PARTICIPANT"; payload: string }
+  | { type: "SET_PLAY_MODE"; payload: PlayMode }
   | { type: "RESET" };
 
 /**
@@ -141,6 +149,7 @@ export interface GameStateContextValue {
     updates: Partial<Omit<ParticipantSettings, "participantId">>
   ) => void;
   setControlMode: (participantId: string, mode: ControlMode) => void;
+  setPlayMode: (mode: PlayMode) => void;
   // Role-based access
   role: StateRole;
   actorId?: string;
@@ -235,6 +244,7 @@ const createInitialState = (sessionId: string): GameState => ({
   lastUpdated: null,
   isLoading: false,
   error: null,
+  playMode: "interactive",
 });
 
 // ============================================================================
@@ -340,6 +350,9 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
         ),
       };
 
+    case "SET_PLAY_MODE":
+      return { ...state, playMode: action.payload };
+
     case "RESET":
       return createInitialState(state.sessionId);
 
@@ -414,6 +427,9 @@ export function GameStateProvider({
       if (data.gameSnapshot) {
         dispatch({ type: "SET_SNAPSHOT", payload: data.gameSnapshot });
       }
+      if (data.playMode !== undefined) {
+        dispatch({ type: "SET_PLAY_MODE", payload: data.playMode });
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
       dispatch({ type: "SET_ERROR", payload: message });
@@ -482,6 +498,16 @@ export function GameStateProvider({
     [updateParticipant]
   );
 
+  /**
+   * Set the play mode for the session
+   */
+  const setPlayMode = useCallback(
+    (mode: PlayMode) => {
+      dispatch({ type: "SET_PLAY_MODE", payload: mode });
+    },
+    []
+  );
+
   // Compute visibility-filtered state for consumers
   const visibleState = getVisibleState(state, role, actorId);
 
@@ -494,6 +520,7 @@ export function GameStateProvider({
     getParticipant,
     updateParticipant,
     setControlMode,
+    setPlayMode,
     // Role-based access
     role,
     actorId,
