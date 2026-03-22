@@ -1,7 +1,7 @@
 {
   "name": "rpg",
   "description": "RPG World Builder - Full tabletop RPG experience with parallel world generation, GM-driven gameplay, combat, book generation, and world expansion tools powered by the RPG MCP server.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": {
     "name": "MythX Engine"
   },
@@ -10,7 +10,7 @@
   "mcpServers": {
     "rpg": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/../../packages/mcp-server/dist/index.js"]
+      "args": ["/Users/kj/dev/mythxengine/packages/mcp-server/dist/index.js"]
     }
   },
   "hooks": "./hooks/hooks.json"
