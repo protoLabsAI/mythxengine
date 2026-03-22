@@ -19,6 +19,7 @@ const CreateCharacterSchema = z.object({
   name: z.string().min(1).max(100),
   archetypeId: z.string().min(1),
   isPlayer: z.boolean().default(true),
+  playstyle: z.enum(['tactical', 'roleplay', 'cautious', 'reckless']).optional(),
 });
 
 /**
@@ -103,7 +104,7 @@ export async function POST(
       );
     }
 
-    const { name, archetypeId, isPlayer } = parseResult.data;
+    const { name, archetypeId, isPlayer, playstyle } = parseResult.data;
     const db = getDb(DB_PATH);
 
     // Check if session exists
@@ -125,6 +126,8 @@ export async function POST(
         hp?: number;
         maxHp?: number;
       };
+      description?: string;
+      tagline?: string;
     } | null = null;
 
     const worldPackId = session.worldPackId;
@@ -141,6 +144,8 @@ export async function POST(
                   hp?: number;
                   maxHp?: number;
                 };
+                description?: string;
+                tagline?: string;
               }
             >;
           };
@@ -193,16 +198,37 @@ export async function POST(
       [characterId]: newCharacter,
     };
 
-    // If player character, also add to players
-    const updatedPlayers = isPlayer
-      ? {
-          ...existingPlayers,
-          [characterId]: {
-            characterId,
-            type: "human" as const,
-          },
-        }
-      : existingPlayers;
+    // Build players update
+    let updatedPlayers = { ...existingPlayers };
+
+    // Auto-create GM player record if it doesn't exist
+    if (!updatedPlayers['gm']) {
+      updatedPlayers['gm'] = {
+        role: 'gm',
+        controlType: 'ai',
+      } as (typeof updatedPlayers)[string];
+    }
+
+    if (isPlayer) {
+      // Human player character
+      updatedPlayers[characterId] = {
+        characterId,
+        type: "human",
+      } as (typeof updatedPlayers)[string];
+    } else {
+      // AI party member — create player record with aiPersona
+      const personalityNotes =
+        archetypeData?.description || archetypeData?.tagline || '';
+      updatedPlayers[characterId] = {
+        characterId,
+        controlType: 'ai',
+        aiPersona: {
+          playstyle: playstyle || 'tactical',
+          talkativeness: 5,
+          personalityNotes,
+        },
+      } as (typeof updatedPlayers)[string];
+    }
 
     // Save updated session state
     const updatedSession = {

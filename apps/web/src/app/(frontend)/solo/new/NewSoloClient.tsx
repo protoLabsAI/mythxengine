@@ -171,6 +171,7 @@ export default function NewSoloClient() {
                 name: aiName,
                 archetypeId: member.archetypeId,
                 isPlayer: false,
+                playstyle: member.playstyle || 'tactical',
               }),
             }
           );
