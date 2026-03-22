@@ -333,10 +333,13 @@ AskUserQuestion({
       question: "What's your character's name?",
       multiSelect: false,
       options: [
-        // Generate 2-3 thematic name suggestions based on the world's aesthetic
-        { label: "<generated-name-1>", description: "A name fitting the world's tone" },
-        { label: "<generated-name-2>", description: "Another option" },
-        { label: "<generated-name-3>", description: "Or type your own via Other" }
+        // Generate 2-3 ORIGINAL thematic name suggestions based on the world's aesthetic.
+        // NEVER use names from existing fiction, TV, movies, games, or any copyrighted source.
+        // Create unique names that fit the world's tone, culture, and setting.
+        // Examples: for dark fantasy → "Maren Ashveil", for sci-fi → "Kael Veris", for noir → "Sal Morrow"
+        { label: "<original-name-1>", description: "A name fitting the world's tone" },
+        { label: "<original-name-2>", description: "Another option" },
+        { label: "<original-name-3>", description: "Or type your own via Other" }
       ]
     },
     {
@@ -354,6 +357,8 @@ AskUserQuestion({
 ```
 
 **Never invent archetypes.** Only offer options that exist in the world pack. The "Other" option is auto-added for custom names.
+
+**Never use names from existing fiction.** All character name suggestions — for the player and AI companions — must be original. No names from TV, movies, games, books, or any copyrighted source. Generate unique names that fit the world's aesthetic and culture.
 
 **Large worlds (>4 archetypes):** If the world has more than 4 archetypes, show the 4 most distinct ones as options. The user can type another archetype name via "Other". Alternatively, split into 2 round-trips: archetype first, then name + party size.
 
