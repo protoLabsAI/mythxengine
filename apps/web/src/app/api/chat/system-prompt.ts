@@ -10,9 +10,10 @@
  * 2. Phase-specific prompt (session-selection, gameplay, etc.)
  * 3. Scene pacing (gameplay only)
  * 4. Action rendering + player interaction + engine flows (gameplay/character-creation)
- * 5. Tone guidance (if tone specified)
- * 6. Image generation (gameplay only)
- * 7. Assist mode (always)
+ * 5. Companion intelligence rules (gameplay only)
+ * 6. Tone guidance (if tone specified)
+ * 7. Image generation (gameplay only)
+ * 8. Assist mode (always)
  */
 
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
@@ -163,7 +164,13 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     systemPrompt += "\n\n---\n\n" + engineFlowsPrompt;
   }
 
-  // 4. Tone guidance
+  // 5. Companion intelligence rules (gameplay only)
+  if (phase === "gameplay") {
+    const companionIntelligencePrompt = await getRawPrompt(PromptName.CompanionIntelligence);
+    systemPrompt += "\n\n---\n\n" + companionIntelligencePrompt;
+  }
+
+  // 6. Tone guidance
   if (tone) {
     const toneGuidance = await loadToneGuidance(tone);
     if (toneGuidance) {
@@ -171,13 +178,13 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     }
   }
 
-  // 5. Image generation during gameplay
+  // 7. Image generation during gameplay
   if (phase === "gameplay") {
     const imageGenPrompt = await getRawPrompt("RPG MCP Image Generation");
     systemPrompt += "\n\n---\n\n" + imageGenPrompt;
   }
 
-  // 6. Assist mode (always)
+  // 8. Assist mode (always)
   const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
   systemPrompt += "\n\n---\n\n" + assistModePrompt;
 

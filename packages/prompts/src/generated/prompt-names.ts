@@ -36,6 +36,7 @@ export enum PromptName {
   AiPlayerResponse = 'RPG MCP AI Player Response',
   PlayerInteraction = 'RPG MCP Player Interaction',
   EngineFlows = 'RPG MCP Engine Flows',
+  CompanionIntelligence = 'RPG MCP Companion Intelligence',
 }
 
 /**
@@ -67,7 +68,8 @@ export type PromptNameType =
   | 'RPG MCP Image Generation'
   | 'RPG MCP AI Player Response'
   | 'RPG MCP Player Interaction'
-  | 'RPG MCP Engine Flows';
+  | 'RPG MCP Engine Flows'
+  | 'RPG MCP Companion Intelligence';
 
 /**
  * Metadata for each prompt
@@ -239,5 +241,11 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     type: 'text',
     labels: ["production"],
     tags: ["rpg-mcp","deep-agent","engine"],
+  },
+  'RPG MCP Companion Intelligence': {
+    version: 1,
+    type: 'text',
+    labels: ["production"],
+    tags: ["rpg-mcp","deep-agent","ai-player","companion"],
   },
 };
