@@ -8,7 +8,10 @@
   "mcpServers": {
     "rpg": {
       "command": "node",
-      "args": ["packages/mcp-server/dist/index.js"]
+      "args": ["packages/mcp-server/dist/index.js"],
+      "env": {
+        "RPG_MCP_DATA_DIR": "${CLAUDE_PLUGIN_ROOT}/../../data"
+      }
     }
   }
 }
