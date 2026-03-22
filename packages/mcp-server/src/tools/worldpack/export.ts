@@ -11,9 +11,7 @@ import type { MCPToolEntry } from "@rpg-mcp/types";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
 import { sessionManager } from "../../state/manager.js";
 import { worldPackManager } from "../../state/worldpacks.js";
-
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const EXPORT_DIR = join(DATA_DIR, "exports");
+import { EXPORT_DIR } from "../../config/paths.js";
 
 const ExportWorldPackInput = z.object({
   sessionId: z.string().optional().describe("Session ID (if exporting from session)"),
@@ -35,7 +33,7 @@ export const exportWorldPackTool: MCPToolEntry = {
       format: {
         type: "string",
         enum: ["json", "markdown", "both"],
-        description: "Export format (default: json)"
+        description: "Export format (default: json)",
       },
     },
   },
@@ -136,7 +134,9 @@ function generateMarkdown(pack: WorldContentPack): string {
     lines.push("");
     lines.push(archetype.description);
     lines.push("");
-    lines.push(`**Starting Stats:** HP ${archetype.starting.hp} | STR ${archetype.starting.abilities.STR} AGI ${archetype.starting.abilities.AGI} WIT ${archetype.starting.abilities.WIT} CON ${archetype.starting.abilities.CON}`);
+    lines.push(
+      `**Starting Stats:** HP ${archetype.starting.hp} | STR ${archetype.starting.abilities.STR} AGI ${archetype.starting.abilities.AGI} WIT ${archetype.starting.abilities.WIT} CON ${archetype.starting.abilities.CON}`
+    );
     lines.push("");
     lines.push("**Features:**");
     for (const feature of archetype.features) {
@@ -192,14 +192,18 @@ function generateMarkdown(pack: WorldContentPack): string {
     lines.push("");
     lines.push(monster.description);
     lines.push("");
-    lines.push(`**Stats:** HP ${monster.hp} | Armor ${monster.armor} | STR ${monster.abilities.STR} AGI ${monster.abilities.AGI} WIT ${monster.abilities.WIT} CON ${monster.abilities.CON}`);
+    lines.push(
+      `**Stats:** HP ${monster.hp} | Armor ${monster.armor} | STR ${monster.abilities.STR} AGI ${monster.abilities.AGI} WIT ${monster.abilities.WIT} CON ${monster.abilities.CON}`
+    );
     lines.push("");
     lines.push("**Attacks:**");
     for (const attack of monster.attacks) {
       lines.push(`- **${attack.name}:** ${attack.damage} (${attack.ability}) - ${attack.flavor}`);
     }
     lines.push("");
-    lines.push(`**Tactics:** ${monster.tactics.specialBehavior || `Prefers ${monster.tactics.preferredRange}, targets ${monster.tactics.targetPriority}`}`);
+    lines.push(
+      `**Tactics:** ${monster.tactics.specialBehavior || `Prefers ${monster.tactics.preferredRange}, targets ${monster.tactics.targetPriority}`}`
+    );
     lines.push("");
     lines.push(`**Lore:** ${monster.lore}`);
     lines.push("");

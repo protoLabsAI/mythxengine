@@ -4,13 +4,9 @@
  * Delegates to @rpg-mcp/storage SQLite manager for session management.
  */
 
-import { join } from "path";
 import type { SessionState, ISessionManager } from "@rpg-mcp/types";
 import { getDb, SqliteSessionManager } from "@rpg-mcp/storage";
-
-// Default data directory and database path
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "../config/paths.js";
 
 // ============================================================================
 // Session Manager (SQLite-backed via @rpg-mcp/storage)
