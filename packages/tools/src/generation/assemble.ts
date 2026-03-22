@@ -224,9 +224,11 @@ export const assembleWorldPackTool = defineSharedTool({
     const packId = worldSeed.id;
     await ctx.worldPacks.save(packId, worldPack);
 
-    // Update session
+    // Update session — set both the generation tracker and the top-level worldPackId
+    // The top-level field is used by the web app to link sessions to worlds
     session.generation.worldPackId = packId;
     session.generation.status = "complete";
+    session.worldPackId = packId;
     await ctx.sessions.save(session);
 
     const validSuffix =
