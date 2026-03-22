@@ -14,12 +14,7 @@ import {
   type Position,
   getGMMoves,
 } from "@rpg-mcp/types";
-import {
-  createRNG,
-  resolveAttack,
-  parseWeapons,
-  type RulesContext,
-} from "@rpg-mcp/engine";
+import { createRNG, resolveAttack, parseWeapons, type RulesContext } from "@rpg-mcp/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
@@ -31,7 +26,11 @@ export const AttackInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   attackerId: z.string().describe("Attacking combatant ID"),
   defenderId: z.string().describe("Defending combatant ID"),
-  weaponIndex: z.number().optional().default(0).describe("Index of weapon to use (default 0)"),
+  weaponIndex: z.coerce
+    .number()
+    .optional()
+    .default(0)
+    .describe("Index of weapon to use (default 0)"),
   advantageSources: z
     .array(z.string())
     .optional()
@@ -145,9 +144,7 @@ export const attackTool = defineSharedTool({
     // Get weapon
     const weapons = "attacks" in attacker ? attacker.attacks : [];
     const weaponFromEquipment =
-      "equipment" in attacker
-        ? parseWeapons(attacker.equipment.weapons)
-        : [];
+      "equipment" in attacker ? parseWeapons(attacker.equipment.weapons) : [];
 
     const allWeapons = [...weapons, ...weaponFromEquipment];
     const weapon = allWeapons[input.weaponIndex];
@@ -234,11 +231,7 @@ export const attackTool = defineSharedTool({
     let consequenceGuidance: string | undefined;
     if (suggestedMoves && suggestedMoves.length > 0) {
       const positionDesc =
-        position === "controlled"
-          ? "minor"
-          : position === "risky"
-            ? "moderate"
-            : "severe";
+        position === "controlled" ? "minor" : position === "risky" ? "moderate" : "severe";
       const outcomeDesc =
         result.outcome === "partial"
           ? "Partial hit (graze)"
