@@ -120,6 +120,7 @@ export interface BuildSystemPromptOptions {
   worldPackId?: string;
   phase?: GamePhase;
   tone?: string | null;
+  playMode?: "interactive" | "auto";
 }
 
 /**
@@ -168,6 +169,12 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   if (phase === "gameplay") {
     const companionIntelligencePrompt = await getRawPrompt(PromptName.CompanionIntelligence);
     systemPrompt += "\n\n---\n\n" + companionIntelligencePrompt;
+  }
+
+  // 5b. Auto-mode rules (gameplay only, when playMode is "auto")
+  if (phase === "gameplay" && options.playMode === "auto") {
+    const autoModePrompt = await getRawPrompt("RPG MCP Auto Mode");
+    systemPrompt += "\n\n---\n\n" + autoModePrompt;
   }
 
   // 6. Tone guidance

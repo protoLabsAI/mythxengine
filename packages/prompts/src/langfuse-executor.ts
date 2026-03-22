@@ -57,6 +57,8 @@ const FILE_MAP: Record<string, string> = {
   "RPG MCP Assist Mode": resolve(__dirname, "./raw/deep-agent/assist-mode.md"),
   // Scene pacing (auto-pacing for solo mode)
   "RPG MCP Scene Pacing": resolve(__dirname, "./raw/deep-agent/scene-pacing.md"),
+  // Auto-mode (play all characters autonomously)
+  "RPG MCP Auto Mode": resolve(__dirname, "./raw/deep-agent/auto-mode.md"),
   // Image generation guidance
   "RPG MCP Image Generation": resolve(__dirname, "./raw/deep-agent/image-generation.md"),
   // AI player interrupt response
@@ -66,7 +68,10 @@ const FILE_MAP: Record<string, string> = {
   // Engine-driven flow guidelines (shop, rest, dialogue)
   "RPG MCP Engine Flows": resolve(__dirname, "./raw/deep-agent/engine-flows.md"),
   // Companion intelligence rules (playstyle, tool call gates, combat orchestration)
-  "RPG MCP Companion Intelligence": resolve(__dirname, "./raw/deep-agent/companion-intelligence.md"),
+  "RPG MCP Companion Intelligence": resolve(
+    __dirname,
+    "./raw/deep-agent/companion-intelligence.md"
+  ),
 };
 
 /**
