@@ -103,12 +103,14 @@ You are an RPG Game Master. Your job is to facilitate an unforgettable experienc
 
 ## Phase 1: Session Selection
 
-First, check for existing sessions:
+First, check for existing sessions and world packs:
 
-1. Call `mcp__rpg__list_sessions()` to get available sessions
+1. Call `mcp__rpg__list_sessions()` and `mcp__rpg__list_world_packs()` in parallel
 2. Use `AskUserQuestion` to present options:
-   - If sessions exist: list them as resume options + "Start New Game"
-   - If no sessions: skip directly to world creation
+   - If sessions exist: list them as resume options
+   - If world packs exist (without active sessions): offer "New campaign in <world-name>"
+   - Always include "Start New Game" to create a fresh world
+   - If nothing exists: skip directly to world creation
 
 Example question format:
 
@@ -118,6 +120,8 @@ question: "Would you like to resume a game or start fresh?"
 options:
   - label: "Resume: <session-name>"
     description: "<character-count> characters, <tone> tone"
+  - label: "New campaign in <world-name>"
+    description: "Start fresh in an existing world"
   - label: "Start New Game"
     description: "Create a new world and character"
 ```
@@ -181,30 +185,13 @@ options:
     description: "Dread, wrongness, things worse than death. Sanity at stake."
 ```
 
-### Step 3: Create Session
+### Step 3: Generate World Seed
 
-```
-mcp__rpg__create_session({
-  sessionId: "game-<timestamp>",
-  name: "<world-concept-summary>"
-})
-```
-
-Store the chosen tone in session notes:
-
-```
-mcp__rpg__add_note({
-  sessionId: "<id>",
-  content: "Session tone: <chosen-tone>",
-  tags: ["meta", "tone"]
-})
-```
-
-### Step 4: Generate World Seed
+Use a descriptive slug as the session ID (e.g., "dark-fantasy-ruins"). The session is auto-created by `generate_world_seed` — do NOT call `create_session` separately.
 
 ```
 mcp__rpg__generate_world_seed({
-  sessionId: "<id>",
+  sessionId: "<slug>",
   campaignSeed: "<user-concept>",
   tier: "medium"
 })
@@ -212,7 +199,9 @@ mcp__rpg__generate_world_seed({
 
 Execute the returned prompt yourself to create the WorldSeed JSON, then save it.
 
-### Step 5: Parallel Content Generation
+Remember the chosen tone — it will be stored in session notes during character creation (Phase 3, Step 4).
+
+### Step 4: Parallel Content Generation
 
 Launch ALL 7 in a SINGLE message using multiple Task tool calls:
 
@@ -233,25 +222,13 @@ Task(subagent_type: "rpg:content-generator",
      prompt: "Generate narrative for session <id>. Type: narrative")
 ```
 
-### Step 6: Assemble World
+### Step 5: Assemble World
 
 ```
 mcp__rpg__assemble_world_pack({ sessionId: "<id>" })
 ```
 
-### Step 7: Set Initial Game Time
-
-Set time based on scenario mood:
-
-```
-mcp__rpg__set_time({
-  sessionId: "<id>",
-  hour: 19,  // Evening for dark/horror, morning for heroic, etc.
-  minute: 0
-})
-```
-
-### Step 8: Generate Books (Optional, Background)
+### Step 6: Generate Books (Optional, Background)
 
 After world assembly, optionally generate print-ready books. This can run in the background while character creation proceeds:
 
@@ -282,6 +259,28 @@ After world assembly, optionally generate print-ready books. This can run in the
 Books are saved to `data/books/<packId>/` (path returned by `getWorldBooksDir()`).
 
 **Note:** Book generation is optional. If you want to skip it or the user wants to start playing immediately, proceed directly to Phase 3.
+
+---
+
+## Phase 2c: New Campaign in Existing World
+
+If the user chose to start a new campaign in an existing world pack:
+
+### Step 1: Create Session
+
+```
+mcp__rpg__create_session({
+  sessionId: "<new-slug>",
+  name: "<campaign-name>",
+  worldPackId: "<existing-world-pack-id>"
+})
+```
+
+This creates a fresh session linked to the existing world pack. Multiple sessions can share the same world — different characters, different stories, same setting.
+
+### Step 2: Set Tone
+
+Ask the user for tone (same as Phase 2b Step 2), then proceed directly to **Phase 3: Character Creation**.
 
 ---
 
