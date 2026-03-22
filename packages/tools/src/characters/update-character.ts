@@ -12,21 +12,34 @@ import { emitCharacterUpdated, emitTraumaGained } from "../events/emitters.js";
 /**
  * Input schema for update_character
  */
+/**
+ * Coerce string booleans ("true"/"false") to actual booleans.
+ */
+const coerceBool = z.preprocess(
+  (val) => (val === "true" ? true : val === "false" ? false : val),
+  z.boolean()
+);
+
+/**
+ * Coerce addCondition: LLMs sometimes pass JSON strings instead of objects.
+ */
+const coerceCondition = z.preprocess(
+  (val) => (typeof val === "string" ? JSON.parse(val) : val),
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    duration: z.union([z.coerce.number(), z.literal("permanent"), z.literal("until_rest")]),
+    stackable: coerceBool.optional().default(false),
+  })
+);
+
 export const UpdateCharacterInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   characterId: z.string().describe("Character ID"),
-  hp: z.number().optional().describe("Set current HP"),
-  maxHp: z.number().optional().describe("Set max HP"),
-  addCondition: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      description: z.string(),
-      duration: z.union([z.number(), z.literal("permanent"), z.literal("until_rest")]),
-      stackable: z.boolean().optional().default(false),
-    })
-    .optional()
-    .describe("Add a condition"),
+  hp: z.coerce.number().optional().describe("Set current HP"),
+  maxHp: z.coerce.number().optional().describe("Set max HP"),
+  addCondition: coerceCondition.optional().describe("Add a condition"),
   removeCondition: z.string().optional().describe("Remove condition by ID"),
   addFlag: z.string().optional().describe("Add a flag"),
   removeFlag: z.string().optional().describe("Remove a flag"),
@@ -38,7 +51,12 @@ export const UpdateCharacterInputSchema = z.object({
   addGear: z.string().optional().describe("Add gear item"),
   removeGear: z.string().optional().describe("Remove gear item"),
   setArmor: z.string().nullable().optional().describe("Set armor (or null to remove)"),
-  addTrauma: z.string().trim().min(1).optional().describe("Add permanent trauma (e.g., 'Paranoid')"),
+  addTrauma: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("Add permanent trauma (e.g., 'Paranoid')"),
   removeTrauma: z.string().trim().min(1).optional().describe("Remove trauma by name"),
 });
 
@@ -169,7 +187,7 @@ export const updateCharacterTool = defineSharedTool({
         character.trauma = [];
       }
       // Check if trauma with this name already exists
-      const existingTrauma = character.trauma.find(t => t.name === input.addTrauma);
+      const existingTrauma = character.trauma.find((t) => t.name === input.addTrauma);
       if (!existingTrauma) {
         const newTrauma: Trauma = {
           id: `trauma-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
@@ -198,7 +216,7 @@ export const updateCharacterTool = defineSharedTool({
 
     if (input.removeTrauma) {
       if (character.trauma) {
-        const idx = character.trauma.findIndex(t => t.name === input.removeTrauma);
+        const idx = character.trauma.findIndex((t) => t.name === input.removeTrauma);
         if (idx >= 0) {
           character.trauma.splice(idx, 1);
           changes.push(`Removed trauma: ${input.removeTrauma}`);

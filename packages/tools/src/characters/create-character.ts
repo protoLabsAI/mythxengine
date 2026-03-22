@@ -16,6 +16,14 @@ import {
 /**
  * Input schema for create_character
  */
+/**
+ * Coerce string booleans ("true"/"false") to actual booleans.
+ */
+const coerceBool = z.preprocess(
+  (val) => (val === "true" ? true : val === "false" ? false : val),
+  z.boolean()
+);
+
 export const CreateCharacterInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   id: z.string().describe("Unique character ID"),
@@ -23,14 +31,14 @@ export const CreateCharacterInputSchema = z.object({
   archetypeId: z.string().optional().default("custom").describe("Archetype ID (optional)"),
   abilities: z
     .object({
-      STR: z.number().min(-5).max(5),
-      AGI: z.number().min(-5).max(5),
-      WIT: z.number().min(-5).max(5),
-      CON: z.number().min(-5).max(5),
+      STR: z.coerce.number().min(-5).max(5),
+      AGI: z.coerce.number().min(-5).max(5),
+      WIT: z.coerce.number().min(-5).max(5),
+      CON: z.coerce.number().min(-5).max(5),
     })
     .optional()
     .describe("Ability modifiers (-5 to +5)"),
-  hp: z.number().positive().optional().default(10).describe("Starting HP"),
+  hp: z.coerce.number().positive().optional().default(10).describe("Starting HP"),
   background: z.string().optional().default("").describe("Character background"),
   personality: z.array(z.string()).optional().default([]).describe("Personality traits"),
   weapons: z
@@ -40,12 +48,11 @@ export const CreateCharacterInputSchema = z.object({
     .describe("Weapons in format 'Name (damage)' e.g. 'Sword (d8)'"),
   armor: z.string().nullable().optional().default(null).describe("Armor name"),
   gear: z.array(z.string()).optional().default([]).describe("Other equipment"),
-  initializeStress: z
-    .boolean()
+  initializeStress: coerceBool
     .optional()
     .default(false)
     .describe("Initialize stress tracker for FitD-style mechanics"),
-  maxStress: z
+  maxStress: z.coerce
     .number()
     .positive()
     .optional()
