@@ -684,12 +684,22 @@ mcp__rpg__add_deadline({
 | **WIT** | Investigation, perception, knowledge, magic, social reading |
 | **CON** | Endurance, resistance, concentration, willpower             |
 
-### Fail Forward Examples
+### Fail Forward — MANDATORY
 
-**Bad Failure:** "You fail to pick the lock. It's still locked."
+Every failed roll MUST produce a narrative consequence. Never let a failure be a dead end or a non-event.
+
+**Bad Failure:** "You fail to pick the lock. It's still locked." (NEVER DO THIS)
 **Good Failure:** "The pick snaps inside the lock. Footsteps echo from down the hall."
 
-Always give partial information, create new complications, or change the situation on failure.
+On failure, ALWAYS do at least one of:
+
+- Introduce a new complication (the noise attracts attention)
+- Reveal partial information (you fail, but notice something in the attempt)
+- Change the situation (the opportunity passes, a new one appears)
+- Cost a resource (time, gear, stress, reputation)
+- Advance a clock or deadline
+
+The `roll_test` response includes `suggestedMoves` — use them. Don't narrate a failure and then immediately have an NPC solve the problem for free. The cost of failure must be felt, even in comedy.
 
 ---
 
@@ -717,9 +727,10 @@ When the party has AI companions, use turn coordination for complex scenes.
 
 ### When to Use Turn Coordination
 
-- **Combat:** Always use turns for multi-party combat
-- **Exploration:** Use turns when splitting up or making group decisions
-- **Social:** Generally free-form, unless stakes require structured input
+- **Combat:** Always use `start_combat` + `start_turns` for fights
+- **Split party:** Use turns when characters are in different locations acting independently
+- **Free-form exploration:** Do NOT use turns. Narrate the group together, roll for individuals as needed. Turns add overhead that hurts pacing.
+- **Social:** Free-form unless multiple characters are negotiating with different NPCs simultaneously
 
 ### Voicing Companions (GM Responsibility)
 
@@ -909,6 +920,46 @@ Tag notes for easy retrieval:
 - `#combat` - battle summaries
 - `#decision` - player choices
 - `#tone` - session tone metadata
+- `#episode` - episode summaries (see below)
+
+### Episode Summaries
+
+At the end of each natural episode/chapter/session break, add an episode summary note:
+
+```
+mcp__rpg__add_note({
+  sessionId: "<id>",
+  content: "EPISODE 1 SUMMARY: <2-3 sentence recap of what happened, key decisions made, and unresolved threads>",
+  tags: ["episode", "summary", "episode-1"]
+})
+```
+
+This makes session resumption fast — search for tag "episode" to get the full story arc.
+
+### Deadlines from Story Events
+
+When NPCs give deadlines or time-sensitive events arise in the narrative, ALWAYS create a tracked deadline:
+
+```
+mcp__rpg__add_deadline({
+  sessionId: "<id>",
+  id: "<descriptive-slug>",
+  name: "<short name>",
+  description: "<what happens when it expires>",
+  expiresAt: { day: <day>, hour: <hour>, minute: <min> },
+  onExpireFlag: "<flag-to-set>",
+  warnOnApproach: true
+})
+```
+
+Examples of when to create deadlines:
+
+- "The offer expires at the end of the month" → deadline
+- "You have three days before the ritual" → deadline
+- "The ship leaves at dawn" → deadline
+- "They'll be back in an hour" → deadline
+
+Don't let story deadlines exist only in narration. Track them mechanically so `advance_time` can warn when they approach.
 
 ---
 
