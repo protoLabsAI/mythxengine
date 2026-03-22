@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import { defineSharedTool } from "@rpg-mcp/types";
+import { formatManifestList, getRecommendedCount, type WorldTier } from "./manifest-helpers.js";
 
 export const GenerateSituationsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -30,9 +31,10 @@ export interface GenerateSituationsOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 interface WorldSeedForSituations {
@@ -48,7 +50,7 @@ interface WorldSeedForSituations {
 export const generateSituationsTool = defineSharedTool({
   name: "generate_situations",
   description:
-    "Generate situations (nodes) based on the world seed using Alexandrian node-based design. Returns a prompt for LLM execution.",
+    "Generate situations (nodes) based on the world seed using Alexandrian node-based design. Returns a prompt for LLM execution. Can generate all at once or one at a time using count=1 with focusOn for better parallelism.",
   inputSchema: GenerateSituationsInputSchema,
 
   handler: async (input, ctx): Promise<GenerateSituationsOutput> => {
@@ -59,6 +61,19 @@ export const generateSituationsTool = defineSharedTool({
 
     if (!session.generation?.worldSeed) {
       throw new Error("World seed not found. Call generate_world_seed first.");
+    }
+
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "situations" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null,
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      };
     }
 
     const worldSeed = session.generation.worldSeed as WorldSeedForSituations;
@@ -74,11 +89,12 @@ export const generateSituationsTool = defineSharedTool({
     }>;
 
     const stepId = randomUUID();
+    const tier = (session.generation.tier || "medium") as WorldTier;
     const situationSeeds =
       input.focusOn && worldSeed.situationSeeds
         ? worldSeed.situationSeeds.filter((s) => input.focusOn!.includes(s.name))
         : worldSeed.situationSeeds || [];
-    const count = input.count || situationSeeds.length || 5;
+    const count = input.count || situationSeeds.length || getRecommendedCount("situations", tier);
 
     // Record the generation step
     session.generation.history.push({
@@ -134,29 +150,15 @@ ${
 }
 ${npcList}
 ${locationList}
-${
-  worldSeed.npcSeeds.some((s) => s.id) || worldSeed.locationSeeds.some((s) => s.id)
-    ? `
+
 ID Manifest (use these exact entity IDs):
 NPC IDs:
-${
-  worldSeed.npcSeeds
-    .filter((s) => s.id)
-    .map((s) => `${s.id}: ${s.name}`)
-    .join("\n") || "(none pre-allocated)"
-}
+${formatManifestList(worldSeed.npcSeeds, "npc")}
 Location IDs:
-${
-  worldSeed.locationSeeds
-    .filter((s) => s.id)
-    .map((s) => `${s.id}: ${s.name}`)
-    .join("\n") || "(none pre-allocated)"
-}
+${formatManifestList(worldSeed.locationSeeds, "location")}
 
 IMPORTANT: Use NPC IDs from the manifest in actors[].entityId. Use location IDs in locations.primary[] and locations.related[]. For outgoingLeads[].targetSituationId, use situation IDs you define in this batch (e.g., situation:slug-name).
-`
-    : ""
-}
+
 Output a JSON object:
 {
   "situations": [

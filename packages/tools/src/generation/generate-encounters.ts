@@ -9,6 +9,12 @@ import { randomUUID } from "crypto";
 import { defineSharedTool } from "@rpg-mcp/types";
 import type { WorldRulesConfig } from "@rpg-mcp/types";
 import { buildRulesPromptSection } from "./rules-prompt.js";
+import {
+  formatMonsterManifest,
+  formatManifestInline,
+  getRecommendedCount,
+  type WorldTier,
+} from "./manifest-helpers.js";
 
 export const GenerateEncountersInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -34,9 +40,10 @@ export interface GenerateEncountersOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 /** Schema for validating worldSeed has the required properties */
@@ -65,9 +72,11 @@ const WorldSeedForEncountersSchema = z.object({
     })
   ),
   npcSeeds: z.array(z.object({ id: z.string().optional(), name: z.string(), concept: z.string() })),
-  // Use passthrough for rules - already validated when saved to session
+  // Passthrough for rules — already validated when saved to session.
+  // Using z.unknown() instead of WorldRulesConfigSchema to avoid type mismatch
+  // between @rpg-mcp/worlds schema output and @rpg-mcp/types WorldRulesConfig.
   rules: z
-    .any()
+    .unknown()
     .optional()
     .transform((v) => v as WorldRulesConfig | undefined),
 });
@@ -99,6 +108,19 @@ export const generateEncountersTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "encounters" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null,
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      };
+    }
+
     // Validate worldSeed shape before use
     const parseResult = WorldSeedForEncountersSchema.safeParse(session.generation.worldSeed);
     if (!parseResult.success) {
@@ -109,8 +131,9 @@ export const generateEncountersTool = defineSharedTool({
     const worldSeed = parseResult.data;
 
     const stepId = randomUUID();
-    // Schema provides defaults: count=12, types=["combat", "event", "social"]
-    const count = input.count!;
+    const tier = (session.generation?.tier || "medium") as WorldTier;
+    // Use tier-based recommended count if not explicitly provided
+    const count = input.count ?? getRecommendedCount("encounters", tier);
     const types = input.types!;
 
     // Record the generation step
@@ -182,35 +205,15 @@ ${formatSeedList(
   "(No NPCs defined yet - create generic social encounters)"
 )}
 
-${
-  worldSeed.monsterSeeds.some((s) => s.id) ||
-  worldSeed.npcSeeds.some((s) => s.id) ||
-  worldSeed.locationSeeds.some((s) => s.id)
-    ? `ID Manifest (reference these exact IDs in your encounters):
+ID Manifest (reference these exact IDs in your encounters):
 Monster IDs:
-${
-  worldSeed.monsterSeeds
-    .filter((s) => s.id)
-    .map((s) => `${s.id}: ${s.name} (${s.threat})`)
-    .join("\n") || "(none pre-allocated)"
-}
-NPC IDs: ${
-        worldSeed.npcSeeds
-          .filter((s) => s.id)
-          .map((s) => `${s.id}: ${s.name}`)
-          .join(", ") || "(none pre-allocated)"
-      }
-Location IDs: ${
-        worldSeed.locationSeeds
-          .filter((s) => s.id)
-          .map((s) => `${s.id}: ${s.name}`)
-          .join(", ") || "(none pre-allocated)"
-      }
+${formatMonsterManifest(worldSeed.monsterSeeds)}
+NPC IDs: ${formatManifestInline(worldSeed.npcSeeds, "npc")}
+Location IDs: ${formatManifestInline(worldSeed.locationSeeds, "location")}
 
 IMPORTANT: Use monster IDs from this manifest in combat.monsters[].monsterId fields. Use NPC IDs in social.npcIds[] fields. Reference location IDs where encounters occur.
-`
-    : ""
-}Encounter distribution:
+
+Encounter distribution:
 ${Object.entries(distribution)
   .map(([type, n]) => `- ${type}: ${n} encounters`)
   .join("\n")}

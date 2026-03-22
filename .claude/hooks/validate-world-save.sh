@@ -65,17 +65,22 @@ if [[ "$RESULT_TYPE" == "null" ]] || [[ -z "$RESULT_TYPE" ]]; then
 fi
 
 # Check that entity IDs were generated
-if [[ "$GENERATED_IDS_COUNT" == "0" ]] || [[ -z "$GENERATED_IDS_COUNT" ]]; then
-  WARNINGS+=("No entity IDs returned (generatedIds=[]) — saved content may be empty or schema validation failed silently")
+# Note: Only warn if we successfully parsed the response AND found zero IDs.
+# If parsing failed entirely (RESPONSE_RAW is empty), skip — the response format
+# varies by transport and a parsing miss is not the same as empty content.
+if [[ -n "$RESPONSE_RAW" ]] && [[ "$GENERATED_IDS_COUNT" == "0" ]]; then
+  # Double-check: try extracting generatedIds as a raw string to catch format differences
+  IDS_RAW=$(echo "$RESPONSE_RAW" | jq -r '.generatedIds // empty' 2>/dev/null || true)
+  if [[ -z "$IDS_RAW" ]] || [[ "$IDS_RAW" == "[]" ]] || [[ "$IDS_RAW" == "null" ]]; then
+    WARNINGS+=("No entity IDs returned (generatedIds=[]) — saved content may be empty or schema validation failed silently")
+  fi
 fi
 
-# Check that a step file was written
-if [[ -z "$FILE" ]]; then
-  WARNINGS+=("No output file path in response — content may not have been persisted to disk")
-fi
+# Note: File-based persistence was replaced by SQLite storage.
+# The 'file' field no longer appears in responses — this is expected.
 
 # Validate generation status is a recognized value
-VALID_STATUSES="idle|seeding|generating|expanding|complete|augmenting"
+VALID_STATUSES="idle|seeding|generating|expanding|assembling|complete|augmenting"
 if [[ -n "$STATUS" ]] && ! echo "$STATUS" | grep -qE "^(${VALID_STATUSES})$"; then
   WARNINGS+=("Unexpected generation status '${STATUS}' — expected one of: ${VALID_STATUSES//|/, }")
 fi

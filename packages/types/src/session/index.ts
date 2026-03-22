@@ -2,7 +2,16 @@
  * Session state types for persistence
  */
 
-import type { Character, Enemy, NPC, GameTime, Deadline, Player, TurnState, Item } from "../game/index.js";
+import type {
+  Character,
+  Enemy,
+  NPC,
+  GameTime,
+  Deadline,
+  Player,
+  TurnState,
+  Item,
+} from "../game/index.js";
 import type { RNGState, CombatState } from "../game/index.js";
 import { createInitialGameTime } from "../game/index.js";
 
@@ -43,7 +52,13 @@ export interface GenerationManifest {
   settings?: {
     lethality?: "low" | "medium" | "high" | "brutal";
     magicLevel?: "none" | "rare" | "common" | "high";
-    technologyLevel?: "primitive" | "medieval" | "renaissance" | "industrial" | "modern" | "futuristic";
+    technologyLevel?:
+      | "primitive"
+      | "medieval"
+      | "renaissance"
+      | "industrial"
+      | "modern"
+      | "futuristic";
     supernaturalPresence?: "subtle" | "common" | "pervasive";
   };
   /** Creation timestamp */
@@ -84,6 +99,9 @@ export interface WorldGenerationSession {
     npcs: unknown[];
     monsters: unknown[];
   };
+
+  /** World tier (small/medium/large) — determines recommended content counts */
+  tier?: "small" | "medium" | "large";
 
   /** Generation status */
   status: "idle" | "seeding" | "generating" | "expanding" | "assembling" | "complete";

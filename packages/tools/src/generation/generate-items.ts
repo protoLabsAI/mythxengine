@@ -9,6 +9,12 @@ import { randomUUID } from "crypto";
 import { defineSharedTool } from "@rpg-mcp/types";
 import type { WorldRulesConfig } from "@rpg-mcp/types";
 import { buildRulesPromptSection } from "./rules-prompt.js";
+import {
+  formatItemManifest,
+  formatManifestInline,
+  getRecommendedCount,
+  type WorldTier,
+} from "./manifest-helpers.js";
 
 export const GenerateItemsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -28,9 +34,10 @@ export interface GenerateItemsOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 interface WorldSeedForItems {
@@ -58,11 +65,25 @@ export const generateItemsTool = defineSharedTool({
       throw new Error("World seed not found. Call generate_world_seed first.");
     }
 
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "items" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null,
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      };
+    }
+
     const worldSeed = session.generation.worldSeed as WorldSeedForItems;
 
     const stepId = randomUUID();
-    // Schema provides defaults: count=20, kinds=["weapon", "armor", "consumable", "special", "misc"]
-    const count = input.count!;
+    const tier = (session.generation.tier || "medium") as WorldTier;
+    // Use tier-based recommended count if not explicitly provided, fall back to schema default
+    const count = input.count ?? getRecommendedCount("items", tier);
     const kinds = input.kinds!;
 
     // Record the generation step
@@ -148,8 +169,8 @@ Output a JSON object:
 }
 
 ID Manifest (use these exact IDs):
-Item IDs: ${worldSeed.itemSeeds?.map((s) => `${s.id}: ${s.name} (${s.kind})`).join("\n") || "Generate item:slug-name IDs"}
-Archetype IDs (items should support these classes): ${worldSeed.archetypeSeeds?.map((s) => `${s.id || s.name}: ${s.name}`).join(", ")}
+Item IDs: ${formatItemManifest(worldSeed.itemSeeds || [])}
+Archetype IDs (items should support these classes): ${formatManifestInline(worldSeed.archetypeSeeds, "archetype")}
 
 IMPORTANT: Use the item IDs above as-is. Each item must use its pre-allocated ID.
 

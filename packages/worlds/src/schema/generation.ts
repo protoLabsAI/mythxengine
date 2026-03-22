@@ -28,70 +28,107 @@ import {
 /**
  * Initial world concept generated from a campaign seed
  */
-export const WorldSeedSchema = z.object({
-  /** Generated world ID */
-  id: z.string(),
+export const WorldSeedSchema = z
+  .object({
+    /** Generated world ID */
+    id: z.string(),
 
-  /** World name */
-  name: z.string(),
-
-  /** One-line hook */
-  tagline: z.string(),
-
-  /** Original campaign seed prompt */
-  campaignSeed: z.string(),
-
-  /** Aesthetic guidance */
-  aesthetic: WorldAestheticSchema,
-
-  /** Gameplay settings */
-  settings: WorldSettingsSchema,
-
-  /** Core story conflict */
-  coreConflict: z.string(),
-
-  /** Initial archetype names/concepts */
-  archetypeSeeds: z.array(z.object({
+    /** World name */
     name: z.string(),
-    concept: z.string(),
-  })),
 
-  /** Initial location names/concepts */
-  locationSeeds: z.array(z.object({
-    name: z.string(),
-    concept: z.string(),
-  })),
+    /** One-line hook */
+    tagline: z.string(),
 
-  /** Initial NPC names/concepts */
-  npcSeeds: z.array(z.object({
-    name: z.string(),
-    concept: z.string(),
-  })),
+    /** Original campaign seed prompt */
+    campaignSeed: z.string(),
 
-  /** Initial monster names/concepts */
-  monsterSeeds: z.array(z.object({
-    name: z.string(),
-    concept: z.string(),
-    threat: z.enum(["minion", "standard", "elite", "boss"]),
-  })),
+    /** Aesthetic guidance */
+    aesthetic: WorldAestheticSchema,
 
-  /** Initial situation names/concepts (Alexandrian node-based design) */
-  situationSeeds: z.array(z.object({
-    name: z.string(),
-    concept: z.string(),
-    urgency: z.enum(["low", "medium", "high", "critical"]).optional(),
-  })).optional(),
+    /** Gameplay settings */
+    settings: WorldSettingsSchema,
 
-  /** Initial arc names/concepts (clusters of situations) */
-  arcSeeds: z.array(z.object({
-    name: z.string(),
-    concept: z.string(),
-    structure: z.enum(["funnel", "layer_cake", "hub_spoke", "chain", "web"]).optional(),
-  })).optional(),
+    /** Core story conflict */
+    coreConflict: z.string(),
 
-  /** Creation timestamp */
-  createdAt: z.string(),
-});
+    /** Initial archetype names/concepts */
+    archetypeSeeds: z.array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string(),
+        concept: z.string(),
+      })
+    ),
+
+    /** Initial location names/concepts */
+    locationSeeds: z.array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string(),
+        concept: z.string(),
+      })
+    ),
+
+    /** Initial NPC names/concepts */
+    npcSeeds: z.array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string(),
+        concept: z.string(),
+      })
+    ),
+
+    /** Initial monster names/concepts */
+    monsterSeeds: z.array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string(),
+        concept: z.string(),
+        threat: z.enum(["minion", "standard", "elite", "boss"]),
+      })
+    ),
+
+    /** Initial item names/concepts */
+    itemSeeds: z
+      .array(
+        z.object({
+          id: z.string().optional(),
+          name: z.string(),
+          kind: z.string().optional(),
+        })
+      )
+      .optional(),
+
+    /** Initial situation names/concepts (Alexandrian node-based design) */
+    situationSeeds: z
+      .array(
+        z.object({
+          id: z.string().optional(),
+          name: z.string(),
+          concept: z.string(),
+          urgency: z.enum(["low", "medium", "high", "critical"]).optional(),
+        })
+      )
+      .optional(),
+
+    /** Initial arc names/concepts (clusters of situations) */
+    arcSeeds: z
+      .array(
+        z.object({
+          name: z.string(),
+          concept: z.string(),
+          structure: z.enum(["funnel", "layer_cake", "hub_spoke", "chain", "web"]).optional(),
+        })
+      )
+      .optional(),
+
+    /** Optional rules configuration */
+    rules: z.unknown().optional(),
+
+    /** Creation timestamp */
+    createdAt: z.string(),
+  })
+  .passthrough();
 
 export type WorldSeed = z.infer<typeof WorldSeedSchema>;
 
@@ -115,6 +152,8 @@ export const GenerationStepSchema = z.object({
     "encounters",
     "locations",
     "npcs",
+    "conditions",
+    "factions",
     "narrative",
     "situations",
     "arcs",
@@ -152,17 +191,25 @@ export type GenerationStep = z.infer<typeof GenerationStepSchema>;
  */
 export const ExpandedLocationSchema = WorldLocationSchema.extend({
   /** Detailed area descriptions */
-  areas: z.array(z.object({
-    name: z.string(),
-    description: z.string(),
-    features: z.array(z.string()),
-  })).optional(),
+  areas: z
+    .array(
+      z.object({
+        name: z.string(),
+        description: z.string(),
+        features: z.array(z.string()),
+      })
+    )
+    .optional(),
 
   /** Random encounter table */
-  randomEncounters: z.array(z.object({
-    weight: z.number(),
-    encounterId: z.string(),
-  })).optional(),
+  randomEncounters: z
+    .array(
+      z.object({
+        weight: z.number(),
+        encounterId: z.string(),
+      })
+    )
+    .optional(),
 
   /** Treasure/loot available */
   treasure: z.array(z.string()).optional(),
@@ -175,10 +222,14 @@ export type ExpandedLocation = z.infer<typeof ExpandedLocationSchema>;
  */
 export const ExpandedArchetypeSchema = WorldArchetypeSchema.extend({
   /** Recommended skill progression */
-  skillProgression: z.array(z.object({
-    level: z.number(),
-    skills: z.array(z.string()),
-  })).optional(),
+  skillProgression: z
+    .array(
+      z.object({
+        level: z.number(),
+        skills: z.array(z.string()),
+      })
+    )
+    .optional(),
 
   /** Party role description */
   partyRole: z.string().optional(),
@@ -200,20 +251,24 @@ export const ExpandedNPCSchema = WorldNPCSchema.extend({
   backstory: z.string().optional(),
 
   /** Combat stats if relevant */
-  combatStats: z.object({
-    hp: z.number(),
-    armor: z.number(),
-    abilities: z.object({
-      STR: z.number(),
-      AGI: z.number(),
-      WIT: z.number(),
-      CON: z.number(),
-    }),
-    attacks: z.array(z.object({
-      name: z.string(),
-      damage: z.string(),
-    })),
-  }).optional(),
+  combatStats: z
+    .object({
+      hp: z.number(),
+      armor: z.number(),
+      abilities: z.object({
+        STR: z.number(),
+        AGI: z.number(),
+        WIT: z.number(),
+        CON: z.number(),
+      }),
+      attacks: z.array(
+        z.object({
+          name: z.string(),
+          damage: z.string(),
+        })
+      ),
+    })
+    .optional(),
 
   /** Quest hooks this NPC can provide */
   questHooks: z.array(z.string()).optional(),
@@ -229,18 +284,24 @@ export type ExpandedNPC = z.infer<typeof ExpandedNPCSchema>;
  */
 export const ExpandedMonsterSchema = WorldMonsterSchema.extend({
   /** Detailed lair description */
-  lair: z.object({
-    description: z.string(),
-    hazards: z.array(z.string()),
-    treasure: z.array(z.string()),
-  }).optional(),
+  lair: z
+    .object({
+      description: z.string(),
+      hazards: z.array(z.string()),
+      treasure: z.array(z.string()),
+    })
+    .optional(),
 
   /** Variants of this monster */
-  variants: z.array(z.object({
-    name: z.string(),
-    description: z.string(),
-    modifications: z.record(z.unknown()),
-  })).optional(),
+  variants: z
+    .array(
+      z.object({
+        name: z.string(),
+        description: z.string(),
+        modifications: z.record(z.unknown()),
+      })
+    )
+    .optional(),
 
   /** Ecology/habitat info */
   ecology: z.string().optional(),

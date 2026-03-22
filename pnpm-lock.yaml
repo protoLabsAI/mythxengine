@@ -341,7 +341,7 @@ importers:
         version: 3.25.76
     devDependencies:
       '@types/node':
-        specifier: ^22.19.11
+        specifier: ^22
         version: 22.19.11
       cross-env:
         specifier: ^7.0.3

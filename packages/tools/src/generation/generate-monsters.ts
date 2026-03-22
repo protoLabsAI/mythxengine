@@ -9,6 +9,7 @@ import { randomUUID } from "crypto";
 import { defineSharedTool } from "@rpg-mcp/types";
 import type { WorldRulesConfig } from "@rpg-mcp/types";
 import { buildRulesPromptSection, buildMonsterHPGuidelines } from "./rules-prompt.js";
+import { formatMonsterManifest, formatManifestInline } from "./manifest-helpers.js";
 
 export const GenerateMonstersInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -27,9 +28,10 @@ export interface GenerateMonstersOutput {
     system: string;
     user: string;
     outputSchemaName: string;
-  };
+  } | null;
   stepId: string;
   message: string;
+  alreadyCompleted?: boolean;
 }
 
 interface WorldSeedForMonsters {
@@ -56,6 +58,19 @@ export const generateMonstersTool = defineSharedTool({
 
     if (!session.generation?.worldSeed) {
       throw new Error("World seed not found. Call generate_world_seed first.");
+    }
+
+    // Check if this step type is already completed
+    const existingStep = session.generation.history.find(
+      (s) => s.type === "monsters" && s.status === "completed"
+    );
+    if (existingStep) {
+      return {
+        prompt: null,
+        stepId: existingStep.id,
+        message: "Step already completed. Use resume_generation to check status.",
+        alreadyCompleted: true,
+      };
     }
 
     const worldSeed = session.generation.worldSeed as WorldSeedForMonsters;
@@ -139,8 +154,8 @@ Monster seeds to develop:
 ${monsterSeeds.map((m, i) => `${i + 1}. ${m.name} (${m.threat}): ${m.concept}`).join("\n")}
 
 ID Manifest (use these exact IDs):
-Monster IDs: ${monsterSeeds.map((s) => `${s.id || `monster:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name} (${s.threat})`).join(", ")}
-Location IDs for habitat references: ${worldSeed.locationSeeds?.map((s) => `${s.id || `location:${s.name.toLowerCase().replace(/\s+/g, "-")}`}: ${s.name}`).join(", ") || "none available"}
+Monster IDs: ${formatMonsterManifest(monsterSeeds, true)}
+Location IDs for habitat references: ${formatManifestInline(worldSeed.locationSeeds || [], "location")}
 
 IMPORTANT: Use the monster IDs above as-is for each monster you generate.
 

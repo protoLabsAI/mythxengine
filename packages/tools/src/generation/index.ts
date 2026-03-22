@@ -76,6 +76,20 @@ export {
   type GenerateArcsOutput,
 } from "./generate-arcs.js";
 
+export {
+  generateConditionsTool,
+  GenerateConditionsInputSchema,
+  type GenerateConditionsInput,
+  type GenerateConditionsOutput,
+} from "./generate-conditions.js";
+
+export {
+  generateFactionsTool,
+  GenerateFactionsInputSchema,
+  type GenerateFactionsInput,
+  type GenerateFactionsOutput,
+} from "./generate-factions.js";
+
 // Result saving
 export {
   saveGenerationResultTool,
@@ -92,6 +106,22 @@ export {
   type ResumeGenerationOutput,
 } from "./resume.js";
 
+// Generation status
+export {
+  getGenerationStatusTool,
+  GetGenerationStatusInputSchema,
+  type GetGenerationStatusInput,
+  type GetGenerationStatusOutput,
+} from "./generation-status.js";
+
+// Batch generation
+export {
+  batchGenerateTool,
+  BatchGenerateInputSchema,
+  type BatchGenerateInput,
+  type BatchGenerateOutput,
+} from "./batch-generate.js";
+
 // Assemble world pack
 export {
   assembleWorldPackTool,
@@ -107,6 +137,21 @@ export {
   buildHPGuidelines,
   buildMonsterHPGuidelines,
 } from "./rules-prompt.js";
+
+// ID manifest helpers
+export {
+  slugify,
+  entityId,
+  formatManifestEntry,
+  formatManifestList,
+  formatManifestInline,
+  formatMonsterManifest,
+  formatItemManifest,
+  tierContentCounts,
+  inferTier,
+  getRecommendedCount,
+  type WorldTier,
+} from "./manifest-helpers.js";
 
 // XML parsing utilities
 export {
@@ -148,9 +193,13 @@ import { generateNPCsTool } from "./generate-npcs.js";
 import { generateNarrativeTool } from "./generate-narrative.js";
 import { generateSituationsTool } from "./generate-situations.js";
 import { generateArcsTool } from "./generate-arcs.js";
+import { generateConditionsTool } from "./generate-conditions.js";
+import { generateFactionsTool } from "./generate-factions.js";
 import { saveGenerationResultTool } from "./save-result.js";
 import { resumeGenerationTool } from "./resume.js";
 import { assembleWorldPackTool } from "./assemble.js";
+import { getGenerationStatusTool } from "./generation-status.js";
+import { batchGenerateTool } from "./batch-generate.js";
 
 /**
  * All generation tools
@@ -171,11 +220,15 @@ export const generationTools = [
   generateEncountersTool,
   generateLocationsTool,
   generateNPCsTool,
+  generateConditionsTool,
+  generateFactionsTool,
   generateNarrativeTool,
   generateSituationsTool,
   generateArcsTool,
   saveGenerationResultTool,
   resumeGenerationTool,
+  getGenerationStatusTool,
+  batchGenerateTool,
   assembleWorldPackTool,
 ];
 
@@ -195,10 +248,13 @@ export const contentGenerationTools = [
   generateEncountersTool,
   generateLocationsTool,
   generateNPCsTool,
+  generateConditionsTool,
+  generateFactionsTool,
   generateNarrativeTool,
   generateSituationsTool,
   generateArcsTool,
   saveGenerationResultTool,
+  batchGenerateTool,
   assembleWorldPackTool,
 ];
 
@@ -215,5 +271,6 @@ export const contentGenerationTools = [
  */
 export const coordinatorGenerationTools = [
   resumeGenerationTool,
+  getGenerationStatusTool,
   saveGenerationResultTool,
 ];
