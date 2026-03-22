@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { join } from "path";
 import { getDb, getSessionState, getSessionMeta } from "@rpg-mcp/storage";
 
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "@/lib/data-paths";
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";

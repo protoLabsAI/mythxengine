@@ -10,10 +10,8 @@
 import { NextResponse } from "next/server";
 import { getDb, createWorldStub } from "@rpg-mcp/storage";
 import { z } from "zod";
-import { join } from "path";
 
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "@/lib/data-paths";
 
 // Request body validation schema
 const StartRequestSchema = z.object({

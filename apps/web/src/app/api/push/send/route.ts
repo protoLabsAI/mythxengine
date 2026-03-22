@@ -17,10 +17,8 @@ import { NextResponse } from "next/server";
 import { getDb, findPushSubscriptionsByUser, deletePushSubscriptionById } from "@rpg-mcp/storage";
 import webpush from "web-push";
 import { z } from "zod";
-import { join } from "path";
 
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "@/lib/data-paths";
 
 // Configure VAPID details lazily (only when env vars are available)
 function getVapidConfig() {

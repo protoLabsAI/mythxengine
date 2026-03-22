@@ -11,7 +11,6 @@
 import { NextResponse } from "next/server";
 import { getDb, getWorldMeta, updateWorldGeneration } from "@rpg-mcp/storage";
 import { z } from "zod";
-import { join } from "path";
 import {
   createWorldGenWorkflow,
   registerProgressPublisher,
@@ -19,8 +18,7 @@ import {
 } from "@rpg-mcp/agents";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
 
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "@/lib/data-paths";
 
 // Request body validation schema
 const RunRequestSchema = z.object({

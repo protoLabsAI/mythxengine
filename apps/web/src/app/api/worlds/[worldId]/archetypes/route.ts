@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, getWorldCompiled } from "@rpg-mcp/storage";
-import { join } from "path";
 
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "@/lib/data-paths";
 
 /**
  * Archetype type for API response

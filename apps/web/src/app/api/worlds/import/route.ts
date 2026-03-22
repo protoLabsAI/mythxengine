@@ -14,7 +14,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, worldExists, createWorldStub, updateWorldGeneration } from "@rpg-mcp/storage";
 import { z } from "zod";
-import { join } from "path";
 // Inline world pack validation (replaces deleted world-pack-importer.ts)
 interface WorldPackFile {
   meta: { id: string; name: string; tagline?: string; tier?: string };
@@ -33,8 +32,7 @@ function validateWorldPack(data: unknown): { valid: boolean; error?: string } {
   return { valid: true };
 }
 
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "@/lib/data-paths";
 
 // Query params schema
 const ImportQuerySchema = z.object({
