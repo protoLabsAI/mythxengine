@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
-import { getDb, listWorldsMeta, getWorldCompiled } from "@rpg-mcp/storage";
-import { join } from "path";
-
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { getSharedDb } from "@/lib/sqlite-tool-context";
+import { listWorldsMeta, getWorldCompiled } from "@rpg-mcp/storage";
 
 interface WorldSummary {
   id: string;
@@ -14,7 +11,7 @@ interface WorldSummary {
 
 export async function GET() {
   try {
-    const db = getDb(DB_PATH);
+    const db = getSharedDb();
 
     // Fetch all completed worlds from SQLite
     const rows = listWorldsMeta(db, { status: ["draft", "published"] });
@@ -47,7 +44,10 @@ export async function GET() {
 
     return NextResponse.json({ worlds });
   } catch (error) {
-    console.error("Failed to list worlds:", error);
-    return NextResponse.json({ worlds: [], error: "Failed to list worlds" }, { status: 500 });
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[/api/worlds] Failed:", message);
+    const stack =
+      error instanceof Error ? error.stack?.split("\n").slice(0, 5).join("\n") : undefined;
+    return NextResponse.json({ worlds: [], error: message, stack }, { status: 500 });
   }
 }

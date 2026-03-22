@@ -25,11 +25,27 @@ const nextConfig: NextConfig = {
     "@rpg-mcp/agents",
     "@rpg-mcp/storage",
     "better-sqlite3",
+    "bindings",
+    "file-uri-to-path",
     "@langchain/openai",
     "@langchain/core",
     "@langchain/langgraph",
     "web-push",
   ],
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      // Force better-sqlite3 and its native deps to be loaded via require()
+      // instead of webpack bundling. The `bindings` package needs __filename
+      // to find .node addons, which webpack rewrites to undefined.
+      config.externals = [
+        ...(Array.isArray(config.externals) ? config.externals : []),
+        "better-sqlite3",
+        "bindings",
+        "file-uri-to-path",
+      ];
+    }
+    return config;
+  },
 };
 
 export default withSerwist(nextConfig);

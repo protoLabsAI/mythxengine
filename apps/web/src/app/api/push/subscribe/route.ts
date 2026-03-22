@@ -18,10 +18,8 @@ import {
 import { hashEndpoint } from "@/lib/crypto";
 import { isRateLimited, getRetryAfterSeconds } from "@/lib/rateLimit";
 import { z } from "zod";
-import { join } from "path";
 
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "@/lib/data-paths";
 
 const MAX_REQUESTS = 10;
 const WINDOW_MS = 60_000; // 1 minute

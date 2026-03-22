@@ -7,7 +7,6 @@
  * Replaces payload-tool-context.ts — same interface, direct SQLite backend.
  */
 
-import { join } from "path";
 import type {
   ToolContext,
   IEventBus,
@@ -18,10 +17,7 @@ import type {
 import { getDb, SqliteSessionManager, SqliteWorldPackManager } from "@rpg-mcp/storage";
 import type Database from "better-sqlite3";
 import { getEventBus } from "../server/eventBus";
-
-// Database path — same as MCP server uses
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "./data-paths";
 
 // Cached singleton instances
 let _db: Database.Database | null = null;

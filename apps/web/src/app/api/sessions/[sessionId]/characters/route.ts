@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { join } from "path";
 import {
   getDb,
   getSessionState,
@@ -9,8 +8,7 @@ import {
   SqliteSessionManager,
 } from "@rpg-mcp/storage";
 
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+import { DB_PATH } from "@/lib/data-paths";
 
 /**
  * POST request body validation schema
