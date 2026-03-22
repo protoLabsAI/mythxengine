@@ -4,31 +4,52 @@ A Claude Code plugin for interactive RPG gameplay with parallel world building, 
 
 ## Installation
 
-### Quick Start (from the mythxengine repo)
+### Option 1: Marketplace Install (Recommended)
 
 ```bash
-# 1. Build the MCP server (one-time)
+# One-time setup: build and add the marketplace
 cd /path/to/mythxengine
 pnpm install && pnpm build
 
-# 2. Launch Claude Code with the plugin (from ANY directory)
-claude --plugin-dir /path/to/mythxengine/plugins/world-builder
+# In Claude Code, add the marketplace and install:
+/install-plugin rpg@mythx-plugins
+```
 
-# 3. Start playing
+Or add it manually to your Claude Code settings (`~/.claude/settings.json`):
+
+```json
+{
+  "enabledPlugins": {
+    "rpg@mythx-plugins": true
+  },
+  "extraKnownMarketplaces": {
+    "mythx-plugins": {
+      "source": {
+        "source": "directory",
+        "path": "/path/to/mythxengine/plugins"
+      }
+    }
+  }
+}
+```
+
+### Option 2: Direct Plugin Dir
+
+```bash
+claude --plugin-dir /path/to/mythxengine/plugins/world-builder
+```
+
+### First Run
+
+```bash
+# Build the MCP server (one-time)
+cd /path/to/mythxengine && pnpm install && pnpm build
+
+# Start playing (from any directory)
 /rpg:play
 ```
 
-The MCP server automatically finds the `mythx.db` database relative to its own location in the monorepo — no env vars needed. Play from any directory on your system.
-
-### Environment Variable Override (optional)
-
-To use a custom data directory:
-
-```bash
-export RPG_MCP_DATA_DIR=/custom/path/to/data
-```
-
-This overrides the auto-detected path. Useful for testing or sharing data between installs.
+The MCP server automatically finds the `mythx.db` database relative to its own location — no env vars needed. Play from any directory on your system.
 
 ## What's Included
 
