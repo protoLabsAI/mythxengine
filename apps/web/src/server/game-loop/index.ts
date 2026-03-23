@@ -15,6 +15,13 @@ import { getToolRegistry } from "./registry";
 import { getGameLoopContext } from "./context";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { triggerNarration } from "./narrator";
+import {
+  startAutoMode,
+  stopAutoMode,
+  applyAutoModeCommand,
+  stopAllAutoMode,
+  type AutoModeControlMessage,
+} from "./auto-mode";
 
 /**
  * Player action message payload received from the action channel
@@ -149,6 +156,16 @@ export function startGameLoop(): void {
         // published above and must not wait for the AI narrative call.
         triggerNarration(sessionId, toolName, result, ctx);
 
+        // If set_play_mode was invoked, start or stop auto-mode based on result
+        if (toolName === "set_play_mode") {
+          const output = result as { currentMode?: string };
+          if (output?.currentMode === "auto") {
+            startAutoMode(sessionId);
+          } else if (output?.currentMode === "interactive") {
+            stopAutoMode(sessionId);
+          }
+        }
+
         console.log(`[GameLoop] Tool "${toolName}" completed for session "${sessionId}"`);
       } catch (err) {
         console.error(`[GameLoop] Tool "${toolName}" failed for session "${sessionId}":`, err);
@@ -171,7 +188,31 @@ export function startGameLoop(): void {
   );
 
   _unsubscribers.push(unsubActions);
-  console.log("[GameLoop] Started — listening on session:*:action");
+
+  // Subscribe to auto-mode control channel for explicit start/stop/pause/resume
+  // Channel: session:<id>:automode
+  // Payload: { command: "start"|"stop"|"pause"|"resume"; tickIntervalMs?: number }
+  const unsubAutoMode = eventBus.psubscribe<AutoModeControlMessage>(
+    "session:*:automode",
+    (channel, event) => {
+      const parts = channel.split(":");
+      const sessionId = parts[1] ?? "unknown";
+      const message = event.payload;
+
+      if (!message || typeof message !== "object" || !("command" in message)) {
+        console.warn(`[GameLoop] Malformed auto-mode control message on ${channel}:`, message);
+        return;
+      }
+
+      console.log(
+        `[GameLoop] Auto-mode command "${message.command}" for session "${sessionId}"`
+      );
+      applyAutoModeCommand(sessionId, message as AutoModeControlMessage);
+    }
+  );
+
+  _unsubscribers.push(unsubAutoMode);
+  console.log("[GameLoop] Started — listening on session:*:action and session:*:automode");
 }
 
 /**
@@ -185,6 +226,9 @@ export function stopGameLoop(): void {
   }
   _unsubscribers.length = 0;
   _started = false;
+
+  // Stop all auto-mode sessions on shutdown
+  stopAllAutoMode();
 
   console.log("[GameLoop] Stopped");
 }
