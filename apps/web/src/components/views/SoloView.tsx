@@ -160,7 +160,7 @@ export function SoloView({
           <div
             className={cn(
               "flex-shrink-0 w-2 flex items-center justify-center cursor-col-resize",
-              "hover:bg-[var(--primary)]/20 transition-colors",
+              "hover:bg-[var(--primary)]/20",
               isDragging && "bg-[var(--primary)]/30"
             )}
             onMouseDown={handleMouseDown}

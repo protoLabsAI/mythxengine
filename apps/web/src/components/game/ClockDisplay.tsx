@@ -34,7 +34,7 @@ function ClockSegment({ filled, index }: { filled: boolean; index: number }) {
       animate={{ scale: 1, opacity: 1 }}
       transition={{ delay: index * 0.05 }}
       className={cn(
-        "w-4 h-4 rounded-none border-2 transition-colors",
+        "w-4 h-4 rounded-none border-2",
         filled
           ? "bg-[var(--warning)] border-[var(--warning)]"
           : "bg-[var(--surface)] border-[var(--foreground-muted)]/30"
@@ -90,7 +90,7 @@ function PieClock({
           strokeDashoffset={offset}
           strokeLinecap="round"
           style={{
-            transition: "stroke-dashoffset 0.3s ease",
+            transition: "stroke-dashoffset 0.1s steps(4, end)",
           }}
         />
       </PixelMotion>
@@ -100,7 +100,7 @@ function PieClock({
         y="40"
         textAnchor="middle"
         dominantBaseline="central"
-        fill="white"
+        fill="var(--foreground)"
         fontSize="16"
         fontWeight="bold"
         className="transform rotate-90"

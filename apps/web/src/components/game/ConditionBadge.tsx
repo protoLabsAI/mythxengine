@@ -135,7 +135,8 @@ export function ConditionBadge({
           whileHover={{ scale: 1.1 }}
           onClick={onClick}
           className={cn(
-            "w-6 h-6 rounded flex items-center justify-center",
+            // rounded-none: GlyphKit pixel-perfect — no border-radius
+            "w-6 h-6 rounded-none flex items-center justify-center",
             "cursor-pointer",
             color,
             className
@@ -158,7 +159,8 @@ export function ConditionBadge({
       whileTap={onClick ? { scale: 0.95 } : undefined}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1 rounded",
+        // rounded-none: GlyphKit pixel-perfect — no border-radius
+        "inline-flex items-center gap-1 rounded-none",
         "text-white text-xs font-medium",
         onClick && "cursor-pointer",
         color,

@@ -37,18 +37,18 @@ export function OfflineBanner({ isOffline, onDismiss }: OfflineBannerProps): JSX
 
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-40 bg-yellow-50 text-yellow-900 border-b-2 border-yellow-300 min-h-12 px-4 py-3 flex items-center justify-between transition-opacity duration-300 ease-in-out"
+      className="fixed top-0 left-0 right-0 z-40 bg-[var(--warning)] text-[var(--background)] border-b-2 border-[var(--accent)] min-h-12 px-4 py-3 flex items-center justify-between font-pixel"
       role="alert"
       aria-live="assertive"
     >
-      <p className="text-yellow-900">
+      <p className="text-[var(--background)] font-pixel text-xs">
         No internet connection. Some features may not work properly.
       </p>
       {onDismiss !== undefined && (
         <button
           type="button"
           aria-label="Dismiss offline notification"
-          className="hover:bg-yellow-100 focus:outline-2 focus:outline-yellow-400 active:bg-yellow-200 px-3 py-2 ml-4"
+          className="hover:bg-[var(--accent)] focus:outline-2 focus:outline-[var(--foreground)] active:bg-[var(--secondary)] px-3 py-2 ml-4 font-pixel text-xs border border-[var(--background)]"
           onClick={onDismiss}
         >
           Dismiss

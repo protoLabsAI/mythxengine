@@ -112,7 +112,7 @@ export function ControlModeSelector({
             disabled={!canChangeMode}
             title={`${mode.label}: ${mode.description}`}
             className={cn(
-              "flex items-center gap-1 rounded border transition-colors",
+              "flex items-center gap-1 rounded-none border transition-none font-pixel",
               isCompact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-xs",
               colorClasses,
               !canChangeMode && "opacity-50 cursor-not-allowed"
@@ -144,7 +144,8 @@ export function ControlModeBadge({ mode, className }: ControlModeBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border",
+        // rounded-none: GlyphKit pixel-perfect — no border-radius
+        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none text-[10px] border",
         colorClasses,
         className
       )}

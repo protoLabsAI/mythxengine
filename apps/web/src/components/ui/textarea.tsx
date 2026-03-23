@@ -41,8 +41,8 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           "bg-[var(--surface)] text-[var(--foreground)]",
           "border-[var(--foreground-muted)]/30",
           "placeholder:text-[var(--foreground-muted)]",
-          // Transitions
-          "transition-colors",
+          // Transitions (pixel-art: no smooth transitions)
+          "transition-none",
           // Focus state using theme accent
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--background)]",
           "focus-visible:border-[var(--accent)]",

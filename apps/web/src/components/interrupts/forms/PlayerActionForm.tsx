@@ -76,7 +76,7 @@ export function PlayerActionForm({
             type="button"
             onClick={() => handleSuggestionClick(suggestion)}
             className={cn(
-              "px-2 py-1 text-xs font-pixel rounded-none border-2 transition-colors",
+              "px-2 py-1 text-xs font-pixel rounded-none border-2",
               "bg-[var(--surface-elevated)] text-[var(--foreground-secondary)] border-[var(--foreground-muted)]/30",
               "hover:border-[var(--accent)]/50 hover:text-[var(--foreground)]",
               action === suggestion && "ring-2 ring-[var(--accent)]"

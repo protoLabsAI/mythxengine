@@ -10,21 +10,21 @@ import type { Item, ItemRarity } from "@rpg-mcp/types";
  */
 const rarityColors: Record<ItemRarity, string> = {
   common: "var(--foreground-muted)",
-  uncommon: "#2ecc71",
-  rare: "#3498db",
-  epic: "#9b59b6",
-  legendary: "#f39c12",
+  uncommon: "var(--success)",
+  rare: "var(--info)",
+  epic: "var(--primary)",
+  legendary: "var(--accent)",
 };
 
 /**
- * Rarity glow styles
+ * Rarity glow styles (pixel-art: hard shadow offset, no blur)
  */
 const rarityGlows: Record<ItemRarity, string> = {
   common: "none",
-  uncommon: "0 0 4px #2ecc71",
-  rare: "0 0 6px #3498db",
-  epic: "0 0 8px #9b59b6",
-  legendary: "0 0 10px #f39c12, 0 0 20px #f39c12",
+  uncommon: "2px 2px 0 var(--success)",
+  rare: "2px 2px 0 var(--info)",
+  epic: "2px 2px 0 var(--primary)",
+  legendary: "2px 2px 0 var(--accent), 4px 4px 0 var(--secondary)",
 };
 
 /**

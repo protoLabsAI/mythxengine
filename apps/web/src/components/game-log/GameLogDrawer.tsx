@@ -77,8 +77,8 @@ export function GameLogDrawer({
       )}
       style={{
         width: isOpen ? "288px" : "40px",
-        transition: "width 0.2s",
-        transitionTimingFunction: "steps(4, end)",
+        // GlyphKit pixel-step: steps(4, end) at 200ms — replaces smooth ease transition
+        transition: "width 0.2s steps(4, end)",
       }}
     >
       {/* Toggle button */}

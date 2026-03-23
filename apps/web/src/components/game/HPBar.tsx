@@ -76,9 +76,9 @@ export function HPBar({
 
   // Size variants
   const sizeClasses = {
-    default: "h-4 rounded",
-    compact: "h-2.5 rounded-sm",
-    mini: "h-1.5 rounded-sm",
+    default: "h-4 rounded-none",
+    compact: "h-2.5 rounded-none",
+    mini: "h-1.5 rounded-none",
   };
 
   return (
@@ -90,7 +90,7 @@ export function HPBar({
         damaged={damaged}
         criticalDamage={criticalDamage}
         fillColor={healed ? "var(--success)" : fillColor}
-        backgroundColor="rgba(0, 0, 0, 0.4)"
+        backgroundColor="var(--background)"
         className={cn(
           "border border-[var(--foreground-muted)]/30",
           sizeClasses[variant]
@@ -117,7 +117,7 @@ export function HPBar({
       {/* Numeric value display */}
       {showValue && variant === "default" && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-xs font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]">
+          <span className="text-xs font-pixel font-bold text-[var(--foreground)]" style={{ textShadow: "var(--shadow-hard)" }}>
             {current}/{max}
             {temp > 0 && (
               <span className="text-[var(--info)] ml-1">(+{temp})</span>

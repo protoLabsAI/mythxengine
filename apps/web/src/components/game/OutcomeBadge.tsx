@@ -117,7 +117,8 @@ export function OutcomeBadge({
   const content = (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 font-bold rounded border",
+        // rounded-none: GlyphKit pixel-perfect — no border-radius (overrides shadcn default)
+        "inline-flex items-center gap-1.5 font-bold rounded-none border",
         sizeClasses[variant],
         config.color,
         config.bgColor,
@@ -141,14 +142,17 @@ export function OutcomeBadge({
     bounce: {
       initial: { y: 0 },
       animate: { y: [0, -4, 0] },
+      // duration 0.4 = pixelDurations.slow (pixel-step, not ease)
       transition: { duration: 0.4, repeat: 1 },
     },
     pulse: {
       animate: { scale: [1, 1.05, 1] },
-      transition: { duration: 0.5, repeat: Infinity },
+      // duration 0.4 = pixelDurations.slow (pixel-step, not ease)
+      transition: { duration: 0.4, repeat: Infinity },
     },
     shake: {
       animate: { x: [-2, 2, -2, 2, 0] },
+      // duration 0.4 = pixelDurations.slow (pixel-step, not ease)
       transition: { duration: 0.4 },
     },
   }[config.animation];
@@ -207,7 +211,8 @@ export function PositionBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center font-medium rounded border",
+        // rounded-none: GlyphKit pixel-perfect — no border-radius (overrides shadcn default)
+        "inline-flex items-center font-medium rounded-none border",
         variant === "default" ? "px-2 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]",
         config.color,
         config.bg,
@@ -262,7 +267,8 @@ export function EffectBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center font-medium rounded border",
+        // rounded-none: GlyphKit pixel-perfect — no border-radius (overrides shadcn default)
+        "inline-flex items-center font-medium rounded-none border",
         variant === "default" ? "px-2 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]",
         config.color,
         config.bg,

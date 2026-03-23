@@ -125,7 +125,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
                 x: isCurrent ? 4 : 0,
               }}
               className={cn(
-                "flex items-center gap-4 p-3 rounded-none transition-colors",
+                "flex items-center gap-4 p-3 rounded-none",
                 // Semantic colors: green for complete, accent for current
                 isComplete && "bg-[var(--success)]/10",
                 isCurrent && "bg-[var(--accent)]/10"

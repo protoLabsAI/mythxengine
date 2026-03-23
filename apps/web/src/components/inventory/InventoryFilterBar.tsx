@@ -73,7 +73,7 @@ export function InventoryFilterBar({
             type="button"
             onClick={() => onFilterChange(chip.value)}
             className={cn(
-              "px-2 py-0.5 text-[10px] font-pixel uppercase transition-colors",
+              "px-2 py-0.5 text-[10px] font-pixel uppercase",
               "border-2 rounded-none",
               activeFilter === chip.value
                 ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10"
