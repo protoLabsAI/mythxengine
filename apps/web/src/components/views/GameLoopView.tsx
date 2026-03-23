@@ -11,13 +11,17 @@
  * ```
  * +-------------------------------------------------------+-----------+
  * |  HUD BAR: [Roz 11/11] [Marco 12/12]  Day 1  Rusty Tap |           |
- * +-------------------------------------------------------+  GAME LOG |
- * |  SCENE PANEL (left ~40%)  | EVENT FEED (right ~60%)   |  (drawer) |
- * |  Location image from      | Dice, combat, char        |           |
- * |  state (or placeholder)   | events from EventBus      |           |
- * |  NPCs, navigation         |                           |           |
- * +-------------------------------------------------------+-----------+
+ * +----+------------------------------------------+--------+  GAME LOG |
+ * | CH | SCENE PANEL (center ~40%)  | EVENT FEED  |  (dr.) |
+ * | AR | Location image from        | Dice, combat|        |
+ * | BA | state (or placeholder)     | char events |        |
+ * | R  | NPCs, navigation           | from EventBus        |
+ * +----+------------------------------------------+--------+-----------+
  * ```
+ *
+ * CharacterBar is a narrow left column (~80px) showing persistent character
+ * portraits with HP/stress bars and conditions. Clicking a character opens
+ * an inline detail panel.
  *
  * If combat is active, a CombatStatus panel is shown above the event feed.
  */
@@ -27,6 +31,7 @@ import { useGameState } from "@/contexts/GameStateContext";
 import { HudBar } from "@/components/game/HudBar";
 import { ScenePanel } from "@/components/game/ScenePanel";
 import { CombatStatus } from "@/components/game/CombatStatus";
+import { CharacterBar } from "@/components/game/CharacterBar";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { useResizablePane } from "@/hooks/useResizablePane";
@@ -105,8 +110,22 @@ export function GameLoopView({
         playMode={state.playMode ?? "interactive"}
       />
 
-      {/* Main area: left scene panel + right event feed + game log drawer */}
+      {/* Main area: character bar + scene panel + event feed + game log drawer */}
       <div className="flex-1 flex overflow-hidden">
+        {/* Character Bar — persistent portrait column on the left */}
+        <aside
+          className="flex-shrink-0 overflow-y-auto border-r border-[var(--foreground-muted)]/20 p-2"
+          style={{ width: "88px" }}
+          aria-label="Party characters"
+        >
+          <CharacterBar
+            characterId={characterId}
+            character={myCharacter}
+            partyMembers={partyMembers}
+            className="h-full"
+          />
+        </aside>
+
         {/* Split pane container */}
         <main className="flex-1 flex overflow-hidden" data-split-container="true">
           {/* Left: Scene Panel — location image, NPCs, navigation */}

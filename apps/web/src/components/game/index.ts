@@ -186,3 +186,13 @@ export {
   type ScenePanelProps,
   type SceneLocation,
 } from "./ScenePanel";
+
+// Character bar (persistent portrait sidebar)
+export {
+  CharacterBar,
+  PlayerCharacterPanel,
+  PartyMemberPanel,
+  type CharacterBarProps,
+  type PlayerCharacterPanelProps,
+  type PartyMemberPanelProps,
+} from "./CharacterBar";
