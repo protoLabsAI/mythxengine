@@ -6,6 +6,7 @@
 
 // Views
 export { GMView, type GMViewProps } from "./GMView";
+export { GameLoopView, type GameLoopViewProps } from "./GameLoopView";
 export { PlayerView, type PlayerViewProps } from "./PlayerView";
 export { SharedView, type SharedViewProps } from "./SharedView";
 export { SoloView, type SoloViewProps } from "./SoloView";
