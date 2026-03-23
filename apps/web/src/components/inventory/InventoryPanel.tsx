@@ -185,7 +185,7 @@ export function InventoryPanel({
           <div className="h-1 w-full bg-[var(--foreground-muted)]/20 overflow-hidden">
             <div
               className={cn(
-                "h-full transition-all",
+                "h-full transition-[width] duration-200 [transition-timing-function:steps(8,end)]",
                 weightCurrent / weightMax > 1
                   ? "bg-[var(--error)]"
                   : weightCurrent / weightMax > 0.66
@@ -206,7 +206,7 @@ export function InventoryPanel({
             type="button"
             onClick={() => handleTabChange(tab)}
             className={cn(
-              "flex-1 px-3 py-1.5 text-[10px] font-pixel uppercase tracking-wider transition-colors",
+              "flex-1 px-3 py-1.5 text-[10px] font-pixel uppercase tracking-wider",
               activeTab === tab
                 ? "text-[var(--accent)] border-b-2 border-[var(--accent)] -mb-[2px]"
                 : "text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"

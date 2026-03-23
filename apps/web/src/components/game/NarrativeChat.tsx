@@ -101,7 +101,7 @@ export function NarrativeChat({
       type="button"
       onClick={onTogglePlayMode}
       className={cn(
-        "font-pixel text-[8px] uppercase px-2 py-0.5 border-2 transition-colors",
+        "font-pixel text-[8px] uppercase px-2 py-0.5 border-2",
         playMode === "auto"
           ? "border-[var(--accent)] text-[var(--primary)] bg-[var(--accent)]/30 hover:bg-[var(--accent)]/20"
           : "border-[var(--primary-foreground)]/40 text-[var(--primary-foreground)]/70 hover:text-[var(--primary-foreground)]"

@@ -140,7 +140,7 @@ export function AISuggestionsPanel({
       <button
         type="button"
         onClick={onIgnore}
-        className="w-full mt-3 px-3 py-1.5 text-xs font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 rounded-none transition-colors"
+        className="w-full mt-3 px-3 py-1.5 text-xs font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 rounded-none transition-none"
       >
         Ignore suggestions
       </button>
@@ -232,14 +232,14 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
               <button
                 type="button"
                 onClick={handleSubmitEdit}
-                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--success)]/30 text-[var(--success)] hover:bg-[var(--success)]/10 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--success)]/30 text-[var(--success)] hover:bg-[var(--success)]/10 transition-none"
               >
                 Send
               </button>
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--foreground-muted)]/50 text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--foreground-muted)]/50 text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 transition-none"
               >
                 Cancel
               </button>
@@ -249,14 +249,14 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
               <button
                 type="button"
                 onClick={onAccept}
-                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--success)]/30 text-[var(--success)] hover:bg-[var(--success)]/10 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--success)]/30 text-[var(--success)] hover:bg-[var(--success)]/10 transition-none"
               >
                 Accept
               </button>
               <button
                 type="button"
                 onClick={handleStartEdit}
-                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--foreground-muted)]/50 text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 transition-colors"
+                className="px-2 py-0.5 text-[10px] font-pixel rounded-none border-2 border-[var(--foreground-muted)]/50 text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 transition-none"
               >
                 Modify
               </button>
@@ -287,7 +287,7 @@ export function AISuggestionInline({
       type="button"
       onClick={onAccept}
       className={cn(
-        "flex items-center gap-2 px-2 py-1 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5 text-xs font-pixel text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors",
+        "flex items-center gap-2 px-2 py-1 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5 text-xs font-pixel text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-none",
         className
       )}
       title={suggestion.reasoning}

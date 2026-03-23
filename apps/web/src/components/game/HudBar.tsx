@@ -193,7 +193,7 @@ export function HudBar({
       {/* ── Settings Gear ────────────────────────────────────── */}
       <button
         type="button"
-        className="flex-shrink-0 font-pixel text-[14px] leading-none transition-colors"
+        className="flex-shrink-0 font-pixel text-[14px] leading-none"
         style={{ color: "var(--foreground-muted)" }}
         title="Settings"
         aria-label="Settings"

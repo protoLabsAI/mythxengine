@@ -109,7 +109,7 @@ export function InventoryChangeCard({
           </PixelMotion>
           {currentGold !== undefined && (
             <span className="font-pixel text-[var(--foreground-muted)]">
-              Balance: <span style={{ color: "#fbbf24" }}>{currentGold}g</span>
+              Balance: <span style={{ color: "var(--accent)" }}>{currentGold}g</span>
             </span>
           )}
         </div>

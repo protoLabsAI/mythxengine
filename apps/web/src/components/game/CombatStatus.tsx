@@ -51,7 +51,7 @@ function CombatantRow({
       whileHover={onClick ? { backgroundColor: "rgba(255,255,255,0.05)" } : undefined}
       onClick={onClick}
       className={cn(
-        "flex items-center gap-2 px-2 py-1.5 rounded-none transition-colors",
+        "flex items-center gap-2 px-2 py-1.5 rounded-none",
         // Turn indicator is semantic (yellow = active turn)
         isCurrentTurn && "bg-[var(--warning)]/10 border-l-4 border-[var(--warning)]",
         isSelected && !isCurrentTurn && "bg-[var(--info)]/10",

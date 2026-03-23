@@ -18,14 +18,14 @@ const buttonVariants = cva(
       variant: {
         // Primary action - uses theme primary color
         default: [
-          "bg-[var(--primary)] text-[var(--primary-foreground,#0a0a0c)]",
+          "bg-[var(--primary)] text-[var(--primary-foreground)]",
           "hover:brightness-110",
           "shadow-pixel-raised",
         ].join(" "),
 
         // Destructive action - uses theme error color
         destructive: [
-          "bg-[var(--error)] text-white",
+          "bg-[var(--error)] text-[var(--foreground)]",
           "hover:brightness-110",
           "shadow-pixel-raised",
         ].join(" "),
@@ -40,7 +40,7 @@ const buttonVariants = cva(
         // Secondary button - uses surface color
         secondary: [
           "bg-[var(--surface-elevated)] text-[var(--foreground)]",
-          "border-pixel border-[var(--foreground-muted,#808090)]",
+          "border-pixel border-[var(--foreground-muted)]",
           "hover:border-[var(--primary)]",
           "shadow-pixel-inset",
         ].join(" "),
@@ -59,7 +59,7 @@ const buttonVariants = cva(
 
         // Pixel button - retro game style with hard shadow
         pixel: [
-          "bg-[var(--primary)] text-[var(--primary-foreground,#0a0a0c)]",
+          "bg-[var(--primary)] text-[var(--primary-foreground)]",
           "border-pixel-thick border-[var(--accent)]",
           "shadow-pixel-hard",
           "hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none",
@@ -78,8 +78,8 @@ const buttonVariants = cva(
 
         // Clearance button - for Paranoia theme
         clearance: [
-          "bg-[var(--color-red,#cc0000)] text-white",
-          "border-pixel border-white",
+          "bg-[var(--color-red)] text-[var(--foreground)]",
+          "border-pixel border-[var(--foreground)]",
           "hover:brightness-110",
           "shadow-pixel-raised",
         ].join(" "),

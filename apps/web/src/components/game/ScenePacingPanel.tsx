@@ -103,7 +103,7 @@ export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
         <button
           type="button"
           onClick={resetTimer}
-          className="text-[10px] font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-colors"
+          className="text-[10px] font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"
           title="Reset scene timer"
         >
           Reset
@@ -147,7 +147,7 @@ export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
         <div className="h-1.5 w-full bg-[var(--foreground-muted)]/20 rounded-none overflow-hidden">
           <div
             className={cn(
-              "h-full transition-all duration-1000 ease-linear",
+              "h-full transition-[width] duration-200 [transition-timing-function:steps(8,end)]",
               pacingStatus === "good"
                 ? "bg-[var(--success)]"
                 : pacingStatus === "rushed"

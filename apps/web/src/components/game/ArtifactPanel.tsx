@@ -111,7 +111,7 @@ function InventorySection({
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)] hover:text-[var(--accent)] transition-colors"
+              className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)] hover:text-[var(--accent)]"
             >
               {expanded ? "▲ Less" : "▼ More"}
             </button>
@@ -131,7 +131,7 @@ function InventorySection({
             <span
               className={cn(
                 "font-pixel text-[8px] uppercase",
-                change.acquired ? "text-[var(--success,#4ade80)]" : "text-[var(--error,#f87171)]"
+                change.acquired ? "text-[var(--success)]" : "text-[var(--error)]"
               )}
             >
               {change.acquired ? `+${change.quantity}` : `-${change.quantity}`}

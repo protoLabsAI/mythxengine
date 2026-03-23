@@ -16,10 +16,10 @@ export interface ShopStageProps {
 
 const RARITY_COLORS: Record<string, string> = {
   common: "var(--foreground)",
-  uncommon: "#4ade80",
-  rare: "#60a5fa",
-  epic: "#a78bfa",
-  legendary: "#fbbf24",
+  uncommon: "var(--success)",
+  rare: "var(--info)",
+  epic: "var(--primary)",
+  legendary: "var(--accent)",
 };
 
 type ShopTab = "buy" | "sell";
@@ -90,7 +90,7 @@ export function ShopStage({
                 </div>
               )}
             </div>
-            <div className="ml-auto font-pixel text-[11px]" style={{ color: "#fbbf24" }}>
+            <div className="ml-auto font-pixel text-[11px]" style={{ color: "var(--accent)" }}>
               {playerGold}g
             </div>
           </div>
@@ -228,7 +228,7 @@ function BuyPanel({
                 </span>
                 <span
                   style={{
-                    color: playerGold >= item.price ? "#fbbf24" : "#ef4444",
+                    color: playerGold >= item.price ? "var(--accent)" : "var(--error)",
                   }}
                 >
                   {item.price}g
@@ -346,7 +346,7 @@ function SellPanel({
                   {item.name}
                   {item.quantity > 1 && ` x${item.quantity}`}
                 </span>
-                <span style={{ color: "#fbbf24" }}>
+                <span style={{ color: "var(--accent)" }}>
                   {item.sellPrice}g
                 </span>
               </PixelMotion>

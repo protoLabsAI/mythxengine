@@ -110,7 +110,7 @@ export function PositionSelector({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "px-2 py-1 text-xs font-medium rounded border transition-all",
+              "px-2 py-1 text-xs font-pixel rounded-none border transition-none",
               value === option.value
                 ? option.activeColor
                 : cn("bg-transparent", option.color),
@@ -134,7 +134,7 @@ export function PositionSelector({
           disabled={disabled}
           onClick={() => onChange(option.value)}
           className={cn(
-            "w-full text-left p-3 rounded-none border-2 transition-all",
+            "w-full text-left p-3 rounded-none border-2 transition-none",
             value === option.value
               ? option.activeColor
               : cn("bg-[var(--surface)]", option.color),

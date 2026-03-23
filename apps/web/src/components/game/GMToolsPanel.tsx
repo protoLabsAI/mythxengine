@@ -161,7 +161,7 @@ export function GMToolsPanel({
               onClick={() => onQuickAction?.(config.action)}
               className={cn(
                 "flex items-center gap-2 px-2 py-1.5 rounded-none",
-                "border-2 border-[var(--foreground-muted)]/30 text-xs font-pixel transition-colors",
+                "border-2 border-[var(--foreground-muted)]/30 text-xs font-pixel",
                 config.color
               )}
               title={config.label}

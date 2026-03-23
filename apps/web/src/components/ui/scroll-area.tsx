@@ -58,8 +58,7 @@ const ScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
             "[&::-webkit-scrollbar-thumb]:bg-[var(--primary)]/40",
             "[&::-webkit-scrollbar-thumb]:border-2",
             "[&::-webkit-scrollbar-thumb]:border-[var(--primary)]/20",
-            "[&::-webkit-scrollbar-thumb]:transition-colors",
-            "[&::-webkit-scrollbar-thumb]:duration-150",
+            "[&::-webkit-scrollbar-thumb]:transition-none",
             // Hover state - brighter
             "[&::-webkit-scrollbar-thumb:hover]:bg-[var(--primary)]/60",
             "[&::-webkit-scrollbar-thumb:hover]:border-[var(--primary)]/40",

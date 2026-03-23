@@ -109,7 +109,7 @@ export function ConnectionStatus({
         </span>
       )}
       <div
-        className={cn(indicatorSize, "rounded-full", getStatusColor(status))}
+        className={cn(indicatorSize, "rounded-none", getStatusColor(status))}
         title={displayLabel}
       />
     </div>
@@ -136,7 +136,7 @@ export function ConnectionStatusInline({
       </span>
       <div
         className={cn(
-          "w-2 h-2 rounded-full",
+          "w-2 h-2 rounded-none",
           getStatusColor(status),
           status === "connected" && "animate-pixel-pulse"
         )}

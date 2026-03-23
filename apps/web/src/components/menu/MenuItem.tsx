@@ -24,7 +24,7 @@ export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(
         onFocus={onHover}
         className={cn(
           "flex items-center w-full text-left px-4 py-3",
-          "font-pixel text-lg transition-colors",
+          "font-pixel text-lg",
           "focus:outline-none",
           isSelected || isHovered
             ? "text-[var(--primary)]"
