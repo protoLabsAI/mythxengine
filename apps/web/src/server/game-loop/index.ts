@@ -10,6 +10,7 @@
  * Runs as a singleton service within the Next.js custom server.
  */
 
+import type { ToolContext } from "@rpg-mcp/types";
 import { getToolRegistry } from "./registry";
 import { getGameLoopContext } from "./context";
 import { getEventBus, Channels, createEvent } from "../eventBus";
@@ -128,7 +129,7 @@ export function startGameLoop(): void {
         // the registry stores a union of all tool types and TS can't narrow
         // the handler's input type from a dynamic lookup. Zod validation
         // above guarantees the input matches the tool's schema at runtime.
-        const handler = tool.handler as (input: unknown, ctx: typeof ctx) => Promise<unknown>;
+        const handler = tool.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>;
         const result = await handler(validatedInput, ctx);
 
         // Publish result to state channel so clients and WS subscribers receive it
