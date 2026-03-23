@@ -166,6 +166,13 @@ export interface GameStateContextValue {
   refreshState: () => Promise<void>;
   getCharacter: (id: string) => CharacterSnapshot | undefined;
   getCurrentTurnCharacter: () => CharacterSnapshot | undefined;
+  /**
+   * Get the "primary" character for this client.
+   * - For player connections: the character whose id matches actorId
+   * - For GM/shared connections: the first player character, or undefined
+   * Used by CharacterBar to render the client's own character as primary.
+   */
+  getPrimaryCharacter: () => CharacterSnapshot | undefined;
   // Participant management
   getParticipant: (id: string) => ParticipantSettings | undefined;
   updateParticipant: (
@@ -499,6 +506,24 @@ export function GameStateProvider({
   }, [state.combat, state.characters]);
 
   /**
+   * Get the primary character for this client connection.
+   *
+   * For player connections, the primary character is the one whose id
+   * matches the actorId prop — this ensures each player sees their own
+   * character rendered as primary in CharacterBar and other UI elements.
+   *
+   * For GM/shared connections the primary character is the first player
+   * character in the list (a sensible default for the shared display).
+   */
+  const getPrimaryCharacter = useCallback(() => {
+    if (role === "player" && actorId) {
+      return state.characters.find((c) => c.id === actorId);
+    }
+    // For GM or shared: first player character, if any
+    return state.characters.find((c) => c.isPlayer);
+  }, [role, actorId, state.characters]);
+
+  /**
    * Get a participant by ID
    */
   const getParticipant = useCallback(
@@ -571,6 +596,7 @@ export function GameStateProvider({
     refreshState,
     getCharacter,
     getCurrentTurnCharacter,
+    getPrimaryCharacter,
     getParticipant,
     updateParticipant,
     setControlMode,
