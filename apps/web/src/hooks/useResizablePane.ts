@@ -3,12 +3,12 @@
 /**
  * useResizablePane.ts — Custom drag-to-resize hook for split panes
  *
- * Provides resize state and drag handlers for a two-panel layout.
- * Supports both horizontal (left/right) and vertical (top/bottom) splitting.
+ * Provides resize state and drag handlers for a two-pane layout.
+ * Supports both horizontal (left/right) and vertical (top/bottom) splits.
  * Uses mouse events on a drag handle divider element.
  *
  * Returns:
- * - leftPercent: current top/left pane size as a percentage (0–100)
+ * - topPercent: current top pane size as a percentage (0–100)
  * - isDragging: whether a drag is in progress
  * - handleMouseDown: attach to the drag handle element's onMouseDown
  */
@@ -16,42 +16,39 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 
 export interface UseResizablePaneOptions {
-  /** Initial top/left pane size percentage (default: 60) */
-  defaultLeftPercent?: number;
-  /** Minimum top/left pane percentage (default: 30) */
-  minLeftPercent?: number;
-  /** Maximum top/left pane percentage (default: 75) */
-  maxLeftPercent?: number;
-  /** Split direction: 'horizontal' (left/right) or 'vertical' (top/bottom). Default: 'horizontal' */
-  direction?: "horizontal" | "vertical";
+  /** Initial top (or left) pane size percentage (default: 60) */
+  defaultTopPercent?: number;
+  /** Minimum top pane percentage (default: 20) */
+  minTopPercent?: number;
+  /** Maximum top pane percentage (default: 80) */
+  maxTopPercent?: number;
 }
 
 export interface UseResizablePaneResult {
-  leftPercent: number;
+  topPercent: number;
   isDragging: boolean;
   handleMouseDown: (e: React.MouseEvent) => void;
 }
 
 export function useResizablePane({
-  defaultLeftPercent = 60,
-  minLeftPercent = 30,
-  maxLeftPercent = 75,
-  direction = "horizontal",
+  defaultTopPercent = 60,
+  minTopPercent = 20,
+  maxTopPercent = 80,
 }: UseResizablePaneOptions = {}): UseResizablePaneResult {
-  const [leftPercent, setLeftPercent] = useState(defaultLeftPercent);
+  const [topPercent, setTopPercent] = useState(defaultTopPercent);
   const [isDragging, setIsDragging] = useState(false);
 
   // Track the container element for computing relative positions
   const containerRef = useRef<HTMLElement | null>(null);
-  const startPosRef = useRef<number>(0);
-  const startPercentRef = useRef<number>(defaultLeftPercent);
+  const startYRef = useRef<number>(0);
+  const startPercentRef = useRef<number>(defaultTopPercent);
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
       setIsDragging(true);
-      startPosRef.current = direction === "vertical" ? e.clientY : e.clientX;
-      startPercentRef.current = leftPercent;
+      startYRef.current = e.clientY;
+      startPercentRef.current = topPercent;
 
       // Find container: walk up from the drag handle to the flex container
       let el: HTMLElement | null = e.currentTarget as HTMLElement;
@@ -63,7 +60,7 @@ export function useResizablePane({
         }
       }
     },
-    [leftPercent, direction]
+    [topPercent]
   );
 
   useEffect(() => {
@@ -73,22 +70,14 @@ export function useResizablePane({
       if (!containerRef.current) return;
 
       const containerRect = containerRef.current.getBoundingClientRect();
+      const containerHeight = containerRect.height;
+      if (containerHeight === 0) return;
 
-      if (direction === "vertical") {
-        const containerHeight = containerRect.height;
-        if (containerHeight === 0) return;
-        const deltaY = e.clientY - startPosRef.current;
-        const deltaPercent = (deltaY / containerHeight) * 100;
-        const newPercent = startPercentRef.current + deltaPercent;
-        setLeftPercent(Math.min(maxLeftPercent, Math.max(minLeftPercent, newPercent)));
-      } else {
-        const containerWidth = containerRect.width;
-        if (containerWidth === 0) return;
-        const deltaX = e.clientX - startPosRef.current;
-        const deltaPercent = (deltaX / containerWidth) * 100;
-        const newPercent = startPercentRef.current + deltaPercent;
-        setLeftPercent(Math.min(maxLeftPercent, Math.max(minLeftPercent, newPercent)));
-      }
+      const deltaY = e.clientY - startYRef.current;
+      const deltaPercent = (deltaY / containerHeight) * 100;
+      const newPercent = startPercentRef.current + deltaPercent;
+
+      setTopPercent(Math.min(maxTopPercent, Math.max(minTopPercent, newPercent)));
     };
 
     const handleMouseUp = () => {
@@ -102,7 +91,7 @@ export function useResizablePane({
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [isDragging, minLeftPercent, maxLeftPercent, direction]);
+  }, [isDragging, minTopPercent, maxTopPercent]);
 
-  return { leftPercent, isDragging, handleMouseDown };
+  return { topPercent, isDragging, handleMouseDown };
 }
