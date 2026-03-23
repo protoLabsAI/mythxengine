@@ -116,12 +116,18 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
       try {
         // Determine if new session or continued session
         const hasCharacters = state.characters && state.characters.length > 0;
-        const startMessage = hasCharacters
-          ? `[SYSTEM:START] continued_session=true sessionId=${sessionId} characterCount=${state.characters.length}`
-          : `[SYSTEM:START] new_session=true worldPackId=${worldId}`;
 
-        // Send start message to agent
-        sendMessage({ text: startMessage });
+        // Send as a minimal user message with start context in the body.
+        // The [SYSTEM:START] prefix is filtered from display by NarrativeChat
+        // and from API requests by the transport's prepareSendMessagesRequest.
+        const startContext = hasCharacters
+          ? { continued: true, characterCount: state.characters.length }
+          : { newSession: true, worldPackId: worldId };
+
+        sendMessage(
+          { text: hasCharacters ? "Resume my adventure." : "Start my adventure." },
+          { body: { startContext } }
+        );
       } catch (error) {
         console.error("[SoloSessionContent] Error sending auto-start:", error);
       }
