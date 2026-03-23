@@ -69,12 +69,13 @@ export async function POST(req: Request) {
       });
     }
 
-    // Filter out [SYSTEM:*] messages from the user message history.
-    // These are internal control messages (e.g. [SYSTEM:START], [SYSTEM:SET_PLAY_MODE])
-    // sent via sendMessage() that must not appear in the ModelMessage[] array passed to
-    // streamText — AI SDK v6 rejects them with an 'Invalid prompt' schema error.
-    // They are only valid as user-role messages in the chat UI, not as model input.
+    // Filter out system-role messages and [SYSTEM:*] user messages.
+    // AI SDK v6's streamText rejects role:"system" in the messages array — system
+    // content must go in the `system` parameter. Also filter internal control
+    // messages (e.g. [SYSTEM:START], [SYSTEM:SET_PLAY_MODE]).
     const filteredMessages = messages.filter((msg: { role?: string; content?: unknown }) => {
+      // Drop system-role messages entirely — they don't belong in the messages array
+      if (msg.role === "system") return false;
       if (msg.role !== "user") return true;
       // Check if the message content starts with [SYSTEM:
       if (typeof msg.content === "string") return !msg.content.startsWith("[SYSTEM:");
@@ -138,7 +139,7 @@ export async function POST(req: Request) {
     });
 
     console.log(
-      `[/api/chat] Session: ${sessionId}, Phase: ${phase}, Tool phase: ${toolPhase}, Tools: ${Object.keys(tools).length}`
+      `[/api/chat] Session: ${sessionId}, Phase: ${phase}, Tool phase: ${toolPhase}, Tools: ${Object.keys(tools).length}, Messages: ${filteredMessages.length}`
     );
 
     // Get the AI model
