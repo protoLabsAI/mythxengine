@@ -75,66 +75,91 @@ export function startGameLoop(): void {
       const tool = registry.get(toolName);
       if (!tool) {
         console.error(`[GameLoop] Unknown tool: "${toolName}"`);
-        eventBus.publish(Channels.state(sessionId), createEvent(
-          "ACTION_REJECTED",
+        eventBus.publish(
           Channels.state(sessionId),
-          { error: `Unknown tool: ${toolName}`, tool: toolName },
-          { type: "system" },
-          sessionId
-        ));
+          createEvent(
+            "ACTION_REJECTED",
+            Channels.state(sessionId),
+            { error: `Unknown tool: ${toolName}`, tool: toolName },
+            { type: "system" },
+            sessionId
+          )
+        );
         return;
       }
 
-      // Validate input with the tool's Zod schema
-      const parseResult = tool.inputSchema.safeParse(input);
-      if (!parseResult.success) {
-        console.error(`[GameLoop] Invalid input for tool "${toolName}":`, parseResult.error.message);
-        eventBus.publish(Channels.state(sessionId), createEvent(
-          "ACTION_REJECTED",
+      // Validate input with the tool's Zod schema.
+      // We use parse() for validation but pass the raw input to handler
+      // because the union of all tool schemas creates an unresolvable
+      // intersection type. Runtime validation is still enforced.
+      let validatedInput: unknown;
+      try {
+        validatedInput = tool.inputSchema.parse(input);
+      } catch (parseError) {
+        const message = parseError instanceof Error ? parseError.message : String(parseError);
+        console.error(`[GameLoop] Invalid input for tool "${toolName}":`, message);
+        eventBus.publish(
           Channels.state(sessionId),
-          { error: `Invalid input: ${parseResult.error.message}`, tool: toolName },
-          { type: "system" },
-          sessionId
-        ));
+          createEvent(
+            "ACTION_REJECTED",
+            Channels.state(sessionId),
+            { error: `Invalid input: ${message}`, tool: toolName },
+            { type: "system" },
+            sessionId
+          )
+        );
         return;
       }
 
       // Publish ACTION_PROCESSING before invoking so clients know it's in flight
-      eventBus.publish(Channels.state(sessionId), createEvent(
-        "ACTION_PROCESSING",
+      eventBus.publish(
         Channels.state(sessionId),
-        { tool: toolName, input: parseResult.data },
-        { type: "system" },
-        sessionId
-      ));
+        createEvent(
+          "ACTION_PROCESSING",
+          Channels.state(sessionId),
+          { tool: toolName, input: validatedInput },
+          { type: "system" },
+          sessionId
+        )
+      );
 
       try {
-        // Invoke the tool handler directly
-        const result = await tool.handler(parseResult.data, ctx);
+        // Invoke the tool handler directly — cast through unknown because
+        // the registry stores a union of all tool types and TS can't narrow
+        // the handler's input type from a dynamic lookup. Zod validation
+        // above guarantees the input matches the tool's schema at runtime.
+        const handler = tool.handler as (input: unknown, ctx: typeof ctx) => Promise<unknown>;
+        const result = await handler(validatedInput, ctx);
 
         // Publish result to state channel so clients and WS subscribers receive it
-        eventBus.publish(Channels.state(sessionId), createEvent(
-          "ACTION_RESOLVED",
+        eventBus.publish(
           Channels.state(sessionId),
-          { tool: toolName, result },
-          { type: "server" },
-          sessionId
-        ));
+          createEvent(
+            "ACTION_RESOLVED",
+            Channels.state(sessionId),
+            { tool: toolName, result },
+            { type: "server" },
+            sessionId
+          )
+        );
 
         console.log(`[GameLoop] Tool "${toolName}" completed for session "${sessionId}"`);
       } catch (err) {
         console.error(`[GameLoop] Tool "${toolName}" failed for session "${sessionId}":`, err);
 
-        eventBus.publish(Channels.state(sessionId), createEvent(
-          "ACTION_REJECTED",
+        eventBus.publish(
           Channels.state(sessionId),
-          {
-            error: err instanceof Error ? err.message : String(err),
-            tool: toolName,
-          },
-          { type: "system" },
-          sessionId
-        ));
+          createEvent(
+            "ACTION_REJECTED",
+            Channels.state(sessionId),
+            {
+              error: err instanceof Error ? err.message : String(err),
+              tool: toolName,
+            },
+            { type: "system" },
+            sessionId
+          )
+        );
       }
     }
   );
