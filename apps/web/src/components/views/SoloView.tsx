@@ -91,11 +91,12 @@ export function SoloView({
   // Resolve live HP for party members from GameStateContext for real-time updates
   const partyMembers = aiParty.map((member) => getCharacter(member.id) ?? member);
 
-  // Resizable split pane — vertical (top/bottom), default 60/40
-  const { topPercent, isDragging, handleMouseDown } = useResizablePane({
-    defaultTopPercent: 60,
-    minTopPercent: 30,
-    maxTopPercent: 75,
+  // Resizable split pane — horizontal (left artifact / right chat), default 40/60
+  const { splitPercent, isDragging, handleMouseDown } = useResizablePane({
+    defaultPercent: 40,
+    minPercent: 25,
+    maxPercent: 65,
+    direction: "horizontal",
   });
 
   // Wrapped sendMessage: if in auto mode when user submits, switch to interactive first
@@ -131,21 +132,44 @@ export function SoloView({
         playMode={playMode}
       />
 
-      {/* Main area: split pane + right drawer */}
-      <div
-        className="flex-1 flex overflow-hidden"
-        style={{ gap: "var(--spacing-2, 16px)" }}
-      >
-        {/* Split pane container — narrative (top) + artifact (bottom) */}
-        <main
-          className="flex-1 flex flex-col overflow-hidden"
-          data-split-container="true"
-        >
-          {/* Top: Narrative Chat (~60%) */}
+      {/* Main area: left artifact + right chat + game log drawer */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Split pane container — artifact (left) + narrative (right) */}
+        <main className="flex-1 flex overflow-hidden" data-split-container="true">
+          {/* Left: Artifact Panel */}
+          <div className="overflow-hidden flex-shrink-0" style={{ width: `${splitPercent}%` }}>
+            <ArtifactPanel messages={messages} className="h-full" />
+          </div>
+
+          {/* Vertical drag handle */}
           <div
-            className="overflow-hidden flex-shrink-0"
-            style={{ height: `${topPercent}%` }}
+            className={cn(
+              "flex-shrink-0 w-2 flex items-center justify-center cursor-col-resize",
+              "hover:bg-[var(--primary)]/20",
+              isDragging && "bg-[var(--primary)]/30"
+            )}
+            onMouseDown={handleMouseDown}
+            title="Drag to resize panels"
+            style={{ userSelect: "none" }}
           >
+            <div className="flex flex-col gap-1">
+              <div
+                className="w-1 h-1"
+                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
+              />
+              <div
+                className="w-1 h-1"
+                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
+              />
+              <div
+                className="w-1 h-1"
+                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
+              />
+            </div>
+          </div>
+
+          {/* Right: Narrative Chat */}
+          <div className="flex-1 overflow-hidden min-w-0">
             <NarrativeChat
               messages={messages}
               sendMessage={handleNarrativeSend}
@@ -159,54 +183,9 @@ export function SoloView({
               className="h-full"
             />
           </div>
-
-          {/* Horizontal drag handle */}
-          <div
-            className={cn(
-              "flex-shrink-0 h-2 flex items-center justify-center cursor-row-resize",
-              "hover:bg-[var(--primary)]/20",
-              isDragging && "bg-[var(--primary)]/30"
-            )}
-            onMouseDown={handleMouseDown}
-            title="Drag to resize panels"
-            style={{ userSelect: "none" }}
-          >
-            {/* Visual indicator: three pixel dots in a row */}
-            <div className="flex flex-row gap-1">
-              <div
-                className="w-1 h-1"
-                style={{
-                  background: "var(--foreground-muted)",
-                  opacity: isDragging ? 1 : 0.5,
-                }}
-              />
-              <div
-                className="w-1 h-1"
-                style={{
-                  background: "var(--foreground-muted)",
-                  opacity: isDragging ? 1 : 0.5,
-                }}
-              />
-              <div
-                className="w-1 h-1"
-                style={{
-                  background: "var(--foreground-muted)",
-                  opacity: isDragging ? 1 : 0.5,
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Bottom: Artifact Panel (~40%) */}
-          <div className="flex-1 overflow-hidden min-h-0">
-            <ArtifactPanel
-              messages={messages}
-              className="h-full"
-            />
-          </div>
         </main>
 
-        {/* Game Log Drawer — collapsible event feed on the far right */}
+        {/* Game Log Drawer — collapsible event feed */}
         <GameLogDrawer defaultOpen={false}>
           <GameEventFeed sessionId={sessionId} />
         </GameLogDrawer>
