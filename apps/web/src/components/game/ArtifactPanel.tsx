@@ -4,13 +4,17 @@
  * ArtifactPanel — Visual artifact display panel for the split-pane game view
  *
  * Shows:
- * - Character portrait (latest showPortrait tool call)
- * - Scene image (latest showSceneImage tool call)
+ * - Character portrait (latest showPortrait tool call, or from GameStateContext)
+ * - Scene image (latest showSceneImage tool call, or from GameStateContext)
  * - Recent dice roll visualizations (last 3)
  * - Expandable inventory change list (last 5)
  * - Mini-map placeholder
  *
  * Wrapped in a PixelWindow frame for consistent pixel-art styling.
+ *
+ * Two data modes:
+ * - Default (messages prop): scans UIMessage[] for tool calls (chat mode)
+ * - gameStateMode: reads currentSceneImage/currentPortrait from GameStateContext
  */
 
 import React, { useState } from "react";
@@ -20,11 +24,22 @@ import { ImageCard } from "@/components/game-events/ImageCard";
 import { DiceRollCard } from "@/components/game-events/DiceRollCard";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useArtifactState } from "@/hooks/useArtifactState";
+import { useGameState } from "@/contexts/GameStateContext";
 import { cn } from "@/lib/utils";
 
 export interface ArtifactPanelProps {
-  /** AI SDK messages — scanned for image/dice/inventory tool calls */
-  messages: UIMessage[];
+  /**
+   * AI SDK messages — scanned for image/dice/inventory tool calls.
+   * Required when gameStateMode is false (default).
+   * Optional when gameStateMode is true (dice/inventory still read from messages if provided).
+   */
+  messages?: UIMessage[];
+  /**
+   * When true, portrait and scene image are read from GameStateContext
+   * (state.currentPortrait / state.currentSceneImage) instead of parsing messages.
+   * Used by GameLoopView.
+   */
+  gameStateMode?: boolean;
   /** Additional CSS classes */
   className?: string;
 }
@@ -61,6 +76,24 @@ function PortraitPlaceholder() {
         <div className="text-2xl mb-1">👤</div>
         <div className="font-pixel text-[8px] uppercase tracking-wider text-[var(--foreground-muted)]">
           Portrait
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Scene Placeholder ────────────────────────────────────────────────────────
+
+function ScenePlaceholder() {
+  return (
+    <div
+      className="w-full border-2 border-dashed border-[var(--foreground-muted)]/30 flex items-center justify-center"
+      style={{ background: "var(--surface-elevated)", minHeight: 100, maxHeight: 160, aspectRatio: "16/9" }}
+    >
+      <div className="text-center">
+        <div className="text-2xl mb-1">🏔</div>
+        <div className="font-pixel text-[8px] uppercase tracking-wider text-[var(--foreground-muted)]">
+          Scene
         </div>
       </div>
     </div>
@@ -148,14 +181,30 @@ function InventorySection({
 /**
  * ArtifactPanel - Visual artifacts from the game session
  *
- * Extracts and displays the latest portrait, scene image, recent dice rolls,
- * inventory changes, and a mini-map placeholder from the message history.
- *
- * Defaults to showing portrait + last scene image when available.
+ * In chat mode (default): extracts portrait/scene from UIMessage tool calls.
+ * In gameStateMode: reads portrait/scene from GameStateContext directly.
+ * Dice rolls and inventory changes always come from messages (when provided).
  */
-export function ArtifactPanel({ messages, className }: ArtifactPanelProps) {
-  const { portrait, sceneImage, recentDiceRolls, recentInventoryChanges } =
+export function ArtifactPanel({ messages = [], gameStateMode = false, className }: ArtifactPanelProps) {
+  const { state } = useGameState();
+
+  // Always run useArtifactState (Rules of Hooks — can't call conditionally).
+  // When no messages are provided (game loop mode), this returns empty state.
+  const { portrait: msgPortrait, sceneImage: msgSceneImage, recentDiceRolls, recentInventoryChanges } =
     useArtifactState(messages);
+
+  // In gameStateMode, use context images; otherwise use message-derived images
+  const portrait = gameStateMode
+    ? (state.currentPortrait
+        ? { imageUrl: state.currentPortrait.imageUrl, caption: state.currentPortrait.caption, entityName: state.currentPortrait.entityName, imageType: "portrait" as const }
+        : null)
+    : msgPortrait;
+
+  const sceneImage = gameStateMode
+    ? (state.currentSceneImage
+        ? { imageUrl: state.currentSceneImage.imageUrl, caption: state.currentSceneImage.caption, entityName: state.currentSceneImage.entityName, imageType: "scene" as const }
+        : null)
+    : msgSceneImage;
 
   const hasAnyContent =
     portrait || sceneImage || recentDiceRolls.length > 0 || recentInventoryChanges.length > 0;
@@ -171,12 +220,18 @@ export function ArtifactPanel({ messages, className }: ArtifactPanelProps) {
         <ScrollArea variant="pixel" className="flex-1 min-h-0">
           <div className="space-y-4 pb-2">
             {!hasAnyContent ? (
-              // Empty state — show portrait placeholder + mini-map
+              // Empty state — show placeholders
               <>
                 <div>
                   <SectionHeader label="Character" />
                   <PortraitPlaceholder />
                 </div>
+                {gameStateMode && (
+                  <div>
+                    <SectionHeader label="Scene" />
+                    <ScenePlaceholder />
+                  </div>
+                )}
                 <div>
                   <SectionHeader label="Map" />
                   <MiniMapPlaceholder />
@@ -205,7 +260,7 @@ export function ArtifactPanel({ messages, className }: ArtifactPanelProps) {
                 )}
 
                 {/* Scene Image */}
-                {sceneImage && (
+                {sceneImage ? (
                   <div>
                     <SectionHeader label="Scene" />
                     <ImageCard
@@ -217,7 +272,12 @@ export function ArtifactPanel({ messages, className }: ArtifactPanelProps) {
                       className="my-0"
                     />
                   </div>
-                )}
+                ) : gameStateMode ? (
+                  <div>
+                    <SectionHeader label="Scene" />
+                    <ScenePlaceholder />
+                  </div>
+                ) : null}
 
                 {/* Recent Dice Rolls */}
                 {recentDiceRolls.length > 0 && (

@@ -91,6 +91,24 @@ export interface PlayerPrivateState {
 }
 
 /**
+ * Scene image state for the current scene
+ */
+export interface SceneImageState {
+  imageUrl: string;
+  caption?: string;
+  entityName?: string;
+}
+
+/**
+ * Character portrait state
+ */
+export interface CharacterPortraitState {
+  imageUrl: string;
+  caption?: string;
+  entityName?: string;
+}
+
+/**
  * Full game state managed by this context
  */
 export interface GameState {
@@ -106,6 +124,10 @@ export interface GameState {
   error: string | null;
   /** Play mode: "interactive" prompts the player, "auto" plays autonomously */
   playMode: PlayMode;
+  /** Current scene image (set by game loop or showSceneImage tool) */
+  currentSceneImage: SceneImageState | null;
+  /** Current character portrait (set by game loop or showPortrait tool) */
+  currentPortrait: CharacterPortraitState | null;
   // Role-filtered state partitions
   gm?: GMState;
   playerPrivate?: PlayerPrivateState;
@@ -131,6 +153,8 @@ type GameStateAction =
   | { type: "ADD_PARTICIPANT"; payload: ParticipantSettings }
   | { type: "REMOVE_PARTICIPANT"; payload: string }
   | { type: "SET_PLAY_MODE"; payload: PlayMode }
+  | { type: "SET_SCENE_IMAGE"; payload: SceneImageState | null }
+  | { type: "SET_PORTRAIT"; payload: CharacterPortraitState | null }
   | { type: "RESET" };
 
 /**
@@ -150,6 +174,8 @@ export interface GameStateContextValue {
   ) => void;
   setControlMode: (participantId: string, mode: ControlMode) => void;
   setPlayMode: (mode: PlayMode) => void;
+  setSceneImage: (image: SceneImageState | null) => void;
+  setPortrait: (portrait: CharacterPortraitState | null) => void;
   // Role-based access
   role: StateRole;
   actorId?: string;
@@ -245,6 +271,8 @@ const createInitialState = (sessionId: string): GameState => ({
   isLoading: false,
   error: null,
   playMode: "interactive",
+  currentSceneImage: null,
+  currentPortrait: null,
 });
 
 // ============================================================================
@@ -352,6 +380,12 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
 
     case "SET_PLAY_MODE":
       return { ...state, playMode: action.payload };
+
+    case "SET_SCENE_IMAGE":
+      return { ...state, currentSceneImage: action.payload };
+
+    case "SET_PORTRAIT":
+      return { ...state, currentPortrait: action.payload };
 
     case "RESET":
       return createInitialState(state.sessionId);
@@ -508,6 +542,26 @@ export function GameStateProvider({
     []
   );
 
+  /**
+   * Set the current scene image (used by game loop mode)
+   */
+  const setSceneImage = useCallback(
+    (image: SceneImageState | null) => {
+      dispatch({ type: "SET_SCENE_IMAGE", payload: image });
+    },
+    []
+  );
+
+  /**
+   * Set the current character portrait (used by game loop mode)
+   */
+  const setPortrait = useCallback(
+    (portrait: CharacterPortraitState | null) => {
+      dispatch({ type: "SET_PORTRAIT", payload: portrait });
+    },
+    []
+  );
+
   // Compute visibility-filtered state for consumers
   const visibleState = getVisibleState(state, role, actorId);
 
@@ -521,6 +575,8 @@ export function GameStateProvider({
     updateParticipant,
     setControlMode,
     setPlayMode,
+    setSceneImage,
+    setPortrait,
     // Role-based access
     role,
     actorId,
