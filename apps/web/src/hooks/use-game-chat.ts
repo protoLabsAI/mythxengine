@@ -98,6 +98,26 @@ export function useGameChat({
       new DefaultChatTransport({
         api,
         body: { sessionId, worldPackId, phase, tone },
+        // Filter [SYSTEM:*] messages from the messages array before sending to the API.
+        // These messages are used internally (auto-start, mode switches) and must not
+        // appear in the model message history — AI SDK v6 rejects them with a schema error
+        // when consecutive user messages accumulate in the history.
+        prepareSendMessagesRequest: ({ messages, body, id, trigger }) => ({
+          body: {
+            ...(body ?? {}),
+            id,
+            trigger,
+            messages: messages.filter((msg) => {
+              if (msg.role === "user") {
+                const textPart = msg.parts?.find(
+                  (p): p is { type: "text"; text: string } => p.type === "text"
+                );
+                return !textPart?.text?.startsWith("[SYSTEM:");
+              }
+              return true;
+            }),
+          },
+        }),
       }),
     [api, sessionId, worldPackId, phase, tone]
   );

@@ -50,20 +50,23 @@ export interface SoloViewProps {
  *
  * Layout:
  * ```
- * +----------------------------------------------------------+-----------+
- * |  HUD BAR: [Roz 11/11] [Marco 12/12]  Day 1  Rusty Tap  |           |
- * +----------------------------------------------------------+  GAME LOG |
- * |  NARRATIVE CHAT (60% height)                             |  (drawer) |
- * |  Story text, dialogue, dice rolls, combat inline         |           |
- * |  [ Player input bar ]                                    |           |
- * +-- drag handle -------------------------------------------|           |
- * |  ARTIFACT PANEL (40% height)                             |           |
- * |  Character portrait, scene images, dice, inventory       |           |
- * +----------------------------------------------------------+-----------+
+ * +-------------------------------------------------------+-----------+
+ * |  HUD BAR: [Roz 11/11] [Marco 12/12]  Day 1  Rusty Tap |           |
+ * +-------------------------------------------------------+  GAME LOG |
+ * |  NARRATIVE CHAT (~60% height)                         |  (drawer) |
+ * |  Story text, dialogue, dice rolls, combat inline      |           |
+ * |  [ Player input bar ]                                 |           |
+ * +=================== horizontal drag handle ============+           |
+ * |  ARTIFACT PANEL (~40% height)                         |           |
+ * |  Character portrait, scene images, dice, inventory    |           |
+ * +-------------------------------------------------------+-----------+
  * ```
  *
- * The center pane is resizable via a drag handle between the two panels.
+ * The center pane is resizable via a horizontal drag handle.
  * Default split: 60% narrative (top) / 40% artifacts (bottom).
+ *
+ * Note: retro CRT scanline effect and viewport constraints are provided
+ * by the parent GameSessionLayout — this component only renders content.
  */
 export function SoloView({
   sessionId,
@@ -88,16 +91,11 @@ export function SoloView({
   // Resolve live HP for party members from GameStateContext for real-time updates
   const partyMembers = aiParty.map((member) => getCharacter(member.id) ?? member);
 
-  // Resizable split pane (default 60/40 top/bottom)
-  const {
-    leftPercent: topPercent,
-    isDragging,
-    handleMouseDown,
-  } = useResizablePane({
-    defaultLeftPercent: 60,
-    minLeftPercent: 30,
-    maxLeftPercent: 75,
-    direction: "vertical",
+  // Resizable split pane — vertical (top/bottom), default 60/40
+  const { topPercent, isDragging, handleMouseDown } = useResizablePane({
+    defaultTopPercent: 60,
+    minTopPercent: 30,
+    maxTopPercent: 75,
   });
 
   // Wrapped sendMessage: if in auto mode when user submits, switch to interactive first
@@ -134,11 +132,20 @@ export function SoloView({
       />
 
       {/* Main area: split pane + right drawer */}
-      <div className="flex-1 flex overflow-hidden" style={{ gap: "var(--spacing-2, 16px)" }}>
+      <div
+        className="flex-1 flex overflow-hidden"
+        style={{ gap: "var(--spacing-2, 16px)" }}
+      >
         {/* Split pane container — narrative (top) + artifact (bottom) */}
-        <main className="flex-1 flex flex-col overflow-hidden" data-split-container="true">
+        <main
+          className="flex-1 flex flex-col overflow-hidden"
+          data-split-container="true"
+        >
           {/* Top: Narrative Chat (~60%) */}
-          <div className="overflow-hidden flex-shrink-0" style={{ height: `${topPercent}%` }}>
+          <div
+            className="overflow-hidden flex-shrink-0"
+            style={{ height: `${topPercent}%` }}
+          >
             <NarrativeChat
               messages={messages}
               sendMessage={handleNarrativeSend}
@@ -153,7 +160,7 @@ export function SoloView({
             />
           </div>
 
-          {/* Drag handle */}
+          {/* Horizontal drag handle */}
           <div
             className={cn(
               "flex-shrink-0 h-2 flex items-center justify-center cursor-row-resize",
@@ -192,7 +199,10 @@ export function SoloView({
 
           {/* Bottom: Artifact Panel (~40%) */}
           <div className="flex-1 overflow-hidden min-h-0">
-            <ArtifactPanel messages={messages} className="h-full" />
+            <ArtifactPanel
+              messages={messages}
+              className="h-full"
+            />
           </div>
         </main>
 
