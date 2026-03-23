@@ -129,7 +129,7 @@ describe("WorldPacksCacheManager.init()", () => {
           if (typeof req.onerror === "function") {
             // Call with an event-like object that has target.error
             const fakeEvent = { target: req };
-            (req.onerror as Function)(fakeEvent);
+            (req.onerror as unknown as (e: Event) => void)(fakeEvent);
           }
         }, 0);
         return req as unknown as IDBOpenDBRequest;
@@ -194,8 +194,8 @@ describe("WorldPacksCacheManager.store()", () => {
   });
 
   it("extracts headers from response", async () => {
-    const response = createMockResponse('{}', 200, {
-      "etag": '"abc123"',
+    const response = createMockResponse("{}", 200, {
+      etag: '"abc123"',
       "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT",
     });
     // Just verify it doesn't throw
