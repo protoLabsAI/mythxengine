@@ -128,7 +128,7 @@ interface ActionRejectedPayload {
  */
 export function useGameLoop({
   sessionId,
-  actorId,
+  actorId: _actorId,
   maxHistory = 100,
 }: UseGameLoopOptions): UseGameLoopReturn {
   const { subscribe, publish, isConnected, connectionState } = useEventBusContext();
@@ -288,13 +288,11 @@ export function useGameLoop({
   // Typed convenience actions
   const actions: GameLoopActions = {
     attack: useCallback(
-      (params: AttackParams) =>
-        sendAction({ type: "action", action: "attack", params }),
+      (params: AttackParams) => sendAction({ type: "action", action: "attack", params }),
       [sendAction]
     ),
     move: useCallback(
-      (params: MoveParams) =>
-        sendAction({ type: "action", action: "move", params }),
+      (params: MoveParams) => sendAction({ type: "action", action: "move", params }),
       [sendAction]
     ),
     dialogueChoice: useCallback(
@@ -303,23 +301,19 @@ export function useGameLoop({
       [sendAction]
     ),
     freeText: useCallback(
-      (params: FreeTextParams) =>
-        sendAction({ type: "action", action: "free_text", params }),
+      (params: FreeTextParams) => sendAction({ type: "action", action: "free_text", params }),
       [sendAction]
     ),
     useItem: useCallback(
-      (params: UseItemParams) =>
-        sendAction({ type: "action", action: "use_item", params }),
+      (params: UseItemParams) => sendAction({ type: "action", action: "use_item", params }),
       [sendAction]
     ),
     rest: useCallback(
-      (params: RestParams) =>
-        sendAction({ type: "action", action: "rest", params }),
+      (params: RestParams) => sendAction({ type: "action", action: "rest", params }),
       [sendAction]
     ),
     customTool: useCallback(
-      (params: CustomToolParams) =>
-        sendAction({ type: "action", action: "custom_tool", params }),
+      (params: CustomToolParams) => sendAction({ type: "action", action: "custom_tool", params }),
       [sendAction]
     ),
   };
