@@ -85,10 +85,8 @@ export interface SoloSessionContentProps {
  */
 export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionContentProps) {
   const { state } = useGameState();
-  const { sendMessage, messages, isStreaming, status, stop, addToolOutput } = useRpgAgent(
-    sessionId,
-    worldId
-  );
+  const { sendMessage, messages, isStreaming, status, stop, addToolOutput, setMessages } =
+    useRpgAgent(sessionId, worldId);
 
   // Subscribe to WebSocket events for real-time state sync
   useGameStateSync(sessionId);
@@ -114,20 +112,23 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
       startMessageSentRef.current = true;
 
       try {
-        // Determine if new session or continued session
-        const hasCharacters = state.characters && state.characters.length > 0;
+        // Clear any stale messages from useChat's internal cache.
+        // AI SDK v6 validates the entire message array on sendMessage(),
+        // and stale messages from prior sessions can cause schema errors.
+        setMessages([]);
 
-        // Send as a minimal user message with start context in the body.
-        // The [SYSTEM:START] prefix is filtered from display by NarrativeChat
-        // and from API requests by the transport's prepareSendMessagesRequest.
+        const hasCharacters = state.characters && state.characters.length > 0;
         const startContext = hasCharacters
           ? { continued: true, characterCount: state.characters.length }
           : { newSession: true, worldPackId: worldId };
 
-        sendMessage(
-          { text: hasCharacters ? "Resume my adventure." : "Start my adventure." },
-          { body: { startContext } }
-        );
+        // Small delay to let setMessages([]) flush before sending
+        setTimeout(() => {
+          sendMessage(
+            { text: hasCharacters ? "Resume my adventure." : "Start my adventure." },
+            { body: { startContext } }
+          );
+        }, 50);
       } catch (error) {
         console.error("[SoloSessionContent] Error sending auto-start:", error);
       }
