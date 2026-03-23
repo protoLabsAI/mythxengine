@@ -6,12 +6,17 @@
  */
 
 import { allSharedTools } from "@rpg-mcp/tools";
-import type { SharedToolDefinition } from "@rpg-mcp/tools";
+
+/**
+ * A shared tool with erased generic types for registry storage.
+ * We only need name, description, inputSchema (for validation), and handler.
+ */
+export type AnySharedTool = (typeof allSharedTools)[number];
 
 /**
  * Registry mapping tool name -> SharedToolDefinition
  */
-export type ToolRegistry = Map<string, SharedToolDefinition>;
+export type ToolRegistry = Map<string, AnySharedTool>;
 
 // Singleton registry instance
 let _registry: ToolRegistry | null = null;
@@ -24,13 +29,13 @@ let _registry: ToolRegistry | null = null;
  */
 export function getToolRegistry(): ToolRegistry {
   if (!_registry) {
-    _registry = new Map<string, SharedToolDefinition>();
+    _registry = new Map<string, AnySharedTool>();
 
     for (const tool of allSharedTools) {
       if (_registry.has(tool.name)) {
         console.warn(`[GameLoop:Registry] Duplicate tool name: ${tool.name} — overwriting`);
       }
-      _registry.set(tool.name, tool as SharedToolDefinition);
+      _registry.set(tool.name, tool);
     }
 
     console.log(`[GameLoop:Registry] Registered ${_registry.size} tools`);
@@ -42,6 +47,6 @@ export function getToolRegistry(): ToolRegistry {
 /**
  * Look up a single tool by name. Returns undefined if not found.
  */
-export function getTool(name: string): SharedToolDefinition | undefined {
+export function getTool(name: string): AnySharedTool | undefined {
   return getToolRegistry().get(name);
 }
