@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * GameLoopView — State-driven game interface
+ * GameLoopView — State-driven game interface with Scene Panel
  *
  * Renders entirely from GameStateContext + EventBus events.
  * Does NOT parse chat messages. Used when the game loop drives
@@ -12,19 +12,20 @@
  * +-------------------------------------------------------+-----------+
  * |  HUD BAR: [Roz 11/11] [Marco 12/12]  Day 1  Rusty Tap |           |
  * +-------------------------------------------------------+  GAME LOG |
- * |  ARTIFACT PANEL (left ~40%)  | EVENT FEED (right ~60%) |  (drawer) |
- * |  Scene image from state      | Dice, combat, char      |           |
- * |  Character portrait from     | events from EventBus    |           |
- * |  state (or placeholder)      |                         |           |
+ * |  SCENE PANEL (left ~40%)  | EVENT FEED (right ~60%)   |  (drawer) |
+ * |  Location image from      | Dice, combat, char        |           |
+ * |  state (or placeholder)   | events from EventBus      |           |
+ * |  NPCs, navigation         |                           |           |
  * +-------------------------------------------------------+-----------+
  * ```
  *
  * If combat is active, a CombatStatus panel is shown above the event feed.
  */
 
+import type { UIMessage } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
 import { HudBar } from "@/components/game/HudBar";
-import { ArtifactPanel } from "@/components/game/ArtifactPanel";
+import { ScenePanel } from "@/components/game/ScenePanel";
 import { CombatStatus } from "@/components/game/CombatStatus";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
@@ -41,6 +42,13 @@ export interface GameLoopViewProps {
   characterId: string;
   /** Current location name */
   location?: string;
+  /** AI SDK messages — passed to ScenePanel for scene state extraction */
+  messages?: UIMessage[];
+  /** Send a message to the game loop agent */
+  sendMessage?: (
+    message?: { text: string; messageId?: string },
+    options?: { body?: object }
+  ) => Promise<void>;
   /** Additional CSS classes */
   className?: string;
 }
@@ -48,9 +56,9 @@ export interface GameLoopViewProps {
 /**
  * GameLoopView — Renders the game interface entirely from GameStateContext.
  *
- * Portrait and scene image are read from state.currentPortrait and
- * state.currentSceneImage (set by the game loop server-side via WebSocket
- * events, or via dispatch from tool calls).
+ * Scene panel displays current location with image (or placeholder),
+ * connected locations as navigation options, and active NPCs.
+ * Navigation triggers move actions via sendMessage.
  *
  * Game events (dice, combat, character updates) are rendered from the
  * EventBus via GameEventFeed.
@@ -61,6 +69,8 @@ export function GameLoopView({
   sessionId,
   characterId,
   location,
+  messages,
+  sendMessage,
   className,
 }: GameLoopViewProps) {
   const { state, getCharacter } = useGameState();
@@ -73,7 +83,7 @@ export function GameLoopView({
     (c) => c.id !== characterId && c.isPlayer === false
   );
 
-  // Resizable split pane — artifact (left) / event feed (right)
+  // Resizable split pane — scene panel (left) / event feed (right)
   const { splitPercent, isDragging, handleMouseDown } = useResizablePane({
     defaultPercent: 40,
     minPercent: 25,
@@ -95,13 +105,17 @@ export function GameLoopView({
         playMode={state.playMode ?? "interactive"}
       />
 
-      {/* Main area: left artifact + right event feed + game log drawer */}
+      {/* Main area: left scene panel + right event feed + game log drawer */}
       <div className="flex-1 flex overflow-hidden">
         {/* Split pane container */}
         <main className="flex-1 flex overflow-hidden" data-split-container="true">
-          {/* Left: Artifact Panel — reads portrait/scene from GameStateContext */}
+          {/* Left: Scene Panel — location image, NPCs, navigation */}
           <div className="overflow-hidden flex-shrink-0" style={{ width: `${splitPercent}%` }}>
-            <ArtifactPanel gameStateMode className="h-full" />
+            <ScenePanel
+              messages={messages ?? []}
+              sendMessage={sendMessage ?? (async () => {})}
+              className="h-full"
+            />
           </div>
 
           {/* Vertical drag handle */}
