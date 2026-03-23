@@ -54,10 +54,16 @@ export interface WebSocketAdapterConfig {
   getSessionConnections: (sessionId: string) => SessionConnections | undefined
   /** Custom visibility rules (merged with defaults) */
   visibilityRules?: EventVisibility[]
+  /**
+   * Optional callback to retrieve the current full game snapshot for a session.
+   * Used to send full state to reconnecting players. When not provided,
+   * reconnecting clients will receive an empty STATE_SYNC acknowledgment.
+   */
+  getSnapshot?: (sessionId: string) => unknown | null
 }
 
 export function createWebSocketAdapter(config: WebSocketAdapterConfig): EventBusAdapter {
-  const { getSessionConnections, visibilityRules = [] } = config
+  const { getSessionConnections, visibilityRules = [], getSnapshot } = config
   const allRules = [...DEFAULT_VISIBILITY_RULES, ...visibilityRules]
 
   // Track subscriptions for cleanup
@@ -204,6 +210,81 @@ export function createWebSocketAdapter(config: WebSocketAdapterConfig): EventBus
         }
       })
       unsubscribers.push(unsubImageGen)
+
+      // Connection events — send full state to reconnecting players so they
+      // never see a stale or partial snapshot after a reconnect.
+      const unsubConnection = bus.psubscribe('session:*:connection', (channel, event) => {
+        if (event.type !== 'CLIENT_RECONNECTED') {
+          return
+        }
+
+        const sessionId = channel.split(':')[1]
+        if (!sessionId) {
+          return
+        }
+
+        const payload = event.payload as { actorId?: string; role?: ConnectionRole }
+        const reconnectActorId = payload?.actorId
+        const reconnectRole = payload?.role
+
+        // Build current full game snapshot for this session using injected callback
+        if (!getSnapshot) {
+          console.warn('[WS-Adapter] getSnapshot not configured — cannot send full state to reconnecting client')
+          return
+        }
+
+        const snapshot = getSnapshot(sessionId)
+        if (!snapshot) {
+          console.warn('[WS-Adapter] Cannot send full state to reconnecting client — no snapshot for session', sessionId)
+          return
+        }
+
+        // Build a STATE_SYNC event to send directly to the reconnecting client
+        const stateSyncEvent: BusEvent<{ snapshot: typeof snapshot }> = {
+          id: `state_sync_reconnect_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          type: 'STATE_SYNC',
+          channel: `session:${sessionId}:state`,
+          timestamp: Date.now(),
+          source: { type: 'server' },
+          sessionId,
+          payload: { snapshot },
+        }
+
+        const connections = getSessionConnections(sessionId)
+        if (!connections) {
+          return
+        }
+
+        // Target the specific reconnecting connection
+        let targetWs: ExtendedWebSocket | undefined
+
+        if (reconnectRole === 'player' && reconnectActorId) {
+          targetWs = connections.players.get(reconnectActorId)
+        } else if (reconnectRole === 'gm') {
+          // Send to all GM connections (typically one)
+          for (const ws of connections.gm) {
+            if (ws.readyState === 1 /* WebSocket.OPEN */) {
+              try {
+                ws.send(JSON.stringify(stateSyncEvent))
+              } catch (err) {
+                console.error('[WS-Adapter] Failed to send full state to reconnecting GM:', err)
+              }
+            }
+          }
+          console.log('[WS-Adapter] Sent full STATE_SYNC to reconnecting GM for session', sessionId)
+          return
+        }
+
+        if (targetWs && targetWs.readyState === 1 /* WebSocket.OPEN */) {
+          try {
+            targetWs.send(JSON.stringify(stateSyncEvent))
+            console.log('[WS-Adapter] Sent full STATE_SYNC to reconnecting player', reconnectActorId, 'for session', sessionId)
+          } catch (err) {
+            console.error('[WS-Adapter] Failed to send full state to reconnecting player:', err)
+          }
+        }
+      })
+      unsubscribers.push(unsubConnection)
 
       isSetup = true
       console.log('[WS-Adapter] Set up with', unsubscribers.length, 'channel subscriptions')

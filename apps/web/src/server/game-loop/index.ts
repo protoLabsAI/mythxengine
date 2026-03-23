@@ -15,6 +15,7 @@ import { getToolRegistry } from "./registry";
 import { getGameLoopContext } from "./context";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { triggerNarration } from "./narrator";
+import { publishStateSync } from "./sync";
 import {
   startAutoMode,
   stopAutoMode,
@@ -151,6 +152,10 @@ export function startGameLoop(): void {
             sessionId
           )
         );
+
+        // Publish atomic STATE_SYNC so all connected clients receive the full,
+        // consistent game state after every tool execution (multiplayer sync).
+        publishStateSync(sessionId);
 
         // Trigger narrative generation asynchronously — game state is already
         // published above and must not wait for the AI narrative call.
