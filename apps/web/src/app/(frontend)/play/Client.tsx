@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
@@ -9,10 +10,7 @@ import { cn } from "@/lib/utils";
 import { PixelWindow } from "@/components/fantasy";
 import { GameMenuLayout } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  type SessionData,
-  type SessionStatus,
-} from "@/components/play-hub";
+import { type SessionData, type SessionStatus } from "@/components/play-hub";
 
 /**
  * Zod schema for API response validation
@@ -40,7 +38,9 @@ const SessionsResponseSchema = z.object({
 const VALID_SESSION_STATUSES: SessionData["status"][] = ["active", "paused", "ended"];
 
 function isValidSessionStatus(status: unknown): status is SessionData["status"] {
-  return typeof status === "string" && VALID_SESSION_STATUSES.includes(status as SessionData["status"]);
+  return (
+    typeof status === "string" && VALID_SESSION_STATUSES.includes(status as SessionData["status"])
+  );
 }
 
 /**
@@ -123,8 +123,9 @@ export function PlayPageClient() {
     };
   }, []);
 
+  const router = useRouter();
   const handleSessionClick = (sessionId: string) => {
-    console.log("[PlayHub] Session clicked:", sessionId);
+    router.push(`/solo/${sessionId}`);
   };
 
   return (
@@ -224,7 +225,11 @@ export function PlayPageClient() {
           {/* Available Games — not available in solo/local mode */}
           <PixelWindow title="AVAILABLE GAMES" variant="simple">
             <div className="py-4 px-2 text-center">
-              <Icon name="ui-lock" size="md" className="mx-auto mb-2 text-[var(--foreground-muted)]/40" />
+              <Icon
+                name="ui-lock"
+                size="md"
+                className="mx-auto mb-2 text-[var(--foreground-muted)]/40"
+              />
               <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
                 Multiplayer coming soon
               </p>
@@ -293,13 +298,7 @@ function QuickActionCard({
 /**
  * Session row component
  */
-function SessionRow({
-  session,
-  onClick,
-}: {
-  session: SessionData;
-  onClick: () => void;
-}) {
+function SessionRow({ session, onClick }: { session: SessionData; onClick: () => void }) {
   const statusColors: Record<SessionStatus, string> = {
     active: "bg-[var(--success)]",
     paused: "bg-[var(--warning)]",
