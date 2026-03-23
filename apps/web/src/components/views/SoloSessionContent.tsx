@@ -85,7 +85,7 @@ export interface SoloSessionContentProps {
  */
 export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionContentProps) {
   const { state } = useGameState();
-  const { sendMessage, messages, isStreaming, status, stop, addToolOutput } = useRpgAgent(
+  const { sendMessage, messages, chatMessages, systemEvents, isStreaming, status, stop, addToolOutput } = useRpgAgent(
     sessionId,
     worldId
   );
@@ -182,7 +182,8 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
       aiParty={aiParty}
       sceneSummary={undefined}
       location={undefined}
-      messages={messages}
+      messages={chatMessages}
+      systemEvents={systemEvents}
       sendMessage={sendMessage}
       isStreaming={isStreaming}
       status={status}

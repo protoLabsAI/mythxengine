@@ -11,6 +11,7 @@ import { HudBar } from "@/components/game/HudBar";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { cn } from "@/lib/utils";
+import type { SystemEvent } from "@/hooks/use-rpg-agent";
 
 /**
  * Props for SoloView component
@@ -43,6 +44,8 @@ export interface SoloViewProps {
   stop: () => void;
   /** Add tool output for interactive tool calls */
   addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
+  /** System events from useRpgAgent for game log display */
+  systemEvents?: SystemEvent[];
 }
 
 /**
@@ -79,6 +82,7 @@ export function SoloView({
   location,
   className,
   messages,
+  systemEvents = [],
   sendMessage,
   isStreaming,
   status: _status,
@@ -86,7 +90,8 @@ export function SoloView({
   addToolOutput,
 }: SoloViewProps) {
   const { state, getCharacter, setPlayMode } = useGameState();
-  const playMode = state.playMode ?? "interactive";
+  // Default auto-mode to OFF: only show as active when explicitly set to 'auto'
+  const playMode = state.playMode === "auto" ? "auto" : "interactive";
   const [inputValue, setInputValue] = useState("");
   const [inputDisabled, setInputDisabled] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -259,7 +264,7 @@ export function SoloView({
           {MainContent}
         </main>
 
-        <GameLogDrawer defaultOpen={false}>
+        <GameLogDrawer defaultOpen={false} systemEvents={systemEvents}>
           <GameEventFeed sessionId={sessionId} />
         </GameLogDrawer>
       </div>
