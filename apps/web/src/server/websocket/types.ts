@@ -16,6 +16,11 @@ import type { WebSocket } from 'ws'
 export type ConnectionRole = 'gm' | 'player' | 'shared'
 
 /**
+ * Player presence status
+ */
+export type PresenceStatus = 'online' | 'idle' | 'offline'
+
+/**
  * Extended WebSocket interface with connection metadata
  */
 export interface ExtendedWebSocket extends WebSocket {
@@ -29,6 +34,14 @@ export interface ExtendedWebSocket extends WebSocket {
   actorId?: string
   /** Session ID this connection belongs to */
   sessionId?: string
+  /** Player ID for presence tracking */
+  playerId?: string
+  /** Display name for presence tracking */
+  playerName?: string
+  /** Timestamp of last activity (ms) for idle detection */
+  lastActiveAt?: number
+  /** Current presence status */
+  status?: PresenceStatus
 }
 
 /**
