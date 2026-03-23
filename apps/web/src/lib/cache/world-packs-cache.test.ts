@@ -129,7 +129,7 @@ describe("WorldPacksCacheManager.init()", () => {
           if (typeof req.onerror === "function") {
             // Call with an event-like object that has target.error
             const fakeEvent = { target: req };
-            (req.onerror as unknown as (e: Event) => void)(fakeEvent);
+            (req.onerror as unknown as (e: Event) => void)(fakeEvent as unknown as Event);
           }
         }, 0);
         return req as unknown as IDBOpenDBRequest;

@@ -22,6 +22,7 @@ import { z } from "zod";
 import { getDb, getSessionMeta, worldExists } from "@rpg-mcp/storage";
 import { join } from "path";
 import { getEventBus, closeEventBus, Channels } from "./src/server/eventBus";
+import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
 
 // Shared SQLite database
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
@@ -96,6 +97,9 @@ function validateServiceToken(req: IncomingMessage): boolean {
 app.prepare().then(async () => {
   // Ensure data directory exists on startup
   mkdirSync("./data", { recursive: true });
+
+  // Start the game loop service singleton
+  startGameLoop();
 
   const server = createServer(async (req, res) => {
     try {
@@ -402,6 +406,9 @@ app.prepare().then(async () => {
     console.log("[Server] Shutting down...");
 
     clearInterval(pingInterval);
+
+    // Stop game loop service
+    stopGameLoop();
 
     // Close all WebSocket connections
     wss.clients.forEach((ws) => {
