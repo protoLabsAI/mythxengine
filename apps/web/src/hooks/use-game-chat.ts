@@ -13,8 +13,17 @@ const STORAGE_PREFIX = "mythx-chat-";
 
 function saveChatHistory(sessionId: string, messages: UIMessage[]): void {
   try {
-    // Only save user + assistant text messages (skip tool-only messages to save space)
-    const toSave = messages.filter((m) => m.role === "user" || m.role === "assistant");
+    // Only save user + assistant text messages, excluding [SYSTEM:*] commands
+    const toSave = messages.filter((m) => {
+      if (m.role !== "user" && m.role !== "assistant") return false;
+      if (m.role === "user") {
+        const text = m.parts?.find(
+          (p): p is { type: "text"; text: string } => p.type === "text"
+        )?.text;
+        if (text?.startsWith("[SYSTEM:")) return false;
+      }
+      return true;
+    });
     localStorage.setItem(STORAGE_PREFIX + sessionId, JSON.stringify(toSave));
   } catch {
     // localStorage full or unavailable — silently ignore
@@ -25,7 +34,18 @@ function loadChatHistory(sessionId: string): UIMessage[] | null {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + sessionId);
     if (!raw) return null;
-    return JSON.parse(raw) as UIMessage[];
+    const parsed = JSON.parse(raw) as UIMessage[];
+    // Filter out [SYSTEM:*] messages that may have been persisted from older sessions.
+    // AI SDK v6 rejects these with a ModelMessage[] schema error.
+    return parsed.filter((msg) => {
+      if (msg.role === "user") {
+        const text = msg.parts?.find(
+          (p): p is { type: "text"; text: string } => p.type === "text"
+        )?.text;
+        if (text?.startsWith("[SYSTEM:")) return false;
+      }
+      return true;
+    });
   } catch {
     return null;
   }
