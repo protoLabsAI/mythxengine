@@ -6,7 +6,7 @@ import { useGameState } from "@/contexts/GameStateContext";
 import { type AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { HudBar } from "@/components/game/HudBar";
 import { NarrativeChat } from "@/components/game/NarrativeChat";
-import { ArtifactPanel } from "@/components/game/ArtifactPanel";
+import { GameLoopView } from "@/components/views/GameLoopView";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { useResizablePane } from "@/hooks/useResizablePane";
@@ -136,9 +136,9 @@ export function SoloView({
       <div className="flex-1 flex overflow-hidden">
         {/* Split pane container — artifact (left) + narrative (right) */}
         <main className="flex-1 flex overflow-hidden" data-split-container="true">
-          {/* Left: Artifact Panel */}
+          {/* Left: Scene Panel (replaces Artifact Panel) */}
           <div className="overflow-hidden flex-shrink-0" style={{ width: `${splitPercent}%` }}>
-            <ArtifactPanel messages={messages} className="h-full" />
+            <GameLoopView messages={messages} sendMessage={handleNarrativeSend} className="h-full" />
           </div>
 
           {/* Vertical drag handle */}

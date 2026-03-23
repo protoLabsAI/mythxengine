@@ -179,3 +179,10 @@ export {
   ScenePacingPanel,
   type ScenePacingPanelProps,
 } from "./ScenePacingPanel";
+
+// Scene panel (persistent scene display)
+export {
+  ScenePanel,
+  type ScenePanelProps,
+  type SceneLocation,
+} from "./ScenePanel";
