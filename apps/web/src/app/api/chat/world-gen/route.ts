@@ -17,7 +17,7 @@
  * sequential tool calls (seed -> content types -> assembly).
  */
 
-import { streamText, stepCountIs } from "ai";
+import { streamText, stepCountIs, convertToModelMessages } from "ai";
 import { allSharedTools } from "@rpg-mcp/tools";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
@@ -61,8 +61,26 @@ export async function POST(req: Request) {
     // Build world gen system prompt
     const systemPrompt = await buildWorldGenSystemPrompt(sessionId, campaignSeed, tier);
 
+    // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.
+    // Messages arrive in UIMessage format (parts[]) from DefaultChatTransport.
+    const filteredUIMessages = messages.filter(
+      (msg: { role?: string; parts?: Array<{ type?: string; text?: string }> }) => {
+        if (msg.role === "system") return false;
+        if (msg.role === "user" && msg.parts) {
+          const textPart = msg.parts.find((p) => p.type === "text");
+          if ((textPart as { text?: string })?.text?.startsWith("[SYSTEM:")) return false;
+        }
+        return true;
+      }
+    );
+
+    // Convert UIMessage[] → ModelMessage[] for streamText.
+    // streamText expects ModelMessage format (with content as string/array),
+    // not UIMessage format (with parts, id, etc.).
+    const modelMessages = await convertToModelMessages(filteredUIMessages, { tools });
+
     console.log(
-      `[/api/chat/world-gen] Session: ${sessionId}, Tier: ${tier}, Tools: ${Object.keys(tools).length}`
+      `[/api/chat/world-gen] Session: ${sessionId}, Tier: ${tier}, Tools: ${Object.keys(tools).length}, UIMessages: ${filteredUIMessages.length}, ModelMessages: ${modelMessages.length}`
     );
 
     // Get the AI model
@@ -72,7 +90,7 @@ export async function POST(req: Request) {
     const result = streamText({
       model,
       system: systemPrompt,
-      messages,
+      messages: modelMessages,
       tools,
       stopWhen: stepCountIs(30),
     });
