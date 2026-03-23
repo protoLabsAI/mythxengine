@@ -208,7 +208,7 @@ export async function POST(req: Request): Promise<Response> {
       model,
       system: systemPrompt,
       messages: [{ role: "user", content: contextMessage }],
-      maxTokens: 256,
+      maxOutputTokens: 256,
     });
 
     return result.toTextStreamResponse();
