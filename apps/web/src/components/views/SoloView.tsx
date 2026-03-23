@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useCallback } from "react";
 import type { UIMessage, ChatStatus } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
-import { GameChatMessages } from "@/components/chat";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { type AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { HudBar } from "@/components/game/HudBar";
+import { NarrativeChat } from "@/components/game/NarrativeChat";
+import { ArtifactPanel } from "@/components/game/ArtifactPanel";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
+import { useResizablePane } from "@/hooks/useResizablePane";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,31 +46,23 @@ export interface SoloViewProps {
 }
 
 /**
- * SoloView - Chat-first RPG game interface
+ * SoloView - Split-pane RPG game interface
  *
- * Layout with a top HUD bar and AI SDK chat as the primary game surface:
- * - HUD Bar (top): Player HP, party HP, time, location, AUTO badge, settings
- * - Chat (center): Game chat — narrative, dice cards, dialogue, combat inline
- * - Game Event Feed (right): Collapsible event cards
- *
- * Renders message.parts directly via GameChatMessages for inline tool cards.
- *
- * Layout structure:
+ * Layout:
  * ```
- * +-----------------------------------------------------+--------------+
- * |  HUD BAR: [Roz 11/11] [Marco 12/12 | Dez 14/14]   |              |
- * |           Day 1, 10:47 PM  The Rusty Tap  [AUTO] ⚙ |              |
- * +-----------------------------------------------------+  GAME LOG    |
- * |         GAME CHAT                                   |  (drawer)    |
- * |  +-------------------------------------------+     | +----------+ |
- * |  |  Game narrative, dice rolls, dialogue,    |     | | Events   | |
- * |  |  shop, combat — all inline in chat        |     | | Feed     | |
- * |  +-------------------------------------------+     | +----------+ |
- * |  +-------------------------------------------+     |              |
- * |  |           Chat Input                      |     |              |
- * |  +-------------------------------------------+     |              |
- * +-----------------------------------------------------+--------------+
+ * +----------------------------------------------------------+-----------+
+ * |  HUD BAR: [Roz 11/11] [Marco 12/12]  Day 1  Rusty Tap  |           |
+ * +------------------------------+---------------------------+  GAME LOG |
+ * |  NARRATIVE CHAT (60%)        |  ARTIFACT PANEL (40%)     |  (drawer) |
+ * |  Story text, dialogue,       |  Character portrait,      |           |
+ * |  dice rolls, combat inline   |  scene images, dice,      |           |
+ * |  [  drag handle  ]           |  inventory, mini-map      |           |
+ * |  [ Player input bar ]        |                           |           |
+ * +------------------------------+---------------------------+-----------+
  * ```
+ *
+ * The center pane is resizable via a drag handle between the two panels.
+ * Default split: 60% narrative / 40% artifacts.
  */
 export function SoloView({
   sessionId,
@@ -81,15 +73,12 @@ export function SoloView({
   messages,
   sendMessage,
   isStreaming,
-  status: _status,
+  status,
   stop,
   addToolOutput,
 }: SoloViewProps) {
   const { state, getCharacter, setPlayMode } = useGameState();
   const playMode = state.playMode ?? "interactive";
-  const [inputValue, setInputValue] = useState("");
-  const [inputDisabled, setInputDisabled] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const { combat, time } = state;
   const myCharacter = getCharacter(characterId);
@@ -98,150 +87,38 @@ export function SoloView({
   // Resolve live HP for party members from GameStateContext for real-time updates
   const partyMembers = aiParty.map((member) => getCharacter(member.id) ?? member);
 
-  // Handle sending messages
-  const handleSubmit = useCallback(
-    async (e?: React.FormEvent) => {
-      e?.preventDefault();
-      const trimmed = inputValue.trim();
-      if (!trimmed || isStreaming || inputDisabled) return;
-      setInputValue("");
-      // If in auto mode, switch back to interactive before sending the user's message
-      if (playMode === "auto") {
+  // Resizable split pane (default 60/40)
+  const { leftPercent, isDragging, handleMouseDown } = useResizablePane({
+    defaultLeftPercent: 60,
+    minLeftPercent: 30,
+    maxLeftPercent: 75,
+  });
+
+  // Wrapped sendMessage: if in auto mode when user submits, switch to interactive first
+  const handleNarrativeSend = useCallback(
+    async (message?: { text: string; messageId?: string }, options?: { body?: object }) => {
+      if (message?.text && !message.text.startsWith("[SYSTEM:") && playMode === "auto") {
         setPlayMode("interactive");
         await sendMessage({ text: "[SYSTEM:SET_PLAY_MODE] mode=interactive" });
       }
-      await sendMessage({ text: trimmed });
-      inputRef.current?.focus();
+      await sendMessage(message, options);
     },
-    [inputValue, sendMessage, isStreaming, inputDisabled, playMode, setPlayMode]
+    [sendMessage, playMode, setPlayMode]
   );
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        handleSubmit();
-      }
-    },
-    [handleSubmit]
-  );
-
-  // Track whether an interactive tool is active (disables input)
-  const handleInteractiveStateChange = useCallback((hasActiveInteraction: boolean) => {
-    setInputDisabled(hasActiveInteraction);
-  }, []);
-
-  // Main Content — AI SDK powered chat with message.parts rendering
-  const MainContent = (
-    <div
-      className={cn(
-        "h-full flex flex-col rounded-none",
-        "border-4 border-[var(--primary)]",
-        "shadow-pixel-raised"
-      )}
-      style={{ background: "var(--surface)" }}
-    >
-      {/* Header */}
-      <div
-        className="px-4 py-2 border-b-2 flex items-center justify-between flex-shrink-0"
-        style={{
-          background: "var(--primary)",
-          borderColor: "var(--accent)",
-        }}
-      >
-        <h3
-          className="font-pixel text-[10px] uppercase tracking-wider"
-          style={{ color: "var(--primary-foreground)" }}
-        >
-          Adventure
-        </h3>
-        <div className="flex items-center gap-2">
-          {isStreaming && (
-            <span
-              className="font-pixel text-[8px] uppercase animate-pixel-pulse"
-              style={{ color: "var(--primary-foreground)" }}
-            >
-              Thinking...
-            </span>
-          )}
-          {/* Play mode toggle button */}
-          <button
-            type="button"
-            onClick={async () => {
-              const newMode = playMode === "auto" ? "interactive" : "auto";
-              setPlayMode(newMode);
-              await sendMessage({ text: `[SYSTEM:SET_PLAY_MODE] mode=${newMode}` });
-            }}
-            className={cn(
-              "font-pixel text-[8px] uppercase px-2 py-0.5 border-2 transition-colors",
-              playMode === "auto"
-                ? "border-[var(--accent)] text-[var(--primary)] bg-[var(--accent)]/30 hover:bg-[var(--accent)]/20"
-                : "border-[var(--primary-foreground)]/40 text-[var(--primary-foreground)]/70 hover:text-[var(--primary-foreground)]"
-            )}
-            title={playMode === "auto" ? "Switch to interactive mode" : "Switch to auto mode"}
-          >
-            {playMode === "auto" ? "◉ Auto" : "○ Auto"}
-          </button>
-        </div>
-      </div>
-
-      {/* Messages area — renders message.parts with inline tool cards */}
-      <GameChatMessages
-        messages={messages}
-        isStreaming={isStreaming}
-        addToolOutput={addToolOutput}
-        onInteractiveStateChange={handleInteractiveStateChange}
-      />
-
-      {/* Input area */}
-      <form
-        onSubmit={handleSubmit}
-        className="flex-shrink-0 p-2 border-t-2"
-        style={{ borderColor: "var(--primary)" }}
-      >
-        <div className="flex gap-2">
-          <Input
-            ref={inputRef}
-            variant="pixel"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              inputDisabled
-                ? "Awaiting response..."
-                : isMyTurn
-                  ? "It's your turn! What do you do?"
-                  : "What do you do?"
-            }
-            disabled={inputDisabled || isStreaming}
-            className="flex-1 text-sm"
-          />
-          {isStreaming ? (
-            <Button type="button" variant="pixel" size="sm" pixelFont onClick={stop}>
-              Stop
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              variant="pixel"
-              size="sm"
-              pixelFont
-              disabled={!inputValue.trim() || inputDisabled}
-            >
-              Act
-            </Button>
-          )}
-        </div>
-      </form>
-    </div>
-  );
+  // Play mode toggle — switches mode and notifies agent
+  const handleTogglePlayMode = useCallback(async () => {
+    const newMode = playMode === "auto" ? "interactive" : "auto";
+    setPlayMode(newMode);
+    await sendMessage({ text: `[SYSTEM:SET_PLAY_MODE] mode=${newMode}` });
+  }, [playMode, setPlayMode, sendMessage]);
 
   return (
     <div
       className={cn("h-full flex flex-col", className)}
       style={{ background: "var(--background)" }}
     >
-      {/* HUD Bar — replaces left sidebar panel */}
+      {/* HUD Bar — top status bar with character HP, time, location, etc. */}
       <HudBar
         character={myCharacter}
         partyMembers={partyMembers}
@@ -250,15 +127,82 @@ export function SoloView({
         playMode={playMode}
       />
 
-      {/* Main area: chat + right drawer */}
+      {/* Main area: split pane + right drawer */}
       <div
         className="flex-1 flex overflow-hidden"
         style={{ gap: "var(--spacing-2, 16px)" }}
       >
-        <main className="flex-1 overflow-hidden">
-          {MainContent}
+        {/* Split pane container — narrative (left) + artifact (right) */}
+        <main
+          className="flex-1 flex overflow-hidden"
+          data-split-container="true"
+        >
+          {/* Left: Narrative Chat (~60%) */}
+          <div
+            className="overflow-hidden flex-shrink-0"
+            style={{ width: `${leftPercent}%` }}
+          >
+            <NarrativeChat
+              messages={messages}
+              sendMessage={handleNarrativeSend}
+              isStreaming={isStreaming}
+              status={status}
+              stop={stop}
+              addToolOutput={addToolOutput}
+              playMode={playMode}
+              onTogglePlayMode={handleTogglePlayMode}
+              isMyTurn={isMyTurn}
+              className="h-full"
+            />
+          </div>
+
+          {/* Drag handle */}
+          <div
+            className={cn(
+              "flex-shrink-0 w-2 flex items-center justify-center cursor-col-resize",
+              "hover:bg-[var(--primary)]/20 transition-colors",
+              isDragging && "bg-[var(--primary)]/30"
+            )}
+            onMouseDown={handleMouseDown}
+            title="Drag to resize panels"
+            style={{ userSelect: "none" }}
+          >
+            {/* Visual indicator: three pixel dots */}
+            <div className="flex flex-col gap-1">
+              <div
+                className="w-1 h-1"
+                style={{
+                  background: "var(--foreground-muted)",
+                  opacity: isDragging ? 1 : 0.5,
+                }}
+              />
+              <div
+                className="w-1 h-1"
+                style={{
+                  background: "var(--foreground-muted)",
+                  opacity: isDragging ? 1 : 0.5,
+                }}
+              />
+              <div
+                className="w-1 h-1"
+                style={{
+                  background: "var(--foreground-muted)",
+                  opacity: isDragging ? 1 : 0.5,
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Right: Artifact Panel (~40%) */}
+          <div className="flex-1 overflow-hidden min-w-0">
+            <ArtifactPanel
+              messages={messages}
+              className="h-full"
+            />
+          </div>
         </main>
 
+        {/* Game Log Drawer — collapsible event feed on the far right */}
         <GameLogDrawer defaultOpen={false}>
           <GameEventFeed sessionId={sessionId} />
         </GameLogDrawer>
