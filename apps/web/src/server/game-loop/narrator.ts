@@ -251,7 +251,7 @@ async function generateNarrative(
   const { text } = await generateText({
     model,
     prompt,
-    maxTokens: 256,
+    maxOutputTokens: 256,
   });
 
   const narrative = text.trim();
