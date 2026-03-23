@@ -7,7 +7,7 @@
  * Does NOT parse chat messages. Used when the game loop drives
  * state directly (vs. the chat-based SoloView).
  *
- * Layout:
+ * Layout (no combat):
  * ```
  * +-------------------------------------------------------+-----------+
  * |  HUD BAR: [Roz 11/11] [Marco 12/12]  Day 1  Rusty Tap |           |
@@ -19,14 +19,22 @@
  * +-------------------------------------------------------+-----------+
  * ```
  *
- * If combat is active, a CombatStatus panel is shown above the event feed.
+ * Layout (combat active):
+ * ```
+ * +-------------------------------------------------------+-----------+
+ * |  HUD BAR                                              |           |
+ * +-------------------------------------------------------+  GAME LOG |
+ * |  COMBAT VIEW — TurnOrderBar + combatant cards +       |  (drawer) |
+ * |  action panel + combat log                            |           |
+ * +-------------------------------------------------------+-----------+
+ * ```
  */
 
 import type { UIMessage } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
 import { HudBar } from "@/components/game/HudBar";
 import { ScenePanel } from "@/components/game/ScenePanel";
-import { CombatStatus } from "@/components/game/CombatStatus";
+import { CombatView } from "@/components/game/CombatView";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { useResizablePane } from "@/hooks/useResizablePane";
@@ -56,6 +64,11 @@ export interface GameLoopViewProps {
 /**
  * GameLoopView — Renders the game interface entirely from GameStateContext.
  *
+ * When combat is active, the main content area is replaced by CombatView which
+ * shows the turn order bar, combatant cards, action selection panel, and combat log.
+ * When combat ends (combat is null or combat.active is false), the scene panel and
+ * event feed are restored automatically.
+ *
  * Scene panel displays current location with image (or placeholder),
  * connected locations as navigation options, and active NPCs.
  * Navigation triggers move actions via sendMessage.
@@ -63,7 +76,7 @@ export interface GameLoopViewProps {
  * Game events (dice, combat, character updates) are rendered from the
  * EventBus via GameEventFeed.
  *
- * HudBar and CombatStatus update in real-time as GameStateContext changes.
+ * HudBar updates in real-time as GameStateContext changes.
  */
 export function GameLoopView({
   sessionId,
@@ -77,6 +90,7 @@ export function GameLoopView({
 
   const { combat, time } = state;
   const myCharacter = getCharacter(characterId);
+  const isCombatActive = combat?.active === true;
 
   // Resolve AI party members (all non-player characters)
   const partyMembers = state.characters.filter(
@@ -84,6 +98,7 @@ export function GameLoopView({
   );
 
   // Resizable split pane — scene panel (left) / event feed (right)
+  // Only used when combat is NOT active
   const { splitPercent, isDragging, handleMouseDown } = useResizablePane({
     defaultPercent: 40,
     minPercent: 25,
@@ -105,70 +120,80 @@ export function GameLoopView({
         playMode={state.playMode ?? "interactive"}
       />
 
-      {/* Main area: left scene panel + right event feed + game log drawer */}
+      {/* Main area */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Split pane container */}
-        <main className="flex-1 flex overflow-hidden" data-split-container="true">
-          {/* Left: Scene Panel — location image, NPCs, navigation */}
-          <div className="overflow-hidden flex-shrink-0" style={{ width: `${splitPercent}%` }}>
-            <ScenePanel
-              messages={messages ?? []}
-              sendMessage={sendMessage ?? (async () => {})}
-              className="h-full"
-            />
-          </div>
+        {isCombatActive && combat ? (
+          /* ── Combat mode: full-screen CombatView ── */
+          <>
+            <main className="flex-1 overflow-hidden">
+              <CombatView
+                combat={combat}
+                sessionId={sessionId}
+                characterId={characterId}
+                sendMessage={sendMessage ?? (async () => {})}
+                className="h-full"
+              />
+            </main>
 
-          {/* Vertical drag handle */}
-          <div
-            className={cn(
-              "flex-shrink-0 w-2 flex items-center justify-center cursor-col-resize",
-              "hover:bg-[var(--primary)]/20",
-              isDragging && "bg-[var(--primary)]/30"
-            )}
-            onMouseDown={handleMouseDown}
-            title="Drag to resize panels"
-            style={{ userSelect: "none" }}
-          >
-            <div className="flex flex-col gap-1">
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
-            </div>
-          </div>
-
-          {/* Right: Event Feed + optional Combat Status */}
-          <div className="flex-1 overflow-hidden min-w-0 flex flex-col">
-            {/* Combat Status — shown when combat is active */}
-            {combat?.active && (
-              <div className="flex-shrink-0 border-b border-[var(--foreground-muted)]/20">
-                <CombatStatus
-                  combat={combat}
-                  variant="compact"
-                  className="p-2"
+            {/* Game Log Drawer still accessible during combat */}
+            <GameLogDrawer defaultOpen={false}>
+              <GameEventFeed sessionId={sessionId} />
+            </GameLogDrawer>
+          </>
+        ) : (
+          /* ── Scene mode: split scene panel + event feed ── */
+          <>
+            <main className="flex-1 flex overflow-hidden" data-split-container="true">
+              {/* Left: Scene Panel — location image, NPCs, navigation */}
+              <div className="overflow-hidden flex-shrink-0" style={{ width: `${splitPercent}%` }}>
+                <ScenePanel
+                  messages={messages ?? []}
+                  sendMessage={sendMessage ?? (async () => {})}
+                  className="h-full"
                 />
               </div>
-            )}
 
-            {/* Game Event Feed — driven by EventBus events */}
-            <div className="flex-1 overflow-y-auto">
+              {/* Vertical drag handle */}
+              <div
+                className={cn(
+                  "flex-shrink-0 w-2 flex items-center justify-center cursor-col-resize",
+                  "hover:bg-[var(--primary)]/20",
+                  isDragging && "bg-[var(--primary)]/30"
+                )}
+                onMouseDown={handleMouseDown}
+                title="Drag to resize panels"
+                style={{ userSelect: "none" }}
+              >
+                <div className="flex flex-col gap-1">
+                  <div
+                    className="w-1 h-1"
+                    style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
+                  />
+                  <div
+                    className="w-1 h-1"
+                    style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
+                  />
+                  <div
+                    className="w-1 h-1"
+                    style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
+                  />
+                </div>
+              </div>
+
+              {/* Right: Game Event Feed */}
+              <div className="flex-1 overflow-hidden min-w-0 flex flex-col">
+                <div className="flex-1 overflow-y-auto">
+                  <GameEventFeed sessionId={sessionId} />
+                </div>
+              </div>
+            </main>
+
+            {/* Game Log Drawer — collapsible event feed */}
+            <GameLogDrawer defaultOpen={false}>
               <GameEventFeed sessionId={sessionId} />
-            </div>
-          </div>
-        </main>
-
-        {/* Game Log Drawer — collapsible event feed */}
-        <GameLogDrawer defaultOpen={false}>
-          <GameEventFeed sessionId={sessionId} />
-        </GameLogDrawer>
+            </GameLogDrawer>
+          </>
+        )}
       </div>
     </div>
   );
