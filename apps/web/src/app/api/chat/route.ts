@@ -8,7 +8,7 @@
  * and the same system prompt assembly from @rpg-mcp/prompts.
  *
  * Request body:
- * - messages: AI SDK message array
+ * - messages: AI SDK UIMessage array (from useChat's DefaultChatTransport)
  * - sessionId: Game session ID
  * - worldPackId?: Active world pack ID
  * - phase?: Game phase override (auto-detected if omitted)
@@ -20,10 +20,11 @@
  * 2. Converts shared tools to AI SDK format
  * 3. Adds client-side interactive tools (no execute, stream pauses)
  * 4. Assembles the system prompt based on game phase
- * 5. Streams the response with up to 20 tool-call steps
+ * 5. Converts UIMessages → ModelMessages (critical for v6 compatibility)
+ * 6. Streams the response with up to 20 tool-call steps
  */
 
-import { streamText, stepCountIs } from "ai";
+import { streamText, stepCountIs, convertToModelMessages } from "ai";
 import { allSharedTools } from "@rpg-mcp/tools";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
@@ -40,12 +41,10 @@ function gamePhaseToToolPhase(phase: GamePhase): ToolPhase {
   switch (phase) {
     case "session-selection":
     case "world-creation":
-      // During setup, expose exploration tools (session/character management)
       return "exploration";
     case "character-creation":
       return "exploration";
     case "gameplay":
-      // Default to exploration; combat/dialogue switching happens at client level
       return "exploration";
   }
 }
@@ -68,27 +67,6 @@ export async function POST(req: Request) {
         headers: { "Content-Type": "application/json" },
       });
     }
-
-    // Filter out system-role messages and [SYSTEM:*] user messages.
-    // AI SDK v6's streamText rejects role:"system" in the messages array — system
-    // content must go in the `system` parameter. Also filter internal control
-    // messages (e.g. [SYSTEM:START], [SYSTEM:SET_PLAY_MODE]).
-    const filteredMessages = messages.filter((msg: { role?: string; content?: unknown }) => {
-      // Drop system-role messages entirely — they don't belong in the messages array
-      if (msg.role === "system") return false;
-      if (msg.role !== "user") return true;
-      // Check if the message content starts with [SYSTEM:
-      if (typeof msg.content === "string") return !msg.content.startsWith("[SYSTEM:");
-      if (Array.isArray(msg.content)) {
-        return !msg.content.some(
-          (part: { type?: string; text?: string }) =>
-            part.type === "text" &&
-            typeof part.text === "string" &&
-            part.text.startsWith("[SYSTEM:")
-        );
-      }
-      return true;
-    });
 
     if (!sessionId || typeof sessionId !== "string") {
       return new Response(JSON.stringify({ error: "sessionId is required" }), {
@@ -138,8 +116,28 @@ export async function POST(req: Request) {
       playMode,
     });
 
+    // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.
+    // Messages arrive in UIMessage format (parts[]) from DefaultChatTransport.
+    const filteredUIMessages = messages.filter(
+      (msg: { role?: string; parts?: Array<{ type?: string; text?: string }> }) => {
+        // Drop system-role messages — they don't belong in the messages array
+        if (msg.role === "system") return false;
+        // Drop [SYSTEM:*] user messages (internal control messages)
+        if (msg.role === "user" && msg.parts) {
+          const textPart = msg.parts.find((p) => p.type === "text");
+          if ((textPart as { text?: string })?.text?.startsWith("[SYSTEM:")) return false;
+        }
+        return true;
+      }
+    );
+
+    // Convert UIMessage[] → ModelMessage[] for streamText.
+    // DefaultChatTransport sends UIMessage format (with parts, id, etc.) but
+    // streamText expects ModelMessage format (with content as string/array).
+    const modelMessages = await convertToModelMessages(filteredUIMessages, { tools });
+
     console.log(
-      `[/api/chat] Session: ${sessionId}, Phase: ${phase}, Tool phase: ${toolPhase}, Tools: ${Object.keys(tools).length}, Messages: ${filteredMessages.length}`
+      `[/api/chat] Session: ${sessionId}, Phase: ${phase}, Tools: ${Object.keys(tools).length}, UIMessages: ${filteredUIMessages.length}, ModelMessages: ${modelMessages.length}`
     );
 
     // Get the AI model
@@ -149,7 +147,7 @@ export async function POST(req: Request) {
     const result = streamText({
       model,
       system: systemPrompt,
-      messages: filteredMessages,
+      messages: modelMessages,
       tools,
       stopWhen: stepCountIs(20),
     });
