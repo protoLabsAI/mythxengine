@@ -138,7 +138,13 @@ export function SoloView({
         <main className="flex-1 flex overflow-hidden" data-split-container="true">
           {/* Left: Scene Panel (replaces Artifact Panel) */}
           <div className="overflow-hidden flex-shrink-0" style={{ width: `${splitPercent}%` }}>
-            <GameLoopView messages={messages} sendMessage={handleNarrativeSend} className="h-full" />
+            <GameLoopView
+              sessionId={sessionId}
+              characterId={characterId}
+              messages={messages}
+              sendMessage={handleNarrativeSend}
+              className="h-full"
+            />
           </div>
 
           {/* Vertical drag handle */}

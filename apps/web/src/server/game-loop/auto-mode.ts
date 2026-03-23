@@ -50,12 +50,10 @@ export interface Decision {
 
 const DecisionSchema = z.object({
   tool: z.string().describe("The exact tool name to invoke from the available tool list"),
-  input: z.record(z.unknown()).describe(
-    "Tool input parameters as an object. Always include sessionId."
-  ),
-  reasoning: z.string().optional().describe(
-    "One sentence explaining why this action was chosen"
-  ),
+  input: z
+    .record(z.unknown())
+    .describe("Tool input parameters as an object. Always include sessionId."),
+  reasoning: z.string().optional().describe("One sentence explaining why this action was chosen"),
 });
 
 // ---------------------------------------------------------------------------
@@ -92,10 +90,7 @@ function getOrCreate(sessionId: string): AutoModeSession {
 /**
  * Build a concise game-state prompt for the AI decision engine.
  */
-async function buildDecisionContext(
-  sessionId: string,
-  ctx: ToolContext
-): Promise<string> {
+async function buildDecisionContext(sessionId: string, ctx: ToolContext): Promise<string> {
   const session = await ctx.sessions.get(sessionId);
   if (!session) {
     return `Session ${sessionId} — no state available.`;
@@ -205,10 +200,7 @@ function buildToolList(): string {
  * @param ctx - ToolContext (for session/world data access)
  * @returns Structured decision with tool name and input
  */
-export async function decideNextAction(
-  sessionId: string,
-  ctx: ToolContext
-): Promise<Decision> {
+export async function decideNextAction(sessionId: string, ctx: ToolContext): Promise<Decision> {
   const stateContext = await buildDecisionContext(sessionId, ctx);
   const toolList = buildToolList();
 
@@ -235,7 +227,7 @@ export async function decideNextAction(
     model,
     schema: DecisionSchema,
     prompt,
-    maxTokens: 512,
+    maxOutputTokens: 512,
   });
 
   // Ensure sessionId is always present in the input
@@ -271,9 +263,7 @@ async function executeTick(sessionId: string): Promise<void> {
     // Verify session still has auto-mode enabled
     const sessionState = await ctx.sessions.get(sessionId);
     if (!sessionState || sessionState.playMode !== "auto") {
-      console.log(
-        `[AutoMode] Session "${sessionId}" is no longer in auto mode — stopping`
-      );
+      console.log(`[AutoMode] Session "${sessionId}" is no longer in auto mode — stopping`);
       stopAutoMode(sessionId);
       return;
     }
@@ -354,9 +344,7 @@ export function startAutoMode(
     }
   }, tickIntervalMs);
 
-  console.log(
-    `[AutoMode] Started for session "${sessionId}" with ${tickIntervalMs}ms interval`
-  );
+  console.log(`[AutoMode] Started for session "${sessionId}" with ${tickIntervalMs}ms interval`);
 }
 
 /**
@@ -409,10 +397,7 @@ export function getAutoModeStatus(sessionId: string): AutoModeStatus {
  * Apply a control message to a session.
  * Convenience function for handling EventBus control messages.
  */
-export function applyAutoModeCommand(
-  sessionId: string,
-  message: AutoModeControlMessage
-): void {
+export function applyAutoModeCommand(sessionId: string, message: AutoModeControlMessage): void {
   switch (message.command) {
     case "start":
       startAutoMode(sessionId, message.tickIntervalMs);

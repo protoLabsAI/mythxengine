@@ -161,9 +161,7 @@ async function buildNarrativePrompt(
     }
 
     if (session.combat) {
-      lines.push(
-        `## Combat State\nRound ${session.combat.round ?? 1}. Current combatants active.`
-      );
+      lines.push(`## Combat State\nRound ${session.combat.round ?? 1}. Current combatants active.`);
     }
 
     if (session.worldState && Object.keys(session.worldState).length > 0) {
@@ -251,7 +249,7 @@ async function generateNarrative(
   const { text } = await generateText({
     model,
     prompt,
-    maxTokens: 256,
+    maxOutputTokens: 256,
   });
 
   const narrative = text.trim();
