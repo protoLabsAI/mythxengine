@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { GameDB } from "../game-db";
-import { GameDBError, GameState } from "../../types/game-db";
+import { GameState } from "../../types/game-db";
 
 function makeGameState(overrides: Partial<GameState> = {}): GameState {
   return {
