@@ -30,7 +30,7 @@
 
 import { useState } from "react";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import type { CombatSnapshot, CombatantSnapshot } from "@rpg-mcp/types";
+import type { CombatSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
 import { TurnOrderBar } from "./TurnOrderBar";
 import { CombatantCard } from "./CombatantCard";
@@ -274,11 +274,7 @@ export function CombatView({
                     combatant={c}
                     isCurrentTurn={c.id === currentTurnId}
                     isSelected={c.id === selectedTargetId}
-                    isTargetable={
-                      isMyTurn &&
-                      selectedAction?.requiresTarget === true &&
-                      c.hp > 0
-                    }
+                    isTargetable={isMyTurn && selectedAction?.requiresTarget === true && c.hp > 0}
                     onClick={() => setSelectedTargetId(c.id)}
                   />
                 ))}
@@ -362,9 +358,7 @@ export function CombatView({
                 )}
               >
                 <span className="text-[10px] font-pixel">
-                  {selectedTarget
-                    ? `⟶ ${selectedTarget.name}`
-                    : "Click an enemy to select target"}
+                  {selectedTarget ? `⟶ ${selectedTarget.name}` : "Click an enemy to select target"}
                 </span>
               </div>
             </div>

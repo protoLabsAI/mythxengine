@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
-import { pixelSurface, pixelSurfaceInteractive } from "@/lib/styles";
+import { pixelSurfaceInteractive } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { StressBarCompact } from "./StressBar";
 import { ConditionBadge } from "./ConditionBadge";
@@ -69,7 +69,10 @@ function PortraitPlaceholder({
       aria-hidden
     >
       <span
-        className={cn(textClasses, isPlayer ? "text-[var(--info)]" : "text-[var(--foreground-secondary)]")}
+        className={cn(
+          textClasses,
+          isPlayer ? "text-[var(--info)]" : "text-[var(--foreground-secondary)]"
+        )}
       >
         {name.charAt(0).toUpperCase()}
       </span>
@@ -93,11 +96,14 @@ function Portrait({
 
   if (portraitUrl) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={portraitUrl}
         alt={character.name}
-        className={cn(sizeClasses, "rounded-none object-cover border-2 flex-shrink-0", "border-[var(--foreground-muted)]/30")}
+        className={cn(
+          sizeClasses,
+          "rounded-none object-cover border-2 flex-shrink-0",
+          "border-[var(--foreground-muted)]/30"
+        )}
       />
     );
   }
@@ -156,7 +162,9 @@ export function PlayerCharacterPanel({
       onClick={onClick}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onClick?.(); }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") onClick?.();
+      }}
       aria-label={`Open details for ${character.name}`}
       aria-pressed={isSelected}
     >
@@ -206,11 +214,7 @@ export function PlayerCharacterPanel({
       {visibleConditions.length > 0 && (
         <div className="flex flex-wrap gap-0.5 justify-center">
           {visibleConditions.map((condition) => (
-            <ConditionBadge
-              key={condition}
-              name={condition}
-              variant="icon-only"
-            />
+            <ConditionBadge key={condition} name={condition} variant="icon-only" />
           ))}
           {extraConditions > 0 && (
             <span
@@ -286,7 +290,9 @@ export function PartyMemberPanel({
       onClick={onClick}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onClick?.(); }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") onClick?.();
+      }}
       aria-label={`Open details for ${character.name}`}
       aria-pressed={isSelected}
     >
@@ -319,11 +325,7 @@ export function PartyMemberPanel({
       {visibleConditions.length > 0 && (
         <div className="flex gap-0.5 justify-center flex-wrap">
           {visibleConditions.map((condition) => (
-            <ConditionBadge
-              key={condition}
-              name={condition}
-              variant="icon-only"
-            />
+            <ConditionBadge key={condition} name={condition} variant="icon-only" />
           ))}
         </div>
       )}
@@ -382,9 +384,7 @@ export function CharacterBar({
 
   // The selected character (player or party member)
   const selectedCharacter =
-    selectedId === characterId
-      ? character
-      : partyMembers.find((m) => m.id === selectedId);
+    selectedId === characterId ? character : partyMembers.find((m) => m.id === selectedId);
 
   return (
     <div className={cn("flex flex-col gap-2 h-full overflow-y-auto", className)}>
@@ -410,11 +410,7 @@ export function CharacterBar({
       {/* Detail Panel — shown below the character list when a character is selected */}
       {selectedCharacter && (
         <div className="mt-1">
-          <CharacterDetailPanel
-            character={selectedCharacter}
-            showStress={true}
-            variant="compact"
-          />
+          <CharacterDetailPanel character={selectedCharacter} showStress={true} variant="compact" />
         </div>
       )}
     </div>

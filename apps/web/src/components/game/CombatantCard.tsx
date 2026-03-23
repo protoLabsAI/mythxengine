@@ -29,7 +29,7 @@ export interface CombatantCardProps {
  * Portrait placeholder for a combatant
  */
 function PortraitPlaceholder({
-  name,
+  name: _name,
   isEnemy,
   isDead,
 }: {
@@ -83,14 +83,13 @@ export function CombatantCard({
       duration="fast"
       animate={
         damageFlash
-          ? { x: [0, -4, 4, -2, 0], backgroundColor: ["transparent", "rgba(239,68,68,0.3)", "transparent"] }
+          ? {
+              x: [0, -4, 4, -2, 0],
+              backgroundColor: ["transparent", "rgba(239,68,68,0.3)", "transparent"],
+            }
           : { x: 0 }
       }
-      className={cn(
-        "relative",
-        isTargetable && "cursor-pointer",
-        className
-      )}
+      className={cn("relative", isTargetable && "cursor-pointer", className)}
       onClick={isTargetable ? onClick : undefined}
     >
       <PixelCard
@@ -99,7 +98,8 @@ export function CombatantCard({
         className={cn(
           "p-2 rounded-none",
           "bg-[var(--surface)] border border-[var(--foreground-muted)]/30",
-          isCurrentTurn && "ring-2 ring-[var(--warning)] ring-offset-1 ring-offset-[var(--background)]",
+          isCurrentTurn &&
+            "ring-2 ring-[var(--warning)] ring-offset-1 ring-offset-[var(--background)]",
           isSelected && "ring-2 ring-[var(--accent)]",
           isTargetable && "hover:border-[var(--accent)]/60",
           isDead && "opacity-50 grayscale"
@@ -137,13 +137,7 @@ export function CombatantCard({
             </div>
 
             {/* HP bar */}
-            <HPBar
-              current={hp}
-              max={maxHp}
-              variant="compact"
-              showValue={false}
-              className="mb-1"
-            />
+            <HPBar current={hp} max={maxHp} variant="compact" showValue={false} className="mb-1" />
 
             {/* HP numbers */}
             <span className="text-[9px] font-mono text-[var(--foreground-muted)]">
@@ -168,9 +162,7 @@ export function CombatantCard({
             animate={{ opacity: 0, y: -16 }}
             className="absolute top-0 right-1 pointer-events-none"
           >
-            <span className="text-sm font-pixel font-bold text-[var(--error)]">
-              -{damageFlash}
-            </span>
+            <span className="text-sm font-pixel font-bold text-[var(--error)]">-{damageFlash}</span>
           </PixelMotion>
         )}
       </PixelCard>
