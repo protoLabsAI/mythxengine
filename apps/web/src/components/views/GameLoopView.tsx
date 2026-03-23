@@ -32,6 +32,7 @@ import { HudBar } from "@/components/game/HudBar";
 import { ScenePanel } from "@/components/game/ScenePanel";
 import { CombatStatus } from "@/components/game/CombatStatus";
 import { CharacterBar } from "@/components/game/CharacterBar";
+import { NarrativeLog } from "@/components/game/NarrativeLog";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { useResizablePane } from "@/hooks/useResizablePane";
@@ -54,6 +55,8 @@ export interface GameLoopViewProps {
     message?: { text: string; messageId?: string },
     options?: { body?: object }
   ) => Promise<void>;
+  /** Whether the agent is currently streaming */
+  isStreaming?: boolean;
   /** Additional CSS classes */
   className?: string;
 }
@@ -76,6 +79,7 @@ export function GameLoopView({
   location,
   messages,
   sendMessage,
+  isStreaming = false,
   className,
 }: GameLoopViewProps) {
   const { state, getCharacter } = useGameState();
@@ -189,6 +193,13 @@ export function GameLoopView({
           <GameEventFeed sessionId={sessionId} />
         </GameLogDrawer>
       </div>
+
+      {/* Narrative Log — slim panel at the bottom showing AI narration and player actions */}
+      <NarrativeLog
+        sessionId={sessionId}
+        sendMessage={sendMessage}
+        isStreaming={isStreaming}
+      />
     </div>
   );
 }
