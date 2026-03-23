@@ -5,6 +5,7 @@ import {
   getDb,
   listSessionsMeta,
   getSessionState,
+  getWorldMeta,
   sessionExists,
   SqliteSessionManager,
 } from "@rpg-mcp/storage";
@@ -68,16 +69,23 @@ export async function GET(request: Request) {
         }
       }
 
+      // Look up human-readable world pack name
+      let worldName = "Unknown World";
+      if (row.world_pack_id) {
+        const worldMeta = getWorldMeta(db, row.world_pack_id);
+        worldName = worldMeta?.name ?? row.world_pack_id;
+      }
+
       return {
         id: row.id,
         name: row.name ?? `Session ${row.id.slice(0, 8)}`,
-        worldName: row.world_pack_id ?? "Unknown World",
+        worldName,
         worldPackId: row.world_pack_id,
         playerCount,
         maxPlayers: 5, // Default max players
         status: "active", // SQLite rows don't have a status column; default to active
         lastActivity: formatRelativeTime(row.updated_at),
-        joinable: playerCount < 5,
+        joinable: false, // Solo/local app — no multiplayer joining
         joinCode: undefined, // TODO: Implement join codes
       };
     });

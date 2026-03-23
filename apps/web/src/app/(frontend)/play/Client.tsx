@@ -10,7 +10,6 @@ import { PixelWindow } from "@/components/fantasy";
 import { GameMenuLayout } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  JoinCodeInput,
   type SessionData,
   type SessionStatus,
 } from "@/components/play-hub";
@@ -45,58 +44,52 @@ function isValidSessionStatus(status: unknown): status is SessionData["status"] 
 }
 
 /**
- * PlayPageClient - Multiplayer Lobby
+ * PlayPageClient - Play Hub (solo/local)
  *
- * Retro game lobby screen for joining and creating sessions.
+ * Hub screen for starting and resuming solo sessions.
  * Uses GameMenuLayout for viewport constraints.
  *
  * Layout:
  * ```
  * ┌──────────────────────────────────────────┐
- * │  MULTIPLAYER LOBBY                       │
+ * │  PLAY HUB                                │
  * ├──────────────────────────────────────────┤
  * │  ┌─────────────────────────────────────┐ │
- * │  │ ENTER JOIN CODE: [____-____]        │ │
+ * │  │ Solo Adventure | Create World | ... │ │
  * │  └─────────────────────────────────────┘ │
  * │                                          │
- * │  AVAILABLE GAMES                         │
- * │  ├─ Dragon's Lair (2/4 players)         │
- * │  ├─ Starship Omega (3/6 players)        │
- * │  └─ Castle Siege (1/4 players)          │
- * │                                          │
- * │  ┌────────────────┐  ┌────────────────┐ │
- * │  │ SOLO PLAY      │  │ CREATE WORLD   │ │
- * │  └────────────────┘  └────────────────┘ │
+ * │  YOUR SESSIONS                           │
+ * │  ├─ Dragon's Lair  (Hexburn)            │
+ * │  ├─ Dark Corridor  (Bar Citizen)        │
+ * │  └─ ...                                 │
  * └──────────────────────────────────────────┘
  * ```
  */
 export function PlayPageClient() {
-  const [sessions, setSessions] = useState<SessionData[]>([]);
-  const [recentSessions, setRecentSessions] = useState<SessionData[]>([]);
+  const [allSessions, setAllSessions] = useState<SessionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
 
-  // Fetch sessions from API
+  // Fetch all sessions from API (single request — solo/local app, no multiplayer status)
   useEffect(() => {
     const controller = new AbortController();
 
     const fetchSessions = async () => {
       try {
-        // Fetch active sessions
-        const activeResponse = await fetch("/api/sessions?status=active", { signal: controller.signal });
+        const response = await fetch("/api/sessions", { signal: controller.signal });
 
-        if (!activeResponse.ok) {
-          const errorText = await activeResponse.text().catch(() => activeResponse.statusText);
-          throw new Error(`Active sessions API error (${activeResponse.status}): ${errorText}`);
+        if (!response.ok) {
+          const errorText = await response.text().catch(() => response.statusText);
+          throw new Error(`Sessions API error (${response.status}): ${errorText}`);
         }
 
-        const activeJson = await activeResponse.json();
-        const activeResult = SessionsResponseSchema.safeParse(activeJson);
+        const json = await response.json();
+        const result = SessionsResponseSchema.safeParse(json);
 
-        if (!activeResult.success) {
-          console.error("[PlayPage] Active sessions validation failed:", activeResult.error.issues);
+        if (!result.success) {
+          console.error("[PlayPage] Sessions validation failed:", result.error.issues);
         } else if (!controller.signal.aborted) {
-          const activeSessions: SessionData[] = activeResult.data.sessions.map((s) => ({
+          const sessionList: SessionData[] = result.data.sessions.map((s) => ({
             id: s.id,
             name: s.name,
             worldName: s.worldName ?? "Unknown World",
@@ -104,37 +97,9 @@ export function PlayPageClient() {
             maxPlayers: s.maxPlayers ?? 5,
             status: isValidSessionStatus(s.status) ? s.status : "active",
             lastActivity: s.lastActivity ?? "Unknown",
-            joinable: s.joinable ?? false,
-            joinCode: s.joinCode,
-          }));
-          setSessions(activeSessions);
-        }
-
-        // Fetch recent (paused) sessions
-        const recentResponse = await fetch("/api/sessions?status=paused", { signal: controller.signal });
-
-        if (!recentResponse.ok) {
-          const errorText = await recentResponse.text().catch(() => recentResponse.statusText);
-          throw new Error(`Recent sessions API error (${recentResponse.status}): ${errorText}`);
-        }
-
-        const recentJson = await recentResponse.json();
-        const recentResult = SessionsResponseSchema.safeParse(recentJson);
-
-        if (!recentResult.success) {
-          console.error("[PlayPage] Recent sessions validation failed:", recentResult.error.issues);
-        } else if (!controller.signal.aborted) {
-          const recentSessionsList: SessionData[] = recentResult.data.sessions.map((s) => ({
-            id: s.id,
-            name: s.name,
-            worldName: s.worldName ?? "Unknown World",
-            playerCount: s.playerCount ?? 0,
-            maxPlayers: s.maxPlayers ?? 5,
-            status: isValidSessionStatus(s.status) ? s.status : "paused",
-            lastActivity: s.lastActivity ?? "Unknown",
             joinable: false,
           }));
-          setRecentSessions(recentSessionsList);
+          setAllSessions(sessionList);
         }
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
@@ -158,10 +123,6 @@ export function PlayPageClient() {
     };
   }, []);
 
-  const handleJoinCode = (code: string) => {
-    console.log("[PlayHub] Join code submitted:", code);
-  };
-
   const handleSessionClick = (sessionId: string) => {
     console.log("[PlayHub] Session clicked:", sessionId);
   };
@@ -179,7 +140,7 @@ export function PlayPageClient() {
         >
           <div className="flex items-center gap-3">
             <Icon name="ui-play" size="sm" className="text-[var(--primary)]" />
-            <span className="font-pixel text-sm text-[var(--primary)]">MULTIPLAYER LOBBY</span>
+            <span className="font-pixel text-sm text-[var(--primary)]">PLAY HUB</span>
           </div>
           <nav className="flex items-center gap-4">
             <Link
@@ -204,21 +165,7 @@ export function PlayPageClient() {
         </header>
 
         {/* Main Content */}
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col" style={{ gap: "var(--spacing-3, 24px)" }}>
-          {/* Quick Join Section */}
-          <PixelWindow title="QUICK JOIN" variant="default">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="flex-1">
-                <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
-                  Enter a session code to join an existing game
-                </p>
-              </div>
-              <div className="sm:w-72">
-                <JoinCodeInput onJoin={handleJoinCode} />
-              </div>
-            </div>
-          </PixelWindow>
-
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Quick Actions Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             <QuickActionCard
@@ -244,9 +191,9 @@ export function PlayPageClient() {
             />
           </div>
 
-          {/* Available Games */}
-          <PixelWindow title="AVAILABLE GAMES" variant="simple" className="flex-1 min-h-0">
-            <ScrollArea variant="pixel" className="max-h-64">
+          {/* Your Sessions */}
+          <PixelWindow title="YOUR SESSIONS" variant="simple">
+            <ScrollArea variant="pixel" className="max-h-72">
               {loading ? (
                 <div className="space-y-2">
                   {Array.from({ length: 4 }).map((_, i) => (
@@ -255,9 +202,9 @@ export function PlayPageClient() {
                 </div>
               ) : error ? (
                 <ErrorState message={error} />
-              ) : sessions.length > 0 ? (
+              ) : allSessions.length > 0 ? (
                 <div className="space-y-2">
-                  {sessions.map((session) => (
+                  {allSessions.map((session) => (
                     <SessionRow
                       key={session.id}
                       session={session}
@@ -267,27 +214,25 @@ export function PlayPageClient() {
                 </div>
               ) : (
                 <EmptyState
-                  message="No active games available"
-                  action={{ label: "Start Solo", href: "/solo/new" }}
+                  message="No sessions yet"
+                  action={{ label: "Start Solo Adventure", href: "/solo/new" }}
                 />
               )}
             </ScrollArea>
           </PixelWindow>
 
-          {/* Recent Sessions */}
-          {recentSessions.length > 0 && (
-            <PixelWindow title="YOUR SESSIONS" variant="simple">
-              <div className="space-y-2">
-                {recentSessions.slice(0, 3).map((session) => (
-                  <SessionRow
-                    key={session.id}
-                    session={session}
-                    onClick={() => handleSessionClick(session.id)}
-                  />
-                ))}
-              </div>
-            </PixelWindow>
-          )}
+          {/* Available Games — not available in solo/local mode */}
+          <PixelWindow title="AVAILABLE GAMES" variant="simple">
+            <div className="py-4 px-2 text-center">
+              <Icon name="ui-lock" size="md" className="mx-auto mb-2 text-[var(--foreground-muted)]/40" />
+              <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                Multiplayer coming soon
+              </p>
+              <p className="font-pixel text-[8px] text-[var(--foreground-muted)]/60 mt-1">
+                This is a solo/local app — no active online games
+              </p>
+            </div>
+          </PixelWindow>
         </div>
       </div>
     </GameMenuLayout>
@@ -383,17 +328,9 @@ function SessionRow({
           {session.worldName}
         </span>
       </div>
-      <div className="text-right">
-        <span className="block font-pixel text-[10px] text-[var(--foreground)]">
-          {session.playerCount}/{session.maxPlayers}
-        </span>
-        <span className="block font-pixel text-[8px] text-[var(--foreground-muted)]">
-          players
-        </span>
-      </div>
-      {session.joinable && (
-        <span className="font-pixel text-[8px] text-[var(--success)] px-2 py-1 bg-[var(--success)]/10 border border-[var(--success)]/30">
-          JOIN
+      {session.lastActivity && (
+        <span className="font-pixel text-[8px] text-[var(--foreground-muted)] shrink-0">
+          {session.lastActivity}
         </span>
       )}
     </PixelMotion>
