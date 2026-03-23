@@ -196,3 +196,18 @@ export {
   type PlayerCharacterPanelProps,
   type PartyMemberPanelProps,
 } from "./CharacterBar";
+
+// Turn indicator (multiplayer "your turn" banner)
+export {
+  TurnIndicator,
+  TurnIndicatorCompact,
+  type TurnIndicatorProps,
+} from "./TurnIndicator";
+
+// Turn order display (multiplayer turn order panel + bar)
+export {
+  TurnOrderDisplay,
+  TurnOrderBarMultiplayer,
+  type TurnOrderDisplayProps,
+  type TurnOrderBarMultiplayerProps,
+} from "./TurnOrderDisplay";

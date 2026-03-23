@@ -23,6 +23,7 @@ import {
   stopAllAutoMode,
   type AutoModeControlMessage,
 } from "./auto-mode";
+import { publishTurnChanged, isTurnTool } from "./turns";
 
 /**
  * Player action message payload received from the action channel
@@ -160,6 +161,12 @@ export function startGameLoop(): void {
         // Trigger narrative generation asynchronously — game state is already
         // published above and must not wait for the AI narrative call.
         triggerNarration(sessionId, toolName, result, ctx);
+
+        // If a turn tool was invoked, publish TURN_CHANGED so UI components
+        // receive the updated turn snapshot immediately after execution.
+        if (isTurnTool(toolName)) {
+          publishTurnChanged(sessionId);
+        }
 
         // If set_play_mode was invoked, start or stop auto-mode based on result
         if (toolName === "set_play_mode") {
