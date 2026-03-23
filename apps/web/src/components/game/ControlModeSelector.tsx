@@ -144,7 +144,8 @@ export function ControlModeBadge({ mode, className }: ControlModeBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border",
+        // rounded-none: GlyphKit pixel-perfect — no border-radius
+        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none text-[10px] border",
         colorClasses,
         className
       )}

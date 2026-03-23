@@ -258,7 +258,9 @@ export function EffectSelector({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "px-2 py-1 text-xs font-medium rounded border transition-all",
+              // rounded-none: GlyphKit pixel-perfect — no border-radius
+              // transition-none: GlyphKit pixel-step — no smooth transitions
+              "px-2 py-1 text-xs font-medium rounded-none border transition-none",
               value === option.value
                 ? option.activeColor
                 : cn("bg-transparent", option.color),
@@ -282,7 +284,8 @@ export function EffectSelector({
           disabled={disabled}
           onClick={() => onChange(option.value)}
           className={cn(
-            "w-full text-left p-3 rounded-none border-2 transition-all",
+            // transition-none: GlyphKit pixel-step — no smooth transitions
+            "w-full text-left p-3 rounded-none border-2 transition-none",
             value === option.value
               ? option.activeColor
               : cn("bg-[var(--surface)]", option.color),
