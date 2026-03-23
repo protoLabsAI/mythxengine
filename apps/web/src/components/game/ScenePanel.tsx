@@ -73,7 +73,7 @@ function useSceneState(messages: UIMessage[]): ExtractedSceneState {
     let imageUrl: string | null = null;
     let description: string | null = null;
     let atmosphere: string | null = null;
-    let connections: string[] = [];
+    const connections: string[] = [];
 
     for (const message of messages) {
       if (message.role !== "assistant") continue;
@@ -191,13 +191,7 @@ function SectionHeader({ label }: { label: string }) {
 
 // ─── Navigation Button ────────────────────────────────────────────────────────
 
-function NavButton({
-  label,
-  onClick,
-}: {
-  label: string;
-  onClick: () => void;
-}) {
+function NavButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -279,11 +273,7 @@ export function ScenePanel({ messages, sendMessage, className }: ScenePanelProps
   };
 
   return (
-    <PixelWindow
-      title="Scene"
-      fillContent
-      className={cn("h-full", className)}
-    >
+    <PixelWindow title="Scene" fillContent className={cn("h-full", className)}>
       <div className="flex flex-col h-full min-h-0">
         <ScrollArea variant="pixel" className="flex-1 min-h-0">
           <div className="flex flex-col pb-2">
@@ -293,8 +283,10 @@ export function ScenePanel({ messages, sendMessage, className }: ScenePanelProps
               <>
                 {/* Scene Image or Placeholder */}
                 {imageUrl ? (
-                  <div className="w-full" style={{ borderBottom: "2px solid var(--foreground-muted)" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <div
+                    className="w-full"
+                    style={{ borderBottom: "2px solid var(--foreground-muted)" }}
+                  >
                     <img
                       src={imageUrl}
                       alt={locationName ?? "Scene"}
@@ -370,11 +362,7 @@ export function ScenePanel({ messages, sendMessage, className }: ScenePanelProps
                       <SectionHeader label="Go To" />
                       <div className="space-y-1">
                         {connections.map((dest) => (
-                          <NavButton
-                            key={dest}
-                            label={dest}
-                            onClick={() => handleNavigate(dest)}
-                          />
+                          <NavButton key={dest} label={dest} onClick={() => handleNavigate(dest)} />
                         ))}
                       </div>
                     </div>
