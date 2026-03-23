@@ -14,6 +14,7 @@ import type { ToolContext } from "@rpg-mcp/types";
 import { getToolRegistry } from "./registry";
 import { getGameLoopContext } from "./context";
 import { getEventBus, Channels, createEvent } from "../eventBus";
+import { triggerNarration } from "./narrator";
 
 /**
  * Player action message payload received from the action channel
@@ -143,6 +144,10 @@ export function startGameLoop(): void {
             sessionId
           )
         );
+
+        // Trigger narrative generation asynchronously — game state is already
+        // published above and must not wait for the AI narrative call.
+        triggerNarration(sessionId, toolName, result, ctx);
 
         console.log(`[GameLoop] Tool "${toolName}" completed for session "${sessionId}"`);
       } catch (err) {
