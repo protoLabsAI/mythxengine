@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { TurnIndicator } from "@/components/game/TurnIndicator";
+import type { TurnSnapshot } from "@/server/game-loop/turns";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -37,6 +39,10 @@ export interface GameChatProps {
   inputDisabled?: boolean;
   /** Optional status text shown above input (e.g., "The GM contemplates...") */
   statusText?: string;
+  /** Turn snapshot for the turn indicator (shown above chat input when turns are active) */
+  turnSnapshot?: TurnSnapshot | null;
+  /** Local player ID — used to highlight "YOUR TURN" in the turn indicator */
+  localPlayerId?: string;
 }
 
 // ─── Sub-components ─────────────────────────────────────────────────────────
@@ -150,6 +156,8 @@ export function GameChat({
   className,
   inputDisabled = false,
   statusText,
+  turnSnapshot,
+  localPlayerId,
 }: GameChatProps) {
   const [inputValue, setInputValue] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -244,6 +252,16 @@ export function GameChat({
           <span className="font-pixel text-[8px] text-[var(--foreground-muted)] animate-pixel-pulse">
             {statusText}
           </span>
+        </div>
+      )}
+
+      {/* Turn indicator — shown above input when turns are active */}
+      {turnSnapshot?.active && (
+        <div className="flex-shrink-0 px-2 pt-2">
+          <TurnIndicator
+            turnSnapshot={turnSnapshot}
+            localPlayerId={localPlayerId}
+          />
         </div>
       )}
 
