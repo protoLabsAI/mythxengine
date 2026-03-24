@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback } from "react";
+import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { UIMessage } from "ai";
 import { isToolUIPart, isTextUIPart, getToolName } from "ai";
 import type { DynamicToolUIPart } from "ai";
@@ -379,30 +379,25 @@ function DialogueToolPart({
   state: string;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
 }) {
-  // Already responded - show completed state
-  if (isToolComplete(state)) {
-    return (
-      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
-          Dialogue with {args.npcName as string} completed
-        </span>
-      </div>
-    );
-  }
+  const [selectedResponse, setSelectedResponse] = useState<string | null>(null);
 
   const content: DialogueContent = {
     npcId: args.npcId as string,
     npcName: args.npcName as string,
     portrait: args.portrait as string | undefined,
     text: args.text as string,
-    responses: args.responses as string[],
+    // Hide choices once responded
+    responses: isToolComplete(state) || selectedResponse ? undefined : (args.responses as string[]),
   };
 
   return (
     <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <DialogueStage
         content={content}
+        playerName={args.playerName as string | undefined}
+        playerPortrait={args.playerPortrait as string | undefined}
         onSelectResponse={(response: string) => {
+          setSelectedResponse(response);
           addToolOutput({
             tool: "showDialogue",
             toolCallId,

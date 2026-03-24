@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState, useRef } from "react";
 import { DialogueBox, PixelWindow } from "@/components/fantasy";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,10 @@ export interface DialogueStageProps {
   content: DialogueContent;
   /** Callback when a response is selected */
   onSelectResponse?: (response: string) => void;
+  /** Player name for the response bubble */
+  playerName?: string;
+  /** Player portrait (emoji or image URL) */
+  playerPortrait?: string;
   /** Additional CSS classes */
   className?: string;
 }
@@ -20,63 +24,50 @@ export interface DialogueStageProps {
  *
  * Classic RPG dialogue box archetype. Shows NPC portrait (optional),
  * name, dialogue text with typewriter effect, and response options.
- *
- * @example
- * ```tsx
- * <DialogueStage
- *   content={{
- *     npcId: "elder_sage",
- *     npcName: "Elder Sage",
- *     portrait: "wizard",
- *     text: "Welcome, brave adventurer...",
- *     responses: ["Tell me more", "I must go"]
- *   }}
- *   onSelectResponse={(r) => handleResponse(r)}
- * />
- * ```
+ * After selecting a response (preset or custom), the dialogue stays
+ * open with the player's response appended as a reply bubble.
  */
 export function DialogueStage({
   content,
   onSelectResponse,
+  playerName = "You",
+  playerPortrait,
   className,
 }: DialogueStageProps) {
   const { npcName, portrait, text, responses } = content;
+  const [selectedResponse, setSelectedResponse] = useState<string | null>(null);
+  const [customText, setCustomText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const handleSelectResponse = useCallback(
     (response: string) => {
+      setSelectedResponse(response);
       onSelectResponse?.(response);
     },
     [onSelectResponse]
   );
 
+  const handleCustomSubmit = useCallback(() => {
+    const trimmed = customText.trim();
+    if (!trimmed) return;
+    setSelectedResponse(trimmed);
+    setCustomText("");
+    onSelectResponse?.(trimmed);
+  }, [customText, onSelectResponse]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleCustomSubmit();
+      }
+    },
+    [handleCustomSubmit]
+  );
+
   return (
     <div className={cn("flex-1 flex flex-col", className)}>
-      {/* NPC portrait area (if provided) */}
-      {portrait && (
-        <PixelMotion
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          steps={4}
-          duration="fast"
-          className="flex-1 flex items-end justify-center pb-4"
-        >
-          {portrait.startsWith("http") ? (
-            <img
-              src={portrait}
-              alt={npcName}
-              className="max-h-48"
-              style={{ imageRendering: "pixelated" }}
-            />
-          ) : (
-            <span className="text-6xl">{portrait}</span>
-          )}
-        </PixelMotion>
-      )}
-
-      {/* Spacer if no portrait */}
-      {!portrait && <div className="flex-1" />}
-
-      {/* Dialogue box - bottom docked */}
+      {/* Dialogue box */}
       <PixelMotion
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -86,15 +77,37 @@ export function DialogueStage({
       >
         <DialogueBox
           speaker={npcName}
-          portrait={portrait ? undefined : "💬"}
+          portrait={portrait ?? "💬"}
+          portraitSide="right"
           text={text}
           typingSpeed={30}
-          showContinue={!responses || responses.length === 0}
+          showContinue={false}
         />
       </PixelMotion>
 
-      {/* Response options */}
-      {responses && responses.length > 0 && (
+      {/* Player response bubble (shown after selection) */}
+      {selectedResponse && (
+        <PixelMotion
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          steps={4}
+          duration="fast"
+          className="px-4 pt-2"
+        >
+          <DialogueBox
+            speaker={playerName}
+            portrait={playerPortrait ?? "🧑"}
+            text={selectedResponse}
+            typingSpeed={15}
+            showContinue={false}
+            instant
+            className="border-[var(--primary)]"
+          />
+        </PixelMotion>
+      )}
+
+      {/* Response options (hidden after selection) */}
+      {!selectedResponse && responses && responses.length > 0 && (
         <PixelMotion
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -123,6 +136,39 @@ export function DialogueStage({
                   <span style={{ color: "var(--accent)" }}>▸</span> {response}
                 </PixelMotion>
               ))}
+
+              {/* Custom response input */}
+              <div className="flex items-center gap-2 p-2 pt-3 mt-1 border-t border-[var(--foreground-muted)]/20">
+                <span
+                  className="font-pixel text-[10px] flex-shrink-0"
+                  style={{ color: "var(--accent)" }}
+                >
+                  ▸
+                </span>
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={customText}
+                  onChange={(e) => setCustomText(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Say something else..."
+                  className={cn(
+                    "flex-1 bg-transparent border-none outline-none",
+                    "font-pixel text-[10px]",
+                    "placeholder:text-[var(--foreground-muted)]/50"
+                  )}
+                  style={{ color: "var(--foreground)" }}
+                />
+                {customText.trim() && (
+                  <button
+                    onClick={handleCustomSubmit}
+                    className="font-pixel text-[8px] uppercase px-2 py-1 border border-[var(--accent)]/40 hover:bg-[var(--surface-elevated)]"
+                    style={{ color: "var(--accent)" }}
+                  >
+                    Send
+                  </button>
+                )}
+              </div>
             </div>
           </PixelWindow>
         </PixelMotion>

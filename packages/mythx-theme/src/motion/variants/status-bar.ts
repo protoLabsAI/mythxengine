@@ -63,22 +63,10 @@ export const damageVariants: Variants = {
     filter: "brightness(1)",
   },
   damage: {
-    filter: ["brightness(1)", "brightness(2)", "brightness(0.8)", "brightness(1)"],
-    transition: {
-      duration: pixelDurations.normal,
-      ease: pixelEasing.retro4,
-    },
+    filter: "brightness(1)",
   },
   critical: {
-    filter: [
-      "brightness(1) hue-rotate(0deg)",
-      "brightness(2) hue-rotate(180deg)",
-      "brightness(1) hue-rotate(0deg)",
-    ],
-    transition: {
-      duration: pixelDurations.fast,
-      ease: pixelEasing.retro2,
-    },
+    filter: "brightness(1)",
   },
 };
 
@@ -90,20 +78,10 @@ export const lowHealthVariants: Variants = {
     opacity: 1,
   },
   warning: {
-    opacity: [1, 0.5, 1],
-    transition: {
-      duration: pixelDurations.slow,
-      ease: pixelEasing.retro4,
-      repeat: Infinity,
-    },
+    opacity: 1,
   },
   critical: {
-    opacity: [1, 0.3, 1],
-    transition: {
-      duration: pixelDurations.normal,
-      ease: pixelEasing.retro2,
-      repeat: Infinity,
-    },
+    opacity: 1,
   },
 };
 

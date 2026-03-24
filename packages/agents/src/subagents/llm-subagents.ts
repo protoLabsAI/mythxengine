@@ -182,6 +182,22 @@ export const COORDINATOR_TOOLS = [
   // Stage control and interrupt tools removed — replaced by
   // AI SDK client-side interactive tools (showDialogue, showShop,
   // requestCombatAction, etc.).
+  // Stress tools
+  "get_stress",
+  "push_roll",
+  "resist_consequence",
+  "recover_stress",
+  "flashback",
+  // Inventory tools
+  "list_inventory",
+  "add_item",
+  "remove_item",
+  "modify_gold",
+  "equip_item",
+  "unequip_item",
+  "use_item",
+  "upgrade_inventory",
+  "transfer_item",
   // Engine flow tools (shop, rest, dialogue)
   "browse_shop",
   "buy_item",

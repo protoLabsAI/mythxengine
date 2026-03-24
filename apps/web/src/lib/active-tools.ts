@@ -99,10 +99,20 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "start_dialogue",
     "advance_dialogue",
     // Inventory
-    "get_inventory",
-    "add_to_inventory",
+    "list_inventory",
+    "add_item",
+    "remove_item",
+    "modify_gold",
     "equip_item",
     "unequip_item",
+    "use_item",
+    "transfer_item",
+    // Stress (available outside combat too)
+    "push_roll",
+    "resist_consequence",
+    "recover_stress",
+    "flashback",
+    "get_stress",
     // World pack lookups
     "load_world_summary",
     "get_archetype",
@@ -128,6 +138,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "resist_consequence",
     "recover_stress",
     "flashback",
+    "get_stress",
     // Clocks (auto-tick on combat)
     "start_situation_clock",
     "tick_clock",
@@ -140,7 +151,9 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "generate_scene_image",
     "generate_portrait",
     // Inventory (for item use in combat)
-    "get_inventory",
+    "list_inventory",
+    "add_item",
+    "remove_item",
     "use_item",
     "equip_item",
     "unequip_item",
@@ -178,7 +191,9 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "buy_item",
     "sell_item",
     // Inventory
-    "get_inventory",
+    "list_inventory",
+    "add_item",
+    "modify_gold",
     // World pack lookups
     "get_npc",
     "get_location",

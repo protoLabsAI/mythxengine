@@ -10,6 +10,8 @@ export interface DialogueBoxProps {
   text: string;
   /** Speaker portrait (emoji or image URL) */
   portrait?: string;
+  /** Which side to show the portrait on (default: "left") */
+  portraitSide?: "left" | "right";
   /** Typing speed in ms per character */
   typingSpeed?: number;
   /** Show continue indicator */
@@ -42,18 +44,20 @@ export function DialogueBox({
   speaker,
   text,
   portrait,
+  portraitSide = "left",
   typingSpeed = 30,
   showContinue = true,
   onComplete,
   instant = false,
   className,
 }: DialogueBoxProps) {
-  const [displayedText, setDisplayedText] = useState(instant ? text : "");
+  const safeText = text ?? "";
+  const [displayedText, setDisplayedText] = useState(instant ? safeText : "");
   const [isComplete, setIsComplete] = useState(instant);
 
   useEffect(() => {
-    if (instant) {
-      setDisplayedText(text);
+    if (instant || !safeText) {
+      setDisplayedText(safeText);
       setIsComplete(true);
       return;
     }
@@ -63,8 +67,8 @@ export function DialogueBox({
 
     let index = 0;
     const intervalId = setInterval(() => {
-      if (index < text.length) {
-        setDisplayedText(text.slice(0, index + 1));
+      if (index < safeText.length) {
+        setDisplayedText(safeText.slice(0, index + 1));
         index++;
       } else {
         clearInterval(intervalId);
@@ -74,20 +78,17 @@ export function DialogueBox({
     }, typingSpeed);
 
     return () => clearInterval(intervalId);
-  }, [text, typingSpeed, instant, onComplete]);
+  }, [safeText, typingSpeed, instant, onComplete]);
 
   return (
     <div
-      className={cn(
-        "border-4 border-double shadow-pixel-raised",
-        className
-      )}
+      className={cn("border-4 border-double shadow-pixel-raised", className)}
       style={{
         background: "var(--surface)",
         borderColor: "var(--accent)",
       }}
     >
-      <div className="flex gap-4 p-4">
+      <div className={cn("flex gap-4 p-4", portraitSide === "right" && "flex-row-reverse")}>
         {/* Portrait */}
         {portrait && (
           <div
@@ -123,10 +124,7 @@ export function DialogueBox({
           )}
 
           {/* Dialogue text */}
-          <div
-            className="text-sm leading-relaxed"
-            style={{ color: "var(--foreground)" }}
-          >
+          <div className="text-sm leading-relaxed" style={{ color: "var(--foreground)" }}>
             {displayedText}
             {!isComplete && (
               <span
