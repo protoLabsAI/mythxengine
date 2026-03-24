@@ -4,6 +4,8 @@ import React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { PresenceIndicatorWithLabel } from "@/components/multiplayer/PresenceIndicator";
+import { usePlayerPresence } from "@/hooks/use-player-presence";
 
 // ---- Types ----------------------------------------------------------------
 
@@ -20,6 +22,46 @@ export interface ChatHeaderProps {
   onNewChat?: () => void;
   /** Additional CSS classes */
   className?: string;
+  /**
+   * Session ID used to subscribe to presence events.
+   * When provided, connected players are shown in the header.
+   * Must be rendered inside an EventBusProvider.
+   */
+  sessionId?: string;
+}
+
+// ---- Internal: Presence strip ----------------------------------------------
+
+/**
+ * ChatHeaderPresence — renders connected-player indicators.
+ *
+ * Isolated into its own component so that usePlayerPresence (which calls
+ * useEventBusContext internally) is only invoked when a sessionId is available,
+ * keeping ChatHeader usable outside an EventBusProvider.
+ *
+ * Hidden when ≤1 player is tracked (single-player sessions).
+ */
+function ChatHeaderPresence({ sessionId }: { sessionId: string }) {
+  const players = usePlayerPresence(sessionId);
+
+  // Hidden in single-player sessions
+  if (players.length <= 1) return null;
+
+  return (
+    <div
+      className="flex items-center gap-3 flex-wrap"
+      aria-label="Connected players"
+      data-testid="presence-indicators"
+    >
+      {players.map((player) => (
+        <PresenceIndicatorWithLabel
+          key={player.playerId}
+          status={player.status}
+          playerName={player.playerName}
+        />
+      ))}
+    </div>
+  );
 }
 
 // ---- Main Component --------------------------------------------------------
@@ -29,6 +71,7 @@ export interface ChatHeaderProps {
  *
  * Displays the MythxEngine branding, current session title,
  * and action buttons (new chat, toggle sidebar).
+ * When sessionId is provided, shows presence indicators for connected players.
  * Styled in the GlyphKit 16-bit aesthetic.
  */
 export function ChatHeader({
@@ -38,6 +81,7 @@ export function ChatHeader({
   onToggleSidebar,
   onNewChat,
   className,
+  sessionId,
 }: ChatHeaderProps) {
   return (
     <div
@@ -67,7 +111,7 @@ export function ChatHeader({
         </h1>
       </div>
 
-      {/* Center: Session title + streaming indicator */}
+      {/* Center: Session title + streaming indicator + presence */}
       <div className="flex-1 flex items-center justify-center gap-2 min-w-0 px-4">
         {sessionTitle && (
           <span
@@ -86,6 +130,7 @@ export function ChatHeader({
             Thinking...
           </span>
         )}
+        {sessionId && <ChatHeaderPresence sessionId={sessionId} />}
       </div>
 
       {/* Right: Actions */}
