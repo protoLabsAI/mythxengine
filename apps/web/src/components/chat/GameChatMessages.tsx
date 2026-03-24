@@ -7,6 +7,8 @@ import type { DynamicToolUIPart } from "ai";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import ReactMarkdown from "react-markdown";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useEventBusContext } from "@/contexts/EventBusContext";
+import type { BusEvent } from "@/server/eventBus/types";
 
 // Display card components
 import { DiceRollCard } from "@/components/game-events/DiceRollCard";
@@ -48,6 +50,27 @@ export interface GameChatMessagesProps {
   addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
   /** Whether the input should be disabled (active interactive tool) */
   onInteractiveStateChange?: (hasActiveInteraction: boolean) => void;
+  /** Session ID — enables EventBus-driven PLAYER_INPUT_REQUESTED inline forms */
+  sessionId?: string;
+}
+
+// ─── Player Input Request State ─────────────────────────────────────────────
+
+interface PendingInputRequest {
+  /** Player ID the request targets */
+  playerId: string;
+  /** Player display name */
+  playerName: string;
+  /** Prompt text shown to the player */
+  prompt: string;
+  /** Optional preset choices */
+  choices?: string[];
+}
+
+// Payload shape emitted by the request_player_input tool
+interface PlayerInputRequestedPayload {
+  player: { id: string; name: string };
+  pendingAction: { prompt: string; choices?: string[]; context?: string; requestedAt: string };
 }
 
 // Type for the args on tool parts (they come as unknown from AI SDK)
@@ -873,6 +896,93 @@ function MessageRenderer({
   return <div className="space-y-2">{renderedParts}</div>;
 }
 
+// ─── PlayerInputRequestBanner ────────────────────────────────────────────────
+
+/**
+ * Renders an inline action form for the targeted player, or a "Waiting for..."
+ * indicator for other players, when a PLAYER_INPUT_REQUESTED event is received.
+ */
+function PlayerInputRequestBanner({
+  pendingInput,
+  isCurrentPlayer,
+  onSubmit,
+  onCancel,
+  submitting,
+}: {
+  pendingInput: PendingInputRequest;
+  isCurrentPlayer: boolean;
+  onSubmit: (response: unknown) => void;
+  onCancel: () => void;
+  submitting: boolean;
+}) {
+  const interrupt: InterruptRequest = {
+    id: `event-input-${Date.now()}`,
+    type: "PROPOSE_ACTION" as const,
+    prompt: pendingInput.prompt,
+    timestamp: Date.now(),
+  };
+
+  if (isCurrentPlayer) {
+    return (
+      <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+        <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--primary)]/50 rounded-none">
+          <div className="text-xs font-pixel uppercase tracking-wider text-[var(--primary)] mb-2">
+            Your Turn
+          </div>
+          <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+            {pendingInput.prompt}
+          </div>
+          {pendingInput.choices && pendingInput.choices.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-3">
+              {pendingInput.choices.map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  onClick={() => !submitting && onSubmit({ action: choice })}
+                  disabled={submitting}
+                  className="px-2 py-1 text-xs font-pixel border-2 border-[var(--primary)]/40 bg-[var(--surface-elevated)] text-[var(--foreground-secondary)] hover:border-[var(--primary)] hover:text-[var(--foreground)] disabled:opacity-50 rounded-none"
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          )}
+          <PlayerActionForm
+            interrupt={interrupt}
+            onSubmit={onSubmit}
+            onCancel={onCancel}
+          />
+        </div>
+      </PixelMotion>
+    );
+  }
+
+  // Another player's turn — show waiting indicator
+  return (
+    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none">
+        <div className="flex items-center gap-2">
+          <span
+            className="inline-block w-1.5 h-1.5 bg-[var(--foreground-muted)] animate-pixel-blink"
+            style={{ animationDelay: "0ms" }}
+          />
+          <span
+            className="inline-block w-1.5 h-1.5 bg-[var(--foreground-muted)] animate-pixel-blink"
+            style={{ animationDelay: "250ms" }}
+          />
+          <span
+            className="inline-block w-1.5 h-1.5 bg-[var(--foreground-muted)] animate-pixel-blink"
+            style={{ animationDelay: "500ms" }}
+          />
+          <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+            Waiting for {pendingInput.playerName} to act...
+          </span>
+        </div>
+      </div>
+    </PixelMotion>
+  );
+}
+
 // ─── Main Component ─────────────────────────────────────────────────────────
 
 /**
@@ -891,8 +1001,87 @@ export function GameChatMessages({
   isStreaming,
   addToolOutput,
   onInteractiveStateChange,
+  sessionId,
 }: GameChatMessagesProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // ─── EventBus-driven player input state ───────────────────────────────────
+  const [pendingInput, setPendingInput] = useState<PendingInputRequest | null>(null);
+  const [submittingAction, setSubmittingAction] = useState(false);
+  const { subscribe } = useEventBusContext();
+
+  // Subscribe to interrupt channel for PLAYER_INPUT_REQUESTED / PLAYER_ACTION_SUBMITTED
+  useEffect(() => {
+    if (!sessionId) return;
+
+    const channel = `session:${sessionId}:interrupt`;
+    const unsubscribe = subscribe(channel, (event: BusEvent) => {
+      if (event.type === "PLAYER_INPUT_REQUESTED") {
+        const payload = event.payload as PlayerInputRequestedPayload;
+        setPendingInput({
+          playerId: payload.player.id,
+          playerName: payload.player.name,
+          prompt: payload.pendingAction.prompt,
+          choices: payload.pendingAction.choices,
+        });
+      } else if (event.type === "PLAYER_ACTION_SUBMITTED") {
+        // Another path submitted the action — dismiss form
+        setPendingInput(null);
+        setSubmittingAction(false);
+      }
+    });
+
+    return unsubscribe;
+  }, [sessionId, subscribe]);
+
+  // Handle player submitting the inline action form
+  const handlePendingInputSubmit = useCallback(
+    async (response: unknown) => {
+      if (!sessionId || !pendingInput) return;
+
+      const currentPlayerId =
+        typeof window !== "undefined"
+          ? sessionStorage.getItem(`session:${sessionId}:playerId`)
+          : null;
+
+      // Only the targeted player can submit
+      if (pendingInput.playerId !== currentPlayerId) return;
+
+      setSubmittingAction(true);
+      try {
+        const { action, target } = response as { action: string; target?: string };
+        const res = await fetch(`/api/sessions/${sessionId}/action`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            playerId: pendingInput.playerId,
+            action,
+            target,
+          }),
+        });
+
+        if (!res.ok) {
+          console.error("[GameChatMessages] Failed to submit player action:", await res.text());
+        }
+
+        // Auto-dismiss after submission regardless of API result
+        setPendingInput(null);
+      } catch (err) {
+        console.error("[GameChatMessages] Failed to submit player action:", err);
+        setPendingInput(null);
+      } finally {
+        setSubmittingAction(false);
+      }
+    },
+    [sessionId, pendingInput]
+  );
+
+  // Handle cancelling the inline form
+  const handlePendingInputCancel = useCallback(() => {
+    setPendingInput(null);
+  }, []);
+
+  // ─── Scroll helpers ────────────────────────────────────────────────────────
 
   // Auto-scroll to bottom on new messages or streaming changes
   const scrollToBottom = useCallback(() => {
@@ -903,7 +1092,7 @@ export function GameChatMessages({
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, isStreaming, scrollToBottom]);
+  }, [messages, isStreaming, pendingInput, scrollToBottom]);
 
   // Track whether there's an active interactive tool
   useEffect(() => {
@@ -925,19 +1114,38 @@ export function GameChatMessages({
       if (hasActiveInteraction) break;
     }
 
-    onInteractiveStateChange(hasActiveInteraction);
-  }, [messages, onInteractiveStateChange]);
+    // Also block input while a pending input request is shown
+    onInteractiveStateChange(hasActiveInteraction || pendingInput !== null);
+  }, [messages, onInteractiveStateChange, pendingInput]);
+
+  // ─── Determine current player for routing form vs. waiting indicator ───────
+  const currentPlayerId =
+    typeof window !== "undefined" && sessionId
+      ? sessionStorage.getItem(`session:${sessionId}:playerId`)
+      : null;
 
   return (
     <ScrollArea ref={scrollRef} variant="pixel" className="flex-1 min-h-0">
       <div className="p-3 space-y-3">
-        {messages.length === 0 ? (
+        {messages.length === 0 && !pendingInput ? (
           <EmptyState />
         ) : (
           messages.map((message) => (
             <MessageRenderer key={message.id} message={message} addToolOutput={addToolOutput} />
           ))
         )}
+
+        {/* EventBus-driven player input request */}
+        {pendingInput && (
+          <PlayerInputRequestBanner
+            pendingInput={pendingInput}
+            isCurrentPlayer={pendingInput.playerId === currentPlayerId}
+            onSubmit={handlePendingInputSubmit}
+            onCancel={handlePendingInputCancel}
+            submitting={submittingAction}
+          />
+        )}
+
         {isStreaming && <TypingIndicator />}
       </div>
     </ScrollArea>

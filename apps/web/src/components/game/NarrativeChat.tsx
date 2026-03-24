@@ -38,6 +38,8 @@ export interface NarrativeChatProps {
   isMyTurn?: boolean;
   /** Additional CSS classes for the outer wrapper */
   className?: string;
+  /** Session ID — enables EventBus-driven PLAYER_INPUT_REQUESTED inline forms */
+  sessionId?: string;
 }
 
 /**
@@ -54,6 +56,7 @@ export function NarrativeChat({
   addToolOutput,
   isMyTurn = false,
   className,
+  sessionId,
 }: NarrativeChatProps) {
   const [inputValue, setInputValue] = useState("");
   const [inputDisabled, setInputDisabled] = useState(false);
@@ -96,6 +99,7 @@ export function NarrativeChat({
         isStreaming={isStreaming}
         addToolOutput={addToolOutput}
         onInteractiveStateChange={handleInteractiveStateChange}
+        sessionId={sessionId}
       />
 
       {/* Input area */}
