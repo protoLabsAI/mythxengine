@@ -85,9 +85,9 @@ export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormPr
 
             {/* Label + description */}
             <div className="flex-1 min-w-0">
-              <div className="text-xs text-[var(--foreground)] leading-snug">{option.label}</div>
+              <div className="text-sm text-[var(--foreground)] leading-snug">{option.label}</div>
               {option.description && (
-                <p className="text-[10px] text-[var(--foreground-muted)] mt-0.5 leading-tight">
+                <p className="text-[11px] text-[var(--foreground-muted)] mt-0.5 leading-tight">
                   {option.description}
                 </p>
               )}
@@ -118,7 +118,7 @@ export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormPr
         <button
           type="button"
           onClick={handleCustomToggle}
-          className="text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
+          className="text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
         >
           or type your own...
         </button>
