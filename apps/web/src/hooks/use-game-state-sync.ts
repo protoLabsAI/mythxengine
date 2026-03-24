@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import { useGameState } from "@/contexts/GameStateContext";
 import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, GameSnapshot } from "@rpg-mcp/types";
+import type { TurnSnapshot } from "@/server/game-loop/turns";
 
 /**
  * Event payload types for game state sync
@@ -139,9 +140,17 @@ function hasTraumaGainedPayload(payload: unknown): payload is {
  *
  * @param sessionId - Session ID to subscribe to
  */
+/**
+ * Turn snapshot payload from TURN_CHANGED events
+ */
+interface TurnChangedPayload {
+  turnSnapshot: TurnSnapshot;
+}
+
 export function useGameStateSync(sessionId: string) {
   const { subscribe, isConnected } = useEventBusContext();
   const { dispatch } = useGameState();
+  const [turnSnapshot, setTurnSnapshot] = useState<TurnSnapshot | null>(null);
 
   useEffect(() => {
     if (!isConnected || !sessionId) return;
@@ -239,6 +248,13 @@ export function useGameStateSync(sessionId: string) {
             }
             break;
           }
+          case "TURN_CHANGED": {
+            const payload = event.payload as TurnChangedPayload | undefined;
+            if (payload?.turnSnapshot) {
+              setTurnSnapshot(payload.turnSnapshot);
+            }
+            break;
+          }
         }
       })
     );
@@ -255,4 +271,6 @@ export function useGameStateSync(sessionId: string) {
       unsubscribes.forEach((unsub) => unsub());
     };
   }, [sessionId, isConnected, subscribe, dispatch]);
+
+  return { turnSnapshot };
 }
