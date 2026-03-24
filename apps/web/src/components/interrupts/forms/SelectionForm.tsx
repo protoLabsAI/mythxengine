@@ -11,11 +11,7 @@ import { cn } from "@/lib/utils";
  * Displays options as selectable cards.
  * Used for SELECTION interrupt type.
  */
-export function SelectionForm({
-  interrupt,
-  onSubmit,
-  onCancel,
-}: InterruptFormProps) {
+export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const options: SelectionOption[] = interrupt.context?.options ?? [];
@@ -42,9 +38,9 @@ export function SelectionForm({
     <div className="space-y-4">
       {/* Options list */}
       <div className="flex flex-col gap-2">
-        {options.map((option) => (
+        {options.map((option, index) => (
           <PixelCard
-            key={option.id}
+            key={option.id || `option-${index}`}
             variant="selectable"
             selected={selectedId === option.id}
             onClick={() => {
@@ -54,9 +50,7 @@ export function SelectionForm({
             }}
             className={cn(
               "p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none",
-              option.disabled
-                ? "opacity-50 cursor-not-allowed"
-                : "cursor-pointer",
+              option.disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
               selectedId === option.id && "ring-2 ring-[var(--accent)]"
             )}
           >
@@ -71,9 +65,7 @@ export function SelectionForm({
                     : "border-[var(--foreground-muted)]/50"
                 )}
               >
-                {selectedId === option.id && (
-                  <div className="w-2 h-2 rounded-none bg-white" />
-                )}
+                {selectedId === option.id && <div className="w-2 h-2 rounded-none bg-white" />}
               </div>
 
               {/* Option content */}
@@ -99,12 +91,7 @@ export function SelectionForm({
 
       {/* Buttons */}
       <div className="flex gap-2 justify-end">
-        <PixelButton
-          type="button"
-          variant="ghost"
-          onClick={onCancel}
-          className="px-4 py-2"
-        >
+        <PixelButton type="button" variant="ghost" onClick={onCancel} className="px-4 py-2">
           Cancel
         </PixelButton>
         <PixelButton
