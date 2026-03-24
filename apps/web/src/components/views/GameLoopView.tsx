@@ -26,7 +26,7 @@
  * If combat is active, a CombatStatus panel is shown above the event feed.
  */
 
-import type { UIMessage } from "ai";
+import type { UIMessage, ChatStatus } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
 import { HudBar } from "@/components/game/HudBar";
 import { ScenePanel } from "@/components/game/ScenePanel";
@@ -35,7 +35,6 @@ import { CharacterBar } from "@/components/game/CharacterBar";
 import { NarrativeLog } from "@/components/game/NarrativeLog";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
-import { useResizablePane } from "@/hooks/useResizablePane";
 import { cn } from "@/lib/utils";
 
 /**
@@ -57,6 +56,14 @@ export interface GameLoopViewProps {
   ) => Promise<void>;
   /** Whether the agent is currently streaming */
   isStreaming?: boolean;
+  /** Chat status */
+  status?: ChatStatus;
+  /** Stop the current response */
+  stop?: () => void;
+  /** Current play mode */
+  playMode?: "interactive" | "auto";
+  /** Toggle play mode callback */
+  onTogglePlayMode?: () => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -80,25 +87,20 @@ export function GameLoopView({
   messages,
   sendMessage,
   isStreaming = false,
+  status: _status,
+  stop,
+  playMode,
+  onTogglePlayMode,
   className,
 }: GameLoopViewProps) {
   const { state, getCharacter } = useGameState();
 
   const { combat, time } = state;
   const myCharacter = getCharacter(characterId);
+  const resolvedPlayMode = playMode ?? state.playMode ?? "interactive";
 
-  // Resolve AI party members (all non-player characters)
-  const partyMembers = state.characters.filter(
-    (c) => c.id !== characterId && c.isPlayer === false
-  );
-
-  // Resizable split pane — scene panel (left) / event feed (right)
-  const { splitPercent, isDragging, handleMouseDown } = useResizablePane({
-    defaultPercent: 40,
-    minPercent: 25,
-    maxPercent: 65,
-    direction: "horizontal",
-  });
+  // Resolve AI party members (all characters except the player)
+  const partyMembers = state.characters.filter((c) => c.id !== characterId);
 
   return (
     <div
@@ -111,7 +113,8 @@ export function GameLoopView({
         partyMembers={partyMembers}
         time={time}
         location={location}
-        playMode={state.playMode ?? "interactive"}
+        playMode={resolvedPlayMode}
+        onTogglePlayMode={onTogglePlayMode}
       />
 
       {/* Main area: character bar + scene panel + event feed + game log drawer */}
@@ -119,7 +122,7 @@ export function GameLoopView({
         {/* Character Bar — persistent portrait column on the left */}
         <aside
           className="flex-shrink-0 overflow-y-auto border-r border-[var(--foreground-muted)]/20 p-2"
-          style={{ width: "88px" }}
+          style={{ width: "108px" }}
           aria-label="Party characters"
         >
           <CharacterBar
@@ -130,62 +133,21 @@ export function GameLoopView({
           />
         </aside>
 
-        {/* Split pane container */}
-        <main className="flex-1 flex overflow-hidden" data-split-container="true">
-          {/* Left: Scene Panel — location image, NPCs, navigation */}
-          <div className="overflow-hidden flex-shrink-0" style={{ width: `${splitPercent}%` }}>
-            <ScenePanel
-              messages={messages ?? []}
-              sendMessage={sendMessage ?? (async () => {})}
-              className="h-full"
-            />
-          </div>
-
-          {/* Vertical drag handle */}
-          <div
-            className={cn(
-              "flex-shrink-0 w-2 flex items-center justify-center cursor-col-resize",
-              "hover:bg-[var(--primary)]/20",
-              isDragging && "bg-[var(--primary)]/30"
-            )}
-            onMouseDown={handleMouseDown}
-            title="Drag to resize panels"
-            style={{ userSelect: "none" }}
-          >
-            <div className="flex flex-col gap-1">
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
+        {/* Main content area — Scene Panel fills center, CombatStatus overlays when active */}
+        <main className="flex-1 flex flex-col overflow-hidden">
+          {/* Combat Status — shown when combat is active */}
+          {combat?.active && (
+            <div className="flex-shrink-0 border-b border-[var(--foreground-muted)]/20">
+              <CombatStatus combat={combat} variant="compact" className="p-2" />
             </div>
-          </div>
+          )}
 
-          {/* Right: Event Feed + optional Combat Status */}
-          <div className="flex-1 overflow-hidden min-w-0 flex flex-col">
-            {/* Combat Status — shown when combat is active */}
-            {combat?.active && (
-              <div className="flex-shrink-0 border-b border-[var(--foreground-muted)]/20">
-                <CombatStatus
-                  combat={combat}
-                  variant="compact"
-                  className="p-2"
-                />
-              </div>
-            )}
-
-            {/* Game Event Feed — driven by EventBus events */}
-            <div className="flex-1 overflow-y-auto">
-              <GameEventFeed sessionId={sessionId} />
-            </div>
-          </div>
+          {/* Scene Panel — location image, NPCs, navigation */}
+          <ScenePanel
+            messages={messages ?? []}
+            sendMessage={sendMessage ?? (async () => {})}
+            className="flex-1"
+          />
         </main>
 
         {/* Game Log Drawer — collapsible event feed */}
@@ -197,8 +159,10 @@ export function GameLoopView({
       {/* Narrative Log — slim panel at the bottom showing AI narration and player actions */}
       <NarrativeLog
         sessionId={sessionId}
+        messages={messages}
         sendMessage={sendMessage}
         isStreaming={isStreaming}
+        stop={stop}
       />
     </div>
   );

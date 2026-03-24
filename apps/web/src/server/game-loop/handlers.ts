@@ -34,7 +34,7 @@ import { getEventBus, Channels, createEvent } from "../eventBus";
  * Each mapping targets the most specific tool for the action.
  * custom_tool passes the toolName and input through directly.
  */
-function routeActionToTool(
+export function routeActionToTool(
   action: PlayerActionMessage,
   sessionId: string
 ): { toolName: string; input: Record<string, unknown> } {
@@ -50,13 +50,9 @@ function routeActionToTool(
           weaponIndex: 0,
           ...(action.params.modifier !== undefined && {
             advantageSources:
-              action.params.modifier > 0
-                ? [`modifier:+${action.params.modifier}`]
-                : undefined,
+              action.params.modifier > 0 ? [`modifier:+${action.params.modifier}`] : undefined,
             disadvantageSources:
-              action.params.modifier < 0
-                ? [`modifier:${action.params.modifier}`]
-                : undefined,
+              action.params.modifier < 0 ? [`modifier:${action.params.modifier}`] : undefined,
           }),
         },
       };
@@ -221,9 +217,7 @@ export function handleGameLoopMessage(
           sessionId,
           actorId,
         },
-        actorId
-          ? { type: "client", role: "player", actorId }
-          : { type: "client", role: "shared" },
+        actorId ? { type: "client", role: "player", actorId } : { type: "client", role: "shared" },
         sessionId
       )
     );

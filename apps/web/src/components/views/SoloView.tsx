@@ -3,13 +3,11 @@
 import { useCallback } from "react";
 import type { UIMessage, ChatStatus } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
-import { type AIPartyMember } from "@/components/game/AIPartyMemberCard";
+import { useGameLoop } from "@/hooks/use-game-loop";
 import { HudBar } from "@/components/game/HudBar";
 import { NarrativeChat } from "@/components/game/NarrativeChat";
-import { GameLoopView } from "@/components/views/GameLoopView";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
-import { useResizablePane } from "@/hooks/useResizablePane";
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,10 +18,6 @@ export interface SoloViewProps {
   sessionId: string;
   /** Player's character ID */
   characterId: string;
-  /** AI party members */
-  aiParty?: AIPartyMember[];
-  /** Current scene summary (reserved for future use) */
-  sceneSummary?: string;
   /** Current location name */
   location?: string;
   /** Additional CSS classes */
@@ -46,32 +40,28 @@ export interface SoloViewProps {
 }
 
 /**
- * SoloView - Split-pane RPG game interface
+ * SoloView - Chat-first RPG game interface
+ *
+ * The chat IS the game surface. Narrative, images, combat, dialogue,
+ * and interactive elements all render inline in the chat stream.
+ * Multiplayer = shared chat room where all players see each other's actions.
  *
  * Layout:
  * ```
  * +-------------------------------------------------------+-----------+
- * |  HUD BAR: [Roz 11/11] [Marco 12/12]  Day 1  Rusty Tap |           |
+ * |  HUD BAR: [Roz 11/11] [Marco 12/12]  Day 1  Location  |           |
  * +-------------------------------------------------------+  GAME LOG |
- * |  NARRATIVE CHAT (~60% height)                         |  (drawer) |
- * |  Story text, dialogue, dice rolls, combat inline      |           |
+ * |  NARRATIVE CHAT (full height)                         |  (drawer) |
+ * |  Story text, hero images, dialogue, combat inline     |           |
+ * |  PC/NPC portraits next to their chat bubbles          |           |
+ * |  Interactive elements (items, scenes, etc.)           |           |
  * |  [ Player input bar ]                                 |           |
- * +=================== horizontal drag handle ============+           |
- * |  ARTIFACT PANEL (~40% height)                         |           |
- * |  Character portrait, scene images, dice, inventory    |           |
  * +-------------------------------------------------------+-----------+
  * ```
- *
- * The center pane is resizable via a horizontal drag handle.
- * Default split: 60% narrative (top) / 40% artifacts (bottom).
- *
- * Note: retro CRT scanline effect and viewport constraints are provided
- * by the parent GameSessionLayout — this component only renders content.
  */
 export function SoloView({
   sessionId,
   characterId,
-  aiParty = [],
   location,
   className,
   messages,
@@ -82,114 +72,70 @@ export function SoloView({
   addToolOutput,
 }: SoloViewProps) {
   const { state, getCharacter, setPlayMode } = useGameState();
+  const { actions } = useGameLoop({ sessionId });
   const playMode = state.playMode ?? "interactive";
 
   const { combat, time } = state;
   const myCharacter = getCharacter(characterId);
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
 
-  // Resolve live HP for party members from GameStateContext for real-time updates
-  const partyMembers = aiParty.map((member) => getCharacter(member.id) ?? member);
+  // Resolve all party members from GameStateContext for real-time HP updates
+  const partyMembers = state.characters.filter((c) => c.id !== characterId);
 
-  // Resizable split pane — horizontal (left artifact / right chat), default 40/60
-  const { splitPercent, isDragging, handleMouseDown } = useResizablePane({
-    defaultPercent: 40,
-    minPercent: 25,
-    maxPercent: 65,
-    direction: "horizontal",
-  });
-
-  // Wrapped sendMessage: if in auto mode when user submits, switch to interactive first
+  // Wrapped sendMessage: if in auto mode when user submits, switch to interactive
+  // by invoking set_play_mode via game loop, then send the actual chat message
   const handleNarrativeSend = useCallback(
     async (message?: { text: string; messageId?: string }, options?: { body?: object }) => {
-      if (message?.text && !message.text.startsWith("[SYSTEM:") && playMode === "auto") {
+      if (message?.text && playMode === "auto") {
         setPlayMode("interactive");
-        await sendMessage({ text: "[SYSTEM:SET_PLAY_MODE] mode=interactive" });
+        actions.customTool({
+          toolName: "set_play_mode",
+          input: { sessionId, mode: "interactive" },
+        });
       }
       await sendMessage(message, options);
     },
-    [sendMessage, playMode, setPlayMode]
+    [sendMessage, playMode, setPlayMode, actions, sessionId]
   );
 
-  // Play mode toggle — switches mode and notifies agent
+  // Play mode toggle — invokes set_play_mode tool via game loop
+  // This persists the mode to session state and starts/stops auto-mode ticking
   const handleTogglePlayMode = useCallback(async () => {
     const newMode = playMode === "auto" ? "interactive" : "auto";
     setPlayMode(newMode);
-    await sendMessage({ text: `[SYSTEM:SET_PLAY_MODE] mode=${newMode}` });
-  }, [playMode, setPlayMode, sendMessage]);
+    actions.customTool({ toolName: "set_play_mode", input: { sessionId, mode: newMode } });
+  }, [playMode, setPlayMode, actions, sessionId]);
 
   return (
     <div
       className={cn("h-full flex flex-col", className)}
       style={{ background: "var(--background)" }}
     >
-      {/* HUD Bar — top status bar with character HP, time, location, etc. */}
+      {/* HUD Bar — top status bar with character HP, time, location */}
       <HudBar
         character={myCharacter}
         partyMembers={partyMembers}
         time={time}
         location={location}
         playMode={playMode}
+        onTogglePlayMode={handleTogglePlayMode}
       />
 
-      {/* Main area: left artifact + right chat + game log drawer */}
+      {/* Main area: full-screen chat + game log drawer */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Split pane container — artifact (left) + narrative (right) */}
-        <main className="flex-1 flex overflow-hidden" data-split-container="true">
-          {/* Left: Scene Panel (replaces Artifact Panel) */}
-          <div className="overflow-hidden flex-shrink-0" style={{ width: `${splitPercent}%` }}>
-            <GameLoopView
-              sessionId={sessionId}
-              characterId={characterId}
-              messages={messages}
-              sendMessage={handleNarrativeSend}
-              className="h-full"
-            />
-          </div>
-
-          {/* Vertical drag handle */}
-          <div
-            className={cn(
-              "flex-shrink-0 w-2 flex items-center justify-center cursor-col-resize",
-              "hover:bg-[var(--primary)]/20",
-              isDragging && "bg-[var(--primary)]/30"
-            )}
-            onMouseDown={handleMouseDown}
-            title="Drag to resize panels"
-            style={{ userSelect: "none" }}
-          >
-            <div className="flex flex-col gap-1">
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
-              <div
-                className="w-1 h-1"
-                style={{ background: "var(--foreground-muted)", opacity: isDragging ? 1 : 0.5 }}
-              />
-            </div>
-          </div>
-
-          {/* Right: Narrative Chat */}
-          <div className="flex-1 overflow-hidden min-w-0">
-            <NarrativeChat
-              messages={messages}
-              sendMessage={handleNarrativeSend}
-              isStreaming={isStreaming}
-              status={status}
-              stop={stop}
-              addToolOutput={addToolOutput}
-              playMode={playMode}
-              onTogglePlayMode={handleTogglePlayMode}
-              isMyTurn={isMyTurn}
-              className="h-full"
-            />
-          </div>
-        </main>
+        {/* Narrative Chat — the game surface */}
+        <div className="flex-1 overflow-hidden min-w-0">
+          <NarrativeChat
+            messages={messages}
+            sendMessage={handleNarrativeSend}
+            isStreaming={isStreaming}
+            status={status}
+            stop={stop}
+            addToolOutput={addToolOutput}
+            isMyTurn={isMyTurn}
+            className="h-full"
+          />
+        </div>
 
         {/* Game Log Drawer — collapsible event feed */}
         <GameLogDrawer defaultOpen={false}>

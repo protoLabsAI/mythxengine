@@ -19,6 +19,8 @@ export interface HudBarProps {
   location?: string;
   /** Play mode — shows AUTO badge when "auto" */
   playMode?: "interactive" | "auto";
+  /** Toggle play mode callback — makes the mode indicator clickable */
+  onTogglePlayMode?: () => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -67,6 +69,7 @@ export function HudBar({
   time,
   location,
   playMode = "interactive",
+  onTogglePlayMode,
   className,
 }: HudBarProps) {
   return (
@@ -120,10 +123,7 @@ export function HudBar({
                 <span
                   className="font-pixel text-[10px] uppercase tracking-wider whitespace-nowrap"
                   style={{
-                    color:
-                      member.hp <= 0
-                        ? "var(--error)"
-                        : "var(--foreground-secondary)",
+                    color: member.hp <= 0 ? "var(--error)" : "var(--foreground-secondary)",
                   }}
                 >
                   {member.name}
@@ -178,17 +178,26 @@ export function HudBar({
       <HudDivider />
 
       {/* ── AUTO Badge ───────────────────────────────────────── */}
-      {playMode === "auto" && (
-        <span
-          className="font-pixel text-[8px] uppercase px-1.5 py-0.5 flex-shrink-0"
-          style={{
-            background: "var(--accent)",
-            color: "var(--accent-foreground, var(--primary))",
-          }}
-        >
-          AUTO
-        </span>
-      )}
+      <button
+        type="button"
+        onClick={onTogglePlayMode}
+        disabled={!onTogglePlayMode}
+        className="font-pixel text-[8px] uppercase px-1.5 py-0.5 flex-shrink-0 transition-opacity hover:opacity-80"
+        style={{
+          background:
+            playMode === "auto" ? "var(--accent)" : "var(--surface-elevated, var(--surface))",
+          color:
+            playMode === "auto"
+              ? "var(--accent-foreground, var(--primary))"
+              : "var(--foreground-muted)",
+          border: playMode === "auto" ? "none" : "1px solid var(--foreground-muted)",
+          cursor: onTogglePlayMode ? "pointer" : "default",
+        }}
+        title={playMode === "auto" ? "Switch to interactive mode" : "Switch to auto mode"}
+        aria-label={playMode === "auto" ? "Switch to interactive mode" : "Switch to auto mode"}
+      >
+        {playMode === "auto" ? "AUTO" : "PLAY"}
+      </button>
 
       {/* ── Settings Gear ────────────────────────────────────── */}
       <button

@@ -154,7 +154,7 @@ export function PlayerCharacterPanel({
     <div
       className={cn(
         pixelSurfaceInteractive,
-        "p-2 flex flex-col gap-1.5 cursor-pointer w-20 flex-shrink-0",
+        "p-2 flex flex-col gap-1.5 cursor-pointer w-full flex-shrink-0",
         isSelected && "border-[var(--primary)] ring-1 ring-[var(--primary)]/30",
         isDead && "opacity-50 grayscale",
         className
@@ -282,7 +282,7 @@ export function PartyMemberPanel({
     <div
       className={cn(
         pixelSurfaceInteractive,
-        "p-1.5 flex flex-col gap-1 cursor-pointer w-14 flex-shrink-0",
+        "p-1.5 flex flex-col gap-1 cursor-pointer w-full flex-shrink-0",
         isSelected && "border-[var(--primary)] ring-1 ring-[var(--primary)]/30",
         isDead && "opacity-50 grayscale",
         className

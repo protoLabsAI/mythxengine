@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import { useGameState } from "@/contexts/GameStateContext";
-import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, GameSnapshot } from "@rpg-mcp/types";
 
 /**
  * Event payload types for game state sync
@@ -191,17 +191,38 @@ export function useGameStateSync(sessionId: string) {
     // Subscribe to combat updates
     unsubscribes.push(
       subscribe<CombatPayload>(`session:${sessionId}:combat`, (event) => {
-        const combatEvents = ["COMBAT_STARTED", "COMBAT_ENDED", "TURN_ADVANCED", "DAMAGE_DEALT", "DAMAGE_TAKEN"];
+        const combatEvents = [
+          "COMBAT_STARTED",
+          "COMBAT_ENDED",
+          "TURN_ADVANCED",
+          "DAMAGE_DEALT",
+          "DAMAGE_TAKEN",
+        ];
         if (combatEvents.includes(event.type) && event.payload?.combat !== undefined) {
           dispatch({ type: "UPDATE_COMBAT", payload: event.payload.combat });
         }
       })
     );
 
-    // Subscribe to general state updates (clocks, etc.)
+    // Subscribe to general state updates (STATE_SYNC, clocks, play mode, etc.)
     unsubscribes.push(
       subscribe<unknown>(`session:${sessionId}:state`, (event) => {
         switch (event.type) {
+          case "STATE_SYNC": {
+            // Full game snapshot from the game loop after each tool execution
+            const payload = event.payload as { snapshot?: GameSnapshot } | undefined;
+            if (payload?.snapshot) {
+              dispatch({ type: "SET_SNAPSHOT", payload: payload.snapshot });
+              // Also sync play mode if available in the session
+              if ((payload as Record<string, unknown>).playMode) {
+                dispatch({
+                  type: "SET_PLAY_MODE",
+                  payload: (payload as Record<string, unknown>).playMode as "interactive" | "auto",
+                });
+              }
+            }
+            break;
+          }
           case "CLOCK_TICKED":
           case "CLOCK_STARTED": {
             if (isClockPayload(event.payload)) {
