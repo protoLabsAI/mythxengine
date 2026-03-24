@@ -3,7 +3,6 @@
 import React, { useRef, useEffect } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useRpgAgent, useGameStateSync } from "@/hooks";
-import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import { SoloView } from "./SoloView";
 
 // ============================================================================
@@ -167,28 +166,10 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
 
   const characterId = playerCharacter.id;
 
-  // Build AI party from other characters
-  const aiParty: AIPartyMember[] = characters
-    .filter((char) => char.id !== characterId)
-    .slice(0, 3) // Max 3 AI party members
-    .map((char) => ({
-      id: char.id,
-      name: char.name,
-      hp: char.hp,
-      maxHp: char.maxHp,
-      conditions: char.conditions ?? [],
-      isPlayer: false,
-      stress: char.stress,
-      aiPersonality: "helpful", // Default personality
-    }));
-
   return (
     <SoloView
       sessionId={sessionId}
       characterId={characterId}
-      aiParty={aiParty}
-      sceneSummary={undefined}
-      location={undefined}
       messages={messages}
       sendMessage={sendMessage}
       isStreaming={isStreaming}

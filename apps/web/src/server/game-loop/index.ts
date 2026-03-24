@@ -23,7 +23,9 @@ import {
   stopAllAutoMode,
   type AutoModeControlMessage,
 } from "./auto-mode";
-import { publishTurnChanged, isTurnTool } from "./turns";
+import { publishTurnChanged, isTurnTool, checkTurnAllowed } from "./turns";
+import { routeActionToTool } from "./handlers";
+import type { PlayerActionMessage } from "./protocol";
 
 /**
  * Player action message payload received from the action channel
@@ -73,12 +75,59 @@ export function startGameLoop(): void {
 
       const action = event.payload;
 
-      if (!action || typeof action !== "object" || !("tool" in action)) {
+      if (!action || typeof action !== "object") {
         console.warn(`[GameLoop] Malformed action on ${channel}:`, action);
         return;
       }
 
-      const { tool: toolName, input } = action as PlayerAction;
+      // Normalize payload: accept both PlayerAction format ({ tool, input })
+      // and PlayerActionMessage format ({ type: "action", action: "attack", params: {...} })
+      const rawAction = action as unknown as Record<string, unknown>;
+      let toolName: string;
+      let input: unknown;
+
+      if ("tool" in rawAction) {
+        // Already in PlayerAction format (from auto-mode, narrator, etc.)
+        const pa = action as PlayerAction;
+        toolName = pa.tool;
+        input = pa.input;
+      } else if (rawAction.type === "action" && typeof rawAction.action === "string") {
+        // PlayerActionMessage format from useGameLoop client hook
+        const routed = routeActionToTool(action as unknown as PlayerActionMessage, sessionId);
+        toolName = routed.toolName;
+        input = routed.input;
+      } else {
+        console.warn(`[GameLoop] Malformed action on ${channel}:`, action);
+        return;
+      }
+
+      // Check turn enforcement — reject actions from out-of-turn players
+      // (system tools like set_play_mode are always allowed)
+      const actorId = (action as PlayerAction).actorId;
+      const SYSTEM_TOOLS = new Set(["set_play_mode", "start_turns", "end_turns", "advance_turn"]);
+      if (actorId && !SYSTEM_TOOLS.has(toolName)) {
+        const turnCheck = checkTurnAllowed(sessionId, actorId);
+        if (!turnCheck.allowed) {
+          console.log(
+            `[GameLoop] Turn rejected for "${actorId}" — waiting for "${turnCheck.currentPlayerName}"`
+          );
+          eventBus.publish(
+            Channels.state(sessionId),
+            createEvent(
+              "ACTION_REJECTED",
+              Channels.state(sessionId),
+              {
+                error:
+                  turnCheck.reason ?? `Not your turn. Waiting for ${turnCheck.currentPlayerName}.`,
+                tool: toolName,
+              },
+              { type: "system" },
+              sessionId
+            )
+          );
+          return;
+        }
+      }
 
       console.log(`[GameLoop] Invoking tool "${toolName}" for session "${sessionId}"`);
 
@@ -216,9 +265,7 @@ export function startGameLoop(): void {
         return;
       }
 
-      console.log(
-        `[GameLoop] Auto-mode command "${message.command}" for session "${sessionId}"`
-      );
+      console.log(`[GameLoop] Auto-mode command "${message.command}" for session "${sessionId}"`);
       applyAutoModeCommand(sessionId, message as AutoModeControlMessage);
     }
   );

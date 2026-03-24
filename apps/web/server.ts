@@ -21,7 +21,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { z } from "zod";
 import { getDb, getSessionMeta, worldExists } from "@rpg-mcp/storage";
 import { join } from "path";
-import { getEventBus, closeEventBus, Channels } from "./src/server/eventBus";
+import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
 
 // Shared SQLite database
@@ -306,6 +306,27 @@ app.prepare().then(async () => {
       }
     });
 
+    // Subscribe to game event channels so tool emitters reach WS clients
+    // These channels are used by @rpg-mcp/tools emitters (emitDiceRolled,
+    // emitCharacterUpdated, emitCombatEvent, etc.) and the narrator service.
+    const forwardToWs = (event: BusEvent) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(event));
+      }
+    };
+
+    const gameChannelUnsubs = isWorldGenConnection
+      ? []
+      : [
+          eventBus.subscribe(Channels.agent(sessionId), forwardToWs),
+          eventBus.subscribe(Channels.dice(sessionId), forwardToWs),
+          eventBus.subscribe(`session:${sessionId}:character`, forwardToWs),
+          eventBus.subscribe(`session:${sessionId}:combat`, forwardToWs),
+          eventBus.subscribe(`session:${sessionId}:gm`, forwardToWs),
+          eventBus.subscribe(`session:${sessionId}:inventory`, forwardToWs),
+          eventBus.subscribe(Channels.connection(sessionId), forwardToWs),
+        ];
+
     // Subscribe to image generation progress events using pattern matching
     // Pattern: imagegen:*:progress - forward all events, client filters by requestId
     const unsubImageGen = eventBus.psubscribe("imagegen:*:progress", (_channel, event) => {
@@ -367,6 +388,7 @@ app.prepare().then(async () => {
       unsubState();
       unsubWorldGen();
       unsubChat();
+      gameChannelUnsubs.forEach((unsub) => unsub());
       unsubImageGen();
 
       const connections = sessionConnections.get(sessionId);

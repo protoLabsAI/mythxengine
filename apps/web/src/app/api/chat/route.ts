@@ -136,6 +136,16 @@ export async function POST(req: Request) {
     // streamText expects ModelMessage format (with content as string/array).
     const modelMessages = await convertToModelMessages(filteredUIMessages, { tools });
 
+    // Anthropic requires conversations to end with a user message.
+    // If the conversation ends with assistant/tool messages (e.g. after a tool
+    // call loop or restored history), append a continuation prompt instead of
+    // stripping context — deleting trailing messages destroys conversation history.
+    if (modelMessages.length === 0) {
+      modelMessages.push({ role: "user", content: "Continue." });
+    } else if (modelMessages[modelMessages.length - 1].role !== "user") {
+      modelMessages.push({ role: "user", content: "Continue." });
+    }
+
     console.log(
       `[/api/chat] Session: ${sessionId}, Phase: ${phase}, Tools: ${Object.keys(tools).length}, UIMessages: ${filteredUIMessages.length}, ModelMessages: ${modelMessages.length}`
     );

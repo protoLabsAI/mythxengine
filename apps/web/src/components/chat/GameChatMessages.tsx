@@ -684,8 +684,8 @@ function SelectionToolPart({
 
   return (
     <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--accent)]/30 rounded-none">
-        <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--accent)]/30 rounded-none">
+        <div className="text-xs text-[var(--foreground)] mb-2 leading-relaxed">
           {args.prompt as string}
         </div>
         <SelectionForm
