@@ -1,108 +1,152 @@
 "use client";
 
-import { useState } from "react";
-import { PixelButton, PixelCard } from "@rpg-mcp/mythx-theme/motion";
+import { useState, useRef, useCallback } from "react";
 import type { InterruptFormProps, SelectionOption } from "../types";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
- * SelectionForm - Multiple choice selection
+ * SelectionForm - Compact multiple choice selection with free-text fallback
  *
- * Displays options as selectable cards.
- * Used for SELECTION interrupt type.
+ * Options render as small clickable rows (not large cards).
+ * Includes a free-text input for custom responses.
  */
 export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [customText, setCustomText] = useState("");
+  const [showCustom, setShowCustom] = useState(false);
+  const customInputRef = useRef<HTMLInputElement>(null);
 
   const options: SelectionOption[] = interrupt.context?.options ?? [];
 
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
+    if (showCustom && customText.trim()) {
+      onSubmit({ customText: customText.trim() });
+      return;
+    }
     if (!selectedId) return;
-
     const selected = options.find((o) => o.id === selectedId);
-    onSubmit({
-      selectedId,
-      selectedLabel: selected?.label,
-    });
-  };
+    onSubmit({ selectedId, selectedLabel: selected?.label });
+  }, [showCustom, customText, selectedId, options, onSubmit]);
+
+  const handleCustomToggle = useCallback(() => {
+    setShowCustom(true);
+    setSelectedId(null);
+    setTimeout(() => customInputRef.current?.focus(), 50);
+  }, []);
+
+  const handleOptionSelect = useCallback((id: string) => {
+    setSelectedId(id);
+    setShowCustom(false);
+    setCustomText("");
+  }, []);
 
   if (options.length === 0) {
     return (
-      <div className="text-center text-[var(--foreground-muted)] font-pixel py-4">
+      <div className="text-center text-[var(--foreground-muted)] text-xs py-2">
         No options available
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* Options list */}
-      <div className="flex flex-col gap-2">
+    <div className="space-y-2">
+      {/* Options list — compact rows */}
+      <div className="flex flex-col gap-1">
         {options.map((option, index) => (
-          <PixelCard
+          <button
             key={option.id || `option-${index}`}
-            variant="selectable"
-            selected={selectedId === option.id}
+            type="button"
             onClick={() => {
-              if (!option.disabled) {
-                setSelectedId(option.id);
-              }
+              if (!option.disabled) handleOptionSelect(option.id);
             }}
+            disabled={option.disabled}
             className={cn(
-              "p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none",
-              option.disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
-              selectedId === option.id && "ring-2 ring-[var(--accent)]"
+              "w-full text-left px-3 py-2 border rounded-none transition-colors",
+              "flex items-start gap-2",
+              option.disabled && "opacity-40 cursor-not-allowed",
+              selectedId === option.id
+                ? "border-[var(--accent)] bg-[var(--accent)]/10"
+                : "border-[var(--foreground-muted)]/20 bg-[var(--surface)] hover:border-[var(--accent)]/40 hover:bg-[var(--surface-elevated,var(--surface))]"
             )}
           >
-            <div className="flex items-start gap-3">
-              {/* Selection indicator - pixel square instead of circle */}
-              <div
-                className={cn(
-                  "w-4 h-4 rounded-none border-2 flex-shrink-0 mt-0.5",
-                  "flex items-center justify-center",
-                  selectedId === option.id
-                    ? "border-[var(--accent)] bg-[var(--accent)]"
-                    : "border-[var(--foreground-muted)]/50"
-                )}
-              >
-                {selectedId === option.id && <div className="w-2 h-2 rounded-none bg-white" />}
-              </div>
-
-              {/* Option content */}
-              <div className="flex-1">
-                <div
-                  className={cn(
-                    "font-pixel font-medium",
-                    option.disabled ? "text-[var(--foreground-muted)]" : "text-[var(--foreground)]"
-                  )}
-                >
-                  {option.label}
-                </div>
-                {option.description && (
-                  <p className="text-xs text-[var(--foreground-muted)] mt-0.5">
-                    {option.description}
-                  </p>
-                )}
-              </div>
+            {/* Radio indicator */}
+            <div
+              className={cn(
+                "w-3 h-3 rounded-none border flex-shrink-0 mt-0.5 flex items-center justify-center",
+                selectedId === option.id
+                  ? "border-[var(--accent)] bg-[var(--accent)]"
+                  : "border-[var(--foreground-muted)]/40"
+              )}
+            >
+              {selectedId === option.id && <div className="w-1.5 h-1.5 rounded-none bg-white" />}
             </div>
-          </PixelCard>
+
+            {/* Label + description */}
+            <div className="flex-1 min-w-0">
+              <div className="text-xs text-[var(--foreground)] leading-snug">{option.label}</div>
+              {option.description && (
+                <p className="text-[10px] text-[var(--foreground-muted)] mt-0.5 leading-tight">
+                  {option.description}
+                </p>
+              )}
+            </div>
+          </button>
         ))}
       </div>
 
-      {/* Buttons */}
+      {/* Custom text input */}
+      {showCustom ? (
+        <div className="flex gap-1.5">
+          <Input
+            ref={customInputRef}
+            variant="pixel"
+            value={customText}
+            onChange={(e) => setCustomText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && customText.trim()) {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
+            placeholder="Type your own action..."
+            className="flex-1 text-xs h-7"
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleCustomToggle}
+          className="text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
+        >
+          or type your own...
+        </button>
+      )}
+
+      {/* Action buttons */}
       <div className="flex gap-2 justify-end">
-        <PixelButton type="button" variant="ghost" onClick={onCancel} className="px-4 py-2">
-          Cancel
-        </PixelButton>
-        <PixelButton
+        <Button
           type="button"
           variant="pixel"
-          disabled={!selectedId}
-          onClick={handleSubmit}
-          className="px-4 py-2 bg-[var(--accent)] text-[var(--foreground)]"
+          size="sm"
+          pixelFont
+          onClick={onCancel}
+          className="h-6 text-[9px] px-2"
         >
-          Select
-        </PixelButton>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="pixel"
+          size="sm"
+          pixelFont
+          disabled={!selectedId && !(showCustom && customText.trim())}
+          onClick={handleSubmit}
+          className="h-6 text-[9px] px-3"
+        >
+          {showCustom ? "Send" : "Select"}
+        </Button>
       </div>
     </div>
   );
