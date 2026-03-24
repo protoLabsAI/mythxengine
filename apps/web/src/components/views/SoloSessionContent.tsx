@@ -117,14 +117,21 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
         setMessages([]);
 
         const hasCharacters = state.characters && state.characters.length > 0;
-        const startContext = hasCharacters
+        // A session is "continued" only if it has characters AND has progressed
+        // past initial setup (time advanced beyond default 6:00 AM Day 1).
+        // Fresh sessions from character creation have characters but no gameplay.
+        const hasProgressed =
+          state.time && (state.time.day > 1 || state.time.hour > 6 || state.time.minute > 0);
+        const isContinuation = hasCharacters && hasProgressed;
+
+        const startContext = isContinuation
           ? { continued: true, characterCount: state.characters.length }
-          : { newSession: true, worldPackId: worldId };
+          : { newSession: !isContinuation, worldPackId: worldId };
 
         // Small delay to let setMessages([]) flush before sending
         setTimeout(() => {
           sendMessage(
-            { text: hasCharacters ? "Resume my adventure." : "Start my adventure." },
+            { text: isContinuation ? "Resume my adventure." : "Start my adventure." },
             { body: { startContext } }
           );
         }, 50);
