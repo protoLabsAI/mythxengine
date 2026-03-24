@@ -163,6 +163,26 @@ export function GameChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // ── Turn-aware input state ──────────────────────────────────────────────
+  // When turns are active, derive disabled state and placeholder from snapshot.
+  const turnsActive = Boolean(turnSnapshot?.active);
+  const isLocalPlayerTurn =
+    turnsActive && localPlayerId != null && turnSnapshot?.currentPlayerId === localPlayerId;
+  const isOtherPlayerTurn = turnsActive && !isLocalPlayerTurn;
+
+  const turnDisabled = isOtherPlayerTurn;
+  const turnPlaceholder = turnsActive
+    ? isLocalPlayerTurn
+      ? "Your turn — what do you do?"
+      : `${turnSnapshot?.currentPlayerName ?? "Other player"}'s turn`
+    : null;
+
+  // Merge turn state with explicit inputDisabled prop
+  const effectiveDisabled = inputDisabled || turnDisabled;
+  const effectivePlaceholder = inputDisabled
+    ? "Awaiting response..."
+    : turnPlaceholder ?? placeholder;
+
   // Auto-scroll to bottom on new messages
   const scrollToBottom = useCallback(() => {
     if (scrollRef.current) {
@@ -178,13 +198,13 @@ export function GameChat({
     (e?: React.FormEvent) => {
       e?.preventDefault();
       const trimmed = inputValue.trim();
-      if (!trimmed || !onSend || isLoading || inputDisabled) return;
+      if (!trimmed || !onSend || isLoading || effectiveDisabled) return;
       onSend(trimmed);
       setInputValue("");
       // Refocus input after send
       inputRef.current?.focus();
     },
-    [inputValue, onSend, isLoading, inputDisabled]
+    [inputValue, onSend, isLoading, effectiveDisabled]
   );
 
   const handleKeyDown = useCallback(
@@ -278,8 +298,8 @@ export function GameChat({
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={inputDisabled ? "Awaiting response..." : placeholder}
-            disabled={inputDisabled || isLoading}
+            placeholder={effectivePlaceholder}
+            disabled={effectiveDisabled || isLoading}
             className="flex-1 text-sm"
           />
           <Button
@@ -287,7 +307,7 @@ export function GameChat({
             variant="pixel"
             size="sm"
             pixelFont
-            disabled={!inputValue.trim() || isLoading || inputDisabled}
+            disabled={!inputValue.trim() || isLoading || effectiveDisabled}
           >
             Act
           </Button>
