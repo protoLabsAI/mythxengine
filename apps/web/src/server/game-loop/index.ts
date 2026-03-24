@@ -203,6 +203,34 @@ export function startGameLoop(): void {
           )
         );
 
+        // Publish tool-specific interrupt events for the player input request flow.
+        // These allow GameChatMessages to subscribe to PLAYER_INPUT_REQUESTED and
+        // render inline action forms or "Waiting for [name]..." indicators.
+        if (toolName === "request_player_input") {
+          eventBus.publish(
+            Channels.interrupt(sessionId),
+            createEvent(
+              "PLAYER_INPUT_REQUESTED",
+              Channels.interrupt(sessionId),
+              result,
+              { type: "server" },
+              sessionId
+            )
+          );
+        }
+        if (toolName === "submit_player_action") {
+          eventBus.publish(
+            Channels.interrupt(sessionId),
+            createEvent(
+              "PLAYER_ACTION_SUBMITTED",
+              Channels.interrupt(sessionId),
+              result,
+              { type: "server" },
+              sessionId
+            )
+          );
+        }
+
         // Publish atomic STATE_SYNC so all connected clients receive the full,
         // consistent game state after every tool execution (multiplayer sync).
         publishStateSync(sessionId);

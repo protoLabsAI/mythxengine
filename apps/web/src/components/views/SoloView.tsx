@@ -134,6 +134,7 @@ export function SoloView({
             addToolOutput={addToolOutput}
             isMyTurn={isMyTurn}
             className="h-full"
+            sessionId={sessionId}
           />
         </div>
 
