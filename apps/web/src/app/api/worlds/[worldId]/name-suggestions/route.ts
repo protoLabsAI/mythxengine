@@ -75,7 +75,18 @@ Just names, no descriptions.`,
       maxOutputTokens: 150,
     });
 
-    return NextResponse.json({ suggestions: object.names.slice(0, count) });
+    // Normalize: trim, filter empty, deduplicate while preserving order
+    const seen = new Set<string>();
+    const deduped: string[] = [];
+    for (const name of object.names) {
+      const trimmed = name.trim();
+      if (trimmed && !seen.has(trimmed.toLowerCase())) {
+        seen.add(trimmed.toLowerCase());
+        deduped.push(trimmed);
+      }
+    }
+
+    return NextResponse.json({ suggestions: deduped.slice(0, count) });
   } catch (err) {
     console.error(`[/api/worlds/${worldId}/name-suggestions] Error:`, err);
     const fallbacks = ["Rook", "Jinx", "Dutch", "Vex", "Sparks", "Thorn"];
