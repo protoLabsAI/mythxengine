@@ -5,7 +5,8 @@ import type { UIMessage } from "ai";
 import { isToolUIPart, isTextUIPart, getToolName } from "ai";
 import type { DynamicToolUIPart } from "ai";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import ReactMarkdown from "react-markdown";
+import { Streamdown } from "streamdown";
+import "streamdown/styles.css";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
@@ -121,7 +122,13 @@ function UserBubble({ content }: { content: string }) {
 
 // ─── Assistant Text ─────────────────────────────────────────────────────────
 
-function AssistantTextBubble({ content }: { content: string }) {
+function AssistantTextBubble({
+  content,
+  streaming = false,
+}: {
+  content: string;
+  streaming?: boolean;
+}) {
   if (!content.trim()) return null;
 
   return (
@@ -136,7 +143,17 @@ function AssistantTextBubble({ content }: { content: string }) {
         </div>
         <div className="px-3 py-2">
           <div className="text-sm leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)] [&_h1]:text-base [&_h1]:font-pixel [&_h1]:text-[var(--accent)] [&_h1]:mb-2 [&_h2]:text-sm [&_h2]:font-pixel [&_h2]:text-[var(--accent)] [&_h2]:mb-1 [&_h3]:text-xs [&_h3]:font-pixel [&_h3]:text-[var(--accent)] [&_hr]:border-[var(--primary)]/30 [&_hr]:my-3 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:mb-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--accent)]/40 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:bg-[var(--surface)]/50 [&_code]:px-1 [&_code]:font-pixel [&_code]:text-[10px]">
-            <ReactMarkdown>{content}</ReactMarkdown>
+            <Streamdown
+              mode={streaming ? "streaming" : "static"}
+              isAnimating={streaming}
+              animated={
+                streaming ? { animation: "fadeIn", sep: "word", duration: 80, stagger: 20 } : false
+              }
+              caret={streaming ? "block" : undefined}
+              controls={false}
+            >
+              {content}
+            </Streamdown>
           </div>
         </div>
       </div>
@@ -826,9 +843,13 @@ function ToolPartRenderer({
 function MessageRenderer({
   message,
   addToolOutput,
+  isLastMessage = false,
+  isStreaming = false,
 }: {
   message: UIMessage;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
+  isLastMessage?: boolean;
+  isStreaming?: boolean;
 }) {
   if (message.role === "user") {
     const text = message.parts
@@ -862,7 +883,13 @@ function MessageRenderer({
     if (isTextUIPart(part)) {
       if (part.text.trim()) {
         hasVisibleContent = true;
-        renderedParts.push(<AssistantTextBubble key={`text-${i}`} content={part.text} />);
+        renderedParts.push(
+          <AssistantTextBubble
+            key={`text-${i}`}
+            content={part.text}
+            streaming={isLastMessage && isStreaming}
+          />
+        );
       }
     } else if (isToolUIPart(part)) {
       // Extract tool info from the part
@@ -947,11 +974,7 @@ function PlayerInputRequestBanner({
               ))}
             </div>
           )}
-          <PlayerActionForm
-            interrupt={interrupt}
-            onSubmit={onSubmit}
-            onCancel={onCancel}
-          />
+          <PlayerActionForm interrupt={interrupt} onSubmit={onSubmit} onCancel={onCancel} />
         </div>
       </PixelMotion>
     );
@@ -1130,8 +1153,14 @@ export function GameChatMessages({
         {messages.length === 0 && !pendingInput ? (
           <EmptyState />
         ) : (
-          messages.map((message) => (
-            <MessageRenderer key={message.id} message={message} addToolOutput={addToolOutput} />
+          messages.map((message, idx) => (
+            <MessageRenderer
+              key={message.id}
+              message={message}
+              addToolOutput={addToolOutput}
+              isLastMessage={idx === messages.length - 1}
+              isStreaming={isStreaming}
+            />
           ))
         )}
 
