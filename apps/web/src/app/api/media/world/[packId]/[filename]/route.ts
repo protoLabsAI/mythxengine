@@ -23,8 +23,9 @@ export async function GET(
 ) {
   const { packId, filename } = await params;
 
-  // Prevent path traversal
-  if (packId.includes("..") || filename.includes("..") || filename.includes("/")) {
+  // Prevent path traversal — reject dangerous characters and encoded variants
+  const UNSAFE = /\.\.|[/\\]|\0|%2e|%2f|%5c|%25|%00/i;
+  if (UNSAFE.test(packId) || UNSAFE.test(filename)) {
     return NextResponse.json({ error: "Invalid path" }, { status: 400 });
   }
 

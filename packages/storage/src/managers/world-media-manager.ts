@@ -47,6 +47,8 @@ export class WorldMediaManager {
     await writeFile(filePath, data);
 
     const manifest = await this.readManifest(packId);
+    // Upsert by id — remove existing entry with same id before adding
+    manifest.entries = manifest.entries.filter((e) => e.id !== entry.id);
     manifest.entries.push(entry);
     await this.writeManifest(packId, manifest);
 

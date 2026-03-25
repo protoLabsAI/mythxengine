@@ -96,18 +96,26 @@ async function callPixelgen(prompt: string, seed: number): Promise<Buffer> {
     seed,
   };
 
-  const response = await fetch(`${PIXELGEN_URL}/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
 
-  if (!response.ok) {
-    throw new Error(`pixelgen HTTP ${response.status}: ${await response.text()}`);
+  try {
+    const response = await fetch(`${PIXELGEN_URL}/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`pixelgen HTTP ${response.status}: ${await response.text()}`);
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    return Buffer.from(arrayBuffer);
+  } finally {
+    clearTimeout(timer);
   }
-
-  const arrayBuffer = await response.arrayBuffer();
-  return Buffer.from(arrayBuffer);
 }
 
 /**
@@ -168,8 +176,12 @@ export const generateWorldImagesTool = defineSharedTool({
                 });
                 continue;
               }
-            } catch {
-              // Cache check failure is non-fatal — proceed to generate
+            } catch (err) {
+              // Cache check failure is non-fatal — log and proceed to generate
+              console.debug(
+                `generate_world_images: cache check failed for ${entityType}/${archetypeId}:`,
+                err instanceof Error ? err.message : String(err)
+              );
             }
           }
 
@@ -191,7 +203,7 @@ export const generateWorldImagesTool = defineSharedTool({
             let imageUrl: string | undefined;
 
             if (ctx.worldMedia) {
-              const savedPath = await ctx.worldMedia.save(
+              await ctx.worldMedia.save(
                 input.packId,
                 {
                   id: mediaId,
@@ -205,7 +217,8 @@ export const generateWorldImagesTool = defineSharedTool({
                 },
                 imageBuffer
               );
-              imageUrl = savedPath || `/api/media/world/${input.packId}/${filename}`;
+              // Always build public API URL — save() returns a filesystem path
+              imageUrl = `/api/media/world/${input.packId}/${filename}`;
             }
 
             generated++;
