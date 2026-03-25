@@ -1,15 +1,20 @@
 /**
  * AI Provider
  *
- * Creates an Anthropic model instance for use with Vercel AI SDK.
- * Credential chain: env var → Claude CLI OAuth file → error
+ * Creates a model instance for use with Vercel AI SDK.
+ * Supports Anthropic and OpenAI-compatible providers via llm-config.json.
+ * Credential chain (Anthropic): env var → Claude CLI OAuth file → Keychain → error
  */
 
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { createOpenAI } from "@ai-sdk/openai";
 import { execSync } from "child_process";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
+
+// Import config resolution from agents package
+import { resolveTierConfig } from "@rpg-mcp/agents/config";
 
 /** Default model for gameplay chat */
 const DEFAULT_MODEL = "claude-sonnet-4-6";
@@ -19,32 +24,28 @@ const DEFAULT_MODEL = "claude-sonnet-4-6";
  * 1. ANTHROPIC_API_KEY environment variable
  * 2. Claude CLI OAuth credentials file (~/.claude/.credentials.json)
  * 3. ANTHROPIC_AUTH_TOKEN environment variable (OAuth token)
+ * 4. macOS Keychain
  */
-function resolveCredentials(): { apiKey: string } | { authToken: string } {
-  // 1. Direct API key (most common)
+function resolveAnthropicCredentials(): { apiKey: string } | { authToken: string } {
   if (process.env.ANTHROPIC_API_KEY) {
     return { apiKey: process.env.ANTHROPIC_API_KEY };
   }
 
-  // 2. Claude CLI OAuth file (~/.claude/.credentials.json)
   try {
     const credPath = join(homedir(), ".claude", ".credentials.json");
     const raw = readFileSync(credPath, "utf-8");
     const creds = JSON.parse(raw);
-
     if (creds.claudeAiOauth?.accessToken) {
       return { authToken: creds.claudeAiOauth.accessToken };
     }
   } catch {
-    // File doesn't exist or can't be parsed — continue to next fallback
+    // continue
   }
 
-  // 3. Direct OAuth token from env
   if (process.env.ANTHROPIC_AUTH_TOKEN) {
     return { authToken: process.env.ANTHROPIC_AUTH_TOKEN };
   }
 
-  // 4. macOS Keychain (where Claude Code actually stores OAuth tokens)
   if (process.platform === "darwin") {
     try {
       const raw = execSync('security find-generic-password -s "Claude Code-credentials" -w', {
@@ -67,21 +68,61 @@ function resolveCredentials(): { apiKey: string } | { authToken: string } {
 }
 
 /**
- * Get an Anthropic model instance using the credential chain.
+ * Resolve API key for OpenAI-compatible providers.
+ */
+function resolveOpenAIKey(role?: string, tier?: string): string {
+  if (role) {
+    const roleKey = process.env[`RPG_LLM_API_KEY_${role.toUpperCase().replace(/-/g, "_")}`];
+    if (roleKey) return roleKey;
+  }
+  if (tier) {
+    const tierKey = process.env[`RPG_LLM_API_KEY_${tier.toUpperCase()}`];
+    if (tierKey) return tierKey;
+  }
+  return process.env.OPENAI_API_KEY || "sk-no-key-required";
+}
+
+/**
+ * Get a model instance using the config-driven provider resolution.
  *
- * @param modelId - Override the default model (e.g., 'claude-opus-4-6')
+ * @param modelId - Override model ID (bypasses config resolution for model, but still uses provider from config)
+ * @param role - Agent role for config-driven tier resolution (e.g., "orchestrator", "player-researcher")
  * @returns A LanguageModelV1 instance for use with streamText/generateText
  */
-export function getAnthropicModel(modelId?: string) {
-  const creds = resolveCredentials();
+export function getModel(modelId?: string, role?: string) {
+  // resolveTierConfig handles role-to-tier lookup internally via ROLE_CATEGORIES
+  const tierConfig = resolveTierConfig(role ?? "orchestrator", "smart");
+  const finalModel = modelId || tierConfig.model || DEFAULT_MODEL;
 
+  if (tierConfig.provider === "openai-compatible") {
+    const apiKey = resolveOpenAIKey(role);
+    const openai = createOpenAI({
+      apiKey,
+      baseURL: tierConfig.baseUrl,
+      headers: tierConfig.headers,
+    });
+    return openai(finalModel);
+  }
+
+  // Default: Anthropic
+  const creds = resolveAnthropicCredentials();
   const anthropic =
     "apiKey" in creds
-      ? createAnthropic({ apiKey: creds.apiKey })
+      ? createAnthropic({
+          apiKey: creds.apiKey,
+          ...(tierConfig.baseUrl ? { baseURL: tierConfig.baseUrl } : {}),
+          headers: tierConfig.headers,
+        })
       : createAnthropic({
           authToken: creds.authToken,
-          headers: { "anthropic-beta": "oauth-2025-04-20" },
+          headers: { "anthropic-beta": "oauth-2025-04-20", ...tierConfig.headers },
+          ...(tierConfig.baseUrl ? { baseURL: tierConfig.baseUrl } : {}),
         });
 
-  return anthropic(modelId || DEFAULT_MODEL);
+  return anthropic(finalModel);
+}
+
+/** @deprecated Use getModel() instead */
+export function getAnthropicModel(modelId?: string) {
+  return getModel(modelId);
 }

@@ -12,7 +12,7 @@
       "default": "./dist/index.js"
     },
     "./config": {
-      "types": "./dist/types.d.ts",
+      "types": "./dist/config/index.d.ts",
       "import": "./dist/config/index.js",
       "default": "./dist/config/index.js"
     },
