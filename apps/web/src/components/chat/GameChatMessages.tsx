@@ -1085,7 +1085,7 @@ export function GameChatMessages({
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 10;
     userScrolledUpRef.current = !nearBottom;
   }, []);
 
