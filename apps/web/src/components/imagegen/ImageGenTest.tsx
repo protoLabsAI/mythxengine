@@ -58,7 +58,12 @@ const QUALITY_PRESETS = {
 const STYLE_LORAS = [
   { id: "none", label: "None", name: null, weight: 0 },
   { id: "characters", label: "Characters (Pixel Art)", name: "pixel-art-xl", weight: 0.9 },
-  { id: "landscapes", label: "Landscapes (16-bit)", name: "16bit-pixel-backgrounds-v2", weight: 0.9 },
+  {
+    id: "landscapes",
+    label: "Landscapes (16-bit)",
+    name: "16bit-pixel-backgrounds-v2",
+    weight: 0.9,
+  },
 ] as const;
 const ENTITY_TYPES: ImageEntityType[] = [
   "world",
@@ -70,14 +75,7 @@ const ENTITY_TYPES: ImageEntityType[] = [
   "encounter",
   "faction",
 ];
-const IMAGE_ROLES: ImageRole[] = [
-  "portrait",
-  "fullBody",
-  "icon",
-  "banner",
-  "scene",
-  "token",
-];
+const IMAGE_ROLES: ImageRole[] = ["portrait", "fullBody", "icon", "banner", "scene", "token"];
 
 const PHASE_LABELS: Record<ImageGenProgress["phase"], string> = {
   idle: "READY",
@@ -131,9 +129,7 @@ export function ImageGenTest({
   const [steps, setSteps] = React.useState(4); // Lightning default
   const [cfgScale, setCfgScale] = React.useState(1.5);
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
-  const [quality, setQuality] = React.useState<
-    "lightning" | "fast" | "standard" | "highest"
-  >("lightning"); // Lightning default for optimized pipeline
+  const [quality, setQuality] = React.useState<"lightning">("lightning");
 
   // Auto-update steps and CFG when quality preset changes
   const handleQualityChange = (newQuality: typeof quality) => {
@@ -245,9 +241,7 @@ export function ImageGenTest({
               {connectionState.toUpperCase()}
             </span>
           </div>
-          <span className="font-pixel text-xs text-[var(--foreground-muted)]">
-            SDXL PIPELINE
-          </span>
+          <span className="font-pixel text-xs text-[var(--foreground-muted)]">SDXL PIPELINE</span>
         </div>
       </PixelWindow>
 
@@ -294,9 +288,7 @@ export function ImageGenTest({
                 <Select
                   variant="pixel"
                   value={String(width)}
-                  onChange={(e) =>
-                    setWidth(Number(e.target.value) as 512 | 768 | 1024)
-                  }
+                  onChange={(e) => setWidth(Number(e.target.value) as 512 | 768 | 1024)}
                 >
                   {DIMENSIONS.map((d) => (
                     <option key={d} value={d}>
@@ -312,9 +304,7 @@ export function ImageGenTest({
                 <Select
                   variant="pixel"
                   value={String(height)}
-                  onChange={(e) =>
-                    setHeight(Number(e.target.value) as 512 | 768 | 1024)
-                  }
+                  onChange={(e) => setHeight(Number(e.target.value) as 512 | 768 | 1024)}
                 >
                   {DIMENSIONS.map((d) => (
                     <option key={d} value={d}>
@@ -330,11 +320,7 @@ export function ImageGenTest({
                 <Select
                   variant="pixel"
                   value={quality}
-                  onChange={(e) =>
-                    handleQualityChange(
-                      e.target.value as "lightning" | "fast" | "standard" | "highest"
-                    )
-                  }
+                  onChange={(e) => handleQualityChange(e.target.value as "lightning")}
                 >
                   {QUALITY_OPTIONS.map((q) => (
                     <option key={q} value={q}>
@@ -380,9 +366,7 @@ export function ImageGenTest({
                     variant="pixel"
                     type="number"
                     value={seed ?? ""}
-                    onChange={(e) =>
-                      setSeed(e.target.value ? Number(e.target.value) : undefined)
-                    }
+                    onChange={(e) => setSeed(e.target.value ? Number(e.target.value) : undefined)}
                     placeholder="Random"
                     className="flex-1"
                   />
@@ -427,9 +411,7 @@ export function ImageGenTest({
                   onChange={(e) => setPixelCleanup(e.target.checked)}
                   className="w-4 h-4 accent-[var(--primary)]"
                 />
-                <span className="font-pixel text-xs uppercase tracking-wider">
-                  PIXEL CLEANUP
-                </span>
+                <span className="font-pixel text-xs uppercase tracking-wider">PIXEL CLEANUP</span>
               </label>
 
               {pixelCleanup && (
@@ -460,9 +442,7 @@ export function ImageGenTest({
                 <Select
                   variant="pixel"
                   value={mode}
-                  onChange={(e) =>
-                    setMode(e.target.value as "txt2img" | "img2img")
-                  }
+                  onChange={(e) => setMode(e.target.value as "txt2img" | "img2img")}
                 >
                   <option value="txt2img">TEXT TO IMAGE</option>
                   <option value="img2img">IMAGE TO IMAGE</option>
@@ -515,9 +495,7 @@ export function ImageGenTest({
                       placeholder="Or paste URL..."
                     />
                     {uploadError && (
-                      <p className="font-pixel text-[8px] text-[var(--error)]">
-                        {uploadError}
-                      </p>
+                      <p className="font-pixel text-[8px] text-[var(--error)]">{uploadError}</p>
                     )}
                   </div>
 
@@ -564,9 +542,7 @@ export function ImageGenTest({
                   onChange={(e) => setUseEntityContext(e.target.checked)}
                   className="w-4 h-4 accent-[var(--primary)]"
                 />
-                <span className="font-pixel text-xs uppercase tracking-wider">
-                  LINK TO ENTITY
-                </span>
+                <span className="font-pixel text-xs uppercase tracking-wider">LINK TO ENTITY</span>
               </label>
 
               {useEntityContext && (
@@ -600,9 +576,7 @@ export function ImageGenTest({
                     <Select
                       variant="pixel"
                       value={entityType}
-                      onChange={(e) =>
-                        setEntityType(e.target.value as ImageEntityType)
-                      }
+                      onChange={(e) => setEntityType(e.target.value as ImageEntityType)}
                     >
                       {ENTITY_TYPES.map((t) => (
                         <option key={t} value={t}>
@@ -667,9 +641,7 @@ export function ImageGenTest({
               </div>
 
               {/* Status message */}
-              <div
-                className="p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30"
-              >
+              <div className="p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30">
                 <p className="font-pixel text-xs text-[var(--foreground-secondary)] uppercase">
                   {progress.message}
                 </p>
@@ -709,9 +681,7 @@ export function ImageGenTest({
                 ) : (
                   <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
                     <div className="text-4xl">🖼</div>
-                    <span className="font-pixel text-xs uppercase tracking-wider">
-                      NO IMAGE
-                    </span>
+                    <span className="font-pixel text-xs uppercase tracking-wider">NO IMAGE</span>
                   </div>
                 )}
 

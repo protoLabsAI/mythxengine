@@ -65,7 +65,7 @@ export function ImageGenClient() {
               className="font-pixel text-[10px] uppercase tracking-wider"
               style={{ color: "var(--primary-foreground)" }}
             >
-              Image Gen
+              Pixel Gen
             </h1>
           </div>
           <Button

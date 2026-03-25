@@ -27,19 +27,27 @@ export interface ImageGenCompactProps {
   className?: string;
 }
 
-const QUALITY_OPTIONS = ["lightning", "fast", "standard", "highest"] as const;
-const QUALITY_PRESETS = {
-  lightning: { steps: 4, cfgScale: 1.5 },
-  fast: { steps: 25, cfgScale: 7.5 },
-  standard: { steps: 30, cfgScale: 7.5 },
-  highest: { steps: 40, cfgScale: 7.5 },
-} as const;
+/** Style presets — aligned with pixelgen lab */
+const STYLE_PRESETS: Record<string, string> = {
+  "16-bit RPG": "16-bit pixel art, retro RPG style, vibrant colors",
+  "8-bit NES": "8-bit pixel art, NES retro style, limited palette, nostalgic",
+  "32-bit PS1": "32-bit pixel art, PlayStation 1 era, low-poly aesthetic, detailed",
+  "Game Boy": "pixel art, Game Boy green monochrome, 4-shade palette, retro handheld",
+  Isometric: "isometric pixel art, detailed tileset style, clean edges, game asset",
+  None: "",
+};
 
-const STYLE_LORAS = [
-  { id: "none", label: "None", name: null, weight: 0 },
-  { id: "characters", label: "Pixel Characters", name: "pixel-art-xl", weight: 0.9 },
-  { id: "landscapes", label: "16-bit Landscapes", name: "16bit-pixel-backgrounds-v2", weight: 0.9 },
-] as const;
+/** Resolution presets — aligned with pixelgen lab */
+const RESOLUTION_PRESETS: Record<string, { width: number; height: number }> = {
+  "Scene (1024x768)": { width: 1024, height: 768 },
+  "Portrait (768x768)": { width: 768, height: 768 },
+  "Icon (512x512)": { width: 512, height: 512 },
+  "Wide (1024x576)": { width: 1024, height: 576 },
+  "Square (1024x1024)": { width: 1024, height: 1024 },
+};
+
+const DEFAULT_NEGATIVE_PROMPT =
+  "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
 
 const PHASE_LABELS: Record<ImageGenProgress["phase"], string> = {
   idle: "Ready",
@@ -52,12 +60,6 @@ const PHASE_LABELS: Record<ImageGenProgress["phase"], string> = {
   error: "Error",
 };
 
-/**
- * ImageGenCompact — Mobile-first image generation UI.
- *
- * Layout: Image preview fills screen, prompt + generate pinned at bottom.
- * Settings hidden behind a collapsible panel. Feels like a native phone app.
- */
 export function ImageGenCompact({
   progress,
   result,
@@ -70,75 +72,44 @@ export function ImageGenCompact({
   onReset,
   className,
 }: ImageGenCompactProps) {
-  const [prompt, setPrompt] = React.useState(
-    "A brave warrior in shining armor, fantasy art style, detailed"
-  );
-  const [negativePrompt, setNegativePrompt] = React.useState("blurry, low quality, deformed");
-  const [width, setWidth] = React.useState<512 | 768 | 1024>(512);
-  const [height, setHeight] = React.useState<512 | 768 | 1024>(512);
-  const [quality, setQuality] = React.useState<"lightning" | "fast" | "standard" | "highest">(
-    "fast"
-  );
-  const [selectedStyle, setSelectedStyle] = React.useState("characters");
-  const [showSettings, setShowSettings] = React.useState(false);
-  const [steps, setSteps] = React.useState(25);
-  const [cfgScale, setCfgScale] = React.useState(7.5);
+  const [prompt, setPrompt] = React.useState("");
+  const [negativePrompt, setNegativePrompt] = React.useState(DEFAULT_NEGATIVE_PROMPT);
+  const [stylePreset, setStylePreset] = React.useState("16-bit RPG");
+  const [resolution, setResolution] = React.useState("Scene (1024x768)");
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
-  const [mode, setMode] = React.useState<"txt2img" | "img2img">("txt2img");
-  const [initImageUrl, setInitImageUrl] = React.useState("");
-  const [strength, setStrength] = React.useState(0.7);
-  const [isUploading, setIsUploading] = React.useState(false);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("alt", "img2img reference");
-      const res = await fetch("/api/media", { method: "POST", body: formData });
-      if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-      const data = await res.json();
-      setInitImageUrl(data.doc?.url || data.url || "");
-    } catch {
-      // Upload failed
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  const handleQualityChange = (q: typeof quality) => {
-    setQuality(q);
-    const preset = QUALITY_PRESETS[q];
-    setSteps(preset.steps);
-    setCfgScale(preset.cfgScale);
-  };
+  const [randomizeSeed, setRandomizeSeed] = React.useState(true);
+  const [pixelCleanup, setPixelCleanup] = React.useState(true);
+  const [reducePalette, setReducePalette] = React.useState(true);
+  const [maxColors, setMaxColors] = React.useState(64);
+  const [upscale, setUpscale] = React.useState(4);
+  const [showAdvanced, setShowAdvanced] = React.useState(false);
+  const [advSteps, setAdvSteps] = React.useState(4);
+  const [advCfg, setAdvCfg] = React.useState(1.5);
 
   const handleGenerate = () => {
-    const styleConfig = STYLE_LORAS.find((s) => s.id === selectedStyle);
-    const loras =
-      styleConfig && styleConfig.name
-        ? [{ name: styleConfig.name, weight: styleConfig.weight }]
-        : undefined;
+    const stylePrefixText = STYLE_PRESETS[stylePreset] || "";
+    const fullPrompt = stylePrefixText ? `${stylePrefixText}, ${prompt}` : prompt;
+    const res = RESOLUTION_PRESETS[resolution] || RESOLUTION_PRESETS["Scene (1024x768)"];
+    const genSeed = randomizeSeed ? Math.floor(Math.random() * 2147483647) : seed;
+
+    if (randomizeSeed) {
+      setSeed(genSeed);
+    }
 
     onGenerate({
-      prompt,
-      negativePrompt,
-      width,
-      height,
-      steps,
-      cfgScale,
-      seed,
-      quality,
-      loras,
-      mode,
-      initImageUrl: mode === "img2img" ? initImageUrl : undefined,
-      strength: mode === "img2img" ? strength : undefined,
+      prompt: fullPrompt,
+      negativePrompt: negativePrompt || DEFAULT_NEGATIVE_PROMPT,
+      width: res.width,
+      height: res.height,
+      steps: advSteps,
+      cfgScale: advCfg,
+      seed: genSeed,
+      quality: "lightning",
+      pixelCleanup,
+      reducePalette,
+      maxColors,
+      pixelUpscale: upscale,
     });
-    setShowSettings(false);
   };
 
   const isActive =
@@ -146,9 +117,8 @@ export function ImageGenCompact({
 
   return (
     <div className={cn("h-full flex flex-col", className)}>
-      {/* ═══ IMAGE PREVIEW — fills all available space ═══ */}
+      {/* ═══ IMAGE PREVIEW ═══ */}
       <div className="flex-1 flex flex-col min-h-0 relative">
-        {/* Progress bar overlay at top */}
         {(isActive || progress.phase === "complete") && (
           <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1 bg-[var(--background)]/90">
             <div className="flex items-center justify-between mb-0.5">
@@ -178,14 +148,12 @@ export function ImageGenCompact({
           </div>
         )}
 
-        {/* Error banner */}
         {error && (
           <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1.5 bg-[var(--error)]/90">
             <p className="font-pixel text-[8px] text-white uppercase">{error.error}</p>
           </div>
         )}
 
-        {/* Image / empty state */}
         <div className="flex-1 flex items-center justify-center p-2 min-h-0">
           {result ? (
             <div className="relative max-h-full max-w-full">
@@ -226,7 +194,7 @@ export function ImageGenCompact({
           )}
         </div>
 
-        {/* Connection status — tiny, top-right */}
+        {/* Connection status */}
         <div className="absolute top-1 right-2 flex items-center gap-1 z-10">
           <div
             className={cn("w-1.5 h-1.5", isConnected ? "bg-[var(--success)]" : "bg-[var(--error)]")}
@@ -237,251 +205,219 @@ export function ImageGenCompact({
         </div>
       </div>
 
-      {/* ═══ SETTINGS PANEL — slides up from bottom when open ═══ */}
-      {showSettings && (
-        <div
-          className="border-t-2 border-[var(--primary)] max-h-[50vh] overflow-hidden flex flex-col"
-          style={{ background: "var(--surface)" }}
-        >
-          <ScrollArea variant="pixel" className="flex-1 min-h-0">
-            <div className="p-3 space-y-3">
-              {/* Negative prompt */}
-              <div className="space-y-0.5">
-                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
-                  Negative
-                </label>
-                <Textarea
-                  variant="pixel"
-                  value={negativePrompt}
-                  onChange={(e) => setNegativePrompt(e.target.value)}
-                  placeholder="What to avoid..."
-                  rows={1}
-                  className="text-xs"
-                />
-              </div>
-
-              {/* Quick settings row */}
-              <div className="grid grid-cols-4 gap-1.5">
-                <div className="space-y-0.5">
-                  <label className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)]">
-                    W
-                  </label>
-                  <Select
-                    variant="pixel"
-                    value={String(width)}
-                    onChange={(e) => setWidth(Number(e.target.value) as 512 | 768 | 1024)}
-                    className="text-[10px] h-6"
-                  >
-                    <option value="512">512</option>
-                    <option value="768">768</option>
-                    <option value="1024">1024</option>
-                  </Select>
-                </div>
-                <div className="space-y-0.5">
-                  <label className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)]">
-                    H
-                  </label>
-                  <Select
-                    variant="pixel"
-                    value={String(height)}
-                    onChange={(e) => setHeight(Number(e.target.value) as 512 | 768 | 1024)}
-                    className="text-[10px] h-6"
-                  >
-                    <option value="512">512</option>
-                    <option value="768">768</option>
-                    <option value="1024">1024</option>
-                  </Select>
-                </div>
-                <div className="space-y-0.5">
-                  <label className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)]">
-                    Quality
-                  </label>
-                  <Select
-                    variant="pixel"
-                    value={quality}
-                    onChange={(e) => handleQualityChange(e.target.value as typeof quality)}
-                    className="text-[10px] h-6"
-                  >
-                    {QUALITY_OPTIONS.map((q) => (
-                      <option key={q} value={q}>
-                        {q}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-0.5">
-                  <label className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)]">
-                    Style
-                  </label>
-                  <Select
-                    variant="pixel"
-                    value={selectedStyle}
-                    onChange={(e) => setSelectedStyle(e.target.value)}
-                    className="text-[10px] h-6"
-                  >
-                    {STYLE_LORAS.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-
-              {/* Steps + CFG inline */}
-              <div className="grid grid-cols-2 gap-3">
-                <PixelSlider
-                  label="Steps"
-                  value={steps}
-                  min={4}
-                  max={50}
-                  step={1}
-                  onChange={setSteps}
-                  showValue
-                  pixelFont
-                />
-                <PixelSlider
-                  label="CFG"
-                  value={cfgScale}
-                  min={1}
-                  max={20}
-                  step={0.5}
-                  onChange={setCfgScale}
-                  showValue
-                  pixelFont
-                  formatValue={(v) => v.toFixed(1)}
-                />
-              </div>
-
-              {/* Seed */}
-              <div className="flex gap-2 items-end">
-                <div className="flex-1 space-y-0.5">
-                  <label className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)]">
-                    Seed
-                  </label>
-                  <input
-                    type="number"
-                    value={seed ?? ""}
-                    onChange={(e) => setSeed(e.target.value ? Number(e.target.value) : undefined)}
-                    placeholder="Random"
-                    className="w-full h-6 px-2 text-[10px] bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]"
-                  />
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  pixelFont
-                  onClick={() => setSeed(Math.floor(Math.random() * 2147483647))}
-                  className="h-6 text-[8px]"
-                >
-                  Dice
-                </Button>
-              </div>
-
-              {/* img2img */}
-              <div className="space-y-2 pt-1 border-t border-[var(--foreground-muted)]/10">
-                <div className="space-y-0.5">
-                  <label className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)]">
-                    Mode
-                  </label>
-                  <Select
-                    variant="pixel"
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value as "txt2img" | "img2img")}
-                    className="text-[10px] h-6"
-                  >
-                    <option value="txt2img">Text to Image</option>
-                    <option value="img2img">Image to Image</option>
-                  </Select>
-                </div>
-                {mode === "img2img" && (
-                  <div className="space-y-2">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                    <div className="flex gap-1">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        pixelFont
-                        className="flex-1 h-6 text-[8px]"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={isUploading}
-                      >
-                        {isUploading ? "Uploading..." : "Upload"}
-                      </Button>
-                      {result && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          pixelFont
-                          className="flex-1 h-6 text-[8px]"
-                          onClick={() => setInitImageUrl(result.imageUrl)}
-                        >
-                          Use Last
-                        </Button>
-                      )}
-                    </div>
-                    <input
-                      type="text"
-                      value={initImageUrl}
-                      onChange={(e) => setInitImageUrl(e.target.value)}
-                      placeholder="Or paste URL..."
-                      className="w-full h-6 px-2 text-[10px] bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]"
-                    />
-                    <PixelSlider
-                      label="Strength"
-                      value={strength}
-                      min={0.1}
-                      max={1.0}
-                      step={0.05}
-                      onChange={setStrength}
-                      showValue
-                      pixelFont
-                      formatValue={(v) => v.toFixed(2)}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          </ScrollArea>
-        </div>
-      )}
-
-      {/* ═══ BOTTOM BAR — prompt + buttons, always visible ═══ */}
+      {/* ═══ CONTROLS ═══ */}
       <div
-        className="flex-shrink-0 border-t-2 border-[var(--primary)] p-2 space-y-2"
+        className="flex-shrink-0 border-t-2 border-[var(--primary)] max-h-[60vh] overflow-hidden flex flex-col"
         style={{ background: "var(--surface)" }}
       >
-        {/* Prompt */}
-        <Textarea
-          variant="pixel"
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Describe the image..."
-          rows={2}
-          className="text-xs"
-        />
+        <ScrollArea variant="pixel" className="flex-1 min-h-0">
+          <div className="p-3 space-y-3">
+            {/* Prompt */}
+            <div className="space-y-0.5">
+              <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                Prompt
+              </label>
+              <Textarea
+                variant="pixel"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="a spaceship flying in space"
+                rows={3}
+                className="text-xs"
+              />
+            </div>
 
-        {/* Action row */}
-        <div className="flex gap-2 items-center">
-          <button
-            type="button"
-            onClick={() => setShowSettings(!showSettings)}
-            className={cn(
-              "font-pixel text-[8px] uppercase px-2 py-1 border-2 rounded-none transition-none",
-              showSettings
-                ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10"
-                : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"
-            )}
-          >
-            {showSettings ? "▼ Settings" : "▶ Settings"}
-          </button>
+            {/* Style + Quality + Resolution row */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-0.5">
+                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                  Style Preset
+                </label>
+                <Select
+                  variant="pixel"
+                  value={stylePreset}
+                  onChange={(e) => setStylePreset(e.target.value)}
+                  className="text-[10px] h-7"
+                >
+                  {Object.keys(STYLE_PRESETS).map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-0.5">
+                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                  Quality
+                </label>
+                <Select variant="pixel" value="lightning" disabled className="text-[10px] h-7">
+                  <option value="lightning">Lightning (4 steps)</option>
+                </Select>
+              </div>
+              <div className="space-y-0.5">
+                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                  Resolution
+                </label>
+                <Select
+                  variant="pixel"
+                  value={resolution}
+                  onChange={(e) => setResolution(e.target.value)}
+                  className="text-[10px] h-7"
+                >
+                  {Object.keys(RESOLUTION_PRESETS).map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
 
+            {/* Seed row */}
+            <div className="flex gap-2 items-end">
+              <div className="flex-1 space-y-0.5">
+                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                  Seed
+                </label>
+                <input
+                  type="number"
+                  value={seed ?? ""}
+                  onChange={(e) => {
+                    setSeed(e.target.value ? Number(e.target.value) : undefined);
+                    if (e.target.value) setRandomizeSeed(false);
+                  }}
+                  placeholder="Random"
+                  disabled={randomizeSeed}
+                  className="w-full h-7 px-2 text-[10px] bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] disabled:opacity-50"
+                />
+              </div>
+              <label className="flex items-center gap-1.5 h-7 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={randomizeSeed}
+                  onChange={(e) => setRandomizeSeed(e.target.checked)}
+                  className="w-3 h-3 accent-[var(--primary)]"
+                />
+                <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                  Randomize
+                </span>
+              </label>
+            </div>
+
+            {/* Negative prompt */}
+            <div className="space-y-0.5">
+              <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                Negative Prompt (leave empty for default)
+              </label>
+              <Textarea
+                variant="pixel"
+                value={negativePrompt}
+                onChange={(e) => setNegativePrompt(e.target.value)}
+                placeholder={DEFAULT_NEGATIVE_PROMPT}
+                rows={2}
+                className="text-[10px]"
+              />
+            </div>
+
+            {/* Pixel Cleanup section */}
+            <div className="space-y-2 pt-1 border-t border-[var(--foreground-muted)]/10">
+              <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                Pixel Cleanup
+              </span>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={pixelCleanup}
+                  onChange={(e) => setPixelCleanup(e.target.checked)}
+                  className="w-3 h-3 accent-[var(--primary)]"
+                />
+                <span className="font-pixel text-[8px] text-[var(--foreground)]">
+                  Enable pixel cleanup
+                </span>
+              </label>
+
+              {pixelCleanup && (
+                <div className="space-y-2 pl-5">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={reducePalette}
+                      onChange={(e) => setReducePalette(e.target.checked)}
+                      className="w-3 h-3 accent-[var(--primary)]"
+                    />
+                    <span className="font-pixel text-[8px] text-[var(--foreground)]">
+                      Reduce palette (elbow method)
+                    </span>
+                  </label>
+
+                  {reducePalette && (
+                    <PixelSlider
+                      label="Max colors to evaluate"
+                      value={maxColors}
+                      min={4}
+                      max={128}
+                      step={4}
+                      onChange={setMaxColors}
+                      showValue
+                      pixelFont
+                    />
+                  )}
+
+                  <PixelSlider
+                    label="Upscale factor (nearest neighbor)"
+                    value={upscale}
+                    min={1}
+                    max={8}
+                    step={1}
+                    onChange={setUpscale}
+                    showValue
+                    pixelFont
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Advanced overrides (collapsible) */}
+            <div className="pt-1 border-t border-[var(--foreground-muted)]/10">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-none"
+              >
+                {showAdvanced ? "▼" : "▶"} Advanced Overrides
+              </button>
+              {showAdvanced && (
+                <div className="grid grid-cols-2 gap-3 mt-2">
+                  <PixelSlider
+                    label="Steps"
+                    value={advSteps}
+                    min={1}
+                    max={50}
+                    step={1}
+                    onChange={setAdvSteps}
+                    showValue
+                    pixelFont
+                  />
+                  <PixelSlider
+                    label="CFG Scale"
+                    value={advCfg}
+                    min={1}
+                    max={20}
+                    step={0.5}
+                    onChange={setAdvCfg}
+                    showValue
+                    pixelFont
+                    formatValue={(v) => v.toFixed(1)}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </ScrollArea>
+
+        {/* Action bar */}
+        <div className="flex-shrink-0 p-2 border-t border-[var(--foreground-muted)]/10 flex gap-2 items-center">
           <div className="flex-1" />
 
           {(result || error) && !isGenerating && (
@@ -506,7 +442,7 @@ export function ImageGenCompact({
               size="sm"
               onClick={handleGenerate}
               disabled={!isConnected || !prompt.trim()}
-              className="h-7"
+              className="h-7 px-6"
             >
               Generate
             </Button>
