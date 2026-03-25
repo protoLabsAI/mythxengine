@@ -53,11 +53,8 @@ If the user types any action, dialogue, or command (not a system message):
 
 ## Status Line
 
-Always include `AUTO` in the status line when auto-mode is active. One line per character, time/location on final line:
+Always include `AUTO` in the status line when auto-mode is active:
 
-```
-Roz: 11/11 HP
-Marco: 12/12 HP
+**Roz**: 11/11 HP | **Marco**: 12/12 HP
 
-Day 2, 7:30 PM | The Rusty Tap | AUTO
-```
+_Day 2, 7:30 PM_ | **The Rusty Tap** | AUTO
