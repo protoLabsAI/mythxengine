@@ -43,6 +43,7 @@ export default function RootLayout({
         <link rel="manifest" href="/manifest.json" />
       </head>
       <body>
+        <div data-tauri-drag-region className="fixed top-0 left-0 right-0 h-7 z-[9999]" />
         <PWATitleBar appName="AutoMaker" />
         <OfflineBanner isOffline={isOffline} onDismiss={() => setDismissed(true)} />
         <SWUpdateToast

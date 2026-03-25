@@ -1,0 +1,25 @@
+{
+  "rustc": 10088478398040096810,
+  "features": "[\"default\", \"diff\"]",
+  "declared_features": "[\"default\", \"diff\", \"utoipa\"]",
+  "target": 14406124900114693622,
+  "profile": 5347358027863023418,
+  "path": 10472691344940196249,
+  "deps": [
+    [948796966650388991, "jsonptr", false, 7374734733790723104],
+    [8008191657135824715, "thiserror", false, 3187955666674210571],
+    [13548984313718623784, "serde", false, 14723074623376785731],
+    [13795362694956882968, "serde_json", false, 4075524806456373997]
+  ],
+  "local": [
+    {
+      "CheckDepInfo": {
+        "dep_info": "debug/.fingerprint/json-patch-2103887141c8b93e/dep-lib-json_patch",
+        "checksum": false
+      }
+    }
+  ],
+  "rustflags": [],
+  "config": 8247474407144887393,
+  "compile_kind": 0
+}

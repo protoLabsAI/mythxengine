@@ -77,9 +77,13 @@ export function ArchetypePortrait({
           />
           {/* Hover overlay — regen */}
           {!isGenerating && (
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={handleGenerate}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleGenerate(e as unknown as React.MouseEvent);
+              }}
               className={cn(
                 "absolute inset-0 flex items-center justify-center",
                 "bg-[var(--background)]/80 opacity-0 group-hover:opacity-100",
@@ -87,21 +91,24 @@ export function ArchetypePortrait({
               )}
             >
               <span className="font-pixel text-[7px] uppercase text-[var(--accent)]">Regen</span>
-            </button>
+            </div>
           )}
         </>
       ) : (
         /* No image — generate button */
-        <button
-          type="button"
+        <div
+          role="button"
+          tabIndex={0}
           onClick={handleGenerate}
-          disabled={isGenerating}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleGenerate(e as unknown as React.MouseEvent);
+          }}
           className="w-full h-full flex items-center justify-center cursor-pointer hover:bg-[var(--foreground-muted)]/10"
         >
           <span className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)]">
             {isGenerating ? "" : "Gen"}
           </span>
-        </button>
+        </div>
       )}
 
       {/* Generating spinner overlay */}

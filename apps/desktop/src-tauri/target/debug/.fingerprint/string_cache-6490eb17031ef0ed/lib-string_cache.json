@@ -1,0 +1,26 @@
+{
+  "rustc": 10088478398040096810,
+  "features": "[\"default\", \"serde\", \"serde_support\"]",
+  "declared_features": "[\"default\", \"malloc_size_of\", \"serde\", \"serde_support\"]",
+  "target": 8038205195467990777,
+  "profile": 3033921117576893,
+  "path": 10328396340025032566,
+  "deps": [
+    [2687729594444538932, "debug_unreachable", false, 12483438133496898142],
+    [6995234255362136112, "precomputed_hash", false, 18177012903205251671],
+    [9060940869921439196, "phf_shared", false, 733515743732901483],
+    [12459942763388630573, "parking_lot", false, 1602992206768274740],
+    [13548984313718623784, "serde", false, 87004254385206666]
+  ],
+  "local": [
+    {
+      "CheckDepInfo": {
+        "dep_info": "debug/.fingerprint/string_cache-6490eb17031ef0ed/dep-lib-string_cache",
+        "checksum": false
+      }
+    }
+  ],
+  "rustflags": [],
+  "config": 8247474407144887393,
+  "compile_kind": 0
+}

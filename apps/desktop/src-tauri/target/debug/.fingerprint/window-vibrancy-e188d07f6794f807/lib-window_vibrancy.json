@@ -1,0 +1,26 @@
+{
+  "rustc": 10088478398040096810,
+  "features": "[]",
+  "declared_features": "[]",
+  "target": 13028659016136499722,
+  "profile": 5347358027863023418,
+  "path": 6328943255144402084,
+  "deps": [
+    [2950256323240053722, "objc2_foundation", false, 18368438236813765542],
+    [4143744114649553716, "raw_window_handle", false, 16902894637647375623],
+    [5711497484949304150, "objc2", false, 11007078530244264125],
+    [6239867374296478565, "objc2_app_kit", false, 225323418652329169],
+    [11433498304369778956, "objc2_core_foundation", false, 5184453409093593045]
+  ],
+  "local": [
+    {
+      "CheckDepInfo": {
+        "dep_info": "debug/.fingerprint/window-vibrancy-e188d07f6794f807/dep-lib-window_vibrancy",
+        "checksum": false
+      }
+    }
+  ],
+  "rustflags": [],
+  "config": 8247474407144887393,
+  "compile_kind": 0
+}
