@@ -91,7 +91,7 @@ function buildScenePrompt(
   }
 
   // Common quality boosters for pixel art
-  parts.push("detailed environment, vibrant colors, fantasy RPG");
+  parts.push("detailed environment, fantasy RPG");
 
   return parts.join(", ");
 }

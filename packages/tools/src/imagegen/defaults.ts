@@ -10,7 +10,7 @@ export const DEFAULT_NEGATIVE_PROMPT =
 
 /** Style presets — prepended to user prompt */
 export const STYLE_PRESETS: Record<string, string> = {
-  "16-bit RPG": "16-bit pixel art, retro RPG style, vibrant colors",
+  "16-bit RPG": "16-bit pixel art, retro RPG style",
   "8-bit NES": "8-bit pixel art, NES retro style, limited palette, nostalgic",
   "32-bit PS1": "32-bit pixel art, PlayStation 1 era, low-poly aesthetic, detailed",
   "Game Boy": "pixel art, Game Boy green monochrome, 4-shade palette, retro handheld",
@@ -30,11 +30,19 @@ export const RESOLUTION_PRESETS = {
   square: { width: 1024, height: 1024 },
 } as const;
 
-/** Resolve a style string to its prompt prefix */
-export function resolveStylePrefix(style?: string): string {
-  if (!style) return STYLE_PRESETS[DEFAULT_STYLE];
-  // Check if it's a preset name
-  if (style in STYLE_PRESETS) return STYLE_PRESETS[style];
-  // Otherwise treat it as a custom style string
-  return style;
+/** Resolve a style string to its prompt prefix, optionally layering a world aesthetic */
+export function resolveStylePrefix(style?: string, worldAesthetic?: string): string {
+  let prefix: string;
+  if (!style) {
+    prefix = STYLE_PRESETS[DEFAULT_STYLE];
+  } else if (style in STYLE_PRESETS) {
+    prefix = STYLE_PRESETS[style];
+  } else {
+    prefix = style;
+  }
+
+  if (worldAesthetic) {
+    return prefix ? `${prefix}, ${worldAesthetic}` : worldAesthetic;
+  }
+  return prefix;
 }

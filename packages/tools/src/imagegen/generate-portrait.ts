@@ -96,7 +96,7 @@ function buildPortraitPrompt(
   }
 
   // Portrait quality boosters
-  parts.push("bust shot, detailed face, fantasy character, vibrant colors");
+  parts.push("bust shot, detailed face, fantasy character");
 
   return parts.join(", ");
 }
