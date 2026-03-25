@@ -82,6 +82,7 @@ export function ImageGenCompact({
   const [reducePalette, setReducePalette] = React.useState(true);
   const [maxColors, setMaxColors] = React.useState(64);
   const [upscale, setUpscale] = React.useState(4);
+  const [showSettings, setShowSettings] = React.useState(false);
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [advSteps, setAdvSteps] = React.useState(4);
   const [advCfg, setAdvCfg] = React.useState(1.5);
@@ -273,143 +274,157 @@ export function ImageGenCompact({
               </div>
             </div>
 
-            {/* Seed row */}
-            <div className="flex gap-2 items-end">
-              <div className="flex-1 space-y-0.5">
-                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
-                  Seed
-                </label>
-                <input
-                  type="number"
-                  value={seed ?? ""}
-                  onChange={(e) => {
-                    setSeed(e.target.value ? Number(e.target.value) : undefined);
-                    if (e.target.value) setRandomizeSeed(false);
-                  }}
-                  placeholder="Random"
-                  disabled={randomizeSeed}
-                  className="w-full h-7 px-2 text-[10px] bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] disabled:opacity-50"
-                />
-              </div>
-              <label className="flex items-center gap-1.5 h-7 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={randomizeSeed}
-                  onChange={(e) => setRandomizeSeed(e.target.checked)}
-                  className="w-3 h-3 accent-[var(--primary)]"
-                />
-                <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
-                  Randomize
-                </span>
-              </label>
-            </div>
-
-            {/* Negative prompt */}
-            <div className="space-y-0.5">
-              <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
-                Negative Prompt (leave empty for default)
-              </label>
-              <Textarea
-                variant="pixel"
-                value={negativePrompt}
-                onChange={(e) => setNegativePrompt(e.target.value)}
-                placeholder={DEFAULT_NEGATIVE_PROMPT}
-                rows={2}
-                className="text-[10px]"
-              />
-            </div>
-
-            {/* Pixel Cleanup section */}
-            <div className="space-y-2 pt-1 border-t border-[var(--foreground-muted)]/10">
-              <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
-                Pixel Cleanup
-              </span>
-
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={pixelCleanup}
-                  onChange={(e) => setPixelCleanup(e.target.checked)}
-                  className="w-3 h-3 accent-[var(--primary)]"
-                />
-                <span className="font-pixel text-[8px] text-[var(--foreground)]">
-                  Enable pixel cleanup
-                </span>
-              </label>
-
-              {pixelCleanup && (
-                <div className="space-y-2 pl-5">
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={reducePalette}
-                      onChange={(e) => setReducePalette(e.target.checked)}
-                      className="w-3 h-3 accent-[var(--primary)]"
-                    />
-                    <span className="font-pixel text-[8px] text-[var(--foreground)]">
-                      Reduce palette (elbow method)
-                    </span>
-                  </label>
-
-                  {reducePalette && (
-                    <PixelSlider
-                      label="Max colors to evaluate"
-                      value={maxColors}
-                      min={4}
-                      max={128}
-                      step={4}
-                      onChange={setMaxColors}
-                      showValue
-                      pixelFont
-                    />
-                  )}
-
-                  <PixelSlider
-                    label="Upscale factor (nearest neighbor)"
-                    value={upscale}
-                    min={1}
-                    max={8}
-                    step={1}
-                    onChange={setUpscale}
-                    showValue
-                    pixelFont
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Advanced overrides (collapsible) */}
-            <div className="pt-1 border-t border-[var(--foreground-muted)]/10">
+            {/* Settings (collapsible) */}
+            <div className="border-t border-[var(--foreground-muted)]/10">
               <button
                 type="button"
-                onClick={() => setShowAdvanced(!showAdvanced)}
-                className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-none"
+                onClick={() => setShowSettings(!showSettings)}
+                className="w-full flex items-center gap-1 py-2 font-pixel text-[8px] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-none"
               >
-                {showAdvanced ? "▼" : "▶"} Advanced Overrides
+                {showSettings ? "▼" : "▶"} Settings
               </button>
-              {showAdvanced && (
-                <div className="grid grid-cols-2 gap-3 mt-2">
-                  <PixelSlider
-                    label="Steps"
-                    value={advSteps}
-                    min={1}
-                    max={50}
-                    step={1}
-                    onChange={setAdvSteps}
-                    showValue
-                    pixelFont
-                  />
-                  <PixelSlider
-                    label="CFG Scale"
-                    value={advCfg}
-                    min={1}
-                    max={20}
-                    step={0.5}
-                    onChange={setAdvCfg}
-                    showValue
-                    pixelFont
-                    formatValue={(v) => v.toFixed(1)}
-                  />
+              {showSettings && (
+                <div className="space-y-3 pb-2">
+                  {/* Seed row */}
+                  <div className="flex gap-2 items-end">
+                    <div className="flex-1 space-y-0.5">
+                      <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                        Seed
+                      </label>
+                      <input
+                        type="number"
+                        value={seed ?? ""}
+                        onChange={(e) => {
+                          setSeed(e.target.value ? Number(e.target.value) : undefined);
+                          if (e.target.value) setRandomizeSeed(false);
+                        }}
+                        placeholder="Random"
+                        disabled={randomizeSeed}
+                        className="w-full h-7 px-2 text-[10px] bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] disabled:opacity-50"
+                      />
+                    </div>
+                    <label className="flex items-center gap-1.5 h-7 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={randomizeSeed}
+                        onChange={(e) => setRandomizeSeed(e.target.checked)}
+                        className="w-3 h-3 accent-[var(--primary)]"
+                      />
+                      <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                        Randomize
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Negative prompt */}
+                  <div className="space-y-0.5">
+                    <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                      Negative Prompt (leave empty for default)
+                    </label>
+                    <Textarea
+                      variant="pixel"
+                      value={negativePrompt}
+                      onChange={(e) => setNegativePrompt(e.target.value)}
+                      placeholder={DEFAULT_NEGATIVE_PROMPT}
+                      rows={2}
+                      className="text-[10px]"
+                    />
+                  </div>
+
+                  {/* Pixel Cleanup */}
+                  <div className="space-y-2">
+                    <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                      Pixel Cleanup
+                    </span>
+
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={pixelCleanup}
+                        onChange={(e) => setPixelCleanup(e.target.checked)}
+                        className="w-3 h-3 accent-[var(--primary)]"
+                      />
+                      <span className="font-pixel text-[8px] text-[var(--foreground)]">
+                        Enable pixel cleanup
+                      </span>
+                    </label>
+
+                    {pixelCleanup && (
+                      <div className="space-y-2 pl-5">
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={reducePalette}
+                            onChange={(e) => setReducePalette(e.target.checked)}
+                            className="w-3 h-3 accent-[var(--primary)]"
+                          />
+                          <span className="font-pixel text-[8px] text-[var(--foreground)]">
+                            Reduce palette (elbow method)
+                          </span>
+                        </label>
+
+                        {reducePalette && (
+                          <PixelSlider
+                            label="Max colors to evaluate"
+                            value={maxColors}
+                            min={4}
+                            max={128}
+                            step={4}
+                            onChange={setMaxColors}
+                            showValue
+                            pixelFont
+                          />
+                        )}
+
+                        <PixelSlider
+                          label="Upscale factor (nearest neighbor)"
+                          value={upscale}
+                          min={1}
+                          max={8}
+                          step={1}
+                          onChange={setUpscale}
+                          showValue
+                          pixelFont
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Advanced overrides */}
+                  <div className="border-t border-[var(--foreground-muted)]/10 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvanced(!showAdvanced)}
+                      className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-none"
+                    >
+                      {showAdvanced ? "▼" : "▶"} Advanced Overrides
+                    </button>
+                    {showAdvanced && (
+                      <div className="grid grid-cols-2 gap-3 mt-2">
+                        <PixelSlider
+                          label="Steps"
+                          value={advSteps}
+                          min={1}
+                          max={50}
+                          step={1}
+                          onChange={setAdvSteps}
+                          showValue
+                          pixelFont
+                        />
+                        <PixelSlider
+                          label="CFG Scale"
+                          value={advCfg}
+                          min={1}
+                          max={20}
+                          step={0.5}
+                          onChange={setAdvCfg}
+                          showValue
+                          pixelFont
+                          formatValue={(v) => v.toFixed(1)}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
