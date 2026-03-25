@@ -1,0 +1,34 @@
+# PixelGen — standalone pixel art generation service
+#
+# Quick start:
+#   docker compose up -d
+#
+# Then set PIXELGEN_URL=http://pixelgen:7863 for the imagegen service.
+#
+# Models are mounted from the host to avoid re-downloading (~7GB SDXL).
+# On first run, missing models (Tiny VAE, Lightning LoRA) download automatically.
+
+services:
+  pixelgen:
+    build: .
+    container_name: pixelgen
+    restart: unless-stopped
+    runtime: nvidia
+    ports:
+      - "7863:7863"
+    volumes:
+      # Mount HuggingFace cache — avoids re-downloading SDXL base (~7GB)
+      - ${HF_HOME:-/mnt/models/huggingface}:/models/huggingface
+      # Mount system LoRAs (Lightning) — auto-downloads if missing
+      - ${SYSTEM_LORA_DIR:-/mnt/data/models-cold/system_loras}:/models/system_loras
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=${NVIDIA_VISIBLE_DEVICES:-1}
+      - HF_HOME=/models/huggingface
+      - SYSTEM_LORA_DIR=/models/system_loras
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${NVIDIA_VISIBLE_DEVICES:-1}"]
+              capabilities: [gpu]
