@@ -37,7 +37,12 @@ export const QUALITY_PRESETS = {
 export const STYLE_LORAS = [
   { id: "none", label: "None", name: null, weight: 0 },
   { id: "characters", label: "Characters (Pixel Art)", name: "pixel-art-xl", weight: 0.9 },
-  { id: "landscapes", label: "Landscapes (16-bit)", name: "16bit-pixel-backgrounds-v2", weight: 0.9 },
+  {
+    id: "landscapes",
+    label: "Landscapes (16-bit)",
+    name: "16bit-pixel-backgrounds-v2",
+    weight: 0.9,
+  },
 ] as const;
 
 export const PHASE_LABELS: Record<ImageGenProgress["phase"], string> = {
@@ -145,9 +150,7 @@ export function ImageGenerator({
   const [prompt, setPrompt] = React.useState(
     "A brave warrior in shining armor, fantasy art style, detailed"
   );
-  const [quality, setQuality] = React.useState<"lightning" | "fast" | "standard" | "highest">(
-    "fast"
-  );
+  const [quality, setQuality] = React.useState<"lightning">("lightning");
 
   // Settings tab state
   const [negativePrompt, setNegativePrompt] = React.useState("blurry, low quality, deformed");
@@ -185,9 +188,7 @@ export function ImageGenerator({
         : undefined;
 
     // Build final prompt with suffix appended
-    const finalPrompt = promptSuffix.trim()
-      ? `${prompt.trim()}, ${promptSuffix.trim()}`
-      : prompt;
+    const finalPrompt = promptSuffix.trim() ? `${prompt.trim()}, ${promptSuffix.trim()}` : prompt;
 
     const options: ImageGenOptions = {
       prompt: finalPrompt,
@@ -316,15 +317,18 @@ export function ImageGenerator({
         {/* Error display */}
         {error && !isGenerating && (
           <div className="absolute bottom-0 left-0 right-0 p-2 bg-[var(--error)]/90">
-            <p className="font-pixel text-[10px] text-white uppercase text-center">
-              {error.error}
-            </p>
+            <p className="font-pixel text-[10px] text-white uppercase text-center">{error.error}</p>
           </div>
         )}
       </div>
 
       {/* Tabs */}
-      <PixelTabs tabs={TABS} activeTab={activeTab} onTabChange={(id) => setActiveTab(id as TabId)} pixelFont />
+      <PixelTabs
+        tabs={TABS}
+        activeTab={activeTab}
+        onTabChange={(id) => setActiveTab(id as TabId)}
+        pixelFont
+      />
 
       {/* Generate Tab */}
       <PixelTabPanel id="generate" activeTab={activeTab} className="p-3 space-y-3">
@@ -348,9 +352,7 @@ export function ImageGenerator({
           <Select
             variant="pixel"
             value={quality}
-            onChange={(e) =>
-              setQuality(e.target.value as "lightning" | "fast" | "standard" | "highest")
-            }
+            onChange={(e) => setQuality(e.target.value as "lightning")}
             className="w-32"
           >
             {QUALITY_OPTIONS.map((q) => (
