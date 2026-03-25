@@ -240,6 +240,8 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "list_world_packs",
     "load_world_pack",
     "delete_world_pack",
+    // Image pre-baking (run after assemble_world_pack)
+    "generate_world_images",
   ],
 };
 
