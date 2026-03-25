@@ -7,6 +7,7 @@ import { PartyPanel } from "@/components/game/PartyPanel";
 import { NarrativeChat } from "@/components/game/NarrativeChat";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
+import { ToolActivityLog } from "@/components/game-events/ToolActivityLog";
 import { cn } from "@/lib/utils";
 
 export interface SoloViewProps {
@@ -29,7 +30,7 @@ export interface SoloViewProps {
  * SoloView - Chat-first RPG game interface
  *
  * HudBar shows only the player's HP/ailments + time + location.
- * Side drawer has two tabs: GAME LOG and PARTY (with portraits, HP, AI/player toggle).
+ * Side drawer has two tabs: GAME LOG (events + tool activity) and PARTY.
  */
 export function SoloView({
   sessionId,
@@ -77,6 +78,7 @@ export function SoloView({
           partyContent={<PartyPanel partyMembers={partyMembers} sessionId={sessionId} />}
         >
           <GameEventFeed sessionId={sessionId} />
+          <ToolActivityLog messages={messages} />
         </GameLogDrawer>
       </div>
     </div>

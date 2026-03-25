@@ -107,6 +107,85 @@ export async function POST(req: Request) {
     const clientTools = getClientTools();
     const tools = { ...activeTools, ...clientTools };
 
+    // Pre-load session + world for system prompt injection (eliminates agent tool calls)
+    let sessionSnapshot: Record<string, unknown> | null = null;
+    let worldSummaryMarkdown: string | null = null;
+
+    if (phase === "gameplay") {
+      try {
+        const session = await toolContext.sessions.get(sessionId);
+        if (session) {
+          sessionSnapshot = session as unknown as Record<string, unknown>;
+        }
+      } catch {
+        // Fall back to agent loading via tools
+      }
+
+      if (worldPackId) {
+        try {
+          // Load full pack and generate summary inline (same as load_world_summary tool)
+          const pack = await toolContext.worldPacks.get(worldPackId);
+          if (pack) {
+            const p = pack as {
+              meta?: {
+                name?: string;
+                tagline?: string;
+                aesthetic?: { tone?: string; themes?: string[] };
+                settings?: { magicLevel?: string; lethality?: string };
+              };
+              locations?: Record<string, { name?: string }>;
+              npcs?: Record<string, { name?: string }>;
+              narrativeGuidance?: { plotHooks?: string[]; openingScenes?: string[] };
+              situations?: Record<string, { name?: string; status?: string }>;
+            };
+            const lines: string[] = [];
+            if (p.meta) {
+              lines.push(`**${p.meta.name}** — *${p.meta.tagline}*`);
+              if (p.meta.aesthetic) {
+                lines.push(
+                  `Tone: ${p.meta.aesthetic.tone} | Themes: ${p.meta.aesthetic.themes?.join(", ") ?? "none"}`
+                );
+              }
+              if (p.meta.settings) {
+                lines.push(
+                  `Magic: ${p.meta.settings.magicLevel} | Lethality: ${p.meta.settings.lethality}`
+                );
+              }
+            }
+            if (p.locations) {
+              lines.push(
+                `\n**Locations:** ${Object.values(p.locations)
+                  .map((l) => l.name)
+                  .join(", ")}`
+              );
+            }
+            if (p.npcs) {
+              lines.push(
+                `**NPCs:** ${Object.values(p.npcs)
+                  .map((n) => n.name)
+                  .join(", ")}`
+              );
+            }
+            if (p.situations) {
+              const active = Object.values(p.situations).filter((s) => s.status !== "resolved");
+              if (active.length > 0) {
+                lines.push(`**Situations:** ${active.map((s) => s.name).join(", ")}`);
+              }
+            }
+            if (p.narrativeGuidance?.openingScenes?.length) {
+              lines.push(`\n**Opening Scenes:** ${p.narrativeGuidance.openingScenes.join("; ")}`);
+            }
+            if (p.narrativeGuidance?.plotHooks?.length) {
+              lines.push(`**Plot Hooks:** ${p.narrativeGuidance.plotHooks.join("; ")}`);
+            }
+            worldSummaryMarkdown = lines.join("\n");
+          }
+        } catch {
+          // Fall back to agent loading via tools
+        }
+      }
+    }
+
     // Build the system prompt
     const systemPrompt = await buildSystemPrompt({
       sessionId,
@@ -114,6 +193,8 @@ export async function POST(req: Request) {
       phase,
       tone,
       playMode,
+      sessionSnapshot,
+      worldSummary: worldSummaryMarkdown,
     });
 
     // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.

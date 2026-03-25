@@ -121,6 +121,10 @@ export interface BuildSystemPromptOptions {
   phase?: GamePhase;
   tone?: string | null;
   playMode?: "interactive" | "auto";
+  /** Pre-loaded session state — injected into system prompt to skip load_session tool call */
+  sessionSnapshot?: Record<string, unknown> | null;
+  /** Pre-loaded world summary markdown — injected to skip load_world_summary tool call */
+  worldSummary?: string | null;
 }
 
 /**
@@ -130,7 +134,7 @@ export interface BuildSystemPromptOptions {
  * so the AI SDK route produces identical behavior to the LangGraph agent.
  */
 export async function buildSystemPrompt(options: BuildSystemPromptOptions): Promise<string> {
-  const { sessionId, worldPackId, phase, tone } = options;
+  const { sessionId, worldPackId, phase, tone, sessionSnapshot, worldSummary } = options;
 
   // 1. Base system prompt
   const baseTemplate = await getRawPrompt(PromptName.DeepAgentSystem);
@@ -138,6 +142,25 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     SESSION_ID: sessionId,
     WORLD_PACK_ID: worldPackId ?? "none",
   });
+
+  // 1b. Inject pre-loaded context if available (eliminates load_session + load_world_summary calls)
+  if (sessionSnapshot || worldSummary) {
+    systemPrompt += "\n\n---\n\n## Pre-Loaded Context\n\n";
+    systemPrompt +=
+      "**Session and world data are already loaded below. Do NOT call `load_session` or `load_world_summary`. Proceed directly to gameplay.**\n\n";
+
+    if (sessionSnapshot) {
+      systemPrompt += "### Session State\n\n";
+      systemPrompt += formatSessionSnapshot(sessionSnapshot);
+      systemPrompt += "\n\n";
+    }
+
+    if (worldSummary) {
+      systemPrompt += "### World Summary\n\n";
+      systemPrompt += worldSummary;
+      systemPrompt += "\n\n";
+    }
+  }
 
   // 2. Phase-specific prompt
   if (phase) {
@@ -196,6 +219,83 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   systemPrompt += "\n\n---\n\n" + assistModePrompt;
 
   return systemPrompt;
+}
+
+// ============================================================================
+// Session Snapshot Formatter
+// ============================================================================
+
+interface CharacterLike {
+  id: string;
+  name: string;
+  hp: { current: number; max: number };
+  conditions?: Array<{ name: string }>;
+  isPlayer?: boolean;
+}
+
+interface PlayerLike {
+  id: string;
+  name: string;
+  controlType: "human" | "ai";
+  characterId?: string;
+  aiPersona?: { playstyle?: string };
+}
+
+/**
+ * Format session state into a compact markdown block for system prompt injection.
+ */
+function formatSessionSnapshot(session: Record<string, unknown>): string {
+  const lines: string[] = [];
+
+  // Characters
+  const characters = session.characters as Record<string, CharacterLike> | undefined;
+  if (characters && typeof characters === "object") {
+    lines.push("**Characters:**");
+    for (const char of Object.values(characters)) {
+      const conditions =
+        char.conditions && char.conditions.length > 0
+          ? ` | ${char.conditions.map((c) => c.name).join(", ")}`
+          : "";
+      lines.push(
+        `- ${char.name}: ${char.hp.current}/${char.hp.max} HP${conditions}${char.isPlayer ? " (PLAYER)" : ""}`
+      );
+    }
+    lines.push("");
+  }
+
+  // Players (controlType info)
+  const players = session.players as Record<string, PlayerLike> | undefined;
+  if (players && typeof players === "object") {
+    lines.push("**Players:**");
+    for (const player of Object.values(players)) {
+      const control =
+        player.controlType === "ai" ? `AI (${player.aiPersona?.playstyle ?? "tactical"})` : "Human";
+      lines.push(`- ${player.name}: ${control}`);
+    }
+    lines.push("");
+  }
+
+  // Time
+  const gameTime = session.gameTime as { day?: number; hour?: number; minute?: number } | undefined;
+  if (gameTime) {
+    lines.push(
+      `**Time:** Day ${gameTime.day ?? 1}, ${String(gameTime.hour ?? 6).padStart(2, "0")}:${String(gameTime.minute ?? 0).padStart(2, "0")}`
+    );
+  }
+
+  // Notes count
+  const notes = session.notes as unknown[] | undefined;
+  if (notes && Array.isArray(notes)) {
+    lines.push(`**Notes:** ${notes.length} session notes`);
+  }
+
+  // Combat
+  const combat = session.combat as { active?: boolean } | undefined;
+  if (combat?.active) {
+    lines.push("**Combat:** Active");
+  }
+
+  return lines.join("\n");
 }
 
 /**
