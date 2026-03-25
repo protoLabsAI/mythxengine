@@ -10,7 +10,7 @@ export const DEFAULT_NEGATIVE_PROMPT =
 
 /** Style presets — prepended to user prompt */
 export const STYLE_PRESETS: Record<string, string> = {
-  "16-bit RPG": "16-bit pixel art, retro RPG style, vibrant colors, fantasy",
+  "16-bit RPG": "16-bit pixel art, retro RPG style, vibrant colors",
   "8-bit NES": "8-bit pixel art, NES retro style, limited palette, nostalgic",
   "32-bit PS1": "32-bit pixel art, PlayStation 1 era, low-poly aesthetic, detailed",
   "Game Boy": "pixel art, Game Boy green monochrome, 4-shade palette, retro handheld",
