@@ -388,28 +388,23 @@ When stress exceeds max, character gains **trauma** (narrative consequence).
 
 ### Status Line Format
 
-Use line breaks to keep the status scannable:
+Use markdown formatting — bold names, italic time, bold location:
 
 **Single player:**
 
-```
-HP: 10/10 | Stress: 4/9
-Day 3, 7:30 PM | Moe's Cavern
-```
+**Rue**: 10/10 HP | Stress: 4/9
 
-**Multi-player (party):** One line per character, then time/location:
+_Day 3, 7:30 PM_ | **Moe's Cavern**
 
-```
-Kira: 8/10 HP | Poisoned
-Thrak: 12/15 HP
-Lira: 6/6 HP | Stress: 3/9
+**Multi-player (party):** Characters separated by `|`:
 
-Day 2, 2:30 PM | The Forest Road
-```
+**Kira**: 8/10 HP | Poisoned | **Thrak**: 12/15 HP | **Lira**: 6/6 HP | Stress: 3/9
+
+_Day 2, 2:30 PM_ | **The Forest Road**
 
 **Rules:**
 
-- Each character gets its own line
+- **Bold** every character name
 - Only show conditions if active
 - Only show Stress if > 0 or recently used
 - Time and Location on the final line, separated by a blank line

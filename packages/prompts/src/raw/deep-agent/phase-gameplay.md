@@ -134,12 +134,11 @@ When stuck, suggest: "You could flashback to earlier preparation..."
 
 ### Stress Display
 
-Track stress in status line when relevant (one line per character, time/location on final line):
+Include stress in the status line when relevant:
 
-```
-HP: X/Y | Stress: S/9
-Time: HH:MM | [Place]
-```
+**Rue**: 10/14 HP | Stress: 6/9
+
+_Day 2, 9:15 PM_ | **The Safehouse**
 
 ## Multiplayer Turn Routing
 

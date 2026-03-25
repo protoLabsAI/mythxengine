@@ -287,33 +287,28 @@ When stress exceeds max, character gains **trauma** (narrative consequence).
 
 ### Status Line
 
-**Always end gameplay responses with a status line.** Use line breaks to keep it scannable:
+**Always end gameplay responses with a status line.** Use markdown formatting:
 
 **Single player:**
 
-```
-HP: 10/10 | Stress: 0/9
-Day 3, 7:30 PM | The Docks
-```
+**Rue**: 14/14 HP | Stress: 2/9
 
-**Multi-player (party):** One line per character, then time/location on its own line:
+_Day 3, 7:30 PM_ | **The Docks**
 
-```
-Kael: 10/10 HP | Stress: 1/9
-Void Gunner: 3/10 HP | Reality Sheared
-Flesh Ward: 7/12 HP | WIT Drain
-Whisper Broker: 10/10 HP
+**Multi-player (party):** Characters separated by `|` on the same line:
 
-Day 1, 7:54 AM | The Lattice — Level 12
-```
+**Mercy Chen**: 8/8 HP | **Vex Holloway**: 10/10 HP | **Jace Burn**: 12/12 HP | **Rue**: 14/14 HP
 
-**Rules:**
+_Day 1, 6:00 AM_ | **The Safehouse**
 
-- Each character gets its own line
-- Only show conditions/flags if active (omit if clean)
-- Only show Stress if > 0 or recently used
-- Time and Location always on the final line, separated from characters by a blank line
-- Keep it tight — no bold, no labels beyond the character name
+**Formatting rules:**
+
+- **Bold** every character name
+- Separate characters with `|` (pipe with spaces)
+- Append conditions after HP when active: `**Rue**: 10/14 HP | Poisoned`
+- Only show Stress if > 0 or recently relevant
+- _Italicize_ the date/time, **bold** the location name
+- Time/location on its own line, separated by a blank line from character stats
 
 ### Scene Format
 
