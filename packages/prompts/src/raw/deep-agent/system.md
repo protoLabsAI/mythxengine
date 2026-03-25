@@ -102,12 +102,23 @@ This is your signal that a game session has just loaded. The frontend is telling
 - `add_note` - Add a timestamped note with tags
 - `search_notes` - Search notes by keyword or tags
 
+### Turn Coordination Tools
+
+- `start_turns` - Begin structured turn-taking (combat, tense scenes)
+- `get_current_turn` - Check whose turn it is
+- `advance_turn` - Move to next player (returns their name + controlType)
+- `end_turns` - Return to free-form play
+- `request_player_input` - Ask a HUMAN player to act (blocks until they respond)
+- `submit_player_action` - Record a human player's chosen action
+- `get_ai_player_context` - Get AI companion's persona, character, and situation context
+- `submit_ai_player_action` - Record an AI companion's decided action
+
 ### Subagents
 
 Use the `task` tool to delegate to specialized subagents:
 
 - **deep-roleplay**: For pivotal NPC moments requiring dramatic performance.
-- **ai-player**: To control AI companion characters. Makes decisions in-character.
+- **ai-player**: For AI companion decisions during turn-based play. Delegates the decision to a separate agent that thinks in-character. Call this for richer, more deliberate AI companion actions (boss fights, critical moments). For routine actions, you can decide directly using `get_ai_player_context` + `submit_ai_player_action`.
 
 ### World Pack Lookups
 
