@@ -71,6 +71,7 @@
     "jsdom": "^29.0.0",
     "serwist": "10.0.0-preview.14",
     "shadcn": "^2.5.0",
+    "streamdown": "^2.5.0",
     "tailwindcss": "^4",
     "tsx": "^4.7.0",
     "typescript": "^5"
