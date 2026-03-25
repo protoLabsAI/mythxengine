@@ -10,24 +10,19 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { emitImageGenRequest, emitImageGenStarted } from "../events/index.js";
+import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 
 /**
  * Input schema for generate_portrait
  */
 export const GeneratePortraitInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  npcId: z
-    .string()
-    .optional()
-    .describe("NPC ID from world pack (uses NPC description for prompt)"),
+  npcId: z.string().optional().describe("NPC ID from world pack (uses NPC description for prompt)"),
   characterId: z
     .string()
     .optional()
     .describe("Player character ID (for player portrait generation)"),
-  name: z
-    .string()
-    .optional()
-    .describe("Character name (used if no NPC/character ID)"),
+  name: z.string().optional().describe("Character name (used if no NPC/character ID)"),
   description: z
     .string()
     .optional()
@@ -36,15 +31,12 @@ export const GeneratePortraitInputSchema = z.object({
     .string()
     .optional()
     .describe("Custom portrait prompt (overrides auto-generated prompt)"),
-  style: z
-    .string()
-    .optional()
-    .describe("Visual style hint (e.g. '16-bit pixel art portrait')"),
+  style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art portrait')"),
   quality: z
-    .enum(["lightning", "fast", "standard", "highest"])
+    .enum(["lightning"])
     .optional()
     .default("lightning")
-    .describe("Image quality preset"),
+    .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
 });
 
 export type GeneratePortraitInput = z.infer<typeof GeneratePortraitInputSchema>;
@@ -64,14 +56,8 @@ export interface GeneratePortraitOutput {
 /**
  * Quality preset configurations
  */
-const QUALITY_PRESETS: Record<
-  string,
-  { steps: number; cfgScale: number }
-> = {
+const QUALITY_PRESETS: Record<string, { steps: number; cfgScale: number }> = {
   lightning: { steps: 4, cfgScale: 1.5 },
-  fast: { steps: 25, cfgScale: 7.0 },
-  standard: { steps: 30, cfgScale: 7.5 },
-  highest: { steps: 40, cfgScale: 8.0 },
 };
 
 /**
@@ -86,9 +72,9 @@ function buildPortraitPrompt(
 ): string {
   const parts: string[] = [];
 
-  // Style prefix
-  const stylePrefix = style || "16-bit pixel art portrait, retro RPG style";
-  parts.push(stylePrefix);
+  // Style prefix (from presets or custom)
+  const stylePrefix = resolveStylePrefix(style);
+  if (stylePrefix) parts.push(stylePrefix + " portrait");
 
   // Character details
   parts.push(`portrait of ${name}`);
@@ -216,8 +202,9 @@ export const generatePortraitTool = defineSharedTool({
         requestId,
         mode: "txt2img",
         prompt: imagePrompt,
-        width: 768,
-        height: 768, // Square for portraits
+        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
+        width: RESOLUTION_PRESETS.portrait.width,
+        height: RESOLUTION_PRESETS.portrait.height,
         steps: preset.steps,
         cfgScale: preset.cfgScale,
         quality,
@@ -226,7 +213,7 @@ export const generatePortraitTool = defineSharedTool({
         entityId,
         imageRole: "portrait",
         pixelCleanup: true,
-        pixelUpscale: 2,
+        pixelUpscale: 4,
       },
       "generate_portrait"
     );

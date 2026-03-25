@@ -10,6 +10,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { emitImageGenRequest, emitImageGenStarted } from "../events/index.js";
+import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 
 /**
  * Input schema for generate_item_art
@@ -20,35 +21,17 @@ export const GenerateItemArtInputSchema = z.object({
     .string()
     .optional()
     .describe("Item ID from world pack (uses item description for prompt)"),
-  name: z
-    .string()
-    .optional()
-    .describe("Item name (used if no item ID)"),
-  description: z
-    .string()
-    .optional()
-    .describe("Item appearance description (used if no item ID)"),
-  itemType: z
-    .string()
-    .optional()
-    .describe("Item type (weapon, armor, consumable, etc.)"),
-  rarity: z
-    .string()
-    .optional()
-    .describe("Item rarity (common, uncommon, rare, epic, legendary)"),
-  prompt: z
-    .string()
-    .optional()
-    .describe("Custom item prompt (overrides auto-generated prompt)"),
-  style: z
-    .string()
-    .optional()
-    .describe("Visual style hint (e.g. '16-bit pixel art icon')"),
+  name: z.string().optional().describe("Item name (used if no item ID)"),
+  description: z.string().optional().describe("Item appearance description (used if no item ID)"),
+  itemType: z.string().optional().describe("Item type (weapon, armor, consumable, etc.)"),
+  rarity: z.string().optional().describe("Item rarity (common, uncommon, rare, epic, legendary)"),
+  prompt: z.string().optional().describe("Custom item prompt (overrides auto-generated prompt)"),
+  style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art icon')"),
   quality: z
-    .enum(["lightning", "fast", "standard", "highest"])
+    .enum(["lightning"])
     .optional()
     .default("lightning")
-    .describe("Image quality preset"),
+    .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
 });
 
 export type GenerateItemArtInput = z.infer<typeof GenerateItemArtInputSchema>;
@@ -70,9 +53,6 @@ export interface GenerateItemArtOutput {
  */
 const QUALITY_PRESETS: Record<string, { steps: number; cfgScale: number }> = {
   lightning: { steps: 4, cfgScale: 1.5 },
-  fast: { steps: 25, cfgScale: 7.0 },
-  standard: { steps: 30, cfgScale: 7.5 },
-  highest: { steps: 40, cfgScale: 8.0 },
 };
 
 /**
@@ -98,9 +78,9 @@ function buildItemPrompt(
 ): string {
   const parts: string[] = [];
 
-  // Style prefix
-  const stylePrefix = style || "16-bit pixel art item icon, retro RPG style";
-  parts.push(stylePrefix);
+  // Style prefix (from presets or custom)
+  const stylePrefix = resolveStylePrefix(style);
+  if (stylePrefix) parts.push(stylePrefix + " item icon");
 
   // Item identity
   parts.push(name);
@@ -218,8 +198,9 @@ export const generateItemArtTool = defineSharedTool({
         requestId,
         mode: "txt2img",
         prompt: imagePrompt,
-        width: 512,
-        height: 512,
+        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
+        width: RESOLUTION_PRESETS.icon.width,
+        height: RESOLUTION_PRESETS.icon.height,
         steps: preset.steps,
         cfgScale: preset.cfgScale,
         quality,
@@ -228,7 +209,7 @@ export const generateItemArtTool = defineSharedTool({
         entityId: input.itemId,
         imageRole: "icon",
         pixelCleanup: true,
-        pixelUpscale: 2,
+        pixelUpscale: 4,
       },
       "generate_item_art"
     );
