@@ -45,7 +45,7 @@ export interface WorldData {
 /**
  * Playstyle options for AI party members
  */
-export type PlaystyleOption = 'tactical' | 'roleplay' | 'cautious' | 'reckless';
+export type PlaystyleOption = "tactical" | "roleplay" | "cautious" | "reckless";
 
 /**
  * AI party member configuration
@@ -168,9 +168,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         // Remove this archetype from AI party if it was selected
         aiParty: {
           ...state.aiParty,
-          members: state.aiParty.members.filter(
-            (m) => m.archetypeId !== action.archetypeId
-          ),
+          members: state.aiParty.members.filter((m) => m.archetypeId !== action.archetypeId),
         },
         error: null,
       };
@@ -194,10 +192,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
 
     case "ADD_PARTY_MEMBER":
       // Don't add if already at max (3) or is player's archetype
-      if (
-        state.aiParty.members.length >= 3 ||
-        action.archetypeId === state.archetypeId
-      ) {
+      if (state.aiParty.members.length >= 3 || action.archetypeId === state.archetypeId) {
         return state;
       }
       // Don't add duplicates
@@ -221,9 +216,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         ...state,
         aiParty: {
           ...state.aiParty,
-          members: state.aiParty.members.filter(
-            (m) => m.archetypeId !== action.archetypeId
-          ),
+          members: state.aiParty.members.filter((m) => m.archetypeId !== action.archetypeId),
         },
         error: null,
       };
@@ -248,9 +241,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         aiParty: {
           ...state.aiParty,
           members: state.aiParty.members.map((m) =>
-            m.archetypeId === action.archetypeId
-              ? { ...m, playstyle: action.playstyle }
-              : m
+            m.archetypeId === action.archetypeId ? { ...m, playstyle: action.playstyle } : m
           ),
         },
         error: null,
@@ -287,12 +278,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       if (action.step === 3 && state.worldId && state.archetypeId) {
         return { ...state, step: 3, error: null };
       }
-      if (
-        action.step === 4 &&
-        state.worldId &&
-        state.archetypeId &&
-        state.characterName.trim()
-      ) {
+      if (action.step === 4 && state.worldId && state.archetypeId) {
         return { ...state, step: 4, error: null };
       }
       return state;
@@ -367,7 +353,8 @@ export function canProceed(state: WizardState): boolean {
     case 2:
       return !!state.archetypeId;
     case 3:
-      return !!state.characterName.trim();
+      // Name is optional — blank names are auto-generated on submit
+      return true;
     case 4:
       // Step 4 is always valid (party is optional)
       return true;

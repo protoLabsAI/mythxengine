@@ -6,9 +6,13 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
+type DrawerTab = "log" | "party";
+
 export interface GameLogDrawerProps {
-  /** Content to display (typically GameEventFeed) */
+  /** Game log content (typically GameEventFeed) */
   children?: React.ReactNode;
+  /** Party tab content */
+  partyContent?: React.ReactNode;
   /** Initial open state */
   defaultOpen?: boolean;
   /** Controlled open state */
@@ -20,123 +24,131 @@ export interface GameLogDrawerProps {
 }
 
 /**
- * GameLogDrawer - Collapsible drawer for game event feed
+ * GameLogDrawer - Tabbed collapsible drawer with LOG and PARTY tabs
  *
- * Pixel-styled collapsible drawer that contains the GameEventFeed.
- * Uses step-based animation for the open/close transition.
- *
- * @example
- * ```tsx
- * <GameLogDrawer>
- *   <GameEventFeed sessionId={sessionId} />
- * </GameLogDrawer>
- * ```
+ * Collapsed: two vertical tab labels stacked on the side.
+ * Click a tab to open the drawer to that tab's content.
+ * Click the active tab again to close.
  */
 export function GameLogDrawer({
   children,
+  partyContent,
   defaultOpen = false,
   open: controlledOpen,
   onOpenChange,
   className,
 }: GameLogDrawerProps) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const [activeTab, setActiveTab] = useState<DrawerTab>("log");
   const isOpen = controlledOpen ?? internalOpen;
 
-  const handleToggle = useCallback(() => {
-    const newState = !isOpen;
-    setInternalOpen(newState);
-    onOpenChange?.(newState);
-  }, [isOpen, onOpenChange]);
+  const setOpen = useCallback(
+    (open: boolean) => {
+      setInternalOpen(open);
+      onOpenChange?.(open);
+    },
+    [onOpenChange]
+  );
 
-  const handleClose = useCallback(() => {
-    setInternalOpen(false);
-    onOpenChange?.(false);
-  }, [onOpenChange]);
+  const handleTabClick = useCallback(
+    (tab: DrawerTab) => {
+      if (isOpen && activeTab === tab) {
+        // Clicking active tab closes drawer
+        setOpen(false);
+      } else {
+        setActiveTab(tab);
+        setOpen(true);
+      }
+    },
+    [isOpen, activeTab, setOpen]
+  );
 
-  // Keyboard shortcuts: Escape to close
+  // Escape to close
   useEffect(() => {
     if (!isOpen) return;
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        handleClose();
+        setOpen(false);
       }
     };
-
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, handleClose]);
+  }, [isOpen, setOpen]);
 
   return (
-    <div
-      className={cn(
-        "flex flex-col",
-        "border-l-4 border-[var(--primary)]",
-        className
-      )}
-      style={{
-        width: isOpen ? "288px" : "40px",
-        // GlyphKit pixel-step: steps(4, end) at 200ms — replaces smooth ease transition
-        transition: "width 0.2s steps(4, end)",
-      }}
-    >
-      {/* Toggle button */}
-      <PixelMotion
-        as="button"
-        steps={4}
-        duration="fast"
-        whileHover={{ scale: 1.05 }}
-        onClick={handleToggle}
-        className={cn(
-          "p-2 font-pixel text-[10px]",
-          "flex items-center gap-1",
-          "border-b-2 transition-none"
-        )}
-        style={{
-          borderColor: "var(--primary)",
-          color: "var(--foreground)",
-          background: "var(--surface)",
-        }}
-        aria-expanded={isOpen}
-        aria-label={isOpen ? "Close game log" : "Open game log"}
+    <div className={cn("flex", className)}>
+      {/* ── Tab strip (always visible) ─────────────────────── */}
+      <div
+        className="flex flex-col border-l-4 border-[var(--primary)]"
+        style={{ background: "var(--surface)", width: "36px" }}
       >
-        <span>{isOpen ? "▸" : "◂"}</span>
-        {isOpen && <span>LOG</span>}
-      </PixelMotion>
+        <TabButton
+          label="LOG"
+          active={isOpen && activeTab === "log"}
+          onClick={() => handleTabClick("log")}
+        />
+        <TabButton
+          label="PARTY"
+          active={isOpen && activeTab === "party"}
+          onClick={() => handleTabClick("party")}
+        />
+      </div>
 
-      {/* Content area */}
+      {/* ── Content area (visible when open) ───────────────── */}
       {isOpen && (
         <PixelMotion
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           steps={4}
           duration="fast"
-          className="flex-1 overflow-hidden"
+          className="overflow-hidden"
+          style={{ width: "260px" }}
         >
           <PixelWindow variant="simple" className="h-full flex flex-col">
             <ScrollArea variant="pixel" className="flex-1 min-h-0">
-              {children}
+              {activeTab === "log" && children}
+              {activeTab === "party" && partyContent}
             </ScrollArea>
           </PixelWindow>
         </PixelMotion>
       )}
-
-      {/* Collapsed state indicator */}
-      {!isOpen && (
-        <div
-          className="flex-1 flex items-center justify-center"
-          style={{ background: "var(--surface)" }}
-        >
-          <span
-            className="font-pixel text-[10px] rotate-90 whitespace-nowrap"
-            style={{ color: "var(--foreground-muted)" }}
-          >
-            GAME LOG
-          </span>
-        </div>
-      )}
     </div>
+  );
+}
+
+/**
+ * Individual tab button with rotated text
+ */
+function TabButton({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex-1 flex items-center justify-center",
+        "border-b border-[var(--primary)]/30",
+        "transition-none cursor-pointer"
+      )}
+      style={{
+        background: active ? "var(--primary)" : "var(--surface)",
+        color: active ? "var(--primary-foreground)" : "var(--foreground-muted)",
+      }}
+      aria-expanded={active}
+      aria-label={`${active ? "Close" : "Open"} ${label.toLowerCase()}`}
+    >
+      <span className="font-pixel text-[9px] rotate-90 whitespace-nowrap tracking-wider">
+        {label}
+      </span>
+    </button>
   );
 }
 

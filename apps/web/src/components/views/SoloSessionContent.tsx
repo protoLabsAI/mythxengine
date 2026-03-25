@@ -162,10 +162,19 @@ export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentPro
     return <ErrorState message="Failed to load session" detail={state.error} />;
   }
 
-  // Get the first player character (isPlayer: true)
-  // Fall back to first character if no player flag is set
+  // Resolve which character belongs to this player:
+  // 1. Check sessionStorage (set during session creation or join flow)
+  // 2. Fall back to first isPlayer character
+  // 3. Fall back to first character
   const characters = state.characters;
-  const playerCharacter = characters.find((c) => c.isPlayer) ?? characters[0];
+  const storedCharId =
+    typeof window !== "undefined"
+      ? sessionStorage.getItem(`session:${sessionId}:characterId`)
+      : null;
+  const playerCharacter =
+    (storedCharId ? characters.find((c) => c.id === storedCharId) : null) ??
+    characters.find((c) => c.isPlayer) ??
+    characters[0];
 
   // If no characters exist yet (new session before character creation),
   // show welcome state instead of crashing

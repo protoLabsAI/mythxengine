@@ -6,24 +6,30 @@ import { getAnthropicModel } from "@/lib/ai-provider";
 import { DB_PATH } from "@/lib/data-paths";
 
 /**
- * GET /api/worlds/[worldId]/name-suggestions
+ * GET /api/worlds/[worldId]/name-suggestions?archetypeId=xxx&count=4
  *
- * Generate thematic character names using a fast AI model.
- * Pulls world context (genre, setting, tone) from the world pack
- * to produce names that fit the world.
+ * Generate thematic character names using a fast AI model (haiku).
+ * Pulls world context (genre, setting, tone) and optional archetype
+ * to produce names that fit the world and class.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
   const { worldId } = await params;
+  const url = new URL(request.url);
+  const archetypeId = url.searchParams.get("archetypeId");
+  const count = Math.min(parseInt(url.searchParams.get("count") ?? "4", 10) || 4, 8);
 
   try {
+    const db = getDb(DB_PATH);
+
     // Extract world context for the prompt
     let worldContext = "a fantasy RPG world";
+    let archetypeContext = "";
     try {
-      const db = getDb(DB_PATH);
       const compiledJson = getWorldCompiled(db, worldId);
       if (compiledJson) {
         const compiled = JSON.parse(compiledJson) as {
           seed?: { name?: string; genre?: string; tone?: string; premise?: string };
+          archetypes?: Array<{ id: string; name: string; tagline?: string }>;
         };
         const seed = compiled.seed;
         if (seed) {
@@ -35,6 +41,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           ].filter(Boolean);
           if (parts.length > 0) worldContext = parts.join(", ");
         }
+        // Resolve archetype name if provided
+        if (archetypeId && compiled.archetypes) {
+          const arch = compiled.archetypes.find((a) => a.id === archetypeId);
+          if (arch) {
+            archetypeContext = ` The character is a ${arch.name}${arch.tagline ? ` (${arch.tagline})` : ""}.`;
+          }
+        }
       }
     } catch {
       // Fall back to generic context
@@ -45,18 +58,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
     const { object } = await generateObject({
       model,
       schema: z.object({
-        names: z.array(z.string()).describe("4-6 unique character names fitting the world"),
+        names: z
+          .array(z.string())
+          .describe(`${count} unique character names fitting the world and class`),
       }),
-      prompt: `Generate 4-6 unique player character names for ${worldContext}. Names should be memorable, 1-2 words, and feel like protagonist names (not NPC names). Mix styles: some cool/edgy, some grounded, some with flavor. Just names, no descriptions.`,
-      maxOutputTokens: 100,
+      prompt: `Generate ${count} unique player character names for ${worldContext}.${archetypeContext} Names should be memorable, 1-2 words, and feel like protagonist names (not NPC names). Mix styles: some cool/edgy, some grounded, some with flavor. Just names, no descriptions.`,
+      maxOutputTokens: 150,
     });
 
-    return NextResponse.json({ suggestions: object.names.slice(0, 6) });
+    return NextResponse.json({ suggestions: object.names.slice(0, count) });
   } catch (err) {
     console.error(`[/api/worlds/${worldId}/name-suggestions] Error:`, err);
-    // Fallback: return generic names
     const fallbacks = ["Kael", "Vesper", "Mira", "Thorne", "Ash", "Solene"];
     const shuffled = fallbacks.sort(() => Math.random() - 0.5);
-    return NextResponse.json({ suggestions: shuffled.slice(0, 4) });
+    return NextResponse.json({ suggestions: shuffled.slice(0, count) });
   }
 }
