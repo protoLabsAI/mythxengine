@@ -119,7 +119,7 @@ export function ImageGenCompact({
   return (
     <div className={cn("h-full flex flex-col", className)}>
       {/* ═══ IMAGE PREVIEW ═══ */}
-      {(result || isGenerating) && (
+      {(result || isGenerating || error) && (
         <div className="relative h-[40vh] flex-shrink-0 overflow-hidden">
           {(isActive || progress.phase === "complete") && (
             <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1 bg-[var(--background)]/90">
@@ -186,19 +186,6 @@ export function ImageGenCompact({
               </div>
             )}
           </div>
-
-          {/* Connection status */}
-          <div className="absolute top-1 right-2 flex items-center gap-1 z-10">
-            <div
-              className={cn(
-                "w-1.5 h-1.5",
-                isConnected ? "bg-[var(--success)]" : "bg-[var(--error)]"
-              )}
-            />
-            <span className="text-[7px] font-pixel uppercase text-[var(--foreground-muted)]/60">
-              {connectionState}
-            </span>
-          </div>
         </div>
       )}
 
@@ -207,20 +194,15 @@ export function ImageGenCompact({
         className="flex-1 min-h-0 border-t-2 border-[var(--primary)] overflow-hidden flex flex-col"
         style={{ background: "var(--surface)" }}
       >
-        {/* Connection status when no preview */}
-        {!result && !isGenerating && (
-          <div className="flex-shrink-0 px-3 pt-2 flex items-center justify-end gap-1">
-            <div
-              className={cn(
-                "w-1.5 h-1.5",
-                isConnected ? "bg-[var(--success)]" : "bg-[var(--error)]"
-              )}
-            />
-            <span className="text-[7px] font-pixel uppercase text-[var(--foreground-muted)]/60">
-              {connectionState}
-            </span>
-          </div>
-        )}
+        {/* Connection status */}
+        <div className="flex-shrink-0 px-3 pt-2 flex items-center justify-end gap-1">
+          <div
+            className={cn("w-1.5 h-1.5", isConnected ? "bg-[var(--success)]" : "bg-[var(--error)]")}
+          />
+          <span className="text-[7px] font-pixel uppercase text-[var(--foreground-muted)]/60">
+            {connectionState}
+          </span>
+        </div>
         <ScrollArea variant="pixel" className="flex-1 min-h-0">
           <div className="p-3 space-y-3">
             {/* Prompt */}
