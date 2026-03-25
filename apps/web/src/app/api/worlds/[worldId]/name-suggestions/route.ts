@@ -22,22 +22,37 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
     const db = getDb(DB_PATH);
 
     // Extract world context for the prompt
-    let worldContext = "a fantasy RPG world";
+    let worldContext = "an interactive story world";
     let archetypeContext = "";
     try {
       const compiledJson = getWorldCompiled(db, worldId);
       if (compiledJson) {
         const compiled = JSON.parse(compiledJson) as {
           seed?: { name?: string; genre?: string; tone?: string; premise?: string };
+          meta?: {
+            name?: string;
+            tagline?: string;
+            aesthetic?: { tone?: string; themes?: string[] };
+          };
           archetypes?: Array<{ id: string; name: string; tagline?: string }>;
         };
+        // Try seed first, fall back to meta (different world pack formats)
         const seed = compiled.seed;
+        const meta = compiled.meta;
         if (seed) {
           const parts = [
             seed.name && `"${seed.name}"`,
             seed.genre && `genre: ${seed.genre}`,
             seed.tone && `tone: ${seed.tone}`,
-            seed.premise && `premise: ${seed.premise.slice(0, 150)}`,
+            seed.premise && `premise: ${seed.premise.slice(0, 200)}`,
+          ].filter(Boolean);
+          if (parts.length > 0) worldContext = parts.join(", ");
+        } else if (meta) {
+          const parts = [
+            meta.name && `"${meta.name}"`,
+            meta.tagline && `(${meta.tagline})`,
+            meta.aesthetic?.tone && `tone: ${meta.aesthetic.tone}`,
+            meta.aesthetic?.themes?.length && `themes: ${meta.aesthetic.themes.join(", ")}`,
           ].filter(Boolean);
           if (parts.length > 0) worldContext = parts.join(", ");
         }
@@ -49,8 +64,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           }
         }
       }
-    } catch {
-      // Fall back to generic context
+    } catch (e) {
+      console.warn(`[name-suggestions] Failed to load world context for ${worldId}:`, e);
     }
 
     const model = getAnthropicModel("claude-haiku-4-5-20251001");
@@ -62,16 +77,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           .array(z.string())
           .describe(`${count} unique character names that belong in this specific world`),
       }),
-      prompt: `Generate ${count} unique player character names for ${worldContext}.${archetypeContext}
+      prompt: `Generate ${count} unique character names for: ${worldContext}.${archetypeContext}
 
-CRITICAL: Names MUST fit the world's genre and setting. If the world is based on an existing IP (e.g. The Simpsons, Star Wars, Lord of the Rings), names should sound like they belong in that universe — use the naming conventions, humor, and style of that IP. Do NOT generate generic fantasy names for a comedy/parody/sci-fi world.
+CRITICAL: Names MUST match the world's setting, genre, and tone. Read the world description carefully and generate names that sound like they BELONG in that specific world. Do NOT default to fantasy names.
 
-Examples of matching style:
-- Simpsons world → "Bart McCallister", "Lurleen Grimes", "Gil Hammerfist" (Springfield feel)
-- Noir world → "Jack Slate", "Vera Coldwell", "Dutch" (hard-boiled)
-- Sci-fi world → "Kira-7", "Vex Marlowe", "Proxy" (futuristic)
+Examples of matching names to worlds:
+- Bar/pub simulator → "Tony Moretti", "Sal", "Dee Gallagher", "Jimbo" (real-world casual)
+- Simpsons parody → "Bart McCallister", "Lurleen Grimes", "Gil Hammerfist"
+- Noir detective → "Jack Slate", "Vera Coldwell", "Dutch"
+- Sci-fi → "Kira-7", "Vex Marlowe", "Proxy"
+- High fantasy → "Aldric Stoneguard", "Lyra Moonwhisper"
+- Modern day → "Marcus Chen", "Ava Brooks", "DJ"
+- Horror → "Silas Crane", "Ruth", "Wren Blackwood"
 
-Just names, no descriptions.`,
+If the world is set in modern/real-world, use normal human names. Only use fantastical names for fantastical worlds. Just names, no descriptions.`,
       maxOutputTokens: 150,
     });
 
