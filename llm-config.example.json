@@ -1,0 +1,24 @@
+{
+  "tiers": {
+    "fast": {
+      "provider": "openai-compatible",
+      "model": "llama-3.3-70b-versatile",
+      "baseUrl": "https://api.groq.com/openai/v1"
+    },
+    "smart": {
+      "provider": "anthropic",
+      "model": "claude-opus-4-6"
+    },
+    "creative": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6",
+      "temperature": 0.85
+    }
+  },
+  "roles": {
+    "scene-framer": {
+      "provider": "anthropic",
+      "model": "claude-opus-4-6"
+    }
+  }
+}
