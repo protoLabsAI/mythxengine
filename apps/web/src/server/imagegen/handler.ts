@@ -1,16 +1,23 @@
 /**
  * Server-side imagegen handler — calls pixelgen HTTP API directly.
  *
- * Replaces the Python WebSocket bridge service. When the event bus receives
- * an IMAGEGEN_REQUEST from a game client, this handler:
+ * When the event bus receives an IMAGEGEN_REQUEST from a game client:
  * 1. Calls pixelgen /generate with the prompt + params
- * 2. Uploads the resulting PNG to Payload CMS /api/media
+ * 2. Saves the resulting PNG to local filesystem via FileMediaManager
  * 3. Publishes IMAGEGEN_COMPLETE (or ERROR) back to the event bus
+ *
+ * Images served via /api/media/[sessionId]/[filename] route.
  */
 
+import { randomUUID } from "crypto";
+import { FileMediaManager } from "@rpg-mcp/storage";
+import type { MediaEntry } from "@rpg-mcp/storage";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
+import { DATA_DIR } from "../../lib/data-paths";
 
 const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
+
+const mediaManager = new FileMediaManager(DATA_DIR);
 
 interface ImageGenPayload {
   requestId: string;
@@ -95,6 +102,7 @@ function publishError(
 
 async function processRequest(eventBus: EventBusProvider, payload: ImageGenPayload) {
   const { requestId } = payload;
+  const sessionId = payload.sessionId || "standalone";
 
   try {
     // 1. Send generating progress
@@ -144,7 +152,7 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
     const seed = parseInt(response.headers.get("X-Seed") || String(payload.seed || 0), 10);
     const generationTimeMs = parseInt(response.headers.get("X-Generation-Time-Ms") || "0", 10);
 
-    // 4. Upload to Payload CMS /api/media
+    // 4. Save to local filesystem via FileMediaManager
     publishProgress(
       eventBus,
       requestId,
@@ -152,41 +160,28 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
       payload.steps,
       payload.steps,
       90,
-      "Uploading image..."
+      "Saving image..."
     );
 
     const imageBuffer = Buffer.from(await response.arrayBuffer());
+    const mediaId = randomUUID();
     const filename = `gen_${requestId.slice(0, 8)}_${seed}.png`;
 
-    const formData = new FormData();
-    formData.append("file", new Blob([imageBuffer], { type: "image/png" }), filename);
-    formData.append("alt", (payload.prompt || "").slice(0, 200));
-    if (payload.sessionId) formData.append("sessionId", payload.sessionId);
-    if (payload.worldPackId) formData.append("worldPackId", payload.worldPackId);
-    if (payload.entityType) formData.append("entityType", payload.entityType);
-    if (payload.entityId) formData.append("entityId", payload.entityId);
-    if (payload.imageRole) formData.append("imageRole", payload.imageRole);
+    const entry: MediaEntry = {
+      id: mediaId,
+      filename,
+      mimeType: "image/png",
+      entityType: payload.entityType as MediaEntry["entityType"],
+      entityId: payload.entityId,
+      role: payload.imageRole,
+      sizeBytes: imageBuffer.length,
+      createdAt: new Date().toISOString(),
+    };
 
-    const port = process.env.PORT || "3000";
-    const uploadResponse = await fetch(`http://localhost:${port}/api/media`, {
-      method: "POST",
-      body: formData,
-    });
+    await mediaManager.save(sessionId, entry, imageBuffer);
 
-    let imageUrl: string;
-    let mediaId: string;
-
-    if (uploadResponse.ok) {
-      const uploadResult = await uploadResponse.json();
-      const doc = uploadResult.doc || uploadResult;
-      mediaId = String(doc.id || "");
-      imageUrl = doc.url || (doc.filename ? `/media/${doc.filename}` : "");
-    } else {
-      // Upload failed — serve image as data URL fallback
-      console.warn(`[ImageGen] Payload upload failed (${uploadResponse.status}), using data URL`);
-      imageUrl = `data:image/png;base64,${imageBuffer.toString("base64")}`;
-      mediaId = "";
-    }
+    // Image URL served by /api/media/[sessionId]/[filename] route
+    const imageUrl = `/api/media/${sessionId}/${filename}`;
 
     // 5. Get image dimensions from pixelgen response headers or payload
     const width = parseInt(response.headers.get("X-Width") || String(payload.width), 10);
