@@ -171,6 +171,12 @@ export default function NewSoloClient() {
         throw new Error(errorData.error || "Failed to create character");
       }
 
+      // Store the player's character ID so the session view knows which PC is ours
+      const playerData = await playerResult.json().catch(() => null);
+      if (playerData?.characterId) {
+        sessionStorage.setItem(`session:${sessionId}:characterId`, playerData.characterId);
+      }
+
       // Log AI party member failures but don't block
       for (let i = 1; i < results.length; i++) {
         if (!results[i].ok) {
