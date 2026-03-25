@@ -10,6 +10,7 @@
     "typecheck": "turbo typecheck",
     "typecheck:fast": "tsgo --noEmit -p packages/types && tsgo --noEmit -p packages/engine && tsgo --noEmit -p packages/tools && tsgo --noEmit -p packages/worlds && tsgo --noEmit -p packages/mcp-server && tsgo --noEmit -p apps/agent",
     "clean": "turbo clean && rm -rf node_modules",
+    "postinstall": "turbo build",
     "prepare": "husky",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
