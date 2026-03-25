@@ -227,7 +227,7 @@ export default function GeneratePage() {
                   <GenerateInput
                     onSubmit={handleGenerate}
                     disabled={!!isGenerating}
-                    placeholder="Describe your world... (e.g., 'cyberpunk megacity with corporate espionage')"
+                    placeholder="A dark fantasy kingdom where undead roam the countryside..."
                   />
                 </PixelWindow>
               </>

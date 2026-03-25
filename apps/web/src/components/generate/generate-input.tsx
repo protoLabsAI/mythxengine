@@ -14,7 +14,7 @@ interface GenerateInputProps {
 export function GenerateInput({
   onSubmit,
   disabled = false,
-  placeholder = "Describe your world...",
+  placeholder = "A dark fantasy kingdom where undead roam the countryside...",
 }: GenerateInputProps) {
   const [value, setValue] = useState("");
   const [isFocused, setIsFocused] = useState(false);
@@ -43,7 +43,7 @@ export function GenerateInput({
       animate={isFocused ? { scale: 1.01 } : { scale: 1 }}
       className="relative"
     >
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <Textarea
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -56,7 +56,7 @@ export function GenerateInput({
           pixelFont
           rows={3}
           className={cn(
-            "w-full px-5 py-4 text-lg resize-none",
+            "w-full px-5 py-4 text-[10px] resize-none",
             disabled && "opacity-60 cursor-not-allowed"
           )}
         />
@@ -65,21 +65,21 @@ export function GenerateInput({
           variant="pixel"
           disabled={disabled || !value.trim()}
           className={cn(
-            "absolute right-3 bottom-3 px-4 py-2",
-            "bg-[var(--primary)] text-white font-pixel font-medium",
+            "w-full px-4 py-2",
+            "bg-[var(--primary)] text-white font-pixel text-[10px] font-medium",
             "disabled:opacity-50 disabled:cursor-not-allowed",
-            "flex items-center gap-2"
+            "flex items-center justify-center gap-2"
           )}
         >
           {disabled ? (
             <>
-              <PixelSpinner className="w-5 h-5" />
+              <PixelSpinner className="w-3 h-3" />
               Generating...
             </>
           ) : (
             <>
               <SparklesIcon />
-              Generate
+              Generate World
             </>
           )}
         </PixelButton>
@@ -94,7 +94,7 @@ function SparklesIcon() {
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 20 20"
       fill="currentColor"
-      className="w-5 h-5"
+      className="w-3 h-3"
       aria-hidden="true"
     >
       <path d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z" />

@@ -15,7 +15,9 @@ export const MediaEntrySchema = z.object({
   mimeType: z.string(),
 
   /** Entity type this media is associated with */
-  entityType: z.enum(["character", "npc", "monster", "item", "location", "scene"]).optional(),
+  entityType: z
+    .enum(["character", "archetype", "npc", "monster", "item", "location", "scene"])
+    .optional(),
 
   /** Entity ID this media is associated with */
   entityId: z.string().optional(),
