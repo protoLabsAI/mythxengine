@@ -28,5 +28,7 @@ export default defineConfig({
   onSuccess: async () => {
     // Copy manual type declarations to dist
     copyFileSync("src/types.d.ts", "dist/types.d.ts");
+    // Copy config subpath type declarations
+    copyFileSync("src/config/index.d.ts", "dist/config/index.d.ts");
   },
 });

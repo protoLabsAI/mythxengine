@@ -10,6 +10,7 @@
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import type { SubAgent } from "deepagents";
 import { getRawPrompt, PromptName } from "@rpg-mcp/prompts";
+import { resolveModelString } from "../config/llm-config.js";
 
 /**
  * RPG SubAgent type - SubAgent with DynamicStructuredTool array
@@ -224,7 +225,7 @@ export async function createPlayerResearcherSubagent(
     description: "Player-safe lookups - no spoilers or hidden information",
     systemPrompt,
     tools,
-    model: "anthropic:claude-haiku-4-5",
+    model: resolveModelString("player-researcher"),
   };
 }
 
@@ -241,7 +242,7 @@ export async function createDeepRoleplaySubagent(
     description: "Pivotal NPC moments requiring dramatic performance",
     systemPrompt,
     tools,
-    model: "anthropic:claude-sonnet-4-5",
+    model: resolveModelString("deep-roleplay"),
   };
 }
 
@@ -256,6 +257,6 @@ export async function createAiPlayerSubagent(tools: DynamicStructuredTool[]): Pr
     description: "AI companion character decision making",
     systemPrompt,
     tools,
-    model: "anthropic:claude-sonnet-4-5",
+    model: resolveModelString("ai-player"),
   };
 }

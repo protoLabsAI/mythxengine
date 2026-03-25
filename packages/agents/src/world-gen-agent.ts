@@ -15,12 +15,6 @@ import { createAgent, todoListMiddleware } from "langchain";
 // Import subagent middleware from deepagents (but NOT filesystem middleware)
 import { createSubAgentMiddleware } from "deepagents";
 
-// ============================================================================
-// Constants
-// ============================================================================
-
-/** Default model for world generation orchestration */
-const DEFAULT_ORCHESTRATOR_MODEL = "anthropic:claude-sonnet-4-5";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
 import type {
@@ -33,6 +27,7 @@ import type {
 import { allSharedTools, createLangGraphContext, createInMemoryEventBus } from "@rpg-mcp/tools";
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { toStructuredTools, filterTools } from "./tools/adapter.js";
+import { resolveModelString } from "./config/llm-config.js";
 import {
   createContentGeneratorSubagent,
   CONTENT_GENERATOR_TOOLS,
@@ -66,7 +61,7 @@ export interface WorldGenAgentConfig {
   eventBus?: IEventBus;
   /** Optional rules context getter */
   getRules?: GetRulesFunction;
-  /** Orchestrator model (default: claude-sonnet-4-5) */
+  /** Orchestrator model (default: claude-opus-4-6) */
   orchestratorModel?: string;
   /** Thread ID for conversation persistence */
   threadId?: string;
@@ -257,7 +252,7 @@ export async function createWorldGenAgent(config: WorldGenAgentConfig): Promise<
   // - createSubAgentMiddleware: For delegating to content-generator subagents
   // Agent state is emitted via EventBus (see state-emitter.ts), not middleware
   const subagentMiddleware = createSubAgentMiddleware({
-    defaultModel: DEFAULT_ORCHESTRATOR_MODEL,
+    defaultModel: resolveModelString("orchestrator"),
     defaultTools: [],
     subagents,
   });
@@ -268,7 +263,7 @@ export async function createWorldGenAgent(config: WorldGenAgentConfig): Promise<
   // Cast createAgent to any to avoid TS2589 (excessively deep type instantiation) in tsgo
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const agent = (createAgent as any)({
-    model: config.orchestratorModel ?? DEFAULT_ORCHESTRATOR_MODEL,
+    model: config.orchestratorModel ?? resolveModelString("orchestrator"),
     systemPrompt,
     tools: coordinatorTools,
     middleware,
