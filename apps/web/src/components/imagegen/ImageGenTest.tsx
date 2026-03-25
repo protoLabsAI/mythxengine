@@ -124,16 +124,16 @@ export function ImageGenTest({
     "A brave warrior in shining armor, fantasy art style, detailed"
   );
   const [negativePrompt, setNegativePrompt] = React.useState(
-    "blurry, low quality, deformed"
+    "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality"
   );
-  const [width, setWidth] = React.useState<512 | 768 | 1024>(512);
-  const [height, setHeight] = React.useState<512 | 768 | 1024>(512);
-  const [steps, setSteps] = React.useState(25); // Fast default for testing
-  const [cfgScale, setCfgScale] = React.useState(7.5);
+  const [width, setWidth] = React.useState<512 | 768 | 1024>(1024);
+  const [height, setHeight] = React.useState<512 | 768 | 1024>(768);
+  const [steps, setSteps] = React.useState(4); // Lightning default
+  const [cfgScale, setCfgScale] = React.useState(1.5);
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
   const [quality, setQuality] = React.useState<
     "lightning" | "fast" | "standard" | "highest"
-  >("fast"); // Use fast for testing LoRAs
+  >("lightning"); // Lightning default for optimized pipeline
 
   // Auto-update steps and CFG when quality preset changes
   const handleQualityChange = (newQuality: typeof quality) => {
@@ -191,7 +191,7 @@ export function ImageGenTest({
   // LoRA state - simplified with preset dropdown
   const [selectedStyle, setSelectedStyle] = React.useState<string>("characters");
   // Pixel art cleanup
-  const [pixelCleanup, setPixelCleanup] = React.useState(false);
+  const [pixelCleanup, setPixelCleanup] = React.useState(true);
   const [pixelUpscale, setPixelUpscale] = React.useState<number>(4);
 
   const handleGenerate = () => {
@@ -353,7 +353,7 @@ export function ImageGenTest({
               <PixelSlider
                 label="STEPS"
                 value={steps}
-                min={10}
+                min={1}
                 max={50}
                 step={1}
                 onChange={setSteps}

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pixelgen"
+version = "0.1.0"
+description = "Pixel art generation microservice — SDXL + Lightning LoRA + Tiny VAE + pixel cleanup"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.34.0",
+    "torch>=2.5.0",
+    "diffusers>=0.31.0",
+    "peft>=0.14.0",
+    "transformers>=4.46.0",
+    "accelerate>=1.1.0",
+    "pillow>=10.0.0",
+    "scipy>=1.14.0",
+    "numpy>=1.26.0",
+    "huggingface-hub>=0.26.0",
+    "python-multipart>=0.0.12",
+]
+
+[project.scripts]
+pixelgen = "pixelgen.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pixelgen"]

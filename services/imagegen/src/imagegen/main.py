@@ -7,12 +7,15 @@ and processes image generation requests.
 import asyncio
 import ipaddress
 import logging
+import os
 import signal
 import socket
 import sys
+from io import BytesIO
 from urllib.parse import urlparse
 
 import httpx
+from PIL import Image
 
 from .config import get_config
 from .pipeline import SDXLPipeline
@@ -94,6 +97,10 @@ class ImageGenService:
         )
         self.pipeline = SDXLPipeline(self.config)
         self.uploader = PayloadUploader(self.config)
+
+        self._pixelgen_url = os.getenv("PIXELGEN_URL")
+        if self._pixelgen_url:
+            logger.info(f"Using external pixelgen service: {self._pixelgen_url}")
 
         # Build trusted hostname set from payload_url (we already upload to it)
         self._trusted_hosts: set[str] = set()
@@ -207,6 +214,10 @@ class ImageGenService:
         request_id = payload.requestId
 
         logger.info(f"Processing request {request_id}")
+
+        if self._pixelgen_url:
+            await self._process_via_pixelgen(request, cancel_token)
+            return
 
         # Send loading status
         await self._send_progress(
@@ -387,6 +398,118 @@ class ImageGenService:
 
         except Exception as e:
             logger.exception(f"Generation failed for {request_id}: {e}")
+            await self.ws_client.send(
+                ImageGenError.create(
+                    request_id,
+                    ImageGenErrorPayload(
+                        requestId=request_id,
+                        error=str(e),
+                        code=ErrorCode.GPU_ERROR,
+                    ),
+                )
+            )
+
+    async def _process_via_pixelgen(
+        self,
+        request: ImageGenRequest,
+        cancel_token: CancellationToken,
+    ) -> None:
+        """Process a request via the external pixelgen HTTP microservice."""
+        payload = request.payload
+        request_id = payload.requestId
+
+        try:
+            # Send generating progress
+            await self._send_progress(
+                request_id,
+                phase=GenerationPhase.GENERATING,
+                step=0,
+                total_steps=payload.steps,
+                progress=10,
+                message="Generating via pixelgen...",
+            )
+
+            # Build request payload
+            params = {
+                "prompt": payload.prompt,
+                "negative_prompt": payload.negativePrompt,
+                "width": payload.width,
+                "height": payload.height,
+                "steps": payload.steps,
+                "cfg_scale": payload.cfgScale,
+                "seed": payload.seed,
+                "quality": payload.quality.value,
+                "pixel_cleanup": payload.pixelCleanup,
+                "upscale_factor": payload.pixelUpscale,
+            }
+
+            # Call pixelgen microservice
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
+                    f"{self._pixelgen_url}/generate",
+                    json=params,
+                )
+                response.raise_for_status()
+
+            # Extract metadata from headers
+            seed = int(response.headers.get("X-Seed", payload.seed or 0))
+            generation_time_ms = int(
+                response.headers.get("X-Generation-Time-Ms", 0)
+            )
+
+            # Create PIL Image from response bytes
+            image = Image.open(BytesIO(response.content))
+
+            # Upload to PayloadCMS
+            await self._send_progress(
+                request_id,
+                phase=GenerationPhase.UPLOADING,
+                step=payload.steps,
+                total_steps=payload.steps,
+                progress=90,
+                message="Uploading image...",
+            )
+
+            filename = f"gen_{request_id[:8]}_{seed}.png"
+            alt_text = payload.prompt[:200] if payload.prompt else None
+
+            image_url, media_id = await self.uploader.upload(
+                image=image,
+                filename=filename,
+                alt_text=alt_text,
+                session_id=payload.sessionId,
+                character_id=payload.characterId,
+                world_pack_id=payload.worldPackId,
+                entity_type=payload.entityType.value if payload.entityType else None,
+                entity_id=payload.entityId,
+                image_role=payload.imageRole.value if payload.imageRole else None,
+                generation_prompt=payload.prompt,
+                generation_seed=seed,
+            )
+
+            # Send completion
+            await self.ws_client.send(
+                ImageGenComplete.create(
+                    request_id,
+                    ImageGenCompletePayload(
+                        requestId=request_id,
+                        imageUrl=image_url,
+                        mediaId=media_id,
+                        width=image.width,
+                        height=image.height,
+                        seed=seed,
+                        generationTimeMs=generation_time_ms,
+                    ),
+                )
+            )
+
+            logger.info(
+                f"Completed {request_id} via pixelgen: {image.width}x{image.height} "
+                f"in {generation_time_ms}ms"
+            )
+
+        except Exception as e:
+            logger.exception(f"Pixelgen generation failed for {request_id}: {e}")
             await self.ws_client.send(
                 ImageGenError.create(
                     request_id,
