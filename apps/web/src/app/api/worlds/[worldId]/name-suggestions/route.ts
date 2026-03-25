@@ -53,23 +53,43 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       // Fall back to generic context
     }
 
-    const model = getAnthropicModel("claude-sonnet-4-6");
+    const model = getAnthropicModel("claude-haiku-4-5-20251001");
 
     const { object } = await generateObject({
       model,
       schema: z.object({
         names: z
           .array(z.string())
-          .describe(`${count} unique character names fitting the world and class`),
+          .describe(`${count} unique character names that belong in this specific world`),
       }),
-      prompt: `Generate ${count} unique player character names for ${worldContext}.${archetypeContext} Names should be memorable, 1-2 words, and feel like protagonist names (not NPC names). Mix styles: some cool/edgy, some grounded, some with flavor. Just names, no descriptions.`,
+      prompt: `Generate ${count} unique player character names for ${worldContext}.${archetypeContext}
+
+CRITICAL: Names MUST fit the world's genre and setting. If the world is based on an existing IP (e.g. The Simpsons, Star Wars, Lord of the Rings), names should sound like they belong in that universe — use the naming conventions, humor, and style of that IP. Do NOT generate generic fantasy names for a comedy/parody/sci-fi world.
+
+Examples of matching style:
+- Simpsons world → "Bart McCallister", "Lurleen Grimes", "Gil Hammerfist" (Springfield feel)
+- Noir world → "Jack Slate", "Vera Coldwell", "Dutch" (hard-boiled)
+- Sci-fi world → "Kira-7", "Vex Marlowe", "Proxy" (futuristic)
+
+Just names, no descriptions.`,
       maxOutputTokens: 150,
     });
 
-    return NextResponse.json({ suggestions: object.names.slice(0, count) });
+    // Normalize: trim, filter empty, deduplicate while preserving order
+    const seen = new Set<string>();
+    const deduped: string[] = [];
+    for (const name of object.names) {
+      const trimmed = name.trim();
+      if (trimmed && !seen.has(trimmed.toLowerCase())) {
+        seen.add(trimmed.toLowerCase());
+        deduped.push(trimmed);
+      }
+    }
+
+    return NextResponse.json({ suggestions: deduped.slice(0, count) });
   } catch (err) {
     console.error(`[/api/worlds/${worldId}/name-suggestions] Error:`, err);
-    const fallbacks = ["Kael", "Vesper", "Mira", "Thorne", "Ash", "Solene"];
+    const fallbacks = ["Rook", "Jinx", "Dutch", "Vex", "Sparks", "Thorn"];
     const shuffled = fallbacks.sort(() => Math.random() - 0.5);
     return NextResponse.json({ suggestions: shuffled.slice(0, count) });
   }
