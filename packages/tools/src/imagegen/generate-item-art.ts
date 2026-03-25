@@ -46,6 +46,7 @@ export interface GenerateItemArtOutput {
   entityType: "item";
   entityId?: string;
   message: string;
+  imageUrl?: string;
 }
 
 /**
@@ -74,12 +75,13 @@ function buildItemPrompt(
   description?: string,
   itemType?: string,
   rarity?: string,
-  style?: string
+  style?: string,
+  worldAesthetic?: string
 ): string {
   const parts: string[] = [];
 
   // Style prefix (from presets or custom)
-  const stylePrefix = resolveStylePrefix(style);
+  const stylePrefix = resolveStylePrefix(style, worldAesthetic);
   if (stylePrefix) parts.push(stylePrefix + " item icon");
 
   // Item identity
@@ -152,6 +154,32 @@ export const generateItemArtTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
+    // Check world pack media cache
+    const worldPackId = session.worldPackId;
+    if (worldPackId && input.itemId && ctx.worldMedia) {
+      const cached = await ctx.worldMedia.listByEntity(worldPackId, "item", input.itemId);
+      const match = cached.find((e) => e.role === "icon");
+      if (match) {
+        return {
+          requestId: randomUUID(),
+          prompt: "(cached)",
+          quality: "lightning",
+          entityType: "item",
+          entityId: input.itemId,
+          message: `Image already cached.`,
+          imageUrl: `/api/media/world/${worldPackId}/${match.filename}`,
+        };
+      }
+    }
+
+    // Load world aesthetic for style coherence
+    let worldAesthetic: string | undefined;
+    if (worldPackId) {
+      const worldPack = await ctx.worldPacks.get(worldPackId);
+      worldAesthetic = (worldPack as { meta?: { aesthetic?: { visualStyle?: string } } } | null)
+        ?.meta?.aesthetic?.visualStyle;
+    }
+
     // Build prompt
     let imagePrompt: string;
 
@@ -165,7 +193,8 @@ export const generateItemArtTool = defineSharedTool({
           item.description,
           item.type ?? input.itemType,
           item.rarity ?? input.rarity,
-          input.style
+          input.style,
+          worldAesthetic
         );
       } else {
         imagePrompt = buildItemPrompt(
@@ -173,7 +202,8 @@ export const generateItemArtTool = defineSharedTool({
           input.description,
           input.itemType,
           input.rarity,
-          input.style
+          input.style,
+          worldAesthetic
         );
       }
     } else {
@@ -182,7 +212,8 @@ export const generateItemArtTool = defineSharedTool({
         input.description,
         input.itemType,
         input.rarity,
-        input.style
+        input.style,
+        worldAesthetic
       );
     }
 

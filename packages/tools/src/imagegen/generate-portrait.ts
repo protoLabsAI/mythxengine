@@ -51,6 +51,7 @@ export interface GeneratePortraitOutput {
   entityType: "npc" | "archetype";
   entityId?: string;
   message: string;
+  imageUrl?: string;
 }
 
 /**
@@ -68,12 +69,13 @@ function buildPortraitPrompt(
   description?: string,
   role?: string,
   species?: string,
-  style?: string
+  style?: string,
+  worldAesthetic?: string
 ): string {
   const parts: string[] = [];
 
   // Style prefix (from presets or custom)
-  const stylePrefix = resolveStylePrefix(style);
+  const stylePrefix = resolveStylePrefix(style, worldAesthetic);
   if (stylePrefix) parts.push(stylePrefix + " portrait");
 
   // Character details
@@ -155,6 +157,32 @@ export const generatePortraitTool = defineSharedTool({
       entityId = input.characterId;
     }
 
+    // Check world pack media cache
+    const worldPackId = session.worldPackId;
+    if (worldPackId && entityId && ctx.worldMedia) {
+      const cached = await ctx.worldMedia.listByEntity(worldPackId, entityType, entityId);
+      const match = cached.find((e) => e.role === "portrait");
+      if (match) {
+        return {
+          requestId: randomUUID(),
+          prompt: "(cached)",
+          quality: "lightning",
+          entityType,
+          entityId,
+          message: `Image already cached.`,
+          imageUrl: `/api/media/world/${worldPackId}/${match.filename}`,
+        };
+      }
+    }
+
+    // Load world aesthetic for style coherence
+    let worldAesthetic: string | undefined;
+    if (worldPackId) {
+      const worldPack = await ctx.worldPacks.get(worldPackId);
+      worldAesthetic = (worldPack as { meta?: { aesthetic?: { visualStyle?: string } } } | null)
+        ?.meta?.aesthetic?.visualStyle;
+    }
+
     // Build prompt
     let imagePrompt: string;
 
@@ -168,7 +196,8 @@ export const generatePortraitTool = defineSharedTool({
           npc.description,
           npc.role,
           npc.species,
-          input.style
+          input.style,
+          worldAesthetic
         );
       } else {
         imagePrompt = buildPortraitPrompt(
@@ -176,7 +205,8 @@ export const generatePortraitTool = defineSharedTool({
           input.description,
           undefined,
           undefined,
-          input.style
+          input.style,
+          worldAesthetic
         );
       }
     } else {
@@ -186,7 +216,8 @@ export const generatePortraitTool = defineSharedTool({
         input.description,
         undefined,
         undefined,
-        input.style
+        input.style,
+        worldAesthetic
       );
     }
 
