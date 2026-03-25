@@ -119,6 +119,7 @@ export function SoloView({
         location={location}
         playMode={playMode}
         onTogglePlayMode={handleTogglePlayMode}
+        sessionId={sessionId}
       />
 
       {/* Main area: full-screen chat + game log drawer */}

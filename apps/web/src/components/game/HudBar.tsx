@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 import { HPBar } from "./HPBar";
+import { PCControlPanel } from "@/components/multiplayer/PCControlPanel";
 import type { CharacterSnapshot, TimeSnapshot } from "@rpg-mcp/types";
 
 /**
@@ -21,6 +23,8 @@ export interface HudBarProps {
   playMode?: "interactive" | "auto";
   /** Toggle play mode callback — makes the mode indicator clickable */
   onTogglePlayMode?: () => void;
+  /** Session ID — enables party control panel */
+  sessionId?: string;
   /** Additional CSS classes */
   className?: string;
 }
@@ -70,13 +74,16 @@ export function HudBar({
   location,
   playMode = "interactive",
   onTogglePlayMode,
+  sessionId,
   className,
 }: HudBarProps) {
+  const [showPCPanel, setShowPCPanel] = useState(false);
+
   return (
     <div
       className={cn(
         pixelSurface,
-        "flex items-center gap-3 px-3 py-1.5 flex-shrink-0 overflow-hidden",
+        "relative flex items-center gap-3 px-3 py-1.5 flex-shrink-0 overflow-hidden",
         className
       )}
     >
@@ -199,6 +206,27 @@ export function HudBar({
         {playMode === "auto" ? "AUTO" : "PLAY"}
       </button>
 
+      {/* ── Party Control Button ─────────────────────────────── */}
+      {sessionId && (
+        <button
+          type="button"
+          onClick={() => setShowPCPanel((v) => !v)}
+          className="flex-shrink-0 font-pixel text-[10px] px-1.5 py-0.5 transition-opacity hover:opacity-80"
+          style={{
+            background: showPCPanel ? "var(--accent)" : "var(--surface-elevated, var(--surface))",
+            color: showPCPanel
+              ? "var(--accent-foreground, var(--primary))"
+              : "var(--foreground-muted)",
+            border: showPCPanel ? "none" : "1px solid var(--foreground-muted)",
+          }}
+          title="Party control"
+          aria-label="Open party control panel"
+          aria-expanded={showPCPanel}
+        >
+          ⚔
+        </button>
+      )}
+
       {/* ── Settings Gear ────────────────────────────────────── */}
       <button
         type="button"
@@ -209,6 +237,13 @@ export function HudBar({
       >
         ⚙
       </button>
+
+      {/* ── PC Control Panel (dropdown) ──────────────────────── */}
+      {showPCPanel && sessionId && (
+        <div className="absolute top-full right-0 z-50 mt-1 mr-2">
+          <PCControlPanel sessionId={sessionId} onClose={() => setShowPCPanel(false)} />
+        </div>
+      )}
     </div>
   );
 }

@@ -82,10 +82,12 @@ export interface SoloSessionContentProps {
  *
  * Player input is handled directly by the chat interface.
  */
-export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionContentProps) {
+export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   const { state } = useGameState();
+  // Prefer worldPackId from loaded session state, fall back to prop, then "solo"
+  const resolvedWorldId = state.worldPackId ?? worldId ?? "solo";
   const { sendMessage, messages, isStreaming, status, stop, addToolOutput, setMessages } =
-    useRpgAgent(sessionId, worldId);
+    useRpgAgent(sessionId, resolvedWorldId);
 
   // Subscribe to WebSocket events for real-time state sync
   useGameStateSync(sessionId);
@@ -126,7 +128,7 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
 
         const startContext = isContinuation
           ? { continued: true, characterCount: state.characters.length }
-          : { newSession: !isContinuation, worldPackId: worldId };
+          : { newSession: !isContinuation, worldPackId: resolvedWorldId };
 
         // Small delay to let setMessages([]) flush before sending
         setTimeout(() => {
@@ -146,7 +148,7 @@ export function SoloSessionContent({ sessionId, worldId = "solo" }: SoloSessionC
     state.error,
     state.lastUpdated,
     sessionId,
-    worldId,
+    resolvedWorldId,
     state.characters,
   ]);
 
