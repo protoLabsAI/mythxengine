@@ -23,6 +23,7 @@ import { getDb, getSessionMeta, worldExists } from "@rpg-mcp/storage";
 import { join } from "path";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
+import { startImageGenHandler } from "./src/server/imagegen/handler";
 
 // Shared SQLite database
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
@@ -100,6 +101,9 @@ app.prepare().then(async () => {
 
   // Start the game loop service singleton
   startGameLoop();
+
+  // Start the imagegen handler (pixelgen HTTP bridge)
+  const stopImageGen = startImageGenHandler(eventBus);
 
   const server = createServer(async (req, res) => {
     try {
@@ -431,6 +435,9 @@ app.prepare().then(async () => {
 
     // Stop game loop service
     stopGameLoop();
+
+    // Stop imagegen handler
+    stopImageGen();
 
     // Close all WebSocket connections
     wss.clients.forEach((ws) => {
