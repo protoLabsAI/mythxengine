@@ -78,8 +78,8 @@ describe("LLM Config", () => {
       expect(DEFAULT_MODELS.fast).toContain("haiku");
     });
 
-    it("should use Sonnet for smart and creative categories", () => {
-      expect(DEFAULT_MODELS.smart).toContain("sonnet");
+    it("should use Opus for smart and Sonnet for creative categories", () => {
+      expect(DEFAULT_MODELS.smart).toContain("opus");
       expect(DEFAULT_MODELS.creative).toContain("sonnet");
     });
   });
@@ -112,6 +112,10 @@ describe("LLM Config", () => {
   });
 
   describe("getModelForRole", () => {
+    beforeEach(() => {
+      resetConfigCache();
+    });
+
     it("should return ChatAnthropic instance", () => {
       // Mock the API key to avoid validation errors
       process.env.ANTHROPIC_API_KEY = "test-key";
@@ -136,12 +140,12 @@ describe("LLM Config", () => {
       expect((model as unknown as { temperature: number }).temperature).toBe(0.5);
     });
 
-    it("should respect environment variable overrides for category", () => {
+    it("should respect role-specific environment variable for category override", () => {
       process.env.ANTHROPIC_API_KEY = "test-key";
-      process.env.RPG_MODEL_FAST = "claude-3-opus-20240229";
+      process.env.RPG_MODEL_PLAYER_RESEARCHER = "claude-3-opus-20240229";
 
       const model = getModelForRole("player-researcher");
-      // The model ID should be the override
+      // The model ID should be the role-specific override
       expect((model as unknown as { model: string }).model).toBe("claude-3-opus-20240229");
     });
 
@@ -184,6 +188,80 @@ describe("LLM Config", () => {
 
       expect(() => getModelForRole("orchestrator", { maxTokens: 0 })).toThrow();
       expect(() => getModelForRole("orchestrator", { maxTokens: -100 })).toThrow();
+    });
+
+    it("should produce non-ChatAnthropic model for openai-compatible config", () => {
+      const tmpConfigPath = "/tmp/llm-config-openai-test.json";
+      writeFileSync(
+        tmpConfigPath,
+        JSON.stringify({
+          tiers: {
+            fast: {
+              provider: "openai-compatible",
+              model: "llama3-8b-8192",
+              baseUrl: "https://api.groq.com/openai/v1",
+            },
+          },
+        })
+      );
+      process.env.RPG_LLM_CONFIG = tmpConfigPath;
+      resetConfigCache();
+      try {
+        process.env.OPENAI_API_KEY = "test-key";
+        const model = getModelForRole("player-researcher");
+        expect(model.constructor.name).not.toBe("ChatAnthropic");
+      } finally {
+        delete process.env.RPG_LLM_CONFIG;
+        delete process.env.OPENAI_API_KEY;
+        resetConfigCache();
+        try {
+          unlinkSync(tmpConfigPath);
+        } catch {
+          // ignore
+        }
+      }
+    });
+
+    it("should use model ID from role override in config", () => {
+      const tmpConfigPath = "/tmp/llm-config-role-override-test.json";
+      writeFileSync(
+        tmpConfigPath,
+        JSON.stringify({
+          roles: {
+            orchestrator: {
+              provider: "anthropic",
+              model: "claude-opus-special-override",
+            },
+          },
+        })
+      );
+      process.env.RPG_LLM_CONFIG = tmpConfigPath;
+      resetConfigCache();
+      try {
+        process.env.ANTHROPIC_API_KEY = "test-key";
+        const model = getModelForRole("orchestrator");
+        expect((model as unknown as { model: string }).model).toBe("claude-opus-special-override");
+      } finally {
+        delete process.env.RPG_LLM_CONFIG;
+        resetConfigCache();
+        try {
+          unlinkSync(tmpConfigPath);
+        } catch {
+          // ignore
+        }
+      }
+    });
+
+    it("should use creative category for world-generator", () => {
+      expect(RPG_ROLE_DEFAULTS["world-generator"].category).toBe("creative");
+    });
+
+    it("should use creative category for combat-narrator", () => {
+      expect(RPG_ROLE_DEFAULTS["combat-narrator"].category).toBe("creative");
+    });
+
+    it("should use creative category for scene-framer", () => {
+      expect(RPG_ROLE_DEFAULTS["scene-framer"].category).toBe("creative");
     });
   });
 

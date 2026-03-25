@@ -11,7 +11,10 @@
  */
 
 import { ChatAnthropic } from "@langchain/anthropic";
+import { ChatOpenAI } from "@langchain/openai";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
+import { resolveTierConfig, resolveModelId } from "./llm-config-schema.js";
 
 /**
  * Model category determines capability tier
@@ -55,7 +58,7 @@ export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
     description: "Player-safe lookups (no spoilers or secrets)",
   },
   "world-generator": {
-    category: "smart",
+    category: "creative",
     temperature: 0.8,
     description: "Creative content generation during world building",
   },
@@ -70,12 +73,12 @@ export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
     description: "AI companion character decision making",
   },
   "combat-narrator": {
-    category: "fast",
+    category: "creative",
     temperature: 0.7,
     description: "Combat action descriptions",
   },
   "scene-framer": {
-    category: "smart",
+    category: "creative",
     temperature: 0.75,
     description: "Scene opening descriptions and atmosphere",
   },
@@ -89,15 +92,6 @@ export const DEFAULT_MODELS: Record<RPGModelCategory, string> = {
   fast: "claude-haiku-4-5",
   smart: "claude-opus-4-6",
   creative: "claude-sonnet-4-6", // High creativity uses Sonnet with high temperature
-};
-
-/**
- * Environment variable names for model overrides
- */
-const ENV_MODEL_KEYS: Record<RPGModelCategory, string> = {
-  fast: "RPG_MODEL_FAST",
-  smart: "RPG_MODEL_SMART",
-  creative: "RPG_MODEL_CREATIVE",
 };
 
 /**
@@ -120,14 +114,6 @@ export const ModelOptionsSchema = z.object({
 export type ModelOptions = z.infer<typeof ModelOptionsSchema>;
 
 /**
- * Get the model ID for a category, respecting environment overrides
- */
-function getModelId(category: RPGModelCategory): string {
-  const envKey = ENV_MODEL_KEYS[category];
-  return process.env[envKey] || DEFAULT_MODELS[category];
-}
-
-/**
  * Get a configured model instance for a specific agent role
  *
  * Model selection priority (highest to lowest):
@@ -138,7 +124,7 @@ function getModelId(category: RPGModelCategory): string {
  *
  * @param role - The agent role requiring the model
  * @param options - Optional overrides for model, temperature, max tokens, etc.
- * @returns Configured ChatAnthropic instance
+ * @returns Configured model instance (ChatAnthropic or ChatOpenAI)
  *
  * @example
  * ```typescript
@@ -147,25 +133,74 @@ function getModelId(category: RPGModelCategory): string {
  * const customModel = getModelForRole("ai-player", { modelId: "claude-opus-4-20250514" });
  * ```
  */
-export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): ChatAnthropic {
+export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): BaseChatModel {
   // Validate options if provided
   const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
 
-  const config = RPG_ROLE_DEFAULTS[role];
-  const categoryModelId = getModelId(config.category);
+  const roleConfig = RPG_ROLE_DEFAULTS[role];
 
-  // Check for role-specific model override from env
-  const roleEnvKey = `RPG_MODEL_${role.toUpperCase().replace(/-/g, "_")}`;
-  const roleModelOverride = process.env[roleEnvKey];
+  // Get tier config via schema resolution (respects llm-config.json)
+  const tierConfig = resolveTierConfig(role, roleConfig.category);
 
-  // Model selection priority: explicit > role env > category env > default
-  const finalModelId = validatedOptions?.modelId || roleModelOverride || categoryModelId;
+  // Resolve model ID using shared resolution logic
+  const modelName = resolveModelId(
+    role,
+    roleConfig.category,
+    tierConfig,
+    validatedOptions?.modelId
+  );
+
+  // Merge temperature: options > tier config > role default
+  const temperature =
+    validatedOptions?.temperature ?? tierConfig.temperature ?? roleConfig.temperature;
+
+  // Merge maxTokens: options > tier config
+  const maxTokens = validatedOptions?.maxTokens ?? tierConfig.maxTokens;
+
+  // Resolve API key with role > tier > provider default chain
+  const roleApiKeyEnv = `RPG_LLM_API_KEY_${role.toUpperCase().replace(/-/g, "_")}`;
+  const tierApiKeyEnv = `RPG_LLM_API_KEY_${roleConfig.category.toUpperCase()}`;
+
+  if (tierConfig.provider === "openai-compatible") {
+    const openAIApiKey =
+      process.env[roleApiKeyEnv] ||
+      process.env[tierApiKeyEnv] ||
+      process.env.OPENAI_API_KEY ||
+      "placeholder";
+
+    return new ChatOpenAI({
+      modelName,
+      temperature,
+      maxTokens,
+      openAIApiKey,
+      configuration: {
+        baseURL: tierConfig.baseUrl,
+        defaultHeaders: tierConfig.headers,
+      },
+    });
+  }
+
+  // Anthropic provider
+  const anthropicApiKey =
+    process.env[roleApiKeyEnv] ||
+    process.env[tierApiKeyEnv] ||
+    validatedOptions?.apiKey ||
+    process.env.ANTHROPIC_API_KEY;
+
+  const clientOptions =
+    tierConfig.baseUrl || tierConfig.headers
+      ? {
+          ...(tierConfig.baseUrl ? { baseURL: tierConfig.baseUrl } : {}),
+          ...(tierConfig.headers ? { defaultHeaders: tierConfig.headers } : {}),
+        }
+      : undefined;
 
   return new ChatAnthropic({
-    model: finalModelId,
-    temperature: validatedOptions?.temperature ?? config.temperature,
-    maxTokens: validatedOptions?.maxTokens,
-    anthropicApiKey: validatedOptions?.apiKey || process.env.ANTHROPIC_API_KEY,
+    model: modelName,
+    temperature,
+    maxTokens,
+    anthropicApiKey,
+    ...(clientOptions ? { clientOptions } : {}),
   });
 }
 
@@ -184,3 +219,12 @@ export function listRoles(): Array<{ role: RPGAgentRole; config: RoleConfig }> {
     ([role, config]) => ({ role, config })
   );
 }
+
+// Re-exports from schema module
+export {
+  resolveModelId,
+  resolveModelString,
+  resolveTierConfig,
+  loadLLMConfig,
+  resetConfigCache,
+} from "./llm-config-schema.js";
