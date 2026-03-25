@@ -47,6 +47,6 @@ export async function createContentGeneratorSubagent(
       "Generates RPG content (archetypes, monsters, items, locations, npcs, narrative, situations, arcs)",
     systemPrompt,
     tools,
-    model: "anthropic:claude-sonnet-4-5",
+    model: "anthropic:claude-sonnet-4-6",
   };
 }

@@ -53,7 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       // Fall back to generic context
     }
 
-    const model = getAnthropicModel("claude-haiku-4-5-20251001");
+    const model = getAnthropicModel("claude-sonnet-4-6");
 
     const { object } = await generateObject({
       model,

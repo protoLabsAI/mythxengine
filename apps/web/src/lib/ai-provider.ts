@@ -69,7 +69,7 @@ function resolveCredentials(): { apiKey: string } | { authToken: string } {
 /**
  * Get an Anthropic model instance using the credential chain.
  *
- * @param modelId - Override the default model (e.g., 'claude-sonnet-4-5')
+ * @param modelId - Override the default model (e.g., 'claude-opus-4-6')
  * @returns A LanguageModelV1 instance for use with streamText/generateText
  */
 export function getAnthropicModel(modelId?: string) {

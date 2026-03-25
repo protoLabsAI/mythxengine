@@ -20,7 +20,7 @@ import { createSubAgentMiddleware } from "deepagents";
 // ============================================================================
 
 /** Default model for world generation orchestration */
-const DEFAULT_ORCHESTRATOR_MODEL = "anthropic:claude-sonnet-4-5";
+const DEFAULT_ORCHESTRATOR_MODEL = "anthropic:claude-opus-4-6";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
 import type {
@@ -66,7 +66,7 @@ export interface WorldGenAgentConfig {
   eventBus?: IEventBus;
   /** Optional rules context getter */
   getRules?: GetRulesFunction;
-  /** Orchestrator model (default: claude-sonnet-4-5) */
+  /** Orchestrator model (default: claude-opus-4-6) */
   orchestratorModel?: string;
   /** Thread ID for conversation persistence */
   threadId?: string;

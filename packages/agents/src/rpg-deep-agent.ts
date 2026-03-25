@@ -331,7 +331,7 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
   // - createSubAgentMiddleware: For delegating to specialized subagents
   // Agent state is emitted via EventBus (see state-emitter.ts), not middleware
   const subagentMiddleware = createSubAgentMiddleware({
-    defaultModel: "anthropic:claude-sonnet-4-5",
+    defaultModel: "anthropic:claude-sonnet-4-6",
     defaultTools: [],
     subagents,
   });
@@ -343,7 +343,7 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
   // Cast createAgent to any to avoid TS2589 (excessively deep type instantiation) in tsgo
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const agent = (createAgent as any)({
-    model: config.orchestratorModel ?? "anthropic:claude-sonnet-4-5",
+    model: config.orchestratorModel ?? "anthropic:claude-opus-4-6",
     systemPrompt,
     tools: coordinatorTools,
     middleware,

@@ -241,7 +241,7 @@ export async function createDeepRoleplaySubagent(
     description: "Pivotal NPC moments requiring dramatic performance",
     systemPrompt,
     tools,
-    model: "anthropic:claude-sonnet-4-5",
+    model: "anthropic:claude-sonnet-4-6",
   };
 }
 
@@ -256,6 +256,6 @@ export async function createAiPlayerSubagent(tools: DynamicStructuredTool[]): Pr
     description: "AI companion character decision making",
     systemPrompt,
     tools,
-    model: "anthropic:claude-sonnet-4-5",
+    model: "anthropic:claude-sonnet-4-6",
   };
 }

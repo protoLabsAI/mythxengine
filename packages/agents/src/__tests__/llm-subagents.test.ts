@@ -81,12 +81,7 @@ describe("LLM Subagent Factories", () => {
 
   describe("filterToolsByName", () => {
     it("should filter tools to only allowed names", () => {
-      const allTools = createMockTools([
-        "get_location",
-        "get_npc",
-        "attack",
-        "roll_dice",
-      ]);
+      const allTools = createMockTools(["get_location", "get_npc", "attack", "roll_dice"]);
       const filtered = filterToolsByName(allTools, ["get_location", "get_npc"]);
 
       expect(filtered).toHaveLength(2);
@@ -129,7 +124,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
       // Uses Sonnet for dramatic performance
-      expect(subagent.model).toBe("anthropic:claude-sonnet-4-5");
+      expect(subagent.model).toBe("anthropic:claude-sonnet-4-6");
     });
 
     it("should have system prompt about method acting", async () => {
@@ -149,7 +144,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
       // Uses Sonnet for character decisions
-      expect(subagent.model).toBe("anthropic:claude-sonnet-4-5");
+      expect(subagent.model).toBe("anthropic:claude-sonnet-4-6");
     });
 
     it("should have system prompt about staying in character", async () => {

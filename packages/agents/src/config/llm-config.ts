@@ -6,7 +6,7 @@
  *
  * Categories:
  * - fast: Quick responses, low cost (Haiku-class)
- * - smart: Balanced capability (Sonnet-class)
+ * - smart: Maximum capability (Opus-class)
  * - creative: High creativity, nuanced output (Sonnet with high temp)
  */
 
@@ -87,8 +87,8 @@ export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
  */
 export const DEFAULT_MODELS: Record<RPGModelCategory, string> = {
   fast: "claude-haiku-4-5",
-  smart: "claude-sonnet-4-5",
-  creative: "claude-sonnet-4-5", // High creativity uses Sonnet with high temperature
+  smart: "claude-opus-4-6",
+  creative: "claude-sonnet-4-6", // High creativity uses Sonnet with high temperature
 };
 
 /**
@@ -147,10 +147,7 @@ function getModelId(category: RPGModelCategory): string {
  * const customModel = getModelForRole("ai-player", { modelId: "claude-opus-4-20250514" });
  * ```
  */
-export function getModelForRole(
-  role: RPGAgentRole,
-  options?: ModelOptions
-): ChatAnthropic {
+export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): ChatAnthropic {
   // Validate options if provided
   const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
 
