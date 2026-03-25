@@ -149,7 +149,7 @@ export function ImageGenTest({
   // img2img mode
   const [mode, setMode] = React.useState<"txt2img" | "img2img">("txt2img");
   const [initImageUrl, setInitImageUrl] = React.useState("");
-  const [strength, setStrength] = React.useState(0.7);
+  const [strength, setStrength] = React.useState(0.5);
   const [isUploading, setIsUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -516,16 +516,16 @@ export function ImageGenTest({
                   <PixelSlider
                     label="STRENGTH"
                     value={strength}
-                    min={0.1}
-                    max={1.0}
-                    step={0.05}
+                    min={0.25}
+                    max={0.75}
+                    step={0.25}
                     onChange={setStrength}
                     showValue
                     pixelFont
                     formatValue={(v) => v.toFixed(2)}
                   />
                   <p className="font-pixel text-[8px] text-[var(--foreground-muted)] leading-relaxed">
-                    LOW = SUBTLE CHANGES. HIGH = MORE CREATIVE FREEDOM.
+                    0.25 = SUBTLE TWEAK. 0.50 = BALANCED. 0.75 = CREATIVE RIFF.
                   </p>
                 </>
               )}

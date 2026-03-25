@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from diffusers import AutoencoderTiny, EulerDiscreteScheduler, StableDiffusionXLPipeline
+from diffusers import AutoencoderTiny, EulerDiscreteScheduler, StableDiffusionXLImg2ImgPipeline, StableDiffusionXLPipeline
 from huggingface_hub import hf_hub_download
 from PIL import Image
 
@@ -34,6 +34,7 @@ DTYPE = torch.float16
 # Pipeline singleton
 # ---------------------------------------------------------------------------
 _pipe: StableDiffusionXLPipeline | None = None
+_img2img_pipe: StableDiffusionXLImg2ImgPipeline | None = None
 
 
 def _ensure_lightning_lora() -> Path | None:
@@ -112,6 +113,26 @@ def is_loaded() -> bool:
     return _pipe is not None
 
 
+def _get_img2img_pipe() -> StableDiffusionXLImg2ImgPipeline:
+    """Create img2img pipeline sharing all weights with the base pipeline."""
+    global _img2img_pipe
+    if _img2img_pipe is not None:
+        return _img2img_pipe
+
+    pipe = load_pipeline()
+    _img2img_pipe = StableDiffusionXLImg2ImgPipeline(
+        vae=pipe.vae,
+        text_encoder=pipe.text_encoder,
+        text_encoder_2=pipe.text_encoder_2,
+        tokenizer=pipe.tokenizer,
+        tokenizer_2=pipe.tokenizer_2,
+        unet=pipe.unet,
+        scheduler=pipe.scheduler,
+    )
+    logger.info("img2img pipeline created (shared weights, zero extra VRAM)")
+    return _img2img_pipe
+
+
 def generate(
     prompt: str,
     negative_prompt: str | None = None,
@@ -120,28 +141,47 @@ def generate(
     steps: int = 4,
     cfg_scale: float = 1.5,
     seed: int | None = None,
+    init_image: Image.Image | None = None,
+    strength: float = 0.5,
 ) -> tuple[Image.Image, int, float]:
-    """Generate an image from a text prompt.
+    """Generate an image from a text prompt, optionally guided by an input image.
+
+    Args:
+        init_image: If provided, runs img2img instead of txt2img.
+        strength: Denoising strength for img2img (0.25/0.50/0.75 map to 1/2/3 Lightning steps).
 
     Returns (PIL Image, seed_used, generation_time_ms).
     """
-    pipe = load_pipeline()
-
     if seed is None:
         seed = random.randint(0, np.iinfo(np.int32).max)
 
     generator = torch.Generator(device=DEVICE).manual_seed(seed)
 
     t0 = time.time()
-    result = pipe(
-        prompt=prompt,
-        negative_prompt=negative_prompt,
-        width=width,
-        height=height,
-        num_inference_steps=steps,
-        guidance_scale=cfg_scale,
-        generator=generator,
-    )
-    gen_time_ms = (time.time() - t0) * 1000.0
 
+    if init_image is not None:
+        pipe = _get_img2img_pipe()
+        init = init_image.convert("RGB").resize((width, height), Image.Resampling.LANCZOS)
+        result = pipe(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            image=init,
+            strength=strength,
+            num_inference_steps=steps,
+            guidance_scale=cfg_scale,
+            generator=generator,
+        )
+    else:
+        pipe = load_pipeline()
+        result = pipe(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            width=width,
+            height=height,
+            num_inference_steps=steps,
+            guidance_scale=cfg_scale,
+            generator=generator,
+        )
+
+    gen_time_ms = (time.time() - t0) * 1000.0
     return result.images[0], seed, gen_time_ms

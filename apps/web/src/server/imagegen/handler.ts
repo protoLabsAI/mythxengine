@@ -40,6 +40,8 @@ interface ImageGenPayload {
   reducePalette?: boolean;
   maxColors?: number;
   pixelUpscale?: number;
+  initImageUrl?: string;
+  strength?: number;
 }
 
 function publishProgress(
@@ -117,31 +119,61 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
     );
 
     // 2. Call pixelgen HTTP API
-    const params: Record<string, unknown> = {
-      prompt: payload.prompt,
-      negative_prompt: payload.negativePrompt || "",
-      width: payload.width,
-      height: payload.height,
-      steps: payload.steps,
-      cfg_scale: payload.cfgScale,
-      seed: payload.seed,
-      quality: payload.quality || "lightning",
-      pixel_cleanup: payload.pixelCleanup ?? true,
-      upscale_factor: payload.pixelUpscale ?? 4,
-    };
+    let response: globalThis.Response;
 
-    if (payload.reducePalette !== undefined) {
-      params.reduce_palette = payload.reducePalette;
-    }
-    if (payload.maxColors !== undefined) {
-      params.max_colors = payload.maxColors;
-    }
+    if (payload.mode === "img2img" && payload.initImageUrl) {
+      // img2img: download the init image, then POST as multipart to /generate/img2img
+      const initRes = await fetch(payload.initImageUrl);
+      if (!initRes.ok) throw new Error(`Failed to fetch init image: ${initRes.status}`);
+      const initBlob = await initRes.blob();
 
-    const response = await fetch(`${PIXELGEN_URL}/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
-    });
+      const form = new FormData();
+      form.append("image", initBlob, "init.png");
+      form.append("prompt", payload.prompt);
+      form.append("negative_prompt", payload.negativePrompt || "");
+      form.append("width", String(payload.width));
+      form.append("height", String(payload.height));
+      form.append("steps", String(payload.steps));
+      form.append("cfg_scale", String(payload.cfgScale));
+      if (payload.seed !== undefined) form.append("seed", String(payload.seed));
+      form.append("strength", String(payload.strength ?? 0.5));
+      form.append("pixel_cleanup", String(payload.pixelCleanup ?? true));
+      form.append("reduce_palette", String(payload.reducePalette ?? true));
+      form.append("max_colors", String(payload.maxColors ?? 64));
+      form.append("upscale_factor", String(payload.pixelUpscale ?? 4));
+
+      response = await fetch(`${PIXELGEN_URL}/generate/img2img`, {
+        method: "POST",
+        body: form,
+      });
+    } else {
+      // txt2img: JSON POST to /generate
+      const params: Record<string, unknown> = {
+        prompt: payload.prompt,
+        negative_prompt: payload.negativePrompt || "",
+        width: payload.width,
+        height: payload.height,
+        steps: payload.steps,
+        cfg_scale: payload.cfgScale,
+        seed: payload.seed,
+        quality: payload.quality || "lightning",
+        pixel_cleanup: payload.pixelCleanup ?? true,
+        upscale_factor: payload.pixelUpscale ?? 4,
+      };
+
+      if (payload.reducePalette !== undefined) {
+        params.reduce_palette = payload.reducePalette;
+      }
+      if (payload.maxColors !== undefined) {
+        params.max_colors = payload.maxColors;
+      }
+
+      response = await fetch(`${PIXELGEN_URL}/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params),
+      });
+    }
 
     if (!response.ok) {
       const text = await response.text().catch(() => "");

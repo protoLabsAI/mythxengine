@@ -68,33 +68,10 @@ def _image_to_png_bytes(image: Image.Image) -> bytes:
     return buf.getvalue()
 
 
-# ---------------------------------------------------------------------------
-# Endpoints
-# ---------------------------------------------------------------------------
-@app.get("/health")
-async def health():
-    return {
-        "status": "ok",
-        "model_loaded": pipeline.is_loaded(),
-        "device": pipeline.DEVICE,
-    }
-
-
-@app.post("/generate")
-async def generate(req: GenerateRequest):
-    """Generate pixel art from a text prompt."""
-    logger.info(f"Generate: prompt={req.prompt!r}, {req.width}x{req.height}, steps={req.steps}")
-
-    image, seed, gen_time_ms = pipeline.generate(
-        prompt=req.prompt,
-        negative_prompt=req.negative_prompt,
-        width=req.width,
-        height=req.height,
-        steps=req.steps,
-        cfg_scale=req.cfg_scale,
-        seed=req.seed,
-    )
-
+def _build_image_response(
+    image: Image.Image, seed: int, gen_time_ms: float, req: GenerateRequest,
+) -> Response:
+    """Apply optional pixel cleanup and return PNG response with metadata headers."""
     headers = {
         "X-Seed": str(seed),
         "X-Generation-Time-Ms": f"{gen_time_ms:.1f}",
@@ -125,6 +102,82 @@ async def generate(req: GenerateRequest):
         media_type="image/png",
         headers=headers,
     )
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+@app.get("/health")
+async def health():
+    return {
+        "status": "ok",
+        "model_loaded": pipeline.is_loaded(),
+        "device": pipeline.DEVICE,
+    }
+
+
+@app.post("/generate")
+async def generate(req: GenerateRequest):
+    """Generate pixel art from a text prompt (txt2img only, no image input)."""
+    logger.info(f"Generate: prompt={req.prompt!r}, {req.width}x{req.height}, steps={req.steps}")
+
+    image, seed, gen_time_ms = pipeline.generate(
+        prompt=req.prompt,
+        negative_prompt=req.negative_prompt,
+        width=req.width,
+        height=req.height,
+        steps=req.steps,
+        cfg_scale=req.cfg_scale,
+        seed=req.seed,
+    )
+    return _build_image_response(image, seed, gen_time_ms, req)
+
+
+@app.post("/generate/img2img")
+async def generate_img2img(
+    image: UploadFile = File(...),
+    prompt: str = Form(...),
+    negative_prompt: str = Form(""),
+    width: int = Form(1024),
+    height: int = Form(768),
+    steps: int = Form(4),
+    cfg_scale: float = Form(1.5),
+    seed: int | None = Form(None),
+    strength: float = Form(0.5),
+    pixel_cleanup: bool = Form(True),
+    reduce_palette: bool = Form(True),
+    max_colors: int = Form(64),
+    upscale_factor: int = Form(4),
+):
+    """Generate pixel art guided by an input image (img2img)."""
+    img_bytes = await image.read()
+    init_image = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+
+    logger.info(
+        f"img2img: prompt={prompt!r}, {width}x{height}, "
+        f"strength={strength}, init={init_image.width}x{init_image.height}"
+    )
+
+    result_image, result_seed, gen_time_ms = pipeline.generate(
+        prompt=prompt,
+        negative_prompt=negative_prompt or None,
+        width=width,
+        height=height,
+        steps=steps,
+        cfg_scale=cfg_scale,
+        seed=seed,
+        init_image=init_image,
+        strength=strength,
+    )
+
+    # Reuse the same cleanup + response logic
+    req_proxy = GenerateRequest(
+        prompt=prompt, negative_prompt=negative_prompt or None,
+        width=width, height=height, steps=steps, cfg_scale=cfg_scale, seed=seed,
+        pixel_cleanup=pixel_cleanup, reduce_palette=reduce_palette,
+        max_colors=max_colors, upscale_factor=upscale_factor,
+    )
+    return _build_image_response(result_image, result_seed, gen_time_ms, req_proxy)
 
 
 @app.post("/cleanup")
