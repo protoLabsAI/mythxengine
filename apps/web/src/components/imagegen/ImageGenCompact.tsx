@@ -119,75 +119,78 @@ export function ImageGenCompact({
   return (
     <div className={cn("h-full flex flex-col", className)}>
       {/* ═══ IMAGE PREVIEW ═══ */}
-      {(result || isGenerating || error) && (
-        <div className="relative h-[40vh] flex-shrink-0 overflow-hidden">
-          {(isActive || progress.phase === "complete") && (
-            <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1 bg-[var(--background)]/90">
-              <div className="flex items-center justify-between mb-0.5">
-                <span
-                  className="font-pixel text-[8px] uppercase"
-                  style={{
-                    color:
-                      progress.phase === "complete"
-                        ? "var(--success)"
-                        : progress.phase === "error"
-                          ? "var(--error)"
-                          : "var(--primary)",
-                  }}
-                >
-                  {PHASE_LABELS[progress.phase]}
+      <div className="relative h-[40vh] flex-shrink-0 overflow-hidden">
+        {(isActive || progress.phase === "complete") && (
+          <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1 bg-[var(--background)]/90">
+            <div className="flex items-center justify-between mb-0.5">
+              <span
+                className="font-pixel text-[8px] uppercase"
+                style={{
+                  color:
+                    progress.phase === "complete"
+                      ? "var(--success)"
+                      : progress.phase === "error"
+                        ? "var(--error)"
+                        : "var(--primary)",
+                }}
+              >
+                {PHASE_LABELS[progress.phase]}
+              </span>
+              <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                {progress.step}/{progress.totalSteps}
+              </span>
+            </div>
+            <div className="h-1.5 bg-[var(--surface)] border border-[var(--foreground-muted)]/20">
+              <div
+                className="h-full bg-[var(--primary)] transition-[width] duration-100 [transition-timing-function:steps(20,end)]"
+                style={{ width: `${progress.progress}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1.5 bg-[var(--error)]/90">
+            <p className="font-pixel text-[8px] text-white uppercase">{error.error}</p>
+          </div>
+        )}
+
+        <div className="h-full flex items-center justify-center p-2">
+          {result ? (
+            <div className="relative h-full flex items-center justify-center">
+              <img
+                src={result.imageUrl}
+                alt="Generated"
+                className="h-full w-auto object-contain border-2 border-[var(--foreground-muted)]/30"
+                style={{ imageRendering: "auto" }}
+              />
+              <div className="absolute bottom-0 left-0 right-0 bg-[var(--background)]/80 px-2 py-0.5 flex gap-3">
+                <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                  {result.width}x{result.height}
                 </span>
                 <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
-                  {progress.step}/{progress.totalSteps}
+                  {(result.generationTimeMs / 1000).toFixed(1)}s
+                </span>
+                <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                  Seed: {result.seed}
                 </span>
               </div>
-              <div className="h-1.5 bg-[var(--surface)] border border-[var(--foreground-muted)]/20">
-                <div
-                  className="h-full bg-[var(--primary)] transition-[width] duration-100 [transition-timing-function:steps(20,end)]"
-                  style={{ width: `${progress.progress}%` }}
-                />
-              </div>
+            </div>
+          ) : isGenerating ? (
+            <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
+              <div className="w-12 h-12 border-4 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
+              <span className="font-pixel text-[8px] uppercase animate-pixel-pulse">
+                Generating...
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
+              <div className="text-4xl opacity-30">🖼</div>
+              <span className="font-pixel text-[8px] uppercase">Enter a prompt below</span>
             </div>
           )}
-
-          {error && (
-            <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1.5 bg-[var(--error)]/90">
-              <p className="font-pixel text-[8px] text-white uppercase">{error.error}</p>
-            </div>
-          )}
-
-          <div className="h-full flex items-center justify-center p-2">
-            {result ? (
-              <div className="relative h-full flex items-center justify-center">
-                <img
-                  src={result.imageUrl}
-                  alt="Generated"
-                  className="h-full w-auto object-contain border-2 border-[var(--foreground-muted)]/30"
-                  style={{ imageRendering: "auto" }}
-                />
-                <div className="absolute bottom-0 left-0 right-0 bg-[var(--background)]/80 px-2 py-0.5 flex gap-3">
-                  <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
-                    {result.width}x{result.height}
-                  </span>
-                  <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
-                    {(result.generationTimeMs / 1000).toFixed(1)}s
-                  </span>
-                  <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
-                    Seed: {result.seed}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
-                <div className="w-12 h-12 border-4 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
-                <span className="font-pixel text-[8px] uppercase animate-pixel-pulse">
-                  Generating...
-                </span>
-              </div>
-            )}
-          </div>
         </div>
-      )}
+      </div>
 
       {/* ═══ CONTROLS ═══ */}
       <div
