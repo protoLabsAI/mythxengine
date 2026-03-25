@@ -13,6 +13,7 @@ export interface ArchetypeData {
   tagline: string;
   description: string;
   playstyle: string;
+  imageUrl?: string;
   starting: {
     abilities: {
       STR: number;

@@ -7,6 +7,7 @@ import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 import type { ArchetypeData } from "./types";
+import { ArchetypePortrait } from "./ArchetypePortrait";
 
 /**
  * API response validation schema
@@ -17,6 +18,7 @@ const ArchetypeApiSchema = z.object({
   tagline: z.string(),
   description: z.string(),
   playstyle: z.string(),
+  imageUrl: z.string().optional(),
   starting: z.object({
     abilities: z.object({
       STR: z.number(),
@@ -60,6 +62,7 @@ export interface ArchetypeSelectionStepProps {
  */
 export interface ArchetypeCardProps {
   archetype: ArchetypeData;
+  worldId: string;
   selected: boolean;
   onClick: () => void;
 }
@@ -84,28 +87,21 @@ function getModifierColor(value: number): string {
 /**
  * ArchetypeCard - Card displaying archetype details with selection state
  */
-export function ArchetypeCard({
-  archetype,
-  selected,
-  onClick,
-}: ArchetypeCardProps) {
+export function ArchetypeCard({ archetype, worldId, selected, onClick }: ArchetypeCardProps) {
   const [expanded, setExpanded] = useState(false);
   const { starting } = archetype;
   const hpPercent = (starting.hp / starting.maxHp) * 100;
 
-  const handleToggleExpand = useCallback(
-    (e: React.MouseEvent | React.KeyboardEvent) => {
-      e.stopPropagation();
-      if ("key" in e && e.key !== "Enter" && e.key !== " ") {
-        return;
-      }
-      if ("key" in e) {
-        e.preventDefault();
-      }
-      setExpanded((prev) => !prev);
-    },
-    []
-  );
+  const handleToggleExpand = useCallback((e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    if ("key" in e && e.key !== "Enter" && e.key !== " ") {
+      return;
+    }
+    if ("key" in e) {
+      e.preventDefault();
+    }
+    setExpanded((prev) => !prev);
+  }, []);
 
   return (
     <PixelButton
@@ -120,19 +116,16 @@ export function ArchetypeCard({
     >
       {/* Header */}
       <div className="flex items-start justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <Icon
-            name="ui-star"
-            size="md"
-            className={selected ? "text-(--accent)" : "text-(--primary)"}
+        <div className="flex items-center gap-3">
+          <ArchetypePortrait
+            worldId={worldId}
+            archetypeId={archetype.id}
+            archetypeName={archetype.name}
+            imageUrl={archetype.imageUrl}
           />
           <div>
-            <h3 className="font-pixel text-sm text-(--foreground)">
-              {archetype.name}
-            </h3>
-            <p className="text-[10px] text-(--foreground-muted)">
-              {archetype.tagline}
-            </p>
+            <h3 className="font-pixel text-sm text-(--foreground)">{archetype.name}</h3>
+            <p className="text-[10px] text-(--foreground-muted)">{archetype.tagline}</p>
           </div>
         </div>
         {selected && (
@@ -168,9 +161,7 @@ export function ArchetypeCard({
       <div className="mb-3">
         <div className="flex items-center gap-2 mb-1">
           <span className="font-pixel text-[9px] text-(--foreground-muted)">HP</span>
-          <span className="font-pixel text-[9px] text-(--foreground)">
-            {starting.hp}
-          </span>
+          <span className="font-pixel text-[9px] text-(--foreground)">{starting.hp}</span>
         </div>
         <div className="h-2 bg-(--surface-elevated) border border-(--foreground-muted)/20 rounded-none overflow-hidden">
           <div
@@ -191,21 +182,14 @@ export function ArchetypeCard({
             className="flex items-center gap-1 text-[10px] font-pixel text-(--foreground-muted) hover:text-(--foreground) w-full cursor-pointer"
             aria-expanded={expanded}
           >
-            <Icon
-              name={expanded ? "ui-arrow-down" : "ui-arrow-right"}
-              size="xs"
-              aria-hidden
-            />
+            <Icon name={expanded ? "ui-arrow-down" : "ui-arrow-right"} size="xs" aria-hidden />
             {archetype.features.length} Feature{archetype.features.length !== 1 ? "s" : ""}
           </div>
 
           {expanded && (
             <ul className="mt-2 space-y-1">
               {archetype.features.map((feature) => (
-                <li
-                  key={feature.id}
-                  className="text-[9px] text-(--foreground-secondary) pl-3"
-                >
+                <li key={feature.id} className="text-[9px] text-(--foreground-secondary) pl-3">
                   <span className="text-(--foreground)">{feature.name}</span>
                   {" - "}
                   {feature.description}
@@ -329,14 +313,8 @@ export function ArchetypeSelectionStep({
       {/* Error state */}
       {error && (
         <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>
-          <Icon
-            name="ui-close"
-            size="lg"
-            className="mx-auto mb-3 text-(--destructive)"
-          />
-          <p className="font-pixel text-sm text-(--destructive) mb-4">
-            {error}
-          </p>
+          <Icon name="ui-close" size="lg" className="mx-auto mb-3 text-(--destructive)" />
+          <p className="font-pixel text-sm text-(--destructive) mb-4">{error}</p>
           <PixelButton
             onClick={handleRetry}
             className={cn(
@@ -367,6 +345,7 @@ export function ArchetypeSelectionStep({
             <ArchetypeCard
               key={archetype.id}
               archetype={archetype}
+              worldId={worldId}
               selected={archetype.id === selectedArchetypeId}
               onClick={() => onSelect(archetype.id, archetype.name)}
             />
@@ -377,11 +356,7 @@ export function ArchetypeSelectionStep({
       {/* Empty state */}
       {!loading && !error && archetypes.length === 0 && (
         <div className={cn(pixelSurface, "rounded-none p-8 text-center")}>
-          <Icon
-            name="ui-star"
-            size="lg"
-            className="mx-auto mb-3 text-(--foreground-muted)/50"
-          />
+          <Icon name="ui-star" size="lg" className="mx-auto mb-3 text-(--foreground-muted)/50" />
           <p className="font-pixel text-sm text-(--foreground-muted)">
             No archetypes found for this world
           </p>

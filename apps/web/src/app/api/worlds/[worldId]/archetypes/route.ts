@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { getDb, getWorldCompiled } from "@rpg-mcp/storage";
+import { getDb, getWorldCompiled, WorldMediaManager } from "@rpg-mcp/storage";
 
-import { DB_PATH } from "@/lib/data-paths";
+import { DB_PATH, DATA_DIR } from "@/lib/data-paths";
+
+const worldMedia = new WorldMediaManager(DATA_DIR);
 
 /**
  * Archetype type for API response
@@ -12,6 +14,7 @@ interface ArchetypeResponse {
   tagline: string;
   description: string;
   playstyle: string;
+  imageUrl?: string;
   starting: {
     abilities: {
       STR: number;
@@ -112,6 +115,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           description: f?.description ?? "",
         })),
       });
+    }
+
+    // Attach image URLs from world media manifest
+    try {
+      const allMedia = await worldMedia.list(worldId);
+      for (const arch of archetypes) {
+        const img = allMedia.find(
+          (m) => m.entityType === "archetype" && m.entityId === arch.id && m.role === "portrait"
+        );
+        if (img) {
+          arch.imageUrl = `/api/media/world/${worldId}/${img.filename}`;
+        }
+      }
+    } catch {
+      // Media lookup failure is non-fatal
     }
 
     return NextResponse.json({ archetypes });

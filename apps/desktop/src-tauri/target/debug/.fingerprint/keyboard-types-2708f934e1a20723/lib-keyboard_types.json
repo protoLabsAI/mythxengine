@@ -1,0 +1,24 @@
+{
+  "rustc": 10088478398040096810,
+  "features": "[\"default\", \"serde\", \"unicode-segmentation\", \"webdriver\"]",
+  "declared_features": "[\"default\", \"serde\", \"unicode-segmentation\", \"webdriver\"]",
+  "target": 238430233519298225,
+  "profile": 5347358027863023418,
+  "path": 3803602849033864039,
+  "deps": [
+    [8097608566684274289, "unicode_segmentation", false, 3215578478967516588],
+    [13548984313718623784, "serde", false, 14723074623376785731],
+    [16909888598953886583, "bitflags", false, 3973540484202320379]
+  ],
+  "local": [
+    {
+      "CheckDepInfo": {
+        "dep_info": "debug/.fingerprint/keyboard-types-2708f934e1a20723/dep-lib-keyboard_types",
+        "checksum": false
+      }
+    }
+  ],
+  "rustflags": [],
+  "config": 8247474407144887393,
+  "compile_kind": 0
+}

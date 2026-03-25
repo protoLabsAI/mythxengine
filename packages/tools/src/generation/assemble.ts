@@ -224,6 +224,26 @@ export const assembleWorldPackTool = defineSharedTool({
     const packId = worldSeed.id;
     await ctx.worldPacks.save(packId, worldPack);
 
+    // Auto-generate archetype portraits if pixelgen is available
+    if (ctx.worldMedia) {
+      try {
+        const { generateWorldImagesTool } = await import("../imagegen/generate-world-images.js");
+        const imgResult = await generateWorldImagesTool.handler(
+          { packId, entityTypes: ["archetype"] },
+          ctx
+        );
+        console.log(
+          `[assemble] Generated ${imgResult.generated} archetype portraits, ${imgResult.cached} cached, ${imgResult.failed} failed`
+        );
+      } catch (err) {
+        // Non-fatal — images can be lazy-generated later
+        console.warn(
+          "[assemble] Archetype portrait generation failed:",
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+
     // Update session — set both the generation tracker and the top-level worldPackId
     // The top-level field is used by the web app to link sessions to worlds
     session.generation.worldPackId = packId;

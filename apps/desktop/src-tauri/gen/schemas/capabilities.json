@@ -1,0 +1,9 @@
+{
+  "default": {
+    "identifier": "default",
+    "description": "Default capabilities for MythX Engine",
+    "local": true,
+    "windows": ["main"],
+    "permissions": ["core:default", "core:window:default", "core:window:allow-start-dragging"]
+  }
+}
