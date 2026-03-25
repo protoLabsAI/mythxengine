@@ -121,6 +121,15 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "get_monster",
     "get_item",
     "get_encounter",
+    // Turn coordination (multiplayer)
+    "start_turns",
+    "get_current_turn",
+    "advance_turn",
+    "end_turns",
+    "request_player_input",
+    "submit_player_action",
+    "get_ai_player_context",
+    "submit_ai_player_action",
   ],
 
   combat: [
@@ -161,6 +170,15 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "get_monster",
     "get_item",
     "get_encounter",
+    // Turn coordination (multiplayer combat)
+    "start_turns",
+    "get_current_turn",
+    "advance_turn",
+    "end_turns",
+    "request_player_input",
+    "submit_player_action",
+    "get_ai_player_context",
+    "submit_ai_player_action",
   ],
 
   dialogue: [

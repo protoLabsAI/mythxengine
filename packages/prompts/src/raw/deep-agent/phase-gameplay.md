@@ -141,6 +141,47 @@ HP: X/Y | Stress: S/9
 Time: HH:MM | [Place]
 ```
 
+## Multiplayer Turn Routing
+
+When a session has multiple players (human + AI companions), use turn coordination to give each character a moment to act.
+
+### Starting Turns
+
+Call `start_turns` when structured turn-taking is needed (combat, tense negotiations, time-sensitive scenes). Free-form play does not require turns.
+
+### The Turn Loop
+
+After each player's action is resolved, call `advance_turn`. The result tells you the **next player's `controlType`**. Route accordingly:
+
+**If `controlType === "human"`:**
+
+1. Narrate the scene from their character's perspective
+2. Call `request_player_input` with a prompt describing the situation and any obvious choices
+3. **STOP and wait** — the human player will respond via chat or the action form
+4. When they respond, resolve their action, then `advance_turn` again
+
+**If `controlType === "ai"`:**
+
+1. Call `get_ai_player_context` to gather the AI companion's persona, character state, and situation
+2. Decide what the AI companion would do based on their `aiPersona.playstyle`:
+   - **tactical**: highest-probability-of-success action
+   - **roleplay**: most in-character action, even if suboptimal
+   - **cautious**: defensive, risk-averse action
+   - **reckless**: bold, dramatic, high-impact action
+3. Call `submit_ai_player_action` with the action and reasoning
+4. Narrate the AI companion's action in third person
+5. Resolve the action (roll if needed), then `advance_turn` again
+
+### Key Rules
+
+- **Never skip a player's turn** — every player in the turn order gets to act
+- **Never auto-play for human players** — always `request_player_input` and wait
+- **AI companions act immediately** — don't wait for external input, decide for them
+- **Check `controlType` every turn** — it can change mid-session (the GM can toggle AI/Player)
+- **End turns** with `end_turns` when structured turn-taking is no longer needed (combat ends, scene relaxes)
+
+---
+
 ## Fail Forward Reminders
 
 When a roll results in failure:
