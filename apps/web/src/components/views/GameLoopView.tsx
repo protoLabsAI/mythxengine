@@ -60,10 +60,6 @@ export interface GameLoopViewProps {
   status?: ChatStatus;
   /** Stop the current response */
   stop?: () => void;
-  /** Current play mode */
-  playMode?: "interactive" | "auto";
-  /** Toggle play mode callback */
-  onTogglePlayMode?: () => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -89,15 +85,12 @@ export function GameLoopView({
   isStreaming = false,
   status: _status,
   stop,
-  playMode,
-  onTogglePlayMode,
   className,
 }: GameLoopViewProps) {
   const { state, getCharacter } = useGameState();
 
   const { combat, time } = state;
   const myCharacter = getCharacter(characterId);
-  const resolvedPlayMode = playMode ?? state.playMode ?? "interactive";
 
   // Resolve AI party members (all characters except the player)
   const partyMembers = state.characters.filter((c) => c.id !== characterId);
@@ -108,14 +101,7 @@ export function GameLoopView({
       style={{ background: "var(--background)" }}
     >
       {/* HUD Bar — reads from GameStateContext for real-time updates */}
-      <HudBar
-        character={myCharacter}
-        partyMembers={partyMembers}
-        time={time}
-        location={location}
-        playMode={resolvedPlayMode}
-        onTogglePlayMode={onTogglePlayMode}
-      />
+      <HudBar character={myCharacter} time={time} location={location} />
 
       {/* Main area: character bar + scene panel + event feed + game log drawer */}
       <div className="flex-1 flex overflow-hidden">
