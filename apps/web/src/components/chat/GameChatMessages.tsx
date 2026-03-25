@@ -947,11 +947,7 @@ function PlayerInputRequestBanner({
               ))}
             </div>
           )}
-          <PlayerActionForm
-            interrupt={interrupt}
-            onSubmit={onSubmit}
-            onCancel={onCancel}
-          />
+          <PlayerActionForm interrupt={interrupt} onSubmit={onSubmit} onCancel={onCancel} />
         </div>
       </PixelMotion>
     );
@@ -1083,9 +1079,18 @@ export function GameChatMessages({
 
   // ─── Scroll helpers ────────────────────────────────────────────────────────
 
-  // Auto-scroll to bottom on new messages or streaming changes
+  // Track whether user has scrolled up — if so, don't force them back down
+  const userScrolledUpRef = useRef(false);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+    userScrolledUpRef.current = !nearBottom;
+  }, []);
+
   const scrollToBottom = useCallback(() => {
-    if (scrollRef.current) {
+    if (scrollRef.current && !userScrolledUpRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, []);
@@ -1093,6 +1098,21 @@ export function GameChatMessages({
   useEffect(() => {
     scrollToBottom();
   }, [messages, isStreaming, pendingInput, scrollToBottom]);
+
+  // Reset scroll lock when streaming stops (user is done reading back)
+  useEffect(() => {
+    if (!isStreaming) {
+      userScrolledUpRef.current = false;
+    }
+  }, [isStreaming]);
+
+  // Attach scroll listener to the scroll container
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", handleScroll);
+    return () => el.removeEventListener("scroll", handleScroll);
+  }, [handleScroll]);
 
   // Track whether there's an active interactive tool
   useEffect(() => {
