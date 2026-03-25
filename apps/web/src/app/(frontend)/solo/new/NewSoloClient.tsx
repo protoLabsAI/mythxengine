@@ -89,13 +89,50 @@ export default function NewSoloClient() {
 
   // Submit handler
   const handleSubmit = useCallback(async () => {
-    if (!state.worldId || !state.archetypeId || !state.characterName.trim()) {
+    if (!state.worldId || !state.archetypeId) {
       return;
     }
 
     dispatch({ type: "SUBMIT_START" });
 
     try {
+      // Auto-generate names for any blank fields using haiku
+      let playerName = state.characterName.trim();
+      const partyNamesNeeded = state.aiParty.enabled
+        ? state.aiParty.members.filter((m) => !m.customName?.trim()).length
+        : 0;
+      const totalNamesNeeded = (playerName ? 0 : 1) + partyNamesNeeded;
+
+      if (totalNamesNeeded > 0) {
+        try {
+          const params = new URLSearchParams({
+            count: String(totalNamesNeeded),
+            archetypeId: state.archetypeId,
+          });
+          const res = await fetch(`/api/worlds/${state.worldId}/name-suggestions?${params}`);
+          if (res.ok) {
+            const data = await res.json();
+            const names: string[] = data.suggestions ?? [];
+            let nameIdx = 0;
+            if (!playerName && names[nameIdx]) {
+              playerName = names[nameIdx++];
+            }
+            if (state.aiParty.enabled) {
+              for (const member of state.aiParty.members) {
+                if (!member.customName?.trim() && names[nameIdx]) {
+                  member.customName = names[nameIdx++];
+                }
+              }
+            }
+          }
+        } catch {
+          // If name generation fails, fall back to archetype names
+        }
+        // Final fallback: use archetype name
+        if (!playerName) {
+          playerName = state.archetypeName ?? "Adventurer";
+        }
+      }
       // Generate session ID with fallback for older browsers
       let sessionId: string;
       try {
@@ -115,7 +152,7 @@ export default function NewSoloClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sessionId,
-          name: `${state.characterName}'s Adventure`,
+          name: `${playerName}'s Adventure`,
           worldPackId: state.worldId,
         }),
       });
@@ -137,7 +174,7 @@ export default function NewSoloClient() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: state.characterName.trim(),
+            name: playerName,
             archetypeId: state.archetypeId,
             isPlayer: true,
           }),
@@ -147,7 +184,7 @@ export default function NewSoloClient() {
       // AI party members
       if (state.aiParty.enabled && state.aiParty.members.length > 0) {
         for (const member of state.aiParty.members) {
-          const aiName = member.customName?.trim() || member.archetypeName;
+          const aiName = member.customName?.trim() ?? member.archetypeName;
           characterRequests.push(
             fetch(`/api/sessions/${sessionId}/characters`, {
               method: "POST",
@@ -290,6 +327,7 @@ export default function NewSoloClient() {
                     worldName={state.worldName}
                     archetypeName={state.archetypeName}
                     worldId={state.worldId}
+                    archetypeId={state.archetypeId}
                   />
                 )}
 
