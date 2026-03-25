@@ -44,6 +44,7 @@ export interface GenerateSceneImageOutput {
   prompt: string;
   quality: string;
   message: string;
+  imageUrl?: string;
 }
 
 /**
@@ -61,12 +62,13 @@ function buildScenePrompt(
   locationDescription?: string,
   atmosphere?: string,
   style?: string,
-  features?: string[]
+  features?: string[],
+  worldAesthetic?: string
 ): string {
   const parts: string[] = [];
 
   // Style prefix (from presets or custom)
-  const stylePrefix = resolveStylePrefix(style);
+  const stylePrefix = resolveStylePrefix(style, worldAesthetic);
   if (stylePrefix) parts.push(stylePrefix);
 
   // Location name and description
@@ -91,7 +93,7 @@ function buildScenePrompt(
   }
 
   // Common quality boosters for pixel art
-  parts.push("detailed environment, vibrant colors, fantasy RPG");
+  parts.push("detailed environment, fantasy RPG");
 
   return parts.join(", ");
 }
@@ -143,6 +145,30 @@ export const generateSceneImageTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
+    // Check world pack media cache
+    const worldPackId = session.worldPackId;
+    if (worldPackId && input.locationId && ctx.worldMedia) {
+      const cached = await ctx.worldMedia.listByEntity(worldPackId, "location", input.locationId);
+      const match = cached.find((e) => e.role === "scene");
+      if (match) {
+        return {
+          requestId: randomUUID(),
+          prompt: "(cached)",
+          quality: "lightning",
+          message: `Image already cached.`,
+          imageUrl: `/api/media/world/${worldPackId}/${match.filename}`,
+        };
+      }
+    }
+
+    // Load world aesthetic for style coherence
+    let worldAesthetic: string | undefined;
+    if (worldPackId) {
+      const worldPack = await ctx.worldPacks.get(worldPackId);
+      worldAesthetic = (worldPack as { meta?: { aesthetic?: { visualStyle?: string } } } | null)
+        ?.meta?.aesthetic?.visualStyle;
+    }
+
     // Build prompt
     let imagePrompt: string;
 
@@ -158,15 +184,30 @@ export const generateSceneImageTool = defineSharedTool({
           location.description,
           location.atmosphere,
           input.style,
-          location.features
+          location.features,
+          worldAesthetic
         );
       } else {
         // Location not found in generated content, use ID as name
-        imagePrompt = buildScenePrompt(input.locationId, undefined, undefined, input.style);
+        imagePrompt = buildScenePrompt(
+          input.locationId,
+          undefined,
+          undefined,
+          input.style,
+          undefined,
+          worldAesthetic
+        );
       }
     } else {
       // No location or prompt - use generic scene prompt
-      imagePrompt = buildScenePrompt("mysterious location", undefined, undefined, input.style);
+      imagePrompt = buildScenePrompt(
+        "mysterious location",
+        undefined,
+        undefined,
+        input.style,
+        undefined,
+        worldAesthetic
+      );
     }
 
     const requestId = randomUUID();

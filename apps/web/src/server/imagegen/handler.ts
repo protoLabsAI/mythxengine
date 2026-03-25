@@ -10,7 +10,7 @@
  */
 
 import { randomUUID } from "crypto";
-import { FileMediaManager } from "@rpg-mcp/storage";
+import { FileMediaManager, WorldMediaManager } from "@rpg-mcp/storage";
 import type { MediaEntry } from "@rpg-mcp/storage";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
@@ -18,6 +18,7 @@ import { DATA_DIR } from "../../lib/data-paths";
 const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
 
 const mediaManager = new FileMediaManager(DATA_DIR);
+const worldMediaManager = new WorldMediaManager(DATA_DIR);
 
 interface ImageGenPayload {
   requestId: string;
@@ -210,10 +211,17 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
       createdAt: new Date().toISOString(),
     };
 
-    await mediaManager.save(sessionId, entry, imageBuffer);
+    let imageUrl: string;
 
-    // Image URL served by /api/media/[sessionId]/[filename] route
-    const imageUrl = `/api/media/${sessionId}/${filename}`;
+    const isWorldEntity = payload.entityId && payload.worldPackId;
+
+    if (isWorldEntity) {
+      await worldMediaManager.save(payload.worldPackId!, entry, imageBuffer);
+      imageUrl = `/api/media/world/${payload.worldPackId}/${filename}`;
+    } else {
+      await mediaManager.save(sessionId, entry, imageBuffer);
+      imageUrl = `/api/media/${sessionId}/${filename}`;
+    }
 
     // 5. Get image dimensions from pixelgen response headers or payload
     const width = parseInt(response.headers.get("X-Width") || String(payload.width), 10);

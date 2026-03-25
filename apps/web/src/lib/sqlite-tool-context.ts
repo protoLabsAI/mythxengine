@@ -14,15 +14,21 @@ import type {
   SessionState,
   BusEvent,
 } from "@rpg-mcp/types";
-import { getDb, SqliteSessionManager, SqliteWorldPackManager } from "@rpg-mcp/storage";
+import {
+  getDb,
+  SqliteSessionManager,
+  SqliteWorldPackManager,
+  WorldMediaManager,
+} from "@rpg-mcp/storage";
 import type Database from "better-sqlite3";
 import { getEventBus } from "../server/eventBus";
-import { DB_PATH } from "./data-paths";
+import { DB_PATH, DATA_DIR } from "./data-paths";
 
 // Cached singleton instances
 let _db: Database.Database | null = null;
 let _sessionManager: SqliteSessionManager | null = null;
 let _worldPackManager: SqliteWorldPackManager | null = null;
+let _worldMediaManager: WorldMediaManager | null = null;
 
 /**
  * Get the shared database connection
@@ -52,6 +58,16 @@ export function getWorldPackManager(): SqliteWorldPackManager {
     _worldPackManager = new SqliteWorldPackManager(getSharedDb());
   }
   return _worldPackManager;
+}
+
+/**
+ * Get the shared world media manager
+ */
+export function getWorldMediaManager(): WorldMediaManager {
+  if (!_worldMediaManager) {
+    _worldMediaManager = new WorldMediaManager(DATA_DIR);
+  }
+  return _worldMediaManager;
 }
 
 /**
@@ -108,6 +124,7 @@ export function createSqliteToolContext(options?: { getRules?: GetRulesFunction 
     worldPacks: getWorldPackManager(),
     eventBus: createEventBusAdapter(),
     getRules: options?.getRules || defaultGetRules,
+    worldMedia: getWorldMediaManager(),
   };
 }
 

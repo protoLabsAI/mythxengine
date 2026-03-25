@@ -16,6 +16,7 @@ export { FileGenerationManager } from "./managers/generation-manager.js";
 export { FileConfigManager } from "./managers/config-manager.js";
 export { FileChatHistoryManager } from "./managers/chat-history-manager.js";
 export { FileMediaManager } from "./managers/media-manager.js";
+export { WorldMediaManager } from "./managers/world-media-manager.js";
 export type { MediaEntry, MediaManifest } from "./schemas/media.js";
 
 // SQLite-backed managers
