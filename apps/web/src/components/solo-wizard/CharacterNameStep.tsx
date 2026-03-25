@@ -21,6 +21,8 @@ export interface CharacterNameStepProps {
   archetypeName: string | null;
   /** World ID for fetching name suggestions */
   worldId: string | null;
+  /** Archetype ID for context-aware name suggestions */
+  archetypeId: string | null;
   /** Additional CSS classes */
   className?: string;
 }
@@ -31,7 +33,7 @@ export interface CharacterNameStepProps {
 function validateName(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) {
-    return "Name is required";
+    return null; // Empty is fine — auto-generated on submit
   }
   if (trimmed.length < 2) {
     return "Name must be at least 2 characters";
@@ -49,9 +51,14 @@ function validateName(name: string): string | null {
 /**
  * Fetch name suggestions from API
  */
-async function fetchNameSuggestions(worldId: string): Promise<string[]> {
+async function fetchNameSuggestions(
+  worldId: string,
+  archetypeId?: string | null
+): Promise<string[]> {
   try {
-    const response = await fetch(`/api/worlds/${worldId}/name-suggestions`);
+    const params = new URLSearchParams();
+    if (archetypeId) params.set("archetypeId", archetypeId);
+    const response = await fetch(`/api/worlds/${worldId}/name-suggestions?${params}`);
     if (!response.ok) {
       return [];
     }
@@ -83,6 +90,7 @@ export function CharacterNameStep({
   worldName,
   archetypeName,
   worldId,
+  archetypeId,
   className,
 }: CharacterNameStepProps) {
   const [touched, setTouched] = useState(false);
@@ -93,7 +101,7 @@ export function CharacterNameStep({
   useEffect(() => {
     if (worldId) {
       setLoadingSuggestions(true);
-      fetchNameSuggestions(worldId)
+      fetchNameSuggestions(worldId, archetypeId)
         .then((names) => setSuggestions(names.slice(0, 4)))
         .finally(() => setLoadingSuggestions(false));
     }
@@ -124,7 +132,7 @@ export function CharacterNameStep({
   const handleRefreshSuggestions = useCallback(() => {
     if (worldId) {
       setLoadingSuggestions(true);
-      fetchNameSuggestions(worldId)
+      fetchNameSuggestions(worldId, archetypeId)
         .then((names) => setSuggestions(names.slice(0, 4)))
         .finally(() => setLoadingSuggestions(false));
     }
@@ -184,7 +192,7 @@ export function CharacterNameStep({
             value={characterName}
             onChange={handleChange}
             onBlur={handleBlur}
-            placeholder="Enter character name..."
+            placeholder="Leave blank to auto-generate..."
             variant="pixel"
             pixelFont
             className={cn(
@@ -206,11 +214,7 @@ export function CharacterNameStep({
           )}
         </div>
         {validationError && (
-          <p
-            id="name-error"
-            className="font-pixel text-[10px] text-(--destructive)"
-            role="alert"
-          >
+          <p id="name-error" className="font-pixel text-[10px] text-(--destructive)" role="alert">
             {validationError}
           </p>
         )}
@@ -237,9 +241,7 @@ export function CharacterNameStep({
           </div>
           <div className="flex flex-wrap gap-2">
             {loadingSuggestions ? (
-              <span className="text-[10px] text-(--foreground-muted)">
-                Loading suggestions...
-              </span>
+              <span className="text-[10px] text-(--foreground-muted)">Loading suggestions...</span>
             ) : (
               suggestions.map((name) => (
                 <PixelButton
@@ -267,9 +269,7 @@ export function CharacterNameStep({
         <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
           <div className="flex items-center justify-center gap-2 mb-2">
             <Icon name="ui-user" size="md" className="text-(--primary)" />
-            <span className="font-pixel text-sm text-(--foreground)">
-              {characterName.trim()}
-            </span>
+            <span className="font-pixel text-sm text-(--foreground)">{characterName.trim()}</span>
           </div>
           <p className="text-[10px] text-(--foreground-muted)">
             {archetypeName} of {worldName}
