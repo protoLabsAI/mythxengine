@@ -1,11 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PresenceIndicatorWithLabel } from "@/components/multiplayer/PresenceIndicator";
 import { usePlayerPresence } from "@/hooks/use-player-presence";
+import { PCControlPanel } from "@/components/multiplayer/PCControlPanel";
 
 // ---- Types ----------------------------------------------------------------
 
@@ -28,6 +29,11 @@ export interface ChatHeaderProps {
    * Must be rendered inside an EventBusProvider.
    */
   sessionId?: string;
+  /**
+   * Whether the current user is the GM.
+   * When true and sessionId is set, a party control button is shown.
+   */
+  isGM?: boolean;
 }
 
 // ---- Internal: Presence strip ----------------------------------------------
@@ -82,15 +88,22 @@ export function ChatHeader({
   onNewChat,
   className,
   sessionId,
+  isGM = false,
 }: ChatHeaderProps) {
+  const [showPCPanel, setShowPCPanel] = useState(false);
+
   return (
+    <div
+      className={cn(
+        "relative flex-shrink-0",
+        className
+      )}
+    >
     <div
       className={cn(
         "flex items-center justify-between px-4 py-2",
         "border-b-4 border-[var(--accent)]",
         "shadow-pixel-raised",
-        "flex-shrink-0",
-        className
       )}
       style={{ background: "var(--primary)" }}
     >
@@ -135,6 +148,20 @@ export function ChatHeader({
 
       {/* Right: Actions */}
       <div className="flex items-center gap-2">
+        {/* GM party control button — only in multiplayer sessions */}
+        {isGM && sessionId && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowPCPanel((v: boolean) => !v)}
+            title="Party control"
+            aria-label="Open party control panel"
+            aria-expanded={showPCPanel}
+            className="text-[var(--primary-foreground)] hover:bg-[var(--primary-foreground)]/10"
+          >
+            <span className="font-pixel text-[10px]">⚔</span>
+          </Button>
+        )}
         {onNewChat && (
           <Button
             variant="ghost"
@@ -158,6 +185,17 @@ export function ChatHeader({
           </Button>
         )}
       </div>
+    </div>
+
+    {/* PC Control Panel — drops down below header when open */}
+    {showPCPanel && sessionId && (
+      <div className="absolute top-full right-0 z-50 mt-1 mr-2">
+        <PCControlPanel
+          sessionId={sessionId}
+          onClose={() => setShowPCPanel(false)}
+        />
+      </div>
+    )}
     </div>
   );
 }
