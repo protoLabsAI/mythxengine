@@ -81,10 +81,7 @@ export interface IEventBus {
   /** Publish an event to a channel */
   publish<T>(channel: string, event: BusEvent<T>): void;
   /** Subscribe to a channel, returns unsubscribe function */
-  subscribe<T>(
-    channel: string,
-    handler: (event: BusEvent<T>) => void
-  ): () => void;
+  subscribe<T>(channel: string, handler: (event: BusEvent<T>) => void): () => void;
   /** Pattern-based subscription (Redis-style wildcards) */
   psubscribe<T>(
     pattern: string,
@@ -127,6 +124,29 @@ export type GetRulesFunction = (session: SessionState) => Promise<IRulesContext>
 // Tool Context (injected into all shared tools)
 // ============================================================================
 
+/** World media manager interface for cache checks in imagegen tools */
+export interface IWorldMediaManager {
+  listByEntity(
+    packId: string,
+    entityType: string,
+    entityId: string
+  ): Promise<Array<{ id: string; filename: string; role?: string }>>;
+  save(
+    packId: string,
+    entry: {
+      id: string;
+      filename: string;
+      mimeType: string;
+      entityType?: string;
+      entityId?: string;
+      role?: string;
+      sizeBytes?: number;
+      createdAt: string;
+    },
+    data: Buffer
+  ): Promise<string>;
+}
+
 /**
  * Context object provided to all shared tools
  */
@@ -139,6 +159,8 @@ export interface ToolContext {
   getRules: GetRulesFunction;
   /** Event bus for real-time sync (nullEventBus for MCP) */
   eventBus: IEventBus;
+  /** World pack media storage (optional — not available in MCP server) */
+  worldMedia?: IWorldMediaManager;
 }
 
 // ============================================================================
@@ -170,10 +192,7 @@ export interface SharedToolDefinition<
 /**
  * Type helper for creating tool definitions with proper typing
  */
-export function defineSharedTool<
-  TInput extends z.ZodTypeAny,
-  TOutput,
->(
+export function defineSharedTool<TInput extends z.ZodTypeAny, TOutput>(
   definition: SharedToolDefinition<TInput, TOutput>
 ): SharedToolDefinition<TInput, TOutput> {
   return definition;
