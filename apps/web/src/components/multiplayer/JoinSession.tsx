@@ -14,6 +14,15 @@ export interface JoinSessionProps {
   onCancel?: () => void;
   /** Whether to navigate to the session automatically after joining */
   autoNavigate?: boolean;
+  /**
+   * Pre-fill the join code field (e.g. when arriving from a shared invite URL).
+   */
+  initialJoinCode?: string;
+  /**
+   * When set the joining player takes over an existing AI-controlled PC's
+   * character instead of getting a fresh empty player slot.
+   */
+  targetPlayerId?: string;
   /** Additional CSS classes */
   className?: string;
 }
@@ -29,11 +38,13 @@ export function JoinSession({
   onJoined,
   onCancel,
   autoNavigate = true,
+  initialJoinCode,
+  targetPlayerId,
   className,
 }: JoinSessionProps) {
   const router = useRouter();
 
-  const [joinCode, setJoinCode] = useState("");
+  const [joinCode, setJoinCode] = useState(initialJoinCode?.toUpperCase() ?? "");
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -65,12 +76,17 @@ export function JoinSession({
         const res = await fetch("/api/sessions/join", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ joinCode: code, displayName: name }),
+          body: JSON.stringify({
+            joinCode: code,
+            displayName: name,
+            ...(targetPlayerId ? { targetPlayerId } : {}),
+          }),
         });
 
         const data = (await res.json()) as {
           sessionId?: string;
           playerId?: string;
+          characterId?: string;
           role?: string;
           name?: string;
           error?: string;
@@ -91,6 +107,9 @@ export function JoinSession({
         sessionStorage.setItem(`session:${sessionId}:playerId`, playerId);
         sessionStorage.setItem(`session:${sessionId}:displayName`, name);
         sessionStorage.setItem(`session:${sessionId}:role`, data.role ?? "player");
+        if (data.characterId) {
+          sessionStorage.setItem(`session:${sessionId}:characterId`, data.characterId);
+        }
 
         onJoined?.(sessionId, playerId);
 

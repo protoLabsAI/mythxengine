@@ -9,6 +9,12 @@ const JoinSessionSchema = z.object({
   joinCode: z.string().min(4).max(8).toUpperCase(),
   /** Player's display name */
   displayName: z.string().min(1).max(50),
+  /**
+   * Optional: ID of an existing AI-controlled player whose character the
+   * joining human should take over. When provided the existing player record
+   * is updated in-place (controlType → human) rather than creating a new one.
+   */
+  targetPlayerId: z.string().min(1).optional(),
 });
 
 // Request body schema for leave
@@ -54,7 +60,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { joinCode, displayName } = parseResult.data;
+  const { joinCode, displayName, targetPlayerId } = parseResult.data;
 
   try {
     const db = getSharedDb();
@@ -83,27 +89,55 @@ export async function POST(request: Request) {
     }
 
     const now = new Date().toISOString();
-    const playerId = `player-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-    const newPlayer = {
-      id: playerId,
-      name: displayName,
-      role: "pc" as const,
-      controlType: "human" as const,
-      status: "active" as const,
-      joinedAt: now,
-      lastActiveAt: now,
-    };
-
     const worldState = (session.worldState ?? {}) as MultiplayerWorldState;
     const existingMembers = worldState.members ?? {};
 
+    let playerId: string;
+    let updatedPlayers: NonNullable<SessionState["players"]>;
+
+    if (targetPlayerId) {
+      // Take over an existing AI-controlled player's character.
+      // Validate the target player exists in this session.
+      const existingPlayer = (session.players ?? {})[targetPlayerId];
+      if (!existingPlayer) {
+        return NextResponse.json(
+          { error: "Target player not found in session" },
+          { status: 404 }
+        );
+      }
+
+      // Update the existing player record: flip to human control with new identity.
+      playerId = targetPlayerId;
+      updatedPlayers = {
+        ...(session.players ?? {}),
+        [playerId]: {
+          ...existingPlayer,
+          name: displayName,
+          controlType: "human" as const,
+          status: "active" as const,
+          lastActiveAt: now,
+        },
+      };
+    } else {
+      // Default path: create a fresh player with no character assigned.
+      playerId = `player-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      updatedPlayers = {
+        ...(session.players ?? {}),
+        [playerId]: {
+          id: playerId,
+          name: displayName,
+          role: "pc" as const,
+          controlType: "human" as const,
+          status: "active" as const,
+          joinedAt: now,
+          lastActiveAt: now,
+        },
+      };
+    }
+
     const updatedSession: SessionState = {
       ...session,
-      players: {
-        ...(session.players ?? {}),
-        [playerId]: newPlayer,
-      },
+      players: updatedPlayers,
       worldState: {
         ...worldState,
         members: {
@@ -115,11 +149,16 @@ export async function POST(request: Request) {
 
     await sessionManager.save(updatedSession);
 
+    // Include characterId in response so the client can store it.
+    const savedPlayer = updatedPlayers[playerId];
+    const characterId = savedPlayer?.characterId;
+
     return NextResponse.json({
       sessionId,
       playerId,
       role: "player",
       name: session.metadata.name,
+      ...(characterId ? { characterId } : {}),
     });
   } catch (err) {
     console.error("[/api/sessions/join] Error:", err);
