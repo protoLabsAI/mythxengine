@@ -123,9 +123,18 @@ export function PlayPageClient() {
     };
   }, []);
 
+  const [joinCode, setJoinCode] = useState("");
+
   const router = useRouter();
   const handleSessionClick = (sessionId: string) => {
     router.push(`/solo/${sessionId}`);
+  };
+
+  const handleJoinGame = () => {
+    const code = joinCode.trim().toUpperCase();
+    if (code.length === 6) {
+      router.push(`/join?code=${code}`);
+    }
   };
 
   return (
@@ -222,20 +231,41 @@ export function PlayPageClient() {
             </ScrollArea>
           </PixelWindow>
 
-          {/* Available Games — not available in solo/local mode */}
-          <PixelWindow title="AVAILABLE GAMES" variant="simple">
-            <div className="py-4 px-2 text-center">
-              <Icon
-                name="ui-lock"
-                size="md"
-                className="mx-auto mb-2 text-[var(--foreground-muted)]/40"
-              />
-              <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
-                Multiplayer coming soon
+          {/* Join Game */}
+          <PixelWindow title="JOIN GAME" variant="simple">
+            <div className="py-4 px-2">
+              <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-3 text-center">
+                Enter a code from your GM to join their session
               </p>
-              <p className="font-pixel text-[8px] text-[var(--foreground-muted)]/60 mt-1">
-                This is a solo/local app — no active online games
-              </p>
+              <div className="flex gap-2 items-center justify-center">
+                <input
+                  type="text"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.slice(0, 6))}
+                  onKeyDown={(e) => e.key === "Enter" && handleJoinGame()}
+                  placeholder="XXXXXX"
+                  maxLength={6}
+                  className={cn(
+                    "font-pixel text-sm text-[var(--foreground)] text-center uppercase",
+                    "bg-[var(--background)] border-2 border-[var(--foreground-muted)]/40",
+                    "focus:border-[var(--primary)] focus:outline-none",
+                    "w-28 px-2 py-1.5 tracking-widest"
+                  )}
+                />
+                <button
+                  onClick={handleJoinGame}
+                  disabled={joinCode.trim().length !== 6}
+                  className={cn(
+                    "font-pixel text-xs px-4 py-1.5",
+                    "border-2 border-[var(--primary)]",
+                    "text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--background)]",
+                    "disabled:opacity-40 disabled:cursor-not-allowed",
+                    "transition-colors"
+                  )}
+                >
+                  JOIN
+                </button>
+              </div>
             </div>
           </PixelWindow>
         </div>
