@@ -10,6 +10,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { emitImageGenRequest, emitImageGenStarted } from "../events/index.js";
+import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 
 /**
  * Input schema for generate_item_art
@@ -77,9 +78,9 @@ function buildItemPrompt(
 ): string {
   const parts: string[] = [];
 
-  // Style prefix
-  const stylePrefix = style || "16-bit pixel art item icon, retro RPG style";
-  parts.push(stylePrefix);
+  // Style prefix (from presets or custom)
+  const stylePrefix = resolveStylePrefix(style);
+  if (stylePrefix) parts.push(stylePrefix + " item icon");
 
   // Item identity
   parts.push(name);
@@ -197,8 +198,9 @@ export const generateItemArtTool = defineSharedTool({
         requestId,
         mode: "txt2img",
         prompt: imagePrompt,
-        width: 512,
-        height: 512,
+        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
+        width: RESOLUTION_PRESETS.icon.width,
+        height: RESOLUTION_PRESETS.icon.height,
         steps: preset.steps,
         cfgScale: preset.cfgScale,
         quality,

@@ -10,6 +10,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { emitImageGenRequest, emitImageGenStarted } from "../events/index.js";
+import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 
 /**
  * Input schema for generate_portrait
@@ -71,9 +72,9 @@ function buildPortraitPrompt(
 ): string {
   const parts: string[] = [];
 
-  // Style prefix
-  const stylePrefix = style || "16-bit pixel art portrait, retro RPG style";
-  parts.push(stylePrefix);
+  // Style prefix (from presets or custom)
+  const stylePrefix = resolveStylePrefix(style);
+  if (stylePrefix) parts.push(stylePrefix + " portrait");
 
   // Character details
   parts.push(`portrait of ${name}`);
@@ -201,8 +202,9 @@ export const generatePortraitTool = defineSharedTool({
         requestId,
         mode: "txt2img",
         prompt: imagePrompt,
-        width: 768,
-        height: 768, // Square for portraits
+        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
+        width: RESOLUTION_PRESETS.portrait.width,
+        height: RESOLUTION_PRESETS.portrait.height,
         steps: preset.steps,
         cfgScale: preset.cfgScale,
         quality,

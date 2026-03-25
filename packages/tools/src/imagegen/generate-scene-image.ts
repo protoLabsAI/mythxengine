@@ -10,6 +10,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { emitImageGenRequest, emitImageGenStarted } from "../events/index.js";
+import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 
 /**
  * Input schema for generate_scene_image
@@ -64,9 +65,9 @@ function buildScenePrompt(
 ): string {
   const parts: string[] = [];
 
-  // Style prefix
-  const stylePrefix = style || "16-bit pixel art, retro RPG style";
-  parts.push(stylePrefix);
+  // Style prefix (from presets or custom)
+  const stylePrefix = resolveStylePrefix(style);
+  if (stylePrefix) parts.push(stylePrefix);
 
   // Location name and description
   parts.push(`scene of ${locationName}`);
@@ -180,8 +181,9 @@ export const generateSceneImageTool = defineSharedTool({
         requestId,
         mode: "txt2img",
         prompt: imagePrompt,
-        width: 1024,
-        height: 768, // Landscape for scene images
+        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
+        width: RESOLUTION_PRESETS.scene.width,
+        height: RESOLUTION_PRESETS.scene.height,
         steps: preset.steps,
         cfgScale: preset.cfgScale,
         quality,
