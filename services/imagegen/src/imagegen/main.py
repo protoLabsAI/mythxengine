@@ -1,7 +1,7 @@
 """Main entry point for the image generation service.
 
-This service connects as a WebSocket client to the Node.js server
-and processes image generation requests.
+Thin WebSocket→HTTP bridge to the pixelgen microservice.
+No local GPU, no SDXL pipeline — all generation via pixelgen.
 """
 
 import asyncio
@@ -18,7 +18,6 @@ import httpx
 from PIL import Image
 
 from .config import get_config
-from .pipeline import SDXLPipeline
 from .queue import CancellationToken, RequestQueue
 from .upload import PayloadUploader
 from .ws import (
@@ -32,7 +31,7 @@ from .ws import (
     ImageGenRequest,
     WebSocketClient,
 )
-from .ws.messages import ErrorCode, GenerationMode, GenerationPhase, QualityTier
+from .ws.messages import ErrorCode, GenerationPhase
 
 # Configure logging
 logging.basicConfig(
@@ -53,56 +52,53 @@ def _is_private_ip(ip_str: str) -> bool:
         return (
             ip.is_private
             or ip.is_loopback
-            or ip.is_reserved
             or ip.is_link_local
             or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
         )
     except ValueError:
-        return True  # Invalid IP, treat as private
+        return True
 
 
-def _validate_url(url: str) -> None:
-    """Validate a URL before downloading.
-
-    Raises ValueError if the URL is invalid or points to internal resources.
-    """
+def _validate_url(url: str, trusted_hosts: set[str] | None = None) -> None:
+    """Validate a URL for safety (SSRF prevention)."""
     parsed = urlparse(url)
-
-    # Check scheme
     if parsed.scheme not in ("http", "https"):
-        raise ValueError(f"Invalid URL scheme: {parsed.scheme}. Only http/https allowed.")
-
+        raise ValueError(f"Invalid URL scheme: {parsed.scheme}")
     if not parsed.hostname:
-        raise ValueError("Invalid URL: missing hostname")
-
-    # Resolve hostname to IP and check for private ranges
+        raise ValueError("URL has no hostname")
+    if trusted_hosts and parsed.hostname in trusted_hosts:
+        return
     try:
-        addrs = socket.getaddrinfo(parsed.hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
-        for addr in addrs:
-            ip_str = addr[4][0]
+        resolved = socket.getaddrinfo(parsed.hostname, None)
+        for _, _, _, _, sockaddr in resolved:
+            ip_str = sockaddr[0]
             if _is_private_ip(ip_str):
-                raise ValueError(f"URL resolves to private/internal IP: {ip_str}")
+                raise ValueError(f"URL resolves to private IP: {ip_str}")
     except socket.gaierror as e:
         raise ValueError(f"Cannot resolve hostname: {parsed.hostname}") from e
 
 
 class ImageGenService:
-    """Main service coordinating WebSocket, queue, and pipeline."""
+    """WebSocket→pixelgen HTTP bridge + PayloadCMS upload."""
 
     def __init__(self):
         self.config = get_config()
         self.ws_client = WebSocketClient(self.config)
-        self.queue = RequestQueue(
-            max_size=self.config.max_queue_size,
-        )
-        self.pipeline = SDXLPipeline(self.config)
+        self.queue = RequestQueue(max_size=self.config.max_queue_size)
         self.uploader = PayloadUploader(self.config)
 
-        self._pixelgen_url = os.getenv("PIXELGEN_URL")
-        if self._pixelgen_url:
-            logger.info(f"Using external pixelgen service: {self._pixelgen_url}")
+        # pixelgen is required — no fallback
+        self._pixelgen_url = os.environ.get("PIXELGEN_URL")
+        if not self._pixelgen_url:
+            raise RuntimeError(
+                "PIXELGEN_URL environment variable is required. "
+                "Set it to the pixelgen microservice URL (e.g. http://localhost:7863)"
+            )
+        logger.info(f"Using pixelgen service: {self._pixelgen_url}")
 
-        # Build trusted hostname set from payload_url (we already upload to it)
+        # Build trusted hostname set from payload_url
         self._trusted_hosts: set[str] = set()
         payload_parsed = urlparse(self.config.payload_url)
         if payload_parsed.hostname:
@@ -113,7 +109,7 @@ class ImageGenService:
 
     async def start(self) -> None:
         """Start the service."""
-        logger.info("Starting image generation service...")
+        logger.info("Starting image generation bridge...")
 
         # Set up message handlers
         self.ws_client.on_message(self._handle_message)
@@ -129,29 +125,13 @@ class ImageGenService:
         # Wait for connection
         if not await self.ws_client.wait_connected(timeout=30):
             logger.error("Failed to connect to WebSocket server")
-            # Cleanup on timeout
             await self._cleanup_on_failure()
             return
 
-        logger.info("Connected to Node.js server, preloading model...")
-
-        # Preload the model
-        try:
-            self.pipeline.load()
-            logger.info("Model loaded successfully")
-
-            # Optional warmup
-            # self.pipeline.warmup()
-        except Exception as e:
-            logger.error(f"Failed to load model: {e}")
-            # Continue anyway, will try again on first request
-
-        logger.info("Service ready, waiting for requests...")
+        logger.info("Connected to Node.js server — ready for requests")
 
         # Wait for shutdown signal
         await self._shutdown_event.wait()
-
-        # Cleanup
         await self._cleanup()
 
     async def _cleanup_on_failure(self) -> None:
@@ -162,37 +142,30 @@ class ImageGenService:
                 await self._connect_task
             except asyncio.CancelledError:
                 pass
-
         await self.queue.stop()
-        await self.uploader.close()
 
     async def _cleanup(self) -> None:
-        """Cleanup all resources on shutdown."""
+        """Cleanup resources on shutdown."""
+        logger.info("Shutting down...")
         await self.queue.stop()
-        await self.ws_client.shutdown()
-        await self.uploader.close()
-        if self._connect_task:
-            self._connect_task.cancel()
-            try:
-                await self._connect_task
-            except asyncio.CancelledError:
-                pass
+        await self.ws_client.close()
 
     def shutdown(self) -> None:
-        """Trigger graceful shutdown."""
-        logger.info("Shutdown requested...")
+        """Signal the service to stop."""
         self._shutdown_event.set()
 
-    async def _handle_message(self, message: ImageGenRequest | ImageGenCancel) -> None:
+    async def _handle_message(self, message: dict) -> None:
         """Handle incoming WebSocket messages."""
-        if isinstance(message, ImageGenRequest):
-            logger.info(f"Received request: {message.payload.requestId}")
-            await self.queue.enqueue(message)
+        msg_type = message.get("type")
 
-        elif isinstance(message, ImageGenCancel):
-            request_id = message.payload.requestId
-            logger.info(f"Received cancel: {request_id}")
-            if self.queue.cancel(request_id):
+        if msg_type == "IMAGEGEN_REQUEST":
+            request = ImageGenRequest.from_dict(message)
+            await self.queue.enqueue(request)
+
+        elif msg_type == "IMAGEGEN_CANCEL":
+            cancel = ImageGenCancel.from_dict(message)
+            request_id = cancel.payload.get("requestId")
+            if request_id and self.queue.cancel(request_id):
                 await self.ws_client.send(
                     ImageGenError.create(
                         request_id,
@@ -209,212 +182,7 @@ class ImageGenService:
         request: ImageGenRequest,
         cancel_token: CancellationToken,
     ) -> None:
-        """Process a single image generation request."""
-        payload = request.payload
-        request_id = payload.requestId
-
-        logger.info(f"Processing request {request_id}")
-
-        if self._pixelgen_url:
-            await self._process_via_pixelgen(request, cancel_token)
-            return
-
-        # Send loading status
-        await self._send_progress(
-            request_id,
-            phase=GenerationPhase.LOADING,
-            step=0,
-            total_steps=payload.steps,
-            progress=0,
-            message="Loading model...",
-        )
-
-        # Convert LoRAs to tuple format
-        loras = None
-        if payload.loras:
-            loras = [(l.name, l.weight) for l in payload.loras]
-
-        # Get the event loop for thread-safe callbacks
-        loop = asyncio.get_running_loop()
-
-        # Progress callback (called from worker thread)
-        async def on_progress(step: int, total: int, progress: int) -> None:
-            phase = GenerationPhase.GENERATING
-            # Use enum comparison instead of string
-            if progress > 70 and payload.quality == QualityTier.HIGHEST:
-                phase = GenerationPhase.REFINING
-
-            await self._send_progress(
-                request_id,
-                phase=phase,
-                step=step,
-                total_steps=total,
-                progress=progress,
-                message=f"Step {step}/{total}",
-            )
-
-        # Thread-safe progress callback wrapper
-        def sync_progress(step: int, total: int, progress: int) -> None:
-            # Use call_soon_threadsafe to safely schedule the async callback
-            loop.call_soon_threadsafe(
-                lambda: asyncio.create_task(on_progress(step, total, progress))
-            )
-
-        try:
-            # Generate based on mode
-            if payload.mode == GenerationMode.IMG2IMG:
-                if not payload.initImageUrl:
-                    raise ValueError("initImageUrl required for img2img mode")
-
-                # Download init image
-                await self._send_progress(
-                    request_id,
-                    phase=GenerationPhase.LOADING,
-                    step=0,
-                    total_steps=payload.steps,
-                    progress=5,
-                    message="Downloading source image...",
-                )
-
-                init_image = await self._download_image(payload.initImageUrl)
-
-                # Run pipeline in thread to avoid blocking the event loop
-                result = await asyncio.to_thread(
-                    self.pipeline.generate_img2img,
-                    init_image=init_image,
-                    prompt=payload.prompt,
-                    negative_prompt=payload.negativePrompt,
-                    strength=payload.strength or 0.7,
-                    seed=payload.seed,
-                    quality=payload.quality.value,
-                    loras=loras,
-                    cfg_scale=payload.cfgScale,
-                    on_progress=sync_progress,
-                    cancel_check=cancel_token,
-                )
-            else:
-                # txt2img - run in thread to avoid blocking
-                result = await asyncio.to_thread(
-                    self.pipeline.generate_txt2img,
-                    prompt=payload.prompt,
-                    negative_prompt=payload.negativePrompt,
-                    width=payload.width,
-                    height=payload.height,
-                    seed=payload.seed,
-                    quality=payload.quality.value,
-                    loras=loras,
-                    cfg_scale=payload.cfgScale,
-                    on_progress=sync_progress,
-                    cancel_check=cancel_token,
-                )
-
-            if result is None:
-                # Cancelled
-                await self.ws_client.send(
-                    ImageGenError.create(
-                        request_id,
-                        ImageGenErrorPayload(
-                            requestId=request_id,
-                            error="Generation cancelled",
-                            code=ErrorCode.CANCELLED,
-                        ),
-                    )
-                )
-                return
-
-            # Pixel art cleanup if requested
-            if payload.pixelCleanup:
-                await self._send_progress(
-                    request_id,
-                    phase=GenerationPhase.REFINING,
-                    step=payload.steps,
-                    total_steps=payload.steps,
-                    progress=90,
-                    message="Cleaning up pixel art...",
-                )
-
-                from .postprocess import cleanup_pixel_art
-
-                result.image = await asyncio.to_thread(
-                    cleanup_pixel_art,
-                    result.image,
-                    reduce_palette=True,
-                    max_colors=64,
-                    upscale_factor=payload.pixelUpscale,
-                )
-                # Update dimensions after cleanup/upscale
-                result.width = result.image.width
-                result.height = result.image.height
-
-            # Upload to PayloadCMS
-            await self._send_progress(
-                request_id,
-                phase=GenerationPhase.UPLOADING,
-                step=payload.steps,
-                total_steps=payload.steps,
-                progress=95,
-                message="Uploading image...",
-            )
-
-            filename = f"gen_{request_id[:8]}_{result.seed}.png"
-            alt_text = payload.prompt[:200] if payload.prompt else None
-
-            image_url, media_id = await self.uploader.upload(
-                image=result.image,
-                filename=filename,
-                alt_text=alt_text,
-                session_id=payload.sessionId,
-                character_id=payload.characterId,
-                # World pack entity context
-                world_pack_id=payload.worldPackId,
-                entity_type=payload.entityType.value if payload.entityType else None,
-                entity_id=payload.entityId,
-                image_role=payload.imageRole.value if payload.imageRole else None,
-                # Generation metadata for reproducibility
-                generation_prompt=payload.prompt,
-                generation_seed=result.seed,
-            )
-
-            # Send completion
-            await self.ws_client.send(
-                ImageGenComplete.create(
-                    request_id,
-                    ImageGenCompletePayload(
-                        requestId=request_id,
-                        imageUrl=image_url,
-                        mediaId=media_id,
-                        width=result.width,
-                        height=result.height,
-                        seed=result.seed,
-                        generationTimeMs=result.generation_time_ms,
-                    ),
-                )
-            )
-
-            logger.info(
-                f"Completed {request_id}: {result.width}x{result.height} "
-                f"in {result.generation_time_ms}ms"
-            )
-
-        except Exception as e:
-            logger.exception(f"Generation failed for {request_id}: {e}")
-            await self.ws_client.send(
-                ImageGenError.create(
-                    request_id,
-                    ImageGenErrorPayload(
-                        requestId=request_id,
-                        error=str(e),
-                        code=ErrorCode.GPU_ERROR,
-                    ),
-                )
-            )
-
-    async def _process_via_pixelgen(
-        self,
-        request: ImageGenRequest,
-        cancel_token: CancellationToken,
-    ) -> None:
-        """Process a request via the external pixelgen HTTP microservice."""
+        """Process a request via the pixelgen HTTP microservice."""
         payload = request.payload
         request_id = payload.requestId
 
@@ -504,12 +272,12 @@ class ImageGenService:
             )
 
             logger.info(
-                f"Completed {request_id} via pixelgen: {image.width}x{image.height} "
+                f"Completed {request_id}: {image.width}x{image.height} "
                 f"in {generation_time_ms}ms"
             )
 
         except Exception as e:
-            logger.exception(f"Pixelgen generation failed for {request_id}: {e}")
+            logger.exception(f"Generation failed for {request_id}: {e}")
             await self.ws_client.send(
                 ImageGenError.create(
                     request_id,
@@ -528,9 +296,9 @@ class ImageGenService:
         step: int,
         total_steps: int,
         progress: int,
-        message: str = "",
+        message: str,
     ) -> None:
-        """Send a progress update."""
+        """Send progress update via WebSocket."""
         await self.ws_client.send(
             ImageGenProgress.create(
                 request_id,
@@ -545,59 +313,25 @@ class ImageGenService:
             )
         )
 
-    async def _download_image(self, url: str) -> bytes:
-        """Download an image from a URL with validation and size limits.
 
-        Args:
-            url: The URL to download from
-
-        Returns:
-            The image content as bytes
-
-        Raises:
-            ValueError: If URL is invalid or points to private IP
-            httpx.HTTPError: If download fails
-        """
-        # Skip SSRF check for trusted hosts (e.g. our own Payload CMS)
-        parsed = urlparse(url)
-        if parsed.hostname not in self._trusted_hosts:
-            _validate_url(url)
-
-        # Stream download with size limit
-        downloaded = 0
-        chunks: list[bytes] = []
-
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            async with client.stream("GET", url) as response:
-                response.raise_for_status()
-
-                async for chunk in response.aiter_bytes(chunk_size=8192):
-                    downloaded += len(chunk)
-                    if downloaded > MAX_IMAGE_DOWNLOAD_SIZE:
-                        raise ValueError(
-                            f"Image too large: exceeds {MAX_IMAGE_DOWNLOAD_SIZE // (1024 * 1024)} MB limit"
-                        )
-                    chunks.append(chunk)
-
-        return b"".join(chunks)
-
-
-async def main() -> None:
-    """Main entry point."""
+def main():
+    """Entry point."""
     service = ImageGenService()
 
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
     # Handle shutdown signals
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
+    for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, service.shutdown)
 
     try:
-        await service.start()
+        loop.run_until_complete(service.start())
     except KeyboardInterrupt:
-        logger.info("Interrupted")
+        service.shutdown()
     finally:
-        logger.info("Service stopped")
+        loop.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

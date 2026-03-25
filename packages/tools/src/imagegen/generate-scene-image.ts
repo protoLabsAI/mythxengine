@@ -20,28 +20,20 @@ export const GenerateSceneImageInputSchema = z.object({
     .string()
     .optional()
     .describe("Location ID from world pack (uses location description for prompt)"),
-  prompt: z
-    .string()
-    .optional()
-    .describe("Custom image prompt (overrides auto-generated prompt)"),
+  prompt: z.string().optional().describe("Custom image prompt (overrides auto-generated prompt)"),
   style: z
     .string()
     .optional()
     .describe("Visual style hint (e.g. '16-bit pixel art', 'watercolor')"),
   quality: z
-    .enum(["lightning", "fast", "standard", "highest"])
+    .enum(["lightning"])
     .optional()
     .default("lightning")
-    .describe("Image quality preset (lightning=0.5s, fast=4s, standard=6s, highest=10s)"),
-  caption: z
-    .string()
-    .optional()
-    .describe("Caption to display with the image"),
+    .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
+  caption: z.string().optional().describe("Caption to display with the image"),
 });
 
-export type GenerateSceneImageInput = z.infer<
-  typeof GenerateSceneImageInputSchema
->;
+export type GenerateSceneImageInput = z.infer<typeof GenerateSceneImageInputSchema>;
 
 /**
  * Output type for generate_scene_image
@@ -56,14 +48,8 @@ export interface GenerateSceneImageOutput {
 /**
  * Quality preset configurations
  */
-const QUALITY_PRESETS: Record<
-  string,
-  { steps: number; cfgScale: number }
-> = {
+const QUALITY_PRESETS: Record<string, { steps: number; cfgScale: number }> = {
   lightning: { steps: 4, cfgScale: 1.5 },
-  fast: { steps: 25, cfgScale: 7.0 },
-  standard: { steps: 30, cfgScale: 7.5 },
-  highest: { steps: 40, cfgScale: 8.0 },
 };
 
 /**
@@ -179,12 +165,7 @@ export const generateSceneImageTool = defineSharedTool({
       }
     } else {
       // No location or prompt - use generic scene prompt
-      imagePrompt = buildScenePrompt(
-        "mysterious location",
-        undefined,
-        undefined,
-        input.style
-      );
+      imagePrompt = buildScenePrompt("mysterious location", undefined, undefined, input.style);
     }
 
     const requestId = randomUUID();
@@ -209,7 +190,7 @@ export const generateSceneImageTool = defineSharedTool({
         entityId: input.locationId,
         imageRole: "scene",
         pixelCleanup: true,
-        pixelUpscale: 2,
+        pixelUpscale: 4,
       },
       "generate_scene_image"
     );

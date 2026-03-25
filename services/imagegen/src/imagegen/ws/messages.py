@@ -117,11 +117,11 @@ class ImageGenRequestPayload(BaseModel):
     )
     # Pixel art post-processing
     pixelCleanup: bool = Field(
-        default=False,
+        default=True,
         description="Run pixel art cleanup (detect scale, reduce palette)",
     )
     pixelUpscale: int | None = Field(
-        default=None,
+        default=4,
         ge=1,
         le=8,
         description="Upscale factor after pixel cleanup (1-8, nearest neighbor)",
