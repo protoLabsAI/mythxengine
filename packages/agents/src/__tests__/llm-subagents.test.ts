@@ -2,7 +2,8 @@
  * Tests for LLM subagent factory functions
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
+import { resetConfigCache } from "../config/llm-config-schema.js";
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
 import {
@@ -32,6 +33,10 @@ function createMockTools(names: readonly string[]): DynamicStructuredTool[] {
 }
 
 describe("LLM Subagent Factories", () => {
+  beforeEach(() => {
+    resetConfigCache();
+  });
+
   describe("Tool Name Constants", () => {
     // NOTE: Many tools are still in MCP server and not yet migrated to shared tools.
     // These tests verify what's currently available. Update as tools are migrated.
@@ -104,7 +109,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.description).toBeTruthy();
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
-      expect(subagent.model).toBe("anthropic:claude-haiku-4-5");
+      expect(subagent.model).toMatch(/^(anthropic|openai):/);
     });
 
     it("should have system prompt about not revealing secrets", async () => {
@@ -124,7 +129,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
       // Uses Sonnet for dramatic performance
-      expect(subagent.model).toBe("anthropic:claude-sonnet-4-6");
+      expect(subagent.model).toMatch(/^(anthropic|openai):/);
     });
 
     it("should have system prompt about method acting", async () => {
@@ -144,7 +149,7 @@ describe("LLM Subagent Factories", () => {
       expect(subagent.systemPrompt).toBeTruthy();
       expect(subagent.tools).toBe(tools);
       // Uses Sonnet for character decisions
-      expect(subagent.model).toBe("anthropic:claude-sonnet-4-6");
+      expect(subagent.model).toMatch(/^(anthropic|openai):/);
     });
 
     it("should have system prompt about staying in character", async () => {

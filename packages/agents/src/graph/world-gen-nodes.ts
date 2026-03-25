@@ -6,7 +6,7 @@
  */
 
 import type { RunnableConfig } from "@langchain/core/runnables";
-import { ChatAnthropic } from "@langchain/anthropic";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import {
   parseSeedXML,
   parseArchetypesXML,
@@ -19,13 +19,9 @@ import {
   parseSituationsXML,
   parseArcsXML,
 } from "@rpg-mcp/tools";
-import {
-  WorldContentPackSchema,
-  type WorldContentPack,
-  type WorldMeta,
-} from "@rpg-mcp/worlds";
+import { WorldContentPackSchema, type WorldContentPack, type WorldMeta } from "@rpg-mcp/worlds";
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
-import { DEFAULT_MODELS } from "../config/llm-config.js";
+import { getModelForRole } from "../config/llm-config.js";
 import {
   type WorldGenState,
   type WorkerContext,
@@ -78,7 +74,9 @@ export function unregisterProgressPublisher(packId: string): void {
 export function setProgressPublisher(_publisher: ProgressPublisher | null): void {
   // For backwards compatibility, this is now a no-op
   // Use registerProgressPublisher(packId, publisher) instead
-  console.warn("[world-gen] setProgressPublisher is deprecated, use registerProgressPublisher(packId, publisher)");
+  console.warn(
+    "[world-gen] setProgressPublisher is deprecated, use registerProgressPublisher(packId, publisher)"
+  );
 }
 
 /**
@@ -102,12 +100,8 @@ async function publishProgress(
 // LLM Configuration
 // ============================================================================
 
-function getModel(): ChatAnthropic {
-  return new ChatAnthropic({
-    model: DEFAULT_MODELS.smart,
-    temperature: 0.8,
-    maxTokens: 16000,
-  });
+function getModel(): BaseChatModel {
+  return getModelForRole("world-generator", { maxTokens: 16000 });
 }
 
 // ============================================================================
@@ -227,9 +221,8 @@ Output ONLY valid XML in the <seed> format. No markdown, no explanation.
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: seedPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const worldSeed = parseSeedXML(content, campaignSeed);
 
@@ -294,9 +287,7 @@ export async function generateArchetypesNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const seedHints = worldSeed.archetypeSeeds
-      .map((s) => `- ${s.name}: ${s.concept}`)
-      .join("\n");
+    const seedHints = worldSeed.archetypeSeeds.map((s) => `- ${s.name}: ${s.concept}`).join("\n");
 
     const fullPrompt = `${prompt}
 
@@ -308,9 +299,8 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const archetypes = parseArchetypesXML(content);
 
@@ -372,9 +362,8 @@ Output ONLY valid XML in the <monsters> format shown above.`;
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const monsters = parseMonstersXML(content);
 
@@ -434,9 +423,8 @@ Output ONLY valid XML in the <items> format shown above.`;
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const items = parseItemsXML(content);
 
@@ -502,9 +490,8 @@ Output ONLY valid XML in the <encounters> format shown above.`;
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const encounters = parseEncountersXML(content);
 
@@ -551,9 +538,7 @@ export async function generateLocationsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const seedHints = worldSeed.locationSeeds
-      .map((s) => `- ${s.name}: ${s.concept}`)
-      .join("\n");
+    const seedHints = worldSeed.locationSeeds.map((s) => `- ${s.name}: ${s.concept}`).join("\n");
 
     const fullPrompt = `${prompt}
 
@@ -567,9 +552,8 @@ Output ONLY valid XML in the <locations> format shown above.`;
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const locations = parseLocationsXML(content);
 
@@ -616,9 +600,7 @@ export async function generateNPCsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const seedHints = worldSeed.npcSeeds
-      .map((s) => `- ${s.name}: ${s.concept}`)
-      .join("\n");
+    const seedHints = worldSeed.npcSeeds.map((s) => `- ${s.name}: ${s.concept}`).join("\n");
 
     // Generate location IDs based on seeds for reference
     const locationIds = worldSeed.locationSeeds
@@ -637,9 +619,8 @@ Output ONLY valid XML in the <npcs> format shown above.`;
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const npcs = parseNPCsXML(content);
 
@@ -716,9 +697,8 @@ Output ONLY valid XML:
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const narrative = parseNarrativeXML(content);
 
@@ -784,10 +764,8 @@ export async function generateSituationsNode(
   const packId = state.input?.packId ?? (state as Wave2WorkerContext).packId;
   const locations = state.locations?.length
     ? state.locations
-    : (state as Wave2WorkerContext).locations ?? [];
-  const npcs = state.npcs?.length
-    ? state.npcs
-    : (state as Wave2WorkerContext).npcs ?? [];
+    : ((state as Wave2WorkerContext).locations ?? []);
+  const npcs = state.npcs?.length ? state.npcs : ((state as Wave2WorkerContext).npcs ?? []);
 
   if (!worldSeed) {
     throw new Error("No worldSeed available for situation generation");
@@ -813,9 +791,10 @@ export async function generateSituationsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const situationSeeds = worldSeed.situationSeeds
-      ?.map((s) => `- ${s.name} (${s.urgency ?? "medium"}): ${s.concept}`)
-      .join("\n") ?? "No situation seeds provided";
+    const situationSeeds =
+      worldSeed.situationSeeds
+        ?.map((s) => `- ${s.name} (${s.urgency ?? "medium"}): ${s.concept}`)
+        .join("\n") ?? "No situation seeds provided";
 
     const locationIds = locations.map((l) => l.id).join(", ");
     const npcIds = npcs.map((n) => n.id).join(", ");
@@ -841,9 +820,8 @@ Output ONLY valid XML in the <situations> format shown above.`;
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const situations = parseSituationsXML(content);
 
@@ -867,7 +845,7 @@ export async function generateArcsNode(
   const packId = state.input?.packId ?? (state as Wave2WorkerContext).packId;
   const situations = state.situations?.length
     ? state.situations
-    : (state as Wave2WorkerContext).situations ?? [];
+    : ((state as Wave2WorkerContext).situations ?? []);
 
   if (!worldSeed) {
     throw new Error("No worldSeed available for arc generation");
@@ -893,9 +871,10 @@ export async function generateArcsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const arcSeeds = worldSeed.arcSeeds
-      ?.map((s) => `- ${s.name} (${s.structure ?? "funnel"}): ${s.concept}`)
-      .join("\n") ?? "No arc seeds provided";
+    const arcSeeds =
+      worldSeed.arcSeeds
+        ?.map((s) => `- ${s.name} (${s.structure ?? "funnel"}): ${s.concept}`)
+        .join("\n") ?? "No arc seeds provided";
 
     const situationIds = situations.map((s) => s.id).join(", ");
 
@@ -917,9 +896,8 @@ Output ONLY valid XML in the <arcs> format shown above.`;
 
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content =
+      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
     const arcs = parseArcsXML(content);
 

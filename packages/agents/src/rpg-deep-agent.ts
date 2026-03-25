@@ -21,6 +21,7 @@ import type {
 import { allSharedTools, createLangGraphContext } from "@rpg-mcp/tools";
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { toStructuredTools } from "./tools/adapter.js";
+import { resolveModelString } from "./config/llm-config.js";
 import {
   createDeepRoleplaySubagent,
   createAiPlayerSubagent,
@@ -331,7 +332,7 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
   // - createSubAgentMiddleware: For delegating to specialized subagents
   // Agent state is emitted via EventBus (see state-emitter.ts), not middleware
   const subagentMiddleware = createSubAgentMiddleware({
-    defaultModel: "anthropic:claude-sonnet-4-6",
+    defaultModel: resolveModelString("orchestrator"),
     defaultTools: [],
     subagents,
   });
@@ -343,7 +344,7 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
   // Cast createAgent to any to avoid TS2589 (excessively deep type instantiation) in tsgo
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const agent = (createAgent as any)({
-    model: config.orchestratorModel ?? "anthropic:claude-opus-4-6",
+    model: config.orchestratorModel ?? resolveModelString("orchestrator"),
     systemPrompt,
     tools: coordinatorTools,
     middleware,

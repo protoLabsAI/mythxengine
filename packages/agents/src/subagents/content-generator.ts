@@ -8,6 +8,7 @@
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import { getRawPrompt, PromptName } from "@rpg-mcp/prompts";
 import type { RPGSubAgent } from "./llm-subagents.js";
+import { resolveModelString } from "../config/llm-config.js";
 
 /**
  * Tool names for the content generator subagent
@@ -47,6 +48,6 @@ export async function createContentGeneratorSubagent(
       "Generates RPG content (archetypes, monsters, items, locations, npcs, narrative, situations, arcs)",
     systemPrompt,
     tools,
-    model: "anthropic:claude-sonnet-4-6",
+    model: resolveModelString("world-generator"),
   };
 }
