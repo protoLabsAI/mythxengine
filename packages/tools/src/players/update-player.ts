@@ -6,6 +6,8 @@
 
 import { z } from "zod";
 import { defineSharedTool, createDefaultAIPersona, type PlayerAIPersona } from "@rpg-mcp/types";
+import { emitPlayerUpdated } from "../events/emitters.js";
+import { EventTypes } from "../events/channels.js";
 
 /**
  * Input schema for update_player
@@ -23,6 +25,10 @@ export const UpdatePlayerInputSchema = z.object({
     .nullable()
     .optional()
     .describe("New character ID (or null to unlink)"),
+  controlType: z
+    .enum(["human", "ai"])
+    .optional()
+    .describe("Switch between human and AI control"),
   aiPersona: z
     .object({
       playstyle: z
@@ -53,6 +59,7 @@ export interface UpdatePlayerOutput {
     id: string;
     name: string;
     status: string;
+    controlType: string;
     characterId?: string;
     aiPersona?: PlayerAIPersona;
   };
@@ -63,8 +70,9 @@ export interface UpdatePlayerOutput {
  */
 export const updatePlayerTool = defineSharedTool({
   name: "update_player",
-  description: "Update a player's status, name, or AI persona",
+  description: "Update a player's status, name, controlType, or AI persona",
   inputSchema: UpdatePlayerInputSchema,
+  emits: [EventTypes.PLAYER_UPDATED],
 
   handler: async (input, ctx): Promise<UpdatePlayerOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -103,6 +111,30 @@ export const updatePlayerTool = defineSharedTool({
       }
     }
 
+    if (input.controlType !== undefined && input.controlType !== player.controlType) {
+      const previousControlType = player.controlType;
+      player.controlType = input.controlType;
+
+      if (input.controlType === "human") {
+        // Switching AI -> human: clear AI persona, set status to waiting_for_player
+        delete player.aiPersona;
+        player.status = "waiting_for_input";
+        changes.push(`Control switched from 'ai' to 'human'; aiPersona cleared, status set to 'waiting_for_input'`);
+      } else {
+        // Switching human -> AI: set AI persona (from input or defaults)
+        if (input.aiPersona) {
+          player.aiPersona = {
+            playstyle: input.aiPersona.playstyle ?? "tactical",
+            talkativeness: input.aiPersona.talkativeness ?? 5,
+            personalityNotes: input.aiPersona.personalityNotes,
+          };
+        } else {
+          player.aiPersona = createDefaultAIPersona();
+        }
+        changes.push(`Control switched from '${previousControlType}' to 'ai'; aiPersona initialized`);
+      }
+    }
+
     if (input.aiPersona && player.controlType === "ai") {
       if (!player.aiPersona) {
         player.aiPersona = createDefaultAIPersona();
@@ -124,6 +156,19 @@ export const updatePlayerTool = defineSharedTool({
     player.lastActiveAt = new Date().toISOString();
     await ctx.sessions.save(session);
 
+    if (changes.length > 0 && ctx.eventBus) {
+      emitPlayerUpdated(
+        ctx.eventBus,
+        input.sessionId,
+        {
+          playerId: player.id,
+          playerName: player.name,
+          changes: Object.fromEntries(changes.map((c, i) => [i, c])),
+        },
+        "update_player"
+      );
+    }
+
     return {
       player: player.name,
       changes,
@@ -131,6 +176,7 @@ export const updatePlayerTool = defineSharedTool({
         id: player.id,
         name: player.name,
         status: player.status,
+        controlType: player.controlType,
         characterId: player.characterId,
         aiPersona: player.aiPersona,
       },

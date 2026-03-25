@@ -325,6 +325,28 @@ export function emitStressChanged(
 
 
 /**
+ * Emit a player updated event
+ */
+export function emitPlayerUpdated(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    playerId: string;
+    playerName: string;
+    changes: Record<string, unknown>;
+  },
+  toolId: string
+): void {
+  const channel = GameChannels.state(sessionId);
+  const event = createEvent(EventTypes.PLAYER_UPDATED, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/**
  * Emit a trauma gained event
  */
 export function emitTraumaGained(
