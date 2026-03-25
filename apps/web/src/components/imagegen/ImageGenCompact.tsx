@@ -119,7 +119,7 @@ export function ImageGenCompact({
   return (
     <div className={cn("h-full flex flex-col", className)}>
       {/* ═══ IMAGE PREVIEW ═══ */}
-      <div className="flex-1 flex flex-col min-h-0 relative">
+      <div className="flex-none flex flex-col relative" style={{ maxHeight: "40vh" }}>
         {(isActive || progress.phase === "complete") && (
           <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1 bg-[var(--background)]/90">
             <div className="flex items-center justify-between mb-0.5">
@@ -208,7 +208,7 @@ export function ImageGenCompact({
 
       {/* ═══ CONTROLS ═══ */}
       <div
-        className="flex-shrink-0 border-t-2 border-[var(--primary)] max-h-[60vh] overflow-hidden flex flex-col"
+        className="flex-1 min-h-0 border-t-2 border-[var(--primary)] overflow-hidden flex flex-col"
         style={{ background: "var(--surface)" }}
       >
         <ScrollArea variant="pixel" className="flex-1 min-h-0">
