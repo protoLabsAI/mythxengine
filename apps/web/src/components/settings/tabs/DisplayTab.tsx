@@ -3,10 +3,13 @@
 import * as React from "react";
 import type { ThemePresetId } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { Select } from "@/components/ui/select";
 import { PixelCheckbox } from "@/components/ui/pixel-checkbox";
 import { SettingsSection } from "../SettingsSection";
 import { SettingsRow, SettingsGroup } from "../SettingsRow";
+import { useFontScale } from "@/hooks/useFontScale";
+import type { FontScale } from "@/lib/typography";
 
 /**
  * Theme options mapped to preset IDs
@@ -62,10 +65,7 @@ export interface DisplayTabProps {
  * ```
  */
 export function DisplayTab({ settings, onChange, className }: DisplayTabProps) {
-  const updateSetting = <K extends keyof DisplaySettings>(
-    key: K,
-    value: DisplaySettings[K]
-  ) => {
+  const updateSetting = <K extends keyof DisplaySettings>(key: K, value: DisplaySettings[K]) => {
     onChange({ ...settings, [key]: value });
   };
 
@@ -77,9 +77,7 @@ export function DisplayTab({ settings, onChange, className }: DisplayTabProps) {
           <Select
             variant="pixel"
             value={settings.theme}
-            onChange={(e) =>
-              updateSetting("theme", e.target.value as ThemePresetId)
-            }
+            onChange={(e) => updateSetting("theme", e.target.value as ThemePresetId)}
             className="w-40"
           >
             {THEME_OPTIONS.map((opt) => (
@@ -91,6 +89,9 @@ export function DisplayTab({ settings, onChange, className }: DisplayTabProps) {
         </SettingsRow>
       </SettingsSection>
 
+      {/* Font Scale Section */}
+      <FontScaleSection />
+
       {/* Viewport Section */}
       <SettingsSection icon="🖥" title="Viewport">
         <SettingsRow label="Size preset">
@@ -99,10 +100,7 @@ export function DisplayTab({ settings, onChange, className }: DisplayTabProps) {
               variant="pixel"
               value={settings.viewport}
               onChange={(e) =>
-                updateSetting(
-                  "viewport",
-                  e.target.value as DisplaySettings["viewport"]
-                )
+                updateSetting("viewport", e.target.value as DisplaySettings["viewport"])
               }
               className="w-36"
             >
@@ -147,10 +145,7 @@ export function DisplayTab({ settings, onChange, className }: DisplayTabProps) {
             variant="pixel"
             value={settings.screenEffect}
             onChange={(e) =>
-              updateSetting(
-                "screenEffect",
-                e.target.value as DisplaySettings["screenEffect"]
-              )
+              updateSetting("screenEffect", e.target.value as DisplaySettings["screenEffect"])
             }
             className="w-32"
             disabled={!settings.effectsEnabled}
@@ -169,10 +164,7 @@ export function DisplayTab({ settings, onChange, className }: DisplayTabProps) {
             variant="pixel"
             value={settings.frameVariant}
             onChange={(e) =>
-              updateSetting(
-                "frameVariant",
-                e.target.value as DisplaySettings["frameVariant"]
-              )
+              updateSetting("frameVariant", e.target.value as DisplaySettings["frameVariant"])
             }
             className="w-36"
           >
@@ -190,6 +182,41 @@ export function DisplayTab({ settings, onChange, className }: DisplayTabProps) {
 /**
  * Default display settings
  */
+const SCALE_OPTIONS: Array<{ id: FontScale; label: string }> = [
+  { id: "sm", label: "S" },
+  { id: "md", label: "M" },
+  { id: "lg", label: "L" },
+];
+
+function FontScaleSection() {
+  const { scale, setScale } = useFontScale();
+
+  return (
+    <SettingsSection icon="🔤" title="Font Size">
+      <SettingsRow label="Text scale">
+        <div className="flex gap-1">
+          {SCALE_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setScale(opt.id)}
+              className={cn(
+                "w-8 h-8 border-2 rounded-none font-pixel",
+                typo.label,
+                scale === opt.id
+                  ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10"
+                  : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--foreground)] hover:text-[var(--foreground)]"
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
 export const defaultDisplaySettings: DisplaySettings = {
   theme: "shadow-realm",
   viewport: "standard",

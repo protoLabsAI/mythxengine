@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PlayPageClient } from "./Client";
+import { PlayClient } from "./Client";
 import { GameMenuLayout } from "@/components/layouts";
 
 /**
@@ -68,7 +68,7 @@ function PlayPageSkeleton() {
 export default function PlayPage() {
   return (
     <Suspense fallback={<PlayPageSkeleton />}>
-      <PlayPageClient />
+      <PlayClient />
     </Suspense>
   );
 }

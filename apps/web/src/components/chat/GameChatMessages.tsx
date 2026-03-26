@@ -840,6 +840,21 @@ function ToolPartRenderer({
 
 // ─── Message Renderer ───────────────────────────────────────────────────────
 
+const MemoizedMessageRenderer = React.memo(MessageRenderer, (prev, next) => {
+  // Only re-render if message content changed (by reference or parts length)
+  if (prev.message === next.message) return true;
+  if (prev.message.id !== next.message.id) return false;
+  if (prev.message.parts.length !== next.message.parts.length) return false;
+  // For the last part, check if text changed (streaming)
+  const prevLast = prev.message.parts[prev.message.parts.length - 1];
+  const nextLast = next.message.parts[next.message.parts.length - 1];
+  if (prevLast && nextLast && "text" in prevLast && "text" in nextLast) {
+    return prevLast.text === nextLast.text;
+  }
+  return prev.message.parts === next.message.parts;
+});
+MemoizedMessageRenderer.displayName = "MemoizedMessageRenderer";
+
 function MessageRenderer({
   message,
   addToolOutput,
@@ -1156,8 +1171,17 @@ export function GameChatMessages({
         {messages.length === 0 && !pendingInput ? (
           <EmptyState />
         ) : (
-          messages.map((message) => (
-            <MessageRenderer key={message.id} message={message} addToolOutput={addToolOutput} />
+          messages.map((message, index) => (
+            <div
+              key={message.id}
+              style={
+                index < messages.length - 1
+                  ? { contentVisibility: "auto", containIntrinsicSize: "auto 120px" }
+                  : undefined
+              }
+            >
+              <MemoizedMessageRenderer message={message} addToolOutput={addToolOutput} />
+            </div>
           ))
         )}
 

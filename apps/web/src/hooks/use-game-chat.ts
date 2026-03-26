@@ -145,6 +145,7 @@ export function useGameChat({
   const { messages, sendMessage, stop, status, setMessages, addToolOutput, error } = useChat({
     id: sessionId,
     transport,
+    experimental_throttle: 150,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     onError: (err) => {
       console.error("[GameChat] Error:", err);
@@ -163,12 +164,19 @@ export function useGameChat({
     }
   }, [sessionId, setMessages]);
 
-  // Persist messages to localStorage when they change
+  // Persist messages to localStorage when streaming completes (debounced)
+  const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
   useEffect(() => {
     if (messages.length > 0 && status === "ready") {
-      saveChatHistory(sessionId, messages);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
+        saveChatHistory(sessionId, messages);
+      }, 500);
     }
-  }, [messages, sessionId, status]);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [status, sessionId]); // Only trigger on status change, not every message
 
   const isStreaming = status === "streaming" || status === "submitted";
 
