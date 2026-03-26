@@ -1,7 +1,7 @@
 "use client";
 
-import { useReducer, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useReducer, useCallback, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
@@ -34,7 +34,30 @@ import {
  */
 export default function NewSoloClient() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [state, dispatch] = useReducer(wizardReducer, initialWizardState);
+
+  // Pre-select world from query param (e.g., /solo/new?worldId=abc)
+  const preselectedRef = useRef(false);
+  useEffect(() => {
+    if (preselectedRef.current) return;
+    const worldId = searchParams.get("worldId");
+    if (worldId && !state.worldId) {
+      preselectedRef.current = true;
+      // Fetch world name for display
+      fetch(`/api/worlds/${worldId}/archetypes`)
+        .then((r) => (r.ok ? fetch(`/api/worlds`).then((r2) => r2.json()) : null))
+        .then((data) => {
+          if (!data?.worlds) return;
+          const world = data.worlds.find((w: { id: string }) => w.id === worldId);
+          if (world) {
+            dispatch({ type: "SELECT_WORLD", worldId, worldName: world.name });
+            dispatch({ type: "NEXT" });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [searchParams, state.worldId]);
 
   // Navigation handlers
   const handleNext = useCallback(() => {

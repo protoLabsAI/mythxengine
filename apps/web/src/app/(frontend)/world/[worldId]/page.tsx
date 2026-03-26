@@ -48,7 +48,9 @@ export default function WorldPage() {
 
         // Check if world actually exists
         if (!worldData.exists) {
-          setError("This world does not exist yet. It may still be generating, or generation may have failed.");
+          setError(
+            "This world does not exist yet. It may still be generating, or generation may have failed."
+          );
         }
       } catch (err) {
         console.error("Failed to fetch world data:", err);
@@ -63,19 +65,8 @@ export default function WorldPage() {
   }, [worldId]);
 
   const handleNewSession = () => {
-    // Generate UUID with fallback for older browsers
-    let sessionId: string;
-    try {
-      sessionId = crypto.randomUUID();
-    } catch {
-      // Fallback: generate a simple UUID v4
-      sessionId = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-        const r = Math.random() * 16 | 0;
-        const v = c === 'x' ? r : (r & 0x3 | 0x8);
-        return v.toString(16);
-      });
-    }
-    router.push(`/world/${worldId}/session/${sessionId}`);
+    // Redirect to solo wizard with world pre-selected
+    router.push(`/solo/new?worldId=${worldId}`);
   };
 
   return (
@@ -104,8 +95,17 @@ export default function WorldPage() {
           {/* New Session Button */}
           <section className="mb-8">
             {world?.exists === false ? (
-              <div className={cn(pixelSurface, "rounded-none p-6 text-center border-[var(--destructive)]/50")}>
-                <Icon name="ui-warning" size="lg" className="mx-auto mb-3 text-[var(--destructive)]" />
+              <div
+                className={cn(
+                  pixelSurface,
+                  "rounded-none p-6 text-center border-[var(--destructive)]/50"
+                )}
+              >
+                <Icon
+                  name="ui-warning"
+                  size="lg"
+                  className="mx-auto mb-3 text-[var(--destructive)]"
+                />
                 <p className="font-pixel text-sm text-[var(--destructive)] mb-2">World Not Ready</p>
                 <p className="text-xs text-[var(--foreground-muted)] mb-4">
                   {error || "This world pack has not been created yet."}
@@ -150,7 +150,11 @@ export default function WorldPage() {
               </div>
             ) : sessions.length === 0 ? (
               <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>
-                <Icon name="ui-folder" size="lg" className="mx-auto mb-3 text-[var(--foreground-muted)]/50" />
+                <Icon
+                  name="ui-folder"
+                  size="lg"
+                  className="mx-auto mb-3 text-[var(--foreground-muted)]/50"
+                />
                 <p className="font-pixel text-sm text-[var(--foreground-muted)]">
                   No previous sessions in this world.
                 </p>
@@ -161,11 +165,7 @@ export default function WorldPage() {
             ) : (
               <div className="space-y-3">
                 {sessions.map((session) => (
-                  <SessionCard
-                    key={session.id}
-                    session={session}
-                    worldId={worldId}
-                  />
+                  <SessionCard key={session.id} session={session} worldId={worldId} />
                 ))}
               </div>
             )}
@@ -176,13 +176,7 @@ export default function WorldPage() {
   );
 }
 
-function SessionCard({
-  session,
-  worldId,
-}: {
-  session: Session;
-  worldId: string;
-}) {
+function SessionCard({ session, worldId }: { session: Session; worldId: string }) {
   const displayId = `${session.id.slice(0, 8)}...`;
 
   return (
