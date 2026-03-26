@@ -62,18 +62,18 @@ const EXAMPLE_PROMPTS: Array<{
     label: "Portrait: Scrap Hauler",
     type: "portrait",
     prompt:
-      "16-bit pixel art, retro RPG style, post-apocalyptic ruins, muted earth tones, character portrait, The Scrap Hauler, massive figure wrapped in stitched-together tarps and rubber sheeting with a cracked welding mask, bust shot, head and shoulders, detailed face, expressive eyes, dramatic directional lighting, gritty, desperate, survival, sharp pixels, clean edges",
+      "16-bit pixel art, retro RPG style, post-apocalyptic ruins, muted earth tones, The Scrap Hauler, weathered face behind a cracked welding mask, heavy tarp-wrapped shoulders, oil-blackened hands, dramatic lighting, gritty, desperate, survival, sharp pixels, clean edges",
     negative:
-      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, multiple characters, full body, background clutter, busy background",
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, multiple characters, background clutter, busy background",
     resolution: "Portrait (768x768)",
   },
   {
     label: "Portrait: Elven Ranger",
     type: "portrait",
     prompt:
-      "16-bit pixel art, retro RPG style, character portrait, Lyra Moonwhisper, pale-eyed elven ranger with silver-white hair and leaf-patterned armor, bust shot, head and shoulders, detailed face, expressive eyes, dramatic directional lighting, mystical, ancient forest, sharp pixels, clean edges",
+      "16-bit pixel art, retro RPG style, Lyra Moonwhisper, pale-eyed elven ranger with silver-white hair and leaf-patterned armor, dramatic lighting, mystical, ancient forest, sharp pixels, clean edges",
     negative:
-      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, multiple characters, full body, background clutter, busy background",
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, multiple characters, background clutter, busy background",
     resolution: "Portrait (768x768)",
   },
   {

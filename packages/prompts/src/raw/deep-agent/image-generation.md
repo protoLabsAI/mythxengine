@@ -62,7 +62,22 @@ if (result.imageUrl) {
 - If providing a custom `prompt`, be descriptive but concise
 - Include visual elements: lighting, color palette, mood
 - The style auto-layers: base pixel art + world aesthetic + entity description
-- For portraits, mention distinguishing features (scars, hair color, clothing)
+
+### Portrait Descriptions
+
+When calling `generate_portrait`, describe the character's **upper body appearance** — what you'd see from the shoulders up. Focus on face, expression, clothing/armor at shoulder level, and distinguishing features (scars, hair, headgear, masks).
+
+**DO:** "weathered face behind a cracked welding mask, heavy tarp-wrapped shoulders"
+**DON'T:** "massive figure wrapped in tarps dragging a shopping cart" (this creates a scene, not a portrait)
+
+The template handles framing — you just need to provide visual details at close range.
+
+### Item Descriptions
+
+When calling `generate_item_art`, describe the **physical object itself** — shape, material, color, distinguishing features. Keep it short (under 10 words after the item name).
+
+**DO:** "jagged short sword with a corroded edge"
+**DON'T:** "a legendary blade forged in the depths of Mount Korroth by the ancient dwarven smiths" (too narrative, SDXL needs visual keywords)
 
 ## Graceful Failure
 

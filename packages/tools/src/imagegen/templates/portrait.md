@@ -1,1 +1,1 @@
-{{STYLE_PREFIX}}, character portrait, {{SUBJECT}}, {{DESCRIPTION}}, bust shot, head and shoulders, detailed face, expressive eyes, dramatic directional lighting, {{TONE_KEYWORDS}}, sharp pixels, clean edges
+{{STYLE_PREFIX}}, {{SUBJECT}}, {{DESCRIPTION}}, dramatic lighting, {{TONE_KEYWORDS}}, sharp pixels, clean edges
