@@ -71,6 +71,7 @@ export function extractVisualDescription(description?: string): string {
 
 // ─── Internal ───────────────────────────────────────────────────────────────
 
+// Keys are from ImagePromptVariables (STYLE_PREFIX, SUBJECT, etc.) — always safe alphanumeric/underscore.
 function compileAndClean(template: string, variables: Record<string, string | undefined>): string {
   let result = template;
 

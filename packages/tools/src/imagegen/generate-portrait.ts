@@ -8,7 +8,7 @@
 
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool, type Character } from "@rpg-mcp/types";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import { generateAndSave } from "./pixelgen-client.js";
 import {
@@ -162,14 +162,11 @@ export const generatePortraitTool = defineSharedTool({
           role = npc.role;
         }
       } else if (input.characterId) {
-        // Look up player character from session
-        const chars = session.characters as
-          | Record<string, { name?: string; description?: string; archetypeId?: string }>
-          | undefined;
+        // Look up player character from session (name is on Character, visual description via input)
+        const chars = session.characters as Record<string, Character> | undefined;
         const char = chars?.[input.characterId];
         if (char) {
-          if (char.name) name = char.name;
-          if (char.description) description = char.description;
+          name = char.name;
         }
       }
 
