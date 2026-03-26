@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { useImageGen } from "@/hooks/useImageGen";
 import { ImageGenCompact } from "@/components/imagegen";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { Button } from "@/components/ui/button";
-import { GameSessionLayout } from "@/components/layouts";
+import { GameSessionLayout, PageHeader } from "@/components/layouts";
 
 export function ImageGenClient() {
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -48,36 +47,22 @@ export function ImageGenClient() {
   return (
     <GameSessionLayout preset="retro" frameVariant="simple">
       <div className="h-full flex flex-col bg-[var(--background)]">
-        {/* Compact header */}
-        <div
-          className="px-4 py-1.5 border-b-4 flex items-center justify-between flex-shrink-0"
-          style={{ background: "var(--primary)", borderColor: "var(--accent)" }}
-        >
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="font-pixel text-[10px] text-[var(--primary-foreground)]/60 hover:text-[var(--primary-foreground)] transition-none"
-              title="Back to menu"
+        <PageHeader
+          title="PIXEL GEN"
+          borderColor="var(--accent)"
+          nav={[{ label: "← MENU", href: "/" }]}
+          actions={
+            <Button
+              variant="secondary"
+              pixelFont
+              size="sm"
+              onClick={handleResetSession}
+              className="h-6 text-[8px]"
             >
-              &larr;
-            </Link>
-            <h1
-              className="font-pixel text-[10px] uppercase tracking-wider"
-              style={{ color: "var(--primary-foreground)" }}
-            >
-              Pixel Gen
-            </h1>
-          </div>
-          <Button
-            variant="secondary"
-            pixelFont
-            size="sm"
-            onClick={handleResetSession}
-            className="h-6 text-[8px]"
-          >
-            Reset
-          </Button>
-        </div>
+              Reset
+            </Button>
+          }
+        />
 
         {/* Image gen fills remaining space */}
         <div className="flex-1 min-h-0">

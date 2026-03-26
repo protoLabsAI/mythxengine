@@ -7,7 +7,7 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
 import { PixelWindow } from "@/components/fantasy";
-import { GameMenuLayout } from "@/components/layouts";
+import { GameMenuLayout, PageHeader } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   WorldCard,
@@ -165,41 +165,15 @@ export default function WorldsClient() {
   return (
     <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="none">
       <div className="h-full flex flex-col overflow-hidden">
-        {/* Header Bar */}
-        <header
-          className={cn(
-            "px-4 py-3 flex items-center justify-between",
-            "border-b-4 border-[var(--primary)]",
-            "bg-[var(--surface)]"
-          )}
-        >
-          <div className="flex items-center gap-3">
-            <Icon name="ui-globe" size="sm" className="text-[var(--primary)]" />
-            <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--primary)]">
-              WORLD MAP
-            </span>
-          </div>
-          <nav className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-            >
-              MENU
-            </Link>
-            <Link
-              href="/play"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-            >
-              PLAY
-            </Link>
-            <Link
-              href="/dashboard"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-            >
-              STATUS
-            </Link>
-          </nav>
-        </header>
+        <PageHeader
+          title="WORLD MAP"
+          icon="ui-globe"
+          nav={[
+            { label: "MENU", href: "/" },
+            { label: "PLAY", href: "/play" },
+            { label: "STATUS", href: "/dashboard" },
+          ]}
+        />
 
         {/* Main Content */}
         <ScrollArea

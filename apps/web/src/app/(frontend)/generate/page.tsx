@@ -2,12 +2,11 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
-import { GameMenuLayout } from "@/components/layouts";
+import { GameMenuLayout, PageHeader } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { GenerateInput } from "@/components/generate/generate-input";
 import { SuggestionBadges } from "@/components/generate/suggestion-badges";
@@ -178,41 +177,15 @@ export default function GeneratePage() {
   return (
     <GameMenuLayout preset="retro" frameVariant="ornate" screenEffect="vignette">
       <div className="h-full flex flex-col overflow-hidden">
-        {/* Header Bar */}
-        <header
-          className={cn(
-            "px-4 py-3 flex items-center justify-between",
-            "border-b-4 border-[var(--accent)]",
-            "bg-[var(--surface)]"
-          )}
-        >
-          <div className="flex items-center gap-3">
-            <Icon name="ui-star" size="sm" className="text-[var(--accent)]" />
-            <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--accent)]">
-              WORLD FORGE
-            </span>
-          </div>
-          <nav className="flex items-center gap-4">
-            <Link
-              href="/"
-              className={cn(
-                typo.bodyPixel,
-                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-              )}
-            >
-              MENU
-            </Link>
-            <Link
-              href="/worlds"
-              className={cn(
-                typo.bodyPixel,
-                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-              )}
-            >
-              WORLDS
-            </Link>
-          </nav>
-        </header>
+        <PageHeader
+          title="WORLD FORGE"
+          icon="ui-star"
+          borderColor="var(--accent)"
+          nav={[
+            { label: "MENU", href: "/" },
+            { label: "WORLDS", href: "/worlds" },
+          ]}
+        />
 
         {/* Main Content */}
         <ScrollArea
