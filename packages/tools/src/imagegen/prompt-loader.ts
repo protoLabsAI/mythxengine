@@ -49,7 +49,8 @@ export interface ImagePromptVariables {
  */
 export function compileImagePrompt(type: ImageType, variables: ImagePromptVariables): string {
   const template = loadTemplate(`${type}.md`);
-  return compileAndClean(template, variables);
+  const vars: Record<string, string | undefined> = { ...variables };
+  return compileAndClean(template, vars);
 }
 
 /**
