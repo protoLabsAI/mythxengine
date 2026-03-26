@@ -11,6 +11,11 @@ import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import { generateAndSave } from "./pixelgen-client.js";
+import {
+  compileImagePrompt,
+  getImageNegativePrompt,
+  extractVisualDescription,
+} from "./prompt-loader.js";
 
 /**
  * Input schema for generate_item_art
@@ -63,48 +68,6 @@ const RARITY_EFFECTS: Record<string, string> = {
   epic: "purple arcane energy",
   legendary: "golden radiant glow, divine light",
 };
-
-/**
- * Build an item art prompt from item data
- */
-function buildItemPrompt(
-  name: string,
-  description?: string,
-  itemType?: string,
-  rarity?: string,
-  style?: string,
-  worldAesthetic?: string
-): string {
-  const parts: string[] = [];
-
-  // Style prefix (from presets or custom)
-  const stylePrefix = resolveStylePrefix(style, worldAesthetic);
-  if (stylePrefix) parts.push(stylePrefix + " item icon");
-
-  // Item identity
-  parts.push(name);
-
-  if (itemType) {
-    parts.push(itemType);
-  }
-
-  if (description) {
-    const firstSentence = description.split(/[.!?]/)[0].trim();
-    if (firstSentence) {
-      parts.push(firstSentence);
-    }
-  }
-
-  // Rarity effect
-  if (rarity && RARITY_EFFECTS[rarity]) {
-    parts.push(RARITY_EFFECTS[rarity]);
-  }
-
-  // Quality boosters
-  parts.push("centered composition, dark background, detailed, fantasy item");
-
-  return parts.join(", ");
-}
 
 /**
  * Get item from session's world pack
@@ -170,11 +133,15 @@ export const generateItemArtTool = defineSharedTool({
     }
 
     // Load world aesthetic for style coherence
-    let worldAesthetic: string | undefined;
+    let worldVisualStyle: string | undefined;
+    let worldTone: string | undefined;
     if (worldPackId) {
       const worldPack = await ctx.worldPacks.get(worldPackId);
-      worldAesthetic = (worldPack as { meta?: { aesthetic?: { visualStyle?: string } } } | null)
-        ?.meta?.aesthetic?.visualStyle;
+      const aesthetic = (
+        worldPack as { meta?: { aesthetic?: { visualStyle?: string; tone?: string } } } | null
+      )?.meta?.aesthetic;
+      worldVisualStyle = aesthetic?.visualStyle;
+      worldTone = aesthetic?.tone;
     }
 
     // Build prompt
@@ -182,45 +149,43 @@ export const generateItemArtTool = defineSharedTool({
 
     if (input.prompt) {
       imagePrompt = input.prompt;
-    } else if (input.itemId) {
-      const item = getItem(session, input.itemId);
-      if (item) {
-        imagePrompt = buildItemPrompt(
-          item.name,
-          item.description,
-          item.type ?? input.itemType,
-          item.rarity ?? input.rarity,
-          input.style,
-          worldAesthetic
-        );
-      } else {
-        imagePrompt = buildItemPrompt(
-          input.name || input.itemId,
-          input.description,
-          input.itemType,
-          input.rarity,
-          input.style,
-          worldAesthetic
-        );
-      }
     } else {
-      imagePrompt = buildItemPrompt(
-        input.name || "mysterious item",
-        input.description,
-        input.itemType,
-        input.rarity,
-        input.style,
-        worldAesthetic
-      );
+      let itemName = input.name || "mysterious item";
+      let itemDesc = input.description;
+      let itemType = input.itemType;
+      let rarity = input.rarity;
+
+      if (input.itemId) {
+        const item = getItem(session, input.itemId);
+        if (item) {
+          itemName = item.name;
+          itemDesc = item.description;
+          itemType = item.type ?? input.itemType;
+          rarity = item.rarity ?? input.rarity;
+        }
+      }
+
+      const stylePrefix = resolveStylePrefix(input.style, worldVisualStyle);
+      const descParts = [itemType, extractVisualDescription(itemDesc)].filter(Boolean).join(", ");
+
+      imagePrompt = compileImagePrompt("item", {
+        STYLE_PREFIX: stylePrefix,
+        SUBJECT: itemName,
+        DESCRIPTION: descParts,
+        TONE_KEYWORDS: worldTone,
+        RARITY_EFFECT: RARITY_EFFECTS[rarity ?? ""] || "",
+      });
     }
 
     const requestId = randomUUID();
     const quality = input.quality || "lightning";
+    const negativePrompt = getImageNegativePrompt("item");
 
     try {
       const result = await generateAndSave(
         {
           prompt: imagePrompt,
+          negativePrompt,
           width: RESOLUTION_PRESETS.icon.width,
           height: RESOLUTION_PRESETS.icon.height,
           worldPackId: worldPackId || undefined,
@@ -232,6 +197,15 @@ export const generateItemArtTool = defineSharedTool({
         },
         { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
       );
+
+      ctx.onImageGenerated?.({
+        type: "item",
+        prompt: imagePrompt,
+        negativePrompt,
+        entityId: input.itemId,
+        generationTimeMs: result.generationTimeMs,
+        seed: result.seed,
+      });
 
       return {
         requestId,
