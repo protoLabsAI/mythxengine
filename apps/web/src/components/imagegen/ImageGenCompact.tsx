@@ -50,6 +50,70 @@ const RESOLUTION_PRESETS: Record<string, { width: number; height: number }> = {
 const DEFAULT_NEGATIVE_PROMPT =
   "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
 
+/** Example prompts compiled from the SDXL-optimized templates — for testing each image type */
+const EXAMPLE_PROMPTS: Array<{
+  label: string;
+  type: "portrait" | "scene" | "item";
+  prompt: string;
+  negative: string;
+  resolution: string;
+}> = [
+  {
+    label: "Portrait: Scrap Hauler",
+    type: "portrait",
+    prompt:
+      "16-bit pixel art, retro RPG style, post-apocalyptic ruins, muted earth tones, character portrait, The Scrap Hauler, massive figure wrapped in stitched-together tarps and rubber sheeting with a cracked welding mask, bust shot, head and shoulders, detailed face, expressive eyes, dramatic directional lighting, gritty, desperate, survival, sharp pixels, clean edges",
+    negative:
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, multiple characters, full body, background clutter, busy background",
+    resolution: "Portrait (768x768)",
+  },
+  {
+    label: "Portrait: Elven Ranger",
+    type: "portrait",
+    prompt:
+      "16-bit pixel art, retro RPG style, character portrait, Lyra Moonwhisper, pale-eyed elven ranger with silver-white hair and leaf-patterned armor, bust shot, head and shoulders, detailed face, expressive eyes, dramatic directional lighting, mystical, ancient forest, sharp pixels, clean edges",
+    negative:
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, multiple characters, full body, background clutter, busy background",
+    resolution: "Portrait (768x768)",
+  },
+  {
+    label: "Scene: Ruined Street",
+    type: "scene",
+    prompt:
+      "16-bit pixel art, retro RPG style, post-apocalyptic ruins, muted earth tones, wide establishing shot, Greer Street, narrow street choked with debris between leaning buildings, fog clinging to the ground, desolate atmosphere, cracked asphalt, dead cars, collapsed storefronts, environmental depth, atmospheric perspective, gritty, desperate, survival, detailed environment, sharp pixels",
+    negative:
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, close-up, character focus, text overlay, UI elements",
+    resolution: "Scene (1024x768)",
+  },
+  {
+    label: "Scene: Fantasy Tavern",
+    type: "scene",
+    prompt:
+      "16-bit pixel art, retro RPG style, wide establishing shot, The Gilded Flagon, warm candlelit interior of a medieval tavern with wooden beams and a roaring hearth, cozy atmosphere, ale barrels, hanging lanterns, stone fireplace, environmental depth, atmospheric perspective, warm, inviting, detailed environment, sharp pixels",
+    negative:
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, close-up, character focus, text overlay, UI elements",
+    resolution: "Scene (1024x768)",
+  },
+  {
+    label: "Item: Crystal Core",
+    type: "item",
+    prompt:
+      "16-bit pixel art, retro RPG style, item icon, Crystal Signal Core, pulsing blue-white crystalline orb webbed with hair-thin filaments, centered composition, floating, dark background, rim lighting, blue magical aura, sharp pixels, clean edges",
+    negative:
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, character, hand holding, busy background, cropped",
+    resolution: "Icon (512x512)",
+  },
+  {
+    label: "Item: Rusty Blade",
+    type: "item",
+    prompt:
+      "16-bit pixel art, retro RPG style, item icon, Rusty Scavenger's Blade, jagged short sword with a corroded edge and wrapped leather grip, centered composition, floating, dark background, rim lighting, sharp pixels, clean edges",
+    negative:
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, character, hand holding, busy background, cropped",
+    resolution: "Icon (512x512)",
+  },
+];
+
 const PHASE_LABELS: Record<ImageGenProgress["phase"], string> = {
   idle: "Ready",
   queued: "Queued",
@@ -207,6 +271,31 @@ export function ImageGenCompact({
         </div>
         <ScrollArea variant="pixel" className="flex-1 min-h-0">
           <div className="p-3 space-y-3">
+            {/* Example prompts */}
+            <div className="space-y-0.5">
+              <label className={cn(typo.label, "text-[var(--foreground-muted)]")}>Examples</label>
+              <div className="flex flex-wrap gap-1">
+                {EXAMPLE_PROMPTS.map((ex) => (
+                  <button
+                    key={ex.label}
+                    type="button"
+                    onClick={() => {
+                      setPrompt(ex.prompt);
+                      setNegativePrompt(ex.negative);
+                      setResolution(ex.resolution);
+                    }}
+                    className={cn(
+                      "px-2 py-0.5 border border-[var(--foreground-muted)]/20 text-[var(--foreground-muted)]",
+                      "hover:border-[var(--accent)]/50 hover:text-[var(--accent)]",
+                      typo.secondary
+                    )}
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Prompt */}
             <div className="space-y-0.5">
               <label className={cn(typo.label, "text-[var(--foreground-muted)]")}>Prompt</label>
