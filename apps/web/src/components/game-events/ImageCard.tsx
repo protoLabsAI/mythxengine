@@ -70,7 +70,7 @@ export function ImageCard({
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       className={cn(
-        "my-2 rounded-none border-2 bg-[var(--surface)] overflow-hidden",
+        "my-2 rounded-none border-2 bg-[var(--surface)] overflow-hidden max-w-[320px]",
         "border-[var(--accent)]/40",
         className
       )}
@@ -87,10 +87,7 @@ export function ImageCard({
         <img
           src={imageUrl}
           alt={caption || entityName || `Generated ${imageType}`}
-          className={cn(
-            "w-full h-auto",
-            (isPortrait || isItem) && "aspect-square object-cover"
-          )}
+          className={cn("w-full h-auto", (isPortrait || isItem) && "aspect-square object-cover")}
           style={{ imageRendering: "pixelated" }}
         />
       </div>
@@ -99,14 +96,10 @@ export function ImageCard({
       {(entityName || caption) && (
         <div className="p-2 flex items-center justify-between">
           {entityName && (
-            <span className="text-sm font-pixel text-[var(--accent)]">
-              {entityName}
-            </span>
+            <span className="text-sm font-pixel text-[var(--accent)]">{entityName}</span>
           )}
           {caption && !entityName && (
-            <span className="text-xs text-[var(--foreground-secondary)] italic">
-              {caption}
-            </span>
+            <span className="text-xs text-[var(--foreground-secondary)] italic">{caption}</span>
           )}
           <span className="text-xs font-pixel text-[var(--foreground-muted)]">
             {TYPE_LABELS[imageType] ?? imageType}
@@ -115,9 +108,7 @@ export function ImageCard({
       )}
       {entityName && caption && (
         <div className="px-2 pb-2">
-          <span className="text-xs text-[var(--foreground-secondary)] italic">
-            {caption}
-          </span>
+          <span className="text-xs text-[var(--foreground-secondary)] italic">{caption}</span>
         </div>
       )}
     </PixelMotion>
