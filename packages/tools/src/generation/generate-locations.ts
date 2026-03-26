@@ -123,6 +123,7 @@ ${rulesSection}
 - Suggest encounters that might occur here
 - Place NPCs where appropriate
 - Include optional secrets for discovery
+- Include a visualDescription: one sentence describing what the place looks like — architecture, lighting, key visual features. Used for scene image generation.
 
 Output valid JSON only.`;
 
@@ -148,6 +149,7 @@ Output a JSON object:
       "id": "location:slug-name",
       "name": "Location Name",
       "description": "2-3 sentences describing the location",
+      "visualDescription": "One sentence physical appearance for image generation",
       "type": "settlement|dungeon|wilderness|landmark|building",
       "atmosphere": "Sensory details - what players see, hear, smell",
       "features": ["Notable feature 1", "Notable feature 2", "Notable feature 3"],

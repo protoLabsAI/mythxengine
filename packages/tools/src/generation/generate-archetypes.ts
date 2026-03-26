@@ -123,6 +123,7 @@ Design Guidelines:
 - Each archetype needs 2 unique features
 - Starting items should be 3-5 thematic items (reference by ID like "item:weapon-name")
 - Playstyle guidance should help players understand the archetype's role
+- Include a visualDescription: one sentence describing the physical appearance of a typical member of this class — build, clothing, equipment, distinguishing visual traits. Used for portrait generation.
 
 Output valid JSON only.`;
 
@@ -154,6 +155,7 @@ Output a JSON object:
       "name": "Archetype Name",
       "tagline": "Short hook",
       "description": "2-3 sentences describing the archetype",
+      "visualDescription": "One sentence physical appearance for image generation",
       "starting": {
         "abilities": { "STR": 0, "AGI": 0, "WIT": 0, "CON": 0 },
         "hp": 10,
