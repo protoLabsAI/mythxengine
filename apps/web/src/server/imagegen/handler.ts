@@ -15,7 +15,7 @@ import type { MediaEntry } from "@rpg-mcp/storage";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
 
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
+const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
 
 const mediaManager = new FileMediaManager(DATA_DIR);
 const worldMediaManager = new WorldMediaManager(DATA_DIR);

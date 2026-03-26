@@ -8,7 +8,7 @@
 import { randomUUID } from "crypto";
 import type { IWorldMediaManager, ISessionMediaManager } from "@rpg-mcp/types";
 
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
+const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
 
 export interface PixelgenParams {
   prompt: string;

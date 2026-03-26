@@ -15,7 +15,7 @@ const DEFAULT_NEGATIVE_PROMPT =
   "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
 const BASE_STYLE = "16-bit pixel art, retro RPG style";
 
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
+const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
 const worldMedia = new WorldMediaManager(DATA_DIR);
 
 export async function POST(
