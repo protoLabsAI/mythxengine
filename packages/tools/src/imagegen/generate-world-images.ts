@@ -167,6 +167,15 @@ export const generateWorldImagesTool = defineSharedTool({
               imageUrl = `/api/media/world/${input.packId}/${filename}`;
             }
 
+            ctx.onImageGenerated?.({
+              type: "portrait",
+              prompt,
+              negativePrompt,
+              entityId: archetypeId,
+              generationTimeMs: result.generationTimeMs,
+              seed: result.seed,
+            });
+
             generated++;
             details.push({
               entityType: "archetype",

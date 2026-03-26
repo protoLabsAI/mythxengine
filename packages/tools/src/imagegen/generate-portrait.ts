@@ -161,6 +161,16 @@ export const generatePortraitTool = defineSharedTool({
           description = npc.description;
           role = npc.role;
         }
+      } else if (input.characterId) {
+        // Look up player character from session
+        const chars = session.characters as
+          | Record<string, { name?: string; description?: string; archetypeId?: string }>
+          | undefined;
+        const char = chars?.[input.characterId];
+        if (char) {
+          if (char.name) name = char.name;
+          if (char.description) description = char.description;
+        }
       }
 
       const stylePrefix = resolveStylePrefix(input.style, worldVisualStyle);

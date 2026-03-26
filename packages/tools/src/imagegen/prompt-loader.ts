@@ -20,8 +20,7 @@ export type ImageType = "portrait" | "scene" | "item";
 const templateCache = new Map<string, string>();
 
 function loadTemplate(filename: string): string {
-  const cached = templateCache.get(filename);
-  if (cached) return cached;
+  if (templateCache.has(filename)) return templateCache.get(filename)!;
 
   const content = readFileSync(resolve(TEMPLATES_DIR, filename), "utf-8").trim();
   templateCache.set(filename, content);
