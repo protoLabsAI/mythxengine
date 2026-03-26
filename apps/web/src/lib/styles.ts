@@ -75,15 +75,15 @@ export const pixelPadding = {
  */
 export const typo = {
   /** Labels, stamps, badges — font-pixel, uppercase */
-  label: "font-pixel text-[var(--font-label)] uppercase",
+  label: "font-pixel text-[var(--typo-label)] uppercase",
   /** Secondary text, captions — font-pixel */
-  secondary: "font-pixel text-[var(--font-secondary)]",
+  secondary: "font-pixel text-[var(--typo-secondary)]",
   /** Body text — default font */
-  body: "text-[var(--font-body)]",
+  body: "text-[var(--typo-body)]",
   /** Body text — font-pixel */
-  bodyPixel: "font-pixel text-[var(--font-body)]",
+  bodyPixel: "font-pixel text-[var(--typo-body)]",
   /** Section headings — font-pixel, uppercase */
-  heading: "font-pixel text-[var(--font-heading)] uppercase tracking-wider",
+  heading: "font-pixel text-[var(--typo-heading)] uppercase tracking-wider",
   /** Page titles — font-pixel */
-  title: "font-pixel text-[var(--font-title)]",
+  title: "font-pixel text-[var(--typo-title)]",
 } as const;

@@ -4,24 +4,24 @@
  * Centralized font sizing with 3 user-adjustable scales (sm, md, lg).
  * Uses CSS custom properties so all components scale automatically.
  *
- * Usage in components:
- *   className="text-[var(--font-label)]"     // 8px default (labels, stamps)
- *   className="text-[var(--font-secondary)]"  // 9px default (secondary text)
- *   className="text-[var(--font-body)]"       // 10px default (body text)
- *   className="text-[var(--font-heading)]"    // 12px default (headings)
- *   className="text-[var(--font-title)]"      // 14px default (page titles)
+ * CSS vars use --typo-* prefix (not --font-*) to avoid collision
+ * with Tailwind's --font-body font-family variable.
  *
- * Or use the Tailwind classes:
- *   className="typo-label"      // font-pixel + label size + uppercase
- *   className="typo-secondary"  // font-pixel + secondary size
- *   className="typo-body"       // body size (no font-pixel)
- *   className="typo-heading"    // font-pixel + heading size + uppercase
+ * Usage in components:
+ *   className="text-[var(--typo-label)]"     // 8px default (labels, stamps)
+ *   className="text-[var(--typo-body)]"       // 10px default (body text)
+ *
+ * Or use the typo.* classes from lib/styles.ts:
+ *   className={typo.label}      // font-pixel + label size + uppercase
+ *   className={typo.body}       // body size (no font-pixel)
  */
 
 export type FontScale = "sm" | "md" | "lg";
 
+export type TypographyToken = "label" | "secondary" | "body" | "heading" | "title";
+
 /** Base sizes in px for each semantic token at each scale */
-export const FONT_SCALES: Record<FontScale, Record<string, number>> = {
+export const FONT_SCALES: Record<FontScale, Record<TypographyToken, number>> = {
   sm: {
     label: 7,
     secondary: 8,
@@ -65,10 +65,11 @@ export function setFontScale(scale: FontScale): void {
 
 /** Apply font scale as CSS custom properties on :root */
 export function applyFontScale(scale: FontScale): void {
+  if (typeof document === "undefined") return;
   const sizes = FONT_SCALES[scale];
   const root = document.documentElement;
   for (const [token, px] of Object.entries(sizes)) {
-    root.style.setProperty(`--font-${token}`, `${px}px`);
+    root.style.setProperty(`--typo-${token}`, `${px}px`);
   }
   root.dataset.fontScale = scale;
 }
@@ -79,13 +80,13 @@ export function applyFontScale(scale: FontScale): void {
  */
 export const font = {
   /** Labels, stamps, badges (8px at md) */
-  label: "var(--font-label)",
+  label: "var(--typo-label)",
   /** Secondary text, captions (9px at md) */
-  secondary: "var(--font-secondary)",
+  secondary: "var(--typo-secondary)",
   /** Body text, default (10px at md) */
-  body: "var(--font-body)",
+  body: "var(--typo-body)",
   /** Section headings (12px at md) */
-  heading: "var(--font-heading)",
+  heading: "var(--typo-heading)",
   /** Page titles (14px at md) */
-  title: "var(--font-title)",
+  title: "var(--typo-title)",
 } as const;

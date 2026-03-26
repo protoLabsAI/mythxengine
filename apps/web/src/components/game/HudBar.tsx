@@ -14,11 +14,7 @@ export interface HudBarProps {
 
 function HudDivider() {
   return (
-    <div
-      className="w-px self-stretch flex-shrink-0"
-      style={{ background: "var(--foreground-muted)", opacity: 0.3 }}
-      aria-hidden
-    />
+    <div className="w-px self-stretch flex-shrink-0 bg-[var(--foreground-muted)]/30" aria-hidden />
   );
 }
 
