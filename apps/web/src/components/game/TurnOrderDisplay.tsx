@@ -43,12 +43,7 @@ interface PlayerRowProps {
   position: number;
 }
 
-function PlayerRow({
-  entry,
-  isCurrentTurn,
-  isLocalPlayer,
-  position,
-}: PlayerRowProps) {
+function PlayerRow({ entry, isCurrentTurn, isLocalPlayer, position }: PlayerRowProps) {
   return (
     <PixelMotion
       steps={4}
@@ -56,8 +51,7 @@ function PlayerRow({
       animate={isCurrentTurn ? { x: [0, 3, 0] } : { x: 0 }}
       className={cn(
         "flex items-center gap-2 px-2 py-1.5 rounded-none",
-        isCurrentTurn &&
-          "bg-[var(--warning)]/10 border-l-4 border-[var(--warning)]",
+        isCurrentTurn && "bg-[var(--warning)]/10 border-l-4 border-[var(--warning)]",
         !isCurrentTurn && "border-l-4 border-transparent",
         isLocalPlayer && !isCurrentTurn && "bg-[var(--info)]/5"
       )}
@@ -91,11 +85,7 @@ function PlayerRow({
           </Badge>
         )}
         {isCurrentTurn && (
-          <PixelMotion
-            steps={2}
-            duration="normal"
-            animate={{ opacity: [1, 0.5, 1] }}
-          >
+          <PixelMotion steps={2} duration="normal" animate={{ opacity: [1, 0.5, 1] }}>
             <Badge variant="warning" size="sm">
               Active
             </Badge>
@@ -160,9 +150,7 @@ export function TurnOrderDisplay({
     );
   }
 
-  const isLocalPlayerTurn =
-    localPlayerId != null &&
-    turnSnapshot.currentPlayerId === localPlayerId;
+  const isLocalPlayerTurn = localPlayerId != null && turnSnapshot.currentPlayerId === localPlayerId;
 
   return (
     <div
@@ -294,10 +282,7 @@ export function TurnOrderBarMultiplayer({
       </div>
 
       {/* Divider */}
-      <div
-        className="flex-shrink-0 w-px self-stretch"
-        style={{ background: "var(--foreground-muted)", opacity: 0.3 }}
-      />
+      <div className="flex-shrink-0 w-px self-stretch bg-[var(--foreground-muted)]/30" />
 
       {/* Player pips */}
       <div className="flex items-center gap-1 flex-nowrap pl-1">
@@ -313,8 +298,7 @@ export function TurnOrderBarMultiplayer({
               animate={isCurrent ? { y: [0, -3, 0] } : { y: 0 }}
               className={cn(
                 "flex flex-col items-center gap-0.5 px-2 py-1 rounded-none min-w-[48px]",
-                isCurrent &&
-                  "bg-[var(--warning)]/15 border border-[var(--warning)]/50",
+                isCurrent && "bg-[var(--warning)]/15 border border-[var(--warning)]/50",
                 !isCurrent && "border border-[var(--foreground-muted)]/20"
               )}
             >
@@ -339,9 +323,7 @@ export function TurnOrderBarMultiplayer({
               )}
 
               {/* Active arrow */}
-              {isCurrent && (
-                <span className="text-[8px] text-[var(--warning)]">&#9650;</span>
-              )}
+              {isCurrent && <span className="text-[8px] text-[var(--warning)]">&#9650;</span>}
             </PixelMotion>
           );
         })}

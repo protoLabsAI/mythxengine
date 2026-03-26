@@ -284,10 +284,7 @@ export function CombatView({
         </div>
 
         {/* Vertical divider */}
-        <div
-          className="flex-shrink-0 w-px self-stretch"
-          style={{ background: "var(--foreground-muted)", opacity: 0.2 }}
-        />
+        <div className="flex-shrink-0 w-px self-stretch bg-[var(--foreground-muted)]/20" />
 
         {/* Right: action panel */}
         <div

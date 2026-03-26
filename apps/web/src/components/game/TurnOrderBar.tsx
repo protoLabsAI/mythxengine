@@ -21,13 +21,7 @@ export interface TurnOrderBarProps {
 /**
  * Individual pip in the turn order bar
  */
-function TurnPip({
-  combatant,
-  isCurrent,
-}: {
-  combatant: CombatantSnapshot;
-  isCurrent: boolean;
-}) {
+function TurnPip({ combatant, isCurrent }: { combatant: CombatantSnapshot; isCurrent: boolean }) {
   const isDead = combatant.hp <= 0;
 
   return (
@@ -62,9 +56,7 @@ function TurnPip({
       </span>
 
       {/* Current turn arrow */}
-      {isCurrent && (
-        <span className="text-[8px] text-[var(--warning)]">&#9650;</span>
-      )}
+      {isCurrent && <span className="text-[8px] text-[var(--warning)]">&#9650;</span>}
     </PixelMotion>
   );
 }
@@ -75,12 +67,7 @@ function TurnPip({
  * Sorted descending by initiative. The active combatant pulses with a warning-color
  * highlight. Dead combatants are faded with strikethrough.
  */
-export function TurnOrderBar({
-  combatants,
-  currentTurnId,
-  round,
-  className,
-}: TurnOrderBarProps) {
+export function TurnOrderBar({ combatants, currentTurnId, round, className }: TurnOrderBarProps) {
   const sorted = [...combatants].sort((a, b) => b.initiative - a.initiative);
 
   return (
@@ -102,16 +89,11 @@ export function TurnOrderBar({
         <span className="text-[8px] font-pixel text-[var(--error)] uppercase tracking-wide">
           Round
         </span>
-        <span className="text-sm font-pixel font-bold text-[var(--error)]">
-          {round}
-        </span>
+        <span className="text-sm font-pixel font-bold text-[var(--error)]">{round}</span>
       </div>
 
       {/* Divider */}
-      <div
-        className="flex-shrink-0 w-px self-stretch"
-        style={{ background: "var(--foreground-muted)", opacity: 0.3 }}
-      />
+      <div className="flex-shrink-0 w-px self-stretch bg-[var(--foreground-muted)]/30" />
 
       {/* Turn pips */}
       <div className="flex items-center gap-1 flex-nowrap pl-1">
