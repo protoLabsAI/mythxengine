@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { pixelSurface } from "@/lib/styles";
+import { pixelSurface, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import type { CharacterSnapshot, TimeSnapshot } from "@rpg-mcp/types";
 
@@ -14,11 +14,7 @@ export interface HudBarProps {
 
 function HudDivider() {
   return (
-    <div
-      className="w-px self-stretch flex-shrink-0"
-      style={{ background: "var(--foreground-muted)", opacity: 0.3 }}
-      aria-hidden
-    />
+    <div className="w-px self-stretch flex-shrink-0 bg-[var(--foreground-muted)]/30" aria-hidden />
   );
 }
 
@@ -33,10 +29,7 @@ export function HudBar({ character, time, location, className }: HudBarProps) {
     >
       {character && (
         <div className="flex items-center gap-2 min-w-0 flex-shrink-0">
-          <span
-            className="font-pixel text-[10px] uppercase tracking-wider whitespace-nowrap"
-            style={{ color: "var(--foreground)" }}
-          >
+          <span className={cn(typo.heading, "whitespace-nowrap text-[var(--foreground)]")}>
             {character.name}
           </span>
           <HPBar
@@ -46,10 +39,7 @@ export function HudBar({ character, time, location, className }: HudBarProps) {
             showValue={false}
             className="w-14"
           />
-          <span
-            className="font-pixel text-[9px] whitespace-nowrap"
-            style={{ color: "var(--foreground-muted)" }}
-          >
+          <span className={cn(typo.secondary, "whitespace-nowrap text-[var(--foreground-muted)]")}>
             {character.hp}/{character.maxHp}
           </span>
           {character.conditions && character.conditions.length > 0 && (
@@ -59,7 +49,7 @@ export function HudBar({ character, time, location, className }: HudBarProps) {
                 {character.conditions.map((c) => (
                   <span
                     key={c}
-                    className="font-pixel text-[8px] uppercase px-1 py-0.5"
+                    className={cn(typo.label, "px-1 py-0.5")}
                     style={{
                       color: "var(--error)",
                       background: "var(--error-bg, rgba(255,0,0,0.1))",
@@ -79,8 +69,10 @@ export function HudBar({ character, time, location, className }: HudBarProps) {
 
       {time && (
         <span
-          className="font-pixel text-[10px] uppercase tracking-wider whitespace-nowrap flex-shrink-0"
-          style={{ color: "var(--foreground-secondary)" }}
+          className={cn(
+            typo.heading,
+            "whitespace-nowrap flex-shrink-0 text-[var(--foreground-secondary)]"
+          )}
         >
           {time.formatted}
         </span>
@@ -88,8 +80,10 @@ export function HudBar({ character, time, location, className }: HudBarProps) {
 
       {location && (
         <span
-          className="font-pixel text-[10px] whitespace-nowrap flex-shrink-0 max-w-[160px] truncate"
-          style={{ color: "var(--foreground-muted)" }}
+          className={cn(
+            typo.bodyPixel,
+            "whitespace-nowrap flex-shrink-0 max-w-[160px] truncate text-[var(--foreground-muted)]"
+          )}
           title={location}
         >
           {location}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
-import { pixelSurfaceInteractive } from "@/lib/styles";
+import { pixelSurfaceInteractive, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { StressBarCompact } from "./StressBar";
 import { ConditionBadge } from "./ConditionBadge";
@@ -176,7 +176,7 @@ export function PlayerCharacterPanel({
       {/* Name */}
       <div className="text-center">
         <span
-          className="font-pixel text-[9px] uppercase tracking-wider truncate block"
+          className={cn(typo.heading, "truncate block")}
           style={{ color: "var(--info)" }}
           title={character.name}
         >
@@ -194,7 +194,7 @@ export function PlayerCharacterPanel({
           className="w-full"
         />
         <span
-          className="font-pixel text-[8px] block text-center mt-0.5"
+          className={cn(typo.secondary, "block text-center mt-0.5")}
           style={{ color: "var(--foreground-muted)" }}
         >
           {character.hp}/{character.maxHp}
@@ -218,7 +218,7 @@ export function PlayerCharacterPanel({
           ))}
           {extraConditions > 0 && (
             <span
-              className="font-pixel text-[8px]"
+              className={typo.secondary}
               style={{ color: "var(--foreground-muted)" }}
               title={character.conditions.slice(3).join(", ")}
             >
@@ -231,7 +231,7 @@ export function PlayerCharacterPanel({
       {/* Equipped Weapon */}
       {weaponName && (
         <div
-          className="text-center font-pixel text-[7px] truncate"
+          className={cn(typo.label, "text-center truncate")}
           style={{ color: "var(--foreground-muted)" }}
           title={weaponName}
         >
@@ -304,7 +304,7 @@ export function PartyMemberPanel({
       {/* Name */}
       <div className="text-center">
         <span
-          className="font-pixel text-[8px] uppercase tracking-wider truncate block"
+          className={cn(typo.label, "truncate block")}
           style={{ color: isDead ? "var(--error)" : "var(--foreground-secondary)" }}
           title={character.name}
         >

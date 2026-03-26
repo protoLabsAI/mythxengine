@@ -2,6 +2,8 @@
 
 import type { UIMessage } from "ai";
 import { filterLogMessages } from "@/utils/messageFilter";
+import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 
 export interface ToolActivityLogProps {
   messages: UIMessage[];
@@ -74,7 +76,7 @@ export function ToolActivityLog({ messages, className }: ToolActivityLogProps) {
           style={{ color: "var(--foreground-muted)" }}
         >
           <span className="text-[10px]">{entry.icon}</span>
-          <span className="font-pixel text-[8px] truncate">{entry.label}</span>
+          <span className={cn(typo.secondary, "truncate")}>{entry.label}</span>
         </div>
       ))}
     </div>

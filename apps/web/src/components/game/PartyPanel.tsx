@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { PCControlPanel } from "@/components/multiplayer/PCControlPanel";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
@@ -36,13 +37,13 @@ export function PartyPanel({ partyMembers, sessionId, className }: PartyPanelPro
               className="w-8 h-8 flex items-center justify-center flex-shrink-0 border border-[var(--primary)]/30"
               style={{ background: "var(--surface)" }}
             >
-              <span className="font-pixel text-[12px]">{member.name.charAt(0).toUpperCase()}</span>
+              <span className={typo.heading}>{member.name.charAt(0).toUpperCase()}</span>
             </div>
 
             {/* Name + HP + conditions */}
             <div className="flex-1 min-w-0">
               <span
-                className="font-pixel text-[9px] uppercase tracking-wider block truncate"
+                className={cn(typo.heading, "block truncate")}
                 style={{
                   color: member.hp <= 0 ? "var(--error)" : "var(--foreground)",
                 }}
@@ -58,7 +59,7 @@ export function PartyPanel({ partyMembers, sessionId, className }: PartyPanelPro
                   className="w-12"
                 />
                 <span
-                  className="font-pixel text-[8px] whitespace-nowrap"
+                  className={cn(typo.secondary, "whitespace-nowrap")}
                   style={{ color: "var(--foreground-muted)" }}
                 >
                   {member.hp}/{member.maxHp}
@@ -70,7 +71,7 @@ export function PartyPanel({ partyMembers, sessionId, className }: PartyPanelPro
                   {member.conditions.map((c) => (
                     <span
                       key={c}
-                      className="font-pixel text-[7px] uppercase px-1"
+                      className={cn(typo.label, "px-1")}
                       style={{
                         color: "var(--error)",
                         background: "var(--error-bg, rgba(255,0,0,0.1))",
@@ -86,7 +87,7 @@ export function PartyPanel({ partyMembers, sessionId, className }: PartyPanelPro
         ))
       ) : (
         <span
-          className="font-pixel text-[9px] text-center py-4"
+          className={cn(typo.secondary, "text-center py-4")}
           style={{ color: "var(--foreground-muted)" }}
         >
           No party members
@@ -95,10 +96,7 @@ export function PartyPanel({ partyMembers, sessionId, className }: PartyPanelPro
 
       {/* ── AI/Player control toggle ───────────────────────── */}
       <div className="border-t border-[var(--foreground-muted)]/20 pt-2 mt-1">
-        <span
-          className="font-pixel text-[8px] uppercase tracking-wider block mb-2"
-          style={{ color: "var(--foreground-muted)" }}
-        >
+        <span className={cn(typo.label, "block mb-2")} style={{ color: "var(--foreground-muted)" }}>
           Control
         </span>
         <PCControlPanel sessionId={sessionId} onClose={() => {}} />

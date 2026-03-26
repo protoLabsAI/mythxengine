@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
-import { pixelSurface } from "@/lib/styles";
+import { pixelSurface, typo } from "@/lib/styles";
 import type { ArchetypeData } from "./types";
 import { ArchetypePortrait } from "./ArchetypePortrait";
 
@@ -125,7 +125,7 @@ export function ArchetypeCard({ archetype, worldId, selected, onClick }: Archety
           />
           <div>
             <h3 className="font-pixel text-sm text-(--foreground)">{archetype.name}</h3>
-            <p className="text-[10px] text-(--foreground-muted)">{archetype.tagline}</p>
+            <p className={cn(typo.body, "text-(--foreground-muted)")}>{archetype.tagline}</p>
           </div>
         </div>
         {selected && (
@@ -144,7 +144,8 @@ export function ArchetypeCard({ archetype, worldId, selected, onClick }: Archety
           <span
             key={ability}
             className={cn(
-              "font-pixel text-[9px] px-1.5 py-0.5",
+              typo.secondary,
+              "px-1.5 py-0.5",
               "bg-(--surface-elevated) border border-(--foreground-muted)/20",
               "rounded-none"
             )}
@@ -160,8 +161,8 @@ export function ArchetypeCard({ archetype, worldId, selected, onClick }: Archety
       {/* HP bar */}
       <div className="mb-3">
         <div className="flex items-center gap-2 mb-1">
-          <span className="font-pixel text-[9px] text-(--foreground-muted)">HP</span>
-          <span className="font-pixel text-[9px] text-(--foreground)">{starting.hp}</span>
+          <span className={cn(typo.secondary, "text-(--foreground-muted)")}>HP</span>
+          <span className={cn(typo.secondary, "text-(--foreground)")}>{starting.hp}</span>
         </div>
         <div className="h-2 bg-(--surface-elevated) border border-(--foreground-muted)/20 rounded-none overflow-hidden">
           <div
@@ -179,7 +180,10 @@ export function ArchetypeCard({ archetype, worldId, selected, onClick }: Archety
             tabIndex={0}
             onClick={handleToggleExpand}
             onKeyDown={handleToggleExpand}
-            className="flex items-center gap-1 text-[10px] font-pixel text-(--foreground-muted) hover:text-(--foreground) w-full cursor-pointer"
+            className={cn(
+              typo.bodyPixel,
+              "flex items-center gap-1 text-(--foreground-muted) hover:text-(--foreground) w-full cursor-pointer"
+            )}
             aria-expanded={expanded}
           >
             <Icon name={expanded ? "ui-arrow-down" : "ui-arrow-right"} size="xs" aria-hidden />

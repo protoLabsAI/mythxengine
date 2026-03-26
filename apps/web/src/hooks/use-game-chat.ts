@@ -145,7 +145,6 @@ export function useGameChat({
   const { messages, sendMessage, stop, status, setMessages, addToolOutput, error } = useChat({
     id: sessionId,
     transport,
-    // experimental_throttle: 100,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     onError: (err) => {
       console.error("[GameChat] Error:", err);

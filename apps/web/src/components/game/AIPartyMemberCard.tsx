@@ -4,7 +4,7 @@ import { PixelCard } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import type { CharacterSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
-import { pixelSurface } from "@/lib/styles";
+import { pixelSurface, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { ConditionList } from "./ConditionBadge";
 
@@ -84,7 +84,8 @@ export function AIPartyMemberCard({
         </span>
         <span
           className={cn(
-            "text-[8px] font-pixel px-1.5 py-0.5 rounded-none",
+            typo.secondary,
+            "px-1.5 py-0.5 rounded-none",
             "bg-[var(--primary)]/20 text-[var(--primary)]",
             "border border-[var(--primary)]/30",
             "flex items-center gap-1"
@@ -96,48 +97,27 @@ export function AIPartyMemberCard({
       </div>
 
       {/* HP Bar */}
-      <HPBar
-        current={hp}
-        max={maxHp}
-        variant="compact"
-        showValue={false}
-        className="mb-1.5"
-      />
+      <HPBar current={hp} max={maxHp} variant="compact" showValue={false} className="mb-1.5" />
 
       {/* HP text */}
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[10px] font-mono text-[var(--foreground-secondary)]">
+        <span className={cn(typo.body, "font-mono text-[var(--foreground-secondary)]")}>
           HP: {hp}/{maxHp}
         </span>
         {isCurrentTurn && (
-          <span className="text-[8px] font-pixel text-[var(--warning)]">
-            ACTING
-          </span>
+          <span className={cn(typo.secondary, "text-[var(--warning)]")}>ACTING</span>
         )}
-        {isDead && (
-          <span className="text-[8px] font-pixel text-[var(--error)]">
-            DOWN
-          </span>
-        )}
+        {isDead && <span className={cn(typo.secondary, "text-[var(--error)]")}>DOWN</span>}
       </div>
 
       {/* Conditions */}
       {conditions.length > 0 && (
-        <ConditionList
-          conditions={conditions}
-          variant="icon-only"
-          className="mb-1.5"
-        />
+        <ConditionList conditions={conditions} variant="icon-only" className="mb-1.5" />
       )}
 
       {/* Current action hint */}
       {currentAction && !isDead && (
-        <p
-          className={cn(
-            "text-[10px] italic truncate",
-            "text-[var(--foreground-muted)]"
-          )}
-        >
+        <p className={cn(typo.body, "italic truncate", "text-[var(--foreground-muted)]")}>
           {currentAction}
         </p>
       )}

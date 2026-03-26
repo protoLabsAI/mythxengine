@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
-import { pixelSurface } from "@/lib/styles";
+import { pixelSurface, typo } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -153,7 +153,8 @@ export function CharacterNameStep({
               className={cn(
                 "inline-flex items-center gap-1.5 px-2 py-1",
                 "bg-(--surface) border border-(--foreground-muted)/30",
-                "font-pixel text-[9px] text-(--foreground-muted)",
+                typo.secondary,
+                "text-(--foreground-muted)",
                 "rounded-none"
               )}
             >
@@ -166,7 +167,8 @@ export function CharacterNameStep({
               className={cn(
                 "inline-flex items-center gap-1.5 px-2 py-1",
                 "bg-(--accent)/10 border border-(--accent)/30",
-                "font-pixel text-[9px] text-(--accent)",
+                typo.secondary,
+                "text-(--accent)",
                 "rounded-none"
               )}
             >
@@ -181,7 +183,7 @@ export function CharacterNameStep({
       <div className="space-y-2">
         <label
           htmlFor="character-name"
-          className="block font-pixel text-[10px] text-(--foreground-muted)"
+          className={cn("block", typo.bodyPixel, "text-(--foreground-muted)")}
         >
           Character Name
         </label>
@@ -214,7 +216,7 @@ export function CharacterNameStep({
           )}
         </div>
         {validationError && (
-          <p id="name-error" className="font-pixel text-[10px] text-(--destructive)" role="alert">
+          <p id="name-error" className={cn(typo.bodyPixel, "text-(--destructive)")} role="alert">
             {validationError}
           </p>
         )}
@@ -224,7 +226,7 @@ export function CharacterNameStep({
       {(suggestions.length > 0 || loadingSuggestions) && (
         <div className={cn(pixelSurface, "rounded-none p-4")}>
           <div className="flex items-center justify-between mb-3">
-            <span className="font-pixel text-[10px] text-(--foreground-muted)">
+            <span className={cn(typo.bodyPixel, "text-(--foreground-muted)")}>
               Need inspiration?
             </span>
             <PixelButton
@@ -241,7 +243,9 @@ export function CharacterNameStep({
           </div>
           <div className="flex flex-wrap gap-2">
             {loadingSuggestions ? (
-              <span className="text-[10px] text-(--foreground-muted)">Loading suggestions...</span>
+              <span className={cn(typo.body, "text-(--foreground-muted)")}>
+                Loading suggestions...
+              </span>
             ) : (
               suggestions.map((name) => (
                 <PixelButton
@@ -249,7 +253,7 @@ export function CharacterNameStep({
                   onClick={() => handleSuggestionClick(name)}
                   className={cn(
                     "px-3 py-1.5 rounded-none",
-                    "font-pixel text-[10px]",
+                    typo.bodyPixel,
                     "bg-(--surface-elevated) border border-(--foreground-muted)/30",
                     "text-(--foreground-muted) hover:text-(--foreground)",
                     "hover:border-(--primary)/50",
@@ -271,7 +275,7 @@ export function CharacterNameStep({
             <Icon name="ui-user" size="md" className="text-(--primary)" />
             <span className="font-pixel text-sm text-(--foreground)">{characterName.trim()}</span>
           </div>
-          <p className="text-[10px] text-(--foreground-muted)">
+          <p className={cn(typo.body, "text-(--foreground-muted)")}>
             {archetypeName} of {worldName}
           </p>
         </div>

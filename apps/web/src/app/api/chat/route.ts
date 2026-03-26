@@ -241,7 +241,6 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(20),
-      // experimental_transform: smoothStream({ chunking: "word" }),
     });
 
     return result.toUIMessageStreamResponse();

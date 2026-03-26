@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { GameMenuLayout } from "@/components/layouts";
-import { pixelSurface } from "@/lib/styles";
+import { pixelSurface, typo } from "@/lib/styles";
 import { cn } from "@/lib/utils";
 
 interface Session {
@@ -158,7 +158,7 @@ export default function WorldPage() {
                 <p className="font-pixel text-sm text-[var(--foreground-muted)]">
                   No previous sessions in this world.
                 </p>
-                <p className="font-pixel text-[10px] text-[var(--foreground-muted)]/70 mt-2">
+                <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]/70 mt-2")}>
                   Start a new session to begin your adventure!
                 </p>
               </div>
@@ -198,7 +198,7 @@ function SessionCard({ session, worldId }: { session: Session; worldId: string }
         </div>
         <div className="flex items-center gap-2">
           {session.lastPlayed && (
-            <span className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+            <span className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]")}>
               {new Date(session.lastPlayed).toLocaleDateString()}
             </span>
           )}

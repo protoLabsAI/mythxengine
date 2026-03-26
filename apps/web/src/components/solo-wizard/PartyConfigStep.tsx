@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
-import { pixelSurface } from "@/lib/styles";
+import { pixelSurface, typo } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
 import type { ArchetypeData, PartyMember, PlaystyleOption } from "./types";
 
@@ -113,11 +113,9 @@ function ToggleSwitch({
         />
       </div>
       <div className="flex-1">
-        <span className="font-pixel text-sm text-(--foreground) block">
-          {label}
-        </span>
+        <span className="font-pixel text-sm text-(--foreground) block">{label}</span>
         {description && (
-          <span className="text-[10px] text-(--foreground-muted) block mt-0.5">
+          <span className={cn(typo.body, "text-(--foreground-muted) block mt-0.5")}>
             {description}
           </span>
         )}
@@ -160,12 +158,8 @@ function MiniArchetypeCard({
           className={selected ? "text-(--accent)" : "text-(--primary)"}
         />
         <div className="flex-1 min-w-0">
-          <h4 className="font-pixel text-[10px] text-(--foreground) truncate">
-            {archetype.name}
-          </h4>
-          <p className="text-[8px] text-(--foreground-muted) truncate">
-            {archetype.tagline}
-          </p>
+          <h4 className={cn(typo.bodyPixel, "text-(--foreground) truncate")}>{archetype.name}</h4>
+          <p className="text-[8px] text-(--foreground-muted) truncate">{archetype.tagline}</p>
         </div>
         {selected && (
           <Icon
@@ -188,10 +182,26 @@ const PLAYSTYLE_OPTIONS: {
   label: string;
   description: string;
 }[] = [
-  { value: "tactical", label: "Tactical", description: "Strategic, calculated decisions focused on optimal outcomes" },
-  { value: "roleplay", label: "Roleplay", description: "Deep character immersion and narrative-driven choices" },
-  { value: "cautious", label: "Cautious", description: "Careful, risk-averse, methodical approach" },
-  { value: "reckless", label: "Reckless", description: "Bold, high-risk actions and improvised solutions" },
+  {
+    value: "tactical",
+    label: "Tactical",
+    description: "Strategic, calculated decisions focused on optimal outcomes",
+  },
+  {
+    value: "roleplay",
+    label: "Roleplay",
+    description: "Deep character immersion and narrative-driven choices",
+  },
+  {
+    value: "cautious",
+    label: "Cautious",
+    description: "Careful, risk-averse, methodical approach",
+  },
+  {
+    value: "reckless",
+    label: "Reckless",
+    description: "Bold, high-risk actions and improvised solutions",
+  },
 ];
 
 /**
@@ -221,7 +231,7 @@ function PartyMemberPreview({
       {/* Archetype label + remove button */}
       <div className="flex items-center gap-2">
         <Icon name="ui-users" size="xs" className="text-(--accent)" />
-        <span className="font-pixel text-[9px] text-(--accent) flex-1 truncate">
+        <span className={cn(typo.secondary, "text-(--accent) flex-1 truncate")}>
           {member.archetypeName}
         </span>
         <button
@@ -248,9 +258,7 @@ function PartyMemberPreview({
 
       {/* Playstyle selector */}
       <div className="flex flex-col gap-1">
-        <span className="font-pixel text-[8px] text-(--foreground-muted) uppercase tracking-wide">
-          Playstyle
-        </span>
+        <span className={cn(typo.label, "tracking-wide")}>Playstyle</span>
         <div className="grid grid-cols-2 gap-1">
           {PLAYSTYLE_OPTIONS.map(({ value, label, description }) => (
             <button
@@ -262,7 +270,8 @@ function PartyMemberPreview({
               aria-pressed={activePlaystyle === value}
               className={cn(
                 "px-2 py-1 rounded-none border text-left transition-none",
-                "font-pixel text-[8px] leading-tight",
+                typo.secondary,
+                "leading-tight",
                 activePlaystyle === value
                   ? "bg-(--accent) border-(--accent) text-(--accent-foreground)"
                   : "bg-(--surface-elevated) border-(--foreground-muted)/30 text-(--foreground-muted) hover:border-(--primary)/50"
@@ -365,9 +374,7 @@ export function PartyConfigStep({
   }, [worldId]);
 
   // Filter out player's archetype from options
-  const availableArchetypes = archetypes.filter(
-    (a) => a.id !== playerArchetypeId
-  );
+  const availableArchetypes = archetypes.filter((a) => a.id !== playerArchetypeId);
 
   const handleArchetypeClick = useCallback(
     (archetype: ArchetypeData) => {
@@ -405,7 +412,7 @@ export function PartyConfigStep({
           {partyMembers.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-pixel text-[10px] text-(--foreground-muted)">
+                <span className={cn(typo.bodyPixel, "text-(--foreground-muted)")}>
                   Party Members ({partyMembers.length}/{maxPartySize})
                 </span>
               </div>
@@ -416,7 +423,9 @@ export function PartyConfigStep({
                     member={member}
                     onRemove={() => onRemoveMember(member.archetypeId)}
                     onNameChange={(name) => onSetMemberName(member.archetypeId, name)}
-                    onPlaystyleChange={(playstyle) => onSetMemberPlaystyle(member.archetypeId, playstyle)}
+                    onPlaystyleChange={(playstyle) =>
+                      onSetMemberPlaystyle(member.archetypeId, playstyle)
+                    }
                   />
                 ))}
               </div>
@@ -426,29 +435,19 @@ export function PartyConfigStep({
           {/* Available archetypes */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-pixel text-[10px] text-(--foreground-muted)">
-                {canAddMore
-                  ? "Select party members"
-                  : "Maximum party size reached"}
+              <span className={cn(typo.bodyPixel, "text-(--foreground-muted)")}>
+                {canAddMore ? "Select party members" : "Maximum party size reached"}
               </span>
               {loading && (
-                <span className="text-[10px] text-(--foreground-muted)">
-                  Loading...
-                </span>
+                <span className={cn(typo.body, "text-(--foreground-muted)")}>Loading...</span>
               )}
             </div>
 
             {/* Error state */}
             {error && (
               <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
-                <Icon
-                  name="ui-close"
-                  size="md"
-                  className="mx-auto mb-2 text-(--destructive)"
-                />
-                <p className="font-pixel text-[10px] text-(--destructive)">
-                  {error}
-                </p>
+                <Icon name="ui-close" size="md" className="mx-auto mb-2 text-(--destructive)" />
+                <p className={cn(typo.bodyPixel, "text-(--destructive)")}>{error}</p>
               </div>
             )}
 
@@ -456,13 +455,7 @@ export function PartyConfigStep({
             {loading && !error && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className={cn(
-                      pixelSurface,
-                      "rounded-none p-3 animate-pixel-pulse"
-                    )}
-                  >
+                  <div key={i} className={cn(pixelSurface, "rounded-none p-3 animate-pixel-pulse")}>
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 bg-(--foreground-muted)/20 rounded-none" />
                       <div className="flex-1">
@@ -479,9 +472,7 @@ export function PartyConfigStep({
             {!loading && !error && availableArchetypes.length > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {availableArchetypes.map((archetype) => {
-                  const isSelected = partyMembers.some(
-                    (m) => m.archetypeId === archetype.id
-                  );
+                  const isSelected = partyMembers.some((m) => m.archetypeId === archetype.id);
                   const isDisabled = !isSelected && !canAddMore;
 
                   return (
@@ -505,7 +496,7 @@ export function PartyConfigStep({
                   size="md"
                   className="mx-auto mb-2 text-(--foreground-muted)/50"
                 />
-                <p className="font-pixel text-[10px] text-(--foreground-muted)">
+                <p className={cn(typo.bodyPixel, "text-(--foreground-muted)")}>
                   No other archetypes available
                 </p>
               </div>
@@ -517,15 +508,9 @@ export function PartyConfigStep({
       {/* Solo play info */}
       {!partyEnabled && (
         <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
-          <Icon
-            name="ui-user"
-            size="lg"
-            className="mx-auto mb-3 text-(--primary)"
-          />
-          <p className="font-pixel text-sm text-(--foreground) mb-1">
-            Solo Adventure
-          </p>
-          <p className="text-[10px] text-(--foreground-muted)">
+          <Icon name="ui-user" size="lg" className="mx-auto mb-3 text-(--primary)" />
+          <p className="font-pixel text-sm text-(--foreground) mb-1">Solo Adventure</p>
+          <p className={cn(typo.body, "text-(--foreground-muted)")}>
             You&apos;ll face the world alone. You can always add companions later.
           </p>
         </div>

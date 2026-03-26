@@ -6,7 +6,7 @@ import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { getGenreIconId } from "@rpg-mcp/mythx-theme/icons";
 import { cn } from "@/lib/utils";
-import { pixelSurface } from "@/lib/styles";
+import { pixelSurface, typo } from "@/lib/styles";
 import {
   WorldFilters,
   WorldCardSkeleton,
@@ -85,9 +85,7 @@ function SelectableWorldCard({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <h3 className="font-pixel text-sm text-(--foreground) truncate">
-              {world.name}
-            </h3>
+            <h3 className="font-pixel text-sm text-(--foreground) truncate">{world.name}</h3>
             {selected && (
               <Icon
                 name="ui-check"
@@ -102,7 +100,8 @@ function SelectableWorldCard({
           {world.tier && (
             <span
               className={cn(
-                "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
+                typo.secondary,
+                "px-2 py-0.5 rounded-none border",
                 "bg-(--info)/20 text-(--info) border-current/30"
               )}
             >
@@ -114,7 +113,7 @@ function SelectableWorldCard({
 
       {/* Description */}
       {world.description && (
-        <p className="text-[10px] text-(--foreground-secondary) line-clamp-2">
+        <p className={cn(typo.body, "text-(--foreground-secondary) line-clamp-2")}>
           {world.description}
         </p>
       )}
@@ -275,14 +274,8 @@ export function WorldSelectionStep({
       {/* Error state */}
       {error && (
         <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>
-          <Icon
-            name="ui-close"
-            size="lg"
-            className="mx-auto mb-3 text-(--destructive)"
-          />
-          <p className="font-pixel text-sm text-(--destructive) mb-4">
-            {error}
-          </p>
+          <Icon name="ui-close" size="lg" className="mx-auto mb-3 text-(--destructive)" />
+          <p className="font-pixel text-sm text-(--destructive) mb-4">{error}</p>
           <PixelButton
             onClick={handleRetry}
             className={cn(
@@ -323,19 +316,13 @@ export function WorldSelectionStep({
       {/* Empty state */}
       {!loading && !error && filteredWorlds.length === 0 && (
         <div className={cn(pixelSurface, "rounded-none p-8 text-center")}>
-          <Icon
-            name="ui-search"
-            size="lg"
-            className="mx-auto mb-3 text-(--foreground-muted)/50"
-          />
+          <Icon name="ui-search" size="lg" className="mx-auto mb-3 text-(--foreground-muted)/50" />
           <p className="font-pixel text-sm text-(--foreground-muted)">
             No worlds match your filters
           </p>
           <button
             type="button"
-            onClick={() =>
-              setFilters({ search: "", genre: null, tier: null, sortBy: "name" })
-            }
+            onClick={() => setFilters({ search: "", genre: null, tier: null, sortBy: "name" })}
             className="mt-4 font-pixel text-xs text-(--primary) hover:underline"
           >
             Clear filters

@@ -19,6 +19,18 @@
 @import "tailwindcss";
 
 /* ============================================
+   Typography Scale (CSS custom properties)
+   Defaults to "md" scale. Updated by JS on load.
+   ============================================ */
+:root {
+  --typo-label: 8px;
+  --typo-secondary: 9px;
+  --typo-body: 10px;
+  --typo-heading: 12px;
+  --typo-title: 14px;
+}
+
+/* ============================================
    MythxEngine 16-Bit TTRPG Theme System
    ============================================ */
 
