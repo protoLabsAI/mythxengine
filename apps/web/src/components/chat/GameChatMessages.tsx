@@ -6,6 +6,8 @@ import { isToolUIPart, isTextUIPart, getToolName } from "ai";
 import type { DynamicToolUIPart } from "ai";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import ReactMarkdown from "react-markdown";
+import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
 
@@ -105,7 +107,12 @@ function UserBubble({ content }: { content: string }) {
       className="flex justify-end"
     >
       <div className="max-w-[85%] border-2 border-[var(--primary)]/40 bg-[var(--primary)]/15 rounded-none">
-        <div className="px-3 py-1 border-b-2 border-[var(--primary)]/20 font-pixel text-[8px] uppercase tracking-wider text-[var(--primary)]">
+        <div
+          className={cn(
+            typo.label,
+            "px-3 py-1 border-b-2 border-[var(--primary)]/20 tracking-wider text-[var(--primary)]"
+          )}
+        >
           You
         </div>
         <div className="px-3 py-2">
@@ -130,7 +137,12 @@ function AssistantTextBubble({ content }: { content: string }) {
       className="flex justify-start"
     >
       <div className="max-w-[85%] border-2 border-[var(--accent)]/30 bg-[var(--surface-elevated)] rounded-none">
-        <div className="px-3 py-1 border-b-2 border-[var(--accent)]/15 font-pixel text-[8px] uppercase tracking-wider text-[var(--accent)]">
+        <div
+          className={cn(
+            typo.label,
+            "px-3 py-1 border-b-2 border-[var(--accent)]/15 tracking-wider text-[var(--accent)]"
+          )}
+        >
           Game Master
         </div>
         <div className="px-3 py-2">
@@ -150,7 +162,7 @@ function TypingIndicator() {
     <PixelMotion initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
       <div className="bg-[var(--surface-elevated)] border-2 border-[var(--accent)]/30 rounded-none px-3 py-2">
         <div className="flex items-center gap-1.5">
-          <span className="font-pixel text-[8px] uppercase text-[var(--accent)] mr-1">GM</span>
+          <span className={cn(typo.label, "text-[var(--accent)] mr-1")}>GM</span>
           <span
             className="inline-block w-1.5 h-1.5 bg-[var(--accent)] animate-pixel-blink"
             style={{ animationDelay: "0ms" }}
@@ -925,7 +937,7 @@ function PlayerInputRequestBanner({
     return (
       <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--primary)]/50 rounded-none">
-          <div className="text-xs font-pixel uppercase tracking-wider text-[var(--primary)] mb-2">
+          <div className={cn(typo.label, "tracking-wider text-[var(--primary)] mb-2")}>
             Your Turn
           </div>
           <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
@@ -1163,10 +1175,7 @@ function EmptyState() {
   return (
     <div className="flex-1 flex items-center justify-center p-8">
       <div className="text-center">
-        <div
-          className="font-pixel text-[10px] uppercase tracking-wider mb-3"
-          style={{ color: "var(--accent)" }}
-        >
+        <div className={cn(typo.heading, "mb-3")} style={{ color: "var(--accent)" }}>
           Adventure Awaits
         </div>
         <p className="text-sm max-w-[300px]" style={{ color: "var(--foreground-muted)" }}>

@@ -2,6 +2,8 @@
 
 import React from "react";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 /** Props for user message rendering */
 interface UserMessageProps {
   message?: {
@@ -34,7 +36,12 @@ export function PixelUserMessage({ message }: UserMessageProps) {
     >
       <div className="max-w-[85%] border-2 border-[var(--primary)]/40 bg-[var(--primary)]/15 rounded-none">
         {/* Player label */}
-        <div className="px-3 py-1 border-b-2 border-[var(--primary)]/20 font-pixel text-[8px] uppercase tracking-wider text-[var(--primary)]">
+        <div
+          className={cn(
+            typo.label,
+            "px-3 py-1 border-b-2 border-[var(--primary)]/20 tracking-wider text-[var(--primary)]"
+          )}
+        >
           You
         </div>
 

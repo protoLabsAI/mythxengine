@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { Button } from "@/components/ui/button";
 import { PresenceIndicatorWithLabel } from "@/components/multiplayer/PresenceIndicator";
 import { usePlayerPresence } from "@/hooks/use-player-presence";
@@ -93,109 +94,104 @@ export function ChatHeader({
   const [showPCPanel, setShowPCPanel] = useState(false);
 
   return (
-    <div
-      className={cn(
-        "relative flex-shrink-0",
-        className
-      )}
-    >
-    <div
-      className={cn(
-        "flex items-center justify-between px-4 py-2",
-        "border-b-4 border-[var(--accent)]",
-        "shadow-pixel-raised",
-      )}
-      style={{ background: "var(--primary)" }}
-    >
-      {/* Left: Home + Branding */}
-      <div className="flex items-center gap-3">
-        <Link
-          href="/"
-          className="font-pixel text-[10px] text-[var(--primary-foreground)]/60 hover:text-[var(--primary-foreground)] transition-none"
-          title="Back to menu"
-        >
-          &larr;
-        </Link>
-        <h1
-          className="font-pixel text-[10px] uppercase tracking-wider"
-          style={{ color: "var(--primary-foreground)" }}
-        >
-          Mythx Chat
-        </h1>
-      </div>
-
-      {/* Center: Session title + streaming indicator + presence */}
-      <div className="flex-1 flex items-center justify-center gap-2 min-w-0 px-4">
-        {sessionTitle && (
-          <span
-            className="text-xs truncate max-w-[240px]"
-            style={{ color: "var(--primary-foreground)" }}
-            title={sessionTitle}
-          >
-            {sessionTitle}
-          </span>
+    <div className={cn("relative flex-shrink-0", className)}>
+      <div
+        className={cn(
+          "flex items-center justify-between px-4 py-2",
+          "border-b-4 border-[var(--accent)]",
+          "shadow-pixel-raised"
         )}
-        {isStreaming && (
-          <span
-            className="font-pixel text-[8px] uppercase animate-pixel-pulse flex-shrink-0"
+        style={{ background: "var(--primary)" }}
+      >
+        {/* Left: Home + Branding */}
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className={cn(
+              typo.bodyPixel,
+              "text-[var(--primary-foreground)]/60 hover:text-[var(--primary-foreground)] transition-none"
+            )}
+            title="Back to menu"
+          >
+            &larr;
+          </Link>
+          <h1
+            className={cn(typo.heading, "tracking-wider")}
             style={{ color: "var(--primary-foreground)" }}
           >
-            Thinking...
-          </span>
-        )}
-        {sessionId && <ChatHeaderPresence sessionId={sessionId} />}
+            Mythx Chat
+          </h1>
+        </div>
+
+        {/* Center: Session title + streaming indicator + presence */}
+        <div className="flex-1 flex items-center justify-center gap-2 min-w-0 px-4">
+          {sessionTitle && (
+            <span
+              className="text-xs truncate max-w-[240px]"
+              style={{ color: "var(--primary-foreground)" }}
+              title={sessionTitle}
+            >
+              {sessionTitle}
+            </span>
+          )}
+          {isStreaming && (
+            <span
+              className={cn(typo.label, "animate-pixel-pulse flex-shrink-0")}
+              style={{ color: "var(--primary-foreground)" }}
+            >
+              Thinking...
+            </span>
+          )}
+          {sessionId && <ChatHeaderPresence sessionId={sessionId} />}
+        </div>
+
+        {/* Right: Actions */}
+        <div className="flex items-center gap-2">
+          {/* GM party control button — only in multiplayer sessions */}
+          {isGM && sessionId && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setShowPCPanel((v: boolean) => !v)}
+              title="Party control"
+              aria-label="Open party control panel"
+              aria-expanded={showPCPanel}
+              className="text-[var(--primary-foreground)] hover:bg-[var(--primary-foreground)]/10"
+            >
+              <span className={typo.bodyPixel}>⚔</span>
+            </Button>
+          )}
+          {onNewChat && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onNewChat}
+              title="New chat"
+              className="text-[var(--primary-foreground)] hover:bg-[var(--primary-foreground)]/10"
+            >
+              <span className={typo.bodyPixel}>+</span>
+            </Button>
+          )}
+          {onToggleSidebar && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onToggleSidebar}
+              title={sidebarOpen ? "Hide sessions" : "Show sessions"}
+              className="text-[var(--primary-foreground)] hover:bg-[var(--primary-foreground)]/10"
+            >
+              <span className={typo.bodyPixel}>{sidebarOpen ? "\u00AB" : "\u00BB"}</span>
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Right: Actions */}
-      <div className="flex items-center gap-2">
-        {/* GM party control button — only in multiplayer sessions */}
-        {isGM && sessionId && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setShowPCPanel((v: boolean) => !v)}
-            title="Party control"
-            aria-label="Open party control panel"
-            aria-expanded={showPCPanel}
-            className="text-[var(--primary-foreground)] hover:bg-[var(--primary-foreground)]/10"
-          >
-            <span className="font-pixel text-[10px]">⚔</span>
-          </Button>
-        )}
-        {onNewChat && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onNewChat}
-            title="New chat"
-            className="text-[var(--primary-foreground)] hover:bg-[var(--primary-foreground)]/10"
-          >
-            <span className="font-pixel text-[10px]">+</span>
-          </Button>
-        )}
-        {onToggleSidebar && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onToggleSidebar}
-            title={sidebarOpen ? "Hide sessions" : "Show sessions"}
-            className="text-[var(--primary-foreground)] hover:bg-[var(--primary-foreground)]/10"
-          >
-            <span className="font-pixel text-[10px]">{sidebarOpen ? "\u00AB" : "\u00BB"}</span>
-          </Button>
-        )}
-      </div>
-    </div>
-
-    {/* PC Control Panel — drops down below header when open */}
-    {showPCPanel && sessionId && (
-      <div className="absolute top-full right-0 z-50 mt-1 mr-2">
-        <PCControlPanel
-          sessionId={sessionId}
-          onClose={() => setShowPCPanel(false)}
-        />
-      </div>
-    )}
+      {/* PC Control Panel — drops down below header when open */}
+      {showPCPanel && sessionId && (
+        <div className="absolute top-full right-0 z-50 mt-1 mr-2">
+          <PCControlPanel sessionId={sessionId} onClose={() => setShowPCPanel(false)} />
+        </div>
+      )}
     </div>
   );
 }
