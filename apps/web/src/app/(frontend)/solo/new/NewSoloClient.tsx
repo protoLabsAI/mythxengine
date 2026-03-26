@@ -128,10 +128,18 @@ export default function NewSoloClient() {
 
       if (totalNamesNeeded > 0) {
         try {
+          // Collect already-chosen names to exclude from generation
+          const takenNames: string[] = [];
+          if (playerName) takenNames.push(playerName);
+          for (const member of state.aiParty.members) {
+            if (member.customName?.trim()) takenNames.push(member.customName.trim());
+          }
+
           const params = new URLSearchParams({
             count: String(totalNamesNeeded),
             archetypeId: state.archetypeId,
           });
+          if (takenNames.length > 0) params.set("exclude", takenNames.join(","));
           const res = await fetch(`/api/worlds/${state.worldId}/name-suggestions?${params}`);
           if (res.ok) {
             const data = await res.json();

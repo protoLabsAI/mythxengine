@@ -17,6 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
   const url = new URL(request.url);
   const archetypeId = url.searchParams.get("archetypeId");
   const count = Math.min(parseInt(url.searchParams.get("count") ?? "4", 10) || 4, 8);
+  const exclude = url.searchParams.get("exclude")?.split(",").filter(Boolean) ?? [];
 
   try {
     const db = getDb(DB_PATH);
@@ -78,7 +79,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           .describe(`${count} unique character names that belong in this specific world`),
       }),
       prompt: `Generate ${count} unique character names for: ${worldContext}.${archetypeContext}
-
+${exclude.length > 0 ? `\nIMPORTANT: Do NOT use any of these names (already taken): ${exclude.join(", ")}. Generate completely different names.\n` : ""}
 CRITICAL: Names MUST match the world's setting, genre, and tone. Read the world description carefully and generate names that sound like they BELONG in that specific world. Do NOT default to fantasy names.
 
 Examples of matching names to worlds:
@@ -94,13 +95,15 @@ If the world is set in modern/real-world, use normal human names. Only use fanta
       maxOutputTokens: 150,
     });
 
-    // Normalize: trim, filter empty, deduplicate while preserving order
+    // Normalize: trim, filter empty, deduplicate, and exclude taken names
+    const excludeLower = new Set(exclude.map((n) => n.toLowerCase()));
     const seen = new Set<string>();
     const deduped: string[] = [];
     for (const name of object.names) {
       const trimmed = name.trim();
-      if (trimmed && !seen.has(trimmed.toLowerCase())) {
-        seen.add(trimmed.toLowerCase());
+      const lower = trimmed.toLowerCase();
+      if (trimmed && !seen.has(lower) && !excludeLower.has(lower)) {
+        seen.add(lower);
         deduped.push(trimmed);
       }
     }
