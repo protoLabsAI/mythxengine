@@ -9,8 +9,8 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
-import { emitImageGenRequest, emitImageGenStarted } from "../events/index.js";
-import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
+import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
+import { generateAndSave } from "./pixelgen-client.js";
 
 /**
  * Input schema for generate_scene_image
@@ -50,9 +50,6 @@ export interface GenerateSceneImageOutput {
 /**
  * Quality preset configurations
  */
-const QUALITY_PRESETS: Record<string, { steps: number; cfgScale: number }> = {
-  lightning: { steps: 4, cfgScale: 1.5 },
-};
 
 /**
  * Build a scene image prompt from location data and world aesthetic
@@ -212,51 +209,43 @@ export const generateSceneImageTool = defineSharedTool({
 
     const requestId = randomUUID();
     const quality = input.quality || "lightning";
-    const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.lightning;
 
-    // Emit the image generation request to the SDXL service
-    emitImageGenRequest(
-      ctx.eventBus,
-      input.sessionId,
-      {
+    // Call pixelgen directly and save the result
+    try {
+      const result = await generateAndSave(
+        {
+          prompt: imagePrompt,
+          width: RESOLUTION_PRESETS.scene.width,
+          height: RESOLUTION_PRESETS.scene.height,
+          worldPackId: worldPackId || undefined,
+          sessionId: input.sessionId,
+          entityType: input.locationId ? "location" : undefined,
+          entityId: input.locationId,
+          imageRole: "scene",
+          filenamePrefix: "scene",
+        },
+        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
+      );
+
+      return {
         requestId,
-        mode: "txt2img",
         prompt: imagePrompt,
-        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
-        width: RESOLUTION_PRESETS.scene.width,
-        height: RESOLUTION_PRESETS.scene.height,
-        steps: preset.steps,
-        cfgScale: preset.cfgScale,
         quality,
-        worldPackId: session.worldPackId,
-        entityType: input.locationId ? "location" : undefined,
-        entityId: input.locationId,
-        imageRole: "scene",
-        pixelCleanup: true,
-        pixelUpscale: 4,
-      },
-      "generate_scene_image"
-    );
-
-    // Notify the session that image generation has started
-    emitImageGenStarted(
-      ctx.eventBus,
-      input.sessionId,
-      {
+        message: `Scene image generated.`,
+        imageUrl: result.imageUrl,
+      };
+    } catch (err) {
+      // Generation failed — return without image, don't break the game
+      console.error(
+        "[generate_scene_image] pixelgen failed:",
+        err instanceof Error ? err.message : err
+      );
+      return {
         requestId,
-        entityType: input.locationId ? "location" : undefined,
-        entityId: input.locationId,
-        imageRole: "scene",
         prompt: imagePrompt,
-      },
-      "generate_scene_image"
-    );
-
-    return {
-      requestId,
-      prompt: imagePrompt,
-      quality,
-      message: `Scene image generation started (${quality} quality). The image will appear in the chat when ready.`,
-    };
+        quality,
+        message: `Scene image generation failed — continuing without image.`,
+      };
+    }
   },
 });

@@ -9,8 +9,8 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
-import { emitImageGenRequest, emitImageGenStarted } from "../events/index.js";
-import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
+import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
+import { generateAndSave } from "./pixelgen-client.js";
 
 /**
  * Input schema for generate_item_art
@@ -52,9 +52,6 @@ export interface GenerateItemArtOutput {
 /**
  * Quality preset configurations
  */
-const QUALITY_PRESETS: Record<string, { steps: number; cfgScale: number }> = {
-  lightning: { steps: 4, cfgScale: 1.5 },
-};
 
 /**
  * Rarity glow effects for prompt enhancement
@@ -219,53 +216,45 @@ export const generateItemArtTool = defineSharedTool({
 
     const requestId = randomUUID();
     const quality = input.quality || "lightning";
-    const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.lightning;
 
-    // Emit the image generation request — square icon format
-    emitImageGenRequest(
-      ctx.eventBus,
-      input.sessionId,
-      {
+    try {
+      const result = await generateAndSave(
+        {
+          prompt: imagePrompt,
+          width: RESOLUTION_PRESETS.icon.width,
+          height: RESOLUTION_PRESETS.icon.height,
+          worldPackId: worldPackId || undefined,
+          sessionId: input.sessionId,
+          entityType: "item",
+          entityId: input.itemId,
+          imageRole: "icon",
+          filenamePrefix: "item",
+        },
+        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
+      );
+
+      return {
         requestId,
-        mode: "txt2img",
         prompt: imagePrompt,
-        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
-        width: RESOLUTION_PRESETS.icon.width,
-        height: RESOLUTION_PRESETS.icon.height,
-        steps: preset.steps,
-        cfgScale: preset.cfgScale,
         quality,
-        worldPackId: session.worldPackId,
-        entityType: "item",
+        entityType: "item" as const,
         entityId: input.itemId,
-        imageRole: "icon",
-        pixelCleanup: true,
-        pixelUpscale: 4,
-      },
-      "generate_item_art"
-    );
-
-    // Notify the session
-    emitImageGenStarted(
-      ctx.eventBus,
-      input.sessionId,
-      {
+        message: `Item art generated for ${input.name || input.itemId || "item"}.`,
+        imageUrl: result.imageUrl,
+      };
+    } catch (err) {
+      console.error(
+        "[generate_item_art] pixelgen failed:",
+        err instanceof Error ? err.message : err
+      );
+      return {
         requestId,
-        entityType: "item",
-        entityId: input.itemId,
-        imageRole: "icon",
         prompt: imagePrompt,
-      },
-      "generate_item_art"
-    );
-
-    return {
-      requestId,
-      prompt: imagePrompt,
-      quality,
-      entityType: "item",
-      entityId: input.itemId,
-      message: `Item art generation started for ${input.name || input.itemId || "item"} (${quality} quality).`,
-    };
+        quality,
+        entityType: "item" as const,
+        entityId: input.itemId,
+        message: `Item art generation failed — continuing without image.`,
+      };
+    }
   },
 });

@@ -9,8 +9,8 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
-import { emitImageGenRequest, emitImageGenStarted } from "../events/index.js";
-import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
+import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
+import { generateAndSave } from "./pixelgen-client.js";
 
 /**
  * Input schema for generate_portrait
@@ -57,9 +57,6 @@ export interface GeneratePortraitOutput {
 /**
  * Quality preset configurations
  */
-const QUALITY_PRESETS: Record<string, { steps: number; cfgScale: number }> = {
-  lightning: { steps: 4, cfgScale: 1.5 },
-};
 
 /**
  * Build a portrait prompt from NPC data
@@ -223,53 +220,45 @@ export const generatePortraitTool = defineSharedTool({
 
     const requestId = randomUUID();
     const quality = input.quality || "lightning";
-    const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.lightning;
 
-    // Emit the image generation request
-    emitImageGenRequest(
-      ctx.eventBus,
-      input.sessionId,
-      {
+    try {
+      const result = await generateAndSave(
+        {
+          prompt: imagePrompt,
+          width: RESOLUTION_PRESETS.portrait.width,
+          height: RESOLUTION_PRESETS.portrait.height,
+          worldPackId: worldPackId || undefined,
+          sessionId: input.sessionId,
+          entityType,
+          entityId,
+          imageRole: "portrait",
+          filenamePrefix: "portrait",
+        },
+        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
+      );
+
+      return {
         requestId,
-        mode: "txt2img",
         prompt: imagePrompt,
-        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
-        width: RESOLUTION_PRESETS.portrait.width,
-        height: RESOLUTION_PRESETS.portrait.height,
-        steps: preset.steps,
-        cfgScale: preset.cfgScale,
         quality,
-        worldPackId: session.worldPackId,
         entityType,
         entityId,
-        imageRole: "portrait",
-        pixelCleanup: true,
-        pixelUpscale: 4,
-      },
-      "generate_portrait"
-    );
-
-    // Notify the session
-    emitImageGenStarted(
-      ctx.eventBus,
-      input.sessionId,
-      {
+        message: `Portrait generated for ${input.name || input.npcId || "character"}.`,
+        imageUrl: result.imageUrl,
+      };
+    } catch (err) {
+      console.error(
+        "[generate_portrait] pixelgen failed:",
+        err instanceof Error ? err.message : err
+      );
+      return {
         requestId,
+        prompt: imagePrompt,
+        quality,
         entityType,
         entityId,
-        imageRole: "portrait",
-        prompt: imagePrompt,
-      },
-      "generate_portrait"
-    );
-
-    return {
-      requestId,
-      prompt: imagePrompt,
-      quality,
-      entityType,
-      entityId,
-      message: `Portrait generation started for ${input.name || input.npcId || "character"} (${quality} quality).`,
-    };
+        message: `Portrait generation failed — continuing without image.`,
+      };
+    }
   },
 });
