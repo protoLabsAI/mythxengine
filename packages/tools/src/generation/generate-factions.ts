@@ -92,6 +92,7 @@ Design Guidelines:
 - Hooks should give GMs concrete adventure seeds
 - Secrets should provide revelations for players to discover
 - Factions should be interconnected — their relationships form a web of alliances and rivalries
+- Include a visualDescription: one sentence describing their visual identity — banner colors, emblem, symbols, typical dress. Used for banner image generation.
 
 Relationship Attitudes:
 - hostile: Open conflict or war
@@ -131,6 +132,7 @@ Output a JSON object:
       "id": "faction:slug-name",
       "name": "Faction Name",
       "description": "What this faction is and does",
+      "visualDescription": "One sentence visual identity — banner colors, emblem, symbols, typical dress",
       "goals": ["Primary goal", "Secondary goal"],
       "resources": ["What they have access to"],
       "territory": ["location:id-they-control"],

@@ -131,6 +131,7 @@ Design Guidelines:
 - Each monster needs 1-3 attacks with damage dice (d4, d6, d8, d10, d12)
 - Include morale, tactics, lore, and narrative text
 - Special abilities should be interesting but not overwhelming
+- Include a visualDescription: one sentence describing their physical appearance — size, shape, coloring, distinguishing features. Used for portrait generation.
 
 Morale Rules:
 - threshold MUST be 1-10 (never 0). Lower = more likely to flee.
@@ -166,6 +167,7 @@ Output a JSON object:
       "id": "monster:slug-name",
       "name": "Monster Name",
       "description": "Physical description",
+      "visualDescription": "One sentence physical appearance for image generation",
       "hp": 10,
       "armor": 0,
       "abilities": { "STR": 0, "AGI": 0, "WIT": -2, "CON": 0 },

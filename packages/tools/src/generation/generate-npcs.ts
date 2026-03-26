@@ -108,6 +108,7 @@ ${rulesSection}
 - Include where they can be found (location IDs)
 - Relationships create webs of intrigue
 - Secrets add depth and discovery opportunities
+- Include a visualDescription: one sentence describing their shoulders-up appearance — face, expression, clothing, distinguishing features. Used for portrait generation.
 
 Output valid JSON only.`;
 
@@ -134,6 +135,7 @@ Output a JSON object:
       "id": "npc:slug-name",
       "name": "NPC Name",
       "description": "Physical description and role",
+      "visualDescription": "One sentence physical appearance for image generation",
       "personality": "Key personality traits and quirks",
       "motivation": "What drives this NPC's actions",
       "attitude": "friendly|neutral|hostile|unknown",

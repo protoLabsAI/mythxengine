@@ -112,6 +112,7 @@ ${rulesSection}
 - Consumables have limited uses and clear effects
 - Items should reference the world's technology level and aesthetic
 - Include items that support each archetype's playstyle
+- Include a visualDescription: one sentence describing the physical object — shape, material, color, distinguishing markings. Used for item art generation.
 
 Output valid JSON only.`;
 
@@ -147,6 +148,7 @@ Output a JSON object:
       "name": "Item Name",
       "kind": "weapon|armor|consumable|special|misc",
       "description": "What the item is and does",
+      "visualDescription": "One sentence physical appearance for image generation",
       "flavor": "Evocative description or lore",
       "tags": ["melee", "ranged", "magical", "etc"],
       "slots": 1,
