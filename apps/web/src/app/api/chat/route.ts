@@ -30,7 +30,7 @@ import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
-import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
+import { createSqliteToolContext, getActManager } from "@/lib/sqlite-tool-context";
 import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt";
 
 /**
@@ -186,6 +186,16 @@ export async function POST(req: Request) {
       }
     }
 
+    // Get current act message count for scene transition nudge
+    let actMessageCount: number | undefined;
+    try {
+      const actManager = getActManager();
+      const activeAct = await actManager.getActiveAct(sessionId);
+      actMessageCount = activeAct?.messageCount;
+    } catch {
+      // Act system not initialized — no nudge
+    }
+
     // Build the system prompt
     const systemPrompt = await buildSystemPrompt({
       sessionId,
@@ -195,6 +205,7 @@ export async function POST(req: Request) {
       playMode,
       sessionSnapshot,
       worldSummary: worldSummaryMarkdown,
+      actMessageCount,
     });
 
     // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.

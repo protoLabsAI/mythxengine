@@ -125,6 +125,8 @@ export interface BuildSystemPromptOptions {
   sessionSnapshot?: Record<string, unknown> | null;
   /** Pre-loaded world summary markdown — injected to skip load_world_summary tool call */
   worldSummary?: string | null;
+  /** Number of messages in current active act — used for scene transition nudge */
+  actMessageCount?: number;
 }
 
 /**
@@ -217,6 +219,15 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   // 8. Assist mode (always)
   const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
   systemPrompt += "\n\n---\n\n" + assistModePrompt;
+
+  // Scene transition nudge when current act is getting long
+  if (options.actMessageCount && options.actMessageCount > 40 && phase === "gameplay") {
+    systemPrompt += "\n\n---\n\n";
+    systemPrompt += "**Scene Pacing Note:** The current scene has been running for a while. ";
+    systemPrompt +=
+      "Consider using `frame_scene` to transition to a new scene when narratively appropriate. ";
+    systemPrompt += "This helps players track the story and keeps the pace fresh.";
+  }
 
   return systemPrompt;
 }
