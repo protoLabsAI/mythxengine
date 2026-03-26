@@ -154,20 +154,20 @@ Image generation is fast (~0.5s). Generate the image, then immediately display i
 ### Pattern: Generate → Show (two calls, same turn)
 
 ```
-// Scene: generate then show
+// Scene: generate then show (only if imageUrl returned)
 const result = generate_scene_image({ sessionId, locationId })
-showSceneImage({ imageUrl: result.imageUrl, caption: "The galley aboard the Revenant Cairn", entityName: "Ship Galley" })
+if (result.imageUrl) showSceneImage({ imageUrl: result.imageUrl, caption: "The galley aboard the Revenant Cairn", entityName: "Ship Galley" })
 
 // Portrait: generate then show
 const result = generate_portrait({ sessionId, npcId })
-showPortrait({ imageUrl: result.imageUrl, caption: "A pale-eyed void ranger", entityName: "Vex Cordain" })
+if (result.imageUrl) showPortrait({ imageUrl: result.imageUrl, caption: "A pale-eyed void ranger", entityName: "Vex Cordain" })
 
 // Item: generate then show
 const result = generate_item_art({ sessionId, itemId })
-showItemArt({ imageUrl: result.imageUrl, caption: "A blade that hums with cold energy", entityName: "Frostbrand Sword" })
+if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "A blade that hums with cold energy", entityName: "Frostbrand Sword" })
 ```
 
-**IMPORTANT:** Always call the display tool (`showSceneImage`, `showPortrait`, `showItemArt`) after generating. The generate tool creates the image but does NOT display it. The show tool renders it in chat. If the generate tool fails (no `imageUrl` in result), skip the show tool silently.
+**IMPORTANT:** Only call the display tool if `result.imageUrl` exists. If the generate tool fails (pixelgen down, timeout), it returns without `imageUrl` — skip the show tool silently and continue narrating.
 
 ### When to generate images
 

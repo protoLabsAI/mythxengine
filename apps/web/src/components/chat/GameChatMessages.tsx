@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback, useState } from "react";
+import React, { useEffect, useCallback, useState } from "react";
 import type { UIMessage } from "ai";
 import { isToolUIPart, isTextUIPart, getToolName } from "ai";
 import type { DynamicToolUIPart } from "ai";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import ReactMarkdown from "react-markdown";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
 
@@ -999,8 +999,6 @@ export function GameChatMessages({
   onInteractiveStateChange,
   sessionId,
 }: GameChatMessagesProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
   // ─── EventBus-driven player input state ───────────────────────────────────
   const [pendingInput, setPendingInput] = useState<PendingInputRequest | null>(null);
   const [submittingAction, setSubmittingAction] = useState(false);
@@ -1077,42 +1075,7 @@ export function GameChatMessages({
     setPendingInput(null);
   }, []);
 
-  // ─── Scroll helpers ────────────────────────────────────────────────────────
-
-  // Track whether user has scrolled up — if so, don't force them back down
-  const userScrolledUpRef = useRef(false);
-
-  const handleScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 10;
-    userScrolledUpRef.current = !nearBottom;
-  }, []);
-
-  const scrollToBottom = useCallback(() => {
-    if (scrollRef.current && !userScrolledUpRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, []);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, isStreaming, pendingInput, scrollToBottom]);
-
-  // Reset scroll lock when streaming stops (user is done reading back)
-  useEffect(() => {
-    if (!isStreaming) {
-      userScrolledUpRef.current = false;
-    }
-  }, [isStreaming]);
-
-  // Attach scroll listener to the scroll container
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.addEventListener("scroll", handleScroll);
-    return () => el.removeEventListener("scroll", handleScroll);
-  }, [handleScroll]);
+  // ─── Scroll (use-stick-to-bottom handles auto-scroll + user escape) ────────
 
   // Track whether there's an active interactive tool
   useEffect(() => {
@@ -1145,8 +1108,8 @@ export function GameChatMessages({
       : null;
 
   return (
-    <ScrollArea ref={scrollRef} variant="pixel" className="flex-1 min-h-0">
-      <div className="p-3 space-y-3">
+    <StickToBottom className="flex-1 min-h-0 overflow-auto" resize="smooth">
+      <StickToBottom.Content className="p-3 space-y-3">
         {messages.length === 0 && !pendingInput ? (
           <EmptyState />
         ) : (
@@ -1167,8 +1130,10 @@ export function GameChatMessages({
         )}
 
         {isStreaming && <TypingIndicator />}
-      </div>
-    </ScrollArea>
+      </StickToBottom.Content>
+
+      <ScrollToBottomButton />
+    </StickToBottom>
   );
 }
 
@@ -1189,5 +1154,21 @@ function EmptyState() {
         </p>
       </div>
     </div>
+  );
+}
+
+function ScrollToBottomButton() {
+  const { isAtBottom, scrollToBottom } = useStickToBottomContext();
+
+  if (isAtBottom) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => scrollToBottom()}
+      className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 px-3 py-1 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 font-pixel text-[8px] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:border-[var(--accent)] transition-none cursor-pointer"
+    >
+      ▼ Scroll to bottom
+    </button>
   );
 }

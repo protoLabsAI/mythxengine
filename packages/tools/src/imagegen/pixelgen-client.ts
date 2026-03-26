@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from "crypto";
+import type { IWorldMediaManager, ISessionMediaManager } from "@rpg-mcp/types";
 import { DEFAULT_NEGATIVE_PROMPT } from "./defaults.js";
 
 const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
@@ -86,14 +87,10 @@ export async function generateAndSave(
     filenamePrefix?: string;
   },
   ctx: {
-    worldMedia?: {
-      save(packId: string, entry: Record<string, unknown>, data: Buffer): Promise<string>;
-    };
-    sessionMedia?: {
-      save(sessionId: string, entry: Record<string, unknown>, data: Buffer): Promise<string>;
-    };
+    worldMedia?: IWorldMediaManager;
+    sessionMedia?: ISessionMediaManager;
   }
-): Promise<{ imageUrl: string; seed: number; generationTimeMs: number }> {
+): Promise<{ imageUrl?: string; seed: number; generationTimeMs: number }> {
   const result = await callPixelgen(params);
 
   const mediaId = randomUUID();
@@ -122,8 +119,7 @@ export async function generateAndSave(
     };
   }
 
-  // Session media fallback — requires FileMediaManager wired into context
-  // For now, return a data URL if no session media manager
+  // Session media fallback
   if (ctx.sessionMedia) {
     await ctx.sessionMedia.save(params.sessionId, entry, result.imageBuffer);
     return {
@@ -133,9 +129,8 @@ export async function generateAndSave(
     };
   }
 
-  // Last resort — data URL
+  // No storage available — return without imageUrl (callers handle gracefully)
   return {
-    imageUrl: `data:image/png;base64,${result.imageBuffer.toString("base64")}`,
     seed: result.seed,
     generationTimeMs: result.generationTimeMs,
   };

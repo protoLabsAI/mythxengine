@@ -24,7 +24,7 @@
  * 6. Streams the response with up to 20 tool-call steps
  */
 
-import { streamText, stepCountIs, convertToModelMessages } from "ai";
+import { streamText, stepCountIs, convertToModelMessages, smoothStream } from "ai";
 import { allSharedTools } from "@rpg-mcp/tools";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
@@ -241,6 +241,7 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(20),
+      experimental_transform: smoothStream({ chunking: "word" }),
     });
 
     return result.toUIMessageStreamResponse();

@@ -24,7 +24,10 @@ const missing = SENTINEL_FILES.filter((f) => !existsSync(f));
 if (missing.length > 0) {
   console.log(`[ensure-built] Missing dist files: ${missing.join(", ")}`);
   console.log("[ensure-built] Running turbo build --force...");
-  execSync("turbo build --force", { stdio: "inherit" });
+  execSync(
+    "turbo build --force --filter=@rpg-mcp/types --filter=@rpg-mcp/engine --filter=@rpg-mcp/tools --filter=@rpg-mcp/worlds --filter=@rpg-mcp/prompts --filter=@rpg-mcp/storage --filter=@rpg-mcp/mythx-theme",
+    { stdio: "inherit" }
+  );
 } else {
   console.log("[ensure-built] All packages built — skipping rebuild.");
 }
