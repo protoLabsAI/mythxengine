@@ -163,6 +163,15 @@ export interface ToolContext {
   worldMedia?: IWorldMediaManager;
   /** Session media storage (optional — for runtime image saves) */
   sessionMedia?: ISessionMediaManager;
+  /** Optional callback for image generation tracing (Langfuse, logging, etc.) */
+  onImageGenerated?: (meta: {
+    type: "portrait" | "scene" | "item";
+    prompt: string;
+    negativePrompt: string;
+    entityId?: string;
+    generationTimeMs?: number;
+    seed?: number;
+  }) => void;
 }
 
 /** Session media manager interface for runtime image storage */
