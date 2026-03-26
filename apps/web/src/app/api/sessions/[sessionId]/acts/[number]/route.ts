@@ -2,9 +2,9 @@ import { getActManager } from "@/lib/sqlite-tool-context";
 
 export async function GET(
   _req: Request,
-  { params }: { params: Promise<{ id: string; number: string }> }
+  { params }: { params: Promise<{ sessionId: string; number: string }> }
 ) {
-  const { id: sessionId, number: numStr } = await params;
+  const { sessionId, number: numStr } = await params;
   const actNumber = parseInt(numStr, 10);
 
   if (isNaN(actNumber) || actNumber < 1) {

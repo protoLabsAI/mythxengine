@@ -1,14 +1,14 @@
 import { getActManager } from "@/lib/sqlite-tool-context";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id: sessionId } = await params;
+export async function GET(_req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
+  const { sessionId } = await params;
   const manager = getActManager();
   const act = await manager.getOrCreateActiveAct(sessionId);
   return Response.json({ act });
 }
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id: sessionId } = await params;
+export async function POST(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
+  const { sessionId } = await params;
   const { messages } = await req.json();
 
   if (!Array.isArray(messages)) {

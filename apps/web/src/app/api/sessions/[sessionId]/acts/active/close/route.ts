@@ -3,8 +3,8 @@ import { getAnthropicModel } from "@/lib/ai-provider";
 import { generateText } from "ai";
 import { getEventBus } from "@/server/eventBus";
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id: sessionId } = await params;
+export async function POST(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
+  const { sessionId } = await params;
   const body = await req.json();
   const { messages, splitIndex } = body;
 
