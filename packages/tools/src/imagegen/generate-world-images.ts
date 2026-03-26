@@ -11,10 +11,13 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
-import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
-
-/** pixelgen base URL */
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
+import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
+import {
+  compileImagePrompt,
+  getImageNegativePrompt,
+  extractVisualDescription,
+} from "./prompt-loader.js";
+import { callPixelgen } from "./pixelgen-client.js";
 
 /**
  * Input schema for generate_world_images
@@ -51,74 +54,6 @@ export interface GenerateWorldImagesOutput {
 }
 
 /**
- * Build a portrait prompt for an archetype
- */
-function buildArchetypePortraitPrompt(
-  name: string,
-  description?: string,
-  visualDescription?: string,
-  worldAesthetic?: string
-): string {
-  const parts: string[] = [];
-
-  const stylePrefix = resolveStylePrefix(undefined, worldAesthetic);
-  if (stylePrefix) parts.push(stylePrefix + " portrait");
-
-  parts.push(`portrait of ${name}`);
-
-  const appearance = visualDescription || description;
-  if (appearance) {
-    const firstSentence = appearance.split(/[.!?]/)[0].trim();
-    if (firstSentence) {
-      parts.push(firstSentence);
-    }
-  }
-
-  parts.push("bust shot, detailed face, fantasy character");
-
-  return parts.join(", ");
-}
-
-/**
- * Call pixelgen synchronously and return the image buffer
- */
-async function callPixelgen(prompt: string, seed: number): Promise<Buffer> {
-  const body = {
-    prompt,
-    negative_prompt: DEFAULT_NEGATIVE_PROMPT,
-    width: RESOLUTION_PRESETS.portrait.width,
-    height: RESOLUTION_PRESETS.portrait.height,
-    steps: 4,
-    cfg_scale: 1.5,
-    quality: "lightning",
-    pixel_cleanup: true,
-    upscale_factor: 4,
-    seed,
-  };
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
-
-  try {
-    const response = await fetch(`${PIXELGEN_URL}/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      throw new Error(`pixelgen HTTP ${response.status}: ${await response.text()}`);
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    return Buffer.from(arrayBuffer);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
  * Generate world images tool definition
  */
 export const generateWorldImagesTool = defineSharedTool({
@@ -134,14 +69,15 @@ export const generateWorldImagesTool = defineSharedTool({
     }
 
     const pack = worldPack as {
-      meta?: { aesthetic?: { visualStyle?: string } };
+      meta?: { aesthetic?: { visualStyle?: string; tone?: string } };
       archetypes?: Record<
         string,
         { id: string; name: string; description: string; visualDescription?: string }
       >;
     };
 
-    const worldAesthetic = pack.meta?.aesthetic?.visualStyle;
+    const worldVisualStyle = pack.meta?.aesthetic?.visualStyle;
+    const worldTone = pack.meta?.aesthetic?.tone;
 
     const details: GenerateWorldImagesDetail[] = [];
     let generated = 0;
@@ -187,15 +123,25 @@ export const generateWorldImagesTool = defineSharedTool({
 
           // Generate portrait
           try {
-            const prompt = buildArchetypePortraitPrompt(
-              archetype.name,
-              archetype.description,
-              archetype.visualDescription,
-              worldAesthetic
-            );
+            const prompt = compileImagePrompt("portrait", {
+              STYLE_PREFIX: resolveStylePrefix(undefined, worldVisualStyle),
+              SUBJECT: archetype.name,
+              DESCRIPTION: extractVisualDescription(
+                archetype.visualDescription || archetype.description
+              ),
+              TONE_KEYWORDS: worldTone,
+            });
+            const negativePrompt = getImageNegativePrompt("portrait");
 
             const seed = Math.floor(Math.random() * 2 ** 31);
-            const imageBuffer = await callPixelgen(prompt, seed);
+            const result = await callPixelgen({
+              prompt,
+              negativePrompt,
+              width: RESOLUTION_PRESETS.portrait.width,
+              height: RESOLUTION_PRESETS.portrait.height,
+              seed,
+            });
+            const imageBuffer = result.imageBuffer;
 
             const mediaId = randomUUID();
             const filename = `archetype_${archetypeId.slice(0, 16)}_${seed}.png`;
@@ -220,6 +166,15 @@ export const generateWorldImagesTool = defineSharedTool({
               // Always build public API URL — save() returns a filesystem path
               imageUrl = `/api/media/world/${input.packId}/${filename}`;
             }
+
+            ctx.onImageGenerated?.({
+              type: "portrait",
+              prompt,
+              negativePrompt,
+              entityId: archetypeId,
+              generationTimeMs: result.generationTimeMs,
+              seed: result.seed,
+            });
 
             generated++;
             details.push({

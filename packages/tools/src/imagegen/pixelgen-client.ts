@@ -7,12 +7,16 @@
 
 import { randomUUID } from "crypto";
 import type { IWorldMediaManager, ISessionMediaManager } from "@rpg-mcp/types";
-import { DEFAULT_NEGATIVE_PROMPT } from "./defaults.js";
 
 const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
 
 export interface PixelgenParams {
   prompt: string;
+  /**
+   * Negative prompt for SDXL guidance. Optional — defaults to empty string
+   * (no negative constraints). Callers should pass getImageNegativePrompt(type)
+   * from prompt-loader for template-driven negatives.
+   */
   negativePrompt?: string;
   width: number;
   height: number;
@@ -43,7 +47,8 @@ export async function callPixelgen(params: PixelgenParams): Promise<PixelgenResu
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         prompt: params.prompt,
-        negative_prompt: params.negativePrompt || DEFAULT_NEGATIVE_PROMPT,
+        // Empty string = no negative constraints. Callers should pass explicit per-type negatives.
+        negative_prompt: params.negativePrompt || "",
         width: params.width,
         height: params.height,
         steps: params.steps || 4,

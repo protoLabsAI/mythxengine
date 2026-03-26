@@ -8,9 +8,14 @@
 
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool, type Character } from "@rpg-mcp/types";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import { generateAndSave } from "./pixelgen-client.js";
+import {
+  compileImagePrompt,
+  getImageNegativePrompt,
+  extractVisualDescription,
+} from "./prompt-loader.js";
 
 /**
  * Input schema for generate_portrait
@@ -52,52 +57,6 @@ export interface GeneratePortraitOutput {
   entityId?: string;
   message: string;
   imageUrl?: string;
-}
-
-/**
- * Quality preset configurations
- */
-
-/**
- * Build a portrait prompt from NPC data
- */
-function buildPortraitPrompt(
-  name: string,
-  description?: string,
-  role?: string,
-  species?: string,
-  style?: string,
-  worldAesthetic?: string
-): string {
-  const parts: string[] = [];
-
-  // Style prefix (from presets or custom)
-  const stylePrefix = resolveStylePrefix(style, worldAesthetic);
-  if (stylePrefix) parts.push(stylePrefix + " portrait");
-
-  // Character details
-  parts.push(`portrait of ${name}`);
-
-  if (species && species !== "human") {
-    parts.push(species);
-  }
-
-  if (role) {
-    parts.push(role);
-  }
-
-  if (description) {
-    // Take first sentence for conciseness
-    const firstSentence = description.split(/[.!?]/)[0].trim();
-    if (firstSentence) {
-      parts.push(firstSentence);
-    }
-  }
-
-  // Portrait quality boosters
-  parts.push("bust shot, detailed face, fantasy character");
-
-  return parts.join(", ");
 }
 
 /**
@@ -173,11 +132,15 @@ export const generatePortraitTool = defineSharedTool({
     }
 
     // Load world aesthetic for style coherence
-    let worldAesthetic: string | undefined;
+    let worldVisualStyle: string | undefined;
+    let worldTone: string | undefined;
     if (worldPackId) {
       const worldPack = await ctx.worldPacks.get(worldPackId);
-      worldAesthetic = (worldPack as { meta?: { aesthetic?: { visualStyle?: string } } } | null)
-        ?.meta?.aesthetic?.visualStyle;
+      const aesthetic = (
+        worldPack as { meta?: { aesthetic?: { visualStyle?: string; tone?: string } } } | null
+      )?.meta?.aesthetic;
+      worldVisualStyle = aesthetic?.visualStyle;
+      worldTone = aesthetic?.tone;
     }
 
     // Build prompt
@@ -185,46 +148,48 @@ export const generatePortraitTool = defineSharedTool({
 
     if (input.prompt) {
       imagePrompt = input.prompt;
-    } else if (input.npcId) {
-      const npc = getNPC(session, input.npcId);
-      if (npc) {
-        imagePrompt = buildPortraitPrompt(
-          npc.name,
-          npc.description,
-          npc.role,
-          npc.species,
-          input.style,
-          worldAesthetic
-        );
-      } else {
-        imagePrompt = buildPortraitPrompt(
-          input.name || input.npcId,
-          input.description,
-          undefined,
-          undefined,
-          input.style,
-          worldAesthetic
-        );
-      }
     } else {
-      // Use provided name/description
-      imagePrompt = buildPortraitPrompt(
-        input.name || "mysterious figure",
-        input.description,
-        undefined,
-        undefined,
-        input.style,
-        worldAesthetic
-      );
+      // Determine name and description from NPC data, character data, or input
+      let name = input.name || "mysterious figure";
+      let description = input.description;
+      let role: string | undefined;
+
+      if (input.npcId) {
+        const npc = getNPC(session, input.npcId);
+        if (npc) {
+          name = npc.name;
+          description = npc.description;
+          role = npc.role;
+        }
+      } else if (input.characterId) {
+        // Look up player character from session (name is on Character, visual description via input)
+        const chars = session.characters as Record<string, Character> | undefined;
+        const char = chars?.[input.characterId];
+        if (char) {
+          name = char.name;
+        }
+      }
+
+      const stylePrefix = resolveStylePrefix(input.style, worldVisualStyle);
+      const descParts = [role, extractVisualDescription(description)].filter(Boolean).join(", ");
+
+      imagePrompt = compileImagePrompt("portrait", {
+        STYLE_PREFIX: stylePrefix,
+        SUBJECT: name,
+        DESCRIPTION: descParts,
+        TONE_KEYWORDS: worldTone,
+      });
     }
 
     const requestId = randomUUID();
     const quality = input.quality || "lightning";
+    const negativePrompt = getImageNegativePrompt("portrait");
 
     try {
       const result = await generateAndSave(
         {
           prompt: imagePrompt,
+          negativePrompt,
           width: RESOLUTION_PRESETS.portrait.width,
           height: RESOLUTION_PRESETS.portrait.height,
           worldPackId: worldPackId || undefined,
@@ -236,6 +201,15 @@ export const generatePortraitTool = defineSharedTool({
         },
         { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
       );
+
+      ctx.onImageGenerated?.({
+        type: "portrait",
+        prompt: imagePrompt,
+        negativePrompt,
+        entityId,
+        generationTimeMs: result.generationTimeMs,
+        seed: result.seed,
+      });
 
       return {
         requestId,

@@ -11,6 +11,11 @@ import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import { generateAndSave } from "./pixelgen-client.js";
+import {
+  compileImagePrompt,
+  getImageNegativePrompt,
+  extractVisualDescription,
+} from "./prompt-loader.js";
 
 /**
  * Input schema for generate_scene_image
@@ -45,54 +50,6 @@ export interface GenerateSceneImageOutput {
   quality: string;
   message: string;
   imageUrl?: string;
-}
-
-/**
- * Quality preset configurations
- */
-
-/**
- * Build a scene image prompt from location data and world aesthetic
- */
-function buildScenePrompt(
-  locationName: string,
-  locationDescription?: string,
-  atmosphere?: string,
-  style?: string,
-  features?: string[],
-  worldAesthetic?: string
-): string {
-  const parts: string[] = [];
-
-  // Style prefix (from presets or custom)
-  const stylePrefix = resolveStylePrefix(style, worldAesthetic);
-  if (stylePrefix) parts.push(stylePrefix);
-
-  // Location name and description
-  parts.push(`scene of ${locationName}`);
-
-  if (locationDescription) {
-    // Take first sentence of description for conciseness
-    const firstSentence = locationDescription.split(/[.!?]/)[0].trim();
-    if (firstSentence) {
-      parts.push(firstSentence);
-    }
-  }
-
-  // Atmosphere
-  if (atmosphere) {
-    parts.push(`${atmosphere} atmosphere`);
-  }
-
-  // Notable features
-  if (features && features.length > 0) {
-    parts.push(features.slice(0, 3).join(", "));
-  }
-
-  // Common quality boosters for pixel art
-  parts.push("detailed environment, fantasy RPG");
-
-  return parts.join(", ");
 }
 
 /**
@@ -159,62 +116,61 @@ export const generateSceneImageTool = defineSharedTool({
     }
 
     // Load world aesthetic for style coherence
-    let worldAesthetic: string | undefined;
+    let worldVisualStyle: string | undefined;
+    let worldTone: string | undefined;
     if (worldPackId) {
       const worldPack = await ctx.worldPacks.get(worldPackId);
-      worldAesthetic = (worldPack as { meta?: { aesthetic?: { visualStyle?: string } } } | null)
-        ?.meta?.aesthetic?.visualStyle;
+      const aesthetic = (
+        worldPack as { meta?: { aesthetic?: { visualStyle?: string; tone?: string } } } | null
+      )?.meta?.aesthetic;
+      worldVisualStyle = aesthetic?.visualStyle;
+      worldTone = aesthetic?.tone;
     }
 
     // Build prompt
     let imagePrompt: string;
 
     if (input.prompt) {
-      // Use custom prompt directly
       imagePrompt = input.prompt;
-    } else if (input.locationId) {
-      // Look up location and build prompt from its data
-      const location = getLocation(session, input.locationId);
-      if (location) {
-        imagePrompt = buildScenePrompt(
-          location.name,
-          location.description,
-          location.atmosphere,
-          input.style,
-          location.features,
-          worldAesthetic
-        );
-      } else {
-        // Location not found in generated content, use ID as name
-        imagePrompt = buildScenePrompt(
-          input.locationId,
-          undefined,
-          undefined,
-          input.style,
-          undefined,
-          worldAesthetic
-        );
-      }
     } else {
-      // No location or prompt - use generic scene prompt
-      imagePrompt = buildScenePrompt(
-        "mysterious location",
-        undefined,
-        undefined,
-        input.style,
-        undefined,
-        worldAesthetic
-      );
+      let locationName = "mysterious location";
+      let descParts = "";
+
+      if (input.locationId) {
+        const location = getLocation(session, input.locationId);
+        if (location) {
+          locationName = location.name;
+          descParts = [
+            extractVisualDescription(location.description),
+            location.atmosphere ? `${location.atmosphere} atmosphere` : "",
+            location.features?.slice(0, 3).join(", ") || "",
+          ]
+            .filter(Boolean)
+            .join(", ");
+        } else {
+          locationName = input.locationId;
+        }
+      }
+
+      const stylePrefix = resolveStylePrefix(input.style, worldVisualStyle);
+      imagePrompt = compileImagePrompt("scene", {
+        STYLE_PREFIX: stylePrefix,
+        SUBJECT: locationName,
+        DESCRIPTION: descParts,
+        TONE_KEYWORDS: worldTone,
+      });
     }
 
     const requestId = randomUUID();
     const quality = input.quality || "lightning";
+    const negativePrompt = getImageNegativePrompt("scene");
 
     // Call pixelgen directly and save the result
     try {
       const result = await generateAndSave(
         {
           prompt: imagePrompt,
+          negativePrompt,
           width: RESOLUTION_PRESETS.scene.width,
           height: RESOLUTION_PRESETS.scene.height,
           worldPackId: worldPackId || undefined,
@@ -226,6 +182,15 @@ export const generateSceneImageTool = defineSharedTool({
         },
         { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
       );
+
+      ctx.onImageGenerated?.({
+        type: "scene",
+        prompt: imagePrompt,
+        negativePrompt,
+        entityId: input.locationId,
+        generationTimeMs: result.generationTimeMs,
+        seed: result.seed,
+      });
 
       return {
         requestId,
