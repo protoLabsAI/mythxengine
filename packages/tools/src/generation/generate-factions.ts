@@ -132,7 +132,7 @@ Output a JSON object:
       "id": "faction:slug-name",
       "name": "Faction Name",
       "description": "What this faction is and does",
-      "visualDescription": "One sentence physical appearance for image generation",
+      "visualDescription": "One sentence visual identity — banner colors, emblem, symbols, typical dress",
       "goals": ["Primary goal", "Secondary goal"],
       "resources": ["What they have access to"],
       "territory": ["location:id-they-control"],

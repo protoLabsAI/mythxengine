@@ -195,14 +195,7 @@ export const generateWorldImagesTool = defineSharedTool({
     let cached = 0;
     let failed = 0;
 
-    const entityTypes = input.entityTypes ?? [
-      "archetype",
-      "npc",
-      "monster",
-      "location",
-      "item",
-      "faction",
-    ];
+    const entityTypes = input.entityTypes;
 
     for (const entityType of entityTypes) {
       const config = ENTITY_CONFIGS[entityType];
