@@ -3,11 +3,6 @@
  * Aligned with pixelgen lab optimized settings.
  */
 
-/** Default negative prompt — tested for pixel art quality with Lightning LoRA */
-export const DEFAULT_NEGATIVE_PROMPT =
-  "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, " +
-  "noise, grain, watermark, text, signature, low quality";
-
 /** Style presets — prepended to user prompt */
 export const STYLE_PRESETS: Record<string, string> = {
   "16-bit RPG": "16-bit pixel art, retro RPG style",

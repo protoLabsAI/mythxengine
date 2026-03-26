@@ -1,4 +1,5 @@
 import { defineConfig } from "tsup";
+import { cpSync } from "fs";
 
 export default defineConfig({
   entry: {
@@ -30,4 +31,9 @@ export default defineConfig({
     "zod",
     "zod-to-json-schema",
   ],
+  // Copy template markdown files after build (since clean: true deletes them)
+  onSuccess: async () => {
+    cpSync("src/imagegen/templates", "dist/imagegen/templates", { recursive: true });
+    console.log("Copied imagegen templates to dist/imagegen/templates");
+  },
 });
