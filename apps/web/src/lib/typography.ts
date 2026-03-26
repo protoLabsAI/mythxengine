@@ -23,25 +23,25 @@ export type TypographyToken = "label" | "secondary" | "body" | "heading" | "titl
 /** Base sizes in px for each semantic token at each scale */
 export const FONT_SCALES: Record<FontScale, Record<TypographyToken, number>> = {
   sm: {
-    label: 7,
-    secondary: 7,
-    body: 8,
-    heading: 8,
-    title: 10,
-  },
-  md: {
     label: 8,
     secondary: 8,
     body: 10,
     heading: 10,
-    title: 11,
+    title: 12,
   },
-  lg: {
+  md: {
     label: 9,
     secondary: 9,
-    body: 10,
+    body: 12,
     heading: 11,
     title: 13,
+  },
+  lg: {
+    label: 10,
+    secondary: 10,
+    body: 13,
+    heading: 12,
+    title: 15,
   },
 };
 

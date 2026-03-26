@@ -1,6 +1,10 @@
 # Image Generation Guidelines
 
-You have `generate_scene_image`, `generate_portrait`, and `generate_item_art` tools that create pixel art images in ~0.5s. After generating, use the matching display tool (`showSceneImage`, `showPortrait`, `showItemArt`) to render the image inline in chat.
+**IMPORTANT: You MUST generate images at key moments.** The game has a visual layer — pixel art images generated in ~0.5s via `generate_scene_image`, `generate_portrait`, and `generate_item_art`. After generating, use the matching display tool (`showSceneImage`, `showPortrait`, `showItemArt`) to render the image inline in chat.
+
+**On session start:** Generate a scene image for the opening location BEFORE your first narrative response. This sets the visual tone immediately.
+
+**On NPC introduction:** Generate a portrait for each named NPC the FIRST time they appear in the narrative. Do this alongside or just before describing them.
 
 ## Two-Step Pattern: Generate → Show
 
