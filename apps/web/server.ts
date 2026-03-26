@@ -19,7 +19,7 @@ import { parse } from "url";
 import next from "next";
 import { WebSocketServer, WebSocket } from "ws";
 import { z } from "zod";
-import { getDb, getSessionMeta, worldExists } from "@rpg-mcp/storage";
+import { getDb, getSessionMeta } from "@rpg-mcp/storage";
 import { join } from "path";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
@@ -251,40 +251,32 @@ app.prepare().then(async () => {
     }
     addConnection(sessionConnections.get(sessionId)!, ws, role, actorId);
 
-    // Look up session to get worldPackId for proper channel subscription
-    // If not found as session, it might be a packId directly (for world generation)
-    let worldPackId: string | null = null;
-    let isWorldGenConnection = false;
+    // Look up session to get worldPackId for channel subscriptions
+    // Always subscribe to both session AND worldGen channels to handle
+    // race conditions where the WS connects before DB rows are committed.
+    let worldPackId: string | null = sessionId;
 
     try {
       const db = getDb(DB_PATH);
-
-      // First, try to find a session with this ID
       const sessionMeta = getSessionMeta(db, sessionId);
 
       if (sessionMeta?.world_pack_id) {
         worldPackId = sessionMeta.world_pack_id;
-        console.log(`[Game-WS] Session ${sessionId} has worldPackId: ${worldPackId}`);
+        console.log(`[Game-WS] Session ${sessionId}, worldPackId: ${worldPackId}`);
       } else {
-        // Not a session - check if it's a packId directly (world generation)
-        if (worldExists(db, sessionId)) {
-          worldPackId = sessionId;
-          isWorldGenConnection = true;
-          console.log(`[Game-WS] World generation connection for packId: ${worldPackId}`);
-        }
+        console.log(`[Game-WS] ID ${sessionId}, no session meta — subscribing to all channels`);
       }
     } catch (err) {
       console.warn("[Game-WS] Could not look up session/world:", err);
     }
 
-    // Subscribe to session events (only if this is a session connection)
-    const unsubState = !isWorldGenConnection
-      ? eventBus.subscribe(Channels.state(sessionId), (event) => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify(event));
-          }
-        })
-      : () => {}; // No-op for world gen connections
+    // Always subscribe to session state events — the session may be created
+    // after the WebSocket connects (race condition with session creation)
+    const unsubState = eventBus.subscribe(Channels.state(sessionId), (event) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(event));
+      }
+    });
 
     // Subscribe to worldGen with the correct packId
     // For world gen connections, use the packId directly
@@ -319,17 +311,16 @@ app.prepare().then(async () => {
       }
     };
 
-    const gameChannelUnsubs = isWorldGenConnection
-      ? []
-      : [
-          eventBus.subscribe(Channels.agent(sessionId), forwardToWs),
-          eventBus.subscribe(Channels.dice(sessionId), forwardToWs),
-          eventBus.subscribe(`session:${sessionId}:character`, forwardToWs),
-          eventBus.subscribe(`session:${sessionId}:combat`, forwardToWs),
-          eventBus.subscribe(`session:${sessionId}:gm`, forwardToWs),
-          eventBus.subscribe(`session:${sessionId}:inventory`, forwardToWs),
-          eventBus.subscribe(Channels.connection(sessionId), forwardToWs),
-        ];
+    // Always subscribe to game channels — harmless if unused
+    const gameChannelUnsubs = [
+      eventBus.subscribe(Channels.agent(sessionId), forwardToWs),
+      eventBus.subscribe(Channels.dice(sessionId), forwardToWs),
+      eventBus.subscribe(`session:${sessionId}:character`, forwardToWs),
+      eventBus.subscribe(`session:${sessionId}:combat`, forwardToWs),
+      eventBus.subscribe(`session:${sessionId}:gm`, forwardToWs),
+      eventBus.subscribe(`session:${sessionId}:inventory`, forwardToWs),
+      eventBus.subscribe(Channels.connection(sessionId), forwardToWs),
+    ];
 
     // Subscribe to image generation progress events using pattern matching
     // Pattern: imagegen:*:progress - forward all events, client filters by requestId

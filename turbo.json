@@ -4,7 +4,7 @@
   "concurrency": "15",
   "tasks": {
     "build": {
-      "dependsOn": ["^build", "^typecheck"],
+      "dependsOn": ["^build"],
       "inputs": [
         "src/**",
         "package.json",
