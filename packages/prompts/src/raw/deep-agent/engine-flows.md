@@ -12,16 +12,19 @@ When a player wants to buy or sell items:
 4. **`sell_item`** — When player response has `action: "sell"`.
 
 **When to trigger shop:**
+
 - Player says "I want to buy", "let's check the shop", "what do they sell?"
 - Player approaches a merchant NPC
 - NPC with `narrativeRole: "merchant"` is in the scene
 
 **When NOT to trigger shop:**
+
 - Mid-combat (shops are not available in combat)
 - Casual mention of items without purchase intent
 
 **Passing player inventory for selling:**
 When calling `showShop`, include `playerInventory` with the character's sellable items:
+
 ```
 showShop({
   shopName, shopkeeperName, items,
@@ -40,11 +43,13 @@ showShop({
 ```
 
 **Handling shop responses:**
+
 - `{ action: "buy", itemId, itemName, price }` → call `buy_item` tool, then `showInventoryChange({ acquired: true, goldChange: price })`
 - `{ action: "sell", inventoryItemId, itemName, sellPrice }` → call `sell_item` tool, then `showInventoryChange({ acquired: false, goldChange: sellPrice })`
 - `{ action: "leave" }` → return to dialogue or narrative
 
 **Typical flow:**
+
 ```
 Player enters town → meet merchant NPC → start_dialogue → "Browse wares" selected →
 browse_shop → showShop(items + inventory) → player buys/sells → buy_item/sell_item →
@@ -57,24 +62,27 @@ When the party rests:
 
 1. **`take_rest`** — Initiates rest with HP/stress recovery and time advancement.
 
-| Rest Type | Duration | HP Recovery | Stress | Conditions |
-|-----------|----------|-------------|--------|------------|
-| Short | 1 hour | 25% max HP | 1 stress | None cleared |
-| Long | 8 hours | 50% max HP | 2 stress | Minor cleared |
-| Camp | 12 hours | 100% max HP | All stress | All cleared |
+| Rest Type | Duration | HP Recovery | Stress     | Conditions    |
+| --------- | -------- | ----------- | ---------- | ------------- |
+| Short     | 1 hour   | 25% max HP  | 1 stress   | None cleared  |
+| Long      | 8 hours  | 50% max HP  | 2 stress   | Minor cleared |
+| Camp      | 12 hours | 100% max HP | All stress | All cleared   |
 
 **When to trigger rest:**
+
 - Player says "let's rest", "make camp", "take a break"
 - Party HP is critically low after combat
 - End of a major story beat or day
 - Player requests time skip
 
 **When NOT to trigger rest:**
+
 - In the middle of combat or a tense scene
 - If the location is unsafe (warn the player first)
 
 **After rest, show results:**
 After calling `take_rest`, call `showRestResult` with the tool output to render per-character recovery cards:
+
 ```
 showRestResult({
   restType: result.restType,
@@ -86,6 +94,7 @@ showRestResult({
 ```
 
 **Typical flow:**
+
 ```
 Combat ends → assess party status → suggest rest →
 take_rest("long") → showRestResult(result) → narrative continues
@@ -99,17 +108,20 @@ For structured NPC conversations:
 2. **`advance_dialogue`** — Continue the conversation with new lines and choices.
 
 **When to trigger dialogue:**
+
 - Player approaches an NPC to talk
 - NPC initiates conversation (quest triggers, greetings)
 - Story beat requires NPC interaction
 
 **When NOT to trigger dialogue:**
+
 - Brief passing mentions ("you see a guard")
 - Combat encounters (use combat tools)
 - Already in free-text chat conversation (don't force structure)
 
 **Pass portrait to showDialogue:**
 `start_dialogue` returns a `portrait` URL from the world pack. Always pass it to `showDialogue`:
+
 ```
 const result = start_dialogue({ sessionId, npcId })
 showDialogue({
@@ -122,6 +134,7 @@ showDialogue({
 ```
 
 **Typical flow:**
+
 ```
 Player enters tavern → NPC greets → start_dialogue (with role-based choices) →
 showDialogue(with portrait) → player selects response → advance_dialogue (NPC reacts, new choices) →
@@ -130,62 +143,48 @@ showDialogue(with portrait) → player selects response → advance_dialogue (NP
 
 **Connecting to shop:**
 When a merchant NPC's dialogue option is "Browse wares":
+
 1. Use `browse_shop` with the NPC's ID
 2. After shopping, return to dialogue or narrative
 
 ## Image Generation Flow
 
-When the scene calls for a visual, use the image generation tools. The SDXL pipeline runs asynchronously — call the tool, then display the result when it arrives.
+Image generation is fast (~0.5s). Generate the image, then immediately display it with the matching show tool. The generate tool returns `imageUrl` directly — pass it to the display tool.
 
-### Scene Images
-
-Generate a scene image when the party arrives at a visually significant location:
-
-1. **`generate_scene_image`** — Triggers SDXL scene generation for the current location.
-2. **`showSceneImage`** — Displays the generated image inline in chat.
+### Pattern: Generate → Show (two calls, same turn)
 
 ```
-generate_scene_image({ sessionId, locationId, quality: "lightning" })
-// When image URL is available:
-showSceneImage({ imageUrl, caption: "The Sunken Cathedral", entityName: "Sunken Cathedral" })
+// Scene: generate then show (only if imageUrl returned)
+const result = generate_scene_image({ sessionId, locationId })
+if (result.imageUrl) showSceneImage({ imageUrl: result.imageUrl, caption: "The galley aboard the Revenant Cairn", entityName: "Ship Galley" })
+
+// Portrait: generate then show
+const result = generate_portrait({ sessionId, npcId })
+if (result.imageUrl) showPortrait({ imageUrl: result.imageUrl, caption: "A pale-eyed void ranger", entityName: "Vex Cordain" })
+
+// Item: generate then show
+const result = generate_item_art({ sessionId, itemId })
+if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "A blade that hums with cold energy", entityName: "Frostbrand Sword" })
 ```
 
-### NPC Portraits
+**IMPORTANT:** Only call the display tool if `result.imageUrl` exists. If the generate tool fails (pixelgen down, timeout), it returns without `imageUrl` — skip the show tool silently and continue narrating.
 
-Generate a portrait when the player first meets a significant NPC:
+### When to generate images
 
-1. **`generate_portrait`** — Triggers SDXL portrait generation for an NPC.
-2. **`showPortrait`** — Displays the portrait inline in chat.
+**DO generate:**
 
-```
-generate_portrait({ sessionId, npcId, quality: "lightning" })
-// When image URL is available:
-showPortrait({ imageUrl, caption: "A weathered half-elf ranger", entityName: "Thorne Ashwood" })
-```
+- First visit to a significant location → `generate_scene_image` + `showSceneImage`
+- First meeting with a named NPC → `generate_portrait` + `showPortrait`
+- Discovery of rare+ items, quest items → `generate_item_art` + `showItemArt`
+- Dramatic scene transitions (environment changes, time shifts)
+- Opening scene of a new session
 
-### Item Art
+**Do NOT generate:**
 
-Generate item art when the player discovers a significant item:
-
-1. **`generate_item_art`** — Triggers SDXL item icon generation.
-2. **`showItemArt`** — Displays the item art inline in chat.
-
-```
-generate_item_art({ sessionId, itemId, quality: "lightning" })
-// When image URL is available:
-showItemArt({ imageUrl, caption: "A blade that hums with cold energy", entityName: "Frostbrand Sword" })
-```
-
-**When to generate images:**
-- **Scene**: First visit to a location, or dramatic scene change (time of day, weather, event)
-- **Portrait**: First meeting with a named NPC, or NPC undergoes dramatic change
-- **Item**: Discovery of rare+ items, quest items, or items the player examines closely
-
-**When NOT to generate images:**
-- Generic/repeated locations the player has already seen
+- Locations the player has already seen (images are cached — but don't spam)
 - Minor NPCs or background characters
 - Common items (rations, rope, torches)
-- Mid-combat (don't interrupt action flow)
+- Mid-combat (don't interrupt action flow with image generation)
 
 ## General Rules
 

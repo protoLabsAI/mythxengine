@@ -16,31 +16,27 @@
  *   publish('session:abc:chat', event)
  */
 
-import { MemoryEventBusProvider } from './providers/memory'
-import type { EventBusProvider, BusEvent, EventHandler, PatternHandler } from './types'
+import { MemoryEventBusProvider } from "./providers/memory";
+import type { EventBusProvider, BusEvent, EventHandler, PatternHandler } from "./types";
 
 // Re-export types and utilities
-export * from './types'
-export { MemoryEventBusProvider } from './providers/memory'
+export * from "./types";
+export { MemoryEventBusProvider } from "./providers/memory";
 
 // Re-export adapters
-export * from './adapters'
+export * from "./adapters";
 
-/**
- * Global symbol for EventBus instance
- * Using globalThis ensures the same instance is shared across Next.js module boundaries
- * (API routes run in a separate module context but same process)
- */
-const EVENTBUS_KEY = Symbol.for('rpg-mcp.eventbus')
+// Use a string key on `process` instead of Symbol.for on globalThis.
+// Next.js webpack bundles API routes separately, which can create a new
+// module scope where globalThis Symbol references don't reliably share
+// the same instance. `process` is always the same object across all
+// code in the same Node.js process.
+const EVENTBUS_KEY = "__rpg_mcp_eventbus__";
 
-interface GlobalWithEventBus {
-  [EVENTBUS_KEY]?: EventBusProvider
-}
-
-const globalStore = globalThis as unknown as GlobalWithEventBus
+const globalStore = process as unknown as Record<string, EventBusProvider | undefined>;
 
 /** Whether we've logged the provider type */
-let logged = false
+let logged = false;
 
 /**
  * Get the event bus singleton
@@ -49,24 +45,24 @@ let logged = false
  */
 export function getEventBus(): EventBusProvider {
   if (!globalStore[EVENTBUS_KEY]) {
-    const redisUrl = process.env.REDIS_URL
+    const redisUrl = process.env.REDIS_URL;
 
     if (redisUrl) {
       // Redis provider - lazy import to avoid bundling when not used
       // TODO: Implement RedisEventBusProvider when needed
-      console.warn('[EventBus] REDIS_URL is set but RedisEventBusProvider not yet implemented')
-      console.log('[EventBus] Falling back to MemoryEventBusProvider')
-      globalStore[EVENTBUS_KEY] = new MemoryEventBusProvider()
+      console.warn("[EventBus] REDIS_URL is set but RedisEventBusProvider not yet implemented");
+      console.log("[EventBus] Falling back to MemoryEventBusProvider");
+      globalStore[EVENTBUS_KEY] = new MemoryEventBusProvider();
     } else {
       if (!logged) {
-        console.log('[EventBus] Using MemoryEventBusProvider (set REDIS_URL for Redis)')
-        logged = true
+        console.log("[EventBus] Using MemoryEventBusProvider (set REDIS_URL for Redis)");
+        logged = true;
       }
-      globalStore[EVENTBUS_KEY] = new MemoryEventBusProvider()
+      globalStore[EVENTBUS_KEY] = new MemoryEventBusProvider();
     }
   }
 
-  return globalStore[EVENTBUS_KEY]
+  return globalStore[EVENTBUS_KEY];
 }
 
 /**
@@ -74,9 +70,9 @@ export function getEventBus(): EventBusProvider {
  */
 export async function resetEventBus(): Promise<void> {
   if (globalStore[EVENTBUS_KEY]) {
-    await globalStore[EVENTBUS_KEY].close()
-    delete globalStore[EVENTBUS_KEY]
-    logged = false
+    await globalStore[EVENTBUS_KEY].close();
+    delete globalStore[EVENTBUS_KEY];
+    logged = false;
   }
 }
 
@@ -84,21 +80,21 @@ export async function resetEventBus(): Promise<void> {
  * Convenience: Subscribe to a channel
  */
 export function subscribe<T = unknown>(channel: string, handler: EventHandler<T>): () => void {
-  return getEventBus().subscribe(channel, handler)
+  return getEventBus().subscribe(channel, handler);
 }
 
 /**
  * Convenience: Subscribe to a pattern
  */
 export function psubscribe<T = unknown>(pattern: string, handler: PatternHandler<T>): () => void {
-  return getEventBus().psubscribe(pattern, handler)
+  return getEventBus().psubscribe(pattern, handler);
 }
 
 /**
  * Convenience: Publish an event
  */
 export function publish<T = unknown>(channel: string, event: BusEvent<T>): void {
-  getEventBus().publish(channel, event)
+  getEventBus().publish(channel, event);
 }
 
 /**
@@ -109,21 +105,21 @@ export async function publishAndWait<T = unknown>(
   event: BusEvent<T>,
   timeoutMs?: number
 ): Promise<void> {
-  return getEventBus().publishAndWait(channel, event, timeoutMs)
+  return getEventBus().publishAndWait(channel, event, timeoutMs);
 }
 
 /**
  * Convenience: Get subscriber count
  */
 export function getSubscriberCount(channel: string): number {
-  return getEventBus().getSubscriberCount(channel)
+  return getEventBus().getSubscriberCount(channel);
 }
 
 /**
  * Convenience: Get active channels
  */
 export function getActiveChannels(): string[] {
-  return getEventBus().getActiveChannels()
+  return getEventBus().getActiveChannels();
 }
 
 /**
@@ -132,7 +128,7 @@ export function getActiveChannels(): string[] {
  */
 export async function closeEventBus(): Promise<void> {
   if (globalStore[EVENTBUS_KEY]) {
-    await globalStore[EVENTBUS_KEY].close()
-    delete globalStore[EVENTBUS_KEY]
+    await globalStore[EVENTBUS_KEY].close();
+    delete globalStore[EVENTBUS_KEY];
   }
 }

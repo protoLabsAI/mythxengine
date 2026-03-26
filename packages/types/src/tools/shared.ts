@@ -161,6 +161,26 @@ export interface ToolContext {
   eventBus: IEventBus;
   /** World pack media storage (optional — not available in MCP server) */
   worldMedia?: IWorldMediaManager;
+  /** Session media storage (optional — for runtime image saves) */
+  sessionMedia?: ISessionMediaManager;
+}
+
+/** Session media manager interface for runtime image storage */
+export interface ISessionMediaManager {
+  save(
+    sessionId: string,
+    entry: {
+      id: string;
+      filename: string;
+      mimeType: string;
+      entityType?: string;
+      entityId?: string;
+      role?: string;
+      sizeBytes?: number;
+      createdAt: string;
+    },
+    data: Buffer
+  ): Promise<string>;
 }
 
 // ============================================================================

@@ -19,6 +19,7 @@ import {
   SqliteSessionManager,
   SqliteWorldPackManager,
   WorldMediaManager,
+  FileMediaManager,
 } from "@rpg-mcp/storage";
 import type Database from "better-sqlite3";
 import { getEventBus } from "../server/eventBus";
@@ -29,6 +30,7 @@ let _db: Database.Database | null = null;
 let _sessionManager: SqliteSessionManager | null = null;
 let _worldPackManager: SqliteWorldPackManager | null = null;
 let _worldMediaManager: WorldMediaManager | null = null;
+let _sessionMediaManager: FileMediaManager | null = null;
 
 /**
  * Get the shared database connection
@@ -68,6 +70,16 @@ export function getWorldMediaManager(): WorldMediaManager {
     _worldMediaManager = new WorldMediaManager(DATA_DIR);
   }
   return _worldMediaManager;
+}
+
+/**
+ * Get the shared session media manager
+ */
+export function getSessionMediaManager(): FileMediaManager {
+  if (!_sessionMediaManager) {
+    _sessionMediaManager = new FileMediaManager(DATA_DIR);
+  }
+  return _sessionMediaManager;
 }
 
 /**
@@ -125,6 +137,7 @@ export function createSqliteToolContext(options?: { getRules?: GetRulesFunction 
     eventBus: createEventBusAdapter(),
     getRules: options?.getRules || defaultGetRules,
     worldMedia: getWorldMediaManager(),
+    sessionMedia: getSessionMediaManager(),
   };
 }
 
