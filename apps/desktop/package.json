@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "npx tauri dev",
-    "build": "npx tauri build",
+    "build:desktop": "npx tauri build",
     "tauri": "npx tauri"
   },
   "devDependencies": {
