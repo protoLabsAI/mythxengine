@@ -101,7 +101,7 @@ async function generateActSummary(
 
 Respond ONLY with valid JSON, no markdown.`,
       prompt: `Summarize this game session act:\n\n${textContent.slice(0, 8000)}`,
-      maxTokens: 300,
+      maxOutputTokens: 300,
     });
 
     let title: string | undefined;
