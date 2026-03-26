@@ -1,0 +1,26 @@
+/**
+ * Client-safe act types
+ *
+ * Mirrors @rpg-mcp/storage Act/ActSummary types for use in client components.
+ * Never import from @rpg-mcp/storage in client code — it depends on better-sqlite3.
+ */
+
+export type SummaryStatus = "none" | "pending" | "complete" | "failed";
+
+export interface ActSummary {
+  id: string;
+  actNumber: number;
+  title?: string;
+  summary?: string;
+  summaryStatus: SummaryStatus;
+  keyEvents?: string[];
+  messageCount: number;
+  status: "active" | "closed";
+  openedAt: string;
+  closedAt?: string;
+}
+
+export interface ActFull extends ActSummary {
+  sessionId: string;
+  messages: unknown[];
+}
