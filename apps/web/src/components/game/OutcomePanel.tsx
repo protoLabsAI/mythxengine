@@ -152,7 +152,7 @@ export function OutcomePanel({
       <ScrollArea variant="pixel" pixelScrollbar className="flex-1 px-3 py-2">
         <div className="space-y-3">
           {outcomes.length === 0 ? (
-            <div className="text-center py-4 text-[var(--foreground-muted)] text-sm font-pixel">
+            <div className="text-center py-4 text-[var(--foreground-muted)] text-[length:var(--typo-heading)] font-pixel">
               No rolls yet
             </div>
           ) : (

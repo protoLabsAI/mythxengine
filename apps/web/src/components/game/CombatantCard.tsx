@@ -49,7 +49,7 @@ function PortraitPlaceholder({
     >
       <span
         className={cn(
-          "text-lg font-pixel select-none",
+          "text-[length:var(--typo-title)] font-pixel select-none",
           isEnemy ? "text-[var(--error)]" : "text-[var(--info)]"
         )}
         aria-hidden
@@ -116,7 +116,7 @@ export function CombatantCard({
             <div className="flex items-center justify-between gap-1 mb-1">
               <span
                 className={cn(
-                  "text-xs font-pixel font-medium truncate",
+                  "text-[length:var(--typo-body)] font-pixel font-medium truncate",
                   isEnemy ? "text-[var(--error)]" : "text-[var(--info)]",
                   isDead && "line-through"
                 )}
@@ -175,7 +175,9 @@ export function CombatantCard({
             animate={{ opacity: 0, y: -16 }}
             className="absolute top-0 right-1 pointer-events-none"
           >
-            <span className="text-sm font-pixel font-bold text-[var(--error)]">-{damageFlash}</span>
+            <span className="text-[length:var(--typo-heading)] font-pixel font-bold text-[var(--error)]">
+              -{damageFlash}
+            </span>
           </PixelMotion>
         )}
       </PixelCard>

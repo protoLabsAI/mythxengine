@@ -111,7 +111,7 @@ export function ActionInput({
               disabled={disabled || loading}
               onClick={() => handleQuickAction(action.id)}
               className={cn(
-                "px-3 py-2 font-pixel text-xs",
+                "px-3 py-2 font-pixel text-[length:var(--typo-body)]",
                 "inline-flex items-center gap-1.5",
                 "border-2 rounded-none",
                 "transition-none",
@@ -132,13 +132,7 @@ export function ActionInput({
 
       {/* Main input form */}
       <form onSubmit={handleSubmit} className="relative">
-        <div
-          className={cn(
-            "flex items-stretch",
-            pixelSurface,
-            "rounded-none overflow-hidden"
-          )}
-        >
+        <div className={cn("flex items-stretch", pixelSurface, "rounded-none overflow-hidden")}>
           <input
             type="text"
             value={value}
@@ -150,7 +144,7 @@ export function ActionInput({
               "flex-1 px-4 py-3",
               "bg-transparent",
               "text-[var(--foreground)] placeholder-[var(--foreground-muted)]",
-              "font-pixel text-sm",
+              "font-pixel text-[length:var(--typo-heading)]",
               "focus:outline-none",
               "min-h-[44px]",
               (disabled || loading) && "opacity-50 cursor-not-allowed"
@@ -167,12 +161,12 @@ export function ActionInput({
             className={cn(
               "px-4 py-3",
               "bg-[var(--primary)] text-[var(--primary-foreground)]",
-              "font-pixel text-xs",
+              "font-pixel text-[length:var(--typo-body)]",
               "border-l-2 border-[var(--foreground-muted)]/30",
               "min-h-[44px] min-w-[44px]",
               "inline-flex items-center justify-center",
               "transition-none",
-              (disabled || loading || !value.trim())
+              disabled || loading || !value.trim()
                 ? "opacity-50 cursor-not-allowed"
                 : "hover:bg-[var(--primary)]/90"
             )}
@@ -188,7 +182,7 @@ export function ActionInput({
 
         {/* Loading state hint */}
         {loading && (
-          <p className="text-xs font-pixel text-[var(--foreground-muted)] mt-2">
+          <p className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mt-2">
             Waiting for response...
           </p>
         )}

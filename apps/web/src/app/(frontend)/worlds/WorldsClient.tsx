@@ -175,7 +175,9 @@ export default function WorldsClient() {
         >
           <div className="flex items-center gap-3">
             <Icon name="ui-globe" size="sm" className="text-[var(--primary)]" />
-            <span className="font-pixel text-sm text-[var(--primary)]">WORLD MAP</span>
+            <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--primary)]">
+              WORLD MAP
+            </span>
           </div>
           <nav className="flex items-center gap-4">
             <Link
@@ -221,7 +223,7 @@ export default function WorldsClient() {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   className={cn(
-                    "px-4 py-2 font-pixel text-xs",
+                    "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
                     "bg-[var(--primary)] text-[var(--primary-foreground)]",
                     "border-2 border-[var(--primary)]",
                     "inline-flex items-center gap-2"
@@ -281,7 +283,7 @@ function EmptyState({ onClearFilters }: { onClearFilters: () => void }) {
   return (
     <PixelWindow variant="simple" className="text-center">
       <Icon name="ui-search" size="lg" className="mx-auto mb-3 text-[var(--foreground-muted)]/50" />
-      <p className="font-pixel text-xs text-[var(--foreground-muted)] mb-4">
+      <p className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)] mb-4">
         No worlds match your filters
       </p>
       <button

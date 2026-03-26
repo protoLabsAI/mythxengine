@@ -17,7 +17,11 @@ interface GenerationProgressProps {
 
 const PHASES = [
   { id: "seed", label: "World Seed", description: "Creating foundation" },
-  { id: "wave1", label: "Core Content", description: "Archetypes, monsters, items, locations, NPCs" },
+  {
+    id: "wave1",
+    label: "Core Content",
+    description: "Archetypes, monsters, items, locations, NPCs",
+  },
   { id: "wave2", label: "Narrative", description: "Situations and story arcs" },
   { id: "assembly", label: "Assembly", description: "Building world pack" },
   { id: "complete", label: "Complete", description: "World ready!" },
@@ -28,7 +32,8 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
   const overallProgress = status.progress ?? ((currentPhaseIndex + 1) / PHASES.length) * 100;
 
   if (status.phase === "error") {
-    const isServiceUnavailable = status.error?.includes("unavailable") || status.error?.includes("not running");
+    const isServiceUnavailable =
+      status.error?.includes("unavailable") || status.error?.includes("not running");
 
     return (
       <PixelMotion
@@ -62,7 +67,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
           <PixelButton
             variant="pixel"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-[var(--error)] text-sm font-pixel"
+            className="px-4 py-2 bg-[var(--error)] text-[length:var(--typo-heading)] font-pixel"
           >
             Try Again
           </PixelButton>
@@ -85,7 +90,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
               <span className="inline-flex rounded-none h-3 w-3 bg-[var(--accent)]" />
             </PixelIcon>
           )}
-          <span className="text-lg font-pixel font-medium text-[var(--accent)]">
+          <span className="text-[length:var(--typo-title)] font-pixel font-medium text-[var(--accent)]">
             {status.message}
           </span>
         </div>
@@ -112,8 +117,8 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
       <div className="space-y-3">
         {PHASES.map((phase, index) => {
           // Treat "complete" phase as completed, not current (shows checkmark not spinner)
-          const isComplete = index < currentPhaseIndex ||
-            (status.phase === "complete" && phase.id === "complete");
+          const isComplete =
+            index < currentPhaseIndex || (status.phase === "complete" && phase.id === "complete");
           const isCurrent = phase.id === status.phase && status.phase !== "complete";
           const isPending = index > currentPhaseIndex && status.phase !== "complete";
 

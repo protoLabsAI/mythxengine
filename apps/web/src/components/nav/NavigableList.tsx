@@ -1,18 +1,9 @@
 "use client";
 
-import {
-  forwardRef,
-  useEffect,
-  useCallback,
-  type ReactNode,
-  type HTMLAttributes,
-} from "react";
+import { forwardRef, useEffect, useCallback, type ReactNode, type HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 import { useKeyboardNav } from "@/hooks";
-import {
-  useKeyboardNavContextOptional,
-  type NavRegion,
-} from "@/contexts/KeyboardNavContext";
+import { useKeyboardNavContextOptional, type NavRegion } from "@/contexts/KeyboardNavContext";
 
 /**
  * Props for navigable list items
@@ -37,16 +28,15 @@ export interface NavigableListItemProps {
 /**
  * Render function type for list items
  */
-export type NavigableListRenderItem<T> = (
-  item: T,
-  props: NavigableListItemProps
-) => ReactNode;
+export type NavigableListRenderItem<T> = (item: T, props: NavigableListItemProps) => ReactNode;
 
 /**
  * Props for NavigableList component
  */
-export interface NavigableListProps<T>
-  extends Omit<HTMLAttributes<HTMLDivElement>, "children" | "onSelect"> {
+export interface NavigableListProps<T> extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  "children" | "onSelect"
+> {
   /** Array of items to render */
   items: T[];
   /** Render function for each item */
@@ -134,9 +124,7 @@ function NavigableListInner<T>(
   }, [region, navContext, enabledProp]);
 
   // Determine if this list should be active
-  const isContextActive = region
-    ? navContext?.isRegionActive(region.id) ?? true
-    : true;
+  const isContextActive = region ? (navContext?.isRegionActive(region.id) ?? true) : true;
   const enabled = enabledProp && isContextActive;
 
   const handleSelect = useCallback(
@@ -149,13 +137,7 @@ function NavigableListInner<T>(
     [items, onSelect]
   );
 
-  const {
-    selectedIndex,
-    handleKeyDown,
-    getItemProps,
-    itemRefs,
-    containerRef,
-  } = useKeyboardNav({
+  const { selectedIndex, handleKeyDown, getItemProps, itemRefs, containerRef } = useKeyboardNav({
     items: items.length,
     columns: 1,
     wrap,
@@ -173,7 +155,7 @@ function NavigableListInner<T>(
         ref={ref}
         className={cn(
           "flex flex-col",
-          "text-[var(--foreground-muted)] text-sm font-pixel text-center py-4",
+          "text-[var(--foreground-muted)] text-[length:var(--typo-heading)] font-pixel text-center py-4",
           className
         )}
         {...divProps}

@@ -24,11 +24,9 @@ export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(
         onFocus={onHover}
         className={cn(
           "flex items-center w-full text-left px-4 py-3",
-          "font-pixel text-lg",
+          "font-pixel text-[length:var(--typo-title)]",
           "focus:outline-none",
-          isSelected || isHovered
-            ? "text-[var(--primary)]"
-            : "text-[var(--foreground-muted)]"
+          isSelected || isHovered ? "text-[var(--primary)]" : "text-[var(--foreground-muted)]"
         )}
         aria-selected={isSelected}
       >
@@ -36,9 +34,7 @@ export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(
         <div>
           <span className="block">{label}</span>
           {description && (
-            <span className="block text-xs text-[var(--foreground-muted)] mt-1">
-              {description}
-            </span>
+            <span className="block text-xs text-[var(--foreground-muted)] mt-1">{description}</span>
           )}
         </div>
       </button>

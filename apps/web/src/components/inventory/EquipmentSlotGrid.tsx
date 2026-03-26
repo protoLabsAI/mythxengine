@@ -123,8 +123,7 @@ export const EquipmentSlotGrid = forwardRef<HTMLDivElement, EquipmentSlotGridPro
     );
 
     // Find initial index from selected slot
-    const getSlotIndex = (slot: EquipmentSlot | undefined) =>
-      slot ? NAV_ORDER.indexOf(slot) : 0;
+    const getSlotIndex = (slot: EquipmentSlot | undefined) => (slot ? NAV_ORDER.indexOf(slot) : 0);
 
     const [selectedIndex, setSelectedIndex] = useState(getSlotIndex(selectedSlot));
 
@@ -177,11 +176,7 @@ export const EquipmentSlotGrid = forwardRef<HTMLDivElement, EquipmentSlotGridPro
           }
           containerRef.current = el;
         }}
-        className={cn(
-          "grid gap-2",
-          "w-fit",
-          className
-        )}
+        className={cn("grid gap-2", "w-fit", className)}
         style={{
           gridTemplateAreas: `
             ".     head   ."
@@ -231,10 +226,8 @@ export const EquipmentSlotGrid = forwardRef<HTMLDivElement, EquipmentSlotGridPro
               {showLabels && (
                 <span
                   className={cn(
-                    "text-xs font-pixel",
-                    isSelected
-                      ? "text-[var(--primary)]"
-                      : "text-[var(--foreground-muted)]"
+                    "text-[length:var(--typo-body)] font-pixel",
+                    isSelected ? "text-[var(--primary)]" : "text-[var(--foreground-muted)]"
                   )}
                 >
                   {config.label}

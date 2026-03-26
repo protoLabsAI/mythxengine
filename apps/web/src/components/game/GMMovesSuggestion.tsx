@@ -2,11 +2,7 @@
 
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
-import type {
-  OutcomeType,
-  Position,
-  GMMove,
-} from "@rpg-mcp/types";
+import type { OutcomeType, Position, GMMove } from "@rpg-mcp/types";
 
 /**
  * GM Move configuration with descriptions and icons
@@ -133,11 +129,7 @@ export interface GMMoveBadgeProps {
  * GMMoveBadge - Single GM move display
  * Severity colors are semantic - indicate consequence level
  */
-export function GMMoveBadge({
-  move,
-  variant = "default",
-  className,
-}: GMMoveBadgeProps) {
+export function GMMoveBadge({ move, variant = "default", className }: GMMoveBadgeProps) {
   const config = GM_MOVE_CONFIG[move];
 
   // Semantic colors for severity levels
@@ -220,7 +212,7 @@ export function GMMovesSuggestion({
     return (
       <div className={cn("space-y-2", className)}>
         {showHeader && (
-          <h4 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
+          <h4 className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
             Suggested GM Moves
           </h4>
         )}
@@ -245,7 +237,9 @@ export function GMMovesSuggestion({
                   severityColors[config.severity]
                 )}
               >
-                <div className="font-medium font-pixel text-sm text-[var(--foreground)]">{config.label}</div>
+                <div className="font-medium font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)]">
+                  {config.label}
+                </div>
                 <div className="text-xs text-[var(--foreground-secondary)] mt-1">
                   {config.description}
                 </div>
@@ -261,7 +255,7 @@ export function GMMovesSuggestion({
   return (
     <div className={cn("space-y-2", className)}>
       {showHeader && (
-        <h4 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
+        <h4 className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
           GM Moves
         </h4>
       )}
@@ -285,35 +279,32 @@ export interface GMGuidancePanelProps {
   className?: string;
 }
 
-export function GMGuidancePanel({
-  outcome,
-  position,
-  guidance,
-  className,
-}: GMGuidancePanelProps) {
+export function GMGuidancePanel({ outcome, position, guidance, className }: GMGuidancePanelProps) {
   const moves = getSuggestedMoves(outcome, position);
 
   // Generate default guidance based on outcome
   const defaultGuidance = {
-    critical_success: "Exceptional success! The player achieves their goal with style and may gain an additional benefit.",
+    critical_success:
+      "Exceptional success! The player achieves their goal with style and may gain an additional benefit.",
     success: "The action succeeds as intended.",
-    partial: "Mixed result. The player gets what they want, but there's a complication, cost, or reduced effect.",
+    partial:
+      "Mixed result. The player gets what they want, but there's a complication, cost, or reduced effect.",
     failure: "The action fails. Apply consequences appropriate to the position.",
     critical_failure: "Catastrophic failure. Apply severe consequences and complications.",
   };
 
   return (
-    <div className={cn("p-4 rounded-none bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30", className)}>
+    <div
+      className={cn(
+        "p-4 rounded-none bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
+        className
+      )}
+    >
       <div className="text-sm text-[var(--foreground)] mb-3">
         {guidance ?? defaultGuidance[outcome]}
       </div>
       {moves.length > 0 && (
-        <GMMovesSuggestion
-          outcome={outcome}
-          position={position}
-          moves={moves}
-          variant="expanded"
-        />
+        <GMMovesSuggestion outcome={outcome} position={position} moves={moves} variant="expanded" />
       )}
     </div>
   );

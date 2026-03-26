@@ -88,15 +88,12 @@ export function AISuggestionsPanel({
 }: AISuggestionsPanelProps) {
   if (isLoading) {
     return (
-      <Card
-        className={cn(
-          "p-4 border-[var(--accent)]/30 bg-[var(--accent)]/5",
-          className
-        )}
-      >
+      <Card className={cn("p-4 border-[var(--accent)]/30 bg-[var(--accent)]/5", className)}>
         <div className="flex items-center gap-2 text-[var(--accent)]">
           <span className="animate-pixel-pulse">✨</span>
-          <span className="text-sm font-pixel">Generating suggestions...</span>
+          <span className="text-[length:var(--typo-heading)] font-pixel">
+            Generating suggestions...
+          </span>
         </div>
       </Card>
     );
@@ -107,12 +104,7 @@ export function AISuggestionsPanel({
   }
 
   return (
-    <Card
-      className={cn(
-        "p-3 border-[var(--accent)]/30 bg-[var(--accent)]/5",
-        className
-      )}
-    >
+    <Card className={cn("p-3 border-[var(--accent)]/30 bg-[var(--accent)]/5", className)}>
       {/* Header */}
       <div className="flex items-center gap-2 mb-2">
         <span className="text-sm">✨</span>
@@ -140,7 +132,7 @@ export function AISuggestionsPanel({
       <button
         type="button"
         onClick={onIgnore}
-        className="w-full mt-3 px-3 py-1.5 text-xs font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 rounded-none transition-none"
+        className="w-full mt-3 px-3 py-1.5 text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] hover:bg-[var(--surface)]/50 rounded-none transition-none"
       >
         Ignore suggestions
       </button>
@@ -277,17 +269,13 @@ export interface AISuggestionInlineProps {
   className?: string;
 }
 
-export function AISuggestionInline({
-  suggestion,
-  onAccept,
-  className,
-}: AISuggestionInlineProps) {
+export function AISuggestionInline({ suggestion, onAccept, className }: AISuggestionInlineProps) {
   return (
     <button
       type="button"
       onClick={onAccept}
       className={cn(
-        "flex items-center gap-2 px-2 py-1 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5 text-xs font-pixel text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-none",
+        "flex items-center gap-2 px-2 py-1 rounded-none border-2 border-[var(--accent)]/30 bg-[var(--accent)]/5 text-[length:var(--typo-body)] font-pixel text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-none",
         className
       )}
       title={suggestion.reasoning}

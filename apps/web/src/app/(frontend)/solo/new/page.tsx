@@ -13,7 +13,9 @@ function SoloWizardLoadingFallback() {
     <main className="h-screen bg-[var(--background)] flex items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
-        <span className="text-[var(--foreground-muted)] text-sm font-pixel">Loading wizard...</span>
+        <span className="text-[var(--foreground-muted)] text-[length:var(--typo-heading)] font-pixel">
+          Loading wizard...
+        </span>
       </div>
     </main>
   );

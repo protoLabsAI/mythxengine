@@ -24,10 +24,10 @@
    ============================================ */
 :root {
   --typo-label: 8px;
-  --typo-secondary: 9px;
+  --typo-secondary: 8px;
   --typo-body: 10px;
-  --typo-heading: 12px;
-  --typo-title: 14px;
+  --typo-heading: 10px;
+  --typo-title: 11px;
 }
 
 /* ============================================

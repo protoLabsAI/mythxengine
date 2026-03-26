@@ -57,7 +57,10 @@ function PieClock({
 }) {
   const percentage = total > 0 ? (filled / total) * 100 : 0;
   const color = type === "countdown" ? "var(--error)" : "var(--success)";
-  const bgColor = type === "countdown" ? "color-mix(in srgb, var(--error) 30%, black)" : "color-mix(in srgb, var(--success) 30%, black)";
+  const bgColor =
+    type === "countdown"
+      ? "color-mix(in srgb, var(--error) 30%, black)"
+      : "color-mix(in srgb, var(--success) 30%, black)";
 
   // Calculate SVG arc
   const radius = 32;
@@ -67,14 +70,7 @@ function PieClock({
   return (
     <svg width="80" height="80" viewBox="0 0 80 80" className="transform -rotate-90">
       {/* Background circle */}
-      <circle
-        cx="40"
-        cy="40"
-        r={radius}
-        fill="none"
-        stroke={bgColor}
-        strokeWidth="8"
-      />
+      <circle cx="40" cy="40" r={radius} fill="none" stroke={bgColor} strokeWidth="8" />
       {/* Progress arc */}
       <PixelMotion
         as="span" // SVG elements don't work directly with PixelMotion
@@ -163,7 +159,11 @@ export function ClockDisplay({
       >
         <PieClock filled={filled} total={segments} type={type} />
         {showLabel && (
-          <span className={cn("text-sm font-pixel font-medium", getColor())}>{name}</span>
+          <span
+            className={cn("text-[length:var(--typo-heading)] font-pixel font-medium", getColor())}
+          >
+            {name}
+          </span>
         )}
       </PixelMotion>
     );
@@ -185,7 +185,9 @@ export function ClockDisplay({
         )}
       >
         {showLabel && (
-          <span className={cn("text-xs font-pixel", getColor())}>{name}</span>
+          <span className={cn("text-[length:var(--typo-body)] font-pixel", getColor())}>
+            {name}
+          </span>
         )}
         <div className="flex gap-0.5">
           {Array.from({ length: segments }, (_, i) => (
@@ -223,7 +225,11 @@ export function ClockDisplay({
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
-        <span className={cn("text-sm font-pixel font-medium", getColor())}>{name}</span>
+        <span
+          className={cn("text-[length:var(--typo-heading)] font-pixel font-medium", getColor())}
+        >
+          {name}
+        </span>
         <span className="text-xs font-mono text-[var(--foreground-muted)]">
           {filled}/{segments}
         </span>
@@ -235,9 +241,7 @@ export function ClockDisplay({
         max={segments}
         renderSegment={ClockSegment}
         gap={4}
-        className={cn(
-          type === "countdown" ? "text-[var(--warning)]" : "text-[var(--info)]"
-        )}
+        className={cn(type === "countdown" ? "text-[var(--warning)]" : "text-[var(--info)]")}
       />
 
       {/* Status label - semantic colors for complete state */}
@@ -245,7 +249,7 @@ export function ClockDisplay({
         <div className="mt-2 text-center">
           <span
             className={cn(
-              "text-xs font-pixel font-medium px-2 py-0.5 rounded-none border",
+              "text-[length:var(--typo-body)] font-pixel font-medium px-2 py-0.5 rounded-none border",
               type === "countdown"
                 ? "bg-[var(--error)]/20 text-[var(--error)] border-[var(--error)]/30"
                 : "bg-[var(--success)]/20 text-[var(--success)] border-[var(--success)]/30"

@@ -103,7 +103,7 @@ export function TimeTracker({
         )}
       >
         <span>{period.icon}</span>
-        <span className="text-sm font-pixel text-[var(--foreground)]">
+        <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground)]">
           Day {day}, {formatTime(hour, minute)}
         </span>
       </PixelMotion>
@@ -123,7 +123,9 @@ export function TimeTracker({
       >
         {/* Day display */}
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[var(--foreground-muted)] text-xs font-pixel uppercase">Day</span>
+          <span className="text-[var(--foreground-muted)] text-[length:var(--typo-body)] font-pixel uppercase">
+            Day
+          </span>
           <span className="text-xl font-bold font-mono text-[var(--foreground)]">{day}</span>
         </div>
 
@@ -137,7 +139,9 @@ export function TimeTracker({
 
         {/* Period label - time-of-day colors are semantic */}
         <div className="text-center">
-          <span className={cn("text-sm font-pixel font-medium", period.color)}>
+          <span
+            className={cn("text-[length:var(--typo-heading)] font-pixel font-medium", period.color)}
+          >
             {period.label}
           </span>
         </div>
@@ -167,11 +171,15 @@ export function TimeTracker({
             {formatTime(hour, minute)}
           </span>
           {/* Period colors are semantic (time of day) */}
-          <span className={cn("text-xs font-pixel font-medium", period.color)}>
+          <span
+            className={cn("text-[length:var(--typo-body)] font-pixel font-medium", period.color)}
+          >
             {period.label}
           </span>
         </div>
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">Day {day}</span>
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+          Day {day}
+        </span>
       </div>
     </PixelMotion>
   );
@@ -189,7 +197,7 @@ export function TimeTrackerInline({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 text-sm font-pixel text-[var(--foreground-secondary)]",
+        "inline-flex items-center gap-1 text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-secondary)]",
         className
       )}
     >

@@ -113,7 +113,9 @@ function ToggleSwitch({
         />
       </div>
       <div className="flex-1">
-        <span className="font-pixel text-sm text-(--foreground) block">{label}</span>
+        <span className="font-pixel text-[length:var(--typo-heading)] text-(--foreground) block">
+          {label}
+        </span>
         {description && (
           <span className={cn(typo.body, "text-(--foreground-muted) block mt-0.5")}>
             {description}
@@ -509,7 +511,9 @@ export function PartyConfigStep({
       {!partyEnabled && (
         <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
           <Icon name="ui-user" size="lg" className="mx-auto mb-3 text-(--primary)" />
-          <p className="font-pixel text-sm text-(--foreground) mb-1">Solo Adventure</p>
+          <p className="font-pixel text-[length:var(--typo-heading)] text-(--foreground) mb-1">
+            Solo Adventure
+          </p>
           <p className={cn(typo.body, "text-(--foreground-muted)")}>
             You&apos;ll face the world alone. You can always add companions later.
           </p>

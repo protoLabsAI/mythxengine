@@ -3,12 +3,7 @@
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { OutcomeDisplay, type TestOutcome } from "@/components/game/OutcomeDisplay";
 import { cn } from "@/lib/utils";
-import type {
-  OutcomeType,
-  Position,
-  EffectLevel,
-  GMMove,
-} from "@rpg-mcp/types";
+import type { OutcomeType, Position, EffectLevel, GMMove } from "@rpg-mcp/types";
 
 /**
  * Valid GM move values for type guard
@@ -99,7 +94,7 @@ export function TestOutcomeCard({
       >
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
-          <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             {characterName} tests {skill}...
           </span>
         </div>
@@ -108,20 +103,20 @@ export function TestOutcomeCard({
   }
 
   // Filter and validate suggested moves using type guard
-  const gmMoves: GMMove[] | undefined = suggestedMoves
-    ?.filter(isGMMove);
+  const gmMoves: GMMove[] | undefined = suggestedMoves?.filter(isGMMove);
 
   // Build the TestOutcome object for OutcomeDisplay
   // Only include roll object if we have actual roll data
   const testOutcome: TestOutcome = {
     outcome,
-    roll: roll !== undefined
-      ? {
-          expression,
-          rolls: [roll],
-          total: roll,
-        }
-      : undefined,
+    roll:
+      roll !== undefined
+        ? {
+            expression,
+            rolls: [roll],
+            total: roll,
+          }
+        : undefined,
     difficulty,
     margin,
     position,

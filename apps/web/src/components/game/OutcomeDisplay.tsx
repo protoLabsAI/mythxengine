@@ -2,20 +2,10 @@
 
 import { PixelMotion, PixelCard } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
-import {
-  OutcomeBadge,
-  PositionBadge,
-  EffectBadge,
-  isSuccessful,
-} from "./OutcomeBadge";
+import { OutcomeBadge, PositionBadge, EffectBadge, isSuccessful } from "./OutcomeBadge";
 import { GMMovesSuggestion } from "./GMMovesSuggestion";
 import { DiceRollInline } from "./DiceDisplay";
-import type {
-  OutcomeType,
-  Position,
-  EffectLevel,
-  GMMove,
-} from "@rpg-mcp/types";
+import type { OutcomeType, Position, EffectLevel, GMMove } from "@rpg-mcp/types";
 
 /**
  * Roll result data for display
@@ -120,14 +110,12 @@ export function OutcomeDisplay({
       >
         <OutcomeBadge outcome={outcome.outcome} variant="compact" />
         {outcome.roll && (
-          <DiceRollInline
-            expression={outcome.roll.expression}
-            total={outcome.roll.total}
-          />
+          <DiceRollInline expression={outcome.roll.expression} total={outcome.roll.total} />
         )}
         {outcome.difficulty !== undefined && outcome.margin !== undefined && (
           <span className="text-xs font-mono text-[var(--foreground-muted)]">
-            vs {outcome.difficulty} ({outcome.margin >= 0 ? "+" : ""}{outcome.margin})
+            vs {outcome.difficulty} ({outcome.margin >= 0 ? "+" : ""}
+            {outcome.margin})
           </span>
         )}
       </div>
@@ -140,7 +128,7 @@ export function OutcomeDisplay({
       <div className="flex items-center justify-between mb-3">
         <div>
           {outcome.characterName && (
-            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">
+            <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
               {outcome.characterName}
               {outcome.skill && ` - ${outcome.skill}`}
             </div>
@@ -160,7 +148,9 @@ export function OutcomeDisplay({
       {outcome.roll && outcome.difficulty !== undefined && outcome.margin !== undefined && (
         <div className="flex items-center gap-4 p-3 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20 mb-3">
           <div className="flex-1">
-            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Roll</div>
+            <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
+              Roll
+            </div>
             <DiceRollInline
               expression={outcome.roll.expression}
               total={outcome.roll.total}
@@ -168,13 +158,17 @@ export function OutcomeDisplay({
             />
           </div>
           <div className="text-center">
-            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">vs</div>
+            <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
+              vs
+            </div>
             <div className="text-lg font-bold font-mono text-[var(--foreground-secondary)]">
               {outcome.difficulty}
             </div>
           </div>
           <div className="text-center">
-            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Margin</div>
+            <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
+              Margin
+            </div>
             {/* Margin colors are semantic - indicate outcome tier */}
             <div
               className={cn(
@@ -188,7 +182,8 @@ export function OutcomeDisplay({
                       : "text-[var(--error)]"
               )}
             >
-              {outcome.margin >= 0 ? "+" : ""}{outcome.margin}
+              {outcome.margin >= 0 ? "+" : ""}
+              {outcome.margin}
             </div>
           </div>
         </div>
@@ -214,11 +209,7 @@ export function OutcomeDisplay({
   );
 
   if (variant === "expanded") {
-    return (
-      <PixelCard className={cn("p-4", className)}>
-        {cardContent}
-      </PixelCard>
-    );
+    return <PixelCard className={cn("p-4", className)}>{cardContent}</PixelCard>;
   }
 
   // Default variant - border colors are semantic (success/failure indication)
@@ -271,7 +262,8 @@ export function OutcomeDisplayInline({
           margin >= 0 ? "text-[var(--success)]" : "text-[var(--error)]"
         )}
       >
-        ({margin >= 0 ? "+" : ""}{margin})
+        ({margin >= 0 ? "+" : ""}
+        {margin})
       </span>
     </span>
   );

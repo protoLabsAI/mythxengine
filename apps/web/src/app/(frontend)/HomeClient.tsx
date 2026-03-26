@@ -1,72 +1,56 @@
 "use client";
 
-import { useMemo } from "react";
+import { useState } from "react";
 import { GameMenu, type MenuOption } from "@/components/menu";
-import { useUser } from "@/hooks/use-user";
-
-const baseMenuOptions: MenuOption[] = [
-  {
-    id: "play",
-    label: "PLAY",
-    description: "Continue or start a new adventure",
-    href: "/play",
-    transitionStyle: "scanline",
-  },
-  {
-    id: "chat",
-    label: "CHAT",
-    description: "Talk with your AI assistant",
-    href: "/chat",
-    transitionStyle: "fade",
-  },
-  {
-    id: "worlds",
-    label: "WORLDS",
-    description: "Browse and manage world packs",
-    href: "/worlds",
-    transitionStyle: "wipe",
-  },
-  {
-    id: "generate",
-    label: "GENERATE",
-    description: "Create a new world",
-    href: "/generate",
-    transitionStyle: "fade",
-  },
-  {
-    id: "image-gen",
-    label: "IMAGE GEN",
-    description: "Generate RPG artwork with AI",
-    href: "/image-gen",
-    transitionStyle: "fade",
-  },
-];
-
-const adminOption: MenuOption = {
-  id: "admin",
-  label: "ADMIN",
-  description: "Manage content in Payload CMS",
-  href: "/admin",
-  external: true,
-};
+import { SettingsOverlay } from "@/components/settings/SettingsOverlay";
 
 /**
- * HomeClient - Client component containing menu logic
- *
- * Handles user state and menu rendering while allowing
- * the parent page to remain a server component.
+ * HomeClient - Main menu with settings overlay
  */
 export function HomeClient() {
-  const { isAdmin } = useUser();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Show menu immediately — don't block on user check.
-  // Admin option appears once the check completes.
-  const menuOptions = useMemo(() => {
-    if (isAdmin) {
-      return [...baseMenuOptions, adminOption];
-    }
-    return baseMenuOptions;
-  }, [isAdmin]);
+  const menuOptions: MenuOption[] = [
+    {
+      id: "play",
+      label: "PLAY",
+      description: "Start or continue an adventure",
+      href: "/play",
+      transitionStyle: "scanline",
+    },
+    {
+      id: "worlds",
+      label: "WORLDS",
+      description: "Browse and create world packs",
+      href: "/worlds",
+      transitionStyle: "wipe",
+    },
+    {
+      id: "image-gen",
+      label: "IMAGE GEN",
+      description: "Generate pixel art with AI",
+      href: "/image-gen",
+      transitionStyle: "fade",
+    },
+    {
+      id: "chat",
+      label: "CHAT",
+      description: "Talk with your GM Assistant",
+      href: "/chat",
+      transitionStyle: "fade",
+    },
+    {
+      id: "settings",
+      label: "SETTINGS",
+      description: "Preferences and configuration",
+      onAction: () => setSettingsOpen(true),
+    },
+  ];
 
-  return <GameMenu options={menuOptions} />;
+  return (
+    <>
+      <GameMenu options={menuOptions} />
+      <SettingsOverlay open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </>
+  );
 }

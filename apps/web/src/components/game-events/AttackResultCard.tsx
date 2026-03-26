@@ -66,7 +66,7 @@ export function AttackResultCard({
       >
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 border-2 border-[var(--destructive)] border-t-transparent rounded-none animate-pixel-spin" />
-          <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             {attackerName} attacks {defenderName}...
           </span>
         </div>
@@ -89,9 +89,8 @@ export function AttackResultCard({
       {/* Header with outcome */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-pixel text-[var(--foreground)]">
-            <span className="text-[var(--accent)]">{attackerName}</span>
-            {" "}attacks{" "}
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground)]">
+            <span className="text-[var(--accent)]">{attackerName}</span> attacks{" "}
             <span className="text-[var(--accent)]">{defenderName}</span>
           </span>
         </div>
@@ -101,17 +100,23 @@ export function AttackResultCard({
       {/* Attack result */}
       <div className="flex items-center gap-4 p-3 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20 mb-3">
         <div className="flex-1">
-          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Result</div>
-          <div className={cn(
-            "text-lg font-pixel font-bold",
-            hit ? "text-[var(--destructive)]" : "text-[var(--foreground-muted)]"
-          )}>
+          <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
+            Result
+          </div>
+          <div
+            className={cn(
+              "text-[length:var(--typo-title)] font-pixel font-bold",
+              hit ? "text-[var(--destructive)]" : "text-[var(--foreground-muted)]"
+            )}
+          >
             {hit ? "HIT" : "MISS"}
           </div>
         </div>
         {hit && damage > 0 && (
           <div className="text-center">
-            <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Damage</div>
+            <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
+              Damage
+            </div>
             <PixelMotion
               initial={{ scale: 1.5 }}
               animate={{ scale: 1 }}
@@ -126,7 +131,7 @@ export function AttackResultCard({
       {/* Defender HP */}
       <div className="mb-3">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
             {defenderName}&apos;s HP
           </span>
           <span className="text-xs font-mono text-[var(--foreground-secondary)]">
@@ -147,7 +152,7 @@ export function AttackResultCard({
           {conditionsApplied.map((condition) => (
             <span
               key={condition}
-              className="text-xs font-pixel px-2 py-0.5 rounded-none bg-[var(--warning)]/20 text-[var(--warning)] border border-[var(--warning)]/30"
+              className="text-[length:var(--typo-body)] font-pixel px-2 py-0.5 rounded-none bg-[var(--warning)]/20 text-[var(--warning)] border border-[var(--warning)]/30"
             >
               +{condition}
             </span>
@@ -158,7 +163,7 @@ export function AttackResultCard({
       {/* Defeated indicator */}
       {defeated && (
         <div className="text-center mt-2">
-          <span className="text-sm font-pixel font-bold px-3 py-1 rounded-none bg-[var(--destructive)]/20 text-[var(--destructive)] border border-[var(--destructive)]/30">
+          <span className="text-[length:var(--typo-heading)] font-pixel font-bold px-3 py-1 rounded-none bg-[var(--destructive)]/20 text-[var(--destructive)] border border-[var(--destructive)]/30">
             DEFEATED!
           </span>
         </div>

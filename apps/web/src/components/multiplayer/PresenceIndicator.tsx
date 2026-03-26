@@ -20,14 +20,8 @@ export interface PresenceIndicatorProps {
  * Idle    → pulsing amber/yellow dot
  * Offline → muted gray dot
  */
-export function PresenceIndicator({
-  status,
-  playerName,
-  className,
-}: PresenceIndicatorProps) {
-  const label = playerName
-    ? `${playerName}: ${status}`
-    : status;
+export function PresenceIndicator({ status, playerName, className }: PresenceIndicatorProps) {
+  const label = playerName ? `${playerName}: ${status}` : status;
 
   return (
     <span
@@ -60,12 +54,10 @@ export function PresenceIndicatorWithLabel({
   };
 
   return (
-    <span
-      className={cn("inline-flex items-center gap-1.5", className)}
-    >
+    <span className={cn("inline-flex items-center gap-1.5", className)}>
       <PresenceIndicator status={status} playerName={playerName} />
       {playerName && (
-        <span className="font-pixel text-xs text-[var(--foreground)] truncate">
+        <span className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] truncate">
           {playerName}
         </span>
       )}

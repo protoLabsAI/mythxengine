@@ -133,7 +133,7 @@ function ActionButton({
         {action.emoji}
       </span>
       <div className="min-w-0">
-        <div className="text-xs font-pixel font-medium">{action.label}</div>
+        <div className="text-[length:var(--typo-body)] font-pixel font-medium">{action.label}</div>
         <div className="text-[9px] text-[var(--foreground-muted)] truncate">
           {action.description}
         </div>
@@ -303,7 +303,7 @@ export function CombatView({
                   "bg-[var(--warning)]/15 border border-[var(--warning)]/40"
                 )}
               >
-                <span className="text-xs font-pixel text-[var(--warning)] font-medium">
+                <span className="text-[length:var(--typo-body)] font-pixel text-[var(--warning)] font-medium">
                   Your turn — choose an action
                 </span>
               </PixelMotion>
@@ -314,7 +314,7 @@ export function CombatView({
                   "bg-[var(--surface-elevated)] border border-[var(--foreground-muted)]/20"
                 )}
               >
-                <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+                <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
                   {combatants.find((c) => c.id === currentTurnId)?.name ?? "Unknown"}&apos;s turn
                 </span>
               </div>
@@ -367,7 +367,7 @@ export function CombatView({
             disabled={!canExecute}
             onClick={handleExecute}
             className={cn(
-              "w-full px-4 py-3 rounded-none border-2 font-pixel text-sm transition-colors duration-100",
+              "w-full px-4 py-3 rounded-none border-2 font-pixel text-[length:var(--typo-heading)] transition-colors duration-100",
               canExecute
                 ? "bg-[var(--error)]/80 border-[var(--error)] text-white hover:bg-[var(--error)] cursor-pointer"
                 : "bg-[var(--surface)] border-[var(--foreground-muted)]/20 text-[var(--foreground-muted)] cursor-not-allowed opacity-50"

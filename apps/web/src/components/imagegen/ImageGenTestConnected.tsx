@@ -69,7 +69,7 @@ function ConnectionOverlay({
           {/* Status message */}
           <div className="text-center">
             <p
-              className="font-pixel text-xs uppercase tracking-wider"
+              className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider"
               style={{ color: isError ? "var(--error)" : "var(--foreground)" }}
             >
               {messages[phase]}
@@ -81,13 +81,7 @@ function ConnectionOverlay({
 
           {/* Retry button for errors */}
           {isError && (
-            <Button
-              variant="pixel"
-              pixelFont
-              size="sm"
-              onClick={onRetry}
-              className="mt-2"
-            >
+            <Button variant="pixel" pixelFont size="sm" onClick={onRetry} className="mt-2">
               RETRY CONNECTION
             </Button>
           )}

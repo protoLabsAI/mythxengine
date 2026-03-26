@@ -1,10 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, Suspense } from "react";
-import {
-  ImageGenTestConnected,
-  ImageGenErrorBoundary,
-} from "@/components/imagegen";
+import { ImageGenTestConnected, ImageGenErrorBoundary } from "@/components/imagegen";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { Button } from "@/components/ui/button";
 
@@ -19,7 +16,7 @@ function LoadingFallback() {
           <div className="relative w-12 h-12">
             <div className="absolute inset-0 border-4 border-[var(--primary)] border-t-transparent animate-spin" />
           </div>
-          <p className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-muted)]">
+          <p className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-muted)]">
             LOADING COMPONENT...
           </p>
         </div>
@@ -43,7 +40,7 @@ function InitializingSession() {
               style={{ animationDirection: "reverse", animationDuration: "0.75s" }}
             />
           </div>
-          <p className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground)]">
+          <p className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground)]">
             CREATING TEST SESSION...
           </p>
           <p className="text-[10px] text-[var(--foreground-muted)] text-center">
@@ -103,20 +100,14 @@ export default function ImageGenTestPage() {
         {/* Header */}
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="font-pixel text-sm md:text-lg text-[var(--foreground)] uppercase tracking-wider">
+            <h1 className="font-pixel text-[length:var(--typo-heading)] md:text-lg text-[var(--foreground)] uppercase tracking-wider">
               IMAGE GENERATION TEST
             </h1>
             <p className="text-xs text-[var(--foreground-muted)] mt-1 break-all">
-              Session:{" "}
-              <code className="text-[var(--accent)] text-[10px]">{sessionId}</code>
+              Session: <code className="text-[var(--accent)] text-[10px]">{sessionId}</code>
             </p>
           </div>
-          <Button
-            variant="secondary"
-            pixelFont
-            size="sm"
-            onClick={handleResetSession}
-          >
+          <Button variant="secondary" pixelFont size="sm" onClick={handleResetSession}>
             NEW SESSION
           </Button>
         </div>
@@ -124,16 +115,13 @@ export default function ImageGenTestPage() {
         {/* Error Boundary wrapped component */}
         <ImageGenErrorBoundary key={errorBoundaryKey} onReset={handleErrorReset}>
           <Suspense fallback={<LoadingFallback />}>
-            <ImageGenTestConnected
-              sessionId={sessionId}
-              connectionTimeout={15000}
-            />
+            <ImageGenTestConnected sessionId={sessionId} connectionTimeout={15000} />
           </Suspense>
         </ImageGenErrorBoundary>
 
         {/* Instructions */}
         <div className="mt-8 p-4 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30">
-          <h2 className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)] mb-3">
+          <h2 className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)] mb-3">
             SETUP INSTRUCTIONS
           </h2>
           <ol className="text-sm text-[var(--foreground-muted)] space-y-3 list-decimal list-inside">
@@ -159,7 +147,7 @@ export default function ImageGenTestPage() {
 
         {/* Service status */}
         <div className="mt-4 p-4 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30">
-          <h2 className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)] mb-3">
+          <h2 className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)] mb-3">
             SERVICE STATUS CHECK
           </h2>
           <code className="block text-[var(--accent)] text-xs bg-[var(--background)] p-2 border border-[var(--foreground-muted)]/20">

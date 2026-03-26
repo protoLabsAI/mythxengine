@@ -9,7 +9,12 @@ import { PixelTabs, PixelTabPanel } from "@/components/ui/pixel-tabs";
 import { DisplayTab, type DisplaySettings, defaultDisplaySettings } from "./tabs/DisplayTab";
 import { AudioTab, type AudioSettings, defaultAudioSettings } from "./tabs/AudioTab";
 import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
-import { AIConfigTab, type AISettings, defaultAISettings, type ModelOption } from "./tabs/AIConfigTab";
+import {
+  AIConfigTab,
+  type AISettings,
+  defaultAISettings,
+  type ModelOption,
+} from "./tabs/AIConfigTab";
 
 /**
  * Combined settings state
@@ -90,7 +95,7 @@ export function SettingsOverlay({
 }: SettingsOverlayProps) {
   // Filter out hidden tabs
   const visibleTabs = React.useMemo(
-    () => TABS.filter((t) => !hiddenTabs.includes(t.id as typeof hiddenTabs[number])),
+    () => TABS.filter((t) => !hiddenTabs.includes(t.id as (typeof hiddenTabs)[number])),
     [hiddenTabs]
   );
 
@@ -169,24 +174,21 @@ export function SettingsOverlay({
       <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none shadow-2xl">
         {/* Header */}
         <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">
-          <h2 className="text-center font-pixel text-sm uppercase tracking-wider text-[var(--foreground)]">
+          <h2 className="text-center font-pixel text-[length:var(--typo-heading)] uppercase tracking-wider text-[var(--foreground)]">
             Settings
           </h2>
         </div>
 
         {/* Tabs */}
         <PixelTabs
-          tabs={visibleTabs.map(t => ({ ...t }))}
+          tabs={visibleTabs.map((t) => ({ ...t }))}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           pixelFont
         />
 
         {/* Content */}
-        <ScrollArea
-          variant="pixel"
-          className="h-[400px] max-h-[60vh]"
-        >
+        <ScrollArea variant="pixel" className="h-[400px] max-h-[60vh]">
           <div className="p-4">
             {!hiddenTabs.includes("display") && (
               <PixelTabPanel id="display" activeTab={activeTab}>
@@ -204,9 +206,7 @@ export function SettingsOverlay({
               <PixelTabPanel id="audio" activeTab={activeTab}>
                 <AudioTab
                   settings={localSettings.audio}
-                  onChange={(audio) =>
-                    setLocalSettings((s) => ({ ...s, audio }))
-                  }
+                  onChange={(audio) => setLocalSettings((s) => ({ ...s, audio }))}
                   audioAvailable={audioAvailable}
                 />
               </PixelTabPanel>
@@ -237,24 +237,12 @@ export function SettingsOverlay({
 
         {/* Footer */}
         <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-between bg-[var(--background)]/50">
-          <span className="text-xs text-[var(--foreground-muted)] font-pixel">
-            ESC to cancel
-          </span>
+          <span className="text-xs text-[var(--foreground-muted)] font-pixel">ESC to cancel</span>
           <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCancel}
-              pixelFont
-            >
+            <Button variant="secondary" size="sm" onClick={handleCancel} pixelFont>
               Cancel
             </Button>
-            <Button
-              variant="default"
-              size="sm"
-              onClick={handleSave}
-              pixelFont
-            >
+            <Button variant="default" size="sm" onClick={handleSave} pixelFont>
               Save
             </Button>
           </div>

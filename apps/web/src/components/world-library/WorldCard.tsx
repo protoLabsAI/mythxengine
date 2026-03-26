@@ -102,11 +102,7 @@ export function WorldCard({
   const genreIconId = getGenreIconId(genre);
 
   return (
-    <Link
-      href={`/world/${id}`}
-      className="block group"
-      onClick={onClick}
-    >
+    <Link href={`/world/${id}`} className="block group" onClick={onClick}>
       <PixelMotion
         steps={4}
         duration="fast"
@@ -136,7 +132,7 @@ export function WorldCard({
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="font-pixel text-sm text-(--foreground) truncate">
+              <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--foreground) truncate">
                 {name}
               </h3>
               {isOwned && (

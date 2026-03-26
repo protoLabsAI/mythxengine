@@ -88,10 +88,7 @@ export function PositionSelector({
             variant={value === option.value ? "pixel" : "ghost"}
             disabled={disabled}
             onClick={() => onChange(option.value)}
-            className={cn(
-              "px-3 py-1.5 text-sm",
-              value === option.value && option.activeColor
-            )}
+            className={cn("px-3 py-1.5 text-sm", value === option.value && option.activeColor)}
           >
             {option.label}
           </PixelButton>
@@ -110,10 +107,8 @@ export function PositionSelector({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "px-2 py-1 text-xs font-pixel rounded-none border transition-none",
-              value === option.value
-                ? option.activeColor
-                : cn("bg-transparent", option.color),
+              "px-2 py-1 text-[length:var(--typo-body)] font-pixel rounded-none border transition-none",
+              value === option.value ? option.activeColor : cn("bg-transparent", option.color),
               disabled && "opacity-50 cursor-not-allowed"
             )}
           >
@@ -135,17 +130,13 @@ export function PositionSelector({
           onClick={() => onChange(option.value)}
           className={cn(
             "w-full text-left p-3 rounded-none border-2 transition-none",
-            value === option.value
-              ? option.activeColor
-              : cn("bg-[var(--surface)]", option.color),
+            value === option.value ? option.activeColor : cn("bg-[var(--surface)]", option.color),
             disabled && "opacity-50 cursor-not-allowed"
           )}
         >
           <div className="font-pixel font-medium">{option.label}</div>
           {showDescriptions && (
-            <div className="text-xs text-[var(--foreground-muted)] mt-1">
-              {option.description}
-            </div>
+            <div className="text-xs text-[var(--foreground-muted)] mt-1">{option.description}</div>
           )}
         </button>
       ))}
@@ -167,8 +158,10 @@ const EFFECT_OPTIONS: Array<{
     value: "limited",
     label: "Limited",
     description: "Partial progress. Less impact than expected.",
-    color: "text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 hover:border-[var(--foreground-muted)]/60",
-    activeColor: "bg-[var(--foreground-muted)]/30 border-[var(--foreground-muted)] text-[var(--foreground-secondary)]",
+    color:
+      "text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 hover:border-[var(--foreground-muted)]/60",
+    activeColor:
+      "bg-[var(--foreground-muted)]/30 border-[var(--foreground-muted)] text-[var(--foreground-secondary)]",
   },
   {
     value: "standard",
@@ -236,10 +229,7 @@ export function EffectSelector({
             variant={value === option.value ? "pixel" : "ghost"}
             disabled={disabled}
             onClick={() => onChange(option.value)}
-            className={cn(
-              "px-3 py-1.5 text-sm",
-              value === option.value && option.activeColor
-            )}
+            className={cn("px-3 py-1.5 text-sm", value === option.value && option.activeColor)}
           >
             {option.label}
           </PixelButton>
@@ -261,9 +251,7 @@ export function EffectSelector({
               // rounded-none: GlyphKit pixel-perfect — no border-radius
               // transition-none: GlyphKit pixel-step — no smooth transitions
               "px-2 py-1 text-xs font-medium rounded-none border transition-none",
-              value === option.value
-                ? option.activeColor
-                : cn("bg-transparent", option.color),
+              value === option.value ? option.activeColor : cn("bg-transparent", option.color),
               disabled && "opacity-50 cursor-not-allowed"
             )}
           >
@@ -286,17 +274,13 @@ export function EffectSelector({
           className={cn(
             // transition-none: GlyphKit pixel-step — no smooth transitions
             "w-full text-left p-3 rounded-none border-2 transition-none",
-            value === option.value
-              ? option.activeColor
-              : cn("bg-[var(--surface)]", option.color),
+            value === option.value ? option.activeColor : cn("bg-[var(--surface)]", option.color),
             disabled && "opacity-50 cursor-not-allowed"
           )}
         >
           <div className="font-pixel font-medium">{option.label}</div>
           {showDescriptions && (
-            <div className="text-xs text-[var(--foreground-muted)] mt-1">
-              {option.description}
-            </div>
+            <div className="text-xs text-[var(--foreground-muted)] mt-1">{option.description}</div>
           )}
         </button>
       ))}

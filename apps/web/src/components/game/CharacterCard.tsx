@@ -70,10 +70,12 @@ export function CharacterCard({
         )}
       >
         <div className="flex items-center gap-2">
-          <span className={cn(
-            "text-sm font-medium font-pixel",
-            isPlayer ? "text-[var(--info)]" : "text-[var(--foreground)]"
-          )}>
+          <span
+            className={cn(
+              "text-[length:var(--typo-heading)] font-medium font-pixel",
+              isPlayer ? "text-[var(--info)]" : "text-[var(--foreground)]"
+            )}
+          >
             {name}
           </span>
           <HPBarSimple current={hp} max={maxHp} className="flex-1" />
@@ -100,7 +102,7 @@ export function CharacterCard({
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <span
             className={cn(
-              "text-sm font-medium font-pixel truncate",
+              "text-[length:var(--typo-heading)] font-medium font-pixel truncate",
               isPlayer ? "text-[var(--info)]" : "text-[var(--foreground)]"
             )}
           >
@@ -111,13 +113,7 @@ export function CharacterCard({
           </span>
         </div>
 
-        <HPBar
-          current={hp}
-          max={maxHp}
-          variant="compact"
-          showValue={false}
-          className="mb-1.5"
-        />
+        <HPBar current={hp} max={maxHp} variant="compact" showValue={false} className="mb-1.5" />
 
         {/* Stress bar (compact variant) */}
         {showStress && stress && (
@@ -126,9 +122,7 @@ export function CharacterCard({
           </div>
         )}
 
-        {conditions.length > 0 && (
-          <ConditionList conditions={conditions} variant="icon-only" />
-        )}
+        {conditions.length > 0 && <ConditionList conditions={conditions} variant="icon-only" />}
       </PixelCard>
     );
   }
@@ -142,7 +136,8 @@ export function CharacterCard({
       className={cn(
         "p-3 rounded-none",
         pixelSurface,
-        isCurrentTurn && "ring-2 ring-[var(--warning)] ring-offset-1 ring-offset-[var(--background)]",
+        isCurrentTurn &&
+          "ring-2 ring-[var(--warning)] ring-offset-1 ring-offset-[var(--background)]",
         isDead && "opacity-50 grayscale",
         onClick && "cursor-pointer",
         className
@@ -170,14 +165,14 @@ export function CharacterCard({
 
         {/* Turn indicator - semantic yellow */}
         {isCurrentTurn && (
-          <span className="text-xs font-pixel bg-[var(--warning)]/20 text-[var(--warning)] px-2 py-0.5 rounded-none border border-[var(--warning)]/30">
+          <span className="text-[length:var(--typo-body)] font-pixel bg-[var(--warning)]/20 text-[var(--warning)] px-2 py-0.5 rounded-none border border-[var(--warning)]/30">
             TURN
           </span>
         )}
 
         {/* Dead indicator - semantic red */}
         {isDead && (
-          <span className="text-xs font-pixel bg-[var(--error)]/20 text-[var(--error)] px-2 py-0.5 rounded-none border border-[var(--error)]/30">
+          <span className="text-[length:var(--typo-body)] font-pixel bg-[var(--error)]/20 text-[var(--error)] px-2 py-0.5 rounded-none border border-[var(--error)]/30">
             DEAD
           </span>
         )}
@@ -189,15 +184,15 @@ export function CharacterCard({
       {/* Stress bar (default variant) */}
       {showStress && stress && (
         <div className="mb-2">
-          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Stress</div>
+          <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
+            Stress
+          </div>
           <StressBarCompact current={stress.current} max={stress.max} />
         </div>
       )}
 
       {/* Conditions */}
-      {conditions.length > 0 && (
-        <ConditionList conditions={conditions} variant="compact" />
-      )}
+      {conditions.length > 0 && <ConditionList conditions={conditions} variant="compact" />}
     </PixelCard>
   );
 }
@@ -233,7 +228,12 @@ export function CharacterCardList({
 }: CharacterCardListProps) {
   if (characters.length === 0) {
     return (
-      <div className={cn("text-[var(--foreground-muted)] text-sm font-pixel text-center py-4", className)}>
+      <div
+        className={cn(
+          "text-[var(--foreground-muted)] text-[length:var(--typo-heading)] font-pixel text-center py-4",
+          className
+        )}
+      >
         No characters
       </div>
     );

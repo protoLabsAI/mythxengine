@@ -120,7 +120,8 @@ export function WorldFilters({
 
   // Default sort is "name" - consider filters active if sort differs
   const DEFAULT_SORT = "name" as const;
-  const hasActiveFilters = filters.search || filters.genre || filters.tier || filters.sortBy !== DEFAULT_SORT;
+  const hasActiveFilters =
+    filters.search || filters.genre || filters.tier || filters.sortBy !== DEFAULT_SORT;
 
   return (
     <div className={cn("space-y-4", className)}>
@@ -138,7 +139,7 @@ export function WorldFilters({
             "flex-1 px-4 py-3",
             "bg-transparent",
             "text-[var(--foreground)] placeholder-[var(--foreground-muted)]",
-            "font-pixel text-sm",
+            "font-pixel text-[length:var(--typo-heading)]",
             "focus:outline-none",
             "min-h-[44px]"
           )}
@@ -161,20 +162,18 @@ export function WorldFilters({
         <button
           type="button"
           onClick={() => setExpanded(!expanded)}
-          className="font-pixel text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)] flex items-center gap-2"
+          className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] flex items-center gap-2"
         >
           <Icon name="ui-settings" size="xs" />
           {expanded ? "Hide filters" : "Show filters"}
-          {hasActiveFilters && (
-            <span className="w-2 h-2 bg-[var(--primary)] rounded-none" />
-          )}
+          {hasActiveFilters && <span className="w-2 h-2 bg-[var(--primary)] rounded-none" />}
         </button>
 
         {hasActiveFilters && (
           <button
             type="button"
             onClick={handleReset}
-            className="font-pixel text-xs text-[var(--destructive)] hover:underline"
+            className="font-pixel text-[length:var(--typo-body)] text-[var(--destructive)] hover:underline"
           >
             Reset
           </button>

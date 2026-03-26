@@ -76,7 +76,7 @@ export function AIPartyMemberCard({
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <span
           className={cn(
-            "text-sm font-medium font-pixel truncate flex-1",
+            "text-[length:var(--typo-heading)] font-medium font-pixel truncate flex-1",
             "text-[var(--foreground)]"
           )}
         >
@@ -149,7 +149,7 @@ export function AIPartyMemberList({
     return (
       <div
         className={cn(
-          "text-[var(--foreground-muted)] text-xs font-pixel text-center py-3",
+          "text-[var(--foreground-muted)] text-[length:var(--typo-body)] font-pixel text-center py-3",
           pixelSurface,
           "rounded-none",
           className

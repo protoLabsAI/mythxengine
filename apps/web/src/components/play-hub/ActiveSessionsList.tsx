@@ -64,19 +64,11 @@ export function ActiveSessionsList({
   // Error state
   if (error) {
     return (
-      <div
-        className={cn(
-          pixelSurface,
-          "rounded-none p-6 text-center",
-          className
-        )}
-      >
-        <Icon
-          name="ui-warning"
-          size="lg"
-          className="mx-auto mb-3 text-[var(--destructive)]"
-        />
-        <p className="font-pixel text-sm text-[var(--destructive)]">{error}</p>
+      <div className={cn(pixelSurface, "rounded-none p-6 text-center", className)}>
+        <Icon name="ui-warning" size="lg" className="mx-auto mb-3 text-[var(--destructive)]" />
+        <p className="font-pixel text-[length:var(--typo-heading)] text-[var(--destructive)]">
+          {error}
+        </p>
         <p className="mt-2 text-[10px] font-pixel text-[var(--foreground-muted)]">
           Try refreshing the page
         </p>
@@ -87,19 +79,13 @@ export function ActiveSessionsList({
   // Empty state
   if (sessions.length === 0) {
     return (
-      <div
-        className={cn(
-          pixelSurface,
-          "rounded-none p-8 text-center",
-          className
-        )}
-      >
+      <div className={cn(pixelSurface, "rounded-none p-8 text-center", className)}>
         <Icon
           name="ui-users"
           size="lg"
           className="mx-auto mb-3 text-[var(--foreground-muted)]/50"
         />
-        <p className="font-pixel text-sm text-[var(--foreground-muted)]">
+        <p className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground-muted)]">
           {emptyMessage}
         </p>
         <p className="mt-2 text-[10px] font-pixel text-[var(--foreground-muted)]/70">
@@ -137,12 +123,10 @@ export function ActiveSessionsHeader({
 }) {
   return (
     <div className={cn("flex items-center justify-between mb-4", className)}>
-      <h2 className="font-pixel text-sm text-[var(--foreground)] flex items-center gap-2">
+      <h2 className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)] flex items-center gap-2">
         <Icon name="ui-play" size="sm" className="text-[var(--success)]" aria-hidden />
         {title}
-        {count !== undefined && (
-          <span className="text-[var(--foreground-muted)]">({count})</span>
-        )}
+        {count !== undefined && <span className="text-[var(--foreground-muted)]">({count})</span>}
       </h2>
     </div>
   );

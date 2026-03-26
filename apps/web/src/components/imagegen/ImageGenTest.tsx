@@ -237,11 +237,13 @@ export function ImageGenTest({
                 isConnected ? "bg-[var(--success)]" : "bg-[var(--error)]"
               )}
             />
-            <span className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+            <span className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
               {connectionState.toUpperCase()}
             </span>
           </div>
-          <span className="font-pixel text-xs text-[var(--foreground-muted)]">SDXL PIPELINE</span>
+          <span className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]">
+            SDXL PIPELINE
+          </span>
         </div>
       </PixelWindow>
 
@@ -252,7 +254,7 @@ export function ImageGenTest({
           <PixelWindow title="PROMPTS">
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                   PROMPT
                 </label>
                 <Textarea
@@ -264,7 +266,7 @@ export function ImageGenTest({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                   NEGATIVE PROMPT
                 </label>
                 <Textarea
@@ -282,7 +284,7 @@ export function ImageGenTest({
           <PixelWindow title="DIMENSIONS & QUALITY">
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1">
-                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                   WIDTH
                 </label>
                 <Select
@@ -298,7 +300,7 @@ export function ImageGenTest({
                 </Select>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                   HEIGHT
                 </label>
                 <Select
@@ -314,7 +316,7 @@ export function ImageGenTest({
                 </Select>
               </div>
               <div className="flex flex-col gap-1 col-span-2">
-                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                   QUALITY
                 </label>
                 <Select
@@ -358,7 +360,7 @@ export function ImageGenTest({
                 formatValue={(v) => v.toFixed(1)}
               />
               <div className="flex flex-col gap-1">
-                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                   SEED
                 </label>
                 <div className="flex gap-2">
@@ -388,7 +390,7 @@ export function ImageGenTest({
           <PixelWindow title="STYLE">
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">
-                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                   PIXEL ART STYLE
                 </label>
                 <Select
@@ -411,12 +413,14 @@ export function ImageGenTest({
                   onChange={(e) => setPixelCleanup(e.target.checked)}
                   className="w-4 h-4 accent-[var(--primary)]"
                 />
-                <span className="font-pixel text-xs uppercase tracking-wider">PIXEL CLEANUP</span>
+                <span className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider">
+                  PIXEL CLEANUP
+                </span>
               </label>
 
               {pixelCleanup && (
                 <div className="flex flex-col gap-1">
-                  <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                  <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                     UPSCALE ({pixelUpscale}x)
                   </label>
                   <input
@@ -436,7 +440,7 @@ export function ImageGenTest({
           <PixelWindow title="REFERENCE IMAGE">
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">
-                <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                   MODE
                 </label>
                 <Select
@@ -453,7 +457,7 @@ export function ImageGenTest({
                 <>
                   {/* Upload or URL input */}
                   <div className="flex flex-col gap-2">
-                    <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                    <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                       SOURCE IMAGE
                     </label>
                     <div className="flex gap-2">
@@ -542,13 +546,15 @@ export function ImageGenTest({
                   onChange={(e) => setUseEntityContext(e.target.checked)}
                   className="w-4 h-4 accent-[var(--primary)]"
                 />
-                <span className="font-pixel text-xs uppercase tracking-wider">LINK TO ENTITY</span>
+                <span className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider">
+                  LINK TO ENTITY
+                </span>
               </label>
 
               {useEntityContext && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1">
-                    <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                    <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                       WORLD PACK ID
                     </label>
                     <Input
@@ -559,7 +565,7 @@ export function ImageGenTest({
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                    <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                       ENTITY ID
                     </label>
                     <Input
@@ -570,7 +576,7 @@ export function ImageGenTest({
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                    <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                       ENTITY TYPE
                     </label>
                     <Select
@@ -586,7 +592,7 @@ export function ImageGenTest({
                     </Select>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground-secondary)]">
+                    <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
                       IMAGE ROLE
                     </label>
                     <Select
@@ -615,13 +621,13 @@ export function ImageGenTest({
               {/* Phase indicator */}
               <div className="flex items-center justify-between">
                 <span
-                  className="font-pixel text-sm uppercase tracking-wider"
+                  className="font-pixel text-[length:var(--typo-heading)] uppercase tracking-wider"
                   style={{ color: PHASE_COLORS[progress.phase] }}
                 >
                   {PHASE_LABELS[progress.phase]}
                 </span>
                 {progress.eta !== undefined && progress.phase === "generating" && (
-                  <span className="font-pixel text-xs text-[var(--foreground-muted)]">
+                  <span className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]">
                     ETA: {Math.ceil(progress.eta)}s
                   </span>
                 )}
@@ -634,7 +640,7 @@ export function ImageGenTest({
                   style={{ width: `${progress.progress}%` }}
                 />
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="font-pixel text-xs mix-blend-difference text-white">
+                  <span className="font-pixel text-[length:var(--typo-body)] mix-blend-difference text-white">
                     {progress.step}/{progress.totalSteps} ({Math.round(progress.progress)}%)
                   </span>
                 </div>
@@ -642,7 +648,7 @@ export function ImageGenTest({
 
               {/* Status message */}
               <div className="p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30">
-                <p className="font-pixel text-xs text-[var(--foreground-secondary)] uppercase">
+                <p className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-secondary)] uppercase">
                   {progress.message}
                 </p>
               </div>
@@ -650,10 +656,10 @@ export function ImageGenTest({
               {/* Error display */}
               {error && (
                 <div className="p-3 bg-[var(--error)]/10 border-2 border-[var(--error)]">
-                  <p className="font-pixel text-xs text-[var(--error)] uppercase">
+                  <p className="font-pixel text-[length:var(--typo-body)] text-[var(--error)] uppercase">
                     ERROR: {error.error}
                   </p>
-                  <p className="font-pixel text-xs text-[var(--foreground-muted)] mt-1">
+                  <p className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)] mt-1">
                     CODE: {error.code}
                   </p>
                 </div>
@@ -681,7 +687,9 @@ export function ImageGenTest({
                 ) : (
                   <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
                     <div className="text-4xl">🖼</div>
-                    <span className="font-pixel text-xs uppercase tracking-wider">NO IMAGE</span>
+                    <span className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider">
+                      NO IMAGE
+                    </span>
                   </div>
                 )}
 
@@ -690,7 +698,7 @@ export function ImageGenTest({
                   <div className="absolute inset-0 bg-[var(--background)]/80 flex items-center justify-center">
                     <div className="flex flex-col items-center gap-2">
                       <div className="w-8 h-8 border-4 border-[var(--primary)] border-t-transparent animate-spin" />
-                      <span className="font-pixel text-xs uppercase tracking-wider text-[var(--primary)]">
+                      <span className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--primary)]">
                         GENERATING...
                       </span>
                     </div>

@@ -1,18 +1,9 @@
 "use client";
 
-import {
-  forwardRef,
-  useEffect,
-  useCallback,
-  type ReactNode,
-  type HTMLAttributes,
-} from "react";
+import { forwardRef, useEffect, useCallback, type ReactNode, type HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 import { useKeyboardNav } from "@/hooks";
-import {
-  useKeyboardNavContextOptional,
-  type NavRegion,
-} from "@/contexts/KeyboardNavContext";
+import { useKeyboardNavContextOptional, type NavRegion } from "@/contexts/KeyboardNavContext";
 
 /**
  * Props for navigable grid items
@@ -41,16 +32,15 @@ export interface NavigableGridItemProps {
 /**
  * Render function type for grid items
  */
-export type NavigableGridRenderItem<T> = (
-  item: T,
-  props: NavigableGridItemProps
-) => ReactNode;
+export type NavigableGridRenderItem<T> = (item: T, props: NavigableGridItemProps) => ReactNode;
 
 /**
  * Props for NavigableGrid component
  */
-export interface NavigableGridProps<T>
-  extends Omit<HTMLAttributes<HTMLDivElement>, "children" | "onSelect"> {
+export interface NavigableGridProps<T> extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  "children" | "onSelect"
+> {
   /** Array of items to render */
   items: T[];
   /** Number of columns in the grid */
@@ -148,9 +138,7 @@ function NavigableGridInner<T>(
   }, [region, navContext, enabledProp]);
 
   // Determine if this grid should be active
-  const isContextActive = region
-    ? navContext?.isRegionActive(region.id) ?? true
-    : true;
+  const isContextActive = region ? (navContext?.isRegionActive(region.id) ?? true) : true;
   const enabled = enabledProp && isContextActive;
 
   const handleSelect = useCallback(
@@ -163,13 +151,7 @@ function NavigableGridInner<T>(
     [items, onSelect]
   );
 
-  const {
-    selectedIndex,
-    handleKeyDown,
-    getItemProps,
-    itemRefs,
-    containerRef,
-  } = useKeyboardNav({
+  const { selectedIndex, handleKeyDown, getItemProps, itemRefs, containerRef } = useKeyboardNav({
     items: items.length,
     columns,
     wrap,
@@ -186,7 +168,7 @@ function NavigableGridInner<T>(
         ref={ref}
         className={cn(
           "grid place-items-center",
-          "text-[var(--foreground-muted)] text-sm font-pixel text-center py-8",
+          "text-[var(--foreground-muted)] text-[length:var(--typo-heading)] font-pixel text-center py-8",
           className
         )}
         {...divProps}
@@ -207,12 +189,7 @@ function NavigableGridInner<T>(
         }
         containerRef.current = el;
       }}
-      className={cn(
-        "grid",
-        gapClasses[gap],
-        cellSizeClasses[cellSize],
-        className
-      )}
+      className={cn("grid", gapClasses[gap], cellSizeClasses[cellSize], className)}
       style={{
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
         ...style,
@@ -231,12 +208,7 @@ function NavigableGridInner<T>(
         const props = getItemProps(index);
 
         return (
-          <div
-            key={key}
-            role="gridcell"
-            aria-rowindex={row + 1}
-            aria-colindex={column + 1}
-          >
+          <div key={key} role="gridcell" aria-rowindex={row + 1} aria-colindex={column + 1}>
             {renderItem(item, {
               index,
               isSelected,

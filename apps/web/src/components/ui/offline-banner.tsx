@@ -1,13 +1,13 @@
-'use client'
+"use client";
 
-import { type JSX, useEffect } from 'react'
+import { type JSX, useEffect } from "react";
 
 /**
  * Props for the OfflineBanner component.
  */
 export interface OfflineBannerProps {
-  isOffline: boolean
-  onDismiss?: () => void
+  isOffline: boolean;
+  onDismiss?: () => void;
 }
 
 /**
@@ -17,22 +17,22 @@ export interface OfflineBannerProps {
  */
 export function OfflineBanner({ isOffline, onDismiss }: OfflineBannerProps): JSX.Element | null {
   useEffect(() => {
-    if (!onDismiss) return
+    if (!onDismiss) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onDismiss()
+      if (event.key === "Escape") {
+        onDismiss();
       }
-    }
+    };
 
-    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [onDismiss])
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onDismiss]);
 
   if (!isOffline) {
-    return null
+    return null;
   }
 
   return (
@@ -41,19 +41,19 @@ export function OfflineBanner({ isOffline, onDismiss }: OfflineBannerProps): JSX
       role="alert"
       aria-live="assertive"
     >
-      <p className="text-[var(--background)] font-pixel text-xs">
+      <p className="text-[var(--background)] font-pixel text-[length:var(--typo-body)]">
         No internet connection. Some features may not work properly.
       </p>
       {onDismiss !== undefined && (
         <button
           type="button"
           aria-label="Dismiss offline notification"
-          className="hover:bg-[var(--accent)] focus:outline-2 focus:outline-[var(--foreground)] active:bg-[var(--secondary)] px-3 py-2 ml-4 font-pixel text-xs border border-[var(--background)]"
+          className="hover:bg-[var(--accent)] focus:outline-2 focus:outline-[var(--foreground)] active:bg-[var(--secondary)] px-3 py-2 ml-4 font-pixel text-[length:var(--typo-body)] border border-[var(--background)]"
           onClick={onDismiss}
         >
           Dismiss
         </button>
       )}
     </div>
-  )
+  );
 }

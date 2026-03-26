@@ -61,7 +61,7 @@ export function StressChangeCard({
       >
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 border-2 border-[var(--warning)] border-t-transparent rounded-none animate-pixel-spin" />
-          <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             {characterName} stress changing...
           </span>
         </div>
@@ -75,7 +75,8 @@ export function StressChangeCard({
       animate={{ opacity: 1, scale: 1 }}
       className={cn(
         "my-2 p-4 rounded-none border-2 bg-[var(--surface)]",
-        traumaTriggered && "border-[var(--error)]/50 ring-2 ring-[var(--error)]/30 animate-pixel-pulse",
+        traumaTriggered &&
+          "border-[var(--error)]/50 ring-2 ring-[var(--error)]/30 animate-pixel-pulse",
         isGaining && !traumaTriggered && "border-[var(--warning)]/50",
         isRecovering && "border-[var(--info)]/50",
         !isGaining && !isRecovering && !traumaTriggered && "border-[var(--foreground-muted)]/30",
@@ -84,30 +85,33 @@ export function StressChangeCard({
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
-        <span className="text-sm font-pixel text-[var(--accent)]">{characterName}</span>
+        <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--accent)]">
+          {characterName}
+        </span>
         <PixelMotion
           initial={{ scale: 1.5 }}
           animate={{ scale: 1 }}
           className={cn(
-            "text-sm font-pixel font-bold px-2 py-0.5 rounded-none border",
+            "text-[length:var(--typo-heading)] font-pixel font-bold px-2 py-0.5 rounded-none border",
             isGaining && "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30",
             isRecovering && "bg-[var(--info)]/20 text-[var(--info)] border-[var(--info)]/30"
           )}
         >
-          {stressChange > 0 ? "+" : ""}{stressChange} Stress
+          {stressChange > 0 ? "+" : ""}
+          {stressChange} Stress
         </PixelMotion>
       </div>
 
       {/* Reason */}
-      <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">
-        {reason}
-      </div>
+      <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">{reason}</div>
 
       {/* Stress bar with before/after */}
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-xs text-[var(--foreground-muted)]">
           <span className="font-pixel w-12">Before:</span>
-          <span className="font-mono">{previousStress}/{maxStress}</span>
+          <span className="font-mono">
+            {previousStress}/{maxStress}
+          </span>
         </div>
         <StressBar
           current={newStress}
@@ -118,12 +122,14 @@ export function StressChangeCard({
         />
         <div className="flex items-center gap-2 text-xs text-[var(--foreground-muted)]">
           <span className="font-pixel w-12">After:</span>
-          <span className={cn(
-            "font-mono font-bold",
-            traumaTriggered && "text-[var(--error)]",
-            !traumaTriggered && isGaining && "text-[var(--warning)]",
-            isRecovering && "text-[var(--info)]"
-          )}>
+          <span
+            className={cn(
+              "font-mono font-bold",
+              traumaTriggered && "text-[var(--error)]",
+              !traumaTriggered && isGaining && "text-[var(--warning)]",
+              isRecovering && "text-[var(--info)]"
+            )}
+          >
             {newStress}/{maxStress}
           </span>
         </div>
@@ -139,9 +145,11 @@ export function StressChangeCard({
           <div className="flex items-center gap-2 text-[var(--error)]">
             <span className="text-lg">!</span>
             <div>
-              <div className="text-sm font-pixel font-bold">TRAUMA TRIGGERED</div>
+              <div className="text-[length:var(--typo-heading)] font-pixel font-bold">
+                TRAUMA TRIGGERED
+              </div>
               {traumaType && (
-                <div className="text-xs font-pixel text-[var(--error)] mt-1">
+                <div className="text-[length:var(--typo-body)] font-pixel text-[var(--error)] mt-1">
                   {traumaType}
                 </div>
               )}

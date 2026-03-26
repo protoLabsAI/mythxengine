@@ -66,7 +66,7 @@ export function CharacterUpdateCard({
       >
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
-          <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             Updating {characterName}...
           </span>
         </div>
@@ -88,43 +88,56 @@ export function CharacterUpdateCard({
     >
       {/* Header */}
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-sm font-pixel text-[var(--accent)]">{characterName}</span>
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">updated</span>
+        <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--accent)]">
+          {characterName}
+        </span>
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+          updated
+        </span>
       </div>
 
       {/* HP Change */}
-      {hpChange !== undefined && hpChange !== 0 && currentHp !== undefined && maxHp !== undefined && (
-        <div className="mb-3 p-2 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-pixel text-[var(--foreground-muted)]">HP</span>
-            <PixelMotion
-              initial={{ scale: 1.5 }}
-              animate={{ scale: 1 }}
-              className={cn(
-                "text-sm font-pixel font-bold",
-                isHealing && "text-[var(--success)]",
-                isDamage && "text-[var(--destructive)]"
-              )}
-            >
-              {hpChange > 0 ? "+" : ""}{hpChange}
-            </PixelMotion>
+      {hpChange !== undefined &&
+        hpChange !== 0 &&
+        currentHp !== undefined &&
+        maxHp !== undefined && (
+          <div className="mb-3 p-2 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+                HP
+              </span>
+              <PixelMotion
+                initial={{ scale: 1.5 }}
+                animate={{ scale: 1 }}
+                className={cn(
+                  "text-[length:var(--typo-heading)] font-pixel font-bold",
+                  isHealing && "text-[var(--success)]",
+                  isDamage && "text-[var(--destructive)]"
+                )}
+              >
+                {hpChange > 0 ? "+" : ""}
+                {hpChange}
+              </PixelMotion>
+            </div>
+            <HPBar
+              current={currentHp}
+              max={maxHp}
+              variant="default"
+              healed={isHealing}
+              damaged={isDamage}
+            />
           </div>
-          <HPBar
-            current={currentHp}
-            max={maxHp}
-            variant="default"
-            healed={isHealing}
-            damaged={isDamage}
-          />
-        </div>
-      )}
+        )}
 
       {/* Changes list */}
       {changes.length > 0 && (
         <div className="mb-2">
           <ul className="space-y-1">
             {changes.map((change) => (
-              <li key={change} className="text-sm text-[var(--foreground-secondary)] flex items-start gap-2">
+              <li
+                key={change}
+                className="text-sm text-[var(--foreground-secondary)] flex items-start gap-2"
+              >
                 <span className="text-[var(--accent)]">&bull;</span>
                 {change}
               </li>
@@ -134,12 +147,13 @@ export function CharacterUpdateCard({
       )}
 
       {/* Conditions */}
-      {((conditionsAdded && conditionsAdded.length > 0) || (conditionsRemoved && conditionsRemoved.length > 0)) && (
+      {((conditionsAdded && conditionsAdded.length > 0) ||
+        (conditionsRemoved && conditionsRemoved.length > 0)) && (
         <div className="flex flex-wrap gap-1 mb-2">
           {conditionsAdded?.map((condition) => (
             <span
               key={`add-${condition}`}
-              className="text-xs font-pixel px-2 py-0.5 rounded-none bg-[var(--warning)]/20 text-[var(--warning)] border border-[var(--warning)]/30"
+              className="text-[length:var(--typo-body)] font-pixel px-2 py-0.5 rounded-none bg-[var(--warning)]/20 text-[var(--warning)] border border-[var(--warning)]/30"
             >
               +{condition}
             </span>
@@ -147,7 +161,7 @@ export function CharacterUpdateCard({
           {conditionsRemoved?.map((condition) => (
             <span
               key={`rem-${condition}`}
-              className="text-xs font-pixel px-2 py-0.5 rounded-none bg-[var(--success)]/20 text-[var(--success)] border border-[var(--success)]/30 line-through"
+              className="text-[length:var(--typo-body)] font-pixel px-2 py-0.5 rounded-none bg-[var(--success)]/20 text-[var(--success)] border border-[var(--success)]/30 line-through"
             >
               {condition}
             </span>
@@ -161,7 +175,7 @@ export function CharacterUpdateCard({
           {itemsAdded?.map((item) => (
             <span
               key={`add-${item}`}
-              className="text-xs font-pixel px-2 py-0.5 rounded-none bg-[var(--info)]/20 text-[var(--info)] border border-[var(--info)]/30"
+              className="text-[length:var(--typo-body)] font-pixel px-2 py-0.5 rounded-none bg-[var(--info)]/20 text-[var(--info)] border border-[var(--info)]/30"
             >
               +{item}
             </span>
@@ -169,7 +183,7 @@ export function CharacterUpdateCard({
           {itemsRemoved?.map((item) => (
             <span
               key={`rem-${item}`}
-              className="text-xs font-pixel px-2 py-0.5 rounded-none bg-[var(--foreground-muted)]/20 text-[var(--foreground-muted)] border border-[var(--foreground-muted)]/30 line-through"
+              className="text-[length:var(--typo-body)] font-pixel px-2 py-0.5 rounded-none bg-[var(--foreground-muted)]/20 text-[var(--foreground-muted)] border border-[var(--foreground-muted)]/30 line-through"
             >
               {item}
             </span>

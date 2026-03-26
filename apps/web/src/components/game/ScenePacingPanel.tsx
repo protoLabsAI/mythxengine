@@ -16,7 +16,10 @@ export interface ScenePacingPanelProps {
 /**
  * Color config for pacing status
  */
-const PACING_COLORS: Record<PacingStatus, { bg: string; text: string; border: string; label: string }> = {
+const PACING_COLORS: Record<
+  PacingStatus,
+  { bg: string; text: string; border: string; label: string }
+> = {
   good: {
     bg: "bg-[var(--success)]/20",
     text: "text-[var(--success)]",
@@ -97,7 +100,7 @@ export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
     <div className={cn("flex flex-col", className)}>
       {/* Header */}
       <div className="px-3 py-2 border-b-2 border-[var(--foreground-muted)]/30 flex items-center justify-between">
-        <h3 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
+        <h3 className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
           Scene Pacing
         </h3>
         <button
@@ -137,7 +140,10 @@ export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
         </span>
 
         {/* Timer */}
-        <span className="ml-auto text-sm font-mono text-[var(--foreground-primary)]" title="Time in scene">
+        <span
+          className="ml-auto text-sm font-mono text-[var(--foreground-primary)]"
+          title="Time in scene"
+        >
           {formatTimer(minutesInScene)}
         </span>
       </div>
@@ -206,9 +212,7 @@ export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
 
       {/* Recommendation */}
       <div className="px-3 py-2 border-t-2 border-[var(--foreground-muted)]/30">
-        <p className={cn("text-[10px] font-pixel italic", colors.text)}>
-          {recommendation}
-        </p>
+        <p className={cn("text-[10px] font-pixel italic", colors.text)}>{recommendation}</p>
       </div>
     </div>
   );

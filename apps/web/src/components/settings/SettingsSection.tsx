@@ -50,17 +50,13 @@ export function SettingsSection({
             {icon}
           </span>
         ) : null}
-        <h3 className="font-pixel text-xs uppercase tracking-wider text-[var(--foreground)]">
+        <h3 className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground)]">
           {title}
         </h3>
       </div>
 
       {/* Description */}
-      {description && (
-        <p className="text-xs text-[var(--foreground-muted)] -mt-1">
-          {description}
-        </p>
-      )}
+      {description && <p className="text-xs text-[var(--foreground-muted)] -mt-1">{description}</p>}
 
       {/* Controls */}
       <div className="space-y-3 pl-6">{children}</div>

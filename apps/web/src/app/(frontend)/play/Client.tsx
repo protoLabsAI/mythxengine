@@ -151,31 +151,24 @@ export function PlayPageClient() {
         >
           <div className="flex items-center gap-3">
             <Icon name="ui-play" size="sm" className="text-[var(--primary)]" />
-            <span className="font-pixel text-sm text-[var(--primary)]">PLAY HUB</span>
+            <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--primary)]">
+              PLAY HUB
+            </span>
           </div>
           <nav className="flex items-center gap-4">
             <Link
               href="/"
               className={cn(
-                typo.bodyPixel,
+                typo.label,
                 "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
               )}
             >
               MENU
             </Link>
             <Link
-              href="/dashboard"
-              className={cn(
-                typo.bodyPixel,
-                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-              )}
-            >
-              STATUS
-            </Link>
-            <Link
               href="/worlds"
               className={cn(
-                typo.bodyPixel,
+                typo.label,
                 "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
               )}
             >
@@ -244,7 +237,7 @@ export function PlayPageClient() {
           {/* Join Game */}
           <PixelWindow title="JOIN GAME" variant="simple">
             <div className="py-4 px-2">
-              <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)] mb-3 text-center")}>
+              <p className={cn(typo.body, "text-[var(--foreground-muted)] mb-3 text-center")}>
                 Enter a code from your GM to join their session
               </p>
               <div className="flex gap-2 items-center justify-center">
@@ -256,7 +249,7 @@ export function PlayPageClient() {
                   placeholder="XXXXXX"
                   maxLength={6}
                   className={cn(
-                    "font-pixel text-sm text-[var(--foreground)] text-center uppercase",
+                    "font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)] text-center uppercase",
                     "bg-[var(--background)] border-2 border-[var(--foreground-muted)]/40",
                     "focus:border-[var(--primary)] focus:outline-none",
                     "w-28 px-2 py-1.5 tracking-widest"
@@ -266,7 +259,7 @@ export function PlayPageClient() {
                   onClick={handleJoinGame}
                   disabled={joinCode.trim().length !== 6}
                   className={cn(
-                    "font-pixel text-xs px-4 py-1.5",
+                    "font-pixel text-[length:var(--typo-body)] px-4 py-1.5",
                     "border-2 border-[var(--primary)]",
                     "text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--background)]",
                     "disabled:opacity-40 disabled:cursor-not-allowed",
@@ -328,8 +321,8 @@ function QuickActionCard({
         )}
       >
         <Icon name={icon} size="md" className={cn(iconColors[accent], "mb-2")} />
-        <span className="font-pixel text-xs text-[var(--foreground)]">{label}</span>
-        <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>{description}</span>
+        <span className={cn(typo.label, "text-[var(--foreground)]")}>{label}</span>
+        <span className={cn(typo.body, "text-[var(--foreground-muted)]")}>{description}</span>
       </PixelMotion>
     </Link>
   );
@@ -360,7 +353,7 @@ function SessionRow({ session, onClick }: { session: SessionData; onClick: () =>
     >
       <div className={cn("w-2 h-2", session.status && statusColors[session.status])} />
       <div className="flex-1 min-w-0">
-        <span className="block font-pixel text-xs text-[var(--foreground)] truncate">
+        <span className={cn("block truncate", typo.bodyPixel, "text-[var(--foreground)]")}>
           {session.name}
         </span>
         <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>

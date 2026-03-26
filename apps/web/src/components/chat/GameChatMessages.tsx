@@ -192,7 +192,9 @@ function GenericToolLoading({ name }: { name: string }) {
     >
       <div className="flex items-center gap-2">
         <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
-        <span className="text-sm font-pixel text-[var(--foreground-muted)]">{name}...</span>
+        <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
+          {name}...
+        </span>
       </div>
     </PixelMotion>
   );
@@ -457,7 +459,7 @@ function ShopToolPart({
   if (isToolComplete(state)) {
     return (
       <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
           Left {args.shopName as string}
         </span>
       </div>
@@ -523,7 +525,7 @@ function CombatActionToolPart({
   if (isToolComplete(state)) {
     return (
       <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
           Combat action selected
         </span>
       </div>
@@ -543,7 +545,7 @@ function CombatActionToolPart({
   return (
     <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--error)]/30 rounded-none">
-        <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+        <div className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3">
           {args.prompt as string}
         </div>
         <CombatActionForm
@@ -582,7 +584,9 @@ function PlayerActionToolPart({
   if (isToolComplete(state)) {
     return (
       <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">Action submitted</span>
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+          Action submitted
+        </span>
       </div>
     );
   }
@@ -598,7 +602,7 @@ function PlayerActionToolPart({
   return (
     <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--primary)]/30 rounded-none">
-        <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+        <div className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3">
           {args.prompt as string}
         </div>
         <PlayerActionForm
@@ -637,7 +641,7 @@ function ConfirmationToolPart({
   if (isToolComplete(state)) {
     return (
       <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
           Confirmation responded
         </span>
       </div>
@@ -657,7 +661,7 @@ function ConfirmationToolPart({
   return (
     <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--warning)]/30 rounded-none">
-        <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+        <div className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3">
           {args.prompt as string}
         </div>
         <ConfirmationForm
@@ -696,7 +700,9 @@ function SelectionToolPart({
   if (isToolComplete(state)) {
     return (
       <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">Selection made</span>
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+          Selection made
+        </span>
       </div>
     );
   }
@@ -940,7 +946,7 @@ function PlayerInputRequestBanner({
           <div className={cn(typo.label, "tracking-wider text-[var(--primary)] mb-2")}>
             Your Turn
           </div>
-          <div className="text-sm font-pixel text-[var(--foreground)] mb-3">
+          <div className={cn(typo.bodyPixel, "text-[var(--foreground)] mb-3")}>
             {pendingInput.prompt}
           </div>
           {pendingInput.choices && pendingInput.choices.length > 0 && (
@@ -951,7 +957,10 @@ function PlayerInputRequestBanner({
                   type="button"
                   onClick={() => !submitting && onSubmit({ action: choice })}
                   disabled={submitting}
-                  className="px-2 py-1 text-xs font-pixel border-2 border-[var(--primary)]/40 bg-[var(--surface-elevated)] text-[var(--foreground-secondary)] hover:border-[var(--primary)] hover:text-[var(--foreground)] disabled:opacity-50 rounded-none"
+                  className={cn(
+                    typo.label,
+                    "px-2 py-0.5 border border-[var(--primary)]/40 bg-[var(--surface-elevated)] text-[var(--foreground-secondary)] hover:border-[var(--primary)] hover:text-[var(--foreground)] disabled:opacity-50 rounded-none"
+                  )}
                 >
                   {choice}
                 </button>
@@ -981,7 +990,7 @@ function PlayerInputRequestBanner({
             className="inline-block w-1.5 h-1.5 bg-[var(--foreground-muted)] animate-pixel-blink"
             style={{ animationDelay: "500ms" }}
           />
-          <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
             Waiting for {pendingInput.playerName} to act...
           </span>
         </div>

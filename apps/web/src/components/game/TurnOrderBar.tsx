@@ -89,7 +89,9 @@ export function TurnOrderBar({ combatants, currentTurnId, round, className }: Tu
         <span className="text-[8px] font-pixel text-[var(--error)] uppercase tracking-wide">
           Round
         </span>
-        <span className="text-sm font-pixel font-bold text-[var(--error)]">{round}</span>
+        <span className="text-[length:var(--typo-heading)] font-pixel font-bold text-[var(--error)]">
+          {round}
+        </span>
       </div>
 
       {/* Divider */}

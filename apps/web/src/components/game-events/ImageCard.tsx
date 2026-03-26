@@ -2,6 +2,7 @@
 
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 
 /**
  * Props for ImageCard component
@@ -20,12 +21,6 @@ export interface ImageCardProps {
   /** Additional CSS classes */
   className?: string;
 }
-
-const TYPE_LABELS: Record<string, string> = {
-  scene: "Scene",
-  portrait: "Portrait",
-  item: "Item",
-};
 
 /**
  * ImageCard - Displayed when image generation completes
@@ -54,7 +49,7 @@ export function ImageCard({
       >
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
-          <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             Generating {imageType}...
           </span>
         </div>
@@ -94,21 +89,15 @@ export function ImageCard({
 
       {/* Caption */}
       {(entityName || caption) && (
-        <div className="p-2 flex items-center justify-between">
+        <div className="p-2">
           {entityName && (
-            <span className="text-sm font-pixel text-[var(--accent)]">{entityName}</span>
+            <span className={cn(typo.bodyPixel, "text-[var(--accent)] block")}>{entityName}</span>
           )}
-          {caption && !entityName && (
-            <span className="text-xs text-[var(--foreground-secondary)] italic">{caption}</span>
+          {caption && (
+            <span className={cn(typo.body, "text-[var(--foreground-secondary)] italic block")}>
+              {caption}
+            </span>
           )}
-          <span className="text-xs font-pixel text-[var(--foreground-muted)]">
-            {TYPE_LABELS[imageType] ?? imageType}
-          </span>
-        </div>
-      )}
-      {entityName && caption && (
-        <div className="px-2 pb-2">
-          <span className="text-xs text-[var(--foreground-secondary)] italic">{caption}</span>
         </div>
       )}
     </PixelMotion>

@@ -54,7 +54,7 @@ export function InventoryChangeCard({
       >
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
-          <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             {acquired ? "Acquiring" : "Selling"} item...
           </span>
         </div>
@@ -74,10 +74,12 @@ export function InventoryChangeCard({
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
-        <span className="text-sm font-pixel text-[var(--accent)]">{characterName}</span>
+        <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--accent)]">
+          {characterName}
+        </span>
         <span
           className={cn(
-            "text-xs font-pixel px-2 py-0.5 rounded-none border",
+            "text-[length:var(--typo-body)] font-pixel px-2 py-0.5 rounded-none border",
             acquired
               ? "bg-[var(--info)]/20 text-[var(--info)] border-[var(--info)]/30"
               : "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30"
@@ -90,7 +92,9 @@ export function InventoryChangeCard({
       {/* Item */}
       <div className="flex items-center gap-2 mb-2">
         <span className="text-sm text-[var(--foreground)]">
-          {acquired ? "+" : "-"}{quantity > 1 ? `${quantity}x ` : ""}{itemName}
+          {acquired ? "+" : "-"}
+          {quantity > 1 ? `${quantity}x ` : ""}
+          {itemName}
         </span>
       </div>
 

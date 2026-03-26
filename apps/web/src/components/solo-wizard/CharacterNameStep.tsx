@@ -273,7 +273,9 @@ export function CharacterNameStep({
         <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
           <div className="flex items-center justify-center gap-2 mb-2">
             <Icon name="ui-user" size="md" className="text-(--primary)" />
-            <span className="font-pixel text-sm text-(--foreground)">{characterName.trim()}</span>
+            <span className="font-pixel text-[length:var(--typo-heading)] text-(--foreground)">
+              {characterName.trim()}
+            </span>
           </div>
           <p className={cn(typo.body, "text-(--foreground-muted)")}>
             {archetypeName} of {worldName}

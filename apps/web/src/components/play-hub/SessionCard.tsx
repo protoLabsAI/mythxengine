@@ -114,7 +114,7 @@ export function SessionCard({
       {/* Header row */}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex-1 min-w-0">
-          <h3 className="font-pixel text-sm text-[var(--foreground)] truncate">
+          <h3 className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)] truncate">
             {name}
           </h3>
           {worldName && (
@@ -145,9 +145,7 @@ export function SessionCard({
           <span>
             {playerCount}/{maxPlayers}
           </span>
-          {isFull && (
-            <span className="text-[var(--warning)]">(FULL)</span>
-          )}
+          {isFull && <span className="text-[var(--warning)]">(FULL)</span>}
         </div>
 
         {/* Last activity */}
@@ -196,14 +194,7 @@ export function SessionCard({
  */
 export function SessionCardSkeleton({ className }: { className?: string }) {
   return (
-    <div
-      className={cn(
-        pixelSurface,
-        "rounded-none p-4",
-        "animate-pixel-pulse",
-        className
-      )}
-    >
+    <div className={cn(pixelSurface, "rounded-none p-4", "animate-pixel-pulse", className)}>
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex-1">
           <div className="h-4 bg-[var(--foreground-muted)]/20 rounded-none w-3/4 mb-2" />

@@ -68,3 +68,4 @@ apps/web/media/
 .beads/sem/
 .beads/.git
 .claude/worktrees/
+**/src-tauri/target/

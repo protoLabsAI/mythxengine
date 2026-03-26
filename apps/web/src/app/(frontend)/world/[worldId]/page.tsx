@@ -74,7 +74,7 @@ export default function WorldPage() {
       <div className="h-full flex flex-col p-6 overflow-auto">
         <div className="max-w-4xl mx-auto w-full">
           {/* Breadcrumb */}
-          <nav className="mb-6 font-pixel text-xs flex items-center gap-2">
+          <nav className="mb-6 font-pixel text-[length:var(--typo-body)] flex items-center gap-2">
             <Link href="/" className="text-[var(--foreground-muted)] hover:text-[var(--primary)]">
               Home
             </Link>
@@ -106,14 +106,16 @@ export default function WorldPage() {
                   size="lg"
                   className="mx-auto mb-3 text-[var(--destructive)]"
                 />
-                <p className="font-pixel text-sm text-[var(--destructive)] mb-2">World Not Ready</p>
+                <p className="font-pixel text-[length:var(--typo-heading)] text-[var(--destructive)] mb-2">
+                  World Not Ready
+                </p>
                 <p className="text-xs text-[var(--foreground-muted)] mb-4">
                   {error || "This world pack has not been created yet."}
                 </p>
                 <PixelButton
                   onClick={() => router.push("/generate")}
                   variant="pixel"
-                  className="px-4 py-2 font-pixel text-sm"
+                  className="px-4 py-2 font-pixel text-[length:var(--typo-heading)]"
                 >
                   Create a New World
                 </PixelButton>
@@ -133,20 +135,22 @@ export default function WorldPage() {
 
           {/* Sessions List */}
           <section className="flex-1">
-            <h2 className="font-pixel text-sm text-[var(--foreground)] mb-4 flex items-center gap-2">
+            <h2 className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)] mb-4 flex items-center gap-2">
               <Icon name="ui-clock" size="sm" className="text-[var(--foreground-muted)]" />
               Previous Sessions
             </h2>
 
             {loading ? (
               <div className="text-center py-8">
-                <div className="animate-pixel-pulse font-pixel text-xs text-[var(--foreground-muted)]">
+                <div className="animate-pixel-pulse font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]">
                   Loading sessions...
                 </div>
               </div>
             ) : error && world?.exists !== false ? (
               <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
-                <p className="font-pixel text-xs text-[var(--foreground-muted)]">{error}</p>
+                <p className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]">
+                  {error}
+                </p>
               </div>
             ) : sessions.length === 0 ? (
               <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>
@@ -155,7 +159,7 @@ export default function WorldPage() {
                   size="lg"
                   className="mx-auto mb-3 text-[var(--foreground-muted)]/50"
                 />
-                <p className="font-pixel text-sm text-[var(--foreground-muted)]">
+                <p className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground-muted)]">
                   No previous sessions in this world.
                 </p>
                 <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]/70 mt-2")}>
@@ -191,7 +195,7 @@ function SessionCard({ session, worldId }: { session: Session; worldId: string }
     >
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="font-pixel text-sm text-[var(--foreground)] group-hover:text-[var(--primary)]">
+          <h3 className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)] group-hover:text-[var(--primary)]">
             {session.name}
           </h3>
           <span className="font-mono text-[10px] text-[var(--foreground-muted)]">{displayId}</span>

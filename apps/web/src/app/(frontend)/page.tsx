@@ -9,7 +9,7 @@ function MenuSkeleton() {
   return (
     <div className="flex-1 flex flex-col items-center justify-center">
       <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 p-8">
-        <p className="font-pixel text-sm text-[var(--foreground-muted)] text-center animate-pixel-pulse">
+        <p className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground-muted)] text-center animate-pixel-pulse">
           Loading...
         </p>
       </div>
@@ -50,7 +50,9 @@ export default function HomePage() {
           </h1>
           <div className="flex items-center justify-center gap-2">
             <span className="block h-[2px] w-16 bg-[var(--accent)]" />
-            <span className="font-pixel text-xs text-[var(--accent)]">AI TABLETOP RPG</span>
+            <span className="font-pixel text-[length:var(--typo-body)] text-[var(--accent)]">
+              AI Powered RPG
+            </span>
             <span className="block h-[2px] w-16 bg-[var(--accent)]" />
           </div>
         </div>
@@ -65,11 +67,6 @@ export default function HomePage() {
         {/* Version */}
         <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mt-12 absolute bottom-6 right-6">
           v0.1.0
-        </p>
-
-        {/* Press Start hint */}
-        <p className="font-pixel text-[10px] text-[var(--foreground-muted)]/60 mt-8 animate-pixel-pulse">
-          Use arrow keys or W/S to navigate
         </p>
       </div>
     </GameMenuLayout>

@@ -34,12 +34,7 @@ interface CombatantRowProps {
   onClick?: () => void;
 }
 
-function CombatantRow({
-  combatant,
-  isCurrentTurn,
-  isSelected,
-  onClick,
-}: CombatantRowProps) {
+function CombatantRow({ combatant, isCurrentTurn, isSelected, onClick }: CombatantRowProps) {
   const { name, hp, maxHp, initiative, isEnemy } = combatant;
   const isDead = hp <= 0;
 
@@ -67,7 +62,7 @@ function CombatantRow({
       {/* Name - colors are semantic (enemy vs player) */}
       <span
         className={cn(
-          "flex-1 text-sm font-pixel truncate",
+          "flex-1 text-[length:var(--typo-heading)] font-pixel truncate",
           isEnemy ? "text-[var(--error)]" : "text-[var(--info)]",
           isDead && "line-through"
         )}
@@ -110,7 +105,7 @@ export function CombatStatus({
     return (
       <div
         className={cn(
-          "text-[var(--foreground-muted)] text-sm font-pixel text-center py-4",
+          "text-[var(--foreground-muted)] text-[length:var(--typo-heading)] font-pixel text-center py-4",
           "border-2 border-dashed border-[var(--foreground-muted)]/30 rounded-none",
           className
         )}
@@ -121,9 +116,7 @@ export function CombatStatus({
   }
 
   // Sort by initiative (descending)
-  const sortedCombatants = [...combatants].sort(
-    (a, b) => b.initiative - a.initiative
-  );
+  const sortedCombatants = [...combatants].sort((a, b) => b.initiative - a.initiative);
 
   return (
     <div
@@ -153,9 +146,7 @@ export function CombatStatus({
             combatant={combatant}
             isCurrentTurn={combatant.id === currentTurnId}
             isSelected={combatant.id === selectedId}
-            onClick={
-              onCombatantClick ? () => onCombatantClick(combatant) : undefined
-            }
+            onClick={onCombatantClick ? () => onCombatantClick(combatant) : undefined}
           />
         ))}
       </div>
@@ -165,8 +156,10 @@ export function CombatStatus({
         <>
           <Separator className="mt-2" />
           <div className="pt-2 flex items-center gap-2">
-            <Label variant="pixel" className="text-[10px]">Current turn:</Label>
-            <span className="text-xs font-pixel text-[var(--warning)] font-medium">
+            <Label variant="pixel" className="text-[10px]">
+              Current turn:
+            </Label>
+            <span className="text-[length:var(--typo-body)] font-pixel text-[var(--warning)] font-medium">
               {combatants.find((c) => c.id === currentTurnId)?.name ?? "Unknown"}
             </span>
           </div>
@@ -185,23 +178,19 @@ export function CombatStatusCompact({
 }: Pick<CombatStatusProps, "combat" | "className">) {
   if (!combat.active) return null;
 
-  const currentCombatant = combat.combatants.find(
-    (c) => c.id === combat.currentTurnId
-  );
+  const currentCombatant = combat.combatants.find((c) => c.id === combat.currentTurnId);
 
   return (
     <div
       className={cn(
         "inline-flex items-center gap-2 px-2 py-1 rounded-none",
-        "bg-[var(--error)]/10 text-[var(--error)] text-xs font-pixel border border-[var(--error)]/30",
+        "bg-[var(--error)]/10 text-[var(--error)] text-[length:var(--typo-body)] font-pixel border border-[var(--error)]/30",
         className
       )}
     >
       <span className="font-medium">Round {combat.round}</span>
       <span className="text-[var(--foreground-muted)]">|</span>
-      <span>
-        {currentCombatant?.name ?? "Unknown"}&apos;s turn
-      </span>
+      <span>{currentCombatant?.name ?? "Unknown"}&apos;s turn</span>
     </div>
   );
 }

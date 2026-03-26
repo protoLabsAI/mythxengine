@@ -91,10 +91,7 @@ export function HPBar({
         criticalDamage={criticalDamage}
         fillColor={healed ? "var(--success)" : fillColor}
         backgroundColor="var(--background)"
-        className={cn(
-          "border border-[var(--foreground-muted)]/30",
-          sizeClasses[variant]
-        )}
+        className={cn("border border-[var(--foreground-muted)]/30", sizeClasses[variant])}
         showLowWarning
         lowThreshold={25}
         criticalThreshold={10}
@@ -103,10 +100,7 @@ export function HPBar({
       {/* Temp HP overlay */}
       {temp > 0 && (
         <div
-          className={cn(
-            "absolute top-0 left-0 bg-[var(--info)]/50",
-            sizeClasses[variant]
-          )}
+          className={cn("absolute top-0 left-0 bg-[var(--info)]/50", sizeClasses[variant])}
           style={{
             width: `${Math.min(tempPercent, 100 - percent)}%`,
             marginLeft: `${percent}%`,
@@ -117,11 +111,12 @@ export function HPBar({
       {/* Numeric value display */}
       {showValue && variant === "default" && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-xs font-pixel font-bold text-[var(--foreground)]" style={{ textShadow: "var(--shadow-hard)" }}>
+          <span
+            className="text-[length:var(--typo-body)] font-pixel font-bold text-[var(--foreground)]"
+            style={{ textShadow: "var(--shadow-hard)" }}
+          >
             {current}/{max}
-            {temp > 0 && (
-              <span className="text-[var(--info)] ml-1">(+{temp})</span>
-            )}
+            {temp > 0 && <span className="text-[var(--info)] ml-1">(+{temp})</span>}
           </span>
         </div>
       )}
@@ -138,12 +133,6 @@ export function HPBarSimple({
   className,
 }: Pick<HPBarProps, "current" | "max" | "className">) {
   return (
-    <HPBar
-      current={current}
-      max={max}
-      variant="compact"
-      showValue={false}
-      className={className}
-    />
+    <HPBar current={current} max={max} variant="compact" showValue={false} className={className} />
   );
 }

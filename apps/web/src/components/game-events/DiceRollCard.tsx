@@ -42,16 +42,13 @@ export function DiceRollCard({
     <PixelMotion
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn(
-        "my-2 inline-block",
-        className
-      )}
+      className={cn("my-2 inline-block", className)}
     >
       {isLoading ? (
         <div className="p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none">
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
-            <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+            <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
               Rolling {expression}...
             </span>
           </div>

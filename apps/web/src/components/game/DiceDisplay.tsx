@@ -51,7 +51,10 @@ const DIE_STYLES: Record<number, { bg: string; border: string }> = {
   100: { bg: "bg-[var(--info)]/80", border: "border-[var(--info)]/40" },
 };
 
-const DEFAULT_DIE_STYLE = { bg: "bg-[var(--foreground-muted)]/80", border: "border-[var(--foreground-muted)]/40" };
+const DEFAULT_DIE_STYLE = {
+  bg: "bg-[var(--foreground-muted)]/80",
+  border: "border-[var(--foreground-muted)]/40",
+};
 
 function Die({ value, sides, delay, animate }: DieProps) {
   const [rolling, setRolling] = useState(animate);
@@ -89,13 +92,14 @@ function Die({ value, sides, delay, animate }: DieProps) {
       steps={4}
       duration="fast"
       initial={animate ? { rotate: 0, scale: 0.8 } : undefined}
-      animate={rolling
-        ? { rotate: [0, 90, 180, 270, 360], scale: [0.8, 1.1, 0.9, 1.0] }
-        : { rotate: 0, scale: 1 }
+      animate={
+        rolling
+          ? { rotate: [0, 90, 180, 270, 360], scale: [0.8, 1.1, 0.9, 1.0] }
+          : { rotate: 0, scale: 1 }
       }
       className={cn(
         "w-8 h-8 rounded-none flex items-center justify-center",
-        "text-[var(--foreground)] font-bold font-pixel text-sm",
+        "text-[var(--foreground)] font-bold font-pixel text-[length:var(--typo-heading)]",
         "border-2",
         dieStyle.bg,
         dieStyle.border
@@ -176,18 +180,14 @@ export function DiceDisplay({
       )}
     >
       {/* Expression label */}
-      <div className="text-[var(--foreground-secondary)] text-xs font-pixel">{expression}</div>
+      <div className="text-[var(--foreground-secondary)] text-[length:var(--typo-body)] font-pixel">
+        {expression}
+      </div>
 
       {/* Dice display */}
       <div className="flex gap-1.5 flex-wrap justify-center">
         {rolls.map((roll, i) => (
-          <Die
-            key={i}
-            value={roll}
-            sides={sides}
-            delay={i * 100}
-            animate={animate}
-          />
+          <Die key={i} value={roll} sides={sides} delay={i * 100} animate={animate} />
         ))}
       </div>
 
@@ -195,18 +195,22 @@ export function DiceDisplay({
       <div className={cn("flex items-center gap-2", resultClasses)}>
         <span className={cn(totalClasses[variant], "font-pixel")}>{total}</span>
         {critical === "success" && (
-          <span className={cn(
-            "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
-            "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30"
-          )}>
+          <span
+            className={cn(
+              "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
+              "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30"
+            )}
+          >
             CRIT!
           </span>
         )}
         {critical === "failure" && (
-          <span className={cn(
-            "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
-            "bg-[var(--destructive)]/20 text-[var(--destructive)] border-[var(--destructive)]/30"
-          )}>
+          <span
+            className={cn(
+              "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
+              "bg-[var(--destructive)]/20 text-[var(--destructive)] border-[var(--destructive)]/30"
+            )}
+          >
             FUMBLE
           </span>
         )}

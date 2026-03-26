@@ -10,10 +10,12 @@ export interface MenuOption {
   id: string;
   label: string;
   description?: string;
-  href: string;
+  href?: string;
   transitionStyle?: "scanline" | "fade" | "wipe";
   /** Open link in new tab (skips view transitions) */
   external?: boolean;
+  /** Action callback instead of navigation */
+  onAction?: () => void;
 }
 
 interface GameMenuProps {
@@ -36,26 +38,24 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
         case "w":
         case "W":
           e.preventDefault();
-          setSelectedIndex((prev) =>
-            prev > 0 ? prev - 1 : options.length - 1
-          );
+          setSelectedIndex((prev) => (prev > 0 ? prev - 1 : options.length - 1));
           break;
         case "ArrowDown":
         case "s":
         case "S":
           e.preventDefault();
-          setSelectedIndex((prev) =>
-            prev < options.length - 1 ? prev + 1 : 0
-          );
+          setSelectedIndex((prev) => (prev < options.length - 1 ? prev + 1 : 0));
           break;
         case "Enter":
         case " ": {
           e.preventDefault();
           const option = options[selectedIndex];
           if (option) {
-            if (option.external) {
+            if (option.onAction) {
+              option.onAction();
+            } else if (option.external) {
               window.open(option.href, "_blank", "noopener,noreferrer");
-            } else {
+            } else if (option.href) {
               navigate(option.href, { style: option.transitionStyle });
             }
           }
@@ -78,9 +78,11 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
       const option = options[index];
       if (option) {
         setSelectedIndex(index);
-        if (option.external) {
+        if (option.onAction) {
+          option.onAction();
+        } else if (option.external) {
           window.open(option.href, "_blank", "noopener,noreferrer");
-        } else {
+        } else if (option.href) {
           navigate(option.href, { style: option.transitionStyle });
         }
       }
@@ -90,19 +92,11 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
 
   return (
     <nav
-      className={cn(
-        pixelSurface,
-        "p-4",
-        className
-      )}
+      className={cn(pixelSurface, "p-4", className)}
       role="menu"
       aria-label={title ?? "Game menu"}
     >
-      {title && (
-        <h2 className="font-pixel text-xl text-[var(--foreground)] mb-4 px-4">
-          {title}
-        </h2>
-      )}
+      {title && <h2 className="font-pixel text-xl text-[var(--foreground)] mb-4 px-4">{title}</h2>}
       <div className="space-y-1">
         {options.map((option, index) => (
           <MenuItem
@@ -119,9 +113,6 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
           />
         ))}
       </div>
-      <p className="font-pixel text-xs text-[var(--foreground-muted)] mt-4 px-4">
-        ↑↓ or W/S to navigate • Enter to select
-      </p>
     </nav>
   );
 }

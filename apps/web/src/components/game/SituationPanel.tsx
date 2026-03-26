@@ -69,7 +69,7 @@ export function SituationPanel({
     return (
       <div
         className={cn(
-          "text-[var(--foreground-muted)] text-xs font-pixel text-center py-4",
+          "text-[var(--foreground-muted)] text-[length:var(--typo-body)] font-pixel text-center py-4",
           pixelSurface,
           "rounded-none",
           className
@@ -85,17 +85,11 @@ export function SituationPanel({
     return (
       <div className={cn("flex flex-col gap-2", className)}>
         {/* Compact combat indicator */}
-        {hasActiveCombat && combat && (
-          <CombatStatusCompact combat={combat} />
-        )}
+        {hasActiveCombat && combat && <CombatStatusCompact combat={combat} />}
 
         {/* Compact clocks */}
         {hasActiveClocks && (
-          <ClockList
-            clocks={clocks}
-            variant="compact"
-            onClockClick={onClockClick}
-          />
+          <ClockList clocks={clocks} variant="compact" onClockClick={onClockClick} />
         )}
 
         {/* Location badge */}
@@ -103,7 +97,7 @@ export function SituationPanel({
           <div
             className={cn(
               "inline-flex items-center gap-1.5 px-2 py-1 rounded-none",
-              "bg-[var(--primary)]/10 text-[var(--primary)] text-xs font-pixel",
+              "bg-[var(--primary)]/10 text-[var(--primary)] text-[length:var(--typo-body)] font-pixel",
               "border border-[var(--primary)]/30"
             )}
           >
@@ -120,11 +114,7 @@ export function SituationPanel({
     <div className={cn("flex flex-col gap-3", className)}>
       {/* Header */}
       <div
-        className={cn(
-          "flex items-center justify-between px-3 py-2",
-          pixelSurface,
-          "rounded-none"
-        )}
+        className={cn("flex items-center justify-between px-3 py-2", pixelSurface, "rounded-none")}
       >
         <Label variant="pixel" className="text-[var(--foreground)] font-medium">
           Situation
@@ -141,30 +131,24 @@ export function SituationPanel({
         <PixelMotion
           steps={4}
           duration="fast"
-          className={cn(
-            "flex items-center gap-2 px-3 py-2",
-            pixelSurface,
-            "rounded-none"
-          )}
+          className={cn("flex items-center gap-2 px-3 py-2", pixelSurface, "rounded-none")}
         >
           <Icon name="ui-home" size="sm" className="text-[var(--primary)]" />
           <div>
-            <p className="text-xs font-pixel text-[var(--foreground-muted)]">Location</p>
-            <p className="text-sm font-pixel text-[var(--foreground)]">{location}</p>
+            <p className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+              Location
+            </p>
+            <p className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground)]">
+              {location}
+            </p>
           </div>
         </PixelMotion>
       )}
 
       {/* Combat Status */}
       {hasActiveCombat && combat && (
-        <div
-          className={onCombatClick ? "cursor-pointer" : undefined}
-          onClick={onCombatClick}
-        >
-          <CombatStatus
-            combat={combat}
-            variant="compact"
-          />
+        <div className={onCombatClick ? "cursor-pointer" : undefined} onClick={onCombatClick}>
+          <CombatStatus combat={combat} variant="compact" />
         </div>
       )}
 
@@ -232,7 +216,7 @@ export function SituationPanelCompact({
         <span
           className={cn(
             "inline-flex items-center gap-1 px-2 py-1 rounded-none",
-            "bg-[var(--error)]/10 text-[var(--error)] text-xs font-pixel",
+            "bg-[var(--error)]/10 text-[var(--error)] text-[length:var(--typo-body)] font-pixel",
             "border border-[var(--error)]/30"
           )}
         >
@@ -246,7 +230,7 @@ export function SituationPanelCompact({
         <span
           className={cn(
             "inline-flex items-center gap-1 px-2 py-1 rounded-none",
-            "bg-[var(--warning)]/10 text-[var(--warning)] text-xs font-pixel",
+            "bg-[var(--warning)]/10 text-[var(--warning)] text-[length:var(--typo-body)] font-pixel",
             "border border-[var(--warning)]/30"
           )}
         >
@@ -260,7 +244,7 @@ export function SituationPanelCompact({
         <span
           className={cn(
             "inline-flex items-center gap-1 px-2 py-1 rounded-none",
-            "bg-[var(--primary)]/10 text-[var(--primary)] text-xs font-pixel",
+            "bg-[var(--primary)]/10 text-[var(--primary)] text-[length:var(--typo-body)] font-pixel",
             "border border-[var(--primary)]/30"
           )}
         >

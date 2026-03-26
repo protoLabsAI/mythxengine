@@ -124,7 +124,9 @@ export function ArchetypeCard({ archetype, worldId, selected, onClick }: Archety
             imageUrl={archetype.imageUrl}
           />
           <div>
-            <h3 className="font-pixel text-sm text-(--foreground)">{archetype.name}</h3>
+            <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--foreground)">
+              {archetype.name}
+            </h3>
             <p className={cn(typo.body, "text-(--foreground-muted)")}>{archetype.tagline}</p>
           </div>
         </div>
@@ -318,11 +320,13 @@ export function ArchetypeSelectionStep({
       {error && (
         <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>
           <Icon name="ui-close" size="lg" className="mx-auto mb-3 text-(--destructive)" />
-          <p className="font-pixel text-sm text-(--destructive) mb-4">{error}</p>
+          <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive) mb-4">
+            {error}
+          </p>
           <PixelButton
             onClick={handleRetry}
             className={cn(
-              "px-4 py-2 font-pixel text-xs",
+              "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
               "bg-(--primary) text-(--primary-foreground)",
               "border-2 border-(--primary)",
               "rounded-none"
@@ -361,7 +365,7 @@ export function ArchetypeSelectionStep({
       {!loading && !error && archetypes.length === 0 && (
         <div className={cn(pixelSurface, "rounded-none p-8 text-center")}>
           <Icon name="ui-star" size="lg" className="mx-auto mb-3 text-(--foreground-muted)/50" />
-          <p className="font-pixel text-sm text-(--foreground-muted)">
+          <p className="font-pixel text-[length:var(--typo-heading)] text-(--foreground-muted)">
             No archetypes found for this world
           </p>
         </div>

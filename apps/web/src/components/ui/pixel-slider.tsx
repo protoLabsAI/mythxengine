@@ -3,8 +3,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export interface PixelSliderProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "type"> {
+export interface PixelSliderProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "onChange" | "type"
+> {
   /** Current value */
   value: number;
   /** Minimum value (default: 0) */
@@ -167,7 +169,7 @@ const PixelSlider = React.forwardRef<HTMLInputElement, PixelSliderProps>(
               className={cn(
                 "min-w-[3ch] text-right text-sm",
                 "text-[var(--foreground)]",
-                pixelFont && "font-pixel text-xs"
+                pixelFont && "font-pixel text-[length:var(--typo-body)]"
               )}
             >
               {displayValue}

@@ -77,9 +77,7 @@ function TurnTimer({ totalSeconds, resetKey }: TurnTimerProps) {
       <span
         className={cn(
           "font-mono text-[10px] tabular-nums w-6 text-right",
-          isUrgent
-            ? "text-[var(--error)]"
-            : "text-[var(--foreground-muted)]"
+          isUrgent ? "text-[var(--error)]" : "text-[var(--foreground-muted)]"
         )}
       >
         {remaining}s
@@ -120,14 +118,9 @@ export function TurnIndicator({
 }: TurnIndicatorProps) {
   if (!turnSnapshot || !turnSnapshot.active) return null;
 
-  const isMyTurn =
-    localPlayerId != null &&
-    turnSnapshot.currentPlayerId === localPlayerId;
+  const isMyTurn = localPlayerId != null && turnSnapshot.currentPlayerId === localPlayerId;
 
-  const showTimer =
-    timerSeconds != null &&
-    timerSeconds > 0 &&
-    turnSnapshot.waitingForHumanInput;
+  const showTimer = timerSeconds != null && timerSeconds > 0 && turnSnapshot.waitingForHumanInput;
 
   return (
     <PixelMotion
@@ -163,7 +156,7 @@ export function TurnIndicator({
               >
                 &#9654;
               </PixelMotion>
-              <span className="font-pixel text-xs text-[var(--warning)] font-bold uppercase tracking-wide truncate">
+              <span className="font-pixel text-[length:var(--typo-body)] text-[var(--warning)] font-bold uppercase tracking-wide truncate">
                 YOUR TURN
               </span>
             </>
@@ -173,7 +166,7 @@ export function TurnIndicator({
                 Turn:
               </span>
               <span
-                className="font-pixel text-xs text-[var(--info)] truncate"
+                className="font-pixel text-[length:var(--typo-body)] text-[var(--info)] truncate"
                 title={turnSnapshot.currentPlayerName ?? "Unknown"}
               >
                 {turnSnapshot.currentPlayerName ?? "—"}
@@ -205,31 +198,26 @@ export function TurnIndicator({
       )}
 
       {/* Preset choices */}
-      {isMyTurn &&
-        turnSnapshot.pendingChoices &&
-        turnSnapshot.pendingChoices.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {turnSnapshot.pendingChoices.map((choice, i) => (
-              <span
-                key={i}
-                className={cn(
-                  "text-[9px] font-pixel px-1.5 py-0.5 rounded-none",
-                  "bg-[var(--warning)]/10 border border-[var(--warning)]/30",
-                  "text-[var(--warning)]"
-                )}
-              >
-                {choice}
-              </span>
-            ))}
-          </div>
-        )}
+      {isMyTurn && turnSnapshot.pendingChoices && turnSnapshot.pendingChoices.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {turnSnapshot.pendingChoices.map((choice, i) => (
+            <span
+              key={i}
+              className={cn(
+                "text-[9px] font-pixel px-1.5 py-0.5 rounded-none",
+                "bg-[var(--warning)]/10 border border-[var(--warning)]/30",
+                "text-[var(--warning)]"
+              )}
+            >
+              {choice}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Optional timer */}
       {showTimer && (
-        <TurnTimer
-          totalSeconds={timerSeconds!}
-          resetKey={turnSnapshot.currentPlayerId}
-        />
+        <TurnTimer totalSeconds={timerSeconds!} resetKey={turnSnapshot.currentPlayerId} />
       )}
     </PixelMotion>
   );
@@ -247,15 +235,13 @@ export function TurnIndicatorCompact({
 }: Pick<TurnIndicatorProps, "turnSnapshot" | "localPlayerId" | "className">) {
   if (!turnSnapshot || !turnSnapshot.active) return null;
 
-  const isMyTurn =
-    localPlayerId != null &&
-    turnSnapshot.currentPlayerId === localPlayerId;
+  const isMyTurn = localPlayerId != null && turnSnapshot.currentPlayerId === localPlayerId;
 
   return (
     <div
       className={cn(
         "inline-flex items-center gap-2 px-2 py-1 rounded-none",
-        "border text-xs font-pixel",
+        "border text-[length:var(--typo-body)] font-pixel",
         isMyTurn
           ? "bg-[var(--warning)]/10 border-[var(--warning)]/50 text-[var(--warning)]"
           : "bg-[var(--surface)] border-[var(--foreground-muted)]/30 text-[var(--foreground-secondary)]",
@@ -265,9 +251,7 @@ export function TurnIndicatorCompact({
       <span className="font-medium">Round {turnSnapshot.round}</span>
       <span className="text-[var(--foreground-muted)]">·</span>
       <span>
-        {isMyTurn
-          ? "YOUR TURN"
-          : `${turnSnapshot.currentPlayerName ?? "Unknown"}'s turn`}
+        {isMyTurn ? "YOUR TURN" : `${turnSnapshot.currentPlayerName ?? "Unknown"}'s turn`}
       </span>
     </div>
   );

@@ -91,120 +91,104 @@ export interface ItemSlotProps {
  * <ItemSlot item={null} isLocked />
  * ```
  */
-export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(
-  function ItemSlot(
-    {
-      item,
-      size = "md",
-      isSelected = false,
-      isHovered = false,
-      isLocked = false,
-      showQuantity = true,
-      onClick,
-      onFocus,
-      className,
-      tabIndex,
-    },
-    ref
-  ) {
-    const isEmpty = !item;
-    const rarity = item?.rarity ?? "common";
+export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function ItemSlot(
+  {
+    item,
+    size = "md",
+    isSelected = false,
+    isHovered = false,
+    isLocked = false,
+    showQuantity = true,
+    onClick,
+    onFocus,
+    className,
+    tabIndex,
+  },
+  ref
+) {
+  const isEmpty = !item;
+  const rarity = item?.rarity ?? "common";
 
-    return (
-      <button
-        ref={ref}
-        type="button"
-        onClick={onClick}
-        onFocus={onFocus}
-        disabled={isLocked}
-        tabIndex={tabIndex}
-        className={cn(
-          sizeClasses[size],
-          "rounded-none p-1",
-          "flex items-center justify-center",
-          "relative",
-          "focus:outline-none",
-          pixelSurface,
-          // Empty state - dashed border
-          isEmpty && !isLocked && [
-            "border-dashed",
-            "border-[var(--foreground-muted)]/20",
-          ],
-          // Locked state
-          isLocked && [
-            "opacity-50 cursor-not-allowed",
-            "bg-[var(--background-tertiary)]",
-          ],
-          // Has item - solid border with rarity color
-          !isEmpty && [
-            "border-solid",
-          ],
-          // Clickable
-          onClick && !isLocked && "cursor-pointer",
-          // Hover state (when not selected)
-          !isSelected && !isLocked && isHovered && "bg-[var(--surface-elevated)]",
-          // Selected state
-          isSelected && "ring-2 ring-[var(--accent)]",
-          className
-        )}
-        style={{
-          // Apply rarity border color
-          borderColor: !isEmpty ? rarityColors[rarity] : undefined,
-          // Apply rarity glow when selected or hovered
-          boxShadow: !isEmpty && (isSelected || isHovered)
-            ? rarityGlows[rarity]
-            : undefined,
-        }}
-        aria-label={item ? item.name : "Empty slot"}
-        aria-pressed={isSelected}
-      >
-        {/* Item icon */}
-        {item && (
-          <span
-            className={cn(
-              iconSizes[size],
-              "select-none",
-              "leading-none"
-            )}
-            role="img"
-            aria-hidden="true"
-          >
-            {item.icon ?? "📦"}
-          </span>
-        )}
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onClick}
+      onFocus={onFocus}
+      disabled={isLocked}
+      tabIndex={tabIndex}
+      className={cn(
+        sizeClasses[size],
+        "rounded-none p-1",
+        "flex items-center justify-center",
+        "relative",
+        "focus:outline-none",
+        pixelSurface,
+        // Empty state - dashed border
+        isEmpty && !isLocked && ["border-dashed", "border-[var(--foreground-muted)]/20"],
+        // Locked state
+        isLocked && ["opacity-50 cursor-not-allowed", "bg-[var(--background-tertiary)]"],
+        // Has item - solid border with rarity color
+        !isEmpty && ["border-solid"],
+        // Clickable
+        onClick && !isLocked && "cursor-pointer",
+        // Hover state (when not selected)
+        !isSelected && !isLocked && isHovered && "bg-[var(--surface-elevated)]",
+        // Selected state
+        isSelected && "ring-2 ring-[var(--accent)]",
+        className
+      )}
+      style={{
+        // Apply rarity border color
+        borderColor: !isEmpty ? rarityColors[rarity] : undefined,
+        // Apply rarity glow when selected or hovered
+        boxShadow: !isEmpty && (isSelected || isHovered) ? rarityGlows[rarity] : undefined,
+      }}
+      aria-label={item ? item.name : "Empty slot"}
+      aria-pressed={isSelected}
+    >
+      {/* Item icon */}
+      {item && (
+        <span
+          className={cn(iconSizes[size], "select-none", "leading-none")}
+          role="img"
+          aria-hidden="true"
+        >
+          {item.icon ?? "📦"}
+        </span>
+      )}
 
-        {/* Empty slot indicator */}
-        {isEmpty && !isLocked && (
-          <span className="text-[var(--foreground-muted)]/30 text-lg" aria-hidden="true">
-            +
-          </span>
-        )}
+      {/* Empty slot indicator */}
+      {isEmpty && !isLocked && (
+        <span className="text-[var(--foreground-muted)]/30 text-lg" aria-hidden="true">
+          +
+        </span>
+      )}
 
-        {/* Lock indicator */}
-        {isLocked && (
-          <span className="text-[var(--foreground-muted)] text-sm" aria-hidden="true">
-            🔒
-          </span>
-        )}
+      {/* Lock indicator */}
+      {isLocked && (
+        <span className="text-[var(--foreground-muted)] text-sm" aria-hidden="true">
+          🔒
+        </span>
+      )}
 
-        {/* Quantity badge */}
-        {item && showQuantity && item.quantity > 1 && (
-          <span
-            className={cn(
-              "absolute bottom-0 right-0",
-              "px-1 min-w-[16px]",
-              "text-xs font-pixel",
-              "bg-[var(--surface)] text-[var(--foreground)]",
-              "border border-[var(--foreground-muted)]/30"
-            )}
-            aria-label={`Quantity: ${item.quantity}`}
-          >
-            {item.quantity > 99 ? "99+" : item.quantity}
-          </span>
-        )}
-      </button>
-    );
-  }
-);
+      {/* Quantity badge */}
+      {item && showQuantity && item.quantity > 1 && (
+        <span
+          className={cn(
+            "absolute bottom-0 right-0",
+            "px-1 min-w-[16px]",
+            "text-[length:var(--typo-body)] font-pixel",
+            "bg-[var(--surface)] text-[var(--foreground)]",
+            "border border-[var(--foreground-muted)]/30"
+          )}
+          aria-label={`Quantity: ${item.quantity}`}
+        >
+          {item.quantity > 99 ? "99+" : item.quantity}
+        </span>
+      )}
+    </button>
+  );
+});
 
 export default ItemSlot;

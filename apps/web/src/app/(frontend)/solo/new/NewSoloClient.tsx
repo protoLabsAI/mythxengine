@@ -313,7 +313,9 @@ export default function NewSoloClient() {
                     <div className="flex items-center gap-3">
                       <Icon name="ui-close" size="md" className="text-(--destructive)" />
                       <div className="flex-1">
-                        <p className="font-pixel text-sm text-(--destructive)">{state.error}</p>
+                        <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive)">
+                          {state.error}
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -378,7 +380,7 @@ export default function NewSoloClient() {
                 onClick={handleBack}
                 disabled={state.step === 1 || state.isSubmitting}
                 className={cn(
-                  "px-4 py-2 font-pixel text-xs",
+                  "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
                   "border-2 rounded-none",
                   "inline-flex items-center gap-2",
                   state.step === 1
@@ -395,7 +397,7 @@ export default function NewSoloClient() {
                   onClick={handleSubmit}
                   disabled={state.isSubmitting}
                   className={cn(
-                    "px-6 py-2 font-pixel text-xs",
+                    "px-6 py-2 font-pixel text-[length:var(--typo-body)]",
                     "bg-(--success) text-(--success-foreground)",
                     "border-2 border-(--success)",
                     "rounded-none",
@@ -420,7 +422,7 @@ export default function NewSoloClient() {
                   onClick={handleNext}
                   disabled={!canContinue}
                   className={cn(
-                    "px-4 py-2 font-pixel text-xs",
+                    "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
                     "border-2 rounded-none",
                     "inline-flex items-center gap-2",
                     canContinue

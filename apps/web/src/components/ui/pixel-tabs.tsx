@@ -172,7 +172,7 @@ export function PixelTabs({
               "border-b-2 -mb-[2px]",
               "transition-colors duration-100 [transition-timing-function:steps(1,end)]",
               "whitespace-nowrap",
-              pixelFont && "font-pixel text-xs uppercase tracking-wider",
+              pixelFont && "font-pixel text-[length:var(--typo-body)] uppercase tracking-wider",
               !pixelFont && "text-sm font-medium",
               isActive
                 ? [

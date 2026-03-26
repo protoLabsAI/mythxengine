@@ -224,7 +224,9 @@ export function DashboardClient() {
         >
           <div className="flex items-center gap-3">
             <Icon name="ui-home" size="sm" className="text-[var(--primary)]" />
-            <span className="font-pixel text-sm text-[var(--primary)]">STATUS</span>
+            <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--primary)]">
+              STATUS
+            </span>
           </div>
           <nav className="flex items-center gap-4">
             <Link
@@ -412,7 +414,9 @@ function StatItem({
         {loading ? (
           <span className="block w-8 h-4 bg-[var(--foreground-muted)]/20 animate-pixel-pulse" />
         ) : (
-          <span className="block font-pixel text-lg text-[var(--foreground)]">{value}</span>
+          <span className="block font-pixel text-[length:var(--typo-title)] text-[var(--foreground)]">
+            {value}
+          </span>
         )}
       </div>
     </div>
@@ -463,7 +467,9 @@ function QuickActionButton({
       >
         <Icon name={icon} size="sm" className={iconColors[accent]} />
         <div className="flex-1 min-w-0">
-          <span className="block font-pixel text-xs text-[var(--foreground)]">{label}</span>
+          <span className="block font-pixel text-[length:var(--typo-body)] text-[var(--foreground)]">
+            {label}
+          </span>
           <span className={cn("block", typo.bodyPixel, "text-[var(--foreground-muted)] truncate")}>
             {description}
           </span>

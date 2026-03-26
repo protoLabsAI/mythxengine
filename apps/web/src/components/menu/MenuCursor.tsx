@@ -8,8 +8,8 @@ interface MenuCursorProps {
   isHovered: boolean;
 }
 
-export function MenuCursor({ isSelected, isHovered }: MenuCursorProps) {
-  const variant = isSelected ? "selected" : isHovered ? "point" : "idle";
+export function MenuCursor({ isHovered }: MenuCursorProps) {
+  const variant = isHovered ? "point" : "idle";
 
   return (
     <motion.span

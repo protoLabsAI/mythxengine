@@ -157,13 +157,13 @@ export function InventoryPanel({
       {/* Header: character name + gold + capacity */}
       <div className="px-3 py-2 border-b-2 border-[var(--foreground-muted)]/30 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h3 className="text-xs font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
+          <h3 className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] uppercase tracking-wider">
             {characterName ? `${characterName}'s Inventory` : "Inventory"}
           </h3>
         </div>
         <div className="flex items-center gap-3">
           {/* Gold display */}
-          <span className="text-xs font-pixel text-[var(--warning)] font-mono">
+          <span className="text-[length:var(--typo-body)] font-pixel text-[var(--warning)] font-mono">
             {inventory.gold}g
           </span>
           {/* Slot counter */}
@@ -253,7 +253,10 @@ export function InventoryPanel({
                         </h4>
                         <ul className="space-y-0.5">
                           {inventory.narrative.weapons.map((w, i) => (
-                            <li key={i} className="text-xs font-pixel text-[var(--foreground-secondary)] pl-2 border-l-2 border-[var(--foreground-muted)]/30">
+                            <li
+                              key={i}
+                              className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-secondary)] pl-2 border-l-2 border-[var(--foreground-muted)]/30"
+                            >
                               {w}
                             </li>
                           ))}
@@ -265,7 +268,7 @@ export function InventoryPanel({
                         <h4 className="text-[10px] font-pixel text-[var(--foreground-muted)] uppercase mb-1">
                           Armor
                         </h4>
-                        <p className="text-xs font-pixel text-[var(--foreground-secondary)] pl-2 border-l-2 border-[var(--foreground-muted)]/30">
+                        <p className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-secondary)] pl-2 border-l-2 border-[var(--foreground-muted)]/30">
                           {inventory.narrative.armor}
                         </p>
                       </div>
@@ -277,7 +280,10 @@ export function InventoryPanel({
                         </h4>
                         <ul className="space-y-0.5">
                           {inventory.narrative.gear.map((g, i) => (
-                            <li key={i} className="text-xs font-pixel text-[var(--foreground-secondary)] pl-2 border-l-2 border-[var(--foreground-muted)]/30">
+                            <li
+                              key={i}
+                              className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-secondary)] pl-2 border-l-2 border-[var(--foreground-muted)]/30"
+                            >
                               {g}
                             </li>
                           ))}

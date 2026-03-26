@@ -74,7 +74,7 @@ export function RestResultCard({
       >
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 border-2 border-[var(--info)] border-t-transparent rounded-none animate-pixel-spin" />
-          <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             Resting...
           </span>
         </div>
@@ -93,19 +93,17 @@ export function RestResultCard({
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
-        <span className="text-sm font-pixel text-[var(--accent)]">
+        <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--accent)]">
           {REST_LABELS[restType] ?? restType}
         </span>
-        <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
           {durationHours}h &middot; {timeAdvanced}m advanced
         </span>
       </div>
 
       {/* Flavor message */}
       {message && (
-        <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">
-          {message}
-        </div>
+        <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">{message}</div>
       )}
 
       {/* Per-character results */}
@@ -128,11 +126,11 @@ function CharacterResult({ result }: { result: CharacterRestDisplay }) {
     <div className="p-2 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20">
       {/* Character name */}
       <div className="flex items-center justify-between mb-2">
-        <span className="text-sm font-pixel text-[var(--foreground)]">
+        <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground)]">
           {result.characterName}
         </span>
         {!hasAnyRecovery && (
-          <span className="text-xs font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
             fully rested
           </span>
         )}
@@ -142,21 +140,18 @@ function CharacterResult({ result }: { result: CharacterRestDisplay }) {
       {hasHpRecovery && (
         <div className="mb-2">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-pixel text-[var(--foreground-muted)]">HP</span>
+            <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+              HP
+            </span>
             <PixelMotion
               initial={{ scale: 1.5 }}
               animate={{ scale: 1 }}
-              className="text-sm font-pixel font-bold text-[var(--success)]"
+              className="text-[length:var(--typo-heading)] font-pixel font-bold text-[var(--success)]"
             >
               +{result.hpRecovered}
             </PixelMotion>
           </div>
-          <HPBar
-            current={result.hpAfter}
-            max={result.hpMax}
-            variant="default"
-            healed
-          />
+          <HPBar current={result.hpAfter} max={result.hpMax} variant="default" healed />
         </div>
       )}
 
@@ -164,11 +159,13 @@ function CharacterResult({ result }: { result: CharacterRestDisplay }) {
       {hasStressRecovery && (
         <div className="mb-2">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-pixel text-[var(--foreground-muted)]">Stress</span>
+            <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+              Stress
+            </span>
             <PixelMotion
               initial={{ scale: 1.5 }}
               animate={{ scale: 1 }}
-              className="text-sm font-pixel font-bold text-[var(--info)]"
+              className="text-[length:var(--typo-heading)] font-pixel font-bold text-[var(--info)]"
             >
               -{result.stressRecovered}
             </PixelMotion>
@@ -183,7 +180,7 @@ function CharacterResult({ result }: { result: CharacterRestDisplay }) {
           {result.conditionsCleared.map((condition) => (
             <span
               key={condition}
-              className="text-xs font-pixel px-2 py-0.5 rounded-none bg-[var(--success)]/20 text-[var(--success)] border border-[var(--success)]/30 line-through"
+              className="text-[length:var(--typo-body)] font-pixel px-2 py-0.5 rounded-none bg-[var(--success)]/20 text-[var(--success)] border border-[var(--success)]/30 line-through"
             >
               {condition}
             </span>

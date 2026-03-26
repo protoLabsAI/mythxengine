@@ -60,11 +60,7 @@ function ActionIcon({ type }: { type: string }) {
     hands: "hands",
   };
 
-  return (
-    <span className="text-2xl">
-      {iconMap[type] || type}
-    </span>
-  );
+  return <span className="text-2xl">{iconMap[type] || type}</span>;
 }
 
 /**
@@ -73,21 +69,18 @@ function ActionIcon({ type }: { type: string }) {
  * Shows available combat actions as selectable cards.
  * Used for CHOOSE_COMBAT_ACTION interrupt type.
  */
-export function CombatActionForm({
-  interrupt,
-  onSubmit,
-  onCancel,
-}: InterruptFormProps) {
+export function CombatActionForm({ interrupt, onSubmit, onCancel }: InterruptFormProps) {
   const [selectedAction, setSelectedAction] = useState<string | null>(null);
   const [targetInfo, setTargetInfo] = useState("");
 
   // Get actions from context or use defaults
-  const availableActions = interrupt.context?.actions?.map((action) => {
-    const defaultAction = DEFAULT_COMBAT_ACTIONS.find(
-      (a) => a.id === action.toLowerCase() || a.label.toLowerCase() === action.toLowerCase()
-    );
-    return defaultAction ?? { id: action, label: action, description: "", icon: "sparkles" };
-  }) ?? DEFAULT_COMBAT_ACTIONS;
+  const availableActions =
+    interrupt.context?.actions?.map((action) => {
+      const defaultAction = DEFAULT_COMBAT_ACTIONS.find(
+        (a) => a.id === action.toLowerCase() || a.label.toLowerCase() === action.toLowerCase()
+      );
+      return defaultAction ?? { id: action, label: action, description: "", icon: "sparkles" };
+    }) ?? DEFAULT_COMBAT_ACTIONS;
 
   const handleSubmit = () => {
     if (!selectedAction) return;
@@ -115,7 +108,9 @@ export function CombatActionForm({
           >
             <div className="flex items-center gap-2 mb-1">
               <ActionIcon type={action.icon} />
-              <span className="font-medium text-[var(--foreground)] font-pixel">{action.label}</span>
+              <span className="font-medium text-[var(--foreground)] font-pixel">
+                {action.label}
+              </span>
             </div>
             {action.description && (
               <p className="text-xs text-[var(--foreground-muted)]">{action.description}</p>
@@ -131,7 +126,7 @@ export function CombatActionForm({
           animate={{ opacity: 1, height: "auto" }}
           className="overflow-hidden"
         >
-          <label className="block text-sm font-pixel text-[var(--foreground-muted)] mb-1">
+          <label className="block text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)] mb-1">
             Target (optional)
           </label>
           <input
@@ -151,12 +146,7 @@ export function CombatActionForm({
 
       {/* Buttons */}
       <div className="flex gap-2 justify-end">
-        <PixelButton
-          type="button"
-          variant="ghost"
-          onClick={onCancel}
-          className="px-4 py-2"
-        >
+        <PixelButton type="button" variant="ghost" onClick={onCancel} className="px-4 py-2">
           Cancel
         </PixelButton>
         <PixelButton

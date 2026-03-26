@@ -24,24 +24,24 @@ export type TypographyToken = "label" | "secondary" | "body" | "heading" | "titl
 export const FONT_SCALES: Record<FontScale, Record<TypographyToken, number>> = {
   sm: {
     label: 7,
-    secondary: 8,
-    body: 9,
-    heading: 10,
-    title: 12,
+    secondary: 7,
+    body: 8,
+    heading: 8,
+    title: 10,
   },
   md: {
     label: 8,
-    secondary: 9,
+    secondary: 8,
     body: 10,
-    heading: 12,
-    title: 14,
+    heading: 10,
+    title: 11,
   },
   lg: {
-    label: 10,
-    secondary: 11,
-    body: 12,
-    heading: 14,
-    title: 16,
+    label: 9,
+    secondary: 9,
+    body: 10,
+    heading: 11,
+    title: 13,
   },
 };
 

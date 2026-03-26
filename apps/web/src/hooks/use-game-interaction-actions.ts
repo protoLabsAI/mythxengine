@@ -29,9 +29,7 @@ type ActionArgs = Record<string, unknown>;
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function isComplete(state: string): boolean {
-  return (
-    state === "output-available" || state === "output-error" || state === "output-denied"
-  );
+  return state === "output-available" || state === "output-error" || state === "output-denied";
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
@@ -68,12 +66,7 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
    * @returns A React node for the interactive UI, or null for unknown tools
    */
   const renderInteractiveAction = useCallback(
-    (
-      toolName: string,
-      args: ActionArgs,
-      toolCallId: string,
-      state: string
-    ): React.ReactNode => {
+    (toolName: string, args: ActionArgs, toolCallId: string, state: string): React.ReactNode => {
       switch (toolName) {
         // ─── showDialogue ────────────────────────────────────────────────────
         case "showDialogue": {
@@ -87,7 +80,10 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "span",
-                { className: "text-xs font-pixel text-[var(--foreground-muted)]" },
+                {
+                  className:
+                    "text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]",
+                },
                 `Dialogue with ${args.npcName as string} completed`
               )
             );
@@ -124,7 +120,10 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "span",
-                { className: "text-xs font-pixel text-[var(--foreground-muted)]" },
+                {
+                  className:
+                    "text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]",
+                },
                 `Left ${args.shopName as string}`
               )
             );
@@ -176,7 +175,10 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "span",
-                { className: "text-xs font-pixel text-[var(--foreground-muted)]" },
+                {
+                  className:
+                    "text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]",
+                },
                 "Combat action selected"
               )
             );
@@ -203,15 +205,17 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "div",
-                { className: "text-sm font-pixel text-[var(--foreground)] mb-3" },
+                {
+                  className:
+                    "font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3",
+                },
                 args.prompt as string
               ),
               React.createElement(CombatActionForm, {
                 interrupt: combatInterrupt,
                 onSubmit: (response: unknown) =>
                   respond("requestCombatAction", toolCallId, response),
-                onCancel: () =>
-                  respond("requestCombatAction", toolCallId, { cancelled: true }),
+                onCancel: () => respond("requestCombatAction", toolCallId, { cancelled: true }),
               })
             )
           );
@@ -229,7 +233,10 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "span",
-                { className: "text-xs font-pixel text-[var(--foreground-muted)]" },
+                {
+                  className:
+                    "text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]",
+                },
                 "Action submitted"
               )
             );
@@ -254,15 +261,17 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "div",
-                { className: "text-sm font-pixel text-[var(--foreground)] mb-3" },
+                {
+                  className:
+                    "font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3",
+                },
                 args.prompt as string
               ),
               React.createElement(PlayerActionForm, {
                 interrupt: playerInterrupt,
                 onSubmit: (response: unknown) =>
                   respond("requestPlayerAction", toolCallId, response),
-                onCancel: () =>
-                  respond("requestPlayerAction", toolCallId, { cancelled: true }),
+                onCancel: () => respond("requestPlayerAction", toolCallId, { cancelled: true }),
               })
             )
           );
@@ -280,7 +289,10 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "span",
-                { className: "text-xs font-pixel text-[var(--foreground-muted)]" },
+                {
+                  className:
+                    "text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]",
+                },
                 "Confirmation responded"
               )
             );
@@ -307,15 +319,17 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "div",
-                { className: "text-sm font-pixel text-[var(--foreground)] mb-3" },
+                {
+                  className:
+                    "font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3",
+                },
                 args.prompt as string
               ),
               React.createElement(ConfirmationForm, {
                 interrupt: confirmInterrupt,
                 onSubmit: (response: unknown) =>
                   respond("requestConfirmation", toolCallId, response),
-                onCancel: () =>
-                  respond("requestConfirmation", toolCallId, { cancelled: true }),
+                onCancel: () => respond("requestConfirmation", toolCallId, { cancelled: true }),
               })
             )
           );
@@ -333,7 +347,10 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "span",
-                { className: "text-xs font-pixel text-[var(--foreground-muted)]" },
+                {
+                  className:
+                    "text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]",
+                },
                 "Selection made"
               )
             );
@@ -360,15 +377,16 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
               },
               React.createElement(
                 "div",
-                { className: "text-sm font-pixel text-[var(--foreground)] mb-3" },
+                {
+                  className:
+                    "font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3",
+                },
                 args.prompt as string
               ),
               React.createElement(SelectionForm, {
                 interrupt: selectionInterrupt,
-                onSubmit: (response: unknown) =>
-                  respond("requestSelection", toolCallId, response),
-                onCancel: () =>
-                  respond("requestSelection", toolCallId, { cancelled: true }),
+                onSubmit: (response: unknown) => respond("requestSelection", toolCallId, response),
+                onCancel: () => respond("requestSelection", toolCallId, { cancelled: true }),
               })
             )
           );

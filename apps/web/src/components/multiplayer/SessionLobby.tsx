@@ -214,7 +214,7 @@ export function SessionLobby({
               className={cn(
                 "flex-1 px-4 py-3",
                 "bg-[var(--primary)] text-[var(--primary-foreground)]",
-                "font-pixel text-xs",
+                "font-pixel text-[length:var(--typo-body)]",
                 "inline-flex items-center justify-center gap-2",
                 "min-h-[44px]",
                 "hover:bg-[var(--primary)]/90"
@@ -238,7 +238,7 @@ export function SessionLobby({
             className={cn(
               isGM ? "px-4 py-3" : "flex-1 px-4 py-3",
               pixelSurface,
-              "font-pixel text-xs text-[var(--destructive)]",
+              "font-pixel text-[length:var(--typo-body)] text-[var(--destructive)]",
               "border-[var(--destructive)]/30",
               "inline-flex items-center justify-center gap-2",
               "min-h-[44px]",
@@ -290,20 +290,16 @@ function MemberRow({ member, isCurrentPlayer }: MemberRowProps) {
       />
 
       {/* Name */}
-      <span className="flex-1 font-pixel text-xs text-[var(--foreground)] truncate">
+      <span className="flex-1 font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] truncate">
         {member.displayName}
-        {isCurrentPlayer && (
-          <span className="ml-2 text-[var(--foreground-muted)]">(you)</span>
-        )}
+        {isCurrentPlayer && <span className="ml-2 text-[var(--foreground-muted)]">(you)</span>}
       </span>
 
       {/* Role badge */}
       <span
         className={cn(
           "text-[8px] font-pixel px-1.5 py-0.5",
-          member.role === "gm"
-            ? "text-[var(--primary)]"
-            : "text-[var(--foreground-muted)]"
+          member.role === "gm" ? "text-[var(--primary)]" : "text-[var(--foreground-muted)]"
         )}
       >
         {member.role === "gm" ? "GM" : "Player"}

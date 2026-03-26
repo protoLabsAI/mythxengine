@@ -77,7 +77,7 @@ export function ClockTickCard({
             className="w-4 h-4 border-2 border-[var(--warning)] border-t-transparent rounded-none animate-pixel-spin"
             aria-hidden="true"
           />
-          <span className="text-sm font-pixel text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             Clock ticking...
           </span>
         </div>
@@ -91,21 +91,28 @@ export function ClockTickCard({
       animate={{ opacity: 1, scale: 1 }}
       className={cn(
         "my-2 p-4 rounded-none border-2 bg-[var(--surface)]",
-        completed && type === "countdown" && "border-[var(--error)]/50 ring-2 ring-[var(--error)]/30",
-        completed && type === "progress" && "border-[var(--success)]/50 ring-2 ring-[var(--success)]/30",
+        completed &&
+          type === "countdown" &&
+          "border-[var(--error)]/50 ring-2 ring-[var(--error)]/30",
+        completed &&
+          type === "progress" &&
+          "border-[var(--success)]/50 ring-2 ring-[var(--success)]/30",
         !completed && "border-[var(--warning)]/50",
         className
       )}
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
-        <span className="text-sm font-pixel text-[var(--accent)]">{clockName}</span>
+        <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--accent)]">
+          {clockName}
+        </span>
         <PixelMotion
           initial={{ scale: 1.5 }}
           animate={{ scale: 1 }}
           className={cn(
-            "text-sm font-pixel font-bold px-2 py-0.5 rounded-none border",
-            type === "countdown" && "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30",
+            "text-[length:var(--typo-heading)] font-pixel font-bold px-2 py-0.5 rounded-none border",
+            type === "countdown" &&
+              "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30",
             type === "progress" && "bg-[var(--info)]/20 text-[var(--info)] border-[var(--info)]/30"
           )}
         >
@@ -115,39 +122,39 @@ export function ClockTickCard({
 
       {/* Reason if provided */}
       {reason && (
-        <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">
-          {reason}
-        </div>
+        <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">{reason}</div>
       )}
 
       {/* Before/After display */}
       <div className="flex items-center gap-4 p-3 bg-[var(--background)]/50 rounded-none border-2 border-[var(--foreground-muted)]/20 mb-3">
         <div className="flex-1 text-center">
-          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">Before</div>
+          <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
+            Before
+          </div>
           <div className="text-lg font-mono text-[var(--foreground-secondary)]">
             {previousFilled}/{totalSegments}
           </div>
         </div>
         <span className="text-[var(--foreground-muted)]">&rarr;</span>
         <div className="flex-1 text-center">
-          <div className="text-xs font-pixel text-[var(--foreground-muted)] mb-1">After</div>
-          <div className={cn(
-            "text-lg font-mono font-bold",
-            completed && type === "countdown" && "text-[var(--error)]",
-            completed && type === "progress" && "text-[var(--success)]",
-            !completed && "text-[var(--warning)]"
-          )}>
+          <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
+            After
+          </div>
+          <div
+            className={cn(
+              "text-lg font-mono font-bold",
+              completed && type === "countdown" && "text-[var(--error)]",
+              completed && type === "progress" && "text-[var(--success)]",
+              !completed && "text-[var(--warning)]"
+            )}
+          >
             {newFilled}/{totalSegments}
           </div>
         </div>
       </div>
 
       {/* Clock visualization */}
-      <ClockDisplay
-        clock={clock}
-        variant="compact"
-        showLabel={false}
-      />
+      <ClockDisplay clock={clock} variant="compact" showLabel={false} />
 
       {/* Completion effect */}
       {completed && (
@@ -161,20 +168,24 @@ export function ClockTickCard({
               : "bg-[var(--success)]/10 border-[var(--success)]/30"
           )}
         >
-          <div className={cn(
-            "flex items-center gap-2",
-            type === "countdown" ? "text-[var(--error)]" : "text-[var(--success)]"
-          )}>
+          <div
+            className={cn(
+              "flex items-center gap-2",
+              type === "countdown" ? "text-[var(--error)]" : "text-[var(--success)]"
+            )}
+          >
             <span className="text-lg">{type === "countdown" ? "!" : "+"}</span>
             <div>
-              <div className="text-sm font-pixel font-bold">
+              <div className="text-[length:var(--typo-heading)] font-pixel font-bold">
                 {type === "countdown" ? "TIME'S UP!" : "CLOCK COMPLETE"}
               </div>
               {triggerEffect && (
-                <div className={cn(
-                  "text-xs font-pixel mt-1",
-                  type === "countdown" ? "text-[var(--error)]" : "text-[var(--success)]"
-                )}>
+                <div
+                  className={cn(
+                    "text-[length:var(--typo-body)] font-pixel mt-1",
+                    type === "countdown" ? "text-[var(--error)]" : "text-[var(--success)]"
+                  )}
+                >
                   {triggerEffect}
                 </div>
               )}

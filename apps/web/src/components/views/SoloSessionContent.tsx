@@ -17,7 +17,9 @@ function LoadingState({ message }: { message: string }) {
     <div className="h-full flex items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
-        <span className="text-[var(--foreground-muted)] text-sm font-pixel">{message}</span>
+        <span className="text-[var(--foreground-muted)] text-[length:var(--typo-heading)] font-pixel">
+          {message}
+        </span>
       </div>
     </div>
   );
@@ -30,7 +32,9 @@ function ErrorState({ message, detail }: { message: string; detail?: string }) {
   return (
     <div className="h-full flex items-center justify-center">
       <div className="flex flex-col items-center gap-4 max-w-md text-center p-6">
-        <span className="text-[var(--destructive)] text-sm font-pixel">{message}</span>
+        <span className="text-[var(--destructive)] text-[length:var(--typo-heading)] font-pixel">
+          {message}
+        </span>
         {detail && <span className="text-[var(--foreground-muted)] text-xs">{detail}</span>}
       </div>
     </div>
@@ -44,7 +48,7 @@ function WelcomeState() {
   return (
     <div className="h-full flex items-center justify-center">
       <div className="flex flex-col items-center gap-4 max-w-md text-center p-6">
-        <span className="text-[var(--foreground)] text-sm font-pixel">
+        <span className="text-[var(--foreground)] text-[length:var(--typo-heading)] font-pixel">
           Awaiting character creation...
         </span>
         <span className="text-[var(--foreground-muted)] text-xs">

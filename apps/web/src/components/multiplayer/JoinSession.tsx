@@ -132,7 +132,9 @@ export function JoinSession({
         {/* Header */}
         <div className="flex items-center gap-3 mb-6">
           <Icon name="ui-key" size="md" className="text-[var(--primary)]" aria-hidden />
-          <h2 className="font-pixel text-sm text-[var(--foreground)]">Join Session</h2>
+          <h2 className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)]">
+            Join Session
+          </h2>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -158,7 +160,7 @@ export function JoinSession({
               className={cn(
                 "w-full px-4 py-3",
                 pixelSurface,
-                "font-pixel text-sm tracking-widest uppercase",
+                "font-pixel text-[length:var(--typo-heading)] tracking-widest uppercase",
                 "text-[var(--foreground)] placeholder-[var(--foreground-muted)]",
                 "focus:outline-none focus:border-[var(--primary)]/60",
                 "bg-[var(--surface-elevated)]",
@@ -191,7 +193,7 @@ export function JoinSession({
               className={cn(
                 "w-full px-4 py-3",
                 pixelSurface,
-                "font-pixel text-sm",
+                "font-pixel text-[length:var(--typo-heading)]",
                 "text-[var(--foreground)] placeholder-[var(--foreground-muted)]",
                 "focus:outline-none focus:border-[var(--primary)]/60",
                 "bg-[var(--surface-elevated)]",
@@ -223,10 +225,10 @@ export function JoinSession({
               className={cn(
                 "flex-1 px-4 py-3",
                 "bg-[var(--primary)] text-[var(--primary-foreground)]",
-                "font-pixel text-xs",
+                "font-pixel text-[length:var(--typo-body)]",
                 "inline-flex items-center justify-center gap-2",
                 "min-h-[44px]",
-                (loading || !joinCode.trim() || !displayName.trim())
+                loading || !joinCode.trim() || !displayName.trim()
                   ? "opacity-50 cursor-not-allowed"
                   : "hover:bg-[var(--primary)]/90"
               )}
@@ -257,7 +259,7 @@ export function JoinSession({
                 className={cn(
                   "px-4 py-3",
                   pixelSurface,
-                  "font-pixel text-xs text-[var(--foreground-muted)]",
+                  "font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]",
                   "inline-flex items-center justify-center",
                   "min-h-[44px]",
                   loading && "opacity-50 cursor-not-allowed"

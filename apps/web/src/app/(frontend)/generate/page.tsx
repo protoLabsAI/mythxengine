@@ -188,7 +188,9 @@ export default function GeneratePage() {
         >
           <div className="flex items-center gap-3">
             <Icon name="ui-star" size="sm" className="text-[var(--accent)]" />
-            <span className="font-pixel text-sm text-[var(--accent)]">WORLD FORGE</span>
+            <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--accent)]">
+              WORLD FORGE
+            </span>
           </div>
           <nav className="flex items-center gap-4">
             <Link
@@ -249,7 +251,9 @@ export default function GeneratePage() {
                     size="md"
                     className="mx-auto mb-2 text-[var(--destructive)]"
                   />
-                  <div className="font-pixel text-xs text-[var(--destructive)] mb-2">Error</div>
+                  <div className="font-pixel text-[length:var(--typo-body)] text-[var(--destructive)] mb-2">
+                    Error
+                  </div>
                   <div className={cn(typo.bodyPixel, "text-[var(--foreground-muted)] mb-3")}>
                     {error}
                   </div>

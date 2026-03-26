@@ -111,12 +111,7 @@ export function JoinCodeInput({
         >
           {/* Icon prefix */}
           <div className="flex items-center px-3 border-r-2 border-[var(--foreground-muted)]/30 bg-[var(--surface-elevated)]">
-            <Icon
-              name="ui-key"
-              size="sm"
-              className="text-[var(--foreground-muted)]"
-              aria-hidden
-            />
+            <Icon name="ui-key" size="sm" className="text-[var(--foreground-muted)]" aria-hidden />
           </div>
 
           {/* Input */}
@@ -135,7 +130,7 @@ export function JoinCodeInput({
               "flex-1 px-4 py-3",
               "bg-transparent",
               "text-[var(--foreground)] placeholder-[var(--foreground-muted)]",
-              "font-pixel text-sm tracking-widest",
+              "font-pixel text-[length:var(--typo-heading)] tracking-widest",
               "focus:outline-none",
               "min-h-[44px]",
               "uppercase",
@@ -156,12 +151,12 @@ export function JoinCodeInput({
             className={cn(
               "px-4 py-3",
               "bg-[var(--primary)] text-[var(--primary-foreground)]",
-              "font-pixel text-xs",
+              "font-pixel text-[length:var(--typo-body)]",
               "border-l-2 border-[var(--foreground-muted)]/30",
               "min-h-[44px] min-w-[80px]",
               "inline-flex items-center justify-center gap-2",
               "transition-none",
-              (disabled || loading || !value.trim())
+              disabled || loading || !value.trim()
                 ? "opacity-50 cursor-not-allowed"
                 : "hover:bg-[var(--primary)]/90"
             )}

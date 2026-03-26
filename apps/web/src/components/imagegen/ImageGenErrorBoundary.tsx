@@ -62,7 +62,7 @@ export class ImageGenErrorBoundary extends React.Component<
 
               {/* Error message */}
               <div className="text-center">
-                <p className="font-pixel text-xs uppercase tracking-wider text-[var(--error)]">
+                <p className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--error)]">
                   COMPONENT CRASHED
                 </p>
                 <p className="text-sm text-[var(--foreground-muted)] mt-2">
@@ -83,12 +83,7 @@ export class ImageGenErrorBoundary extends React.Component<
               )}
 
               {/* Reset button */}
-              <Button
-                variant="pixel"
-                pixelFont
-                onClick={this.handleReset}
-                className="w-full"
-              >
+              <Button variant="pixel" pixelFont onClick={this.handleReset} className="w-full">
                 TRY AGAIN
               </Button>
             </div>

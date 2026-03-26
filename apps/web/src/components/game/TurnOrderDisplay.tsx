@@ -64,7 +64,7 @@ function PlayerRow({ entry, isCurrentTurn, isLocalPlayer, position }: PlayerRowP
       {/* Player name */}
       <span
         className={cn(
-          "flex-1 text-xs font-pixel truncate",
+          "flex-1 text-[length:var(--typo-body)] font-pixel truncate",
           isCurrentTurn && "text-[var(--warning)]",
           !isCurrentTurn && isLocalPlayer && "text-[var(--info)]",
           !isCurrentTurn && !isLocalPlayer && "text-[var(--foreground-secondary)]"
@@ -140,7 +140,7 @@ export function TurnOrderDisplay({
     return (
       <div
         className={cn(
-          "text-[var(--foreground-muted)] text-xs font-pixel text-center py-4",
+          "text-[var(--foreground-muted)] text-[length:var(--typo-body)] font-pixel text-center py-4",
           "border-2 border-dashed border-[var(--foreground-muted)]/30 rounded-none",
           className
         )}
@@ -201,7 +201,7 @@ export function TurnOrderDisplay({
                 Current:
               </Label>
               <span
-                className="text-xs font-pixel text-[var(--warning)] font-medium truncate"
+                className="text-[length:var(--typo-body)] font-pixel text-[var(--warning)] font-medium truncate"
                 title={turnSnapshot.currentPlayerName ?? "Unknown"}
               >
                 {turnSnapshot.currentPlayerName ?? "Unknown"}
@@ -276,7 +276,7 @@ export function TurnOrderBarMultiplayer({
         <span className="text-[8px] font-pixel text-[var(--error)] uppercase tracking-wide">
           Round
         </span>
-        <span className="text-sm font-pixel font-bold text-[var(--error)]">
+        <span className="text-[length:var(--typo-heading)] font-pixel font-bold text-[var(--error)]">
           {turnSnapshot.round}
         </span>
       </div>

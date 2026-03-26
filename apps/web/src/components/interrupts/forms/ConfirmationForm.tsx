@@ -9,11 +9,7 @@ import type { InterruptFormProps } from "../types";
  * Used for CONFIRMATION interrupt type.
  * Shows the prompt with Yes/No buttons.
  */
-export function ConfirmationForm({
-  interrupt,
-  onSubmit,
-  onCancel,
-}: InterruptFormProps) {
+export function ConfirmationForm({ interrupt, onSubmit, onCancel }: InterruptFormProps) {
   const defaultAnswer = interrupt.context?.defaultAnswer ?? false;
 
   const handleYes = () => {
@@ -61,7 +57,7 @@ export function ConfirmationForm({
         <button
           type="button"
           onClick={onCancel}
-          className="text-xs font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"
+          className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"
         >
           or press ESC to cancel
         </button>
