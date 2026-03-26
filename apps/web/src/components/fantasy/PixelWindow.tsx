@@ -53,15 +53,12 @@ export function PixelWindow({
   return (
     <div
       className={cn(
-        "shadow-pixel-raised",
+        "bg-[var(--surface)] shadow-pixel-raised",
         borderStyles[variant],
         fillContent && "flex flex-col",
         className
       )}
-      style={{
-        background: "var(--surface)",
-        ...(accentColor && { borderColor: accentColor }),
-      }}
+      style={accentColor ? { borderColor: accentColor } : undefined}
     >
       {(title || headerAction) && (
         <div
@@ -82,9 +79,7 @@ export function PixelWindow({
           )}
         </div>
       )}
-      <div className={cn("p-4", fillContent && "flex-1 min-h-0 overflow-hidden")}>
-        {children}
-      </div>
+      <div className={cn("p-4", fillContent && "flex-1 min-h-0 overflow-hidden")}>{children}</div>
     </div>
   );
 }
