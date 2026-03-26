@@ -7,6 +7,7 @@ import { z } from "zod";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
 import { GameMenuLayout } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -155,19 +156,28 @@ export function PlayPageClient() {
           <nav className="flex items-center gap-4">
             <Link
               href="/"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
             >
               MENU
             </Link>
             <Link
               href="/dashboard"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
             >
               STATUS
             </Link>
             <Link
               href="/worlds"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
             >
               WORLDS
             </Link>
@@ -234,7 +244,7 @@ export function PlayPageClient() {
           {/* Join Game */}
           <PixelWindow title="JOIN GAME" variant="simple">
             <div className="py-4 px-2">
-              <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-3 text-center">
+              <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)] mb-3 text-center")}>
                 Enter a code from your GM to join their session
               </p>
               <div className="flex gap-2 items-center justify-center">
@@ -319,7 +329,7 @@ function QuickActionCard({
       >
         <Icon name={icon} size="md" className={cn(iconColors[accent], "mb-2")} />
         <span className="font-pixel text-xs text-[var(--foreground)]">{label}</span>
-        <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">{description}</span>
+        <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>{description}</span>
       </PixelMotion>
     </Link>
   );
@@ -353,12 +363,12 @@ function SessionRow({ session, onClick }: { session: SessionData; onClick: () =>
         <span className="block font-pixel text-xs text-[var(--foreground)] truncate">
           {session.name}
         </span>
-        <span className="block font-pixel text-[8px] text-[var(--foreground-muted)]">
+        <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
           {session.worldName}
         </span>
       </div>
       {session.lastActivity && (
-        <span className="font-pixel text-[8px] text-[var(--foreground-muted)] shrink-0">
+        <span className={cn(typo.secondary, "text-[var(--foreground-muted)] shrink-0")}>
           {session.lastActivity}
         </span>
       )}
@@ -389,7 +399,7 @@ function ErrorState({ message }: { message: string }) {
   return (
     <div className="text-center py-6">
       <Icon name="ui-alert-triangle" size="md" className="mx-auto mb-2 text-[var(--destructive)]" />
-      <p className="font-pixel text-[10px] text-[var(--destructive)]">{message}</p>
+      <p className={cn(typo.bodyPixel, "text-[var(--destructive)]")}>{message}</p>
     </div>
   );
 }
@@ -407,11 +417,11 @@ function EmptyState({
   return (
     <div className="text-center py-6">
       <Icon name="ui-inbox" size="md" className="mx-auto mb-2 text-[var(--foreground-muted)]/50" />
-      <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-2">{message}</p>
+      <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)] mb-2")}>{message}</p>
       {action && (
         <Link
           href={action.href}
-          className="font-pixel text-[10px] text-[var(--primary)] hover:underline"
+          className={cn(typo.bodyPixel, "text-[var(--primary)] hover:underline")}
         >
           {action.label}
         </Link>

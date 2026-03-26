@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { PixelSlider } from "@/components/ui/pixel-slider";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -124,7 +125,7 @@ export function ImageGenCompact({
           <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1 bg-[var(--background)]/90">
             <div className="flex items-center justify-between mb-0.5">
               <span
-                className="font-pixel text-[8px] uppercase"
+                className={typo.label}
                 style={{
                   color:
                     progress.phase === "complete"
@@ -136,7 +137,7 @@ export function ImageGenCompact({
               >
                 {PHASE_LABELS[progress.phase]}
               </span>
-              <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+              <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
                 {progress.step}/{progress.totalSteps}
               </span>
             </div>
@@ -151,7 +152,7 @@ export function ImageGenCompact({
 
         {error && (
           <div className="absolute top-0 left-0 right-0 z-10 px-3 py-1.5 bg-[var(--error)]/90">
-            <p className="font-pixel text-[8px] text-white uppercase">{error.error}</p>
+            <p className={cn(typo.label, "text-white")}>{error.error}</p>
           </div>
         )}
 
@@ -165,13 +166,13 @@ export function ImageGenCompact({
                 style={{ imageRendering: "auto" }}
               />
               <div className="absolute bottom-0 left-0 right-0 bg-[var(--background)]/80 px-2 py-0.5 flex gap-3">
-                <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
                   {result.width}x{result.height}
                 </span>
-                <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
                   {(result.generationTimeMs / 1000).toFixed(1)}s
                 </span>
-                <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
                   Seed: {result.seed}
                 </span>
               </div>
@@ -179,14 +180,12 @@ export function ImageGenCompact({
           ) : isGenerating ? (
             <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
               <div className="w-12 h-12 border-4 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
-              <span className="font-pixel text-[8px] uppercase animate-pixel-pulse">
-                Generating...
-              </span>
+              <span className={cn(typo.label, "animate-pixel-pulse")}>Generating...</span>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
               <div className="text-4xl opacity-30">🖼</div>
-              <span className="font-pixel text-[8px] uppercase">Enter a prompt below</span>
+              <span className={typo.label}>Enter a prompt below</span>
             </div>
           )}
         </div>
@@ -202,7 +201,7 @@ export function ImageGenCompact({
           <div
             className={cn("w-1.5 h-1.5", isConnected ? "bg-[var(--success)]" : "bg-[var(--error)]")}
           />
-          <span className="text-[7px] font-pixel uppercase text-[var(--foreground-muted)]/60">
+          <span className={cn(typo.label, "text-[var(--foreground-muted)]/60")}>
             {connectionState}
           </span>
         </div>
@@ -210,9 +209,7 @@ export function ImageGenCompact({
           <div className="p-3 space-y-3">
             {/* Prompt */}
             <div className="space-y-0.5">
-              <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
-                Prompt
-              </label>
+              <label className={cn(typo.label, "text-[var(--foreground-muted)]")}>Prompt</label>
               <Textarea
                 variant="pixel"
                 value={prompt}
@@ -226,7 +223,7 @@ export function ImageGenCompact({
             {/* Style + Quality + Resolution row */}
             <div className="grid grid-cols-3 gap-2">
               <div className="space-y-0.5">
-                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                <label className={cn(typo.label, "text-[var(--foreground-muted)]")}>
                   Style Preset
                 </label>
                 <Select
@@ -243,15 +240,13 @@ export function ImageGenCompact({
                 </Select>
               </div>
               <div className="space-y-0.5">
-                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
-                  Quality
-                </label>
+                <label className={cn(typo.label, "text-[var(--foreground-muted)]")}>Quality</label>
                 <Select variant="pixel" value="lightning" disabled className="text-[10px] h-7">
                   <option value="lightning">Lightning (4 steps)</option>
                 </Select>
               </div>
               <div className="space-y-0.5">
-                <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                <label className={cn(typo.label, "text-[var(--foreground-muted)]")}>
                   Resolution
                 </label>
                 <Select
@@ -274,7 +269,10 @@ export function ImageGenCompact({
               <button
                 type="button"
                 onClick={() => setShowSettings(!showSettings)}
-                className="w-full flex items-center gap-1 py-2 font-pixel text-[8px] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-none"
+                className={cn(
+                  typo.label,
+                  "w-full flex items-center gap-1 py-2 text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-none"
+                )}
               >
                 {showSettings ? "▼" : "▶"} Settings
               </button>
@@ -283,7 +281,7 @@ export function ImageGenCompact({
                   {/* Seed row */}
                   <div className="flex gap-2 items-end">
                     <div className="flex-1 space-y-0.5">
-                      <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                      <label className={cn(typo.label, "text-[var(--foreground-muted)]")}>
                         Seed
                       </label>
                       <input
@@ -305,7 +303,7 @@ export function ImageGenCompact({
                         onChange={(e) => setRandomizeSeed(e.target.checked)}
                         className="w-3 h-3 accent-[var(--primary)]"
                       />
-                      <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                      <span className={cn(typo.label, "text-[var(--foreground-muted)]")}>
                         Randomize
                       </span>
                     </label>
@@ -313,7 +311,7 @@ export function ImageGenCompact({
 
                   {/* Negative prompt */}
                   <div className="space-y-0.5">
-                    <label className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                    <label className={cn(typo.label, "text-[var(--foreground-muted)]")}>
                       Negative Prompt (leave empty for default)
                     </label>
                     <Textarea
@@ -328,7 +326,7 @@ export function ImageGenCompact({
 
                   {/* Pixel Cleanup */}
                   <div className="space-y-2">
-                    <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+                    <span className={cn(typo.label, "text-[var(--foreground-muted)]")}>
                       Pixel Cleanup
                     </span>
 
@@ -339,7 +337,7 @@ export function ImageGenCompact({
                         onChange={(e) => setPixelCleanup(e.target.checked)}
                         className="w-3 h-3 accent-[var(--primary)]"
                       />
-                      <span className="font-pixel text-[8px] text-[var(--foreground)]">
+                      <span className={cn(typo.secondary, "text-[var(--foreground)]")}>
                         Enable pixel cleanup
                       </span>
                     </label>
@@ -353,7 +351,7 @@ export function ImageGenCompact({
                             onChange={(e) => setReducePalette(e.target.checked)}
                             className="w-3 h-3 accent-[var(--primary)]"
                           />
-                          <span className="font-pixel text-[8px] text-[var(--foreground)]">
+                          <span className={cn(typo.secondary, "text-[var(--foreground)]")}>
                             Reduce palette (elbow method)
                           </span>
                         </label>
@@ -390,7 +388,10 @@ export function ImageGenCompact({
                     <button
                       type="button"
                       onClick={() => setShowAdvanced(!showAdvanced)}
-                      className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-none"
+                      className={cn(
+                        typo.label,
+                        "text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)] transition-none"
+                      )}
                     >
                       {showAdvanced ? "▼" : "▶"} Advanced Overrides
                     </button>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
 import { GameMenuLayout } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -192,13 +193,19 @@ export default function GeneratePage() {
           <nav className="flex items-center gap-4">
             <Link
               href="/"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
             >
               MENU
             </Link>
             <Link
               href="/worlds"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
             >
               WORLDS
             </Link>
@@ -218,7 +225,7 @@ export default function GeneratePage() {
                   <h1 className="font-pixel text-2xl text-[var(--accent)] mb-2">
                     Create a New World
                   </h1>
-                  <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                  <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]")}>
                     Describe your world and the AI will generate everything you need to play
                   </p>
                 </div>
@@ -243,13 +250,16 @@ export default function GeneratePage() {
                     className="mx-auto mb-2 text-[var(--destructive)]"
                   />
                   <div className="font-pixel text-xs text-[var(--destructive)] mb-2">Error</div>
-                  <div className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-3">
+                  <div className={cn(typo.bodyPixel, "text-[var(--foreground-muted)] mb-3")}>
                     {error}
                   </div>
                   <button
                     type="button"
                     onClick={() => setError(null)}
-                    className="px-4 py-2 bg-[var(--destructive)] hover:bg-[var(--destructive)]/80 font-pixel text-[10px] text-[var(--destructive-foreground)]"
+                    className={cn(
+                      "px-4 py-2 bg-[var(--destructive)] hover:bg-[var(--destructive)]/80 text-[var(--destructive-foreground)]",
+                      typo.bodyPixel
+                    )}
                   >
                     Try Again
                   </button>
@@ -259,12 +269,14 @@ export default function GeneratePage() {
 
             {/* Connection Status */}
             {packId && connectionState === "connecting" && (
-              <div className="mb-4 text-center font-pixel text-[10px] text-[var(--foreground-muted)]">
+              <div
+                className={cn("mb-4 text-center text-[var(--foreground-muted)]", typo.bodyPixel)}
+              >
                 Connecting to progress updates...
               </div>
             )}
             {packId && connectionState === "error" && (
-              <div className="mb-4 text-center font-pixel text-[10px] text-[var(--warning)]">
+              <div className={cn("mb-4 text-center text-[var(--warning)]", typo.bodyPixel)}>
                 Connection error - attempting to reconnect...
               </div>
             )}
@@ -272,7 +284,7 @@ export default function GeneratePage() {
               connectionState === "disconnected" &&
               progress.phase !== "complete" &&
               progress.phase !== "error" && (
-                <div className="mb-4 text-center font-pixel text-[10px] text-[var(--warning)]">
+                <div className={cn("mb-4 text-center text-[var(--warning)]", typo.bodyPixel)}>
                   Reconnecting...
                 </div>
               )}
@@ -280,7 +292,9 @@ export default function GeneratePage() {
             {/* Suggestions or Progress */}
             {!packId && status.phase === "idle" && !error ? (
               <PixelWindow title="QUICK IDEAS" variant="simple">
-                <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-4 text-center">
+                <p
+                  className={cn(typo.bodyPixel, "text-[var(--foreground-muted)] mb-4 text-center")}
+                >
                   Try one of these:
                 </p>
                 <SuggestionBadges

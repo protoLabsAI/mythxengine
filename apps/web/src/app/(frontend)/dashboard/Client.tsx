@@ -7,15 +7,12 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { useSettingsHotkey } from "@/components/settings/SettingsHotkeyProvider";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { formatRelativeTime } from "@/lib/date-utils";
 import { PixelWindow } from "@/components/fantasy";
 import { GameMenuLayout } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  SessionCardSkeleton,
-  type SessionData,
-  type SessionStatus,
-} from "@/components/play-hub";
+import { SessionCardSkeleton, type SessionData, type SessionStatus } from "@/components/play-hub";
 
 /**
  * Zod schemas for API response validation
@@ -54,7 +51,9 @@ const WorldsResponseSchema = z.object({
 const VALID_SESSION_STATUSES: SessionData["status"][] = ["active", "paused", "ended"];
 
 function isValidSessionStatus(status: unknown): status is SessionData["status"] {
-  return typeof status === "string" && VALID_SESSION_STATUSES.includes(status as SessionData["status"]);
+  return (
+    typeof status === "string" && VALID_SESSION_STATUSES.includes(status as SessionData["status"])
+  );
 }
 
 /**
@@ -105,7 +104,12 @@ interface StatsData {
 export function DashboardClient() {
   const { openSettings } = useSettingsHotkey();
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<StatsData>({ sessions: 0, characters: 0, worlds: 0, hoursPlayed: 0 });
+  const [stats, setStats] = useState<StatsData>({
+    sessions: 0,
+    characters: 0,
+    worlds: 0,
+    hoursPlayed: 0,
+  });
   const [sessions, setSessions] = useState<SessionData[]>([]);
   const [worlds, setWorlds] = useState<WorldData[]>([]);
 
@@ -120,7 +124,11 @@ export function DashboardClient() {
         let sessionsList: SessionData[] = [];
 
         if (!sessionsResponse.ok) {
-          console.error("[Dashboard] Sessions API error:", sessionsResponse.status, sessionsResponse.statusText);
+          console.error(
+            "[Dashboard] Sessions API error:",
+            sessionsResponse.status,
+            sessionsResponse.statusText
+          );
         } else {
           const sessionsJson = await sessionsResponse.json();
           const sessionsResult = SessionsResponseSchema.safeParse(sessionsJson);
@@ -150,7 +158,11 @@ export function DashboardClient() {
         let worldsList: WorldData[] = [];
 
         if (!worldsResponse.ok) {
-          console.error("[Dashboard] Worlds API error:", worldsResponse.status, worldsResponse.statusText);
+          console.error(
+            "[Dashboard] Worlds API error:",
+            worldsResponse.status,
+            worldsResponse.statusText
+          );
         } else {
           const worldsJson = await worldsResponse.json();
           const worldsResult = WorldsResponseSchema.safeParse(worldsJson);
@@ -217,25 +229,37 @@ export function DashboardClient() {
           <nav className="flex items-center gap-4">
             <Link
               href="/"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
             >
               MENU
             </Link>
             <Link
               href="/play"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
             >
               PLAY
             </Link>
             <Link
               href="/worlds"
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
             >
               WORLDS
             </Link>
             <button
               onClick={() => openSettings()}
-              className="font-pixel text-[10px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              className={cn(
+                typo.bodyPixel,
+                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+              )}
               aria-label="Open settings"
             >
               SETTINGS
@@ -244,10 +268,7 @@ export function DashboardClient() {
         </header>
 
         {/* Main Content */}
-        <div
-          className="flex-1 overflow-y-auto p-4"
-          style={{ gap: "var(--spacing-3, 24px)" }}
-        >
+        <div className="flex-1 overflow-y-auto p-4" style={{ gap: "var(--spacing-3, 24px)" }}>
           <div
             className="grid grid-cols-1 md:grid-cols-2 h-full"
             style={{ gap: "var(--spacing-3, 24px)" }}
@@ -263,12 +284,7 @@ export function DashboardClient() {
                     icon="ui-play"
                     loading={loading}
                   />
-                  <StatItem
-                    label="Worlds"
-                    value={stats.worlds}
-                    icon="ui-globe"
-                    loading={loading}
-                  />
+                  <StatItem label="Worlds" value={stats.worlds} icon="ui-globe" loading={loading} />
                   <StatItem
                     label="Characters"
                     value={stats.characters}
@@ -317,7 +333,11 @@ export function DashboardClient() {
             {/* Right Column - Recent Adventures & Worlds */}
             <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
               {/* Recent Adventures */}
-              <PixelWindow title="RECENT ADVENTURES" variant="default" className="flex-1 overflow-hidden">
+              <PixelWindow
+                title="RECENT ADVENTURES"
+                variant="default"
+                className="flex-1 overflow-hidden"
+              >
                 <ScrollArea variant="pixel" className="max-h-48">
                   {loading ? (
                     <div className="space-y-2">
@@ -343,7 +363,10 @@ export function DashboardClient() {
                   {loading ? (
                     <div className="space-y-2">
                       {Array.from({ length: 2 }).map((_, i) => (
-                        <div key={i} className="h-12 bg-[var(--foreground-muted)]/10 animate-pixel-pulse" />
+                        <div
+                          key={i}
+                          className="h-12 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+                        />
                       ))}
                     </div>
                   ) : worlds.length > 0 ? (
@@ -383,7 +406,9 @@ function StatItem({
     <div className="flex items-center gap-2">
       <Icon name={icon} size="sm" className="text-[var(--foreground-muted)]" />
       <div>
-        <span className="block font-pixel text-[10px] text-[var(--foreground-muted)]">{label}</span>
+        <span className={cn("block", typo.bodyPixel, "text-[var(--foreground-muted)]")}>
+          {label}
+        </span>
         {loading ? (
           <span className="block w-8 h-4 bg-[var(--foreground-muted)]/20 animate-pixel-pulse" />
         ) : (
@@ -439,7 +464,7 @@ function QuickActionButton({
         <Icon name={icon} size="sm" className={iconColors[accent]} />
         <div className="flex-1 min-w-0">
           <span className="block font-pixel text-xs text-[var(--foreground)]">{label}</span>
-          <span className="block font-pixel text-[10px] text-[var(--foreground-muted)] truncate">
+          <span className={cn("block", typo.bodyPixel, "text-[var(--foreground-muted)] truncate")}>
             {description}
           </span>
         </div>
@@ -474,14 +499,14 @@ function SessionListItem({ session }: { session: SessionData }) {
       >
         <div className={cn("w-2 h-2", session.status && statusColors[session.status])} />
         <div className="flex-1 min-w-0">
-          <span className="block font-pixel text-[10px] text-[var(--foreground)] truncate">
+          <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)] truncate")}>
             {session.name}
           </span>
-          <span className="block font-pixel text-[8px] text-[var(--foreground-muted)]">
+          <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
             {session.worldName}
           </span>
         </div>
-        <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+        <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
           {session.lastActivity}
         </span>
       </PixelMotion>
@@ -508,10 +533,10 @@ function WorldListItem({ world }: { world: WorldData }) {
       >
         <Icon name="ui-globe" size="xs" className="text-[var(--accent)]" />
         <div className="flex-1 min-w-0">
-          <span className="block font-pixel text-[10px] text-[var(--foreground)] truncate">
+          <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)] truncate")}>
             {world.name}
           </span>
-          <span className="block font-pixel text-[8px] text-[var(--foreground-muted)]">
+          <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
             {world.genre} · {world.sessionsCount} sessions
           </span>
         </div>
@@ -526,11 +551,8 @@ function WorldListItem({ world }: { world: WorldData }) {
 function EmptyState({ message, href }: { message: string; href: string }) {
   return (
     <div className="text-center py-4">
-      <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mb-2">{message}</p>
-      <Link
-        href={href}
-        className="font-pixel text-[10px] text-[var(--primary)] hover:underline"
-      >
+      <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)] mb-2")}>{message}</p>
+      <Link href={href} className={cn(typo.bodyPixel, "text-[var(--primary)] hover:underline")}>
         Get started
       </Link>
     </div>
