@@ -30,12 +30,6 @@ export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormPr
     onSubmit({ selectedId, selectedLabel: selected?.label });
   }, [showCustom, customText, selectedId, options, onSubmit]);
 
-  const handleCustomToggle = useCallback(() => {
-    setShowCustom(true);
-    setSelectedId(null);
-    setTimeout(() => customInputRef.current?.focus(), 50);
-  }, []);
-
   const handleOptionSelect = useCallback((id: string) => {
     setSelectedId(id);
     setShowCustom(false);
@@ -96,33 +90,38 @@ export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormPr
         ))}
       </div>
 
-      {/* Custom text input */}
-      {showCustom ? (
-        <div className="flex gap-1.5">
-          <Input
-            ref={customInputRef}
-            variant="pixel"
-            value={customText}
-            onChange={(e) => setCustomText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && customText.trim()) {
-                e.preventDefault();
-                handleSubmit();
-              }
-            }}
-            placeholder="Type your own action..."
-            className="flex-1 text-xs h-7"
-          />
+      {/* Custom text input — always visible */}
+      <div className="space-y-1">
+        <div className="text-sm text-[var(--foreground)] leading-snug px-3">
+          Type your own action
         </div>
-      ) : (
-        <button
-          type="button"
-          onClick={handleCustomToggle}
-          className="text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
-        >
-          or type your own...
-        </button>
-      )}
+        <Input
+          ref={customInputRef}
+          variant="pixel"
+          value={customText}
+          onChange={(e) => {
+            setCustomText(e.target.value);
+            if (e.target.value) {
+              setShowCustom(true);
+              setSelectedId(null);
+            } else {
+              setShowCustom(false);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && customText.trim()) {
+              e.preventDefault();
+              handleSubmit();
+            }
+          }}
+          onFocus={() => {
+            setShowCustom(true);
+            setSelectedId(null);
+          }}
+          placeholder="Type your own action..."
+          className="flex-1 text-xs h-7"
+        />
+      </div>
 
       {/* Action buttons */}
       <div className="flex gap-2 justify-end">
