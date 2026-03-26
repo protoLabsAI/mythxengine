@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { type FontScale, DEFAULT_FONT_SCALE, applyFontScale } from "@/lib/typography";
-
-const STORAGE_KEY = "mythx-font-scale";
+import { type FontScale, DEFAULT_FONT_SCALE, STORAGE_KEY, applyFontScale } from "@/lib/typography";
 
 /**
  * Hook to read and update the font scale preference.

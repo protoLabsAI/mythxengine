@@ -47,7 +47,7 @@ export const FONT_SCALES: Record<FontScale, Record<TypographyToken, number>> = {
 
 export const DEFAULT_FONT_SCALE: FontScale = "md";
 
-const STORAGE_KEY = "mythx-font-scale";
+export const STORAGE_KEY = "mythx-font-scale";
 
 /** Read the user's preferred font scale from localStorage */
 export function getFontScale(): FontScale {
