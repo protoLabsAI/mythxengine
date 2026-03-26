@@ -3,6 +3,7 @@
 import { PixelCard, PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import type { CombatantSnapshot } from "@rpg-mcp/types";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 
 /**
@@ -124,13 +125,25 @@ export function CombatantCard({
               </span>
 
               {isCurrentTurn && (
-                <span className="flex-shrink-0 text-[9px] font-pixel bg-[var(--warning)]/20 text-[var(--warning)] px-1 py-0.5 rounded-none border border-[var(--warning)]/30">
+                <span
+                  className={cn(
+                    "flex-shrink-0",
+                    typo.secondary,
+                    "bg-[var(--warning)]/20 text-[var(--warning)] px-1 py-0.5 rounded-none border border-[var(--warning)]/30"
+                  )}
+                >
                   TURN
                 </span>
               )}
 
               {isDead && (
-                <span className="flex-shrink-0 text-[9px] font-pixel bg-[var(--error)]/20 text-[var(--error)] px-1 py-0.5 rounded-none border border-[var(--error)]/30">
+                <span
+                  className={cn(
+                    "flex-shrink-0",
+                    typo.secondary,
+                    "bg-[var(--error)]/20 text-[var(--error)] px-1 py-0.5 rounded-none border border-[var(--error)]/30"
+                  )}
+                >
                   DEAD
                 </span>
               )}
@@ -148,7 +161,7 @@ export function CombatantCard({
 
         {/* Target selection indicator */}
         {isSelected && (
-          <div className="mt-1.5 text-[9px] font-pixel text-[var(--accent)] text-center">
+          <div className={cn("mt-1.5", typo.secondary, "text-[var(--accent)] text-center")}>
             &#9654; TARGETED &#9664;
           </div>
         )}
