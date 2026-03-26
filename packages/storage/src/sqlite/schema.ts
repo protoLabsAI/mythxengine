@@ -58,6 +58,26 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session_id ON messages(session_id);
+
+-- Acts: chat history chunked by narrative act
+CREATE TABLE IF NOT EXISTS acts (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  act_number INTEGER NOT NULL,
+  title TEXT,
+  summary TEXT,
+  summary_status TEXT NOT NULL DEFAULT 'none',
+  key_events TEXT,
+  messages TEXT NOT NULL DEFAULT '[]',
+  message_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active',
+  opened_at TEXT NOT NULL,
+  closed_at TEXT,
+  UNIQUE(session_id, act_number)
+);
+CREATE INDEX IF NOT EXISTS idx_acts_session ON acts(session_id, act_number);
+CREATE INDEX IF NOT EXISTS idx_acts_session_status ON acts(session_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_acts_one_active ON acts(session_id) WHERE status = 'active';
 `;
 
 /**
