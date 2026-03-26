@@ -98,19 +98,19 @@ const EXAMPLE_PROMPTS: Array<{
     label: "Item: Crystal Core",
     type: "item",
     prompt:
-      "16-bit pixel art, retro RPG style, item icon, Crystal Signal Core, pulsing blue-white crystalline orb webbed with hair-thin filaments, centered composition, floating, dark background, rim lighting, blue magical aura, sharp pixels, clean edges",
+      "16-bit pixel art, retro RPG style, single object, Crystal Signal Core, blue-white crystalline orb with faint glow, dark background, blue magical aura, sharp pixels, clean edges",
     negative:
-      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, character, hand holding, busy background, cropped",
-    resolution: "Icon (512x512)",
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, character, hand holding, busy background, cropped, frame, border, UI, inventory, grid, slot, sprite sheet, multiple items, multiple objects, variations, concept sheet, tiled, repeating pattern, shelf, wall, room, scene",
+    resolution: "Portrait (768x768)",
   },
   {
     label: "Item: Rusty Blade",
     type: "item",
     prompt:
-      "16-bit pixel art, retro RPG style, item icon, Rusty Scavenger's Blade, jagged short sword with a corroded edge and wrapped leather grip, centered composition, floating, dark background, rim lighting, sharp pixels, clean edges",
+      "16-bit pixel art, retro RPG style, single object, Rusty Scavenger's Blade, jagged short sword with a corroded edge and wrapped leather grip, dark background, sharp pixels, clean edges",
     negative:
-      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, character, hand holding, busy background, cropped",
-    resolution: "Icon (512x512)",
+      "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, character, hand holding, busy background, cropped, frame, border, UI, inventory, grid, slot, sprite sheet, multiple items, multiple objects, variations, concept sheet, tiled, repeating pattern, shelf, wall, room, scene",
+    resolution: "Portrait (768x768)",
   },
 ];
 

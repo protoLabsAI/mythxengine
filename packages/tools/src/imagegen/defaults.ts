@@ -20,7 +20,7 @@ export const DEFAULT_STYLE = "16-bit RPG";
 export const RESOLUTION_PRESETS = {
   scene: { width: 1024, height: 768 },
   portrait: { width: 768, height: 768 },
-  icon: { width: 512, height: 512 },
+  icon: { width: 768, height: 768 },
   wide: { width: 1024, height: 576 },
   square: { width: 1024, height: 1024 },
 } as const;
