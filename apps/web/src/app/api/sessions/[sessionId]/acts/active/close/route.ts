@@ -5,8 +5,16 @@ import { getEventBus } from "@/server/eventBus";
 
 export async function POST(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
-  const body = await req.json();
-  const { messages, splitIndex } = body;
+
+  let messages: unknown;
+  let splitIndex: unknown;
+  try {
+    const body = await req.json();
+    messages = body.messages;
+    splitIndex = body.splitIndex;
+  } catch {
+    return Response.json({ error: "Malformed JSON" }, { status: 400 });
+  }
 
   if (!Array.isArray(messages)) {
     return Response.json({ error: "messages array required" }, { status: 400 });
@@ -66,7 +74,7 @@ interface MessageLike {
   parts?: Array<{ type?: string; text?: string }>;
 }
 
-async function generateActSummary(
+export async function generateActSummary(
   sessionId: string,
   actNumber: number,
   messages: unknown[]

@@ -9,7 +9,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ session
 
 export async function POST(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
-  const { messages } = await req.json();
+
+  let messages: unknown;
+  try {
+    const body = await req.json();
+    messages = body.messages;
+  } catch {
+    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+  }
 
   if (!Array.isArray(messages)) {
     return Response.json({ error: "messages array required" }, { status: 400 });

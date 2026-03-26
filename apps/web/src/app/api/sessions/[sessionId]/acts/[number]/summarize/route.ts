@@ -1,4 +1,5 @@
 import { getActManager } from "@/lib/sqlite-tool-context";
+import { generateActSummary } from "../active/close/route";
 
 export async function POST(
   _req: Request,
@@ -7,7 +8,7 @@ export async function POST(
   const { sessionId, number: numStr } = await params;
   const actNumber = parseInt(numStr, 10);
 
-  if (isNaN(actNumber)) {
+  if (isNaN(actNumber) || actNumber < 1) {
     return Response.json({ error: "Invalid act number" }, { status: 400 });
   }
 
@@ -19,5 +20,11 @@ export async function POST(
   }
 
   await manager.updateActSummary(actNumber, sessionId, { summaryStatus: "pending" });
+
+  // Trigger background summary generation
+  generateActSummary(sessionId, actNumber, act.messages).catch((err) =>
+    console.error("[Act Summary Retry] Background error:", err)
+  );
+
   return Response.json({ summaryStatus: "pending" });
 }

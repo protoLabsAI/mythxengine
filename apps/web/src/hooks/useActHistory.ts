@@ -82,6 +82,15 @@ export function useActHistory(sessionId: string): UseActHistoryReturn {
               return next;
             });
           }
+        } else {
+          // Non-ok response — remove the loading entry
+          if (mountedRef.current) {
+            setExpandedActs((prev) => {
+              const next = new Map(prev);
+              next.delete(actNumber);
+              return next;
+            });
+          }
         }
       } catch (err) {
         console.error(`[useActHistory] Failed to expand act ${actNumber}:`, err);

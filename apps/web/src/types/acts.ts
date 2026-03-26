@@ -5,6 +5,8 @@
  * Never import from @rpg-mcp/storage in client code — it depends on better-sqlite3.
  */
 
+import type { UIMessage } from "ai";
+
 export type SummaryStatus = "none" | "pending" | "complete" | "failed";
 
 export interface ActSummary {
@@ -22,5 +24,5 @@ export interface ActSummary {
 
 export interface ActFull extends ActSummary {
   sessionId: string;
-  messages: unknown[];
+  messages: UIMessage[];
 }

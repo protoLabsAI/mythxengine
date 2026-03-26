@@ -197,9 +197,8 @@ export function useGameChat({
         saveChatToServer(sessionId, saved).then(() => {
           try {
             localStorage.removeItem(STORAGE_PREFIX + sessionId);
-          } catch (e) {
+          } catch {
             // ignore
-            void e;
           }
         });
       }
@@ -220,15 +219,23 @@ export function useGameChat({
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [status, sessionId]); // intentionally omitting messages — we read via ref pattern
+  }, [status, sessionId]); // Debounced: only fires when status becomes "ready", messages in closure are final state
+
+  // Keep a ref to the latest messages for use in effects that intentionally omit messages from deps
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Detect frame_scene tool calls and trigger act close
   const lastCloseRef = useRef<number>(0);
   useEffect(() => {
-    if (status !== "ready" || messages.length === 0) return;
+    if (status !== "ready") return;
+    const currentMessages = messagesRef.current;
+    if (currentMessages.length === 0) return;
 
     // Find the last assistant message
-    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+    const lastAssistant = [...currentMessages].reverse().find((m) => m.role === "assistant");
     if (!lastAssistant?.parts) return;
 
     // Check if it contains a frame_scene tool call
@@ -243,19 +250,21 @@ export function useGameChat({
     lastCloseRef.current = now;
 
     // Find split index: message after the one containing frame_scene
-    const splitIndex = messages.indexOf(lastAssistant) + 1;
+    const splitIndex = currentMessages.indexOf(lastAssistant) + 1;
 
     const closeAct = async () => {
       try {
         const res = await fetch(`/api/sessions/${sessionId}/acts/active/close`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: filterSavableMessages(messages), splitIndex }),
+          body: JSON.stringify({
+            messages: filterSavableMessages(currentMessages),
+            splitIndex,
+          }),
         });
         if (res.ok) {
           const data = await res.json();
-          // Keep only messages after the split point
-          const newMessages = messages.slice(splitIndex);
+          const newMessages = currentMessages.slice(splitIndex);
           setMessages(newMessages);
           console.log(`[GameChat] Act closed, now on act ${data.newActNumber}`);
         }
@@ -264,7 +273,7 @@ export function useGameChat({
       }
     };
     closeAct();
-  }, [status, sessionId]); // intentionally omitting messages — we read via ref pattern
+  }, [status, sessionId]); // Reads latest messages via messagesRef — dep omission is intentional
 
   const isStreaming = status === "streaming" || status === "submitted";
 

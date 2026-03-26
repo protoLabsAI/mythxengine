@@ -74,6 +74,15 @@ interface ActSummaryRow {
   closed_at: string | null;
 }
 
+function safeJsonParse<T>(json: string, fallback: T, context: string): T {
+  try {
+    return JSON.parse(json) as T;
+  } catch (err) {
+    console.error(`[ActManager] Corrupted JSON in ${context}:`, err);
+    return fallback;
+  }
+}
+
 function rowToAct(row: ActRow): Act {
   return {
     id: row.id,
@@ -82,8 +91,10 @@ function rowToAct(row: ActRow): Act {
     title: row.title ?? undefined,
     summary: row.summary ?? undefined,
     summaryStatus: row.summary_status as SummaryStatus,
-    keyEvents: row.key_events ? (JSON.parse(row.key_events) as string[]) : undefined,
-    messages: JSON.parse(row.messages) as unknown[],
+    keyEvents: row.key_events
+      ? safeJsonParse<string[]>(row.key_events, [], `act ${row.id} key_events`)
+      : undefined,
+    messages: safeJsonParse<unknown[]>(row.messages, [], `act ${row.id} messages`),
     messageCount: row.message_count,
     status: row.status as "active" | "closed",
     openedAt: row.opened_at,
@@ -98,7 +109,9 @@ function rowToActSummary(row: ActSummaryRow): ActSummary {
     title: row.title ?? undefined,
     summary: row.summary ?? undefined,
     summaryStatus: row.summary_status as SummaryStatus,
-    keyEvents: row.key_events ? (JSON.parse(row.key_events) as string[]) : undefined,
+    keyEvents: row.key_events
+      ? safeJsonParse<string[]>(row.key_events, [], `act ${row.id} key_events`)
+      : undefined,
     messageCount: row.message_count,
     status: row.status as "active" | "closed",
     openedAt: row.opened_at,
@@ -183,7 +196,16 @@ export class ActManager {
 
     const id = `act-${randomUUID()}`;
     const now = new Date().toISOString();
-    this.stmts.insert.run(id, sessionId, 1, now);
+    try {
+      this.stmts.insert.run(id, sessionId, 1, now);
+    } catch (err) {
+      // Handle race condition: another call created act 1 between our check and insert
+      if (err instanceof Error && err.message.includes("UNIQUE constraint")) {
+        const row = this.stmts.getByNumber.get(sessionId, 1) as ActRow;
+        return rowToAct(row);
+      }
+      throw err;
+    }
 
     const row = this.stmts.getByNumber.get(sessionId, 1) as ActRow;
     return rowToAct(row);

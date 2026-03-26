@@ -67,9 +67,15 @@ export function NarrativeChat({
   // Filter system messages before rendering
   const narrativeMessages = filterNarrativeMessages(messages);
 
-  const { actSummaries, expandedActs, expandAct, collapseAct } = useActHistory(sessionId ?? "");
+  const {
+    actSummaries,
+    expandedActs,
+    expandAct,
+    collapseAct,
+    loading: actsLoading,
+  } = useActHistory(sessionId ?? "");
 
-  const closedActs = actSummaries.filter((a) => a.status === "closed");
+  const closedActs = actsLoading ? [] : actSummaries.filter((a) => a.status === "closed");
 
   const handleSubmit = useCallback(
     async (e?: React.FormEvent) => {
