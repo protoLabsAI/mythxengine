@@ -6,27 +6,43 @@ import type { ChatStatus, UIMessage } from "ai";
 import { useMemo, useEffect, useRef } from "react";
 
 // ============================================================================
-// Chat History Persistence (localStorage)
+// Chat History Persistence (localStorage + server)
 // ============================================================================
 
 const STORAGE_PREFIX = "mythx-chat-";
 
+function filterSavableMessages(messages: UIMessage[]): UIMessage[] {
+  return messages.filter((m) => {
+    if (m.role !== "user" && m.role !== "assistant") return false;
+    if (m.role === "user") {
+      const text = m.parts?.find(
+        (p): p is { type: "text"; text: string } => p.type === "text"
+      )?.text;
+      if (text?.startsWith("[SYSTEM:")) return false;
+    }
+    return true;
+  });
+}
+
 function saveChatHistory(sessionId: string, messages: UIMessage[]): void {
   try {
-    // Only save user + assistant text messages, excluding [SYSTEM:*] commands
-    const toSave = messages.filter((m) => {
-      if (m.role !== "user" && m.role !== "assistant") return false;
-      if (m.role === "user") {
-        const text = m.parts?.find(
-          (p): p is { type: "text"; text: string } => p.type === "text"
-        )?.text;
-        if (text?.startsWith("[SYSTEM:")) return false;
-      }
-      return true;
-    });
+    const toSave = filterSavableMessages(messages);
     localStorage.setItem(STORAGE_PREFIX + sessionId, JSON.stringify(toSave));
   } catch {
     // localStorage full or unavailable — silently ignore
+  }
+}
+
+async function saveChatToServer(sessionId: string, messages: UIMessage[]): Promise<void> {
+  try {
+    const toSave = filterSavableMessages(messages);
+    await fetch(`/api/sessions/${sessionId}/acts/active`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: toSave }),
+    });
+  } catch {
+    // Server unavailable — localStorage fallback handles it
   }
 }
 
@@ -152,31 +168,103 @@ export function useGameChat({
     },
   });
 
-  // Restore chat history from localStorage on mount
+  // Restore chat history — try server first, fall back to localStorage
   const restoredRef = useRef(false);
   useEffect(() => {
     if (restoredRef.current) return;
     restoredRef.current = true;
 
-    const saved = loadChatHistory(sessionId);
-    if (saved && saved.length > 0) {
-      setMessages(saved);
-    }
+    const restore = async () => {
+      try {
+        const res = await fetch(`/api/sessions/${sessionId}/acts/active`);
+        if (res.ok) {
+          const data = await res.json();
+          const serverMessages = data.act?.messages;
+          if (serverMessages && serverMessages.length > 0) {
+            setMessages(serverMessages);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to localStorage
+      }
+
+      // Fallback: try localStorage (migration of old sessions)
+      const saved = loadChatHistory(sessionId);
+      if (saved && saved.length > 0) {
+        setMessages(saved);
+        // Migrate to server
+        saveChatToServer(sessionId, saved).then(() => {
+          try {
+            localStorage.removeItem(STORAGE_PREFIX + sessionId);
+          } catch (e) {
+            // ignore
+            void e;
+          }
+        });
+      }
+    };
+    restore();
   }, [sessionId, setMessages]);
 
-  // Persist messages to localStorage when streaming completes (debounced)
+  // Persist messages to both server and localStorage when streaming completes (debounced)
   const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
   useEffect(() => {
     if (messages.length > 0 && status === "ready") {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
-        saveChatHistory(sessionId, messages);
+        saveChatToServer(sessionId, messages);
+        saveChatHistory(sessionId, messages); // localStorage write-through
       }, 500);
     }
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [status, sessionId]); // Only trigger on status change, not every message
+  }, [status, sessionId]); // intentionally omitting messages — we read via ref pattern
+
+  // Detect frame_scene tool calls and trigger act close
+  const lastCloseRef = useRef<number>(0);
+  useEffect(() => {
+    if (status !== "ready" || messages.length === 0) return;
+
+    // Find the last assistant message
+    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+    if (!lastAssistant?.parts) return;
+
+    // Check if it contains a frame_scene tool call
+    const hasFrameScene = lastAssistant.parts.some(
+      (p) => p.type === "tool-invocation" && "toolName" in p && p.toolName === "frame_scene"
+    );
+    if (!hasFrameScene) return;
+
+    // Debounce: don't close within 5s of last close
+    const now = Date.now();
+    if (now - lastCloseRef.current < 5000) return;
+    lastCloseRef.current = now;
+
+    // Find split index: message after the one containing frame_scene
+    const splitIndex = messages.indexOf(lastAssistant) + 1;
+
+    const closeAct = async () => {
+      try {
+        const res = await fetch(`/api/sessions/${sessionId}/acts/active/close`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: filterSavableMessages(messages), splitIndex }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          // Keep only messages after the split point
+          const newMessages = messages.slice(splitIndex);
+          setMessages(newMessages);
+          console.log(`[GameChat] Act closed, now on act ${data.newActNumber}`);
+        }
+      } catch (err) {
+        console.error("[GameChat] Failed to close act:", err);
+      }
+    };
+    closeAct();
+  }, [status, sessionId]); // intentionally omitting messages — we read via ref pattern
 
   const isStreaming = status === "streaming" || status === "submitted";
 

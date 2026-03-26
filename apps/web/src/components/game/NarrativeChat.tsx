@@ -13,9 +13,11 @@
 import React, { useState, useCallback, useRef } from "react";
 import type { UIMessage, ChatStatus } from "ai";
 import { GameChatMessages } from "@/components/chat";
+import { ActSummaryCard } from "@/components/chat/ActSummaryCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { filterNarrativeMessages } from "@/utils/messageFilter";
+import { useActHistory } from "@/hooks/useActHistory";
 import { cn } from "@/lib/utils";
 
 export interface NarrativeChatProps {
@@ -65,6 +67,10 @@ export function NarrativeChat({
   // Filter system messages before rendering
   const narrativeMessages = filterNarrativeMessages(messages);
 
+  const { actSummaries, expandedActs, expandAct, collapseAct } = useActHistory(sessionId ?? "");
+
+  const closedActs = actSummaries.filter((a) => a.status === "closed");
+
   const handleSubmit = useCallback(
     async (e?: React.FormEvent) => {
       e?.preventDefault();
@@ -93,6 +99,33 @@ export function NarrativeChat({
 
   return (
     <div className={cn("flex flex-col h-full", className)}>
+      {/* Past acts — collapsed summary cards */}
+      {closedActs.length > 0 && (
+        <div className="px-3 pt-2">
+          {closedActs.map((act) => {
+            const expanded = expandedActs.get(act.actNumber);
+            return (
+              <ActSummaryCard
+                key={act.id}
+                act={act}
+                expanded={!!expanded}
+                loading={expanded?.loading ?? false}
+                onExpand={() => expandAct(act.actNumber)}
+                onCollapse={() => collapseAct(act.actNumber)}
+                messages={expanded?.messages}
+                renderMessages={(msgs) => (
+                  <GameChatMessages
+                    messages={msgs as UIMessage[]}
+                    isStreaming={false}
+                    addToolOutput={addToolOutput}
+                  />
+                )}
+              />
+            );
+          })}
+        </div>
+      )}
+
       {/* Messages area — renders filtered messages with inline tool cards */}
       <GameChatMessages
         messages={narrativeMessages}
