@@ -23,12 +23,21 @@ import { callPixelgen } from "./pixelgen-client.js";
 /**
  * Input schema for generate_world_images
  */
+const SUPPORTED_ENTITY_TYPES = [
+  "archetype",
+  "npc",
+  "monster",
+  "location",
+  "item",
+  "faction",
+] as const;
+
 export const GenerateWorldImagesInputSchema = z.object({
   packId: z.string().describe("World pack ID to generate images for"),
   entityTypes: z
-    .array(z.string())
+    .array(z.enum(SUPPORTED_ENTITY_TYPES))
     .optional()
-    .default(["archetype", "npc", "monster", "location", "item", "faction"])
+    .default([...SUPPORTED_ENTITY_TYPES])
     .describe("Entity types to generate images for (default: all types)"),
 });
 
@@ -281,20 +290,23 @@ export const generateWorldImagesTool = defineSharedTool({
               imageBuffer
             );
             imageUrl = `/api/media/world/${input.packId}/${filename}`;
+
+            ctx.onImageGenerated?.({
+              type: config.template,
+              prompt,
+              negativePrompt,
+              entityId,
+              generationTimeMs: result.generationTimeMs,
+              seed: result.seed,
+            });
+
+            generated++;
+            details.push({ entityType, entityId, status: "generated", imageUrl });
+          } else {
+            // No storage available — image generated but not persisted
+            failed++;
+            details.push({ entityType, entityId, status: "failed" });
           }
-
-          // 5. Trace
-          ctx.onImageGenerated?.({
-            type: config.template,
-            prompt,
-            negativePrompt,
-            entityId,
-            generationTimeMs: result.generationTimeMs,
-            seed: result.seed,
-          });
-
-          generated++;
-          details.push({ entityType, entityId, status: "generated", imageUrl });
         } catch (err) {
           console.error(
             `generate_world_images: failed for ${entityType}/${entityId}:`,
