@@ -23,6 +23,7 @@ export const RESOLUTION_PRESETS = {
   icon: { width: 768, height: 768 },
   wide: { width: 1024, height: 576 },
   square: { width: 1024, height: 1024 },
+  banner: { width: 1024, height: 576 },
 } as const;
 
 /** Resolve a style string to its prompt prefix, optionally layering a world aesthetic */
