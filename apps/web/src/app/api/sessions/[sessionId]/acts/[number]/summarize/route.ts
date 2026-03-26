@@ -1,5 +1,5 @@
 import { getActManager } from "@/lib/sqlite-tool-context";
-import { generateActSummary } from "../active/close/route";
+import { generateActSummary } from "@/lib/act-summary";
 
 export async function POST(
   _req: Request,
@@ -22,7 +22,7 @@ export async function POST(
   await manager.updateActSummary(actNumber, sessionId, { summaryStatus: "pending" });
 
   // Trigger background summary generation
-  generateActSummary(sessionId, actNumber, act.messages).catch((err) =>
+  generateActSummary(sessionId, actNumber, act.messages).catch((err: unknown) =>
     console.error("[Act Summary Retry] Background error:", err)
   );
 
