@@ -7,6 +7,7 @@
 
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { Langfuse } from "langfuse";
 import {
   parseSeedXML,
   parseArchetypesXML,
@@ -102,6 +103,24 @@ async function publishProgress(
 
 function getModel(): BaseChatModel {
   return getModelForRole("world-generator", { maxTokens: 16000 });
+}
+
+// ============================================================================
+// Langfuse Tracing
+// ============================================================================
+
+let _langfuse: Langfuse | null | undefined;
+
+function getLangfuse(): Langfuse | null {
+  if (_langfuse !== undefined) return _langfuse;
+  const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
+  const secretKey = process.env.LANGFUSE_SECRET_KEY;
+  if (!publicKey || !secretKey) {
+    _langfuse = null;
+    return null;
+  }
+  _langfuse = new Langfuse({ publicKey, secretKey });
+  return _langfuse;
 }
 
 // ============================================================================
@@ -249,12 +268,27 @@ Output ONLY valid XML in the <seed> format. No markdown, no explanation.
   </arc_seeds>
 </seed>`;
 
+    const langfuse = getLangfuse();
+    const trace = langfuse?.trace({
+      name: "world-gen:seed",
+      sessionId: packId,
+      metadata: { tier, campaignSeed: campaignSeed.slice(0, 200) },
+    });
+    const generation = trace?.generation({
+      name: "generate-seed",
+      input: seedPrompt.slice(0, 5000),
+    });
+
     const model = getModel();
     const response = await model.invoke([{ role: "user", content: seedPrompt }]);
     const content =
       typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
+    generation?.end({ output: content.slice(0, 5000) });
+
     const worldSeed = parseSeedXML(content, campaignSeed);
+
+    trace?.update({ metadata: { worldName: worldSeed.name } });
 
     await publishProgress(packId, "seed", 15, "World foundation complete", {
       name: worldSeed.name,
@@ -329,14 +363,30 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
 
     const archetypes = await withRetry(
       async () => {
+        const langfuse = getLangfuse();
+        const trace = langfuse?.trace({
+          name: "world-gen:archetypes",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const generation = trace?.generation({
+          name: "generate-archetypes",
+          input: fullPrompt.slice(0, 5000),
+        });
+
         const model = getModel();
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         const content =
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
+
+        generation?.end({ output: content.slice(0, 5000) });
+
         const parsed = parseArchetypesXML(content);
         if (parsed.length === 0) throw new Error("LLM returned 0 archetypes");
+
+        trace?.update({ metadata: { resultCount: parsed.length } });
         return parsed;
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateArchetypesNode" }
@@ -400,14 +450,30 @@ Output ONLY valid XML in the <monsters> format shown above.`;
 
     const monsters = await withRetry(
       async () => {
+        const langfuse = getLangfuse();
+        const trace = langfuse?.trace({
+          name: "world-gen:monsters",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const generation = trace?.generation({
+          name: "generate-monsters",
+          input: fullPrompt.slice(0, 5000),
+        });
+
         const model = getModel();
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         const content =
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
+
+        generation?.end({ output: content.slice(0, 5000) });
+
         const parsed = parseMonstersXML(content);
         if (parsed.length === 0) throw new Error("LLM returned 0 monsters");
+
+        trace?.update({ metadata: { resultCount: parsed.length } });
         return parsed;
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode" }
@@ -469,14 +535,30 @@ Output ONLY valid XML in the <items> format shown above.`;
 
     const items = await withRetry(
       async () => {
+        const langfuse = getLangfuse();
+        const trace = langfuse?.trace({
+          name: "world-gen:items",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const generation = trace?.generation({
+          name: "generate-items",
+          input: fullPrompt.slice(0, 5000),
+        });
+
         const model = getModel();
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         const content =
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
+
+        generation?.end({ output: content.slice(0, 5000) });
+
         const parsed = parseItemsXML(content);
         if (parsed.length === 0) throw new Error("LLM returned 0 items");
+
+        trace?.update({ metadata: { resultCount: parsed.length } });
         return parsed;
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateItemsNode" }
@@ -544,14 +626,30 @@ Output ONLY valid XML in the <encounters> format shown above.`;
 
     const encounters = await withRetry(
       async () => {
+        const langfuse = getLangfuse();
+        const trace = langfuse?.trace({
+          name: "world-gen:encounters",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const generation = trace?.generation({
+          name: "generate-encounters",
+          input: fullPrompt.slice(0, 5000),
+        });
+
         const model = getModel();
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         const content =
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
+
+        generation?.end({ output: content.slice(0, 5000) });
+
         const parsed = parseEncountersXML(content);
         if (parsed.length === 0) throw new Error("LLM returned 0 encounters");
+
+        trace?.update({ metadata: { resultCount: parsed.length } });
         return parsed;
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateEncountersNode" }
@@ -614,14 +712,30 @@ Output ONLY valid XML in the <locations> format shown above.`;
 
     const locations = await withRetry(
       async () => {
+        const langfuse = getLangfuse();
+        const trace = langfuse?.trace({
+          name: "world-gen:locations",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const generation = trace?.generation({
+          name: "generate-locations",
+          input: fullPrompt.slice(0, 5000),
+        });
+
         const model = getModel();
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         const content =
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
+
+        generation?.end({ output: content.slice(0, 5000) });
+
         const parsed = parseLocationsXML(content);
         if (parsed.length === 0) throw new Error("LLM returned 0 locations");
+
+        trace?.update({ metadata: { resultCount: parsed.length } });
         return parsed;
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateLocationsNode" }
@@ -689,14 +803,30 @@ Output ONLY valid XML in the <npcs> format shown above.`;
 
     const npcs = await withRetry(
       async () => {
+        const langfuse = getLangfuse();
+        const trace = langfuse?.trace({
+          name: "world-gen:npcs",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const generation = trace?.generation({
+          name: "generate-npcs",
+          input: fullPrompt.slice(0, 5000),
+        });
+
         const model = getModel();
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         const content =
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
+
+        generation?.end({ output: content.slice(0, 5000) });
+
         const parsed = parseNPCsXML(content);
         if (parsed.length === 0) throw new Error("LLM returned 0 NPCs");
+
+        trace?.update({ metadata: { resultCount: parsed.length } });
         return parsed;
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateNPCsNode" }
@@ -898,14 +1028,30 @@ Output ONLY valid XML in the <situations> format shown above.`;
 
     const situations = await withRetry(
       async () => {
+        const langfuse = getLangfuse();
+        const trace = langfuse?.trace({
+          name: "world-gen:situations",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const generation = trace?.generation({
+          name: "generate-situations",
+          input: fullPrompt.slice(0, 5000),
+        });
+
         const model = getModel();
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         const content =
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
+
+        generation?.end({ output: content.slice(0, 5000) });
+
         const parsed = parseSituationsXML(content);
         if (parsed.length === 0) throw new Error("LLM returned 0 situations");
+
+        trace?.update({ metadata: { resultCount: parsed.length } });
         return parsed;
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateSituationsNode" }
@@ -982,14 +1128,30 @@ Output ONLY valid XML in the <arcs> format shown above.`;
 
     const arcs = await withRetry(
       async () => {
+        const langfuse = getLangfuse();
+        const trace = langfuse?.trace({
+          name: "world-gen:arcs",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const generation = trace?.generation({
+          name: "generate-arcs",
+          input: fullPrompt.slice(0, 5000),
+        });
+
         const model = getModel();
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         const content =
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
+
+        generation?.end({ output: content.slice(0, 5000) });
+
         const parsed = parseArcsXML(content);
         if (parsed.length === 0) throw new Error("LLM returned 0 arcs");
+
+        trace?.update({ metadata: { resultCount: parsed.length } });
         return parsed;
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateArcsNode" }

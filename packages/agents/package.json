@@ -47,6 +47,7 @@
     "@rpg-mcp/worlds": "workspace:*",
     "deepagents": "^1.6.1",
     "langchain": "^1.2.16",
+    "langfuse": "^3.38.0",
     "zod": "^3.24.0"
   },
   "devDependencies": {
