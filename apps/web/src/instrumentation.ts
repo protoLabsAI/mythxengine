@@ -22,7 +22,7 @@ export async function register() {
       const spanProcessor = new LangfuseSpanProcessor({
         publicKey,
         secretKey,
-        baseUrl: process.env.LANGFUSE_BASE_URL,
+        baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
       });
 
       const provider = new NodeTracerProvider({

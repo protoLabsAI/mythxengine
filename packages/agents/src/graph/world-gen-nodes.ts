@@ -125,7 +125,7 @@ function createLangfuseHandler(opts: {
   return new LangfuseCallbackHandler({
     publicKey,
     secretKey,
-    baseUrl: process.env.LANGFUSE_BASE_URL,
+    baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
     sessionId: opts.sessionId,
     traceName: opts.name,
     metadata: opts.metadata,
