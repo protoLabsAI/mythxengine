@@ -105,6 +105,36 @@ function getModel(): BaseChatModel {
 }
 
 // ============================================================================
+// Retry Helper
+// ============================================================================
+
+/**
+ * Retry an async function up to maxAttempts times with a delay between attempts.
+ * Returns the result on success, or the last error on exhaustion.
+ */
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  opts: { maxAttempts: number; delayMs: number; label: string }
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= opts.maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      console.warn(
+        `[${opts.label}] Attempt ${attempt}/${opts.maxAttempts} failed:`,
+        err instanceof Error ? err.message : String(err)
+      );
+      if (attempt < opts.maxAttempts) {
+        await new Promise((r) => setTimeout(r, opts.delayMs));
+      }
+    }
+  }
+  throw lastError;
+}
+
+// ============================================================================
 // Seed Generation Node
 // ============================================================================
 
@@ -297,17 +327,25 @@ ${seedHints}
 Generate ${count} complete archetypes with full stats, abilities, and background.
 Output ONLY valid XML in the <archetypes> format shown above.`;
 
-    const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const archetypes = parseArchetypesXML(content);
+    const archetypes = await withRetry(
+      async () => {
+        const model = getModel();
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseArchetypesXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 archetypes");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateArchetypesNode" }
+    );
 
     console.log(`[generateArchetypesNode] Generated ${archetypes.length} archetypes`);
     return { archetypes };
   } catch (error) {
-    console.error("[generateArchetypesNode] Error:", error);
+    console.error("[generateArchetypesNode] Error after retries:", error);
     return { archetypes: [] };
   }
 }
@@ -360,17 +398,25 @@ Generate ${count} complete monsters with full stats, attacks, and tactics.
 Include a mix of threat tiers: minions, standard, elite, and at least one boss.
 Output ONLY valid XML in the <monsters> format shown above.`;
 
-    const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const monsters = parseMonstersXML(content);
+    const monsters = await withRetry(
+      async () => {
+        const model = getModel();
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseMonstersXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 monsters");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode" }
+    );
 
     console.log(`[generateMonstersNode] Generated ${monsters.length} monsters`);
     return { monsters };
   } catch (error) {
-    console.error("[generateMonstersNode] Error:", error);
+    console.error("[generateMonstersNode] Error after retries:", error);
     return { monsters: [] };
   }
 }
@@ -421,17 +467,25 @@ Include a mix of:
 
 Output ONLY valid XML in the <items> format shown above.`;
 
-    const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const items = parseItemsXML(content);
+    const items = await withRetry(
+      async () => {
+        const model = getModel();
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseItemsXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 items");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateItemsNode" }
+    );
 
     console.log(`[generateItemsNode] Generated ${items.length} items`);
     return { items };
   } catch (error) {
-    console.error("[generateItemsNode] Error:", error);
+    console.error("[generateItemsNode] Error after retries:", error);
     return { items: [] };
   }
 }
@@ -488,17 +542,25 @@ Generate ${count} encounters with a mix of types:
 
 Output ONLY valid XML in the <encounters> format shown above.`;
 
-    const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const encounters = parseEncountersXML(content);
+    const encounters = await withRetry(
+      async () => {
+        const model = getModel();
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseEncountersXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 encounters");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateEncountersNode" }
+    );
 
     console.log(`[generateEncountersNode] Generated ${encounters.length} encounters`);
     return { encounters };
   } catch (error) {
-    console.error("[generateEncountersNode] Error:", error);
+    console.error("[generateEncountersNode] Error after retries:", error);
     return { encounters: [] };
   }
 }
@@ -550,17 +612,25 @@ Include a variety of types: settlements, dungeons, wilderness, landmarks, buildi
 Make sure locations connect to form a navigable world.
 Output ONLY valid XML in the <locations> format shown above.`;
 
-    const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const locations = parseLocationsXML(content);
+    const locations = await withRetry(
+      async () => {
+        const model = getModel();
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseLocationsXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 locations");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateLocationsNode" }
+    );
 
     console.log(`[generateLocationsNode] Generated ${locations.length} locations`);
     return { locations };
   } catch (error) {
-    console.error("[generateLocationsNode] Error:", error);
+    console.error("[generateLocationsNode] Error after retries:", error);
     return { locations: [] };
   }
 }
@@ -617,17 +687,25 @@ Include a variety of narrative roles: quest_giver, ally, obstacle, information, 
 Reference locations (IDs like: ${locationIds}).
 Output ONLY valid XML in the <npcs> format shown above.`;
 
-    const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const npcs = parseNPCsXML(content);
+    const npcs = await withRetry(
+      async () => {
+        const model = getModel();
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseNPCsXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 NPCs");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateNPCsNode" }
+    );
 
     console.log(`[generateNPCsNode] Generated ${npcs.length} NPCs`);
     return { npcs };
   } catch (error) {
-    console.error("[generateNPCsNode] Error:", error);
+    console.error("[generateNPCsNode] Error after retries:", error);
     return { npcs: [] };
   }
 }
@@ -818,17 +896,25 @@ Reference existing content:
 
 Output ONLY valid XML in the <situations> format shown above.`;
 
-    const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const situations = parseSituationsXML(content);
+    const situations = await withRetry(
+      async () => {
+        const model = getModel();
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseSituationsXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 situations");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateSituationsNode" }
+    );
 
     console.log(`[generateSituationsNode] Generated ${situations.length} situations`);
     return { situations };
   } catch (error) {
-    console.error("[generateSituationsNode] Error:", error);
+    console.error("[generateSituationsNode] Error after retries:", error);
     return { situations: [] };
   }
 }
@@ -894,17 +980,25 @@ Reference situation IDs: ${situationIds || "Generate new situation IDs as needed
 
 Output ONLY valid XML in the <arcs> format shown above.`;
 
-    const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const arcs = parseArcsXML(content);
+    const arcs = await withRetry(
+      async () => {
+        const model = getModel();
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseArcsXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 arcs");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateArcsNode" }
+    );
 
     console.log(`[generateArcsNode] Generated ${arcs.length} arcs`);
     return { arcs };
   } catch (error) {
-    console.error("[generateArcsNode] Error:", error);
+    console.error("[generateArcsNode] Error after retries:", error);
     return { arcs: [] };
   }
 }
@@ -929,25 +1023,34 @@ export async function assembleWorldPackNode(
       throw new Error("No world seed available for assembly");
     }
 
-    // Validate minimum content requirements
-    const contentIssues: string[] = [];
-    if (state.archetypes.length === 0) contentIssues.push("archetypes");
-    if (state.monsters.length === 0) contentIssues.push("monsters");
-    if (state.items.length === 0) contentIssues.push("items");
-    if (state.locations.length === 0) contentIssues.push("locations");
-    if (state.npcs.length === 0) contentIssues.push("NPCs");
-
-    if (contentIssues.length > 0) {
-      const errorMsg = `Generation incomplete: missing ${contentIssues.join(", ")}`;
+    // Hard requirement — can't play without archetypes
+    if (state.archetypes.length === 0) {
+      const errorMsg = "Generation incomplete: missing archetypes (required)";
       console.error(`[assembleWorldPackNode] ${errorMsg}`);
       await publishProgress(packId, "error", 0, errorMsg);
-      return {
-        phase: "error",
-        error: errorMsg,
-      };
+      return { phase: "error", error: errorMsg };
     }
 
-    // Log warnings for optional content that may have failed
+    // Soft requirements — warn but proceed
+    const warnings: string[] = [];
+    if (state.monsters.length === 0) warnings.push("monsters");
+    if (state.items.length === 0) warnings.push("items");
+    if (state.locations.length === 0) warnings.push("locations");
+    if (state.npcs.length === 0) warnings.push("NPCs");
+
+    if (warnings.length > 0) {
+      console.warn(
+        `[assembleWorldPackNode] Warning: missing ${warnings.join(", ")} — proceeding with partial content`
+      );
+      await publishProgress(
+        packId,
+        "assembly",
+        87,
+        `Warning: missing ${warnings.join(", ")} — assembling with available content`
+      );
+    }
+
+    // Log warnings for optional wave-2 content that may have failed
     if (state.situations.length === 0) {
       console.warn("[assembleWorldPackNode] Warning: No situations generated");
     }
