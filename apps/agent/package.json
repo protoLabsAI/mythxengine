@@ -19,6 +19,7 @@
     "@rpg-mcp/mcp-server": "workspace:*",
     "@rpg-mcp/tools": "workspace:*",
     "@rpg-mcp/types": "workspace:*",
+    "langfuse": "^3.38.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
