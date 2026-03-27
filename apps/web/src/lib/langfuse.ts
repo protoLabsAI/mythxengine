@@ -58,15 +58,17 @@ export function getTelemetryConfig(
   functionId: string,
   metadata?: Record<string, string | number | boolean | undefined>
 ): {
-  experimental_telemetry?: {
+  experimental_telemetry: {
     isEnabled: boolean;
-    functionId: string;
-    metadata?: Record<string, string | number | boolean | undefined>;
+    functionId?: string;
+    metadata?: Record<string, string | number | boolean>;
   };
 } {
   const hasCredentials = !!(process.env.LANGFUSE_PUBLIC_KEY && process.env.LANGFUSE_SECRET_KEY);
 
-  if (!hasCredentials) return {};
+  if (!hasCredentials) {
+    return { experimental_telemetry: { isEnabled: false } };
+  }
 
   return {
     experimental_telemetry: {
