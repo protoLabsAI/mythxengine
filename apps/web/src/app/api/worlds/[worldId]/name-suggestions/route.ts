@@ -3,6 +3,7 @@ import { generateObject } from "ai";
 import { z } from "zod";
 import { getDb, getWorldCompiled } from "@rpg-mcp/storage";
 import { getAnthropicModel } from "@/lib/ai-provider";
+import { getTelemetryConfig } from "@/lib/langfuse";
 import { DB_PATH } from "@/lib/data-paths";
 
 /**
@@ -78,6 +79,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           .array(z.string())
           .describe(`${count} unique character names that belong in this specific world`),
       }),
+      ...getTelemetryConfig("name-suggestions", { worldId }),
       prompt: `Generate ${count} unique character names for: ${worldContext}.${archetypeContext}
 ${exclude.length > 0 ? `\nIMPORTANT: Do NOT use any of these names (already taken): ${exclude.join(", ")}. Generate completely different names.\n` : ""}
 CRITICAL: Names MUST match the world's setting, genre, and tone. Read the world description carefully and generate names that sound like they BELONG in that specific world. Do NOT default to fantasy names.

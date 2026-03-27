@@ -31,6 +31,7 @@ import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
 import { createSqliteToolContext, getActManager } from "@/lib/sqlite-tool-context";
+import { getTelemetryConfig } from "@/lib/langfuse";
 import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt";
 
 /**
@@ -252,6 +253,7 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(20),
+      ...getTelemetryConfig("chat-gameplay", { sessionId, phase, worldPackId: worldPackId ?? "" }),
     });
 
     return result.toUIMessageStreamResponse();

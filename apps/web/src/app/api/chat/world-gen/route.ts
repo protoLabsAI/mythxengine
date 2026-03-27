@@ -23,6 +23,7 @@ import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
+import { getTelemetryConfig } from "@/lib/langfuse";
 import { buildWorldGenSystemPrompt } from "../system-prompt";
 
 export async function POST(req: Request) {
@@ -93,6 +94,7 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(30),
+      ...getTelemetryConfig("chat-worldgen", { sessionId }),
     });
 
     return result.toUIMessageStreamResponse();
