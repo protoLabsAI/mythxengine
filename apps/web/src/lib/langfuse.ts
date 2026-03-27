@@ -1,42 +1,11 @@
 /**
- * Langfuse Client & Telemetry Configuration
+ * Langfuse Telemetry Configuration (v5)
  *
- * Provides:
- * - getLangfuseClient() — for manual trace/generation creation (world gen, act summaries)
- * - getTelemetryConfig(functionId, metadata) — for AI SDK experimental_telemetry option
+ * Provides getTelemetryConfig() for AI SDK experimental_telemetry option.
+ * The OTel span processor is registered in instrumentation.ts via @langfuse/otel.
  *
- * Graceful degradation: returns null / disabled config when credentials are missing.
+ * Graceful degradation: returns disabled config when credentials are missing.
  */
-
-import { Langfuse } from "langfuse";
-
-// ─── Singleton Client ───────────────────────────────────────────────────────
-
-let _client: Langfuse | null | undefined;
-
-/**
- * Get the shared Langfuse client. Returns null if credentials are missing.
- */
-export function getLangfuseClient(): Langfuse | null {
-  if (_client !== undefined) return _client;
-
-  const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
-  const secretKey = process.env.LANGFUSE_SECRET_KEY;
-  const baseUrl = process.env.LANGFUSE_BASE_URL;
-
-  if (!publicKey || !secretKey) {
-    _client = null;
-    return null;
-  }
-
-  _client = new Langfuse({
-    publicKey,
-    secretKey,
-    ...(baseUrl ? { baseUrl } : {}),
-  });
-
-  return _client;
-}
 
 // ─── AI SDK Telemetry Config ────────────────────────────────────────────────
 
@@ -44,7 +13,7 @@ export function getLangfuseClient(): Langfuse | null {
  * Build the experimental_telemetry config for AI SDK calls (streamText, generateText, etc.).
  *
  * When Langfuse credentials are present, enables telemetry with the given functionId
- * and metadata. When credentials are missing, returns a disabled config.
+ * and metadata. The LangfuseSpanProcessor in instrumentation.ts handles export.
  *
  * Usage:
  * ```ts

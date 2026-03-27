@@ -24,6 +24,9 @@ export default defineConfig({
     "@rpg-mcp/types",
     "@rpg-mcp/worlds",
     "zod",
+    "@langfuse/langchain",
+    "@langfuse/core",
+    "@langfuse/tracing",
   ],
   onSuccess: async () => {
     // Copy manual type declarations to dist
