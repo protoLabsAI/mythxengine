@@ -14,6 +14,10 @@ import { ChatAnthropic } from "@langchain/anthropic";
 import { ChatOpenAI } from "@langchain/openai";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { execSync } from "node:child_process";
 import { resolveTierConfig, resolveModelId } from "./llm-config-schema.js";
 
 /**
@@ -114,6 +118,48 @@ export const ModelOptionsSchema = z.object({
 export type ModelOptions = z.infer<typeof ModelOptionsSchema>;
 
 /**
+ * Resolve Claude CLI OAuth token or macOS Keychain credential.
+ * Returns undefined if no CLI auth is available.
+ */
+function resolveClaudeCliToken(): string | undefined {
+  // Try Claude CLI OAuth file
+  try {
+    const credPath = join(homedir(), ".claude", ".credentials.json");
+    const raw = readFileSync(credPath, "utf-8");
+    const creds = JSON.parse(raw);
+    if (creds.claudeAiOauth?.accessToken) {
+      return creds.claudeAiOauth.accessToken;
+    }
+  } catch {
+    // continue
+  }
+
+  // Try ANTHROPIC_AUTH_TOKEN env var
+  if (process.env.ANTHROPIC_AUTH_TOKEN) {
+    return process.env.ANTHROPIC_AUTH_TOKEN;
+  }
+
+  // Try macOS Keychain
+  if (process.platform === "darwin") {
+    try {
+      const raw = execSync('security find-generic-password -s "Claude Code-credentials" -w', {
+        encoding: "utf-8",
+        timeout: 5000,
+        stdio: ["pipe", "pipe", "pipe"],
+      }).trim();
+      const creds = JSON.parse(raw);
+      if (creds.claudeAiOauth?.accessToken) {
+        return creds.claudeAiOauth.accessToken;
+      }
+    } catch {
+      // Keychain entry not found
+    }
+  }
+
+  return undefined;
+}
+
+/**
  * Get a configured model instance for a specific agent role
  *
  * Model selection priority (highest to lowest):
@@ -180,12 +226,13 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
     });
   }
 
-  // Anthropic provider
+  // Anthropic provider — credential chain: env vars → CLI OAuth → Keychain
   const anthropicApiKey =
     process.env[roleApiKeyEnv] ||
     process.env[tierApiKeyEnv] ||
     validatedOptions?.apiKey ||
-    process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY ||
+    resolveClaudeCliToken();
 
   const clientOptions =
     tierConfig.baseUrl || tierConfig.headers
