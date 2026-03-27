@@ -11,6 +11,7 @@
  */
 
 import { ChatAnthropic } from "@langchain/anthropic";
+import Anthropic from "@anthropic-ai/sdk";
 import { ChatOpenAI } from "@langchain/openai";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
@@ -236,26 +237,40 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
   // If no API key, try OAuth token (CLI auth / Keychain)
   const oauthToken = !anthropicApiKey ? resolveClaudeCliToken() : undefined;
 
-  const defaultHeaders: Record<string, string> = { ...tierConfig.headers };
-  if (oauthToken) {
-    defaultHeaders["Authorization"] = `Bearer ${oauthToken}`;
-    defaultHeaders["anthropic-beta"] = "oauth-2025-04-20";
-  }
-
   const clientOptions =
-    tierConfig.baseUrl || Object.keys(defaultHeaders).length > 0
+    tierConfig.baseUrl || tierConfig.headers
       ? {
           ...(tierConfig.baseUrl ? { baseURL: tierConfig.baseUrl } : {}),
-          ...(Object.keys(defaultHeaders).length > 0 ? { defaultHeaders } : {}),
+          ...(tierConfig.headers ? { defaultHeaders: tierConfig.headers } : {}),
         }
       : undefined;
+
+  if (oauthToken) {
+    // OAuth path: use createClient to bypass ChatAnthropic's apiKey requirement.
+    // The raw @anthropic-ai/sdk doesn't support authToken — set Authorization header manually.
+    return new ChatAnthropic({
+      model: modelName,
+      temperature,
+      maxTokens,
+      createClient: (opts) =>
+        new Anthropic({
+          ...opts,
+          apiKey: "oauth-placeholder", // Required by SDK but overridden by Authorization header
+          defaultHeaders: {
+            Authorization: `Bearer ${oauthToken}`,
+            "anthropic-beta": "oauth-2025-04-20",
+            ...tierConfig.headers,
+          },
+          ...(tierConfig.baseUrl ? { baseURL: tierConfig.baseUrl } : {}),
+        }),
+    });
+  }
 
   return new ChatAnthropic({
     model: modelName,
     temperature,
     maxTokens,
-    // ChatAnthropic requires anthropicApiKey — use placeholder when OAuth is used via headers
-    anthropicApiKey: anthropicApiKey || (oauthToken ? "oauth-via-header" : undefined),
+    anthropicApiKey,
     ...(clientOptions ? { clientOptions } : {}),
   });
 }

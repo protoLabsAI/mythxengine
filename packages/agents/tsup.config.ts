@@ -15,6 +15,7 @@ export default defineConfig({
   clean: true,
   splitting: false,
   external: [
+    "@anthropic-ai/sdk",
     "@langchain/anthropic",
     "@langchain/core",
     "@langchain/langgraph",
