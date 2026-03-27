@@ -10,6 +10,7 @@
  */
 import { NextResponse } from "next/server";
 import { getDb, getWorldMeta, updateWorldGeneration } from "@rpg-mcp/storage";
+import { getModel } from "@/lib/ai-provider";
 import { z } from "zod";
 import {
   createWorldGenWorkflow,
@@ -240,12 +241,15 @@ async function runWorldGeneration(
 
 export async function POST(request: Request) {
   try {
-    // Check for required API key before doing anything
-    if (!process.env.ANTHROPIC_API_KEY) {
-      console.error("[generate/run] ANTHROPIC_API_KEY not set");
+    // Verify Anthropic credentials are available (env var, CLI OAuth, or Keychain)
+    try {
+      getModel(); // throws if no credentials found
+    } catch {
+      console.error("[generate/run] No Anthropic credentials found");
       return NextResponse.json(
         {
-          error: "Server configuration error: ANTHROPIC_API_KEY not set. Add it to your .env file.",
+          error:
+            "Server configuration error: No Anthropic credentials. Set ANTHROPIC_API_KEY, install Claude CLI, or configure OAuth.",
         },
         { status: 500 }
       );
