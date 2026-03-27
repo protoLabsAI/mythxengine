@@ -231,14 +231,22 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
     process.env[roleApiKeyEnv] ||
     process.env[tierApiKeyEnv] ||
     validatedOptions?.apiKey ||
-    process.env.ANTHROPIC_API_KEY ||
-    resolveClaudeCliToken();
+    process.env.ANTHROPIC_API_KEY;
+
+  // If no API key, try OAuth token (CLI auth / Keychain)
+  const oauthToken = !anthropicApiKey ? resolveClaudeCliToken() : undefined;
+
+  const defaultHeaders: Record<string, string> = { ...tierConfig.headers };
+  if (oauthToken) {
+    defaultHeaders["Authorization"] = `Bearer ${oauthToken}`;
+    defaultHeaders["anthropic-beta"] = "oauth-2025-04-20";
+  }
 
   const clientOptions =
-    tierConfig.baseUrl || tierConfig.headers
+    tierConfig.baseUrl || Object.keys(defaultHeaders).length > 0
       ? {
           ...(tierConfig.baseUrl ? { baseURL: tierConfig.baseUrl } : {}),
-          ...(tierConfig.headers ? { defaultHeaders: tierConfig.headers } : {}),
+          ...(Object.keys(defaultHeaders).length > 0 ? { defaultHeaders } : {}),
         }
       : undefined;
 
@@ -246,7 +254,8 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
     model: modelName,
     temperature,
     maxTokens,
-    anthropicApiKey,
+    // ChatAnthropic requires anthropicApiKey — use placeholder when OAuth is used via headers
+    anthropicApiKey: anthropicApiKey || (oauthToken ? "oauth-via-header" : undefined),
     ...(clientOptions ? { clientOptions } : {}),
   });
 }
