@@ -14,6 +14,19 @@ import { createEmptySession } from "@rpg-mcp/types";
 import { DB_PATH } from "@/lib/data-paths";
 
 /**
+ * Generate a 6-character alphanumeric join code.
+ * Excludes visually ambiguous characters: 0, O, I, 1, L.
+ */
+function generateJoinCode(): string {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+/**
  * Query parameter validation schema
  */
 const QuerySchema = z.object({
@@ -129,12 +142,21 @@ export async function POST(request: Request) {
     const manager = new SqliteSessionManager(db);
     const session = createEmptySession(sessionId, name);
     session.worldPackId = worldPackId;
+
+    // Generate join code for multiplayer invite support
+    const joinCode = generateJoinCode();
+    session.worldState = {
+      ...(session.worldState as Record<string, unknown>),
+      joinCode,
+    };
+
     await manager.save(session);
 
     return NextResponse.json({
       sessionId,
       name,
       worldPackId,
+      joinCode,
     });
   } catch (err) {
     console.error("[/api/sessions POST] Error:", err);
