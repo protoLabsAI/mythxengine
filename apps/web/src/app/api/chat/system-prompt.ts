@@ -131,6 +131,16 @@ export interface BuildSystemPromptOptions {
   humanPlayers?: Array<{ name: string; characterName: string; characterId: string }>;
   /** AI-controlled companions in the session */
   aiCompanions?: Array<{ name: string; characterName: string; playstyle: string }>;
+  /** Companion internal states — loyalty, mood, and opinions for AI companions */
+  companionStates?: Array<{
+    characterName: string;
+    playstyle: string;
+    loyalty: number;
+    mood: string;
+    grievances: string[];
+    disagreements: string[];
+    behaviorHint: string;
+  }>;
 }
 
 /**
@@ -251,6 +261,25 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     systemPrompt += `- They react emotionally to events\n`;
     systemPrompt += `- They occasionally disagree or refuse\n`;
     systemPrompt += `- Their actions reflect their playstyle\n`;
+  }
+
+  // Companion internal state section (if any companions have tracked state)
+  if (options.companionStates && options.companionStates.length > 0) {
+    systemPrompt += "\n\n---\n\n";
+    systemPrompt += "### Companion Internal States\n\n";
+    for (const c of options.companionStates) {
+      systemPrompt += `**${c.characterName}** (${c.playstyle})\n`;
+      systemPrompt += `- Loyalty: ${c.loyalty}/100\n`;
+      systemPrompt += `- Mood: ${c.mood}\n`;
+      if (c.grievances.length > 0) {
+        systemPrompt += `- Grievances: ${c.grievances.join("; ")}\n`;
+      }
+      if (c.disagreements.length > 0) {
+        systemPrompt += `- Disagreements: ${c.disagreements.join("; ")}\n`;
+      }
+      systemPrompt += `- Will likely: ${c.behaviorHint}\n\n`;
+    }
+    systemPrompt += `When narrating companion actions, reflect their current state. Use \`update_companion_state\` after events that would affect loyalty or opinions.\n`;
   }
 
   // Scene transition nudge when current act is getting long

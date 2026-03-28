@@ -193,19 +193,32 @@ export async function POST(req: Request) {
       | undefined;
     let aiCompanions: Array<{ name: string; characterName: string; playstyle: string }> | undefined;
 
+    type PlayerSnapshot = {
+      name?: string;
+      controlType?: string;
+      characterId?: string;
+      role?: string;
+      aiPersona?: { playstyle?: string };
+      companionState?: {
+        loyalty?: { toParty?: number; hiddenAgenda?: string | null };
+        opinions?: { currentMood?: string; grievances?: string[]; disagreements?: string[] };
+      };
+    };
+
+    let companionStates:
+      | Array<{
+          characterName: string;
+          playstyle: string;
+          loyalty: number;
+          mood: string;
+          grievances: string[];
+          disagreements: string[];
+          behaviorHint: string;
+        }>
+      | undefined;
+
     if (sessionSnapshot?.players && typeof sessionSnapshot.players === "object") {
-      const players = Object.values(
-        sessionSnapshot.players as Record<
-          string,
-          {
-            name?: string;
-            controlType?: string;
-            characterId?: string;
-            role?: string;
-            aiPersona?: { playstyle?: string };
-          }
-        >
-      );
+      const players = Object.values(sessionSnapshot.players as Record<string, PlayerSnapshot>);
 
       const chars = sessionSnapshot.characters as Record<string, { name?: string }> | undefined;
 
@@ -224,6 +237,47 @@ export async function POST(req: Request) {
           characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "AI",
           playstyle: p.aiPersona?.playstyle ?? "tactical",
         }));
+
+      // Build companion state summaries for AI companions that have tracked state
+      const companionsWithState = players.filter((p) => p.controlType === "ai" && p.companionState);
+      if (companionsWithState.length > 0) {
+        companionStates = companionsWithState.map((p) => {
+          const cs = p.companionState!;
+          const loyalty = cs.loyalty?.toParty ?? 50;
+          const mood = cs.opinions?.currentMood ?? "neutral";
+          const grievances = cs.opinions?.grievances ?? [];
+          const disagreements = cs.opinions?.disagreements ?? [];
+          const characterName = chars?.[p.characterId ?? ""]?.name ?? p.name ?? "AI";
+          const playstyle = p.aiPersona?.playstyle ?? "tactical";
+
+          // Derive a behavior hint from loyalty + mood
+          let behaviorHint: string;
+          if (loyalty >= 75) {
+            behaviorHint = "act loyally and support the party";
+          } else if (loyalty >= 50) {
+            behaviorHint = "cooperate but voice concerns";
+          } else if (loyalty >= 25) {
+            behaviorHint = "act cautiously, prioritise self-interest";
+          } else {
+            behaviorHint = "be uncooperative and may act against party interests";
+          }
+          if (mood === "angry" || mood === "furious") {
+            behaviorHint += " — currently angry, may snap or refuse";
+          } else if (mood === "frightened" || mood === "scared") {
+            behaviorHint += " — currently frightened, may hesitate or flee";
+          }
+
+          return {
+            characterName,
+            playstyle,
+            loyalty,
+            mood,
+            grievances,
+            disagreements,
+            behaviorHint,
+          };
+        });
+      }
     }
 
     // Get current act message count for scene transition nudge
@@ -248,6 +302,7 @@ export async function POST(req: Request) {
       actMessageCount,
       humanPlayers,
       aiCompanions,
+      companionStates,
     });
 
     // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.
