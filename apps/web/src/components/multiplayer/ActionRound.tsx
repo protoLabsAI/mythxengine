@@ -85,6 +85,46 @@ export function ActionRound({
   const onStartRef = useRef(onStart);
   onStartRef.current = onStart;
 
+  // ── Resync on mount (catch rounds started before component mounted) ─────
+
+  useEffect(() => {
+    if (!sessionId) return;
+    let cancelled = false;
+
+    fetch(`/api/sessions/${sessionId}/action-round`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.active || data.complete) return;
+        // A round is already in progress — initialize state
+        currentRoundIdRef.current = data.roundId;
+        setRoundState({
+          roundId: data.roundId,
+          prompt: data.prompt,
+          options: data.options,
+          allowFreeText: data.allowFreeText,
+          timeoutSeconds: data.timeoutSeconds,
+          players: [], // Players come from the event; empty is safe for resync
+        });
+        setSubmitted(false);
+        // Populate already-submitted players from GET response
+        setSubmissions(data.submittedPlayers ?? []);
+        setSelectedOptionId(null);
+        setCustomText("");
+        setShowCustom(false);
+        // Estimate remaining time from server startedAt
+        const elapsed = Math.floor((Date.now() - data.startedAt) / 1000);
+        const remaining = Math.max(0, data.timeoutSeconds - elapsed);
+        setTimeRemaining(remaining);
+        setTimeExpired(remaining <= 0);
+        onStartRef.current?.();
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
   // ── Subscribe to action round events ─────────────────────────────────────
 
   useEffect(() => {

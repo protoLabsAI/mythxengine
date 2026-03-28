@@ -244,10 +244,7 @@ export default function NewSoloClient() {
       if (playerData?.characterId) {
         sessionStorage.setItem(`session:${sessionId}:characterId`, playerData.characterId);
         sessionStorage.setItem(`session:${sessionId}:playerId`, playerData.characterId);
-        sessionStorage.setItem(
-          `session:${sessionId}:displayName`,
-          state.characterName || "Adventurer"
-        );
+        sessionStorage.setItem(`session:${sessionId}:displayName`, playerName || "Adventurer");
       }
       sessionStorage.setItem(`session:${sessionId}:isHost`, "true");
 

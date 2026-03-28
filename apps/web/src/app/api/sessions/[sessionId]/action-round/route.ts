@@ -152,6 +152,15 @@ export async function GET(
     return NextResponse.json({ active: false });
   }
 
+  // Build submitted list for UI badges (non-complete rounds only show who submitted, not what)
+  const submittedPlayers = !round.complete
+    ? Array.from(round.actions.values()).map((a) => ({
+        playerId: a.playerId,
+        characterName: a.characterName,
+        controlType: a.controlType,
+      }))
+    : undefined;
+
   return NextResponse.json({
     active: true,
     roundId: round.id,
@@ -164,6 +173,7 @@ export async function GET(
     submitted: round.actions.size,
     total: round.actions.size + round.pendingPlayers.length,
     pendingPlayers: round.pendingPlayers,
+    submittedPlayers,
     actions: round.complete ? serializeActions(round.actions) : undefined,
   });
 }
