@@ -110,6 +110,7 @@ export function JoinSession({
         if (data.characterId) {
           sessionStorage.setItem(`session:${sessionId}:characterId`, data.characterId);
         }
+        sessionStorage.setItem(`session:${sessionId}:isHost`, "false");
 
         onJoined?.(sessionId, playerId);
 

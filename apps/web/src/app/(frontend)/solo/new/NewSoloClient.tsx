@@ -244,6 +244,7 @@ export default function NewSoloClient() {
       if (playerData?.characterId) {
         sessionStorage.setItem(`session:${sessionId}:characterId`, playerData.characterId);
       }
+      sessionStorage.setItem(`session:${sessionId}:isHost`, "true");
 
       // Log AI party member failures but don't block
       for (let i = 1; i < results.length; i++) {
