@@ -131,7 +131,7 @@ export interface BuildSystemPromptOptions {
   humanPlayers?: Array<{ name: string; characterName: string; characterId: string }>;
   /** AI-controlled companions in the session */
   aiCompanions?: Array<{ name: string; characterName: string; playstyle: string }>;
-  /** Companion internal states — loyalty, mood, and opinions for AI companions */
+  /** Companion internal states — loyalty, mood, opinions, and loyalty triggers for AI companions */
   companionStates?: Array<{
     characterName: string;
     playstyle: string;
@@ -140,6 +140,13 @@ export interface BuildSystemPromptOptions {
     grievances: string[];
     disagreements: string[];
     behaviorHint: string;
+    loyaltyTriggers?: Array<{
+      id: string;
+      condition: string;
+      effect: "increase" | "decrease" | "betray" | "sacrifice";
+      magnitude: number;
+      fired: boolean;
+    }>;
   }>;
   /** Narrative pacing state from session — injected to guide AI Director behavior */
   pacingState?: {
@@ -284,7 +291,17 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
       if (c.disagreements.length > 0) {
         systemPrompt += `- Disagreements: ${c.disagreements.join("; ")}\n`;
       }
-      systemPrompt += `- Will likely: ${c.behaviorHint}\n\n`;
+      systemPrompt += `- Will likely: ${c.behaviorHint}\n`;
+      // Loyalty triggers — only show unfired ones
+      const pendingTriggers = (c.loyaltyTriggers ?? []).filter((t) => !t.fired);
+      if (pendingTriggers.length > 0) {
+        systemPrompt += `- Loyalty Triggers (evaluate after each narrative beat):\n`;
+        for (const trigger of pendingTriggers) {
+          systemPrompt += `  - [${trigger.condition}] → ${trigger.effect} (magnitude: ${trigger.magnitude}) — call \`update_companion_state\` with fireTrigger: "${trigger.id}"\n`;
+        }
+        systemPrompt += `  Betrayals should be subtle and build over multiple scenes.\n`;
+      }
+      systemPrompt += "\n";
     }
     systemPrompt += `When narrating companion actions, reflect their current state. Use \`update_companion_state\` after events that would affect loyalty or opinions.\n`;
   }

@@ -193,6 +193,14 @@ export async function POST(req: Request) {
       | undefined;
     let aiCompanions: Array<{ name: string; characterName: string; playstyle: string }> | undefined;
 
+    type LoyaltyTrigger = {
+      id: string;
+      condition: string;
+      effect: "increase" | "decrease" | "betray" | "sacrifice";
+      magnitude: number;
+      fired: boolean;
+    };
+
     type PlayerSnapshot = {
       name?: string;
       controlType?: string;
@@ -200,7 +208,11 @@ export async function POST(req: Request) {
       role?: string;
       aiPersona?: { playstyle?: string };
       companionState?: {
-        loyalty?: { toParty?: number; hiddenAgenda?: string | null };
+        loyalty?: {
+          toParty?: number;
+          hiddenAgenda?: string | null;
+          triggers?: LoyaltyTrigger[];
+        };
         opinions?: { currentMood?: string; grievances?: string[]; disagreements?: string[] };
       };
     };
@@ -214,6 +226,7 @@ export async function POST(req: Request) {
           grievances: string[];
           disagreements: string[];
           behaviorHint: string;
+          loyaltyTriggers?: LoyaltyTrigger[];
         }>
       | undefined;
 
@@ -267,6 +280,8 @@ export async function POST(req: Request) {
             behaviorHint += " — currently frightened, may hesitate or flee";
           }
 
+          const loyaltyTriggers = cs.loyalty?.triggers;
+
           return {
             characterName,
             playstyle,
@@ -275,6 +290,7 @@ export async function POST(req: Request) {
             grievances,
             disagreements,
             behaviorHint,
+            loyaltyTriggers,
           };
         });
       }

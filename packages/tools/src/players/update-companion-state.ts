@@ -45,6 +45,10 @@ export const UpdateCompanionStateInputSchema = z.object({
     .nullable()
     .optional()
     .describe("Set or clear the companion's hidden agenda"),
+  fireTrigger: z
+    .string()
+    .optional()
+    .describe("ID of a loyalty trigger that was fired — marks it as fired and applies its effect"),
 });
 
 export type UpdateCompanionStateInput = z.infer<typeof UpdateCompanionStateInputSchema>;
@@ -171,6 +175,40 @@ export const updateCompanionStateTool = defineSharedTool({
     if (input.newDisagreement) {
       state.opinions.disagreements.push(input.newDisagreement);
       changes.push(`New disagreement: "${input.newDisagreement}"`);
+    }
+
+    // Fire a loyalty trigger
+    if (input.fireTrigger) {
+      const triggers = state.loyalty.triggers ?? [];
+      const trigger = triggers.find((t) => t.id === input.fireTrigger && !t.fired);
+      if (trigger) {
+        trigger.fired = true;
+        // Apply the trigger's effect to party loyalty
+        if (trigger.effect === "increase") {
+          const before = state.loyalty.toParty;
+          state.loyalty.toParty = clamp(before + trigger.magnitude, 0, 100);
+          changes.push(
+            `Trigger '${trigger.id}' fired (increase +${trigger.magnitude}): loyalty ${before} → ${state.loyalty.toParty}`
+          );
+        } else if (trigger.effect === "decrease") {
+          const before = state.loyalty.toParty;
+          state.loyalty.toParty = clamp(before - trigger.magnitude, 0, 100);
+          changes.push(
+            `Trigger '${trigger.id}' fired (decrease -${trigger.magnitude}): loyalty ${before} → ${state.loyalty.toParty}`
+          );
+        } else if (trigger.effect === "betray") {
+          state.loyalty.toParty = clamp(state.loyalty.toParty - trigger.magnitude, 0, 100);
+          changes.push(
+            `Trigger '${trigger.id}' fired (BETRAY): loyalty dropped by ${trigger.magnitude} — companion may act against party interests`
+          );
+        } else if (trigger.effect === "sacrifice") {
+          changes.push(
+            `Trigger '${trigger.id}' fired (SACRIFICE): companion is willing to sacrifice for the party`
+          );
+        }
+      } else {
+        changes.push(`Trigger '${input.fireTrigger}' not found or already fired — skipped`);
+      }
     }
 
     // New memory

@@ -119,6 +119,19 @@ export interface CompanionState {
     toPlayers: Record<string, number>;
     /** Hidden agenda the companion is pursuing, or null if none */
     hiddenAgenda: string | null;
+    /** Conditional triggers that fire when narrative conditions are met */
+    triggers?: Array<{
+      /** Unique trigger ID */
+      id: string;
+      /** Natural-language condition that causes this trigger to fire */
+      condition: string;
+      /** What happens when the trigger fires */
+      effect: "increase" | "decrease" | "betray" | "sacrifice";
+      /** Magnitude of the loyalty change (1-100) */
+      magnitude: number;
+      /** Whether this trigger has already fired */
+      fired: boolean;
+    }>;
   };
   opinions: {
     /** Current emotional state / mood descriptor */
