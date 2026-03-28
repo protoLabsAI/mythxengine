@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSharedDb, getSessionManager } from "@/lib/sqlite-tool-context";
+import { getEventBus, createEvent, Channels } from "@/server/eventBus";
 import type { SessionState } from "@rpg-mcp/types";
 
 // Request body schema for join
@@ -72,20 +73,14 @@ export async function POST(request: Request) {
       .get(joinCode) as { id: string } | undefined;
 
     if (!row) {
-      return NextResponse.json(
-        { error: "Invalid or expired session code" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Invalid or expired session code" }, { status: 404 });
     }
 
     const sessionId = row.id;
-    const session = await sessionManager.get(sessionId) as SessionState | null;
+    const session = (await sessionManager.get(sessionId)) as SessionState | null;
 
     if (!session) {
-      return NextResponse.json(
-        { error: "Session not found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
     const now = new Date().toISOString();
@@ -100,10 +95,7 @@ export async function POST(request: Request) {
       // Validate the target player exists in this session.
       const existingPlayer = (session.players ?? {})[targetPlayerId];
       if (!existingPlayer) {
-        return NextResponse.json(
-          { error: "Target player not found in session" },
-          { status: 404 }
-        );
+        return NextResponse.json({ error: "Target player not found in session" }, { status: 404 });
       }
 
       // Update the existing player record: flip to human control with new identity.
@@ -153,6 +145,31 @@ export async function POST(request: Request) {
     const savedPlayer = updatedPlayers[playerId];
     const characterId = savedPlayer?.characterId;
 
+    // Emit PLAYER_UPDATED so connected clients can show join notification.
+    try {
+      const eventBus = getEventBus();
+      const channel = Channels.state(sessionId);
+      eventBus.publish(
+        channel,
+        createEvent(
+          "PLAYER_UPDATED",
+          channel,
+          {
+            playerId,
+            playerName: displayName,
+            controlType: "human",
+            characterId: characterId ?? null,
+            joinedSession: true,
+          },
+          { type: "server" },
+          sessionId
+        )
+      );
+    } catch (emitErr) {
+      // Non-fatal: log but don't fail the request
+      console.warn("[/api/sessions/join] Failed to emit PLAYER_UPDATED:", emitErr);
+    }
+
     return NextResponse.json({
       sessionId,
       playerId,
@@ -191,7 +208,7 @@ export async function DELETE(request: Request) {
 
   try {
     const sessionManager = getSessionManager();
-    const session = await sessionManager.get(sessionId) as SessionState | null;
+    const session = (await sessionManager.get(sessionId)) as SessionState | null;
 
     if (!session) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
