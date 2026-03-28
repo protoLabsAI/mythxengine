@@ -1,0 +1,540 @@
+/**
+ * Action Round API
+ *
+ * Manages action rounds — the core multiplayer mechanic where ALL players
+ * (human + AI) submit actions simultaneously.
+ *
+ * POST /api/sessions/[sessionId]/action-round
+ *   - { action: "start", prompt, options?, timeoutSeconds? } → start a new round
+ *   - { action: "submit", playerId, characterName, response, optionId? } → submit one player's action
+ *
+ * GET /api/sessions/[sessionId]/action-round
+ *   - Returns current round state (for polling)
+ */
+
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getSessionManager } from "@/lib/sqlite-tool-context";
+import { getEventBus, Channels, createEvent } from "@/server/eventBus";
+import { getCompanionDecision } from "@/lib/ai-companion-agent";
+import type { CompanionDecisionOptions } from "@/lib/ai-companion-agent";
+
+// ── Types ────────────────────────────────────────────────────────────────────
+
+interface ActionOption {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+interface SubmittedAction {
+  playerId: string;
+  characterName: string;
+  controlType: "human" | "ai";
+  action: string;
+  optionId?: string;
+  reasoning?: string;
+  submittedAt: number;
+}
+
+interface ActionRound {
+  id: string;
+  sessionId: string;
+  prompt: string;
+  options?: ActionOption[];
+  allowFreeText: boolean;
+  timeoutSeconds: number;
+  startedAt: number;
+  actions: Map<string, SubmittedAction>;
+  pendingPlayers: string[];
+  complete: boolean;
+}
+
+// ── Module-level ephemeral storage ───────────────────────────────────────────
+
+// Use process-level storage to survive Next.js module re-evaluations
+const ROUNDS_KEY = "__rpg_action_rounds__";
+const globalStore = process as unknown as Record<string, Map<string, ActionRound> | undefined>;
+
+function getActiveRounds(): Map<string, ActionRound> {
+  if (!globalStore[ROUNDS_KEY]) {
+    globalStore[ROUNDS_KEY] = new Map();
+  }
+  return globalStore[ROUNDS_KEY];
+}
+
+// ── Validation Schemas ───────────────────────────────────────────────────────
+
+const StartRoundSchema = z.object({
+  action: z.literal("start"),
+  prompt: z.string().min(1),
+  options: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        description: z.string().optional(),
+      })
+    )
+    .optional(),
+  allowFreeText: z.boolean().optional().default(true),
+  timeoutSeconds: z.number().optional().default(60),
+});
+
+const SubmitActionSchema = z.object({
+  action: z.literal("submit"),
+  playerId: z.string().min(1),
+  characterName: z.string().min(1),
+  response: z.string().min(1),
+  optionId: z.string().optional(),
+});
+
+const ActionBodySchema = z.discriminatedUnion("action", [StartRoundSchema, SubmitActionSchema]);
+
+// ── Player type from session ────────────────────────────────────────────────
+
+interface SessionPlayer {
+  id: string;
+  name: string;
+  role: string;
+  controlType: string;
+  status: string;
+  characterId?: string;
+  aiPersona?: string;
+}
+
+// ── POST Handler ─────────────────────────────────────────────────────────────
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ sessionId: string }> }
+) {
+  const { sessionId } = await params;
+
+  try {
+    const body = await request.json();
+    const parseResult = ActionBodySchema.safeParse(body);
+
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: "Invalid request body", details: parseResult.error.issues },
+        { status: 400 }
+      );
+    }
+
+    const data = parseResult.data;
+
+    if (data.action === "start") {
+      return handleStartRound(sessionId, data);
+    } else {
+      return handleSubmitAction(sessionId, data);
+    }
+  } catch (err) {
+    console.error(`[action-round POST] Error:`, err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Unknown error" },
+      { status: 500 }
+    );
+  }
+}
+
+// ── GET Handler ──────────────────────────────────────────────────────────────
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ sessionId: string }> }
+) {
+  const { sessionId } = await params;
+
+  const round = getActiveRounds().get(sessionId);
+  if (!round) {
+    return NextResponse.json({ active: false });
+  }
+
+  return NextResponse.json({
+    active: true,
+    roundId: round.id,
+    prompt: round.prompt,
+    options: round.options,
+    allowFreeText: round.allowFreeText,
+    timeoutSeconds: round.timeoutSeconds,
+    startedAt: round.startedAt,
+    complete: round.complete,
+    submitted: round.actions.size,
+    total: round.actions.size + round.pendingPlayers.length,
+    pendingPlayers: round.pendingPlayers,
+    actions: round.complete ? serializeActions(round.actions) : undefined,
+  });
+}
+
+// ── Start Round Logic ────────────────────────────────────────────────────────
+
+async function handleStartRound(sessionId: string, data: z.infer<typeof StartRoundSchema>) {
+  const activeRounds = getActiveRounds();
+
+  // Don't allow multiple concurrent rounds for the same session
+  if (activeRounds.has(sessionId)) {
+    const existing = activeRounds.get(sessionId)!;
+    if (!existing.complete) {
+      return NextResponse.json(
+        { error: "Action round already in progress", roundId: existing.id },
+        { status: 409 }
+      );
+    }
+  }
+
+  // Read session to get player list
+  const sessionManager = getSessionManager();
+  const session = await sessionManager.get(sessionId);
+  if (!session) {
+    return NextResponse.json({ error: "Session not found" }, { status: 404 });
+  }
+
+  const allPlayers = Object.values(session.players ?? {}) as SessionPlayer[];
+  const pcPlayers = allPlayers.filter((p) => p.role !== "gm" && p.characterId);
+
+  if (pcPlayers.length === 0) {
+    return NextResponse.json({ error: "No players with characters found" }, { status: 400 });
+  }
+
+  // Build round state
+  const roundId = `round_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const round: ActionRound = {
+    id: roundId,
+    sessionId,
+    prompt: data.prompt,
+    options: data.options,
+    allowFreeText: data.allowFreeText,
+    timeoutSeconds: data.timeoutSeconds,
+    startedAt: Date.now(),
+    actions: new Map(),
+    pendingPlayers: pcPlayers.map((p) => p.id),
+    complete: false,
+  };
+
+  activeRounds.set(sessionId, round);
+
+  // Emit ACTION_ROUND_STARTED event
+  const eventBus = getEventBus();
+  const gameChannel = Channels.interrupt(sessionId);
+  eventBus.publish(
+    gameChannel,
+    createEvent(
+      "ACTION_ROUND_STARTED",
+      gameChannel,
+      {
+        roundId,
+        prompt: data.prompt,
+        options: data.options,
+        allowFreeText: data.allowFreeText,
+        timeoutSeconds: data.timeoutSeconds,
+        players: pcPlayers.map((p) => ({
+          id: p.id,
+          name: p.name,
+          characterId: p.characterId,
+          controlType: p.controlType,
+        })),
+      },
+      { type: "server" },
+      sessionId
+    )
+  );
+
+  // Trigger AI companion decisions in parallel
+  const aiPlayers = pcPlayers.filter((p) => p.controlType === "ai");
+  if (aiPlayers.length > 0) {
+    // Get characters for AI players
+    const characters = Object.values(session.characters ?? {}) as Array<{
+      id: string;
+      name: string;
+      archetype?: string;
+      backstory?: string;
+    }>;
+
+    // Fire and forget — AI decisions happen asynchronously
+    triggerAIDecisions(sessionId, round, aiPlayers, characters, data).catch((err) => {
+      console.error(`[action-round] AI decision error:`, err);
+    });
+  }
+
+  // Set up timeout
+  setTimeout(() => {
+    handleTimeout(sessionId);
+  }, data.timeoutSeconds * 1000);
+
+  const humanPlayers = pcPlayers.filter((p) => p.controlType === "human");
+  return NextResponse.json({
+    roundId,
+    waitingFor: humanPlayers.map((p) => p.id),
+    totalPlayers: pcPlayers.length,
+    aiPlayers: aiPlayers.length,
+    humanPlayers: humanPlayers.length,
+  });
+}
+
+// ── Submit Action Logic ──────────────────────────────────────────────────────
+
+async function handleSubmitAction(sessionId: string, data: z.infer<typeof SubmitActionSchema>) {
+  const activeRounds = getActiveRounds();
+  const round = activeRounds.get(sessionId);
+
+  if (!round) {
+    return NextResponse.json({ error: "No active action round" }, { status: 404 });
+  }
+
+  if (round.complete) {
+    return NextResponse.json({ error: "Action round already complete" }, { status: 409 });
+  }
+
+  // Check player is pending
+  const playerIdx = round.pendingPlayers.indexOf(data.playerId);
+  if (playerIdx === -1) {
+    // Already submitted or not part of this round
+    return NextResponse.json(
+      { error: "Player already submitted or not in this round" },
+      { status: 400 }
+    );
+  }
+
+  // Store the action
+  round.actions.set(data.playerId, {
+    playerId: data.playerId,
+    characterName: data.characterName,
+    controlType: "human",
+    action: data.response,
+    optionId: data.optionId,
+    submittedAt: Date.now(),
+  });
+
+  // Remove from pending
+  round.pendingPlayers.splice(playerIdx, 1);
+
+  // Emit ACTION_SUBMITTED event
+  const eventBus = getEventBus();
+  const gameChannel = Channels.interrupt(sessionId);
+  eventBus.publish(
+    gameChannel,
+    createEvent(
+      "ACTION_SUBMITTED",
+      gameChannel,
+      {
+        roundId: round.id,
+        playerId: data.playerId,
+        characterName: data.characterName,
+        controlType: "human",
+      },
+      { type: "server" },
+      sessionId
+    )
+  );
+
+  // Check if all players have submitted
+  if (round.pendingPlayers.length === 0) {
+    return completeRound(sessionId, round);
+  }
+
+  return NextResponse.json({
+    complete: false,
+    submitted: round.actions.size,
+    total: round.actions.size + round.pendingPlayers.length,
+    pendingPlayers: round.pendingPlayers,
+  });
+}
+
+// ── AI Decision Trigger ──────────────────────────────────────────────────────
+
+async function triggerAIDecisions(
+  sessionId: string,
+  round: ActionRound,
+  aiPlayers: SessionPlayer[],
+  characters: Array<{ id: string; name: string; archetype?: string; backstory?: string }>,
+  data: z.infer<typeof StartRoundSchema>
+) {
+  const decisions = await Promise.allSettled(
+    aiPlayers.map(async (player) => {
+      const character = characters.find((c) => c.id === player.characterId);
+      if (!character) {
+        throw new Error(`Character ${player.characterId} not found for AI player ${player.id}`);
+      }
+
+      const opts: CompanionDecisionOptions = {
+        sessionId,
+        characterName: character.name,
+        characterId: character.id,
+        playstyle: character.archetype ?? "adventurer",
+        personality: player.aiPersona ?? character.backstory,
+        situation: data.prompt,
+        options: data.options,
+      };
+
+      const decision = await getCompanionDecision(opts);
+
+      return { player, character, decision };
+    })
+  );
+
+  const eventBus = getEventBus();
+  const gameChannel = Channels.interrupt(sessionId);
+
+  for (const result of decisions) {
+    if (result.status === "fulfilled") {
+      const { player, character, decision } = result.value;
+
+      // Store the AI action
+      round.actions.set(player.id, {
+        playerId: player.id,
+        characterName: character.name,
+        controlType: "ai",
+        action: decision.action,
+        optionId: decision.optionId,
+        reasoning: decision.reasoning,
+        submittedAt: Date.now(),
+      });
+
+      // Remove from pending
+      const idx = round.pendingPlayers.indexOf(player.id);
+      if (idx !== -1) {
+        round.pendingPlayers.splice(idx, 1);
+      }
+
+      // Emit ACTION_SUBMITTED event
+      eventBus.publish(
+        gameChannel,
+        createEvent(
+          "ACTION_SUBMITTED",
+          gameChannel,
+          {
+            roundId: round.id,
+            playerId: player.id,
+            characterName: character.name,
+            controlType: "ai",
+          },
+          { type: "server" },
+          sessionId
+        )
+      );
+    } else {
+      console.error(`[action-round] AI decision failed:`, result.reason);
+      // On failure, submit a default action
+      const player = aiPlayers[decisions.indexOf(result)];
+      const character = characters.find((c) => c.id === player.characterId);
+
+      round.actions.set(player.id, {
+        playerId: player.id,
+        characterName: character?.name ?? player.name,
+        controlType: "ai",
+        action: "Waits and observes the situation cautiously.",
+        reasoning: "AI decision failed, using default cautious action.",
+        submittedAt: Date.now(),
+      });
+
+      const idx = round.pendingPlayers.indexOf(player.id);
+      if (idx !== -1) {
+        round.pendingPlayers.splice(idx, 1);
+      }
+
+      eventBus.publish(
+        gameChannel,
+        createEvent(
+          "ACTION_SUBMITTED",
+          gameChannel,
+          {
+            roundId: round.id,
+            playerId: player.id,
+            characterName: character?.name ?? player.name,
+            controlType: "ai",
+          },
+          { type: "server" },
+          sessionId
+        )
+      );
+    }
+  }
+
+  // Check if round is now complete (all AI done, maybe humans already submitted too)
+  if (round.pendingPlayers.length === 0 && !round.complete) {
+    completeRoundAsync(sessionId, round);
+  }
+}
+
+// ── Timeout Handler ──────────────────────────────────────────────────────────
+
+function handleTimeout(sessionId: string) {
+  const activeRounds = getActiveRounds();
+  const round = activeRounds.get(sessionId);
+
+  if (!round || round.complete) return;
+
+  console.log(`[action-round] Timeout for session ${sessionId}, auto-submitting defaults`);
+
+  // Auto-submit default actions for remaining pending players
+  for (const playerId of [...round.pendingPlayers]) {
+    round.actions.set(playerId, {
+      playerId,
+      characterName: "Unknown",
+      controlType: "human",
+      action: "Hesitates, unsure of what to do.",
+      submittedAt: Date.now(),
+    });
+  }
+  round.pendingPlayers = [];
+
+  completeRoundAsync(sessionId, round);
+}
+
+// ── Complete Round ───────────────────────────────────────────────────────────
+
+function completeRound(sessionId: string, round: ActionRound) {
+  round.complete = true;
+
+  const eventBus = getEventBus();
+  const gameChannel = Channels.interrupt(sessionId);
+  const actions = serializeActions(round.actions);
+
+  eventBus.publish(
+    gameChannel,
+    createEvent(
+      "ACTION_ROUND_COMPLETE",
+      gameChannel,
+      {
+        roundId: round.id,
+        actions,
+      },
+      { type: "server" },
+      sessionId
+    )
+  );
+
+  return NextResponse.json({
+    complete: true,
+    actions,
+  });
+}
+
+function completeRoundAsync(sessionId: string, round: ActionRound) {
+  round.complete = true;
+
+  const eventBus = getEventBus();
+  const gameChannel = Channels.interrupt(sessionId);
+  const actions = serializeActions(round.actions);
+
+  eventBus.publish(
+    gameChannel,
+    createEvent(
+      "ACTION_ROUND_COMPLETE",
+      gameChannel,
+      {
+        roundId: round.id,
+        actions,
+      },
+      { type: "server" },
+      sessionId
+    )
+  );
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function serializeActions(actions: Map<string, SubmittedAction>): SubmittedAction[] {
+  return Array.from(actions.values());
+}

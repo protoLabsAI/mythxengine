@@ -40,6 +40,7 @@ import type {
   ShopContent,
 } from "@/components/stage/types";
 import type { InterruptRequest, SelectionOption } from "@/components/interrupts/types";
+import { ActionRound } from "@/components/multiplayer/ActionRound";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -416,6 +417,7 @@ const INTERACTIVE_TOOLS = new Set([
   "requestPlayerAction",
   "requestConfirmation",
   "requestSelection",
+  "requestPartyActions",
 ]);
 
 // ─── Interactive Tool Part Components ───────────────────────────────────────
@@ -761,6 +763,119 @@ function SelectionToolPart({
   );
 }
 
+// ─── Party Actions Tool Part ─────────────────────────────────────────────────
+
+function PartyActionsToolPart({
+  args,
+  toolCallId,
+  state,
+  addToolOutput,
+  sessionId,
+}: {
+  args: ToolArgs;
+  toolCallId: string;
+  state: string;
+  addToolOutput: GameChatMessagesProps["addToolOutput"];
+  sessionId?: string;
+}) {
+  const [roundStarted, setRoundStarted] = useState(false);
+  const [roundError, setRoundError] = useState<string | null>(null);
+  const startedRef = useRef(false);
+
+  // Read playerId + characterName from session storage
+  const playerId =
+    typeof window !== "undefined" && sessionId
+      ? (sessionStorage.getItem(`session:${sessionId}:playerId`) ?? "")
+      : "";
+  const characterName =
+    typeof window !== "undefined" && sessionId
+      ? (sessionStorage.getItem(`session:${sessionId}:characterName`) ?? "Adventurer")
+      : "Adventurer";
+
+  // Auto-start the action round when tool appears with input available
+  useEffect(() => {
+    if (!sessionId || startedRef.current || isToolComplete(state) || isToolLoading(state)) return;
+    startedRef.current = true;
+
+    fetch(`/api/sessions/${sessionId}/action-round`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "start",
+        prompt: args.prompt as string,
+        options: args.options as
+          | Array<{ id: string; label: string; description?: string }>
+          | undefined,
+        allowFreeText: (args.allowFreeText as boolean) ?? true,
+        timeoutSeconds: (args.timeoutSeconds as number) ?? 60,
+      }),
+    })
+      .then((res) => {
+        if (res.ok) {
+          setRoundStarted(true);
+        } else if (res.status === 409) {
+          // Round already started (e.g. from a re-render) — that's fine
+          setRoundStarted(true);
+        } else {
+          return res.text().then((text) => {
+            setRoundError(text);
+          });
+        }
+      })
+      .catch((err) => {
+        setRoundError(err instanceof Error ? err.message : "Failed to start action round");
+      });
+  }, [sessionId, state, args.prompt, args.options, args.allowFreeText, args.timeoutSeconds]);
+
+  // If already complete, show summary
+  if (isToolComplete(state)) {
+    return (
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
+          Party actions resolved
+        </span>
+      </div>
+    );
+  }
+
+  if (roundError) {
+    return (
+      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--error)]/30 rounded-none">
+        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--error)]">
+          Action round error: {roundError}
+        </span>
+      </div>
+    );
+  }
+
+  if (!roundStarted || !sessionId) {
+    return <GenericToolLoading name="requestPartyActions" />;
+  }
+
+  return (
+    <ActionRound
+      sessionId={sessionId}
+      playerId={playerId}
+      characterName={characterName}
+      onComplete={(actions) => {
+        addToolOutput({
+          tool: "requestPartyActions",
+          toolCallId,
+          output: {
+            actions: actions.map((a) => ({
+              characterName: a.characterName,
+              action: a.action,
+              controlType: a.controlType,
+              ...(a.optionId ? { optionId: a.optionId } : {}),
+              ...(a.reasoning ? { reasoning: a.reasoning } : {}),
+            })),
+          },
+        });
+      }}
+    />
+  );
+}
+
 // ─── Tool Part Router ───────────────────────────────────────────────────────
 
 function ToolPartRenderer({
@@ -844,6 +959,16 @@ function ToolPartRenderer({
             toolCallId={toolCallId}
             state={state}
             addToolOutput={addToolOutput}
+          />
+        );
+      case "requestPartyActions":
+        return (
+          <PartyActionsToolPart
+            args={args}
+            toolCallId={toolCallId}
+            state={state}
+            addToolOutput={addToolOutput}
+            sessionId={sessionId}
           />
         );
     }
