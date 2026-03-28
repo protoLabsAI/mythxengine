@@ -9,6 +9,7 @@ import { getActManager } from "@/lib/sqlite-tool-context";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { generateText } from "ai";
 import { getEventBus } from "@/server/eventBus";
+import { getTelemetryConfig } from "@/lib/langfuse";
 
 interface MessageLike {
   role?: string;
@@ -55,6 +56,7 @@ export async function generateActSummary(
 Respond ONLY with valid JSON, no markdown.`,
       prompt: `Summarize this game session act:\n\n${textContent.slice(0, 8000)}`,
       maxOutputTokens: 300,
+      ...getTelemetryConfig("act-summary", { sessionId, actNumber }),
     });
 
     let title: string | undefined;

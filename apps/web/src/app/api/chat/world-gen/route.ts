@@ -24,6 +24,7 @@ import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { buildWorldGenSystemPrompt } from "../system-prompt";
+import { getTelemetryConfig } from "@/lib/langfuse";
 
 export async function POST(req: Request) {
   try {
@@ -93,6 +94,7 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(30),
+      ...getTelemetryConfig("chat-worldgen", { sessionId }),
     });
 
     return result.toUIMessageStreamResponse();

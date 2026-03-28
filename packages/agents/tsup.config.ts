@@ -18,6 +18,7 @@ export default defineConfig({
     "@langchain/anthropic",
     "@langchain/core",
     "@langchain/langgraph",
+    "@langfuse/langchain",
     "@rpg-mcp/engine",
     "@rpg-mcp/prompts",
     "@rpg-mcp/tools",

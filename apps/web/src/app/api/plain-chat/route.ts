@@ -14,6 +14,7 @@
 
 import { streamText } from "ai";
 import { getAnthropicModel } from "@/lib/ai-provider";
+import { getTelemetryConfig } from "@/lib/langfuse";
 
 const SYSTEM_PROMPT = `You are MythxEngine Assistant, a helpful AI companion for tabletop RPG players and game masters.
 
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
       model,
       system: SYSTEM_PROMPT,
       messages: modelMessages,
+      ...getTelemetryConfig("chat-plain"),
     });
 
     return result.toUIMessageStreamResponse();

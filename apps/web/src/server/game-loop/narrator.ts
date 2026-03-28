@@ -17,6 +17,7 @@ import { generateText } from "ai";
 import type { ToolContext } from "@rpg-mcp/types";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { getEventBus, Channels, createEvent } from "../eventBus";
+import { getTelemetryConfig } from "@/lib/langfuse";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -250,6 +251,7 @@ async function generateNarrative(
     model,
     prompt,
     maxOutputTokens: 256,
+    ...getTelemetryConfig("narrator", { sessionId }),
   });
 
   const narrative = text.trim();

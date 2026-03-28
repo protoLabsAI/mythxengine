@@ -7,6 +7,7 @@
 
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { CallbackHandler as LangfuseCallbackHandler } from "@langfuse/langchain";
 import {
   parseSeedXML,
   parseArchetypesXML,
@@ -102,6 +103,28 @@ async function publishProgress(
 
 function getModel(): BaseChatModel {
   return getModelForRole("world-generator", { maxTokens: 16000 });
+}
+
+// ============================================================================
+// Langfuse Tracing
+// ============================================================================
+
+function createLangfuseHandler(opts: {
+  name: string;
+  sessionId: string;
+  metadata?: Record<string, unknown>;
+}): LangfuseCallbackHandler | null {
+  const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
+  const secretKey = process.env.LANGFUSE_SECRET_KEY;
+  if (!publicKey || !secretKey) return null;
+  return new LangfuseCallbackHandler({
+    publicKey,
+    secretKey,
+    baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
+    sessionId: opts.sessionId,
+    traceName: opts.name,
+    metadata: opts.metadata,
+  });
 }
 
 // ============================================================================
@@ -249,8 +272,17 @@ Output ONLY valid XML in the <seed> format. No markdown, no explanation.
   </arc_seeds>
 </seed>`;
 
+    const handler = createLangfuseHandler({
+      name: "world-gen:seed",
+      sessionId: packId,
+      metadata: { tier },
+    });
     const model = getModel();
-    const response = await model.invoke([{ role: "user", content: seedPrompt }]);
+    const response = await model.invoke(
+      [{ role: "user", content: seedPrompt }],
+      handler ? { callbacks: [handler] } : undefined
+    );
+    handler?.flushAsync().catch(() => {});
     const content =
       typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
@@ -329,8 +361,17 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
 
     const archetypes = await withRetry(
       async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:archetypes",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
         const model = getModel();
-        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -400,8 +441,17 @@ Output ONLY valid XML in the <monsters> format shown above.`;
 
     const monsters = await withRetry(
       async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:monsters",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
         const model = getModel();
-        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -469,8 +519,17 @@ Output ONLY valid XML in the <items> format shown above.`;
 
     const items = await withRetry(
       async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:items",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
         const model = getModel();
-        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -544,8 +603,17 @@ Output ONLY valid XML in the <encounters> format shown above.`;
 
     const encounters = await withRetry(
       async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:encounters",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
         const model = getModel();
-        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -614,8 +682,17 @@ Output ONLY valid XML in the <locations> format shown above.`;
 
     const locations = await withRetry(
       async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:locations",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
         const model = getModel();
-        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -689,8 +766,17 @@ Output ONLY valid XML in the <npcs> format shown above.`;
 
     const npcs = await withRetry(
       async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:npcs",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
         const model = getModel();
-        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -773,8 +859,17 @@ Output ONLY valid XML:
   </resolution_patterns>
 </narrative>`;
 
+    const handler = createLangfuseHandler({
+      name: "world-gen:narrative",
+      sessionId: packId,
+      metadata: { tier },
+    });
     const model = getModel();
-    const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+    const response = await model.invoke(
+      [{ role: "user", content: fullPrompt }],
+      handler ? { callbacks: [handler] } : undefined
+    );
+    handler?.flushAsync().catch(() => {});
     const content =
       typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
@@ -898,8 +993,17 @@ Output ONLY valid XML in the <situations> format shown above.`;
 
     const situations = await withRetry(
       async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:situations",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
         const model = getModel();
-        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -982,8 +1086,17 @@ Output ONLY valid XML in the <arcs> format shown above.`;
 
     const arcs = await withRetry(
       async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:arcs",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
         const model = getModel();
-        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
