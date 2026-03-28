@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { getDb, getWorldMeta, updateWorldGeneration } from "@rpg-mcp/storage";
 import { getModel } from "@/lib/ai-provider";
+import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { z } from "zod";
 import {
   createWorldGenWorkflow,
@@ -111,6 +112,29 @@ function updateWorldsDoc(
 }
 
 /**
+ * Generate images for all entity types in a world pack.
+ * Runs after assembly — calls the generate_world_images shared tool.
+ */
+async function generateWorldImages(packId: string): Promise<void> {
+  console.log(`[generate/run] Starting image generation for ${packId}...`);
+  const ctx = createSqliteToolContext();
+
+  try {
+    const { generateWorldImagesTool } = await import("@rpg-mcp/tools");
+    const result = await generateWorldImagesTool.handler(
+      { packId, entityTypes: ["archetype", "npc", "monster", "location", "item", "faction"] },
+      ctx
+    );
+    const r = result as { generated?: number; cached?: number; failed?: number };
+    console.log(
+      `[generate/run] Image generation complete: ${r.generated ?? 0} generated, ${r.cached ?? 0} cached, ${r.failed ?? 0} failed`
+    );
+  } catch (err) {
+    console.error("[generate/run] Image generation error:", err);
+  }
+}
+
+/**
  * Run the world generation workflow
  */
 async function runWorldGeneration(
@@ -203,6 +227,11 @@ async function runWorldGeneration(
         status: "draft",
         compiled: worldPack,
       });
+
+      // Generate images for all entity types (runs in background — don't block)
+      generateWorldImages(packId).catch((err) =>
+        console.error(`[generate/run] Image generation failed for ${packId}:`, err)
+      );
 
       await publishProgress(packId, "complete", 100, "World generation complete!", {
         name: worldPack.meta.name,
