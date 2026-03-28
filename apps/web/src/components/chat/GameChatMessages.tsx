@@ -24,6 +24,7 @@ import { RestResultCard, type CharacterRestDisplay } from "@/components/game-eve
 import type { RestResultCardProps } from "@/components/game-events/RestResultCard";
 import { InventoryChangeCard } from "@/components/game-events/InventoryChangeCard";
 import { ImageCard } from "@/components/game-events/ImageCard";
+import { PrivateRevealCard } from "@/components/game-events/PrivateRevealCard";
 
 // Interactive stage/form components
 import { DialogueStage } from "@/components/stage/DialogueStage";
@@ -207,7 +208,8 @@ function GenericToolLoading({ name }: { name: string }) {
 function renderDisplayTool(
   toolName: string,
   args: ToolArgs,
-  status: "executing" | "complete"
+  status: "executing" | "complete",
+  sessionId?: string
 ): React.ReactNode {
   switch (toolName) {
     case "showDiceRoll":
@@ -372,6 +374,17 @@ function renderDisplayTool(
         />
       );
 
+    case "revealPrivateInfo":
+      return (
+        <PrivateRevealCard
+          targetPlayerId={args.targetPlayerId as string}
+          targetCharacterName={args.targetCharacterName as string}
+          info={args.info as string}
+          category={args.category as "observation" | "whisper" | "memory" | "intuition"}
+          sessionId={sessionId ?? ""}
+        />
+      );
+
     default:
       return null;
   }
@@ -391,6 +404,7 @@ const DISPLAY_TOOLS = new Set([
   "showSceneImage",
   "showPortrait",
   "showItemArt",
+  "revealPrivateInfo",
 ]);
 
 // ─── Set of known interactive tools ─────────────────────────────────────────
@@ -756,6 +770,7 @@ function ToolPartRenderer({
   input,
   addToolOutput,
   readOnly,
+  sessionId,
 }: {
   toolName: string;
   toolCallId: string;
@@ -763,13 +778,14 @@ function ToolPartRenderer({
   input: unknown;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
   readOnly?: boolean;
+  sessionId?: string;
 }) {
   const args = (input ?? {}) as ToolArgs;
   const status = toCardStatus(state);
 
   // Display tools -- render card component
   if (DISPLAY_TOOLS.has(toolName)) {
-    const card = renderDisplayTool(toolName, args, status);
+    const card = renderDisplayTool(toolName, args, status, sessionId);
     if (card) return <>{card}</>;
   }
 
@@ -847,6 +863,7 @@ function ToolPartRenderer({
 const MemoizedMessageRenderer = React.memo(MessageRenderer, (prev, next) => {
   // Only re-render if message content changed (by reference or parts length)
   if (prev.readOnly !== next.readOnly) return false;
+  if (prev.sessionId !== next.sessionId) return false;
   if (prev.message === next.message) return true;
   if (prev.message.id !== next.message.id) return false;
   if (prev.message.parts.length !== next.message.parts.length) return false;
@@ -864,10 +881,12 @@ function MessageRenderer({
   message,
   addToolOutput,
   readOnly,
+  sessionId,
 }: {
   message: UIMessage;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
   readOnly?: boolean;
+  sessionId?: string;
 }) {
   if (message.role === "user") {
     const text = message.parts
@@ -923,6 +942,7 @@ function MessageRenderer({
             input={input}
             addToolOutput={addToolOutput}
             readOnly={readOnly}
+            sessionId={sessionId}
           />
         );
       }
@@ -1193,6 +1213,7 @@ export function GameChatMessages({
                 message={message}
                 addToolOutput={addToolOutput}
                 readOnly={readOnly}
+                sessionId={sessionId}
               />
             </div>
           ))

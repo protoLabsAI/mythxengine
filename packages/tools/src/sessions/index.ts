@@ -16,6 +16,12 @@ export {
   type SetPlayModeInput,
   type SetPlayModeOutput,
 } from "./set-play-mode.js";
+export {
+  updatePacingStateTool,
+  UpdatePacingStateInputSchema,
+  type UpdatePacingStateInput,
+  type UpdatePacingStateOutput,
+} from "./update-pacing-state.js";
 
 import { listSessionsTool } from "./list-sessions.js";
 import { createSessionTool } from "./create-session.js";
@@ -24,6 +30,7 @@ import { addNoteTool } from "./add-note.js";
 import { searchNotesTool } from "./search-notes.js";
 import { deleteSessionTool } from "./delete-session.js";
 import { setPlayModeTool } from "./set-play-mode.js";
+import { updatePacingStateTool } from "./update-pacing-state.js";
 
 /**
  * All session tools
@@ -36,4 +43,5 @@ export const sessionTools = [
   searchNotesTool,
   deleteSessionTool,
   setPlayModeTool,
+  updatePacingStateTool,
 ];

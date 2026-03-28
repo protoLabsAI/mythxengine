@@ -10,6 +10,7 @@ import { NarrativeChat } from "@/components/game/NarrativeChat";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { ToolActivityLog } from "@/components/game-events/ToolActivityLog";
+import { ChorusChannel } from "@/components/multiplayer/ChorusChannel";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { typo, pixelSurface } from "@/lib/styles";
@@ -108,6 +109,13 @@ export function SoloView({
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
 
+  // Read playerId from sessionStorage — avoids prop-drilling and ensures
+  // the correct player ID is always used even if the parent doesn't pass it
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  useEffect(() => {
+    setPlayerId(sessionStorage.getItem(`session:${sessionId}:playerId`));
+  }, [sessionId]);
+
   const { combat, time } = state;
   const myCharacter = getCharacter(characterId);
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
@@ -116,6 +124,7 @@ export function SoloView({
   // ── Join code (for host badge) ─────────────────────────────────────────────
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const [hasAIPlayers, setHasAIPlayers] = useState(false);
+  const [hasMultipleHumanPlayers, setHasMultipleHumanPlayers] = useState(false);
 
   const refreshSwitchControl = useCallback(() => {
     fetch(`/api/sessions/${sessionId}/switch-control`)
@@ -125,6 +134,11 @@ export function SoloView({
         setJoinCode(data.joinCode ?? null);
         const players = Array.isArray(data.players) ? data.players : [];
         setHasAIPlayers(players.some((p: { controlType: string }) => p.controlType === "ai"));
+        const humanCount = players.filter(
+          (p: { controlType: string; role?: string }) =>
+            p.controlType === "human" && p.role !== "gm"
+        ).length;
+        setHasMultipleHumanPlayers(humanCount > 1);
       })
       .catch(() => {
         /* non-fatal */
@@ -208,7 +222,7 @@ export function SoloView({
           </div>
         )}
 
-        <div className="flex-1 overflow-hidden min-w-0">
+        <div className="flex-1 overflow-hidden min-w-0 flex flex-col">
           <NarrativeChat
             messages={messages}
             sendMessage={sendMessage}
@@ -217,10 +231,18 @@ export function SoloView({
             stop={stop}
             addToolOutput={addToolOutput}
             isMyTurn={isMyTurn}
-            className="h-full"
+            className="flex-1 min-h-0"
             sessionId={sessionId}
             readOnly={readOnly}
           />
+          {/* Chorus channel — visible in multiplayer sessions */}
+          {hasMultipleHumanPlayers && playerId && myCharacter && (
+            <ChorusChannel
+              sessionId={sessionId}
+              characterName={myCharacter.name}
+              playerId={playerId}
+            />
+          )}
         </div>
 
         <GameLogDrawer

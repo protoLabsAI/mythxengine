@@ -220,6 +220,39 @@ export interface NPCRelationship {
 }
 
 /**
+ * Per-character knowledge entry for multiplayer asymmetric information
+ */
+export interface CharacterKnowledge {
+  knownFacts: Array<{
+    id: string;
+    topic: string;
+    fact: string;
+    source: "witnessed" | "told" | "deduced" | "private";
+    learnedAt: string;
+    confidential: boolean;
+  }>;
+  visitedLocations: string[];
+  npcEncounters: Record<string, { interactions: number; reputation: number }>;
+  secrets: Array<{ id: string; content: string; sharedWith: string[] }>;
+}
+
+/**
+ * AI Director-style narrative pacing state
+ */
+export interface PacingState {
+  currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
+  tensionLevel: number; // 0-100
+  perPlayerSpotlight: Record<
+    string,
+    {
+      lastSpotlightAt: string;
+      totalBeats: number;
+    }
+  >;
+  sceneBeatCount: number;
+}
+
+/**
  * Full session state for persistence
  */
 export interface SessionState {
@@ -278,12 +311,19 @@ export interface SessionState {
   /** ID of the active world pack (for rules context) */
   worldPackId?: string;
 
+  // Multiplayer asymmetric information (optional, backwards compatible)
+  /** Per-character knowledge tracking for multiplayer asymmetric information */
+  characterKnowledge?: Record<string, CharacterKnowledge>;
+
   // Party inventory (shared loot/items)
   /** Shared party inventory for items not assigned to specific characters */
   partyInventory?: {
     items: Item[];
     gold: number;
   };
+
+  /** AI Director-style narrative pacing state */
+  pacingState?: PacingState;
 }
 
 /**

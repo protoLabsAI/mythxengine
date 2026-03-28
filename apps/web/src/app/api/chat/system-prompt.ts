@@ -127,6 +127,35 @@ export interface BuildSystemPromptOptions {
   worldSummary?: string | null;
   /** Number of messages in current active act — used for scene transition nudge */
   actMessageCount?: number;
+  /** Human-controlled players in the session */
+  humanPlayers?: Array<{ name: string; characterName: string; characterId: string }>;
+  /** AI-controlled companions in the session */
+  aiCompanions?: Array<{ name: string; characterName: string; playstyle: string }>;
+  /** Companion internal states — loyalty, mood, opinions, and loyalty triggers for AI companions */
+  companionStates?: Array<{
+    characterId: string;
+    characterName: string;
+    playstyle: string;
+    loyalty: number;
+    mood: string;
+    grievances: string[];
+    disagreements: string[];
+    behaviorHint: string;
+    loyaltyTriggers?: Array<{
+      id: string;
+      condition: string;
+      effect: "increase" | "decrease" | "betray" | "sacrifice";
+      magnitude: number;
+      fired: boolean;
+    }>;
+  }>;
+  /** Narrative pacing state from session — injected to guide AI Director behavior */
+  pacingState?: {
+    currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
+    tensionLevel: number;
+    perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
+    sceneBeatCount: number;
+  } | null;
 }
 
 /**
@@ -219,6 +248,119 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   // 8. Assist mode (always)
   const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
   systemPrompt += "\n\n---\n\n" + assistModePrompt;
+
+  // Multiplayer mode guidance
+  if (options.humanPlayers && options.humanPlayers.length > 1) {
+    const playerList = options.humanPlayers
+      .map((p) => `- ${p.characterName} (played by ${p.name})`)
+      .join("\n");
+    const companionList = (options.aiCompanions ?? [])
+      .map((c) => `- ${c.characterName} (AI, ${c.playstyle})`)
+      .join("\n");
+
+    systemPrompt += "\n\n---\n\n";
+    systemPrompt += "## Multiplayer Session\n\n";
+    systemPrompt += `**Human Players:**\n${playerList}\n\n`;
+    if (companionList) {
+      systemPrompt += `**AI Companions:**\n${companionList}\n\n`;
+    }
+    systemPrompt += `### Action Mode Selection\n`;
+    systemPrompt += `- Use \`requestPartyActions\` for group decisions where ALL characters should act simultaneously\n`;
+    systemPrompt += `- Use \`requestSelection\` or \`requestPlayerAction\` for individual spotlight moments\n`;
+    systemPrompt += `- Frame group prompts so every character has agency — don't single one player out unless dramatically appropriate\n`;
+    systemPrompt += `- When resolving simultaneous actions, narrate ALL characters' actions together in one dramatic sequence\n`;
+    systemPrompt += `- Rotate spotlight attention — track who has been featured recently and give quiet players moments\n\n`;
+    systemPrompt += `### Companion Behavior\n`;
+    systemPrompt += `AI companions are first-class characters with personalities:\n`;
+    systemPrompt += `- They voice opinions during planning ("I don't like this plan")\n`;
+    systemPrompt += `- They react emotionally to events\n`;
+    systemPrompt += `- They occasionally disagree or refuse\n`;
+    systemPrompt += `- Their actions reflect their playstyle\n`;
+  }
+
+  // Companion internal state section (if any companions have tracked state)
+  if (options.companionStates && options.companionStates.length > 0) {
+    systemPrompt += "\n\n---\n\n";
+    systemPrompt += "### Companion Internal States\n\n";
+    for (const c of options.companionStates) {
+      systemPrompt += `**${c.characterName}** (${c.playstyle})\n`;
+      systemPrompt += `- Loyalty: ${c.loyalty}/100\n`;
+      systemPrompt += `- Mood: ${c.mood}\n`;
+      if (c.grievances.length > 0) {
+        systemPrompt += `- Grievances: ${c.grievances.join("; ")}\n`;
+      }
+      if (c.disagreements.length > 0) {
+        systemPrompt += `- Disagreements: ${c.disagreements.join("; ")}\n`;
+      }
+      systemPrompt += `- Will likely: ${c.behaviorHint}\n`;
+      // Loyalty triggers — show unfired ones + fired betray triggers (betrayal is ongoing)
+      const pendingTriggers = (c.loyaltyTriggers ?? []).filter((t) => !t.fired);
+      const activeBetrayals = (c.loyaltyTriggers ?? []).filter(
+        (t) => t.fired && t.effect === "betray"
+      );
+      if (pendingTriggers.length > 0) {
+        systemPrompt += `- Loyalty Triggers (evaluate after each narrative beat):\n`;
+        for (const trigger of pendingTriggers) {
+          systemPrompt += `  - [${trigger.condition}] → ${trigger.effect} (magnitude: ${trigger.magnitude}) — call \`update_companion_state\` with sessionId, characterId: "${c.characterId}", fireTrigger: "${trigger.id}"\n`;
+        }
+        systemPrompt += `  Betrayals should be subtle and build over multiple scenes.\n`;
+      }
+      if (activeBetrayals.length > 0) {
+        systemPrompt += `- Active Betrayals (already fired — companion is acting against party):\n`;
+        for (const trigger of activeBetrayals) {
+          systemPrompt += `  - [${trigger.condition}] — companion is pursuing this hidden agenda\n`;
+        }
+      }
+      systemPrompt += "\n";
+    }
+    systemPrompt += `When narrating companion actions, reflect their current state. Use \`update_companion_state\` after events that would affect loyalty or opinions.\n`;
+  }
+
+  // Narrative pacing state
+  if (options.pacingState && phase === "gameplay") {
+    const ps = options.pacingState;
+    systemPrompt += "\n\n---\n\n";
+    systemPrompt += "## Narrative Pacing\n";
+    systemPrompt += `Current phase: ${ps.currentPhase.toUpperCase()}\n`;
+    systemPrompt += `Tension: ${ps.tensionLevel}/100\n`;
+    systemPrompt += `Scene beats: ${ps.sceneBeatCount}\n`;
+
+    // Find spotlight deficit — players with fewest beats or never spotlighted
+    const players = sessionSnapshot?.players as
+      | Record<string, { name?: string; controlType?: string; role?: string }>
+      | undefined;
+    if (players) {
+      const humanPCIds = Object.entries(players)
+        .filter(([, p]) => p.controlType === "human" && p.role !== "gm")
+        .map(([id]) => id);
+
+      if (humanPCIds.length > 0) {
+        const sorted = humanPCIds
+          .map((id) => ({
+            id,
+            name: players[id]?.name ?? id,
+            beats: ps.perPlayerSpotlight[id]?.totalBeats ?? 0,
+          }))
+          .sort((a, b) => a.beats - b.beats);
+
+        const leastSpotlit = sorted[0];
+        if (leastSpotlit) {
+          systemPrompt += `Spotlight deficit: ${leastSpotlit.name} (${leastSpotlit.beats} beats — needs more screen time)\n`;
+        }
+      }
+    }
+
+    // Phase-appropriate pacing guidance
+    const phaseGuidance: Record<string, string> = {
+      setup: "Establish the world and characters — build investment before raising stakes",
+      rising: "Escalate tension through complications, revelations, and meaningful choices",
+      peak: "Deliver on the buildup — high stakes, dramatic confrontations, pivotal moments",
+      resolution: "Let consequences land and give characters room to breathe and reflect",
+      decompression: "Wind down — celebrate victories, acknowledge losses, set up future threads",
+    };
+    systemPrompt += `Pacing guidance: ${phaseGuidance[ps.currentPhase] ?? "Follow the story's natural rhythm"}\n`;
+    systemPrompt += `\nAfter each narrative beat, call \`update_pacing_state\` to track tension and spotlight.\n`;
+  }
 
   // Scene transition nudge when current act is getting long
   if (options.actMessageCount && options.actMessageCount > 40 && phase === "gameplay") {
