@@ -123,7 +123,7 @@ export function JoinSession({
         setLoading(false);
       }
     },
-    [joinCode, displayName, onJoined, autoNavigate, router]
+    [joinCode, displayName, targetPlayerId, onJoined, autoNavigate, router]
   );
 
   return (
@@ -136,6 +136,22 @@ export function JoinSession({
             Join Session
           </h2>
         </div>
+
+        {/* Character takeover banner */}
+        {targetPlayerId && (
+          <div
+            className="mb-4 px-3 py-2 border border-[var(--accent)]/40 bg-[var(--surface-elevated)]"
+            role="note"
+          >
+            <p className="font-pixel text-[9px] uppercase tracking-wider text-[var(--accent)] mb-0.5">
+              Taking over an AI companion
+            </p>
+            <p className="font-pixel text-[9px] text-[var(--foreground-muted)]">
+              You&apos;ll step into an existing character&apos;s role. Their name and stats carry
+              over — only control switches to you.
+            </p>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Join code field */}
