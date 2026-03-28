@@ -93,7 +93,8 @@ export function PCControlPanel({ sessionId, className }: PCControlPanelProps) {
         setCopiedId(playerId);
         setTimeout(() => setCopiedId((prev) => (prev === playerId ? null : prev)), 2000);
       } catch {
-        // silent — clipboard write failed (e.g. non-https)
+        // Clipboard failed (e.g. non-https) — fallback to prompt
+        window.prompt("Copy this invite link:", url);
       }
     },
     [joinCode]

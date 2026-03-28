@@ -52,10 +52,15 @@ function JoinCodeBadge({ joinCode }: JoinBadgeProps) {
 
   const handleCopy = useCallback(() => {
     const url = `${window.location.origin}/join?code=${joinCode}`;
-    navigator.clipboard.writeText(url).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {
+        window.prompt("Copy this invite link:", url);
+      });
   }, [joinCode]);
 
   return (
@@ -109,7 +114,7 @@ export function SoloView({
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const [hasAIPlayers, setHasAIPlayers] = useState(false);
 
-  useEffect(() => {
+  const refreshSwitchControl = useCallback(() => {
     fetch(`/api/sessions/${sessionId}/switch-control`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -122,6 +127,10 @@ export function SoloView({
         /* non-fatal */
       });
   }, [sessionId]);
+
+  useEffect(() => {
+    refreshSwitchControl();
+  }, [refreshSwitchControl]);
 
   // ── Player join toast ──────────────────────────────────────────────────────
   const [toasts, setToasts] = useState<JoinToast[]>([]);
@@ -144,21 +153,10 @@ export function SoloView({
       };
       if (payload.controlType === "human" && payload.playerName) {
         addToast(payload.playerName);
-        // Refresh join code + AI player status after a join
-        fetch(`/api/sessions/${sessionId}/switch-control`)
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (!data) return;
-            setJoinCode(data.joinCode ?? null);
-            const players = Array.isArray(data.players) ? data.players : [];
-            setHasAIPlayers(players.some((p: { controlType: string }) => p.controlType === "ai"));
-          })
-          .catch(() => {
-            /* non-fatal */
-          });
+        refreshSwitchControl();
       }
     },
-    [addToast, sessionId]
+    [addToast, refreshSwitchControl]
   );
 
   useEventListener(`session:${sessionId}:state`, handlePlayerUpdated);
