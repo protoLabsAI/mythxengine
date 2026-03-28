@@ -201,6 +201,20 @@ export function getClientTools(): ToolSet {
       execute: async (args) => args,
     }),
 
+    revealPrivateInfo: tool({
+      description:
+        "Reveal private information to a specific player. Only that player sees the content. Others see a generic placeholder. Use for observations, whispers, memories, and intuitions.",
+      inputSchema: z.object({
+        targetPlayerId: z.string().describe("Player ID who receives the private info"),
+        targetCharacterName: z.string().describe("Character name for display"),
+        info: z.string().describe("The private information content"),
+        category: z
+          .enum(["observation", "whisper", "memory", "intuition"])
+          .describe("Type of private revelation"),
+      }),
+      execute: async (args) => args,
+    }),
+
     // ─── Interactive Tools (blocking, wait for player response) ──────
     showDialogue: tool({
       description:
