@@ -336,6 +336,12 @@ export async function POST(req: Request) {
       pacingState,
     });
 
+    console.log(
+      `[/api/chat] Session: ${sessionId}, Phase: ${phase}, ` +
+        `HumanPlayers: ${humanPlayers?.length ?? 0}, AICompanions: ${aiCompanions?.length ?? 0}, ` +
+        `Tools: ${Object.keys(tools).length}`
+    );
+
     // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.
     // Messages arrive in UIMessage format (parts[]) from DefaultChatTransport.
     const filteredUIMessages = messages.filter(

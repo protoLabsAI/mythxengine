@@ -264,12 +264,13 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     if (companionList) {
       systemPrompt += `**AI Companions:**\n${companionList}\n\n`;
     }
-    systemPrompt += `### Action Mode Selection\n`;
-    systemPrompt += `- Use \`requestPartyActions\` for group decisions where ALL characters should act simultaneously\n`;
-    systemPrompt += `- Use \`requestSelection\` or \`requestPlayerAction\` for individual spotlight moments\n`;
-    systemPrompt += `- Frame group prompts so every character has agency — don't single one player out unless dramatically appropriate\n`;
-    systemPrompt += `- When resolving simultaneous actions, narrate ALL characters' actions together in one dramatic sequence\n`;
-    systemPrompt += `- Rotate spotlight attention — track who has been featured recently and give quiet players moments\n\n`;
+    systemPrompt += `### CRITICAL: Action Mode for Multiplayer\n\n`;
+    systemPrompt += `**You MUST use \`requestPartyActions\` at EVERY decision point.** This is a multiplayer session — ALL human players need to be prompted for their actions simultaneously.\n\n`;
+    systemPrompt += `- At every decision point, call \`requestPartyActions\` with a prompt that addresses ALL characters\n`;
+    systemPrompt += `- Frame prompts as "What does your party do?" or "What does each of you do?" — not directed at one character\n`;
+    systemPrompt += `- When resolving, narrate ALL characters' actions together in one dramatic sequence\n`;
+    systemPrompt += `- NEVER use \`requestPlayerAction\` or \`requestSelection\` unless you are specifically spotlighting ONE character for a personal, intimate moment\n`;
+    systemPrompt += `- Rotate spotlight — if you spotlight one player, the next decision should involve everyone\n\n`;
     systemPrompt += `### Companion Behavior\n`;
     systemPrompt += `AI companions are first-class characters with personalities:\n`;
     systemPrompt += `- They voice opinions during planning ("I don't like this plan")\n`;

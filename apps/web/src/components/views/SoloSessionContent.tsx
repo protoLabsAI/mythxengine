@@ -122,8 +122,10 @@ function HostSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   const { state } = useGameState();
   // Prefer worldPackId from loaded session state, fall back to prop, then "solo"
   const resolvedWorldId = state.worldPackId ?? worldId ?? "solo";
-  const { sendMessage, messages, isStreaming, status, stop, addToolOutput, setMessages } =
-    useRpgAgent(sessionId, resolvedWorldId);
+  const { sendMessage, messages, isStreaming, status, stop, addToolOutput } = useRpgAgent(
+    sessionId,
+    resolvedWorldId
+  );
 
   // Subscribe to WebSocket events for real-time state sync
   useGameStateSync(sessionId);
@@ -149,11 +151,6 @@ function HostSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
       startMessageSentRef.current = true;
 
       try {
-        // Clear any stale messages from useChat's internal cache.
-        // AI SDK v6 validates the entire message array on sendMessage(),
-        // and stale messages from prior sessions can cause schema errors.
-        setMessages([]);
-
         const hasCharacters = state.characters && state.characters.length > 0;
         // A session is "continued" only if it has characters AND has progressed
         // past initial setup (time advanced beyond default 6:00 AM Day 1).
