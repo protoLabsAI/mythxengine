@@ -11,14 +11,9 @@
  */
 
 import { ChatAnthropic } from "@langchain/anthropic";
-import Anthropic from "@anthropic-ai/sdk";
 import { ChatOpenAI } from "@langchain/openai";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { homedir } from "node:os";
-import { execSync } from "node:child_process";
 import { resolveTierConfig, resolveModelId } from "./llm-config-schema.js";
 
 /**
@@ -119,48 +114,6 @@ export const ModelOptionsSchema = z.object({
 export type ModelOptions = z.infer<typeof ModelOptionsSchema>;
 
 /**
- * Resolve Claude CLI OAuth token or macOS Keychain credential.
- * Returns undefined if no CLI auth is available.
- */
-function resolveClaudeCliToken(): string | undefined {
-  // Try Claude CLI OAuth file
-  try {
-    const credPath = join(homedir(), ".claude", ".credentials.json");
-    const raw = readFileSync(credPath, "utf-8");
-    const creds = JSON.parse(raw);
-    if (creds.claudeAiOauth?.accessToken) {
-      return creds.claudeAiOauth.accessToken;
-    }
-  } catch {
-    // continue
-  }
-
-  // Try ANTHROPIC_AUTH_TOKEN env var
-  if (process.env.ANTHROPIC_AUTH_TOKEN) {
-    return process.env.ANTHROPIC_AUTH_TOKEN;
-  }
-
-  // Try macOS Keychain
-  if (process.platform === "darwin") {
-    try {
-      const raw = execSync('security find-generic-password -s "Claude Code-credentials" -w', {
-        encoding: "utf-8",
-        timeout: 5000,
-        stdio: ["pipe", "pipe", "pipe"],
-      }).trim();
-      const creds = JSON.parse(raw);
-      if (creds.claudeAiOauth?.accessToken) {
-        return creds.claudeAiOauth.accessToken;
-      }
-    } catch {
-      // Keychain entry not found
-    }
-  }
-
-  return undefined;
-}
-
-/**
  * Get a configured model instance for a specific agent role
  *
  * Model selection priority (highest to lowest):
@@ -227,15 +180,12 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
     });
   }
 
-  // Anthropic provider — credential chain: env vars → CLI OAuth → Keychain
+  // Anthropic provider
   const anthropicApiKey =
     process.env[roleApiKeyEnv] ||
     process.env[tierApiKeyEnv] ||
     validatedOptions?.apiKey ||
     process.env.ANTHROPIC_API_KEY;
-
-  // If no API key, try OAuth token (CLI auth / Keychain)
-  const oauthToken = !anthropicApiKey ? resolveClaudeCliToken() : undefined;
 
   const clientOptions =
     tierConfig.baseUrl || tierConfig.headers
@@ -244,27 +194,6 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
           ...(tierConfig.headers ? { defaultHeaders: tierConfig.headers } : {}),
         }
       : undefined;
-
-  if (oauthToken) {
-    // OAuth path: use createClient to bypass ChatAnthropic's apiKey requirement.
-    // The raw @anthropic-ai/sdk doesn't support authToken — set Authorization header manually.
-    return new ChatAnthropic({
-      model: modelName,
-      temperature,
-      maxTokens,
-      createClient: (opts) =>
-        new Anthropic({
-          ...opts,
-          apiKey: "oauth-placeholder", // Required by SDK but overridden by Authorization header
-          defaultHeaders: {
-            Authorization: `Bearer ${oauthToken}`,
-            "anthropic-beta": "oauth-2025-04-20",
-            ...tierConfig.headers,
-          },
-          ...(tierConfig.baseUrl ? { baseURL: tierConfig.baseUrl } : {}),
-        }),
-    });
-  }
 
   return new ChatAnthropic({
     model: modelName,
