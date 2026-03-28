@@ -10,11 +10,7 @@ export {
   type CreatePlayerOutput,
 } from "./create-player.js";
 
-export {
-  getPlayerTool,
-  type GetPlayerInput,
-  type GetPlayerOutput,
-} from "./get-player.js";
+export { getPlayerTool, type GetPlayerInput, type GetPlayerOutput } from "./get-player.js";
 
 export {
   listPlayersTool,
@@ -41,12 +37,19 @@ export {
   type AssignCharacterOutput,
 } from "./assign-character.js";
 
+export {
+  updateCompanionStateTool,
+  type UpdateCompanionStateInput,
+  type UpdateCompanionStateOutput,
+} from "./update-companion-state.js";
+
 import { createPlayerTool } from "./create-player.js";
 import { getPlayerTool } from "./get-player.js";
 import { listPlayersTool } from "./list-players.js";
 import { updatePlayerTool } from "./update-player.js";
 import { deletePlayerTool } from "./delete-player.js";
 import { assignCharacterTool } from "./assign-character.js";
+import { updateCompanionStateTool } from "./update-companion-state.js";
 
 /**
  * All player tools
@@ -58,4 +61,5 @@ export const playerTools = [
   updatePlayerTool,
   deletePlayerTool,
   assignCharacterTool,
+  updateCompanionStateTool,
 ];

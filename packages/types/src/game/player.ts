@@ -74,6 +74,8 @@ export interface Player {
   aiPersona?: PlayerAIPersona;
   /** Pending action awaiting input (only for human players) */
   pendingAction?: PendingPlayerAction;
+  /** Dynamic internal state for AI companions (loyalty, opinions, memories) */
+  companionState?: CompanionState;
   /** When this player joined */
   joinedAt: string;
   /** Last activity timestamp */
@@ -103,6 +105,39 @@ export interface TurnState {
   waitingForHumanInput: boolean;
   /** When turns started */
   startedAt: string;
+}
+
+/**
+ * AI companion's dynamic internal state — tracks loyalty, mood, and memories
+ * so the GM can reflect evolving relationships and attitudes over time.
+ */
+export interface CompanionState {
+  loyalty: {
+    /** Overall party loyalty (0–100) */
+    toParty: number;
+    /** Per-player trust keyed by player ID (0–100 each) */
+    toPlayers: Record<string, number>;
+    /** Hidden agenda the companion is pursuing, or null if none */
+    hiddenAgenda: string | null;
+  };
+  opinions: {
+    /** Current emotional state / mood descriptor */
+    currentMood: string;
+    /** Things the companion resents or holds against the party */
+    grievances: string[];
+    /** Things the companion genuinely admires */
+    admirations: string[];
+    /** Active disagreements over plans, values, or actions */
+    disagreements: string[];
+  };
+  memories: Array<{
+    /** Description of the memorable event */
+    event: string;
+    /** Whether this left a good, bad, or complicated impression */
+    impact: "positive" | "negative" | "complex";
+    /** Whether the companion has worked through this memory */
+    resolved: boolean;
+  }>;
 }
 
 /**
@@ -139,10 +174,7 @@ export function createPlayer(
 /**
  * Create initial turn state
  */
-export function createTurnState(
-  strategy: TurnStrategy,
-  playerIds: string[]
-): TurnState {
+export function createTurnState(strategy: TurnStrategy, playerIds: string[]): TurnState {
   return {
     strategy,
     currentPlayerId: playerIds.length > 0 ? playerIds[0] : null,
