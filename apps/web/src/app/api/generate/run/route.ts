@@ -113,25 +113,40 @@ function updateWorldsDoc(
 
 /**
  * Generate images for all entity types in a world pack.
- * Runs after assembly — calls the generate_world_images shared tool.
+ * Runs after assembly — calls the generate_world_images shared tool per entity type
+ * so we can publish per-type progress events.
  */
 async function generateWorldImages(packId: string): Promise<void> {
   console.log(`[generate/run] Starting image generation for ${packId}...`);
   const ctx = createSqliteToolContext();
 
-  try {
-    const { generateWorldImagesTool } = await import("@rpg-mcp/tools");
-    const result = await generateWorldImagesTool.handler(
-      { packId, entityTypes: ["archetype", "npc", "monster", "location", "item", "faction"] },
-      ctx
-    );
-    const r = result as { generated?: number; cached?: number; failed?: number };
-    console.log(
-      `[generate/run] Image generation complete: ${r.generated ?? 0} generated, ${r.cached ?? 0} cached, ${r.failed ?? 0} failed`
-    );
-  } catch (err) {
-    console.error("[generate/run] Image generation error:", err);
+  const entityTypes = ["archetype", "npc", "monster", "location", "item", "faction"] as const;
+  let totalGenerated = 0;
+  let totalFailed = 0;
+
+  for (let i = 0; i < entityTypes.length; i++) {
+    const entityType = entityTypes[i];
+    const pct = 95 + Math.round((i / entityTypes.length) * 4); // 95-99%
+    await publishProgress(packId, "images", pct, `Generating ${entityType} images...`);
+
+    try {
+      const { generateWorldImagesTool } = await import("@rpg-mcp/tools");
+      const result = await generateWorldImagesTool.handler(
+        { packId, entityTypes: [entityType] },
+        ctx
+      );
+      const r = result as { generated?: number; failed?: number };
+      totalGenerated += r.generated ?? 0;
+      totalFailed += r.failed ?? 0;
+    } catch (err) {
+      console.error(`[generate/run] Image gen failed for ${entityType}:`, err);
+      totalFailed++;
+    }
   }
+
+  console.log(
+    `[generate/run] Image generation complete: ${totalGenerated} generated, ${totalFailed} failed`
+  );
 }
 
 /**

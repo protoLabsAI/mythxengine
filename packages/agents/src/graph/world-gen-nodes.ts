@@ -397,6 +397,7 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
     );
 
     console.log(`[generateArchetypesNode] Generated ${archetypes.length} archetypes`);
+    await publishProgress(packId, "wave1", 22, `✓ ${archetypes.length} archetypes created`);
     return { archetypes };
   } catch (error) {
     console.error("[generateArchetypesNode] Error after retries:", error);
@@ -482,6 +483,7 @@ Output ONLY valid XML in the <monsters> format shown above.`;
     );
 
     console.log(`[generateMonstersNode] Generated ${monsters.length} monsters`);
+    await publishProgress(packId, "wave1", 27, `✓ ${monsters.length} monsters created`);
     return { monsters };
   } catch (error) {
     console.error("[generateMonstersNode] Error after retries:", error);
@@ -565,6 +567,7 @@ Output ONLY valid XML in the <items> format shown above.`;
     );
 
     console.log(`[generateItemsNode] Generated ${items.length} items`);
+    await publishProgress(packId, "wave1", 32, `✓ ${items.length} items created`);
     return { items };
   } catch (error) {
     console.error("[generateItemsNode] Error after retries:", error);
@@ -654,6 +657,7 @@ Output ONLY valid XML in the <encounters> format shown above.`;
     );
 
     console.log(`[generateEncountersNode] Generated ${encounters.length} encounters`);
+    await publishProgress(packId, "wave1", 37, `✓ ${encounters.length} encounters created`);
     return { encounters };
   } catch (error) {
     console.error("[generateEncountersNode] Error after retries:", error);
@@ -738,6 +742,7 @@ Output ONLY valid XML in the <locations> format shown above.`;
     );
 
     console.log(`[generateLocationsNode] Generated ${locations.length} locations`);
+    await publishProgress(packId, "wave1", 42, `✓ ${locations.length} locations created`);
     return { locations };
   } catch (error) {
     console.error("[generateLocationsNode] Error after retries:", error);
@@ -827,6 +832,7 @@ Output ONLY valid XML in the <npcs> format shown above.`;
     );
 
     console.log(`[generateNPCsNode] Generated ${npcs.length} NPCs`);
+    await publishProgress(packId, "wave1", 47, `✓ ${npcs.length} NPCs created`);
     return { npcs };
   } catch (error) {
     console.error("[generateNPCsNode] Error after retries:", error);
@@ -905,6 +911,7 @@ Output ONLY valid XML:
     const narrative = parseNarrativeXML(content);
 
     console.log("[generateNarrativeNode] Generated narrative guidance");
+    await publishProgress(packId, "wave1", 52, `✓ Narrative guidance complete`);
     return { narrative };
   } catch (error) {
     console.error("[generateNarrativeNode] Error:", error);
@@ -1050,6 +1057,7 @@ Output ONLY valid XML in the <situations> format shown above.`;
     );
 
     console.log(`[generateSituationsNode] Generated ${situations.length} situations`);
+    await publishProgress(packId, "wave2", 72, `✓ ${situations.length} situations created`);
     return { situations };
   } catch (error) {
     console.error("[generateSituationsNode] Error after retries:", error);
@@ -1148,6 +1156,7 @@ Output ONLY valid XML in the <arcs> format shown above.`;
     );
 
     console.log(`[generateArcsNode] Generated ${arcs.length} arcs`);
+    await publishProgress(packId, "wave2", 82, `✓ ${arcs.length} story arcs created`);
     return { arcs };
   } catch (error) {
     console.error("[generateArcsNode] Error after retries:", error);
