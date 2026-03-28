@@ -187,6 +187,45 @@ export async function POST(req: Request) {
       }
     }
 
+    // Build multiplayer player lists
+    let humanPlayers:
+      | Array<{ name: string; characterName: string; characterId: string }>
+      | undefined;
+    let aiCompanions: Array<{ name: string; characterName: string; playstyle: string }> | undefined;
+
+    if (sessionSnapshot?.players && typeof sessionSnapshot.players === "object") {
+      const players = Object.values(
+        sessionSnapshot.players as Record<
+          string,
+          {
+            name?: string;
+            controlType?: string;
+            characterId?: string;
+            role?: string;
+            aiPersona?: { playstyle?: string };
+          }
+        >
+      );
+
+      const chars = sessionSnapshot.characters as Record<string, { name?: string }> | undefined;
+
+      humanPlayers = players
+        .filter((p) => p.controlType === "human" && p.role !== "gm")
+        .map((p) => ({
+          name: p.name ?? "Unknown",
+          characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "Unknown",
+          characterId: p.characterId ?? "",
+        }));
+
+      aiCompanions = players
+        .filter((p) => p.controlType === "ai")
+        .map((p) => ({
+          name: p.name ?? "AI",
+          characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "AI",
+          playstyle: p.aiPersona?.playstyle ?? "tactical",
+        }));
+    }
+
     // Get current act message count for scene transition nudge
     let actMessageCount: number | undefined;
     try {
@@ -207,6 +246,8 @@ export async function POST(req: Request) {
       sessionSnapshot,
       worldSummary: worldSummaryMarkdown,
       actMessageCount,
+      humanPlayers,
+      aiCompanions,
     });
 
     // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.

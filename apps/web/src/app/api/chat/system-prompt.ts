@@ -127,6 +127,10 @@ export interface BuildSystemPromptOptions {
   worldSummary?: string | null;
   /** Number of messages in current active act — used for scene transition nudge */
   actMessageCount?: number;
+  /** Human-controlled players in the session */
+  humanPlayers?: Array<{ name: string; characterName: string; characterId: string }>;
+  /** AI-controlled companions in the session */
+  aiCompanions?: Array<{ name: string; characterName: string; playstyle: string }>;
 }
 
 /**
@@ -219,6 +223,35 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   // 8. Assist mode (always)
   const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
   systemPrompt += "\n\n---\n\n" + assistModePrompt;
+
+  // Multiplayer mode guidance
+  if (options.humanPlayers && options.humanPlayers.length > 1) {
+    const playerList = options.humanPlayers
+      .map((p) => `- ${p.characterName} (played by ${p.name})`)
+      .join("\n");
+    const companionList = (options.aiCompanions ?? [])
+      .map((c) => `- ${c.characterName} (AI, ${c.playstyle})`)
+      .join("\n");
+
+    systemPrompt += "\n\n---\n\n";
+    systemPrompt += "## Multiplayer Session\n\n";
+    systemPrompt += `**Human Players:**\n${playerList}\n\n`;
+    if (companionList) {
+      systemPrompt += `**AI Companions:**\n${companionList}\n\n`;
+    }
+    systemPrompt += `### Action Mode Selection\n`;
+    systemPrompt += `- Use \`requestPartyActions\` for group decisions where ALL characters should act simultaneously\n`;
+    systemPrompt += `- Use \`requestSelection\` or \`requestPlayerAction\` for individual spotlight moments\n`;
+    systemPrompt += `- Frame group prompts so every character has agency — don't single one player out unless dramatically appropriate\n`;
+    systemPrompt += `- When resolving simultaneous actions, narrate ALL characters' actions together in one dramatic sequence\n`;
+    systemPrompt += `- Rotate spotlight attention — track who has been featured recently and give quiet players moments\n\n`;
+    systemPrompt += `### Companion Behavior\n`;
+    systemPrompt += `AI companions are first-class characters with personalities:\n`;
+    systemPrompt += `- They voice opinions during planning ("I don't like this plan")\n`;
+    systemPrompt += `- They react emotionally to events\n`;
+    systemPrompt += `- They occasionally disagree or refuse\n`;
+    systemPrompt += `- Their actions reflect their playstyle\n`;
+  }
 
   // Scene transition nudge when current act is getting long
   if (options.actMessageCount && options.actMessageCount > 40 && phase === "gameplay") {
