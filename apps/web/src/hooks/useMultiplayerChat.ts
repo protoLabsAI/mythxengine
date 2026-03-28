@@ -14,30 +14,36 @@ import type { UIMessage } from "ai";
 export interface UseMultiplayerChatReturn {
   messages: UIMessage[];
   isLoading: boolean;
+  error: Error | null;
   refetch: () => Promise<void>;
 }
 
 export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn {
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
 
   const fetchMessages = useCallback(async () => {
     const thisRequest = ++requestIdRef.current;
+    setError(null);
     try {
       const res = await fetch(`/api/sessions/${sessionId}/acts/active`);
-      if (res.ok) {
-        const data = await res.json();
-        const serverMessages = data.act?.messages;
-        // Only apply if this is still the latest request (prevents stale overwrites)
-        // Storage layer types messages as unknown[] — trust the contract that acts store UIMessage[]
-        if (serverMessages && mountedRef.current && requestIdRef.current === thisRequest) {
-          setMessages(serverMessages as UIMessage[]);
-        }
+      if (!res.ok) {
+        throw new Error(`Failed to fetch messages: ${res.status}`);
       }
-    } catch {
-      // non-fatal
+      const data = await res.json();
+      const serverMessages = data.act?.messages;
+      // Only apply if this is still the latest request (prevents stale overwrites)
+      // Storage layer types messages as unknown[] — trust the contract that acts store UIMessage[]
+      if (mountedRef.current && requestIdRef.current === thisRequest) {
+        setMessages(serverMessages ? (serverMessages as UIMessage[]) : []);
+      }
+    } catch (err) {
+      if (mountedRef.current && requestIdRef.current === thisRequest) {
+        setError(err instanceof Error ? err : new Error(String(err)));
+      }
     } finally {
       if (mountedRef.current && requestIdRef.current === thisRequest) {
         setIsLoading(false);
@@ -45,14 +51,17 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
     }
   }, [sessionId]);
 
-  // Load on mount
+  // Reset state and reload when sessionId changes
   useEffect(() => {
     mountedRef.current = true;
+    setMessages([]);
+    setIsLoading(true);
+    setError(null);
     fetchMessages();
     return () => {
       mountedRef.current = false;
     };
   }, [fetchMessages]);
 
-  return { messages, isLoading, refetch: fetchMessages };
+  return { messages, isLoading, error, refetch: fetchMessages };
 }
