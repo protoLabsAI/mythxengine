@@ -7,21 +7,25 @@ export async function register() {
     const secretKey = process.env.LANGFUSE_SECRET_KEY;
 
     if (publicKey && secretKey) {
-      const { LangfuseSpanProcessor } = await import("@langfuse/otel");
-      const { NodeTracerProvider } = await import("@opentelemetry/sdk-trace-node");
+      try {
+        const { LangfuseSpanProcessor } = await import("@langfuse/otel");
+        const { NodeTracerProvider } = await import("@opentelemetry/sdk-trace-node");
 
-      const spanProcessor = new LangfuseSpanProcessor({
-        publicKey,
-        secretKey,
-        baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
-      });
+        const spanProcessor = new LangfuseSpanProcessor({
+          publicKey,
+          secretKey,
+          baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
+        });
 
-      const provider = new NodeTracerProvider({
-        spanProcessors: [spanProcessor],
-      });
-      provider.register();
+        const provider = new NodeTracerProvider({
+          spanProcessors: [spanProcessor],
+        });
+        provider.register();
 
-      console.log("[Langfuse] v5 OTel span processor registered");
+        console.log("[Langfuse] v5 OTel span processor registered");
+      } catch (err) {
+        console.warn("[Langfuse] Failed to register OTel instrumentation:", err);
+      }
     } else {
       console.log("[Langfuse] No credentials — telemetry disabled");
     }
