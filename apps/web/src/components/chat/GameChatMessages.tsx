@@ -53,6 +53,8 @@ export interface GameChatMessagesProps {
   onInteractiveStateChange?: (hasActiveInteraction: boolean) => void;
   /** Session ID — enables EventBus-driven PLAYER_INPUT_REQUESTED inline forms */
   sessionId?: string;
+  /** When true, interactive tool cards are suppressed (for multiplayer joiners) */
+  readOnly?: boolean;
 }
 
 // ─── Player Input Request State ─────────────────────────────────────────────
@@ -753,12 +755,14 @@ function ToolPartRenderer({
   state,
   input,
   addToolOutput,
+  readOnly,
 }: {
   toolName: string;
   toolCallId: string;
   state: string;
   input: unknown;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
+  readOnly?: boolean;
 }) {
   const args = (input ?? {}) as ToolArgs;
   const status = toCardStatus(state);
@@ -769,8 +773,8 @@ function ToolPartRenderer({
     if (card) return <>{card}</>;
   }
 
-  // Interactive tools -- render form/stage
-  if (INTERACTIVE_TOOLS.has(toolName)) {
+  // Interactive tools -- render form/stage (suppressed for readOnly joiners)
+  if (INTERACTIVE_TOOLS.has(toolName) && !readOnly) {
     switch (toolName) {
       case "showDialogue":
         return (
@@ -842,6 +846,7 @@ function ToolPartRenderer({
 
 const MemoizedMessageRenderer = React.memo(MessageRenderer, (prev, next) => {
   // Only re-render if message content changed (by reference or parts length)
+  if (prev.readOnly !== next.readOnly) return false;
   if (prev.message === next.message) return true;
   if (prev.message.id !== next.message.id) return false;
   if (prev.message.parts.length !== next.message.parts.length) return false;
@@ -858,9 +863,11 @@ MemoizedMessageRenderer.displayName = "MemoizedMessageRenderer";
 function MessageRenderer({
   message,
   addToolOutput,
+  readOnly,
 }: {
   message: UIMessage;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
+  readOnly?: boolean;
 }) {
   if (message.role === "user") {
     const text = message.parts
@@ -915,6 +922,7 @@ function MessageRenderer({
             state={state}
             input={input}
             addToolOutput={addToolOutput}
+            readOnly={readOnly}
           />
         );
       }
@@ -1033,6 +1041,7 @@ export function GameChatMessages({
   addToolOutput,
   onInteractiveStateChange,
   sessionId,
+  readOnly,
 }: GameChatMessagesProps) {
   // ─── EventBus-driven player input state ───────────────────────────────────
   const [pendingInput, setPendingInput] = useState<PendingInputRequest | null>(null);
@@ -1180,7 +1189,11 @@ export function GameChatMessages({
                   : undefined
               }
             >
-              <MemoizedMessageRenderer message={message} addToolOutput={addToolOutput} />
+              <MemoizedMessageRenderer
+                message={message}
+                addToolOutput={addToolOutput}
+                readOnly={readOnly}
+              />
             </div>
           ))
         )}

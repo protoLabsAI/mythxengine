@@ -142,6 +142,7 @@ export function NarrativeChat({
         addToolOutput={addToolOutput}
         onInteractiveStateChange={handleInteractiveStateChange}
         sessionId={sessionId}
+        readOnly={readOnly}
       />
 
       {/* Input area — hidden in readOnly/joiner mode */}
