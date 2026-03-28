@@ -310,7 +310,7 @@ export function ActionRound({
                         setShowCustom(false);
                         setCustomText("");
                       }}
-                      disabled={submitting}
+                      disabled={submitting || timeExpired}
                       className={cn(
                         "w-full text-left px-3 py-2 border rounded-none transition-colors",
                         "flex items-start gap-2",
@@ -376,7 +376,7 @@ export function ActionRound({
                     }}
                     placeholder="What does your character do?"
                     className="flex-1 text-xs h-7"
-                    disabled={submitting}
+                    disabled={submitting || timeExpired}
                   />
                 </div>
               )}
