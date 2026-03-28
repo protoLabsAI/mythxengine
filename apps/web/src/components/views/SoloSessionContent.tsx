@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback } from "react";
+import React, { useRef, useEffect, useCallback, useState } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventListener } from "@/contexts/EventBusContext";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat } from "@/hooks";
@@ -67,10 +67,14 @@ function WelcomeState() {
 /**
  * Detect if current player is the session host.
  * Defaults to true (host) when no flag is set — solo players are always hosts.
+ * Uses useState to avoid SSR hydration mismatch.
  */
 function useIsHost(sessionId: string): boolean {
-  if (typeof window === "undefined") return true;
-  return sessionStorage.getItem(`session:${sessionId}:isHost`) !== "false";
+  const [isHost, setIsHost] = useState(true);
+  useEffect(() => {
+    setIsHost(sessionStorage.getItem(`session:${sessionId}:isHost`) !== "false");
+  }, [sessionId]);
+  return isHost;
 }
 
 // ============================================================================

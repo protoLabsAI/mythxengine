@@ -21,21 +21,26 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
 
   const fetchMessages = useCallback(async () => {
+    const thisRequest = ++requestIdRef.current;
     try {
       const res = await fetch(`/api/sessions/${sessionId}/acts/active`);
       if (res.ok) {
         const data = await res.json();
         const serverMessages = data.act?.messages;
-        if (serverMessages && mountedRef.current) {
+        // Only apply if this is still the latest request (prevents stale overwrites)
+        if (serverMessages && mountedRef.current && requestIdRef.current === thisRequest) {
           setMessages(serverMessages);
         }
       }
     } catch {
       // non-fatal
     } finally {
-      if (mountedRef.current) setIsLoading(false);
+      if (mountedRef.current && requestIdRef.current === thisRequest) {
+        setIsLoading(false);
+      }
     }
   }, [sessionId]);
 
