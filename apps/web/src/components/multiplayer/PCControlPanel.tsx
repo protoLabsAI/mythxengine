@@ -24,19 +24,25 @@ export interface PCControlPanelProps {
  * PCControlPanel — Simple AI/Player toggle for each party member.
  * Shows a toggle switch per non-GM character. Flipping the switch
  * calls the switch-control API to change controlType.
+ *
+ * AI-controlled members also show an "Invite" button that copies a
+ * pre-filled join URL to the clipboard.
  */
 export function PCControlPanel({ sessionId, className }: PCControlPanelProps) {
   const [players, setPlayers] = useState<PCEntry[]>([]);
+  const [joinCode, setJoinCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const { subscribe, isConnected } = useEventBusContext();
 
   const fetchPlayers = useCallback(async () => {
     try {
       const res = await fetch(`/api/sessions/${sessionId}/switch-control`);
       if (!res.ok) return;
-      const data = (await res.json()) as { players: PCEntry[] };
+      const data = (await res.json()) as { players: PCEntry[]; joinCode: string | null };
       setPlayers(data.players);
+      setJoinCode(data.joinCode ?? null);
     } catch {
       // silent
     } finally {
@@ -78,6 +84,21 @@ export function PCControlPanel({ sessionId, className }: PCControlPanelProps) {
     [sessionId, togglingId, fetchPlayers]
   );
 
+  const handleInvite = useCallback(
+    async (playerId: string) => {
+      if (!joinCode) return;
+      const url = `${window.location.origin}/join?code=${joinCode}&playerId=${playerId}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedId(playerId);
+        setTimeout(() => setCopiedId((prev) => (prev === playerId ? null : prev)), 2000);
+      } catch {
+        // silent — clipboard write failed (e.g. non-https)
+      }
+    },
+    [joinCode]
+  );
+
   const pcPlayers = players.filter((p) => p.role !== "gm");
 
   return (
@@ -108,6 +129,36 @@ export function PCControlPanel({ sessionId, className }: PCControlPanelProps) {
           >
             {player.name}
           </span>
+
+          {/* Invite button — only for AI-controlled players when join code is available */}
+          {player.controlType === "ai" && joinCode && (
+            <button
+              type="button"
+              onClick={() => handleInvite(player.id)}
+              className={cn(
+                "flex-shrink-0 px-1.5 py-0.5 border",
+                "font-pixel text-[8px] uppercase tracking-wider",
+                "transition-none",
+                copiedId === player.id
+                  ? "border-[var(--accent)] text-[var(--accent)]"
+                  : "border-[var(--foreground-muted)]/40 text-[var(--foreground-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              )}
+              aria-label={`Copy invite link for ${player.name}`}
+            >
+              {copiedId === player.id ? "Copied!" : "Invite"}
+            </button>
+          )}
+
+          {/* Human-controlled label */}
+          {player.controlType === "human" && (
+            <span
+              className="font-pixel text-[8px] flex-shrink-0 truncate max-w-[56px]"
+              style={{ color: "var(--accent)" }}
+              title="Human player"
+            >
+              Human
+            </span>
+          )}
 
           {/* AI/Player toggle switch */}
           <button
