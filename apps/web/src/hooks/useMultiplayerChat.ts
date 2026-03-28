@@ -31,8 +31,9 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
         const data = await res.json();
         const serverMessages = data.act?.messages;
         // Only apply if this is still the latest request (prevents stale overwrites)
+        // Storage layer types messages as unknown[] — trust the contract that acts store UIMessage[]
         if (serverMessages && mountedRef.current && requestIdRef.current === thisRequest) {
-          setMessages(serverMessages);
+          setMessages(serverMessages as UIMessage[]);
         }
       }
     } catch {

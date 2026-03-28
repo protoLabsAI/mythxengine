@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback, useState } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventListener } from "@/contexts/EventBusContext";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat } from "@/hooks";
@@ -69,8 +69,8 @@ function WelcomeState() {
  * Defaults to true (host) when no flag is set — solo players are always hosts.
  * Uses useState to avoid SSR hydration mismatch.
  */
-function useIsHost(sessionId: string): boolean {
-  const [isHost, setIsHost] = useState(true);
+function useIsHost(sessionId: string): boolean | null {
+  const [isHost, setIsHost] = useState<boolean | null>(null);
   useEffect(() => {
     setIsHost(sessionStorage.getItem(`session:${sessionId}:isHost`) !== "false");
   }, [sessionId]);
@@ -101,6 +101,12 @@ export interface SoloSessionContentProps {
  */
 export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   const isHost = useIsHost(sessionId);
+
+  // Wait for role detection before rendering — prevents joiner from
+  // briefly initializing useRpgAgent and firing auto-start
+  if (isHost === null) {
+    return <LoadingState message="Loading session..." />;
+  }
 
   if (isHost) {
     return <HostSessionContent sessionId={sessionId} worldId={worldId} />;
@@ -241,11 +247,7 @@ function JoinerSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   useGameStateSync(sessionId);
 
   // Re-fetch chat messages when the host saves new messages
-  const handleChatUpdate = useCallback(() => {
-    refetch();
-  }, [refetch]);
-
-  useEventListener(`session:${sessionId}:chat`, handleChatUpdate);
+  useEventListener(`session:${sessionId}:chat`, refetch);
 
   // Resolve character
   const storedCharId =
