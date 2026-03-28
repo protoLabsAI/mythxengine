@@ -10,6 +10,7 @@ import { NarrativeChat } from "@/components/game/NarrativeChat";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { ToolActivityLog } from "@/components/game-events/ToolActivityLog";
+import { ChorusChannel } from "@/components/multiplayer/ChorusChannel";
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { typo, pixelSurface } from "@/lib/styles";
@@ -17,6 +18,8 @@ import { typo, pixelSurface } from "@/lib/styles";
 export interface SoloViewProps {
   sessionId: string;
   characterId: string;
+  /** Current player ID — used for chorus attribution */
+  playerId?: string;
   location?: string;
   className?: string;
   messages: UIMessage[];
@@ -96,6 +99,7 @@ function JoinCodeBadge({ joinCode }: JoinBadgeProps) {
 export function SoloView({
   sessionId,
   characterId,
+  playerId,
   location,
   className,
   messages,
@@ -116,6 +120,7 @@ export function SoloView({
   // ── Join code (for host badge) ─────────────────────────────────────────────
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const [hasAIPlayers, setHasAIPlayers] = useState(false);
+  const [hasMultipleHumanPlayers, setHasMultipleHumanPlayers] = useState(false);
 
   const refreshSwitchControl = useCallback(() => {
     fetch(`/api/sessions/${sessionId}/switch-control`)
@@ -125,6 +130,11 @@ export function SoloView({
         setJoinCode(data.joinCode ?? null);
         const players = Array.isArray(data.players) ? data.players : [];
         setHasAIPlayers(players.some((p: { controlType: string }) => p.controlType === "ai"));
+        const humanCount = players.filter(
+          (p: { controlType: string; role?: string }) =>
+            p.controlType === "human" && p.role !== "gm"
+        ).length;
+        setHasMultipleHumanPlayers(humanCount > 1);
       })
       .catch(() => {
         /* non-fatal */
@@ -208,7 +218,7 @@ export function SoloView({
           </div>
         )}
 
-        <div className="flex-1 overflow-hidden min-w-0">
+        <div className="flex-1 overflow-hidden min-w-0 flex flex-col">
           <NarrativeChat
             messages={messages}
             sendMessage={sendMessage}
@@ -217,10 +227,18 @@ export function SoloView({
             stop={stop}
             addToolOutput={addToolOutput}
             isMyTurn={isMyTurn}
-            className="h-full"
+            className="flex-1 min-h-0"
             sessionId={sessionId}
             readOnly={readOnly}
           />
+          {/* Chorus channel — visible in multiplayer sessions */}
+          {hasMultipleHumanPlayers && playerId && myCharacter && (
+            <ChorusChannel
+              sessionId={sessionId}
+              characterName={myCharacter.name}
+              playerId={playerId}
+            />
+          )}
         </div>
 
         <GameLogDrawer
