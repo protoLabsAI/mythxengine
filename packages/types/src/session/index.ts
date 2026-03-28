@@ -278,6 +278,25 @@ export interface SessionState {
   /** ID of the active world pack (for rules context) */
   worldPackId?: string;
 
+  // Multiplayer asymmetric information (optional, backwards compatible)
+  /** Per-character knowledge tracking for multiplayer asymmetric information */
+  characterKnowledge?: Record<
+    string,
+    {
+      knownFacts: Array<{
+        id: string;
+        topic: string;
+        fact: string;
+        source: "witnessed" | "told" | "deduced" | "private";
+        learnedAt: string;
+        confidential: boolean;
+      }>;
+      visitedLocations: string[];
+      npcEncounters: Record<string, { interactions: number; reputation: number }>;
+      secrets: Array<{ id: string; content: string; sharedWith: string[] }>;
+    }
+  >;
+
   // Party inventory (shared loot/items)
   /** Shared party inventory for items not assigned to specific characters */
   partyInventory?: {
