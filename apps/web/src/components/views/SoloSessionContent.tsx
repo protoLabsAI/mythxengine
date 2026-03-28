@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
-import { useRpgAgent, useGameStateSync } from "@/hooks";
+import { useEventListener } from "@/contexts/EventBusContext";
+import { useRpgAgent, useGameStateSync, useMultiplayerChat } from "@/hooks";
 import { SoloView } from "./SoloView";
 
 // ============================================================================
@@ -60,6 +61,23 @@ function WelcomeState() {
 }
 
 // ============================================================================
+// Host/Joiner Detection
+// ============================================================================
+
+/**
+ * Detect if current player is the session host.
+ * Defaults to true (host) when no flag is set — solo players are always hosts.
+ * Uses useState to avoid SSR hydration mismatch.
+ */
+function useIsHost(sessionId: string): boolean | null {
+  const [isHost, setIsHost] = useState<boolean | null>(null);
+  useEffect(() => {
+    setIsHost(sessionStorage.getItem(`session:${sessionId}:isHost`) !== "false");
+  }, [sessionId]);
+  return isHost;
+}
+
+// ============================================================================
 // SoloSessionContent Props and Component
 // ============================================================================
 
@@ -73,20 +91,34 @@ export interface SoloSessionContentProps {
 /**
  * SoloSessionContent - Chat-first solo gameplay wrapper
  *
- * This component:
- * 1. Accesses GameStateContext to get session state
- * 2. Resolves the player's character ID (first non-NPC character)
- * 3. Builds the AI party list from remaining characters
- * 4. Auto-starts the agent on first load
- * 5. Renders SoloView with AI SDK chat as the game surface
+ * Routes to HostSessionContent (full AI chat) or JoinerSessionContent
+ * (read-only chat) based on the isHost flag set during session creation
+ * or join flow.
  *
  * Used by:
  * - Solo route: /solo/[sessionId]
  * - Main session route: /world/[worldId]/session/[sessionId]
- *
- * Player input is handled directly by the chat interface.
  */
 export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
+  const isHost = useIsHost(sessionId);
+
+  // Wait for role detection before rendering — prevents joiner from
+  // briefly initializing useRpgAgent and firing auto-start
+  if (isHost === null) {
+    return <LoadingState message="Loading session..." />;
+  }
+
+  if (isHost) {
+    return <HostSessionContent sessionId={sessionId} worldId={worldId} />;
+  }
+  return <JoinerSessionContent sessionId={sessionId} worldId={worldId} />;
+}
+
+// ============================================================================
+// HostSessionContent — Full AI-driven experience (existing behavior)
+// ============================================================================
+
+function HostSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   const { state } = useGameState();
   // Prefer worldPackId from loaded session state, fall back to prop, then "solo"
   const resolvedWorldId = state.worldPackId ?? worldId ?? "solo";
@@ -198,6 +230,61 @@ export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentPro
       status={status}
       stop={stop}
       addToolOutput={addToolOutput}
+    />
+  );
+}
+
+// ============================================================================
+// JoinerSessionContent — Read-only chat for joining players
+// ============================================================================
+
+function JoinerSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
+  const { state } = useGameState();
+  const resolvedWorldId = state.worldPackId ?? worldId ?? "solo";
+  const { messages, isLoading: chatLoading, refetch } = useMultiplayerChat(sessionId);
+
+  // Subscribe to WebSocket events for real-time state sync
+  useGameStateSync(sessionId);
+
+  // Re-fetch chat messages when the host saves new messages
+  useEventListener(`session:${sessionId}:chat`, refetch);
+
+  // Resolve character
+  const storedCharId =
+    typeof window !== "undefined"
+      ? sessionStorage.getItem(`session:${sessionId}:characterId`)
+      : null;
+  const characters = state.characters;
+  const playerCharacter =
+    (storedCharId ? characters.find((c) => c.id === storedCharId) : null) ??
+    characters.find((c) => c.isPlayer) ??
+    characters[0];
+
+  if (chatLoading || state.isLoading) {
+    return <LoadingState message="Syncing with game..." />;
+  }
+
+  if (state.error) {
+    return <ErrorState message="Failed to load session" detail={state.error} />;
+  }
+
+  if (!playerCharacter) {
+    return <WelcomeState />;
+  }
+
+  // Suppress unused variable warning — resolvedWorldId reserved for future use
+  void resolvedWorldId;
+
+  return (
+    <SoloView
+      sessionId={sessionId}
+      characterId={playerCharacter.id}
+      messages={messages}
+      isStreaming={false}
+      status="ready"
+      stop={() => {}}
+      addToolOutput={async () => {}}
+      readOnly
     />
   );
 }

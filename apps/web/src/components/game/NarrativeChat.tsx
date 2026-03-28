@@ -23,8 +23,8 @@ import { cn } from "@/lib/utils";
 export interface NarrativeChatProps {
   /** AI SDK messages — will be filtered to remove system messages */
   messages: UIMessage[];
-  /** Send a message to the agent */
-  sendMessage: (
+  /** Send a message to the agent (optional — not provided in readOnly mode) */
+  sendMessage?: (
     message?: { text: string; messageId?: string },
     options?: { body?: object }
   ) => Promise<void>;
@@ -42,6 +42,8 @@ export interface NarrativeChatProps {
   className?: string;
   /** Session ID — enables EventBus-driven PLAYER_INPUT_REQUESTED inline forms */
   sessionId?: string;
+  /** When true, hides the input form (joiner/observer mode) */
+  readOnly?: boolean;
 }
 
 /**
@@ -59,6 +61,7 @@ export function NarrativeChat({
   isMyTurn = false,
   className,
   sessionId,
+  readOnly,
 }: NarrativeChatProps) {
   const [inputValue, setInputValue] = useState("");
   const [inputDisabled, setInputDisabled] = useState(false);
@@ -81,7 +84,7 @@ export function NarrativeChat({
     async (e?: React.FormEvent) => {
       e?.preventDefault();
       const trimmed = inputValue.trim();
-      if (!trimmed || isStreaming || inputDisabled) return;
+      if (!trimmed || isStreaming || inputDisabled || !sendMessage) return;
       setInputValue("");
       await sendMessage({ text: trimmed });
       inputRef.current?.focus();
@@ -141,46 +144,48 @@ export function NarrativeChat({
         sessionId={sessionId}
       />
 
-      {/* Input area */}
-      <form
-        onSubmit={handleSubmit}
-        className="flex-shrink-0 px-3 py-2 border-t-2"
-        style={{ borderColor: "var(--primary)" }}
-      >
-        <div className="flex gap-2">
-          <Input
-            ref={inputRef}
-            variant="pixel"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              inputDisabled
-                ? "Awaiting response..."
-                : isMyTurn
-                  ? "It's your turn! What do you do?"
-                  : "What do you do?"
-            }
-            disabled={inputDisabled || isStreaming}
-            className="flex-1 text-sm"
-          />
-          {isStreaming ? (
-            <Button type="button" variant="pixel" size="sm" pixelFont onClick={stop}>
-              Stop
-            </Button>
-          ) : (
-            <Button
-              type="submit"
+      {/* Input area — hidden in readOnly/joiner mode */}
+      {!readOnly && (
+        <form
+          onSubmit={handleSubmit}
+          className="flex-shrink-0 px-3 py-2 border-t-2"
+          style={{ borderColor: "var(--primary)" }}
+        >
+          <div className="flex gap-2">
+            <Input
+              ref={inputRef}
               variant="pixel"
-              size="sm"
-              pixelFont
-              disabled={!inputValue.trim() || inputDisabled}
-            >
-              Act
-            </Button>
-          )}
-        </div>
-      </form>
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                inputDisabled
+                  ? "Awaiting response..."
+                  : isMyTurn
+                    ? "It's your turn! What do you do?"
+                    : "What do you do?"
+              }
+              disabled={inputDisabled || isStreaming}
+              className="flex-1 text-sm"
+            />
+            {isStreaming ? (
+              <Button type="button" variant="pixel" size="sm" pixelFont onClick={stop}>
+                Stop
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                variant="pixel"
+                size="sm"
+                pixelFont
+                disabled={!inputValue.trim() || inputDisabled}
+              >
+                Act
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
     </div>
   );
 }

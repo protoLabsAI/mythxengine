@@ -47,4 +47,5 @@ export {
   type InventoryChange,
 } from "./use-inventory-events";
 export { useAgentState, CharacterSummary, type AgentStatePayload } from "./use-agent-state";
+export { useMultiplayerChat, type UseMultiplayerChatReturn } from "./useMultiplayerChat";
 export type { AISuggestion } from "@/components/game";

@@ -20,7 +20,7 @@ export interface SoloViewProps {
   location?: string;
   className?: string;
   messages: UIMessage[];
-  sendMessage: (
+  sendMessage?: (
     message?: { text: string; messageId?: string },
     options?: { body?: object }
   ) => Promise<void>;
@@ -28,6 +28,8 @@ export interface SoloViewProps {
   status: ChatStatus;
   stop: () => void;
   addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
+  /** When true, hides the input form (joiner/observer mode) */
+  readOnly?: boolean;
 }
 
 // ============================================================================
@@ -102,6 +104,7 @@ export function SoloView({
   status,
   stop,
   addToolOutput,
+  readOnly,
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
 
@@ -216,6 +219,7 @@ export function SoloView({
             isMyTurn={isMyTurn}
             className="h-full"
             sessionId={sessionId}
+            readOnly={readOnly}
           />
         </div>
 
