@@ -63,5 +63,17 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
     };
   }, [fetchMessages]);
 
+  // Poll when messages are empty — the host's save is debounced so
+  // the act may be empty when the joiner first loads
+  useEffect(() => {
+    if (messages.length > 0 || isLoading) return;
+
+    const interval = setInterval(() => {
+      fetchMessages();
+    }, 2000); // Poll every 2s until messages appear
+
+    return () => clearInterval(interval);
+  }, [messages.length, isLoading, fetchMessages]);
+
   return { messages, isLoading, error, refetch: fetchMessages };
 }

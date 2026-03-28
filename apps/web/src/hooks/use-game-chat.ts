@@ -219,7 +219,7 @@ export function useGameChat({
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [status, sessionId]); // Debounced: only fires when status becomes "ready", messages in closure are final state
+  }, [status, sessionId, messages.length]); // Fires on status change AND when messages are restored/added
 
   // Keep a ref to the latest messages for use in effects that intentionally omit messages from deps
   const messagesRef = useRef(messages);
