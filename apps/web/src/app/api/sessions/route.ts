@@ -14,6 +14,35 @@ import { createEmptySession } from "@rpg-mcp/types";
 import { DB_PATH } from "@/lib/data-paths";
 
 /**
+ * Generate a unique 6-character alphanumeric join code.
+ * Excludes visually ambiguous characters: 0, O, I, 1, L.
+ * Retries up to 5 times to avoid collisions.
+ */
+function generateUniqueJoinCode(): string {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const db = getDb(DB_PATH);
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    let code = "";
+    for (let i = 0; i < 6; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    // Check for collision
+    const existing = db
+      .prepare("SELECT id FROM sessions WHERE json_extract(state, '$.worldState.joinCode') = ?")
+      .get(code);
+    if (!existing) return code;
+  }
+
+  // Fallback — 31^6 code space makes collision extremely unlikely
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+/**
  * Query parameter validation schema
  */
 const QuerySchema = z.object({
@@ -57,13 +86,18 @@ export async function GET(request: Request) {
 
     // Transform to API response format
     const sessions = rows.map((row) => {
-      // Parse state JSON to get player count
+      // Parse state JSON to get player count + join code
       let playerCount = 0;
+      let joinCode: string | undefined;
       const stateJson = getSessionState(db, row.id);
       if (stateJson) {
         try {
-          const state = JSON.parse(stateJson) as { players?: Record<string, unknown> };
+          const state = JSON.parse(stateJson) as {
+            players?: Record<string, unknown>;
+            worldState?: Record<string, unknown>;
+          };
           playerCount = Object.keys(state.players ?? {}).length;
+          joinCode = state.worldState?.joinCode as string | undefined;
         } catch {
           // ignore parse errors
         }
@@ -85,8 +119,8 @@ export async function GET(request: Request) {
         maxPlayers: 5, // Default max players
         status: "active", // SQLite rows don't have a status column; default to active
         lastActivity: formatRelativeTime(row.updated_at),
-        joinable: false, // Solo/local app — no multiplayer joining
-        joinCode: undefined, // TODO: Implement join codes
+        joinable: !!joinCode,
+        joinCode,
       };
     });
 
@@ -129,12 +163,21 @@ export async function POST(request: Request) {
     const manager = new SqliteSessionManager(db);
     const session = createEmptySession(sessionId, name);
     session.worldPackId = worldPackId;
+
+    // Generate join code for multiplayer invite support
+    const joinCode = generateUniqueJoinCode();
+    session.worldState = {
+      ...(session.worldState as Record<string, unknown>),
+      joinCode,
+    };
+
     await manager.save(session);
 
     return NextResponse.json({
       sessionId,
       name,
       worldPackId,
+      joinCode,
     });
   } catch (err) {
     console.error("[/api/sessions POST] Error:", err);
