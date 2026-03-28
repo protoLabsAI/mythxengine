@@ -243,6 +243,8 @@ export default function NewSoloClient() {
       const playerData = await playerResult.json().catch(() => null);
       if (playerData?.characterId) {
         sessionStorage.setItem(`session:${sessionId}:characterId`, playerData.characterId);
+        // Solo players: the player record uses characterId as the player ID (see characters/route.ts)
+        sessionStorage.setItem(`session:${sessionId}:playerId`, playerData.characterId);
       }
       sessionStorage.setItem(`session:${sessionId}:isHost`, "true");
 

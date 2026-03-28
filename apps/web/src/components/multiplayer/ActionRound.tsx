@@ -75,6 +75,7 @@ export function ActionRound({
   const [customText, setCustomText] = useState("");
   const [showCustom, setShowCustom] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
+  const [timeExpired, setTimeExpired] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Track the current round ID to guard against stale events from prior rounds
   const currentRoundIdRef = useRef<string | null>(null);
@@ -102,6 +103,7 @@ export function ActionRound({
         setCustomText("");
         setShowCustom(false);
         setTimeRemaining(payload.timeoutSeconds);
+        setTimeExpired(false);
         onStartRef.current?.();
       } else if (event.type === "ACTION_SUBMITTED") {
         const payload = event.payload as SubmissionStatus & { roundId: string };
@@ -132,6 +134,7 @@ export function ActionRound({
         setSubmitted(false);
         setSubmissions([]);
         setTimeRemaining(null);
+        setTimeExpired(false);
       }
     });
 
@@ -148,6 +151,7 @@ export function ActionRound({
       setTimeRemaining((prev) => {
         if (prev === null || prev <= 1) {
           if (timerRef.current) clearInterval(timerRef.current);
+          setTimeExpired(true);
           return 0;
         }
         return prev - 1;
@@ -162,7 +166,7 @@ export function ActionRound({
   // ── Submit handler ───────────────────────────────────────────────────────
 
   const handleSubmit = useCallback(async () => {
-    if (!roundState || submitted || submitting) return;
+    if (!roundState || submitted || submitting || timeExpired) return;
 
     const response = showCustom ? customText.trim() : undefined;
     const optionId = selectedOptionId ?? undefined;
@@ -200,6 +204,7 @@ export function ActionRound({
     roundState,
     submitted,
     submitting,
+    timeExpired,
     showCustom,
     customText,
     selectedOptionId,
@@ -383,11 +388,15 @@ export function ActionRound({
                   variant="pixel"
                   size="sm"
                   pixelFont
-                  disabled={submitting || (!selectedOptionId && !(showCustom && customText.trim()))}
+                  disabled={
+                    timeExpired ||
+                    submitting ||
+                    (!selectedOptionId && !(showCustom && customText.trim()))
+                  }
                   onClick={handleSubmit}
                   className="h-7 text-[10px] px-4"
                 >
-                  {submitting ? "Submitting..." : "Act"}
+                  {timeExpired ? "Time's up" : submitting ? "Submitting..." : "Act"}
                 </Button>
               </div>
             </div>

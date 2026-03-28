@@ -377,7 +377,8 @@ async function triggerAIDecisions(
   const eventBus = getEventBus();
   const gameChannel = Channels.interrupt(sessionId);
 
-  for (const result of decisions) {
+  for (let i = 0; i < decisions.length; i++) {
+    const result = decisions[i];
     if (result.status === "fulfilled") {
       const { player, character, decision } = result.value;
 
@@ -417,7 +418,7 @@ async function triggerAIDecisions(
     } else {
       console.error(`[action-round] AI decision failed:`, result.reason);
       // On failure, submit a default action
-      const player = aiPlayers[decisions.indexOf(result)];
+      const player = aiPlayers[i];
       const character = characters.find((c) => c.id === player.characterId);
 
       round.actions.set(player.id, {
@@ -505,7 +506,7 @@ function handleTimeout(sessionId: string) {
 
 // ── Complete Round ───────────────────────────────────────────────────────────
 
-function completeRound(sessionId: string, round: ActionRound) {
+function finalizeRound(sessionId: string, round: ActionRound): SubmittedAction[] {
   round.complete = true;
 
   // Cancel the timeout so it doesn't fire after the round already completed
@@ -514,56 +515,31 @@ function completeRound(sessionId: string, round: ActionRound) {
     round.timeoutHandle = undefined;
   }
 
+  const actions = serializeActions(round.actions);
   const eventBus = getEventBus();
   const gameChannel = Channels.interrupt(sessionId);
-  const actions = serializeActions(round.actions);
 
   eventBus.publish(
     gameChannel,
     createEvent(
       "ACTION_ROUND_COMPLETE",
       gameChannel,
-      {
-        roundId: round.id,
-        actions,
-      },
+      { roundId: round.id, actions },
       { type: "server" },
       sessionId
     )
   );
 
-  return NextResponse.json({
-    complete: true,
-    actions,
-  });
+  return actions;
+}
+
+function completeRound(sessionId: string, round: ActionRound) {
+  const actions = finalizeRound(sessionId, round);
+  return NextResponse.json({ complete: true, actions });
 }
 
 function completeRoundAsync(sessionId: string, round: ActionRound) {
-  round.complete = true;
-
-  // Cancel the timeout so it doesn't fire after the round already completed
-  if (round.timeoutHandle !== undefined) {
-    clearTimeout(round.timeoutHandle);
-    round.timeoutHandle = undefined;
-  }
-
-  const eventBus = getEventBus();
-  const gameChannel = Channels.interrupt(sessionId);
-  const actions = serializeActions(round.actions);
-
-  eventBus.publish(
-    gameChannel,
-    createEvent(
-      "ACTION_ROUND_COMPLETE",
-      gameChannel,
-      {
-        roundId: round.id,
-        actions,
-      },
-      { type: "server" },
-      sessionId
-    )
-  );
+  finalizeRound(sessionId, round);
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
