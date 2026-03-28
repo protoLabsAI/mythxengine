@@ -6,12 +6,22 @@
  * medium/style → subject type → subject → composition → mood → quality.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Resolve templates directory. tsup bundles everything into dist/index.js,
+// so import.meta.url-based __dirname points to dist/. Templates are at
+// dist/imagegen/templates/ (copied by tsup onSuccess hook).
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const TEMPLATES_DIR = resolve(__dirname, "templates");
+
+// Try multiple candidate paths since __dirname varies by bundler/runtime
+const CANDIDATES = [
+  resolve(__dirname, "imagegen", "templates"), // from dist/index.js
+  resolve(__dirname, "templates"), // from dist/imagegen/prompt-loader.js (unbundled)
+  resolve(__dirname, "..", "dist", "imagegen", "templates"), // from src/ during dev
+];
+const TEMPLATES_DIR = CANDIDATES.find((d) => existsSync(d)) ?? CANDIDATES[0];
 
 export type ImageType = "portrait" | "scene" | "item";
 
