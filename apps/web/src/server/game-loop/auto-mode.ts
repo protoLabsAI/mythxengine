@@ -19,6 +19,7 @@ import { getAnthropicModel } from "@/lib/ai-provider";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { getGameLoopContext } from "./context";
 import { getToolRegistry } from "./registry";
+import { getTelemetryConfig } from "@/lib/langfuse";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -228,6 +229,7 @@ export async function decideNextAction(sessionId: string, ctx: ToolContext): Pro
     schema: DecisionSchema,
     prompt,
     maxOutputTokens: 512,
+    ...getTelemetryConfig("auto-mode", { sessionId }),
   });
 
   // Ensure sessionId is always present in the input

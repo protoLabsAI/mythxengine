@@ -31,6 +31,7 @@ import { streamText } from "ai";
 import { z } from "zod";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { buildNarrativeSystemPrompt } from "./prompt";
+import { getTelemetryConfig } from "@/lib/langfuse";
 
 // ---------------------------------------------------------------------------
 // Request validation
@@ -209,6 +210,7 @@ export async function POST(req: Request): Promise<Response> {
       system: systemPrompt,
       messages: [{ role: "user", content: contextMessage }],
       maxOutputTokens: 256,
+      ...getTelemetryConfig("narrative"),
     });
 
     return result.toTextStreamResponse();

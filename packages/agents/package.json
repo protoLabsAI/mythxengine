@@ -40,6 +40,7 @@
     "@langchain/core": "^1.1.18",
     "@langchain/langgraph": "^1.1.2",
     "@langchain/openai": "^0.5.0",
+    "@langfuse/langchain": "^5",
     "@rpg-mcp/engine": "workspace:*",
     "@rpg-mcp/prompts": "workspace:*",
     "@rpg-mcp/tools": "workspace:*",

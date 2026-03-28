@@ -33,6 +33,7 @@ import { getClientTools } from "@/lib/client-tools";
 import { createSqliteToolContext, getActManager } from "@/lib/sqlite-tool-context";
 import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt";
 import { getEventBus } from "@/server/eventBus";
+import { getTelemetryConfig } from "@/lib/langfuse";
 
 /**
  * Map internal game phases to tool-phase categories.
@@ -253,6 +254,7 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(20),
+      ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
       onChunk: ({ chunk }) => {
         // Broadcast text deltas to all connected clients
         if (chunk.type === "text-delta") {
