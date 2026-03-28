@@ -1,4 +1,5 @@
 import { getActManager } from "@/lib/sqlite-tool-context";
+import { getEventBus } from "@/server/eventBus";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
@@ -25,5 +26,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
   const manager = getActManager();
   await manager.getOrCreateActiveAct(sessionId);
   await manager.saveActiveMessages(sessionId, messages);
+
+  // Notify joiners that chat messages have been updated
+  try {
+    const eventBus = getEventBus();
+    eventBus.publish(`session:${sessionId}:chat`, {
+      id: `chat-update-${Date.now()}`,
+      type: "CHAT_MESSAGES_UPDATED",
+      channel: `session:${sessionId}:chat`,
+      timestamp: Date.now(),
+      source: { type: "server" },
+      sessionId,
+      payload: { messageCount: messages.length },
+    });
+  } catch {
+    // non-fatal
+  }
+
   return Response.json({ ok: true });
 }
