@@ -290,6 +290,18 @@ export async function POST(req: Request) {
       // Act system not initialized — no nudge
     }
 
+    // Extract pacing state from session snapshot
+    const pacingState =
+      (sessionSnapshot?.pacingState as
+        | {
+            currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
+            tensionLevel: number;
+            perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
+            sceneBeatCount: number;
+          }
+        | undefined
+        | null) ?? null;
+
     // Build the system prompt
     const systemPrompt = await buildSystemPrompt({
       sessionId,
@@ -303,6 +315,7 @@ export async function POST(req: Request) {
       humanPlayers,
       aiCompanions,
       companionStates,
+      pacingState,
     });
 
     // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.

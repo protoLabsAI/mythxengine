@@ -303,6 +303,20 @@ export interface SessionState {
     items: Item[];
     gold: number;
   };
+
+  /** AI Director-style narrative pacing state */
+  pacingState?: {
+    currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
+    tensionLevel: number; // 0-100
+    perPlayerSpotlight: Record<
+      string,
+      {
+        lastSpotlightAt: string;
+        totalBeats: number;
+      }
+    >;
+    sceneBeatCount: number;
+  };
 }
 
 /**

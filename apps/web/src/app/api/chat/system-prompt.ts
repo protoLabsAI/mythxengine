@@ -141,6 +141,13 @@ export interface BuildSystemPromptOptions {
     disagreements: string[];
     behaviorHint: string;
   }>;
+  /** Narrative pacing state from session — injected to guide AI Director behavior */
+  pacingState?: {
+    currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
+    tensionLevel: number;
+    perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
+    sceneBeatCount: number;
+  } | null;
 }
 
 /**
@@ -280,6 +287,52 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
       systemPrompt += `- Will likely: ${c.behaviorHint}\n\n`;
     }
     systemPrompt += `When narrating companion actions, reflect their current state. Use \`update_companion_state\` after events that would affect loyalty or opinions.\n`;
+  }
+
+  // Narrative pacing state
+  if (options.pacingState && phase === "gameplay") {
+    const ps = options.pacingState;
+    systemPrompt += "\n\n---\n\n";
+    systemPrompt += "## Narrative Pacing\n";
+    systemPrompt += `Current phase: ${ps.currentPhase.toUpperCase()}\n`;
+    systemPrompt += `Tension: ${ps.tensionLevel}/100\n`;
+    systemPrompt += `Scene beats: ${ps.sceneBeatCount}\n`;
+
+    // Find spotlight deficit — players with fewest beats or never spotlighted
+    const players = sessionSnapshot?.players as
+      | Record<string, { name?: string; controlType?: string; role?: string }>
+      | undefined;
+    if (players) {
+      const humanPCIds = Object.entries(players)
+        .filter(([, p]) => p.controlType === "human" && p.role !== "gm")
+        .map(([id]) => id);
+
+      if (humanPCIds.length > 0) {
+        const sorted = humanPCIds
+          .map((id) => ({
+            id,
+            name: players[id]?.name ?? id,
+            beats: ps.perPlayerSpotlight[id]?.totalBeats ?? 0,
+          }))
+          .sort((a, b) => a.beats - b.beats);
+
+        const leastSpotlit = sorted[0];
+        if (leastSpotlit) {
+          systemPrompt += `Spotlight deficit: ${leastSpotlit.name} (${leastSpotlit.beats} beats — needs more screen time)\n`;
+        }
+      }
+    }
+
+    // Phase-appropriate pacing guidance
+    const phaseGuidance: Record<string, string> = {
+      setup: "Establish the world and characters — build investment before raising stakes",
+      rising: "Escalate tension through complications, revelations, and meaningful choices",
+      peak: "Deliver on the buildup — high stakes, dramatic confrontations, pivotal moments",
+      resolution: "Let consequences land and give characters room to breathe and reflect",
+      decompression: "Wind down — celebrate victories, acknowledge losses, set up future threads",
+    };
+    systemPrompt += `Pacing guidance: ${phaseGuidance[ps.currentPhase] ?? "Follow the story's natural rhythm"}\n`;
+    systemPrompt += `\nAfter each narrative beat, call \`update_pacing_state\` to track tension and spotlight.\n`;
   }
 
   // Scene transition nudge when current act is getting long
