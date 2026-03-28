@@ -381,7 +381,7 @@ function renderDisplayTool(
           targetCharacterName={args.targetCharacterName as string}
           info={args.info as string}
           category={args.category as "observation" | "whisper" | "memory" | "intuition"}
-          sessionId={sessionId}
+          sessionId={sessionId ?? ""}
         />
       );
 

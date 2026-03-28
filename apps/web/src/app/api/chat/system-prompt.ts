@@ -133,6 +133,7 @@ export interface BuildSystemPromptOptions {
   aiCompanions?: Array<{ name: string; characterName: string; playstyle: string }>;
   /** Companion internal states — loyalty, mood, opinions, and loyalty triggers for AI companions */
   companionStates?: Array<{
+    characterId: string;
     characterName: string;
     playstyle: string;
     loyalty: number;
@@ -292,14 +293,23 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
         systemPrompt += `- Disagreements: ${c.disagreements.join("; ")}\n`;
       }
       systemPrompt += `- Will likely: ${c.behaviorHint}\n`;
-      // Loyalty triggers — only show unfired ones
+      // Loyalty triggers — show unfired ones + fired betray triggers (betrayal is ongoing)
       const pendingTriggers = (c.loyaltyTriggers ?? []).filter((t) => !t.fired);
+      const activeBetrayals = (c.loyaltyTriggers ?? []).filter(
+        (t) => t.fired && t.effect === "betray"
+      );
       if (pendingTriggers.length > 0) {
         systemPrompt += `- Loyalty Triggers (evaluate after each narrative beat):\n`;
         for (const trigger of pendingTriggers) {
-          systemPrompt += `  - [${trigger.condition}] → ${trigger.effect} (magnitude: ${trigger.magnitude}) — call \`update_companion_state\` with fireTrigger: "${trigger.id}"\n`;
+          systemPrompt += `  - [${trigger.condition}] → ${trigger.effect} (magnitude: ${trigger.magnitude}) — call \`update_companion_state\` with sessionId, characterId: "${c.characterId}", fireTrigger: "${trigger.id}"\n`;
         }
         systemPrompt += `  Betrayals should be subtle and build over multiple scenes.\n`;
+      }
+      if (activeBetrayals.length > 0) {
+        systemPrompt += `- Active Betrayals (already fired — companion is acting against party):\n`;
+        for (const trigger of activeBetrayals) {
+          systemPrompt += `  - [${trigger.condition}] — companion is pursuing this hidden agenda\n`;
+        }
       }
       systemPrompt += "\n";
     }

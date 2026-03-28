@@ -16,7 +16,7 @@ export interface PrivateRevealCardProps {
   info: string;
   category: "observation" | "whisper" | "memory" | "intuition";
   /** Session ID — used to look up the current player's ID from sessionStorage */
-  sessionId?: string;
+  sessionId: string;
 }
 
 export function PrivateRevealCard({
@@ -28,12 +28,10 @@ export function PrivateRevealCard({
 }: PrivateRevealCardProps) {
   // Determine whether the viewing player is the target
   const myPlayerId =
-    typeof window !== "undefined" && sessionId
-      ? sessionStorage.getItem(`session:${sessionId}:playerId`)
-      : null;
+    typeof window !== "undefined" ? sessionStorage.getItem(`session:${sessionId}:playerId`) : null;
 
-  // Show full content to the target player, or if we can't identify the viewer
-  const isTarget = !myPlayerId || myPlayerId === targetPlayerId;
+  // Safe default: if we can't identify the viewer, hide the content
+  const isTarget = myPlayerId ? myPlayerId === targetPlayerId : false;
   const config = CATEGORY_CONFIG[category] ?? CATEGORY_CONFIG.observation;
 
   if (!isTarget) {

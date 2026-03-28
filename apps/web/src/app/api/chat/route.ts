@@ -219,6 +219,7 @@ export async function POST(req: Request) {
 
     let companionStates:
       | Array<{
+          characterId: string;
           characterName: string;
           playstyle: string;
           loyalty: number;
@@ -236,7 +237,7 @@ export async function POST(req: Request) {
       const chars = sessionSnapshot.characters as Record<string, { name?: string }> | undefined;
 
       humanPlayers = players
-        .filter((p) => p.controlType === "human" && p.role !== "gm")
+        .filter((p) => p.controlType === "human" && p.role !== "gm" && p.role !== "spectator")
         .map((p) => ({
           name: p.name ?? "Unknown",
           characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "Unknown",
@@ -283,6 +284,7 @@ export async function POST(req: Request) {
           const loyaltyTriggers = cs.loyalty?.triggers;
 
           return {
+            characterId: p.characterId ?? "",
             characterName,
             playstyle,
             loyalty,

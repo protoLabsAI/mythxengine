@@ -18,8 +18,6 @@ import { typo, pixelSurface } from "@/lib/styles";
 export interface SoloViewProps {
   sessionId: string;
   characterId: string;
-  /** Current player ID — used for chorus attribution */
-  playerId?: string;
   location?: string;
   className?: string;
   messages: UIMessage[];
@@ -99,7 +97,6 @@ function JoinCodeBadge({ joinCode }: JoinBadgeProps) {
 export function SoloView({
   sessionId,
   characterId,
-  playerId,
   location,
   className,
   messages,
@@ -111,6 +108,13 @@ export function SoloView({
   readOnly,
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
+
+  // Read playerId from sessionStorage — avoids prop-drilling and ensures
+  // the correct player ID is always used even if the parent doesn't pass it
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  useEffect(() => {
+    setPlayerId(sessionStorage.getItem(`session:${sessionId}:playerId`));
+  }, [sessionId]);
 
   const { combat, time } = state;
   const myCharacter = getCharacter(characterId);

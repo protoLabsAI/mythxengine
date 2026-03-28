@@ -220,6 +220,39 @@ export interface NPCRelationship {
 }
 
 /**
+ * Per-character knowledge entry for multiplayer asymmetric information
+ */
+export interface CharacterKnowledge {
+  knownFacts: Array<{
+    id: string;
+    topic: string;
+    fact: string;
+    source: "witnessed" | "told" | "deduced" | "private";
+    learnedAt: string;
+    confidential: boolean;
+  }>;
+  visitedLocations: string[];
+  npcEncounters: Record<string, { interactions: number; reputation: number }>;
+  secrets: Array<{ id: string; content: string; sharedWith: string[] }>;
+}
+
+/**
+ * AI Director-style narrative pacing state
+ */
+export interface PacingState {
+  currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
+  tensionLevel: number; // 0-100
+  perPlayerSpotlight: Record<
+    string,
+    {
+      lastSpotlightAt: string;
+      totalBeats: number;
+    }
+  >;
+  sceneBeatCount: number;
+}
+
+/**
  * Full session state for persistence
  */
 export interface SessionState {
@@ -280,22 +313,7 @@ export interface SessionState {
 
   // Multiplayer asymmetric information (optional, backwards compatible)
   /** Per-character knowledge tracking for multiplayer asymmetric information */
-  characterKnowledge?: Record<
-    string,
-    {
-      knownFacts: Array<{
-        id: string;
-        topic: string;
-        fact: string;
-        source: "witnessed" | "told" | "deduced" | "private";
-        learnedAt: string;
-        confidential: boolean;
-      }>;
-      visitedLocations: string[];
-      npcEncounters: Record<string, { interactions: number; reputation: number }>;
-      secrets: Array<{ id: string; content: string; sharedWith: string[] }>;
-    }
-  >;
+  characterKnowledge?: Record<string, CharacterKnowledge>;
 
   // Party inventory (shared loot/items)
   /** Shared party inventory for items not assigned to specific characters */
@@ -305,18 +323,7 @@ export interface SessionState {
   };
 
   /** AI Director-style narrative pacing state */
-  pacingState?: {
-    currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
-    tensionLevel: number; // 0-100
-    perPlayerSpotlight: Record<
-      string,
-      {
-        lastSpotlightAt: string;
-        totalBeats: number;
-      }
-    >;
-    sceneBeatCount: number;
-  };
+  pacingState?: PacingState;
 }
 
 /**

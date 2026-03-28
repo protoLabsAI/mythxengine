@@ -95,16 +95,19 @@ export function ChorusChannel({
     if (!text || isSending) return;
 
     setIsSending(true);
-    setDraft("");
 
     try {
-      await fetch(`/api/sessions/${sessionId}/chorus`, {
+      const res = await fetch(`/api/sessions/${sessionId}/chorus`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerId, characterName, message: text }),
       });
+      if (res.ok) {
+        // Only clear draft on success so the user can retry on failure
+        setDraft("");
+      }
     } catch {
-      // Non-fatal — message simply won't appear
+      // Non-fatal — keep draft so the user can retry
     } finally {
       setIsSending(false);
     }

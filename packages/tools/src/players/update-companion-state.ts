@@ -198,6 +198,9 @@ export const updateCompanionStateTool = defineSharedTool({
           );
         } else if (trigger.effect === "betray") {
           state.loyalty.toParty = clamp(state.loyalty.toParty - trigger.magnitude, 0, 100);
+          if (!state.loyalty.hiddenAgenda) {
+            state.loyalty.hiddenAgenda = trigger.condition;
+          }
           changes.push(
             `Trigger '${trigger.id}' fired (BETRAY): loyalty dropped by ${trigger.magnitude} — companion may act against party interests`
           );

@@ -12,13 +12,16 @@ import { getEventBus } from "@/server/eventBus";
 export async function POST(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
 
-  const { playerId, characterName, message } = await req.json();
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const { playerId, characterName, message } = body;
 
   if (!playerId || !characterName || !message) {
-    return Response.json(
-      { error: "playerId, characterName, and message are required" },
-      { status: 400 }
-    );
+    return Response.json({ error: "Missing required fields" }, { status: 400 });
   }
 
   const eventBus = getEventBus();
