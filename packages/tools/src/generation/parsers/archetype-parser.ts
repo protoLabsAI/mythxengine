@@ -76,9 +76,7 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
     if (!startingItemsBlock) {
       startingItemsBlock = extractTag(block, "starting_items");
     }
-    const startingItems = startingItemsBlock
-      ? extractAllTags(startingItemsBlock, "item")
-      : [];
+    const startingItems = startingItemsBlock ? extractAllTags(startingItemsBlock, "item") : [];
 
     // Parse features - try special_ability first, then features
     const specialAbilityBlock = extractTag(block, "special_ability");
@@ -90,11 +88,13 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
       const name = extractTag(specialAbilityBlock, "name") ?? "Special Ability";
       const description = extractTag(specialAbilityBlock, "description") ?? "";
       const id = extractTag(block, "id") ?? "archetype:unknown";
-      features = [{
-        id: `feature:${id.replace("archetype:", "")}-special`,
-        name,
-        description,
-      }];
+      features = [
+        {
+          id: `feature:${id.replace("archetype:", "")}-special`,
+          name,
+          description,
+        },
+      ];
     } else if (featuresBlock) {
       features = extractAllTags(featuresBlock, "feature").map((featureBlock, idx) => ({
         id: extractTag(featureBlock, "id") ?? `feature:unknown-${idx}`,
@@ -119,6 +119,7 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
       playstyle: extractTag(block, "playstyle") ?? extractTag(block, "role") ?? "",
       background: extractTag(block, "background") ?? hooks.join(" "),
       flavor: extractTag(block, "flavor") ?? "",
+      visualDescription: extractTag(block, "visual_description") ?? undefined,
     };
 
     // Validate against Zod schema

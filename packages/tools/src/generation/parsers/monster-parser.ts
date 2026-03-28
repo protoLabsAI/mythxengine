@@ -74,7 +74,13 @@ export function parseMonstersXML(output: string): WorldMonster[] {
 
     // Parse attacks - try explicit block or create from damage
     const attacksBlock = extractTag(block, "attacks");
-    let attacks: { name: string; ability: "STR" | "AGI" | "WIT" | "CON"; damage: string; properties?: string[]; flavor: string }[];
+    let attacks: {
+      name: string;
+      ability: "STR" | "AGI" | "WIT" | "CON";
+      damage: string;
+      properties?: string[];
+      flavor: string;
+    }[];
 
     if (attacksBlock) {
       attacks = extractAllTags(attacksBlock, "attack").map((attackBlock) => {
@@ -82,7 +88,11 @@ export function parseMonstersXML(output: string): WorldMonster[] {
         const abilityRaw = (extractTag(attackBlock, "ability") ?? "STR").toUpperCase();
         return {
           name: extractTag(attackBlock, "name") ?? "Attack",
-          ability: (["STR", "AGI", "WIT", "CON"].includes(abilityRaw) ? abilityRaw : "STR") as "STR" | "AGI" | "WIT" | "CON",
+          ability: (["STR", "AGI", "WIT", "CON"].includes(abilityRaw) ? abilityRaw : "STR") as
+            | "STR"
+            | "AGI"
+            | "WIT"
+            | "CON",
           damage: extractTag(attackBlock, "damage") ?? "1d6",
           properties: propsBlock ? extractAllTags(propsBlock, "property") : undefined,
           flavor: extractTag(attackBlock, "flavor") ?? "",
@@ -92,13 +102,15 @@ export function parseMonstersXML(output: string): WorldMonster[] {
       // Create default attack from damage tag
       const damage = extractTag(block, "damage") ?? "1d6";
       const name = extractRequiredTag(block, "name");
-      attacks = [{
-        name: `${name} Attack`,
-        ability: "STR" as const,
-        damage,
-        properties: undefined,
-        flavor: "",
-      }];
+      attacks = [
+        {
+          name: `${name} Attack`,
+          ability: "STR" as const,
+          damage,
+          properties: undefined,
+          flavor: "",
+        },
+      ];
     }
 
     // Parse special abilities - handle both formats
@@ -123,7 +135,11 @@ export function parseMonstersXML(output: string): WorldMonster[] {
     const morale = moraleBlock
       ? {
           threshold: extractOptionalInt(moraleBlock, "threshold") ?? 6,
-          checkWhen: (extractTag(moraleBlock, "check_when") ?? "belowHalfHP") as "belowHalfHP" | "allyDies" | "firstHit" | "never",
+          checkWhen: (extractTag(moraleBlock, "check_when") ?? "belowHalfHP") as
+            | "belowHalfHP"
+            | "allyDies"
+            | "firstHit"
+            | "never",
           fleesBelowHP: extractOptionalInt(moraleBlock, "flees_below_hp"),
         }
       : {
@@ -135,22 +151,31 @@ export function parseMonstersXML(output: string): WorldMonster[] {
     // Parse tactics - try explicit block or use description
     const tacticsBlock = extractTag(block, "tactics");
     const tacticsDesc = extractTag(block, "tactics");
-    const tactics = tacticsBlock && extractTag(tacticsBlock, "preferred_range")
-      ? {
-          preferredRange: (extractTag(tacticsBlock, "preferred_range") ?? "melee") as "melee" | "ranged" | "any",
-          targetPriority: (extractTag(tacticsBlock, "target_priority") ?? "nearest") as "weakest" | "strongest" | "nearest" | "random",
-          specialBehavior: extractTag(tacticsBlock, "special_behavior"),
-        }
-      : {
-          preferredRange: "melee" as const,
-          targetPriority: "nearest" as const,
-          specialBehavior: tacticsDesc || undefined,
-        };
+    const tactics =
+      tacticsBlock && extractTag(tacticsBlock, "preferred_range")
+        ? {
+            preferredRange: (extractTag(tacticsBlock, "preferred_range") ?? "melee") as
+              | "melee"
+              | "ranged"
+              | "any",
+            targetPriority: (extractTag(tacticsBlock, "target_priority") ?? "nearest") as
+              | "weakest"
+              | "strongest"
+              | "nearest"
+              | "random",
+            specialBehavior: extractTag(tacticsBlock, "special_behavior"),
+          }
+        : {
+            preferredRange: "melee" as const,
+            targetPriority: "nearest" as const,
+            specialBehavior: tacticsDesc || undefined,
+          };
 
     const monster: WorldMonster = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
       description: extractTag(block, "description") ?? "",
+      visualDescription: extractTag(block, "visual_description") ?? undefined,
       hp,
       armor,
       abilities,

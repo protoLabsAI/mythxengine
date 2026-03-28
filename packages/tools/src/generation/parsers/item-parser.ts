@@ -124,6 +124,7 @@ export function parseItemsXML(output: string): WorldItem[] {
       name: extractRequiredTag(block, "name"),
       kind,
       description,
+      visualDescription: extractTag(block, "visual_description") ?? undefined,
       flavor: extractTag(block, "flavor") ?? value ?? "",
       tags,
       slots: extractOptionalInt(block, "slots") ?? 1,

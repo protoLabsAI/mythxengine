@@ -9,6 +9,7 @@ You are generating content for an RPG world based on a campaign seed using XML s
 ## World Tier
 
 Tier: {{TIER}}
+
 - small: 3 archetypes, 4 locations, 6 NPCs, 8 monsters, 15 items, 8 encounters, 4 situations
 - medium: 4 archetypes, 6 locations, 10 NPCs, 12 monsters, 20 items, 12 encounters, 6 situations
 - large: 6 archetypes, 10 locations, 16 NPCs, 20 monsters, 30 items, 18 encounters, 10 situations
@@ -27,6 +28,7 @@ Lethality: {{LETHALITY}}
 ## Content Type: {{CONTENT_TYPE}}
 
 Generate {{COUNT}} {{CONTENT_TYPE}} that:
+
 1. Fit the established tone and themes
 2. Reference each other when appropriate (NPCs at locations, monsters in encounters)
 3. Create hooks and connections for gameplay
@@ -39,6 +41,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ### XML Structure by Content Type
 
 **Archetypes:**
+
 ```xml
 <archetypes>
 <archetype>
@@ -51,11 +54,13 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <starting_gear><item>Item 1</item><item>Item 2</item></starting_gear>
 <special_ability><name>Ability Name</name><description>What it does</description></special_ability>
 <background_hooks><hook>Hook 1</hook><hook>Hook 2</hook></background_hooks>
+<visual_description>One sentence: physical appearance of a typical member — build, clothing, equipment, distinguishing features</visual_description>
 </archetype>
 </archetypes>
 ```
 
 **Locations:**
+
 ```xml
 <locations>
 <location>
@@ -63,6 +68,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <name>Display Name</name>
 <type>urban|wilderness|dungeon|building</type>
 <description>Physical description and atmosphere</description>
+<visual_description>One sentence: what the place looks like — architecture, lighting, key visual features</visual_description>
 <atmosphere>Sensory details</atmosphere>
 <connections><connection>location:other-id</connection></connections>
 <features><feature>Notable feature</feature></features>
@@ -73,6 +79,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **NPCs:**
+
 ```xml
 <npcs>
 <npc>
@@ -80,6 +87,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <name>Full Name</name>
 <role>Their function in the world</role>
 <description>Physical appearance</description>
+<visual_description>One sentence: shoulders-up appearance — face, expression, clothing, distinguishing features</visual_description>
 <personality>How they act</personality>
 <motivation>What they want</motivation>
 <location>location:where-found</location>
@@ -90,6 +98,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Monsters:**
+
 ```xml
 <monsters>
 <monster>
@@ -99,6 +108,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <hp>8</hp>
 <damage>1d6</damage>
 <description>Appearance and behavior</description>
+<visual_description>One sentence: physical appearance — size, shape, coloring, distinguishing features</visual_description>
 <tactics>How it fights</tactics>
 <special_abilities><ability><name>Name</name><description>Effect</description></ability></special_abilities>
 <loot><item>item:dropped-item</item></loot>
@@ -107,6 +117,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Items:**
+
 ```xml
 <items>
 <item>
@@ -114,6 +125,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <name>Display Name</name>
 <type>weapon|armor|consumable|tool|treasure</type>
 <description>What it looks like</description>
+<visual_description>One sentence: physical object — shape, material, color, distinguishing markings</visual_description>
 <mechanical_effect>Game mechanics</mechanical_effect>
 <value>gold value or rarity</value>
 </item>
@@ -121,6 +133,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Encounters:**
+
 ```xml
 <encounters>
 <encounter>
@@ -137,6 +150,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Situations:**
+
 ```xml
 <situations>
 <situation>
@@ -153,6 +167,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Arcs:**
+
 ```xml
 <arcs>
 <arc>

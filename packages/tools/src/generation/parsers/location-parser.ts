@@ -6,11 +6,7 @@
  */
 
 import { WorldLocationSchema, type WorldLocation } from "@rpg-mcp/worlds";
-import {
-  extractRequiredTag,
-  extractTag,
-  extractAllTags,
-} from "../xml-parser.js";
+import { extractRequiredTag, extractTag, extractAllTags } from "../xml-parser.js";
 
 const _LOCATION_TYPE_VALUES = [
   "settlement",
@@ -74,9 +70,7 @@ export function parseLocationsXML(output: string): WorldLocation[] {
 
     // Parse features
     const featuresBlock = extractTag(block, "features");
-    const features = featuresBlock
-      ? extractAllTags(featuresBlock, "feature")
-      : [];
+    const features = featuresBlock ? extractAllTags(featuresBlock, "feature") : [];
 
     // Parse hazards and add to features
     const hazardsBlock = extractTag(block, "hazards");
@@ -86,15 +80,11 @@ export function parseLocationsXML(output: string): WorldLocation[] {
 
     // Parse connections
     const connectionsBlock = extractTag(block, "connections");
-    const connections = connectionsBlock
-      ? extractAllTags(connectionsBlock, "connection")
-      : [];
+    const connections = connectionsBlock ? extractAllTags(connectionsBlock, "connection") : [];
 
     // Parse encounters
     const encountersBlock = extractTag(block, "encounters");
-    const encounters = encountersBlock
-      ? extractAllTags(encountersBlock, "encounter")
-      : [];
+    const encounters = encountersBlock ? extractAllTags(encountersBlock, "encounter") : [];
 
     // Parse NPCs
     const npcsBlock = extractTag(block, "npcs");
@@ -102,14 +92,13 @@ export function parseLocationsXML(output: string): WorldLocation[] {
 
     // Parse secrets (optional)
     const secretsBlock = extractTag(block, "secrets");
-    const secrets = secretsBlock
-      ? extractAllTags(secretsBlock, "secret")
-      : undefined;
+    const secrets = secretsBlock ? extractAllTags(secretsBlock, "secret") : undefined;
 
     const location: WorldLocation = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
       description: extractTag(block, "description") ?? "",
+      visualDescription: extractTag(block, "visual_description") ?? undefined,
       type: locationType,
       atmosphere: extractTag(block, "atmosphere") ?? "",
       features: [...features, ...hazards],

@@ -228,10 +228,14 @@ async function runWorldGeneration(
         compiled: worldPack,
       });
 
-      // Generate images for all entity types (runs in background — don't block)
-      generateWorldImages(packId).catch((err) =>
-        console.error(`[generate/run] Image generation failed for ${packId}:`, err)
-      );
+      // Generate images for all entity types before marking complete
+      await publishProgress(packId, "assembly", 95, "Generating images...");
+      try {
+        await generateWorldImages(packId);
+      } catch (err) {
+        console.error(`[generate/run] Image generation failed for ${packId}:`, err);
+        // Continue — world is still usable without images
+      }
 
       await publishProgress(packId, "complete", 100, "World generation complete!", {
         name: worldPack.meta.name,
