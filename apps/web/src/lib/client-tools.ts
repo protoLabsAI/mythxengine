@@ -293,5 +293,25 @@ export function getClientTools(): ToolSet {
           .describe("Selection options"),
       }),
     }),
+
+    requestPartyActions: tool({
+      description:
+        "Request actions from ALL players simultaneously. Use for group decisions, party-wide choices, or any situation where every character should act at once. Agent waits for all submissions or timeout.",
+      inputSchema: z.object({
+        prompt: z.string().describe("Situation description shown to all players"),
+        options: z
+          .array(
+            z.object({
+              id: z.string().describe("Option identifier"),
+              label: z.string().describe("Short option label"),
+              description: z.string().optional().describe("Longer description"),
+            })
+          )
+          .optional()
+          .describe("Predefined action options (players can also type custom actions)"),
+        allowFreeText: z.boolean().optional().default(true).describe("Allow custom text actions"),
+        timeoutSeconds: z.number().optional().default(60).describe("Seconds before auto-timeout"),
+      }),
+    }),
   };
 }
