@@ -32,6 +32,7 @@ import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools"
 import { getClientTools } from "@/lib/client-tools";
 import { createSqliteToolContext, getActManager } from "@/lib/sqlite-tool-context";
 import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt";
+import { getEventBus } from "@/server/eventBus";
 
 /**
  * Map internal game phases to tool-phase categories.
@@ -252,6 +253,43 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(20),
+      onChunk: ({ chunk }) => {
+        // Broadcast text deltas to all connected clients
+        if (chunk.type === "text-delta") {
+          try {
+            const eventBus = getEventBus();
+            eventBus.publish(`session:${sessionId}:chat`, {
+              id: `token-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              type: "CHAT_STREAM_DELTA",
+              channel: `session:${sessionId}:chat`,
+              timestamp: Date.now(),
+              source: { type: "server" },
+              sessionId,
+              payload: { delta: chunk.text },
+            });
+          } catch {
+            // EventBus not available — non-fatal
+          }
+        }
+      },
+      onStepFinish: ({ text }) => {
+        // Signal that this step's text is complete
+        try {
+          const eventBus = getEventBus();
+          eventBus.publish(`session:${sessionId}:chat`, {
+            id: `step-done-${Date.now()}`,
+            type: "CHAT_STREAM_COMPLETE",
+            channel: `session:${sessionId}:chat`,
+            timestamp: Date.now(),
+            source: { type: "server" },
+            sessionId,
+            payload: {},
+          });
+        } catch {
+          // non-fatal
+        }
+        void text;
+      },
     });
 
     return result.toUIMessageStreamResponse();

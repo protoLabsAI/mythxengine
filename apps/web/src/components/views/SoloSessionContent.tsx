@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useRef, useEffect, useState } from "react";
+import type { UIMessage } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
-import { useEventListener } from "@/contexts/EventBusContext";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat } from "@/hooks";
 import { SoloView } from "./SoloView";
 
@@ -241,13 +241,15 @@ function HostSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
 function JoinerSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   const { state } = useGameState();
   const resolvedWorldId = state.worldPackId ?? worldId ?? "solo";
-  const { messages, isLoading: chatLoading, refetch } = useMultiplayerChat(sessionId);
+  const {
+    messages,
+    streamingText,
+    isStreamingRemote,
+    isLoading: chatLoading,
+  } = useMultiplayerChat(sessionId);
 
   // Subscribe to WebSocket events for real-time state sync
   useGameStateSync(sessionId);
-
-  // Re-fetch chat messages when the host saves new messages
-  useEventListener(`session:${sessionId}:chat`, refetch);
 
   // Resolve character
   const storedCharId =
@@ -275,13 +277,27 @@ function JoinerSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   // Suppress unused variable warning — resolvedWorldId reserved for future use
   void resolvedWorldId;
 
+  // Build a synthetic streaming message if we have in-progress tokens
+  const displayMessages: UIMessage[] =
+    isStreamingRemote && streamingText
+      ? [
+          ...messages,
+          {
+            id: "streaming-remote",
+            role: "assistant" as const,
+            parts: [{ type: "text" as const, text: streamingText }],
+            createdAt: new Date(),
+          } as UIMessage,
+        ]
+      : messages;
+
   return (
     <SoloView
       sessionId={sessionId}
       characterId={playerCharacter.id}
-      messages={messages}
-      isStreaming={false}
-      status="ready"
+      messages={displayMessages}
+      isStreaming={isStreamingRemote}
+      status={isStreamingRemote ? "streaming" : "ready"}
       stop={() => {}}
       addToolOutput={async () => {}}
       readOnly

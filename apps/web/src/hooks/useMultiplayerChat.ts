@@ -3,16 +3,20 @@
 /**
  * useMultiplayerChat — read-only chat for joining players
  *
- * Loads messages from the acts system on mount, then exposes a `refetch`
- * function that can be triggered by CHAT_MESSAGES_UPDATED WebSocket events
- * for real-time sync. Does NOT run useChat — no AI connection.
+ * Loads messages from the acts system on mount, then subscribes to real-time
+ * chat channel events for token streaming and message sync. Does NOT run
+ * useChat — no AI connection.
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { UIMessage } from "ai";
+import { useEventBusContext } from "@/contexts/EventBusContext";
+import type { BusEvent } from "@/server/eventBus/types";
 
 export interface UseMultiplayerChatReturn {
   messages: UIMessage[];
+  streamingText: string;
+  isStreamingRemote: boolean;
   isLoading: boolean;
   error: Error | null;
   refetch: () => Promise<void>;
@@ -20,10 +24,14 @@ export interface UseMultiplayerChatReturn {
 
 export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn {
   const [messages, setMessages] = useState<UIMessage[]>([]);
+  const [streamingText, setStreamingText] = useState("");
+  const [isStreamingRemote, setIsStreamingRemote] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
+
+  const { subscribe } = useEventBusContext();
 
   const fetchMessages = useCallback(async () => {
     const thisRequest = ++requestIdRef.current;
@@ -63,17 +71,43 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
     };
   }, [fetchMessages]);
 
+  // Subscribe to real-time chat channel events for streaming and sync
+  useEffect(() => {
+    const unsub = subscribe(`session:${sessionId}:chat`, (event: BusEvent<unknown>) => {
+      if (event.type === "CHAT_STREAM_DELTA") {
+        const payload = event.payload as { delta?: string };
+        if (payload?.delta) {
+          setStreamingText((prev) => prev + payload.delta);
+          setIsStreamingRemote(true);
+        }
+      } else if (event.type === "CHAT_STREAM_COMPLETE") {
+        setStreamingText("");
+        setIsStreamingRemote(false);
+        // Refetch full messages from acts (host will save soon after step finishes)
+        setTimeout(() => {
+          if (mountedRef.current) {
+            fetchMessages();
+          }
+        }, 500);
+      } else if (event.type === "CHAT_MESSAGES_UPDATED") {
+        fetchMessages();
+      }
+    });
+    return unsub;
+  }, [sessionId, subscribe, fetchMessages]);
+
   // Poll when messages are empty — the host's save is debounced so
-  // the act may be empty when the joiner first loads
+  // the act may be empty when the joiner first loads.
+  // Increased interval from 2s to 10s now that real-time events handle sync.
   useEffect(() => {
     if (messages.length > 0 || isLoading) return;
 
     const interval = setInterval(() => {
       fetchMessages();
-    }, 2000); // Poll every 2s until messages appear
+    }, 10000); // Poll every 10s as fallback when WebSocket disconnects
 
     return () => clearInterval(interval);
   }, [messages.length, isLoading, fetchMessages]);
 
-  return { messages, isLoading, error, refetch: fetchMessages };
+  return { messages, streamingText, isStreamingRemote, isLoading, error, refetch: fetchMessages };
 }
