@@ -76,6 +76,8 @@ export function ActionRound({
   const [showCustom, setShowCustom] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Track the current round ID to guard against stale events from prior rounds
+  const currentRoundIdRef = useRef<string | null>(null);
   const { subscribe } = useEventBusContext();
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -91,6 +93,8 @@ export function ActionRound({
     const unsubscribe = subscribe(channel, (event: BusEvent) => {
       if (event.type === "ACTION_ROUND_STARTED") {
         const payload = event.payload as ActionRoundState;
+        // Update the tracked round ID whenever a new round starts
+        currentRoundIdRef.current = payload.roundId;
         setRoundState(payload);
         setSubmitted(false);
         setSubmissions([]);
@@ -101,6 +105,8 @@ export function ActionRound({
         onStartRef.current?.();
       } else if (event.type === "ACTION_SUBMITTED") {
         const payload = event.payload as SubmissionStatus & { roundId: string };
+        // Ignore events from a different round (stale or out-of-order)
+        if (payload.roundId !== currentRoundIdRef.current) return;
         setSubmissions((prev) => {
           // Avoid duplicates
           if (prev.some((s) => s.playerId === payload.playerId)) return prev;
@@ -118,6 +124,9 @@ export function ActionRound({
             reasoning?: string;
           }>;
         };
+        // Ignore completion events from a different round
+        if (payload.roundId !== currentRoundIdRef.current) return;
+        currentRoundIdRef.current = null;
         onCompleteRef.current(payload.actions);
         setRoundState(null);
         setSubmitted(false);

@@ -48,6 +48,7 @@ interface ActionRound {
   actions: Map<string, SubmittedAction>;
   pendingPlayers: string[];
   complete: boolean;
+  timeoutHandle?: ReturnType<typeof setTimeout>;
 }
 
 // ── Module-level ephemeral storage ───────────────────────────────────────────
@@ -257,8 +258,8 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
     });
   }
 
-  // Set up timeout
-  setTimeout(() => {
+  // Set up timeout — store handle so it can be cancelled on early completion
+  round.timeoutHandle = setTimeout(() => {
     handleTimeout(sessionId);
   }, data.timeoutSeconds * 1000);
 
@@ -467,7 +468,10 @@ function handleTimeout(sessionId: string) {
 
   console.log(`[action-round] Timeout for session ${sessionId}, auto-submitting defaults`);
 
-  // Auto-submit default actions for remaining pending players
+  const eventBus = getEventBus();
+  const gameChannel = Channels.interrupt(sessionId);
+
+  // Auto-submit default actions for remaining pending players and notify UI
   for (const playerId of [...round.pendingPlayers]) {
     round.actions.set(playerId, {
       playerId,
@@ -476,6 +480,23 @@ function handleTimeout(sessionId: string) {
       action: "Hesitates, unsure of what to do.",
       submittedAt: Date.now(),
     });
+
+    // Emit ACTION_SUBMITTED so the UI shows this player as submitted
+    eventBus.publish(
+      gameChannel,
+      createEvent(
+        "ACTION_SUBMITTED",
+        gameChannel,
+        {
+          roundId: round.id,
+          playerId,
+          characterName: "Unknown",
+          controlType: "human",
+        },
+        { type: "server" },
+        sessionId
+      )
+    );
   }
   round.pendingPlayers = [];
 
@@ -486,6 +507,12 @@ function handleTimeout(sessionId: string) {
 
 function completeRound(sessionId: string, round: ActionRound) {
   round.complete = true;
+
+  // Cancel the timeout so it doesn't fire after the round already completed
+  if (round.timeoutHandle !== undefined) {
+    clearTimeout(round.timeoutHandle);
+    round.timeoutHandle = undefined;
+  }
 
   const eventBus = getEventBus();
   const gameChannel = Channels.interrupt(sessionId);
@@ -513,6 +540,12 @@ function completeRound(sessionId: string, round: ActionRound) {
 
 function completeRoundAsync(sessionId: string, round: ActionRound) {
   round.complete = true;
+
+  // Cancel the timeout so it doesn't fire after the round already completed
+  if (round.timeoutHandle !== undefined) {
+    clearTimeout(round.timeoutHandle);
+    round.timeoutHandle = undefined;
+  }
 
   const eventBus = getEventBus();
   const gameChannel = Channels.interrupt(sessionId);

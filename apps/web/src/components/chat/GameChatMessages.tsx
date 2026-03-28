@@ -782,14 +782,15 @@ function PartyActionsToolPart({
   const [roundError, setRoundError] = useState<string | null>(null);
   const startedRef = useRef(false);
 
-  // Read playerId + characterName from session storage
+  // Read playerId + characterName from session storage.
+  // JoinSession writes `session:<id>:playerId` and `session:<id>:displayName`.
   const playerId =
     typeof window !== "undefined" && sessionId
       ? (sessionStorage.getItem(`session:${sessionId}:playerId`) ?? "")
       : "";
   const characterName =
     typeof window !== "undefined" && sessionId
-      ? (sessionStorage.getItem(`session:${sessionId}:characterName`) ?? "Adventurer")
+      ? (sessionStorage.getItem(`session:${sessionId}:displayName`) ?? "Adventurer")
       : "Adventurer";
 
   // Auto-start the action round when tool appears with input available

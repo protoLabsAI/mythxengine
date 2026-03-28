@@ -46,7 +46,7 @@ const CompanionDecisionSchema = z.object({
 export async function getCompanionDecision(
   opts: CompanionDecisionOptions
 ): Promise<CompanionDecision> {
-  const model = getModel("claude-haiku-4-5-20251001", "companion");
+  const model = getModel("claude-haiku-4-5", "ai-player");
 
   const { object } = await generateObject({
     model,
