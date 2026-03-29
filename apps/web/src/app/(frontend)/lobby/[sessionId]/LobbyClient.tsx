@@ -234,7 +234,17 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
       <PixelWindow title="PLAYERS" variant="simple" className="flex-1 min-h-0">
         <div className="space-y-2">
           {lobby.players
-            .filter((p) => p.role !== "gm")
+            .filter((p) => {
+              // Exclude GM records (shown separately below)
+              if (p.role === "gm") return false;
+              // Exclude auto-created player records from character API
+              // that duplicate the GM (same name, id=characterId)
+              if (p.characterId === p.id) {
+                const gmNames = lobby.players.filter((g) => g.role === "gm").map((g) => g.name);
+                if (gmNames.includes(p.name)) return false;
+              }
+              return true;
+            })
             .map((player) => {
               const isMe = player.id === identity.playerId;
               const ready = lobby.readyStates[player.id] ?? false;
@@ -282,9 +292,10 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
               );
             })}
 
-          {/* GM row */}
+          {/* GM row — show only named GM (skip auto-created AI "gm" record) */}
           {lobby.players
-            .filter((p) => p.role === "gm")
+            .filter((p) => p.role === "gm" && p.name)
+            .slice(0, 1)
             .map((gm) => (
               <div
                 key={gm.id}

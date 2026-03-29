@@ -73,14 +73,16 @@ export function JoinerCharacterSelect({
     setError(null);
 
     try {
-      // Create character
+      // Create character — pass isPlayer: false so the characters API
+      // doesn't create a duplicate player record. We'll link the character
+      // to the existing joiner player record ourselves.
       const charRes = await fetch(`/api/sessions/${sessionId}/characters`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: finalName,
           archetypeId: selectedId,
-          isPlayer: true,
+          isPlayer: false,
         }),
       });
 
@@ -89,11 +91,19 @@ export function JoinerCharacterSelect({
         throw new Error(data.error || "Failed to create character");
       }
 
-      // Update cookie with character assignment
-      await fetch(`/api/sessions/${sessionId}/token`, {
+      const charData = await charRes.json();
+      const characterId = charData?.characterId;
+
+      if (!characterId) {
+        throw new Error("No characterId returned from character creation");
+      }
+
+      // Link character to the existing joiner player record
+      // and update the cookie with the characterId
+      await fetch(`/api/sessions/${sessionId}/assign-character`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId }),
+        body: JSON.stringify({ playerId, characterId }),
       });
 
       onComplete();
