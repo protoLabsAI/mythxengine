@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { issueSessionToken, setSessionCookie } from "@/lib/session-token";
+import { getSessionPlayer, getHumanPlayers } from "@/lib/session-helpers";
 
 const TokenRequestSchema = z.object({
   playerId: z.string().min(1),
@@ -47,23 +48,14 @@ export async function POST(
     }
 
     // Validate the player exists in this session
-    const players = (session.players ?? {}) as Record<
-      string,
-      { id?: string; role?: string; characterId?: string; controlType?: string }
-    >;
-    const player = players[playerId];
-
+    const player = getSessionPlayer(session, playerId);
     if (!player) {
       return NextResponse.json({ error: "Player not found in session" }, { status: 404 });
     }
 
     // Determine host status: GM role or first human PC
-    const isHost =
-      player.role === "gm" ||
-      (session as unknown as Record<string, unknown>).gmPlayerId === playerId ||
-      // For solo sessions: the first human player is the host
-      Object.values(players).filter((p) => p.controlType === "human" && p.role !== "gm")[0]?.id ===
-        playerId;
+    const humanPlayers = getHumanPlayers(session);
+    const isHost = player.role === "gm" || humanPlayers[0]?.id === playerId;
 
     const token = await issueSessionToken({
       sessionId,

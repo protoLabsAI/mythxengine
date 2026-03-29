@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireHost } from "@/lib/session-token";
+import { getHumanPlayers, getWorldState } from "@/lib/session-helpers";
 import { getEventBus, Channels, createEvent } from "@/server/eventBus";
 
 export async function POST(
@@ -27,19 +28,11 @@ export async function POST(
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
-    const worldState = (session.worldState ?? {}) as Record<string, unknown>;
-    const readyStates = (worldState.readyStates ?? {}) as Record<string, boolean>;
-    const players = (session.players ?? {}) as Record<
-      string,
-      { id?: string; role?: string; controlType?: string; characterId?: string }
-    >;
+    const worldState = getWorldState(session);
+    const readyStates = worldState.readyStates ?? {};
+    const humanPlayers = getHumanPlayers(session);
 
-    // Check all human non-GM players are ready and have characters
-    const humanPlayers = Object.values(players).filter(
-      (p) => p.controlType === "human" && p.role !== "gm"
-    );
-
-    const unready = humanPlayers.filter((p) => !readyStates[p.id ?? ""]);
+    const unready = humanPlayers.filter((p) => !readyStates[p.id]);
     if (unready.length > 0) {
       return NextResponse.json({ error: `${unready.length} player(s) not ready` }, { status: 400 });
     }

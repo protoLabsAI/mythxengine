@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-token";
+import { getWorldState } from "@/lib/session-helpers";
 import { getEventBus, Channels, createEvent } from "@/server/eventBus";
 
 const ReadySchema = z.object({
@@ -47,9 +48,8 @@ export async function POST(
     }
 
     // Update ready state in worldState
-    const worldState = (session.worldState ?? {}) as Record<string, unknown>;
-    const readyStates = (worldState.readyStates ?? {}) as Record<string, boolean>;
-    readyStates[identity.playerId] = ready;
+    const worldState = getWorldState(session);
+    const readyStates = { ...(worldState.readyStates ?? {}), [identity.playerId]: ready };
 
     await sessionManager.save({
       ...session,

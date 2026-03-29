@@ -10,6 +10,7 @@ import { z } from "zod";
 import { allSharedTools } from "@rpg-mcp/tools";
 import { createSqliteToolContext, getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession, requireHost } from "@/lib/session-token";
+import { getSessionPlayers, getWorldState, getCharacterName } from "@/lib/session-helpers";
 
 // ---- GET --------------------------------------------------------------------
 
@@ -34,20 +35,8 @@ export async function GET(
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
-    // Cast to typed record — players is Record<string, Player> per @rpg-mcp/types
-    const allPlayers = Object.values(session.players ?? {}) as Array<{
-      id: string;
-      name: string;
-      role: string;
-      controlType: string;
-      status: string;
-      characterId?: string;
-    }>;
-    const worldState = session.worldState as Record<string, unknown> | undefined;
-    const joinCode = (worldState?.joinCode as string | undefined) ?? null;
-
-    // Build character name lookup
-    const characters = (session.characters ?? {}) as Record<string, { name?: string }>;
+    const allPlayers = getSessionPlayers(session);
+    const worldState = getWorldState(session);
 
     return NextResponse.json({
       players: allPlayers.map((p) => ({
@@ -57,9 +46,9 @@ export async function GET(
         controlType: p.controlType,
         status: p.status,
         characterId: p.characterId ?? null,
-        characterName: p.characterId ? (characters[p.characterId]?.name ?? null) : null,
+        characterName: p.characterId ? (getCharacterName(session, p.characterId) ?? null) : null,
       })),
-      joinCode,
+      joinCode: worldState.joinCode ?? null,
     });
   } catch (err) {
     console.error(`[/api/sessions/${sessionId}/switch-control GET] Error:`, err);
