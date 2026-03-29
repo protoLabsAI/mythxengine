@@ -200,6 +200,28 @@ export function PlayClient() {
                 </div>
               </PixelMotion>
             </Link>
+            <Link href="/multiplayer/new">
+              <PixelMotion
+                steps={4}
+                duration="fast"
+                whileHover={{ scale: 1.02 }}
+                className={cn(
+                  "flex items-center gap-3 p-3 h-full",
+                  "border-2 border-[var(--accent)]/40 bg-[var(--surface)]",
+                  "hover:border-[var(--accent)] cursor-pointer"
+                )}
+              >
+                <Icon name="ui-users" size="sm" className="text-[var(--accent)]" />
+                <div>
+                  <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
+                    Multiplayer
+                  </span>
+                  <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
+                    Play with friends
+                  </span>
+                </div>
+              </PixelMotion>
+            </Link>
           </div>
 
           {/* Two-column: Sessions + Worlds */}

@@ -110,8 +110,9 @@ export function JoinSession({
         onJoined?.(sessionId, playerId);
 
         if (autoNavigate) {
-          // TODO: redirect to /lobby/${sessionId} for multiplayer sessions
-          router.push(`/solo/${sessionId}`);
+          // Multiplayer sessions have a joinCode → go to lobby
+          // Solo sessions (no joinCode) → go directly to gameplay
+          router.push(`/lobby/${sessionId}`);
         }
       } catch (err) {
         console.error("[JoinSession] Error:", err);
