@@ -11,6 +11,7 @@ import { PixelWindow } from "@/components/fantasy";
 import { EventBusProvider, useEventBusContext } from "@/contexts/EventBusContext";
 import { useSessionIdentity } from "@/hooks";
 import { CharacterSelect } from "@/components/multiplayer/CharacterSelect";
+import { AddAICompanion } from "@/components/multiplayer/AddAICompanion";
 import type { BusEvent } from "@/server/eventBus/types";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -19,7 +20,7 @@ interface LobbyPlayer {
   id: string;
   name: string;
   role: string;
-  controlType: string;
+  controlType: "human" | "ai";
   characterId?: string;
   characterName?: string;
   ready?: boolean;
@@ -44,6 +45,7 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasCharacter, setHasCharacter] = useState(false);
+  const [addingAI, setAddingAI] = useState(false);
 
   // Fetch lobby state
   const fetchLobby = useCallback(async () => {
@@ -147,14 +149,25 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
   }
 
   const isHost = identity.isHost;
-  const humanPlayers = lobby.players.filter((p) => p.controlType === "human");
+  const allPlayers = lobby.players.filter((p) => p.name);
+  const humanPlayers = allPlayers.filter((p) => p.controlType === "human");
   // Host is always ready (they control the start button)
+  // AI players are always ready
   const allReady = humanPlayers.every((p) =>
     p.id === identity.playerId && isHost ? true : lobby.readyStates[p.id]
   );
-  const allHaveCharacters = humanPlayers.every((p) => p.characterId);
-  const canStart = allReady && allHaveCharacters && humanPlayers.length > 0;
+  const allHaveCharacters = allPlayers.every((p) => p.characterId);
+  const canStart = allReady && allHaveCharacters && allPlayers.length > 0;
   const myReady = isHost || (lobby.readyStates[identity.playerId] ?? false);
+
+  const handleRemoveAI = async (playerId: string) => {
+    await fetch(`/api/sessions/${sessionId}/remove-player`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId }),
+    });
+    fetchLobby();
+  };
 
   const handleReady = async () => {
     await fetch(`/api/sessions/${sessionId}/ready`, {
@@ -186,6 +199,33 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
     setHasCharacter(true);
     fetchLobby();
   };
+
+  const handleAIAdded = () => {
+    setAddingAI(false);
+    fetchLobby();
+  };
+
+  // Show AI companion picker
+  if (addingAI && lobby.worldPackId) {
+    const takenArchetypeIds = allPlayers
+      .map((p) => {
+        // Find character to get archetypeId — it's not on the player object directly
+        // For now just use characterId as a proxy; the AddAICompanion component
+        // filters at the archetype level from the API response
+        return p.characterId;
+      })
+      .filter(Boolean) as string[];
+
+    return (
+      <AddAICompanion
+        sessionId={sessionId}
+        worldPackId={lobby.worldPackId}
+        takenArchetypeIds={takenArchetypeIds}
+        onComplete={handleAIAdded}
+        onCancel={() => setAddingAI(false)}
+      />
+    );
+  }
 
   // Show character select for any player who doesn't have one yet
   if (!hasCharacter && lobby.worldPackId) {
@@ -231,59 +271,89 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
         </div>
       </PixelWindow>
 
-      {/* Player List — all human players shown equally, AI is always the GM */}
+      {/* Player List — all PCs shown equally */}
       <PixelWindow title="PLAYERS" variant="simple" className="flex-1 min-h-0">
         <div className="space-y-2">
-          {lobby.players
-            .filter((p) => p.controlType === "human" && p.name)
-            .map((player) => {
-              const isMe = player.id === identity.playerId;
-              const isHostPlayer = player.id === identity.playerId && identity.isHost;
-              const ready = isHostPlayer || (lobby.readyStates[player.id] ?? false);
-              return (
-                <div
-                  key={player.id}
-                  className={cn(
-                    pixelSurface,
-                    "p-3 flex items-center justify-between",
-                    isMe && "border-[var(--primary)]/40"
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-lg">{ready ? "\u2713" : "\u23F3"}</span>
-                    <div>
-                      <span
-                        className={cn(
-                          "font-pixel text-[length:var(--typo-body)]",
-                          isMe ? "text-[var(--primary)]" : "text-[var(--foreground)]"
-                        )}
-                      >
-                        {player.name}
-                        {isMe && " (you)"}
-                      </span>
-                      {player.characterName && (
-                        <span className="block font-pixel text-[9px] text-[var(--foreground-muted)]">
-                          {player.characterName}
-                        </span>
+          {allPlayers.map((player) => {
+            const isMe = player.id === identity.playerId;
+            const isHostPlayer = player.id === identity.playerId && identity.isHost;
+            const isAI = player.controlType === "ai";
+            const ready = isHostPlayer || isAI || (lobby.readyStates[player.id] ?? false);
+            return (
+              <div
+                key={player.id}
+                className={cn(
+                  pixelSurface,
+                  "p-3 flex items-center justify-between",
+                  isMe && "border-[var(--primary)]/40"
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-lg">{ready ? "\u2713" : "\u23F3"}</span>
+                  <div>
+                    <span
+                      className={cn(
+                        "font-pixel text-[length:var(--typo-body)]",
+                        isMe ? "text-[var(--primary)]" : "text-[var(--foreground)]"
                       )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {isHostPlayer && (
-                      <span className="font-pixel text-[9px] text-[var(--warning)] uppercase">
-                        Host
-                      </span>
-                    )}
-                    {!player.characterId && !isHostPlayer && (
-                      <span className="font-pixel text-[9px] text-[var(--warning)] uppercase">
-                        No character
+                    >
+                      {player.name}
+                      {isMe && " (you)"}
+                    </span>
+                    {player.characterName && (
+                      <span className="block font-pixel text-[9px] text-[var(--foreground-muted)]">
+                        {player.characterName}
                       </span>
                     )}
                   </div>
                 </div>
-              );
-            })}
+                <div className="flex items-center gap-2">
+                  {isHostPlayer && (
+                    <span className="font-pixel text-[9px] text-[var(--warning)] uppercase">
+                      Host
+                    </span>
+                  )}
+                  {isAI && (
+                    <span className="font-pixel text-[9px] text-[var(--info)] uppercase">AI</span>
+                  )}
+                  {!player.characterId && !isAI && (
+                    <span className="font-pixel text-[9px] text-[var(--warning)] uppercase">
+                      No character
+                    </span>
+                  )}
+                  {isAI && isHost && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAI(player.id)}
+                      className="font-pixel text-[9px] text-[var(--foreground-muted)] hover:text-[var(--destructive)] uppercase ml-1"
+                      aria-label={`Remove ${player.name}`}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
+
+        {/* Add AI Companion button — host only */}
+        {isHost && lobby.worldPackId && (
+          <button
+            type="button"
+            onClick={() => setAddingAI(true)}
+            className={cn(
+              pixelSurface,
+              "w-full mt-2 p-3 text-center transition-colors",
+              "border-dashed border-[var(--foreground-muted)]/30",
+              "hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/5"
+            )}
+          >
+            <span className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]">
+              + Add AI Companion
+            </span>
+          </button>
+        )}
       </PixelWindow>
 
       {/* Actions */}
