@@ -816,10 +816,11 @@ function PartyActionsToolPart({
       }),
     })
       .then((res) => {
-        if (res.ok) {
+        if (res.ok || res.status === 409) {
+          // Round started by us, or already started (re-render / host beat us)
           setRoundStarted(true);
-        } else if (res.status === 409) {
-          // Round already started (e.g. from a re-render) — that's fine
+        } else if (res.status === 403) {
+          // Not the host — the host started the round, we just participate
           setRoundStarted(true);
         } else {
           return res.text().then((text) => {
