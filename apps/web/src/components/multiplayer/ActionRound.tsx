@@ -25,10 +25,15 @@ interface PlayerStatus {
   controlType: string;
 }
 
+interface PlayerPromptData {
+  prompt: string;
+  options?: ActionOption[];
+}
+
 interface ActionRoundState {
   roundId: string;
   prompt: string;
-  options?: ActionOption[];
+  playerPrompts: Record<string, PlayerPromptData>;
   allowFreeText: boolean;
   timeoutSeconds: number;
   players: PlayerStatus[];
@@ -101,10 +106,10 @@ export function ActionRound({
         setRoundState({
           roundId: data.roundId,
           prompt: data.prompt,
-          options: data.options,
+          playerPrompts: data.playerPrompts ?? {},
           allowFreeText: data.allowFreeText,
           timeoutSeconds: data.timeoutSeconds,
-          players: [], // Players come from the event; empty is safe for resync
+          players: [],
         });
         setSubmitted(false);
         // Populate already-submitted players from GET response
@@ -215,7 +220,7 @@ export function ActionRound({
     if (!response && !optionId) return;
 
     const actionText =
-      response ?? roundState.options?.find((o) => o.id === optionId)?.label ?? "Takes action";
+      response ?? displayOptions?.find((o) => o.id === optionId)?.label ?? "Takes action";
 
     setSubmitting(true);
     try {
@@ -265,6 +270,44 @@ export function ActionRound({
       ? (timeRemaining / roundState.timeoutSeconds) * 100
       : 100;
 
+  // Per-player prompt resolution
+  const myPromptData = roundState.playerPrompts[playerId];
+  const isParticipant = !!myPromptData;
+  const displayPrompt = myPromptData?.prompt ?? roundState.prompt;
+  const displayOptions = myPromptData?.options;
+
+  // Non-participant view — show scene context + waiting state
+  if (!isParticipant) {
+    return (
+      <PixelMotion initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="my-3">
+        <div className={cn(pixelSurface, "border-[var(--foreground-muted)]/40 p-4")}>
+          <span className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]")}>
+            {roundState.prompt}
+          </span>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="text-lg">{"\u23F3"}</span>
+            <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
+              Waiting for other party members to act...
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2 mt-2">
+            {roundState.players.map((player) => {
+              const hasSubmitted = submissions.some((s) => s.playerId === player.id);
+              return (
+                <span
+                  key={player.id}
+                  className={cn(typo.secondary, "text-[var(--foreground-muted)]")}
+                >
+                  {hasSubmitted ? "\u2713" : "\u23F3"} {player.name}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      </PixelMotion>
+    );
+  }
+
   return (
     <PixelMotion initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="my-3">
       <div className={cn(pixelSurface, "border-[var(--primary)]/60 overflow-hidden")}>
@@ -296,9 +339,12 @@ export function ActionRound({
             )}
           </div>
 
-          {/* Prompt */}
-          <div className="text-sm leading-relaxed text-[var(--foreground)] mb-4">
+          {/* Scene context + personal prompt */}
+          <div className="text-sm leading-relaxed text-[var(--foreground-muted)] mb-2 italic">
             {roundState.prompt}
+          </div>
+          <div className="text-sm leading-relaxed text-[var(--foreground)] mb-4">
+            {displayPrompt}
           </div>
 
           {/* Player status indicators */}
@@ -340,9 +386,9 @@ export function ActionRound({
           {!submitted ? (
             <div className="space-y-3">
               {/* Option buttons */}
-              {roundState.options && roundState.options.length > 0 && (
+              {displayOptions && displayOptions.length > 0 && (
                 <div className="flex flex-col gap-1">
-                  {roundState.options.map((option) => (
+                  {displayOptions.map((option) => (
                     <button
                       key={option.id}
                       type="button"

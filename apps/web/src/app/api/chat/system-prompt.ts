@@ -128,9 +128,19 @@ export interface BuildSystemPromptOptions {
   /** Number of messages in current active act — used for scene transition nudge */
   actMessageCount?: number;
   /** Human-controlled players in the session */
-  humanPlayers?: Array<{ name: string; characterName: string; characterId: string }>;
+  humanPlayers?: Array<{
+    playerId: string;
+    name: string;
+    characterName: string;
+    characterId: string;
+  }>;
   /** AI-controlled companions in the session */
-  aiCompanions?: Array<{ name: string; characterName: string; playstyle: string }>;
+  aiCompanions?: Array<{
+    playerId: string;
+    name: string;
+    characterName: string;
+    playstyle: string;
+  }>;
   /** Companion internal states — loyalty, mood, opinions, and loyalty triggers for AI companions */
   companionStates?: Array<{
     characterId: string;
@@ -252,10 +262,10 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   // Multiplayer mode guidance
   if (options.humanPlayers && options.humanPlayers.length > 1) {
     const playerList = options.humanPlayers
-      .map((p) => `- ${p.characterName} (played by ${p.name})`)
+      .map((p) => `- ${p.characterName} (played by ${p.name}, playerId: "${p.playerId}")`)
       .join("\n");
     const companionList = (options.aiCompanions ?? [])
-      .map((c) => `- ${c.characterName} (AI, ${c.playstyle})`)
+      .map((c) => `- ${c.characterName} (AI agent, ${c.playstyle}, playerId: "${c.playerId}")`)
       .join("\n");
 
     systemPrompt += "\n\n---\n\n";
@@ -264,15 +274,29 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     if (companionList) {
       systemPrompt += `**AI Companions:**\n${companionList}\n\n`;
     }
-    systemPrompt += `### CRITICAL: Action Mode for Multiplayer\n\n`;
-    systemPrompt += `**You MUST use \`requestPartyActions\` at EVERY decision point.** This is a multiplayer session — ALL human players need to be prompted for their actions simultaneously.\n\n`;
-    systemPrompt += `- At every decision point, call \`requestPartyActions\` with a prompt that addresses ALL characters\n`;
-    systemPrompt += `- Frame prompts as "What does your party do?" or "What does each of you do?" — not directed at one character\n`;
-    systemPrompt += `- When resolving, narrate ALL characters' actions together in one dramatic sequence\n`;
-    systemPrompt += `- NEVER use \`requestPlayerAction\` or \`requestSelection\` unless you are specifically spotlighting ONE character for a personal, intimate moment\n`;
-    systemPrompt += `- Rotate spotlight — if you spotlight one player, the next decision should involve everyone\n\n`;
-    systemPrompt += `### Companion Behavior\n`;
-    systemPrompt += `AI companions are first-class characters with personalities:\n`;
+    systemPrompt += `### CRITICAL: Use \`requestPartyActions\` at EVERY Decision Point\n\n`;
+    systemPrompt += `Every player (human and AI) gets their own prompt via \`playerPrompts\`. Each entry targets a specific player by their \`playerId\`.\n\n`;
+    systemPrompt += `**Schema:**\n`;
+    systemPrompt += "```\n";
+    systemPrompt += `requestPartyActions({\n`;
+    systemPrompt += `  prompt: "Scene context everyone sees",\n`;
+    systemPrompt += `  playerPrompts: [\n`;
+    systemPrompt += `    { playerId: "player-abc", prompt: "What you see/face", options: [...] },\n`;
+    systemPrompt += `    { playerId: "player-xyz", prompt: "What you see/face", options: [...] }\n`;
+    systemPrompt += `  ]\n`;
+    systemPrompt += `})\n`;
+    systemPrompt += "```\n\n";
+    systemPrompt += `**Rules:**\n`;
+    systemPrompt += `- Include ALL players (human + AI) in \`playerPrompts\` — AI companions are independent agents that decide for themselves\n`;
+    systemPrompt += `- Give each player a prompt tailored to their character's perspective and situation\n`;
+    systemPrompt += `- Use different options per player when the fiction demands it\n`;
+    systemPrompt += `- For split-party moments, only include the players present in each scene\n`;
+    systemPrompt += `- NEVER use \`requestPlayerAction\` — always use \`requestPartyActions\` with \`playerPrompts\`\n`;
+    systemPrompt += `- When resolving, narrate ALL characters' actions together\n`;
+    systemPrompt += `- Rotate spotlight — vary who gets the most dramatic prompts\n\n`;
+    systemPrompt += `### AI Companions Are Independent Agents\n`;
+    systemPrompt += `AI companions make their own decisions — they are NOT puppets:\n`;
+    systemPrompt += `- They have their own personality, goals, and perspective\n`;
     systemPrompt += `- They voice opinions during planning ("I don't like this plan")\n`;
     systemPrompt += `- They react emotionally to events\n`;
     systemPrompt += `- They occasionally disagree or refuse\n`;

@@ -40,11 +40,16 @@ interface SubmittedAction {
   submittedAt: number;
 }
 
+interface PlayerPrompt {
+  prompt: string;
+  options?: ActionOption[];
+}
+
 interface ActionRound {
   id: string;
   sessionId: string;
   prompt: string;
-  options?: ActionOption[];
+  playerPrompts: Map<string, PlayerPrompt>;
   allowFreeText: boolean;
   timeoutSeconds: number;
   startedAt: number;
@@ -72,15 +77,15 @@ function getActiveRounds(): Map<string, ActionRound> {
 const StartRoundSchema = z.object({
   action: z.literal("start"),
   prompt: z.string().min(1),
-  options: z
-    .array(
-      z.object({
-        id: z.string(),
-        label: z.string(),
-        description: z.string().optional(),
-      })
-    )
-    .optional(),
+  playerPrompts: z.array(
+    z.object({
+      playerId: z.string(),
+      prompt: z.string(),
+      options: z
+        .array(z.object({ id: z.string(), label: z.string(), description: z.string().optional() }))
+        .optional(),
+    })
+  ),
   allowFreeText: z.boolean().optional().default(true),
   timeoutSeconds: z.number().optional().default(60),
 });
@@ -163,11 +168,17 @@ export async function GET(
       }))
     : undefined;
 
+  // Serialize playerPrompts for the response
+  const playerPromptsPayload: Record<string, { prompt: string; options?: ActionOption[] }> = {};
+  round.playerPrompts.forEach((v, k) => {
+    playerPromptsPayload[k] = v;
+  });
+
   return NextResponse.json({
     active: true,
     roundId: round.id,
     prompt: round.prompt,
-    options: round.options,
+    playerPrompts: playerPromptsPayload,
     allowFreeText: round.allowFreeText,
     timeoutSeconds: round.timeoutSeconds,
     startedAt: round.startedAt,
@@ -203,10 +214,20 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
     return NextResponse.json({ error: "Session not found" }, { status: 404 });
   }
 
-  const pcPlayers = getPCPlayers(session);
+  const allPCPlayers = getPCPlayers(session);
 
-  if (pcPlayers.length === 0) {
-    return NextResponse.json({ error: "No players with characters found" }, { status: 400 });
+  // Only players listed in playerPrompts participate
+  const targetedPlayerIds = new Set(data.playerPrompts.map((pp) => pp.playerId));
+  const targetedPlayers = allPCPlayers.filter((p) => targetedPlayerIds.has(p.id));
+
+  if (targetedPlayers.length === 0) {
+    return NextResponse.json({ error: "No matching players found" }, { status: 400 });
+  }
+
+  // Build per-player prompt map
+  const playerPromptsMap = new Map<string, PlayerPrompt>();
+  for (const pp of data.playerPrompts) {
+    playerPromptsMap.set(pp.playerId, { prompt: pp.prompt, options: pp.options });
   }
 
   // Build round state
@@ -215,16 +236,22 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
     id: roundId,
     sessionId,
     prompt: data.prompt,
-    options: data.options,
+    playerPrompts: playerPromptsMap,
     allowFreeText: data.allowFreeText,
     timeoutSeconds: data.timeoutSeconds,
     startedAt: Date.now(),
     actions: new Map(),
-    pendingPlayers: pcPlayers.map((p) => p.id),
+    pendingPlayers: targetedPlayers.map((p) => p.id),
     complete: false,
   };
 
   activeRounds.set(sessionId, round);
+
+  // Serialize playerPrompts for the event payload
+  const playerPromptsPayload: Record<string, { prompt: string; options?: ActionOption[] }> = {};
+  playerPromptsMap.forEach((v, k) => {
+    playerPromptsPayload[k] = v;
+  });
 
   // Emit ACTION_ROUND_STARTED event
   const eventBus = getEventBus();
@@ -237,10 +264,10 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
       {
         roundId,
         prompt: data.prompt,
-        options: data.options,
+        playerPrompts: playerPromptsPayload,
         allowFreeText: data.allowFreeText,
         timeoutSeconds: data.timeoutSeconds,
-        players: pcPlayers.map((p) => ({
+        players: targetedPlayers.map((p) => ({
           id: p.id,
           name: p.name,
           characterId: p.characterId,
@@ -253,9 +280,8 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
   );
 
   // Trigger AI companion decisions in parallel
-  const aiPlayers = pcPlayers.filter((p) => p.controlType === "ai");
+  const aiPlayers = targetedPlayers.filter((p) => p.controlType === "ai");
   if (aiPlayers.length > 0) {
-    // Get characters for AI players
     const characters = Object.values(session.characters ?? {}) as Array<{
       id: string;
       name: string;
@@ -263,22 +289,21 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
       backstory?: string;
     }>;
 
-    // Fire and forget — AI decisions happen asynchronously
     triggerAIDecisions(sessionId, round, aiPlayers, characters, data).catch((err) => {
       console.error(`[action-round] AI decision error:`, err);
     });
   }
 
-  // Set up timeout — store handle so it can be cancelled on early completion
+  // Set up timeout
   round.timeoutHandle = setTimeout(() => {
     handleTimeout(sessionId);
   }, data.timeoutSeconds * 1000);
 
-  const humanPlayers = pcPlayers.filter((p) => p.controlType === "human");
+  const humanPlayers = targetedPlayers.filter((p) => p.controlType === "human");
   return NextResponse.json({
     roundId,
     waitingFor: humanPlayers.map((p) => p.id),
-    totalPlayers: pcPlayers.length,
+    totalPlayers: targetedPlayers.length,
     aiPlayers: aiPlayers.length,
     humanPlayers: humanPlayers.length,
   });
@@ -375,8 +400,8 @@ async function triggerAIDecisions(
         characterId: character.id,
         playstyle: character.archetype ?? "adventurer",
         personality: player.aiPersona?.personalityNotes ?? character.backstory,
-        situation: data.prompt,
-        options: data.options,
+        situation: round.playerPrompts.get(player.id)?.prompt ?? data.prompt,
+        options: round.playerPrompts.get(player.id)?.options ?? undefined,
       };
 
       const decision = await getCompanionDecision(opts);

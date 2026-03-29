@@ -310,19 +310,31 @@ export function getClientTools(): ToolSet {
 
     requestPartyActions: tool({
       description:
-        "Request actions from ALL players simultaneously. Use for group decisions, party-wide choices, or any situation where every character should act at once. Agent waits for all submissions or timeout.",
+        "Request actions from players. Each player gets their own prompt and options via playerPrompts. Use for all decision points — party-wide, split-party, or individual moments.",
       inputSchema: z.object({
-        prompt: z.string().describe("Situation description shown to all players"),
-        options: z
+        prompt: z
+          .string()
+          .describe(
+            "Scene context visible to all players (shown as header above personal prompts)"
+          ),
+        playerPrompts: z
           .array(
             z.object({
-              id: z.string().describe("Option identifier"),
-              label: z.string().describe("Short option label"),
-              description: z.string().optional().describe("Longer description"),
+              playerId: z.string().describe("Player ID (from the human/AI player list)"),
+              prompt: z.string().describe("Action prompt specific to this player"),
+              options: z
+                .array(
+                  z.object({
+                    id: z.string().describe("Option identifier"),
+                    label: z.string().describe("Short option label"),
+                    description: z.string().optional(),
+                  })
+                )
+                .optional()
+                .describe("Predefined options for this player"),
             })
           )
-          .optional()
-          .describe("Predefined action options (players can also type custom actions)"),
+          .describe("Per-player prompts. Each listed player acts; unlisted players wait."),
         allowFreeText: z.boolean().optional().default(true).describe("Allow custom text actions"),
         timeoutSeconds: z.number().optional().default(60).describe("Seconds before auto-timeout"),
       }),

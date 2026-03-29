@@ -190,9 +190,11 @@ export async function POST(req: Request) {
 
     // Build multiplayer player lists
     let humanPlayers:
-      | Array<{ name: string; characterName: string; characterId: string }>
+      | Array<{ playerId: string; name: string; characterName: string; characterId: string }>
       | undefined;
-    let aiCompanions: Array<{ name: string; characterName: string; playstyle: string }> | undefined;
+    let aiCompanions:
+      | Array<{ playerId: string; name: string; characterName: string; playstyle: string }>
+      | undefined;
 
     type LoyaltyTrigger = {
       id: string;
@@ -203,6 +205,7 @@ export async function POST(req: Request) {
     };
 
     type PlayerSnapshot = {
+      id?: string;
       name?: string;
       controlType?: string;
       characterId?: string;
@@ -242,14 +245,16 @@ export async function POST(req: Request) {
       humanPlayers = players
         .filter((p) => p.controlType === "human" && p.role !== "spectator" && p.characterId)
         .map((p) => ({
+          playerId: p.id ?? "",
           name: p.name ?? "Unknown",
           characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "Unknown",
           characterId: p.characterId ?? "",
         }));
 
       aiCompanions = players
-        .filter((p) => p.controlType === "ai")
+        .filter((p) => p.controlType === "ai" && p.characterId)
         .map((p) => ({
+          playerId: p.id ?? "",
           name: p.name ?? "AI",
           characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "AI",
           playstyle: p.aiPersona?.playstyle ?? "tactical",

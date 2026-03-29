@@ -804,8 +804,12 @@ function PartyActionsToolPart({
       body: JSON.stringify({
         action: "start",
         prompt: args.prompt as string,
-        options: args.options as
-          | Array<{ id: string; label: string; description?: string }>
+        playerPrompts: args.playerPrompts as
+          | Array<{
+              playerId: string;
+              prompt: string;
+              options?: Array<{ id: string; label: string; description?: string }>;
+            }>
           | undefined,
         allowFreeText: (args.allowFreeText as boolean) ?? true,
         timeoutSeconds: (args.timeoutSeconds as number) ?? 60,
