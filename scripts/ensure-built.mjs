@@ -22,6 +22,11 @@ const SENTINEL_FILES = [
   "packages/worlds/dist/index.js",
   "packages/prompts/dist/index.js",
   "packages/storage/dist/index.js",
+  // Also check the resolved symlink paths that server.ts actually uses.
+  // Turbo cache-hit can replay logs without restoring dist files.
+  "apps/web/node_modules/@rpg-mcp/tools/dist/index.js",
+  "apps/web/node_modules/@rpg-mcp/types/dist/index.js",
+  "apps/web/node_modules/@rpg-mcp/engine/dist/index.js",
 ];
 
 const missing = SENTINEL_FILES.filter((f) => !existsSync(join(REPO_ROOT, f)));
