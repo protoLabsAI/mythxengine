@@ -17,7 +17,11 @@ export type SessionRole = "gm" | "pc" | "spectator";
 export const SessionIdentitySchema = z.object({
   sessionId: z.string(),
   playerId: z.string(),
-  characterId: z.string().optional(),
+  characterId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
   isHost: z.boolean(),
   role: z.enum(["gm", "pc", "spectator"]),
 });
