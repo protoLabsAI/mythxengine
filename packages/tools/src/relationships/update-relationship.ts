@@ -12,25 +12,13 @@ import { emitGMEvent } from "../events/emitters.js";
 /**
  * Attitude levels
  */
-const ATTITUDES = [
-  "hostile",
-  "unfriendly",
-  "neutral",
-  "friendly",
-  "allied",
-] as const;
+const ATTITUDES = ["hostile", "unfriendly", "neutral", "friendly", "allied"] as const;
 type Attitude = (typeof ATTITUDES)[number];
 
 /**
  * Impact levels
  */
-const IMPACTS = [
-  "very_negative",
-  "negative",
-  "neutral",
-  "positive",
-  "very_positive",
-] as const;
+const IMPACTS = ["very_negative", "negative", "neutral", "positive", "very_positive"] as const;
 type Impact = (typeof IMPACTS)[number];
 
 /**
@@ -41,10 +29,11 @@ export const UpdateRelationshipInputSchema = z.object({
   npcId: z.string().describe("NPC ID"),
   interaction: z.string().describe("Description of what happened"),
   impact: z.enum(IMPACTS).describe("How this affected the relationship"),
-  attitudeChange: z
-    .enum(ATTITUDES)
+  actingCharacterId: z
+    .string()
     .optional()
-    .describe("Explicit attitude override (optional)"),
+    .describe("Character ID of the PC who caused this interaction (tracks per-PC attitudes)"),
+  attitudeChange: z.enum(ATTITUDES).optional().describe("Explicit attitude override (optional)"),
   addKnows: z.array(z.string()).optional().describe("Add to what NPC knows"),
   addOwes: z.array(z.string()).optional().describe("Add debts/favors"),
   addFears: z.array(z.string()).optional().describe("Add fears"),
@@ -55,17 +44,12 @@ export const UpdateRelationshipInputSchema = z.object({
   removeWants: z.array(z.string()).optional().describe("Remove wants"),
 });
 
-export type UpdateRelationshipInput = z.infer<
-  typeof UpdateRelationshipInputSchema
->;
+export type UpdateRelationshipInput = z.infer<typeof UpdateRelationshipInputSchema>;
 
 /**
  * Calculate attitude shift from impact
  */
-function calculateAttitudeShift(
-  currentAttitude: Attitude,
-  impact: Impact
-): Attitude {
+function calculateAttitudeShift(currentAttitude: Attitude, impact: Impact): Attitude {
   const attitudeIndex = ATTITUDES.indexOf(currentAttitude);
 
   let shift = 0;
@@ -87,10 +71,7 @@ function calculateAttitudeShift(
       break;
   }
 
-  const newIndex = Math.max(
-    0,
-    Math.min(ATTITUDES.length - 1, attitudeIndex + shift)
-  );
+  const newIndex = Math.max(0, Math.min(ATTITUDES.length - 1, attitudeIndex + shift));
   return ATTITUDES[newIndex];
 }
 
@@ -180,9 +161,7 @@ export const updateRelationshipTool = defineSharedTool({
     const previousAttitude = rel.attitude;
 
     // Calculate new attitude
-    const newAttitude =
-      input.attitudeChange ||
-      calculateAttitudeShift(rel.attitude, input.impact);
+    const newAttitude = input.attitudeChange || calculateAttitudeShift(rel.attitude, input.impact);
     rel.attitude = newAttitude;
 
     // Add history entry
@@ -190,26 +169,32 @@ export const updateRelationshipTool = defineSharedTool({
       timestamp: { ...session.gameTime },
       interaction: input.interaction,
       impact: input.impact,
+      ...(input.actingCharacterId ? { actingCharacterId: input.actingCharacterId } : {}),
     });
+
+    // Update per-character attitude if a specific PC caused this
+    if (input.actingCharacterId) {
+      if (!rel.characterAttitudes) {
+        rel.characterAttitudes = {};
+      }
+      const currentCharAttitude = rel.characterAttitudes[input.actingCharacterId] ?? rel.attitude;
+      const newCharAttitude =
+        input.attitudeChange ?? calculateAttitudeShift(currentCharAttitude, input.impact);
+      rel.characterAttitudes[input.actingCharacterId] = newCharAttitude;
+    }
 
     // Update lists
     if (input.addKnows) {
-      rel.knows.push(
-        ...input.addKnows.filter((k) => !rel.knows.includes(k))
-      );
+      rel.knows.push(...input.addKnows.filter((k) => !rel.knows.includes(k)));
     }
     if (input.addOwes) {
       rel.owes.push(...input.addOwes.filter((o) => !rel.owes.includes(o)));
     }
     if (input.addFears) {
-      rel.fears.push(
-        ...input.addFears.filter((f) => !rel.fears.includes(f))
-      );
+      rel.fears.push(...input.addFears.filter((f) => !rel.fears.includes(f)));
     }
     if (input.addWants) {
-      rel.wants.push(
-        ...input.addWants.filter((w) => !rel.wants.includes(w))
-      );
+      rel.wants.push(...input.addWants.filter((w) => !rel.wants.includes(w)));
     }
     if (input.removeKnows) {
       rel.knows = rel.knows.filter((k) => !input.removeKnows!.includes(k));

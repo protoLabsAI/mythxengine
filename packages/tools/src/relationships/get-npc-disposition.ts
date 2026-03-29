@@ -18,11 +18,13 @@ type Attitude = "hostile" | "unfriendly" | "neutral" | "friendly" | "allied";
 export const GetNpcDispositionInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   npcId: z.string().describe("NPC ID"),
+  forCharacterId: z
+    .string()
+    .optional()
+    .describe("Get attitude toward a specific PC (uses per-character tracking if available)"),
 });
 
-export type GetNpcDispositionInput = z.infer<
-  typeof GetNpcDispositionInputSchema
->;
+export type GetNpcDispositionInput = z.infer<typeof GetNpcDispositionInputSchema>;
 
 /**
  * Get relationship summary text
@@ -86,8 +88,7 @@ export const getNpcDispositionTool = defineSharedTool({
           npcName: npc.name,
           attitude: "unknown",
           summary: "No interactions recorded yet",
-          suggestion:
-            "Consider initializing relationship when first meaningful interaction occurs",
+          suggestion: "Consider initializing relationship when first meaningful interaction occurs",
         };
       }
       return {
@@ -98,13 +99,26 @@ export const getNpcDispositionTool = defineSharedTool({
     }
 
     const rel = session.relationships[input.npcId];
-    const recentHistory = rel.history.slice(-3);
+
+    // Use per-character attitude if available and requested
+    const attitude: Attitude =
+      input.forCharacterId && rel.characterAttitudes?.[input.forCharacterId]
+        ? rel.characterAttitudes[input.forCharacterId]
+        : rel.attitude;
+
+    // Filter history to this character's interactions if requested
+    const relevantHistory = input.forCharacterId
+      ? rel.history.filter(
+          (h) => !h.actingCharacterId || h.actingCharacterId === input.forCharacterId
+        )
+      : rel.history;
+    const recentHistory = relevantHistory.slice(-3);
 
     return {
       npcId: rel.npcId,
       npcName: rel.npcName,
-      attitude: rel.attitude,
-      summary: getAttitudeSummary(rel.attitude),
+      attitude,
+      summary: getAttitudeSummary(attitude),
       recentInteractions: recentHistory.map((h) => ({
         interaction: h.interaction,
         impact: h.impact,

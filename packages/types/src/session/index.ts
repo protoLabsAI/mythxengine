@@ -189,6 +189,10 @@ export interface DiscoveredLead {
   discoveryContext?: string;
   /** The information the lead revealed */
   information: string;
+  /** Which PC discovered this lead (for per-player knowledge tracking) */
+  discoveredByPlayerId?: string;
+  /** PCs who have been told about this lead (starts empty, grows as players share) */
+  sharedWithPlayerIds?: string[];
 }
 
 /**
@@ -208,6 +212,8 @@ export interface NPCRelationship {
     timestamp: GameTime;
     interaction: string;
     impact: "very_negative" | "negative" | "neutral" | "positive" | "very_positive";
+    /** Which PC caused this interaction (for per-character attitude tracking) */
+    actingCharacterId?: string;
   }>;
   /** What the NPC knows about the party */
   knows: string[];

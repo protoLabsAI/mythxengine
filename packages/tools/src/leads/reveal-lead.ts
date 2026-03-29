@@ -17,10 +17,11 @@ export const RevealLeadInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   leadId: z.string().describe("Lead ID to reveal"),
   discoveryMethod: z.string().describe("How it was discovered"),
-  discoveryContext: z
+  discoveryContext: z.string().optional().describe("Additional context about discovery"),
+  discoveredByPlayerId: z
     .string()
     .optional()
-    .describe("Additional context about discovery"),
+    .describe("Player ID of the PC who discovered this lead (for asymmetric knowledge)"),
 });
 
 export type RevealLeadInput = z.infer<typeof RevealLeadInputSchema>;
@@ -92,15 +93,19 @@ export const revealLeadTool = defineSharedTool({
       discoveryMethod: input.discoveryMethod,
       discoveryContext: input.discoveryContext,
       information: lead.information,
+      ...(input.discoveredByPlayerId
+        ? {
+            discoveredByPlayerId: input.discoveredByPlayerId,
+            sharedWithPlayerIds: [],
+          }
+        : {}),
     };
 
     session.discoveredLeads.push(discovered);
     await ctx.sessions.save(session);
 
     // Get target situation name
-    const targetSituation = situations.find(
-      (s) => s.id === lead.targetSituationId
-    );
+    const targetSituation = situations.find((s) => s.id === lead.targetSituationId);
 
     // Emit lead revealed event
     emitGMEvent(

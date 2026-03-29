@@ -71,6 +71,8 @@ export interface BusEvent<T = unknown> {
     type: "tool" | "agent" | "engine" | "system";
     id: string;
   };
+  /** If set, only these players should see this event (client-side filtering) */
+  targetPlayerIds?: string[];
 }
 
 /**
