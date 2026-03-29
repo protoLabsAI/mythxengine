@@ -57,8 +57,13 @@ export async function POST(
 
     // If a characterId was provided, assign it to the player
     if (assignCharacterId) {
-      const characters = session.characters ?? {};
-      if (!(assignCharacterId in (characters as Record<string, unknown>))) {
+      const characters = (session.characters ?? {}) as Record<string, unknown>;
+      const character = characters[assignCharacterId];
+      if (!character) {
+        console.error(
+          `[token] Character ${assignCharacterId} not found. Available:`,
+          Object.keys(characters).slice(0, 5)
+        );
         return NextResponse.json({ error: "Character not found" }, { status: 404 });
       }
 

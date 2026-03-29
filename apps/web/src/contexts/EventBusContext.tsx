@@ -31,10 +31,7 @@ export type ConnectionState = "connecting" | "connected" | "disconnected" | "err
  */
 export interface EventBusContextValue {
   /** Subscribe to events on a channel. Returns unsubscribe function. */
-  subscribe: <T = unknown>(
-    channel: string,
-    handler: EventBusHandler<T>
-  ) => () => void;
+  subscribe: <T = unknown>(channel: string, handler: EventBusHandler<T>) => () => void;
   /** Publish an event to a channel */
   publish: <T = unknown>(channel: string, type: string, payload: T) => void;
   /** Current connection state */
@@ -117,11 +114,8 @@ export function EventBusProvider({
 
     // Build WebSocket URL with role-based routing
     const protocol =
-      typeof window !== "undefined" && window.location.protocol === "https:"
-        ? "wss:"
-        : "ws:";
-    const host =
-      typeof window !== "undefined" ? window.location.host : "localhost:3000";
+      typeof window !== "undefined" && window.location.protocol === "https:" ? "wss:" : "ws:";
+    const host = typeof window !== "undefined" ? window.location.host : "localhost:3000";
 
     // Add role and actorId as query params for role-based routing
     const params = new URLSearchParams({ role });
@@ -139,7 +133,7 @@ export function EventBusProvider({
     ws.onopen = () => {
       // Check if this WebSocket is still current (handles race conditions)
       if (wsRef.current !== ws) {
-        ws.close(1000, 'Stale connection');
+        ws.close(1000, "Stale connection");
         return;
       }
       console.log("[EventBusContext] Connected");
@@ -204,9 +198,22 @@ export function EventBusProvider({
     };
 
     ws.onclose = (event) => {
+      // Don't process close events for replaced connections —
+      // a newer WebSocket is already active
+      if (wsRef.current !== null && wsRef.current !== ws) return;
+
       console.log("[EventBusContext] Disconnected:", event.code, event.reason);
       setConnectionState("disconnected");
       wsRef.current = null;
+
+      // Don't reconnect if this connection was intentionally replaced
+      // (React strict mode double-mount or component cleanup)
+      if (
+        event.reason === "Replaced by new connection" ||
+        event.reason === "Component unmounting"
+      ) {
+        return;
+      }
 
       // Auto-reconnect with exponential backoff
       if (autoReconnect && reconnectAttemptsRef.current < maxReconnectAttempts) {
@@ -257,7 +264,7 @@ export function EventBusProvider({
    * Subscribe to a channel
    */
   const subscribe = useCallback(
-    <T = unknown>(channel: string, handler: EventBusHandler<T>) => {
+    <T = unknown,>(channel: string, handler: EventBusHandler<T>) => {
       const subs = getChannelSubscriptions(channel);
       const typedHandler = handler as EventBusHandler;
       subs.add(typedHandler);
@@ -277,7 +284,7 @@ export function EventBusProvider({
    * Publish an event
    */
   const publish = useCallback(
-    <T = unknown>(channel: string, type: string, payload: T) => {
+    <T = unknown,>(channel: string, type: string, payload: T) => {
       if (wsRef.current?.readyState !== WebSocket.OPEN) {
         console.warn("[EventBusContext] Cannot publish - not connected");
         return;
@@ -325,11 +332,7 @@ export function EventBusProvider({
     reconnect,
   };
 
-  return (
-    <EventBusContext.Provider value={value}>
-      {children}
-    </EventBusContext.Provider>
-  );
+  return <EventBusContext.Provider value={value}>{children}</EventBusContext.Provider>;
 }
 
 // ============================================================================
