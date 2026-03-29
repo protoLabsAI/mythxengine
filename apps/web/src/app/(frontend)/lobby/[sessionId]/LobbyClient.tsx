@@ -116,13 +116,16 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
     setHasCharacter(!!me?.characterId);
   }, [identity, lobby]);
 
-  // Redirect unauthenticated
-  if (identity === "unauthenticated") {
-    router.replace("/join");
-    return null;
-  }
+  // Redirect unauthenticated — must be in useEffect to avoid
+  // "Cannot update Router while rendering" error
+  useEffect(() => {
+    if (identity === "unauthenticated") {
+      console.warn("[Lobby] No session cookie — redirecting to /join");
+      router.replace("/join");
+    }
+  }, [identity, router]);
 
-  if (identity === "loading" || loading) {
+  if (identity === "unauthenticated" || identity === "loading" || loading) {
     return (
       <div className="h-full flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">

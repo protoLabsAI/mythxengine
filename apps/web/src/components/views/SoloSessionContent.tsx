@@ -86,15 +86,15 @@ export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentPro
   const identity = useSessionIdentity(sessionId);
   const router = useRouter();
 
-  if (identity === "loading") {
-    return <LoadingState message="Loading session..." />;
-  }
+  // Redirect unauthenticated — in useEffect to avoid render-time Router update
+  useEffect(() => {
+    if (identity === "unauthenticated") {
+      router.replace("/join");
+    }
+  }, [identity, router]);
 
-  // No valid session cookie and no legacy sessionStorage data.
-  // Redirect to join page to prevent accidental auto-start.
-  if (identity === "unauthenticated") {
-    router.replace(`/join`);
-    return <LoadingState message="Redirecting to join..." />;
+  if (identity === "loading" || identity === "unauthenticated") {
+    return <LoadingState message="Loading session..." />;
   }
 
   if (identity.isHost) {

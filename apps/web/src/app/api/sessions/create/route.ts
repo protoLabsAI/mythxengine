@@ -128,6 +128,11 @@ export async function POST(request: Request) {
       name,
     });
     setSessionCookie(response, token);
+    console.log(
+      `[/api/sessions/create] Cookie set for session=${sessionId} player=${gmPlayerId}`,
+      "Set-Cookie header:",
+      response.headers.get("set-cookie")?.slice(0, 80) ?? "MISSING"
+    );
     return response;
   } catch (err) {
     console.error("[/api/sessions/create] Error:", err);
