@@ -218,20 +218,25 @@ export function getClientTools(): ToolSet {
     // ─── Interactive Tools (blocking, wait for player response) ──────
     showDialogue: tool({
       description:
-        "Display NPC dialogue with response options. Agent waits for player to select a response.",
+        "Display NPC dialogue with response options. If targetPlayerId is set, only that PC responds — others see it read-only. Agent waits for response.",
       inputSchema: z.object({
+        targetPlayerId: z
+          .string()
+          .optional()
+          .describe("PC this NPC addresses. Omit for party-wide dialogue."),
         npcId: z.string().describe("NPC identifier"),
         npcName: z.string().describe("Display name of the NPC"),
         portrait: z.string().optional().describe("Portrait image URL or emoji"),
         text: z.string().describe("Dialogue text"),
-        responses: z.array(z.string()).describe("Response options for the player"),
+        responses: z.array(z.string()).describe("Response options for the addressed PC"),
       }),
     }),
 
     showShop: tool({
       description:
-        "Display shop interface for buying and selling items. Agent waits for player to complete shopping.",
+        "Display shop interface for a specific PC. Others see a waiting indicator. Agent waits for player to complete shopping.",
       inputSchema: z.object({
+        targetPlayerId: z.string().describe("PC who is shopping"),
         shopName: z.string().describe("Shop display name"),
         shopkeeperName: z.string().optional().describe("Shopkeeper NPC name"),
         shopkeeperPortrait: z.string().optional().describe("Shopkeeper portrait URL or emoji"),
@@ -248,7 +253,7 @@ export function getClientTools(): ToolSet {
             })
           )
           .describe("Available items for purchase"),
-        playerGold: z.number().describe("Player's current gold"),
+        playerGold: z.number().describe("This PC's current gold"),
         flavor: z.string().optional().describe("Flavor text for the shop"),
         playerInventory: z
           .array(
@@ -264,38 +269,36 @@ export function getClientTools(): ToolSet {
             })
           )
           .optional()
-          .describe("Player inventory items available for selling"),
+          .describe("This PC's inventory items available for selling"),
       }),
     }),
 
     requestCombatAction: tool({
       description:
-        "Request player to choose a combat action (attack, defend, skill, item, flee). Agent waits for selection.",
+        "Request a specific PC to choose a combat action. Others see a waiting indicator. Agent waits for selection.",
       inputSchema: z.object({
-        prompt: z.string().describe("Prompt text for the player"),
+        targetPlayerId: z.string().optional().describe("PC whose combat turn it is"),
+        prompt: z.string().describe("Prompt text for the PC"),
         actions: z.array(z.string()).optional().describe("Available action types"),
       }),
     }),
 
-    requestPlayerAction: tool({
-      description: "Request player to enter a free-form action. Agent waits for input.",
-      inputSchema: z.object({
-        prompt: z.string().describe("Prompt text for the player"),
-      }),
-    }),
-
     requestConfirmation: tool({
-      description: "Request yes/no confirmation from player. Agent waits for response.",
+      description:
+        "Request yes/no confirmation from a specific PC. Others see a waiting indicator. Agent waits for response.",
       inputSchema: z.object({
-        prompt: z.string().describe("Prompt text for the player"),
+        targetPlayerId: z.string().optional().describe("PC who must confirm. Omit for party-wide."),
+        prompt: z.string().describe("Prompt text for the PC"),
         defaultAnswer: z.boolean().optional().describe("Default answer (true = yes)"),
       }),
     }),
 
     requestSelection: tool({
-      description: "Request player to select from multiple choices. Agent waits for selection.",
+      description:
+        "Request a specific PC to select from choices. Others see a waiting indicator. Agent waits for selection.",
       inputSchema: z.object({
-        prompt: z.string().describe("Prompt text for the player"),
+        targetPlayerId: z.string().optional().describe("PC who must choose. Omit for party-wide."),
+        prompt: z.string().describe("Prompt text for the PC"),
         options: z
           .array(
             z.object({

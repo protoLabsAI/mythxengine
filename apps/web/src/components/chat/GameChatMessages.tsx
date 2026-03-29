@@ -415,7 +415,6 @@ const INTERACTIVE_TOOLS = new Set([
   "showDialogue",
   "showShop",
   "requestCombatAction",
-  "requestPlayerAction",
   "requestConfirmation",
   "requestSelection",
   "requestPartyActions",
@@ -429,23 +428,34 @@ function DialogueToolPart({
   state,
   addToolOutput,
   readOnly,
+  sessionId,
 }: {
   args: ToolArgs;
   toolCallId: string;
   state: string;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
   readOnly?: boolean;
+  sessionId?: string;
 }) {
   const [selectedResponse, setSelectedResponse] = useState<string | null>(null);
+
+  // Per-player targeting: if targetPlayerId is set, only that PC can respond
+  const targetPlayerId = args.targetPlayerId as string | undefined;
+  const currentPlayerId =
+    typeof window !== "undefined" && sessionId
+      ? sessionStorage.getItem(`session:${sessionId}:playerId`)
+      : null;
+  const isTargeted = !targetPlayerId || targetPlayerId === currentPlayerId;
+  const canRespond = isTargeted && !readOnly;
 
   const content: DialogueContent = {
     npcId: args.npcId as string,
     npcName: args.npcName as string,
     portrait: args.portrait as string | undefined,
     text: args.text as string,
-    // Hide choices for readOnly joiners, or once responded / complete
+    // Show choices only if this PC is the target and hasn't responded yet
     responses:
-      readOnly || isToolComplete(state) || selectedResponse
+      !canRespond || isToolComplete(state) || selectedResponse
         ? undefined
         : (args.responses as string[]),
   };
@@ -457,9 +467,8 @@ function DialogueToolPart({
         playerName={args.playerName as string | undefined}
         playerPortrait={args.playerPortrait as string | undefined}
         onSelectResponse={
-          readOnly
-            ? undefined
-            : (response: string) => {
+          canRespond
+            ? (response: string) => {
                 setSelectedResponse(response);
                 addToolOutput({
                   tool: "showDialogue",
@@ -467,6 +476,7 @@ function DialogueToolPart({
                   output: { selectedResponse: response },
                 });
               }
+            : undefined
         }
       />
     </PixelMotion>
@@ -588,63 +598,6 @@ function CombatActionToolPart({
           onCancel={() => {
             addToolOutput({
               tool: "requestCombatAction",
-              toolCallId,
-              output: { cancelled: true },
-            });
-          }}
-        />
-      </div>
-    </PixelMotion>
-  );
-}
-
-function PlayerActionToolPart({
-  args,
-  toolCallId,
-  state,
-  addToolOutput,
-}: {
-  args: ToolArgs;
-  toolCallId: string;
-  state: string;
-  addToolOutput: GameChatMessagesProps["addToolOutput"];
-}) {
-  if (isToolComplete(state)) {
-    return (
-      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
-        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
-          Action submitted
-        </span>
-      </div>
-    );
-  }
-
-  const interrupt: InterruptRequest = {
-    id: `tool-${toolCallId}`,
-    type: "PROPOSE_ACTION" as const,
-    prompt: args.prompt as string,
-    timestamp: Date.now(),
-    context: {},
-  };
-
-  return (
-    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="my-2 p-4 bg-[var(--surface)] border-2 border-[var(--primary)]/30 rounded-none">
-        <div className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3">
-          {args.prompt as string}
-        </div>
-        <PlayerActionForm
-          interrupt={interrupt}
-          onSubmit={(response: unknown) => {
-            addToolOutput({
-              tool: "requestPlayerAction",
-              toolCallId,
-              output: response,
-            });
-          }}
-          onCancel={() => {
-            addToolOutput({
-              tool: "requestPlayerAction",
               toolCallId,
               output: { cancelled: true },
             });
@@ -936,7 +889,15 @@ function ToolPartRenderer({
     );
   }
 
-  // Dialogue — joiners see it read-only (NPC speech visible, no response buttons)
+  // Per-player routing: check if this tool targets a specific PC
+  const targetPlayerId = args.targetPlayerId as string | undefined;
+  const currentPlayerId =
+    typeof window !== "undefined" && sessionId
+      ? sessionStorage.getItem(`session:${sessionId}:playerId`)
+      : null;
+  const isTargetedPC = !targetPlayerId || targetPlayerId === currentPlayerId;
+
+  // Dialogue — all PCs see NPC speech, only the targeted PC can respond
   if (toolName === "showDialogue") {
     return (
       <DialogueToolPart
@@ -944,12 +905,24 @@ function ToolPartRenderer({
         toolCallId={toolCallId}
         state={state}
         addToolOutput={addToolOutput}
-        readOnly={readOnly}
+        readOnly={readOnly || !isTargetedPC}
+        sessionId={sessionId}
       />
     );
   }
 
-  // Other interactive tools — suppressed for readOnly joiners
+  // Non-targeted PCs see a waiting indicator for other interactive tools
+  if (INTERACTIVE_TOOLS.has(toolName) && !isTargetedPC && !isToolComplete(state)) {
+    return (
+      <div className="my-2 px-3 py-2 bg-[var(--surface)] border border-[var(--foreground-muted)]/20 rounded-none">
+        <span className="text-xs text-[var(--foreground-muted)] italic">
+          Waiting for another player...
+        </span>
+      </div>
+    );
+  }
+
+  // Targeted PC (or no targeting) — render the full interactive tool
   if (INTERACTIVE_TOOLS.has(toolName) && !readOnly) {
     switch (toolName) {
       case "showShop":
@@ -964,15 +937,6 @@ function ToolPartRenderer({
       case "requestCombatAction":
         return (
           <CombatActionToolPart
-            args={args}
-            toolCallId={toolCallId}
-            state={state}
-            addToolOutput={addToolOutput}
-          />
-        );
-      case "requestPlayerAction":
-        return (
-          <PlayerActionToolPart
             args={args}
             toolCallId={toolCallId}
             state={state}
