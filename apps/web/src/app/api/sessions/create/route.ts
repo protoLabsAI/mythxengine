@@ -81,10 +81,12 @@ export async function POST(request: Request) {
     // Create base session via getOrCreate, then augment with multiplayer state
     const session = await sessionManager.getOrCreate(sessionId, name);
 
-    const gmPlayer = {
+    // The host is a PC, not the GM — the AI is the GM.
+    // isHost is determined by being the session creator, not by role.
+    const hostPlayer = {
       id: gmPlayerId,
       name: displayName,
-      role: "gm" as const,
+      role: "pc" as const,
       controlType: "human" as const,
       status: "active" as const,
       joinedAt: now,
@@ -99,26 +101,26 @@ export async function POST(request: Request) {
       },
       worldPackId: worldPackId ?? session.worldPackId,
       players: {
-        [gmPlayerId]: gmPlayer,
+        [gmPlayerId]: hostPlayer,
       },
-      gmPlayerId,
+      hostPlayerId: gmPlayerId,
       worldState: {
         ...session.worldState,
         joinCode,
         members: {
-          [gmPlayerId]: { displayName, role: "gm", joinedAt: now },
+          [gmPlayerId]: { displayName, role: "host", joinedAt: now },
         },
       },
     };
 
     await sessionManager.save(updatedSession);
 
-    // Issue session cookie for the GM
+    // Issue session cookie for the host
     const token = await issueSessionToken({
       sessionId,
       playerId: gmPlayerId,
       isHost: true,
-      role: "gm",
+      role: "pc",
     });
 
     const response = NextResponse.json({

@@ -147,7 +147,7 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
   }
 
   const isHost = identity.isHost;
-  const humanPlayers = lobby.players.filter((p) => p.controlType === "human" && p.role !== "gm");
+  const humanPlayers = lobby.players.filter((p) => p.controlType === "human");
   const allReady = humanPlayers.every((p) => lobby.readyStates[p.id]);
   const allHaveCharacters = humanPlayers.every((p) => p.characterId);
   const canStart = allReady && allHaveCharacters && humanPlayers.length > 0;
@@ -235,7 +235,7 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
             .filter((p) => p.controlType === "human" && p.name)
             .map((player) => {
               const isMe = player.id === identity.playerId;
-              const isHostPlayer = player.role === "gm";
+              const isHostPlayer = player.id === identity.playerId && identity.isHost;
               const ready = isHostPlayer || (lobby.readyStates[player.id] ?? false);
               return (
                 <div

@@ -52,15 +52,19 @@ export async function POST(
       return NextResponse.json({ error: "Player not found in session" }, { status: 404 });
     }
 
+    // isHost = first human player (the session creator)
     const humanPlayers = getHumanPlayers(session);
-    const isHost = player.role === "gm" || humanPlayers[0]?.id === playerId;
+    const hostPlayerId = (session as unknown as Record<string, unknown>).hostPlayerId as
+      | string
+      | undefined;
+    const isHost = playerId === hostPlayerId || humanPlayers[0]?.id === playerId;
 
     const token = await issueSessionToken({
       sessionId,
       playerId,
       characterId: player.characterId,
       isHost,
-      role: player.role === "gm" ? "gm" : "pc",
+      role: "pc",
     });
 
     const response = NextResponse.json({ ok: true });

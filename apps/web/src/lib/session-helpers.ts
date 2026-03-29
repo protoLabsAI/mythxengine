@@ -24,10 +24,10 @@ export function getSessionPlayer(session: SessionState, playerId: string): Playe
 }
 
 /**
- * Get all human non-GM players (the actual game participants).
+ * Get all human players. The AI is the GM — all humans are PCs.
  */
 export function getHumanPlayers(session: SessionState): Player[] {
-  return getSessionPlayers(session).filter((p) => p.controlType === "human" && p.role !== "gm");
+  return getSessionPlayers(session).filter((p) => p.controlType === "human");
 }
 
 /**
