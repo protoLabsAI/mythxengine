@@ -32,7 +32,9 @@ export async function POST(
     const readyStates = worldState.readyStates ?? {};
     const humanPlayers = getHumanPlayers(session);
 
-    const unready = humanPlayers.filter((p) => !readyStates[p.id]);
+    // Host is always ready (they clicked Start). Check non-host players.
+    const hostId = auth.identity.playerId;
+    const unready = humanPlayers.filter((p) => p.id !== hostId && !readyStates[p.id]);
     if (unready.length > 0) {
       return NextResponse.json({ error: `${unready.length} player(s) not ready` }, { status: 400 });
     }

@@ -148,10 +148,13 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
 
   const isHost = identity.isHost;
   const humanPlayers = lobby.players.filter((p) => p.controlType === "human");
-  const allReady = humanPlayers.every((p) => lobby.readyStates[p.id]);
+  // Host is always ready (they control the start button)
+  const allReady = humanPlayers.every((p) =>
+    p.id === identity.playerId && isHost ? true : lobby.readyStates[p.id]
+  );
   const allHaveCharacters = humanPlayers.every((p) => p.characterId);
   const canStart = allReady && allHaveCharacters && humanPlayers.length > 0;
-  const myReady = lobby.readyStates[identity.playerId] ?? false;
+  const myReady = isHost || (lobby.readyStates[identity.playerId] ?? false);
 
   const handleReady = async () => {
     await fetch(`/api/sessions/${sessionId}/ready`, {
