@@ -57,6 +57,16 @@ export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentPro
     return <LoadingState message="Loading session..." />;
   }
 
+  // Sync identity to sessionStorage so nested components (ActionRound,
+  // PartyActionsToolPart) can read playerId and characterId without
+  // needing the cookie identity threaded through 5+ levels of props.
+  if (typeof window !== "undefined") {
+    sessionStorage.setItem(`session:${sessionId}:playerId`, identity.playerId);
+    if (identity.characterId) {
+      sessionStorage.setItem(`session:${sessionId}:characterId`, identity.characterId);
+    }
+  }
+
   if (identity.isHost) {
     return (
       <HostSessionContent

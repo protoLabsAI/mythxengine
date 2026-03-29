@@ -45,8 +45,12 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
       const serverMessages = data.act?.messages;
       // Only apply if this is still the latest request (prevents stale overwrites)
       // Storage layer types messages as unknown[] — trust the contract that acts store UIMessage[]
+      // Only update if we got actual messages — don't flash to empty when
+      // the host hasn't saved yet (prevents bouncing between content and empty state)
       if (mountedRef.current && requestIdRef.current === thisRequest) {
-        setMessages(serverMessages ? (serverMessages as UIMessage[]) : []);
+        if (serverMessages && serverMessages.length > 0) {
+          setMessages(serverMessages as UIMessage[]);
+        }
       }
     } catch (err) {
       if (mountedRef.current && requestIdRef.current === thisRequest) {
@@ -82,13 +86,13 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
           setIsStreamingRemote(true);
         }
       } else if (event.type === "CHAT_STREAM_COMPLETE") {
+        // Clear streaming state but DON'T clear existing messages —
+        // the refetch will update them when the host saves.
+        // This prevents the flash to empty state between steps.
         setStreamingText("");
         setIsStreamingRemote(false);
-        // Refetch full messages from acts (host will save soon after step finishes)
         setTimeout(() => {
-          if (mountedRef.current) {
-            fetchMessages();
-          }
+          if (mountedRef.current) fetchMessages();
         }, 500);
       } else if (event.type === "CHAT_MESSAGES_UPDATED") {
         fetchMessages();
