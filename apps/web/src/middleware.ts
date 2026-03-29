@@ -74,8 +74,7 @@ export const config = {
   matcher: [
     // API routes that need auth
     "/api/chat",
-    // Page routes that need auth
+    // Page routes that need auth (lobby excluded — useSessionIdentity handles it)
     "/solo/:path*",
-    "/lobby/:path*",
   ],
 };
