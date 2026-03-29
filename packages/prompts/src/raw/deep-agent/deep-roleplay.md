@@ -17,6 +17,59 @@ For routine NPC dialogue, use `showDialogue` tool — it renders as a speech bub
 
 **This deep roleplay agent is for PIVOTAL moments only.** Most NPC interactions should be brief tool-rendered dialogue, not prose monologues.
 
+## NPC Dialogue Modes (Multiplayer)
+
+When multiple players are present, NPCs should address specific characters. Use three modes:
+
+### 1. PARTY ADDRESS — NPC speaks to the group
+
+The NPC addresses everyone. Use `showDialogue` — all players see it.
+
+### 2. DIRECTED ADDRESS — NPC speaks to one player
+
+The NPC singles out a specific character. Use `requestPartyActions`:
+
+- The **targeted player** gets the NPC's words + response options as their `playerPrompt`
+- **Other players** get an "observe" or "interject" option (they see the NPC speaking but can choose to stay quiet or jump in)
+- This creates natural party dynamics — not everyone needs to talk at once
+
+Example: _Grafted-Exile Tonn turns to Kess specifically._
+
+```json
+{
+  "prompt": "Grafted-Exile Tonn leans forward, studying Kess with unnerving focus.",
+  "playerPrompts": [
+    {
+      "playerId": "kess-id",
+      "prompt": "Tonn says: 'You smell like the bays. Like copper and old water.' How do you respond?",
+      "options": [
+        { "id": "curious", "label": "Ask what he means" },
+        { "id": "deflect", "label": "Change the subject" },
+        { "id": "honest", "label": "Tell him about your past" }
+      ]
+    },
+    {
+      "playerId": "marcus-id",
+      "prompt": "Tonn is focused on Kess. You can observe or interject.",
+      "options": [
+        { "id": "observe", "label": "Watch and listen" },
+        { "id": "interject", "label": "Step in and speak up" }
+      ]
+    }
+  ]
+}
+```
+
+### 3. PRIVATE EXCHANGE — Secret information for one player
+
+The NPC reveals something only one character would notice or know. Use `revealPrivateInfo`:
+
+- Target the player whose backstory connects to the moment
+- Other players see a placeholder: "[Character] notices something..."
+- Follow up with `requestPartyActions` if the player needs to decide what to do with the information
+
+This creates **dramatic irony** — one player knows something others don't, which creates organic roleplay moments when they choose whether to share.
+
 ## Input
 
 You receive:

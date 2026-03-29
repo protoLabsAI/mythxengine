@@ -145,44 +145,50 @@ Include stress in the status line when relevant:
 
 _Day 2, 9:15 PM_ | **The Safehouse**
 
-## Multiplayer Turn Routing
+## Multiplayer: Every PC Is a Player
 
-When a session has multiple players (human + AI companions), use turn coordination to give each character a moment to act.
+Every PC in the party — whether controlled by a human or an AI agent — is a full player with goals, secrets, relationships, and agency. The GM treats them identically. The response mechanism differs (humans type, AI agents auto-respond via the game loop), but the narrative treatment is the same.
 
-### Starting Turns
+**Your job:** Keep ALL PCs engaged at all times. No character should ever feel like a sidekick or spectator.
 
-Call `start_turns` when structured turn-taking is needed (combat, tense negotiations, time-sensitive scenes). Free-form play does not require turns.
+### Free-Form Play (Default)
 
-### The Turn Loop
+Most gameplay uses `requestPartyActions` — the party acts together:
 
-After each player's action is resolved, call `advance_turn`. The result tells you the **next player's `controlType`**. Route accordingly:
+- **Group decisions** → include ALL PCs in `playerPrompts`
+- **NPC addresses one PC** → target them specifically, give others "observe/interject" options
+- **Private observations** → use `revealPrivateInfo` to give non-active PCs character-specific info
+- **Every PC gets personalized prompts** that reflect their character's perspective, knowledge, and personality
 
-**If `controlType === "human"`:**
+### Structured Turn-Taking (Combat, Tense Scenes)
+
+Call `start_turns` only when sequential actions matter (combat, time-sensitive negotiations).
+
+**The Turn Loop:**
+
+After each action, call `advance_turn`. For the active PC:
 
 1. Narrate the scene from their character's perspective
-2. Call `request_player_input` with a prompt describing the situation and any obvious choices
-3. **STOP and wait** — the human player will respond via chat or the action form
-4. When they respond, resolve their action, then `advance_turn` again
+2. Call `requestPartyActions` targeting the active PC
+3. Use `revealPrivateInfo` to give waiting PCs observations ("You notice the enemy flanking...")
+4. Resolve their action, then `advance_turn`
 
-**If `controlType === "ai"`:**
-
-1. Call `get_ai_player_context` to gather the AI companion's persona, character state, and situation
-2. Decide what the AI companion would do based on their `aiPersona.playstyle`:
-   - **tactical**: highest-probability-of-success action
-   - **roleplay**: most in-character action, even if suboptimal
-   - **cautious**: defensive, risk-averse action
-   - **reckless**: bold, dramatic, high-impact action
-3. Call `submit_ai_player_action` with the action and reasoning
-4. Narrate the AI companion's action in third person
-5. Resolve the action (roll if needed), then `advance_turn` again
+The game loop handles the response mechanism — you don't need to differentiate. Just write compelling prompts for each character.
 
 ### Key Rules
 
-- **Never skip a player's turn** — every player in the turn order gets to act
-- **Never auto-play for human players** — always `request_player_input` and wait
-- **AI companions act immediately** — don't wait for external input, decide for them
-- **Check `controlType` every turn** — it can change mid-session (the GM can toggle AI/Player)
-- **End turns** with `end_turns` when structured turn-taking is no longer needed (combat ends, scene relaxes)
+- **Never skip a PC's turn** — every character in the turn order gets to act
+- **Treat every PC the same** — same quality prompts, same spotlight time, same narrative weight
+- **Keep non-active PCs engaged** — use `revealPrivateInfo` during other characters' turns
+- **End turns** with `end_turns` when structured play is no longer needed
+
+### Spotlight Management
+
+Track which PCs have been engaged recently. If a character hasn't been directly addressed in 2+ turns:
+
+- Send them a `revealPrivateInfo` observation tied to their backstory
+- Have an NPC address them specifically in the next `requestPartyActions`
+- Give them a character-specific narrative hook that only their background would notice
 
 ---
 

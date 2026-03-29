@@ -3,11 +3,7 @@
 import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { cn } from "@/lib/utils";
-import type {
-  OutcomeType,
-  Position,
-  EffectLevel,
-} from "@rpg-mcp/types";
+import type { OutcomeType, Position, EffectLevel } from "@rpg-mcp/types";
 
 /**
  * Outcome configuration
@@ -107,6 +103,9 @@ export function OutcomeBadge({
 }: OutcomeBadgeProps) {
   const config = OUTCOME_CONFIG[outcome];
 
+  // Guard against undefined outcome (e.g. streaming tool call with incomplete args)
+  if (!config) return null;
+
   const sizeClasses = {
     large: "px-4 py-2 text-lg",
     default: "px-3 py-1.5 text-sm",
@@ -161,11 +160,7 @@ export function OutcomeBadge({
     return content;
   }
 
-  return (
-    <PixelMotion {...animationProps}>
-      {content}
-    </PixelMotion>
-  );
+  return <PixelMotion {...animationProps}>{content}</PixelMotion>;
 }
 
 /**
@@ -201,12 +196,9 @@ const POSITION_CONFIG: Record<Position, { label: string; color: string; bg: stri
 /**
  * PositionBadge - Displays position/risk level
  */
-export function PositionBadge({
-  position,
-  variant = "default",
-  className,
-}: PositionBadgeProps) {
+export function PositionBadge({ position, variant = "default", className }: PositionBadgeProps) {
   const config = POSITION_CONFIG[position];
+  if (!config) return null;
 
   return (
     <span
@@ -257,12 +249,9 @@ const EFFECT_CONFIG: Record<EffectLevel, { label: string; color: string; bg: str
 /**
  * EffectBadge - Displays effect/impact level
  */
-export function EffectBadge({
-  effect,
-  variant = "default",
-  className,
-}: EffectBadgeProps) {
+export function EffectBadge({ effect, variant = "default", className }: EffectBadgeProps) {
   const config = EFFECT_CONFIG[effect];
+  if (!config) return null;
 
   return (
     <span

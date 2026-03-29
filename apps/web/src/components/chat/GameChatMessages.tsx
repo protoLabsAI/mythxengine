@@ -210,7 +210,8 @@ function renderDisplayTool(
   toolName: string,
   args: ToolArgs,
   status: "executing" | "complete",
-  sessionId?: string
+  sessionId?: string,
+  output?: ToolArgs
 ): React.ReactNode {
   switch (toolName) {
     case "showDiceRoll":
@@ -345,9 +346,9 @@ function renderDisplayTool(
     case "showSceneImage":
       return (
         <ImageCard
-          imageUrl={args.imageUrl as string}
-          caption={args.caption as string | undefined}
-          entityName={args.entityName as string | undefined}
+          imageUrl={(args.imageUrl ?? output?.imageUrl) as string}
+          caption={(args.caption ?? output?.caption) as string | undefined}
+          entityName={(args.entityName ?? output?.entityName) as string | undefined}
           imageType="scene"
           status={status}
         />
@@ -356,9 +357,9 @@ function renderDisplayTool(
     case "showPortrait":
       return (
         <ImageCard
-          imageUrl={args.imageUrl as string}
-          caption={args.caption as string | undefined}
-          entityName={args.entityName as string | undefined}
+          imageUrl={(args.imageUrl ?? output?.imageUrl) as string}
+          caption={(args.caption ?? output?.caption) as string | undefined}
+          entityName={(args.entityName ?? output?.entityName) as string | undefined}
           imageType="portrait"
           status={status}
         />
@@ -367,9 +368,9 @@ function renderDisplayTool(
     case "showItemArt":
       return (
         <ImageCard
-          imageUrl={args.imageUrl as string}
-          caption={args.caption as string | undefined}
-          entityName={args.entityName as string | undefined}
+          imageUrl={(args.imageUrl ?? output?.imageUrl) as string}
+          caption={(args.caption ?? output?.caption) as string | undefined}
+          entityName={(args.entityName ?? output?.entityName) as string | undefined}
           imageType="item"
           status={status}
         />
@@ -427,11 +428,13 @@ function DialogueToolPart({
   toolCallId,
   state,
   addToolOutput,
+  readOnly,
 }: {
   args: ToolArgs;
   toolCallId: string;
   state: string;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
+  readOnly?: boolean;
 }) {
   const [selectedResponse, setSelectedResponse] = useState<string | null>(null);
 
@@ -440,8 +443,11 @@ function DialogueToolPart({
     npcName: args.npcName as string,
     portrait: args.portrait as string | undefined,
     text: args.text as string,
-    // Hide choices once responded
-    responses: isToolComplete(state) || selectedResponse ? undefined : (args.responses as string[]),
+    // Hide choices for readOnly joiners, or once responded / complete
+    responses:
+      readOnly || isToolComplete(state) || selectedResponse
+        ? undefined
+        : (args.responses as string[]),
   };
 
   return (
@@ -450,14 +456,18 @@ function DialogueToolPart({
         content={content}
         playerName={args.playerName as string | undefined}
         playerPortrait={args.playerPortrait as string | undefined}
-        onSelectResponse={(response: string) => {
-          setSelectedResponse(response);
-          addToolOutput({
-            tool: "showDialogue",
-            toolCallId,
-            output: { selectedResponse: response },
-          });
-        }}
+        onSelectResponse={
+          readOnly
+            ? undefined
+            : (response: string) => {
+                setSelectedResponse(response);
+                addToolOutput({
+                  tool: "showDialogue",
+                  toolCallId,
+                  output: { selectedResponse: response },
+                });
+              }
+        }
       />
     </PixelMotion>
   );
@@ -889,6 +899,7 @@ function ToolPartRenderer({
   toolCallId,
   state,
   input,
+  output,
   addToolOutput,
   readOnly,
   sessionId,
@@ -897,16 +908,18 @@ function ToolPartRenderer({
   toolCallId: string;
   state: string;
   input: unknown;
+  output: unknown;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
   readOnly?: boolean;
   sessionId?: string;
 }) {
   const args = (input ?? {}) as ToolArgs;
+  const outputArgs = (output ?? undefined) as ToolArgs | undefined;
   const status = toCardStatus(state);
 
   // Display tools -- render card component
   if (DISPLAY_TOOLS.has(toolName)) {
-    const card = renderDisplayTool(toolName, args, status, sessionId);
+    const card = renderDisplayTool(toolName, args, status, sessionId, outputArgs);
     if (card) return <>{card}</>;
   }
 
@@ -923,18 +936,22 @@ function ToolPartRenderer({
     );
   }
 
-  // Interactive tools -- render form/stage (suppressed for readOnly joiners)
+  // Dialogue — joiners see it read-only (NPC speech visible, no response buttons)
+  if (toolName === "showDialogue") {
+    return (
+      <DialogueToolPart
+        args={args}
+        toolCallId={toolCallId}
+        state={state}
+        addToolOutput={addToolOutput}
+        readOnly={readOnly}
+      />
+    );
+  }
+
+  // Other interactive tools — suppressed for readOnly joiners
   if (INTERACTIVE_TOOLS.has(toolName) && !readOnly) {
     switch (toolName) {
-      case "showDialogue":
-        return (
-          <DialogueToolPart
-            args={args}
-            toolCallId={toolCallId}
-            state={state}
-            addToolOutput={addToolOutput}
-          />
-        );
       case "showShop":
         return (
           <ShopToolPart
@@ -1063,6 +1080,8 @@ function MessageRenderer({
       const toolCallId = dynamicPart.toolCallId;
       const state = dynamicPart.state;
       const input = dynamicPart.input;
+      const output =
+        "output" in dynamicPart ? (dynamicPart as { output?: unknown }).output : undefined;
 
       // Only render known display/interactive tools
       if (DISPLAY_TOOLS.has(toolName) || INTERACTIVE_TOOLS.has(toolName)) {
@@ -1074,6 +1093,7 @@ function MessageRenderer({
             toolCallId={toolCallId}
             state={state}
             input={input}
+            output={output}
             addToolOutput={addToolOutput}
             readOnly={readOnly}
             sessionId={sessionId}

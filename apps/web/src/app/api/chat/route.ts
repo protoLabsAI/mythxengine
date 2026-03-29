@@ -388,6 +388,7 @@ export async function POST(req: Request) {
     const model = getAnthropicModel();
 
     // Stream the response
+    const chatChannel = `session:${sessionId}:chat`;
     const result = streamText({
       model,
       system: systemPrompt,
@@ -396,32 +397,65 @@ export async function POST(req: Request) {
       stopWhen: stepCountIs(20),
       ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
       onChunk: ({ chunk }) => {
-        // Broadcast text deltas to all connected clients
-        if (chunk.type === "text-delta") {
-          try {
-            const eventBus = getEventBus();
-            eventBus.publish(`session:${sessionId}:chat`, {
-              id: `token-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        // Broadcast stream chunks to all connected clients (joiners render in real-time)
+        try {
+          const eventBus = getEventBus();
+          const ts = Date.now();
+          const rand = Math.random().toString(36).slice(2, 6);
+
+          if (chunk.type === "text-delta") {
+            eventBus.publish(chatChannel, {
+              id: `token-${ts}-${rand}`,
               type: "CHAT_STREAM_DELTA",
-              channel: `session:${sessionId}:chat`,
-              timestamp: Date.now(),
+              channel: chatChannel,
+              timestamp: ts,
               source: { type: "server" },
               sessionId,
               payload: { delta: chunk.text },
             });
-          } catch {
-            // EventBus not available — non-fatal
+          } else if (chunk.type === "tool-call") {
+            eventBus.publish(chatChannel, {
+              id: `tool-call-${ts}-${rand}`,
+              type: "CHAT_STREAM_TOOL_CALL",
+              channel: chatChannel,
+              timestamp: ts,
+              source: { type: "server" },
+              sessionId,
+              payload: {
+                toolCallId: chunk.toolCallId,
+                toolName: chunk.toolName,
+                args: chunk.args,
+              },
+            });
+          } else if (chunk.type === "tool-result") {
+            eventBus.publish(chatChannel, {
+              id: `tool-result-${ts}-${rand}`,
+              type: "CHAT_STREAM_TOOL_RESULT",
+              channel: chatChannel,
+              timestamp: ts,
+              source: { type: "server" },
+              sessionId,
+              payload: {
+                toolCallId: chunk.toolCallId,
+                toolName: chunk.toolName,
+                args: chunk.args,
+                result: chunk.result,
+              },
+            });
           }
+        } catch {
+          // EventBus not available — non-fatal
         }
       },
-      onStepFinish: ({ text }) => {
-        // Signal that this step's text is complete
+      onStepFinish: () => {
+        // Signal that an intermediate step finished (tool calls resolved)
+        // Joiners use this to know a batch of tool calls completed
         try {
           const eventBus = getEventBus();
-          eventBus.publish(`session:${sessionId}:chat`, {
+          eventBus.publish(chatChannel, {
             id: `step-done-${Date.now()}`,
-            type: "CHAT_STREAM_COMPLETE",
-            channel: `session:${sessionId}:chat`,
+            type: "CHAT_STREAM_STEP_DONE",
+            channel: chatChannel,
             timestamp: Date.now(),
             source: { type: "server" },
             sessionId,
@@ -430,7 +464,24 @@ export async function POST(req: Request) {
         } catch {
           // non-fatal
         }
-        void text;
+      },
+      onFinish: () => {
+        // Signal that the entire stream is complete (all steps done)
+        // Joiners clear streaming state and fetch the saved messages
+        try {
+          const eventBus = getEventBus();
+          eventBus.publish(chatChannel, {
+            id: `stream-complete-${Date.now()}`,
+            type: "CHAT_STREAM_COMPLETE",
+            channel: chatChannel,
+            timestamp: Date.now(),
+            source: { type: "server" },
+            sessionId,
+            payload: {},
+          });
+        } catch {
+          // non-fatal
+        }
       },
     });
 

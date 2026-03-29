@@ -260,33 +260,31 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   systemPrompt += "\n\n---\n\n" + assistModePrompt;
 
   // Player roster + action routing (all sessions with players)
+  // The GM sees ALL PCs identically — no human/AI distinction.
+  // The game loop handles the response mechanism transparently.
   const allPlayers = [
     ...(options.humanPlayers ?? []).map((p) => ({
       playerId: p.playerId,
       characterName: p.characterName,
-      type: "human" as const,
-      detail: `played by ${p.name}`,
     })),
     ...(options.aiCompanions ?? []).map((c) => ({
       playerId: c.playerId,
       characterName: c.characterName,
-      type: "ai" as const,
-      detail: `AI agent, ${c.playstyle}`,
     })),
   ];
 
   if (allPlayers.length > 0) {
     systemPrompt += "\n\n---\n\n";
-    systemPrompt += "## Player Roster\n\n";
-    systemPrompt += "These are the EXACT player IDs you MUST use in `requestPartyActions`:\n\n";
-    systemPrompt += "| playerId | Character | Type |\n";
-    systemPrompt += "|----------|-----------|------|\n";
+    systemPrompt += "## Party Roster\n\n";
+    systemPrompt +=
+      "These are the PCs in the party. Use EXACT playerIds in `requestPartyActions`:\n\n";
+    systemPrompt += "| playerId | Character |\n";
+    systemPrompt += "|----------|-----------|\n";
     for (const p of allPlayers) {
-      systemPrompt += `| \`${p.playerId}\` | ${p.characterName} | ${p.detail} |\n`;
+      systemPrompt += `| \`${p.playerId}\` | ${p.characterName} |\n`;
     }
 
     systemPrompt += `\n### CRITICAL: Use \`requestPartyActions\` at EVERY Decision Point\n\n`;
-    systemPrompt += `Use the EXACT playerIds from the table above. Here is what your call MUST look like:\n\n`;
     systemPrompt += "```json\n";
     systemPrompt += `{\n`;
     systemPrompt += `  "prompt": "Scene context everyone sees",\n`;
@@ -300,21 +298,23 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     systemPrompt += `}\n`;
     systemPrompt += "```\n\n";
     systemPrompt += `**Rules:**\n`;
-    systemPrompt += `- Use ONLY the playerIds from the roster table — never invent IDs\n`;
-    systemPrompt += `- Include ALL players in \`playerPrompts\` for party-wide decisions\n`;
-    systemPrompt += `- Give each player a prompt tailored to their character's situation\n`;
-    systemPrompt += `- For split-party moments, include only the players present\n`;
-    systemPrompt += `- NEVER use \`requestPlayerAction\` — always use \`requestPartyActions\`\n`;
-    systemPrompt += `- AI companions are independent agents that decide for themselves\n`;
+    systemPrompt += `- Use ONLY the playerIds from the roster — never invent IDs\n`;
+    systemPrompt += `- Include ALL PCs in \`playerPrompts\` for party-wide decisions\n`;
+    systemPrompt += `- Give each PC a prompt tailored to their character's perspective\n`;
+    systemPrompt += `- For split-party moments, include only the PCs present\n`;
+    systemPrompt += `- Use \`revealPrivateInfo\` to keep non-active PCs engaged\n`;
+    systemPrompt += `- When an NPC addresses one PC, give others "observe" or "interject" options\n`;
   }
 
-  // Companion internal state section (if any companions have tracked state)
+  // PC internal state — GM-only knowledge about character psychology/loyalty
   if (options.companionStates && options.companionStates.length > 0) {
     systemPrompt += "\n\n---\n\n";
-    systemPrompt += "### Companion Internal States\n\n";
+    systemPrompt += "### PC Internal States (GM Notes — hidden from players)\n\n";
+    systemPrompt +=
+      "These are your GM notes about each PC's inner world. Use them to write authentic character-specific prompts, reveal private observations, and create meaningful narrative moments.\n\n";
     for (const c of options.companionStates) {
       systemPrompt += `**${c.characterName}** (${c.playstyle})\n`;
-      systemPrompt += `- Loyalty: ${c.loyalty}/100\n`;
+      systemPrompt += `- Loyalty to party: ${c.loyalty}/100\n`;
       systemPrompt += `- Mood: ${c.mood}\n`;
       if (c.grievances.length > 0) {
         systemPrompt += `- Grievances: ${c.grievances.join("; ")}\n`;
@@ -322,8 +322,7 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
       if (c.disagreements.length > 0) {
         systemPrompt += `- Disagreements: ${c.disagreements.join("; ")}\n`;
       }
-      systemPrompt += `- Will likely: ${c.behaviorHint}\n`;
-      // Loyalty triggers — show unfired ones + fired betray triggers (betrayal is ongoing)
+      systemPrompt += `- Likely behavior: ${c.behaviorHint}\n`;
       const pendingTriggers = (c.loyaltyTriggers ?? []).filter((t) => !t.fired);
       const activeBetrayals = (c.loyaltyTriggers ?? []).filter(
         (t) => t.fired && t.effect === "betray"
@@ -336,14 +335,14 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
         systemPrompt += `  Betrayals should be subtle and build over multiple scenes.\n`;
       }
       if (activeBetrayals.length > 0) {
-        systemPrompt += `- Active Betrayals (already fired — companion is acting against party):\n`;
+        systemPrompt += `- Active Betrayals (in progress):\n`;
         for (const trigger of activeBetrayals) {
-          systemPrompt += `  - [${trigger.condition}] — companion is pursuing this hidden agenda\n`;
+          systemPrompt += `  - [${trigger.condition}] — pursuing hidden agenda\n`;
         }
       }
       systemPrompt += "\n";
     }
-    systemPrompt += `When narrating companion actions, reflect their current state. Use \`update_companion_state\` after events that would affect loyalty or opinions.\n`;
+    systemPrompt += `Reflect these internal states when writing prompts for each PC. Use \`update_companion_state\` after events that would shift loyalty or opinions.\n`;
   }
 
   // Narrative pacing state

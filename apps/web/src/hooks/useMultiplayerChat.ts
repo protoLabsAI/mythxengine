@@ -1,118 +1,232 @@
 "use client";
 
 /**
- * useMultiplayerChat — read-only chat for joining players
+ * useMultiplayerChat — read-only chat state for joining players
  *
- * Loads messages from the acts system on mount, then subscribes to real-time
- * chat channel events for token streaming and message sync. Does NOT run
- * useChat — no AI connection.
+ * Uses a reducer-based state machine with three phases:
+ *   idle → streaming → draining → idle
+ *
+ * - idle: showing persisted messages, no active stream
+ * - streaming: accumulating parts (text + tool invocations) from WS events
+ * - draining: stream finished, parts stay visible until host saves and
+ *   fetchMessages replaces them — prevents the flash-to-empty gap
+ *
+ * All transitions live in the reducer. Effects are declarative (react to
+ * phase, don't imperatively schedule). No refs for flow control.
  */
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useReducer, useEffect, useCallback } from "react";
 import type { UIMessage } from "ai";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
 
+// ── Types ───────────────────────────────────────────────────────────────────
+
+type MessagePart = UIMessage["parts"][number];
+type StreamPhase = "idle" | "streaming" | "draining";
+
+interface ChatState {
+  messages: UIMessage[];
+  parts: MessagePart[];
+  phase: StreamPhase;
+  isLoading: boolean;
+  error: Error | null;
+}
+
+type ChatAction =
+  | { type: "TEXT_DELTA"; delta: string }
+  | { type: "TOOL_CALL"; toolCallId: string; toolName: string; input: unknown }
+  | { type: "TOOL_RESULT"; toolCallId: string; output: unknown }
+  | { type: "STREAM_DONE" }
+  | { type: "MESSAGES_LOADED"; messages: UIMessage[] }
+  | { type: "FETCH_ERROR"; error: Error }
+  | { type: "RESET" };
+
 export interface UseMultiplayerChatReturn {
   messages: UIMessage[];
-  streamingText: string;
+  streamingParts: MessagePart[];
   isStreamingRemote: boolean;
   isLoading: boolean;
   error: Error | null;
   refetch: () => Promise<void>;
 }
 
-export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn {
-  const [messages, setMessages] = useState<UIMessage[]>([]);
-  const [streamingText, setStreamingText] = useState("");
-  const [isStreamingRemote, setIsStreamingRemote] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-  const mountedRef = useRef(true);
-  const requestIdRef = useRef(0);
+// ── Reducer ─────────────────────────────────────────────────────────────────
 
+const INITIAL_STATE: ChatState = {
+  messages: [],
+  parts: [],
+  phase: "idle",
+  isLoading: true,
+  error: null,
+};
+
+function chatReducer(state: ChatState, action: ChatAction): ChatState {
+  switch (action.type) {
+    case "TEXT_DELTA": {
+      const parts = [...state.parts];
+      const last = parts[parts.length - 1];
+      if (last?.type === "text") {
+        parts[parts.length - 1] = { type: "text", text: last.text + action.delta };
+      } else {
+        parts.push({ type: "text" as const, text: action.delta });
+      }
+      return { ...state, parts, phase: "streaming" };
+    }
+
+    case "TOOL_CALL":
+      return {
+        ...state,
+        phase: "streaming",
+        parts: [
+          ...state.parts,
+          {
+            type: "dynamic-tool" as const,
+            toolCallId: action.toolCallId,
+            toolName: action.toolName,
+            input: action.input,
+            state: "input-available" as const,
+          },
+        ],
+      };
+
+    case "TOOL_RESULT":
+      return {
+        ...state,
+        parts: state.parts.map((p) => {
+          if (p.type !== "dynamic-tool") return p;
+          const dyn = p as { type: "dynamic-tool"; toolCallId: string };
+          if (dyn.toolCallId !== action.toolCallId) return p;
+          return { ...p, state: "output-available" as const, output: action.output };
+        }),
+      };
+
+    case "STREAM_DONE":
+      // Keep parts visible — transition to draining, not idle
+      return { ...state, phase: "draining" };
+
+    case "MESSAGES_LOADED": {
+      if (action.messages.length === 0) {
+        // Don't overwrite existing messages with an empty fetch
+        return { ...state, isLoading: false };
+      }
+      // If draining, the saved messages now include the streamed content — safe to clear
+      const wasDraining = state.phase === "draining";
+      return {
+        ...state,
+        messages: action.messages,
+        parts: wasDraining ? [] : state.parts,
+        phase: wasDraining ? "idle" : state.phase,
+        isLoading: false,
+        error: null,
+      };
+    }
+
+    case "FETCH_ERROR":
+      return { ...state, error: action.error, isLoading: false };
+
+    case "RESET":
+      return INITIAL_STATE;
+  }
+}
+
+// ── Hook ────────────────────────────────────────────────────────────────────
+
+export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn {
+  const [state, dispatch] = useReducer(chatReducer, INITIAL_STATE);
   const { subscribe } = useEventBusContext();
 
-  const fetchMessages = useCallback(async () => {
-    const thisRequest = ++requestIdRef.current;
-    setError(null);
-    try {
-      const res = await fetch(`/api/sessions/${sessionId}/acts/active`);
-      if (!res.ok) {
-        throw new Error(`Failed to fetch messages: ${res.status}`);
+  const fetchMessages = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await fetch(`/api/sessions/${sessionId}/acts/active`, { signal });
+        if (!res.ok) throw new Error(`Failed to fetch messages: ${res.status}`);
+        const data = await res.json();
+        dispatch({ type: "MESSAGES_LOADED", messages: data.act?.messages ?? [] });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        dispatch({
+          type: "FETCH_ERROR",
+          error: err instanceof Error ? err : new Error(String(err)),
+        });
       }
-      const data = await res.json();
-      const serverMessages = data.act?.messages;
-      // Only apply if this is still the latest request (prevents stale overwrites)
-      // Storage layer types messages as unknown[] — trust the contract that acts store UIMessage[]
-      // Only update if we got actual messages — don't flash to empty when
-      // the host hasn't saved yet (prevents bouncing between content and empty state)
-      if (mountedRef.current && requestIdRef.current === thisRequest) {
-        if (serverMessages && serverMessages.length > 0) {
-          setMessages(serverMessages as UIMessage[]);
-        }
-      }
-    } catch (err) {
-      if (mountedRef.current && requestIdRef.current === thisRequest) {
-        setError(err instanceof Error ? err : new Error(String(err)));
-      }
-    } finally {
-      if (mountedRef.current && requestIdRef.current === thisRequest) {
-        setIsLoading(false);
-      }
-    }
-  }, [sessionId]);
+    },
+    [sessionId]
+  );
 
-  // Reset state and reload when sessionId changes
+  // Initial load (re-runs on sessionId change via fetchMessages identity)
   useEffect(() => {
-    mountedRef.current = true;
-    setMessages([]);
-    setIsLoading(true);
-    setError(null);
-    fetchMessages();
-    return () => {
-      mountedRef.current = false;
-    };
+    dispatch({ type: "RESET" });
+    const controller = new AbortController();
+    fetchMessages(controller.signal);
+    return () => controller.abort();
   }, [fetchMessages]);
 
-  // Subscribe to real-time chat channel events for streaming and sync
+  // WebSocket subscription — dispatches actions, no local logic
   useEffect(() => {
     const channel = `session:${sessionId}:chat`;
     const unsub = subscribe(channel, (event: BusEvent<unknown>) => {
-      if (event.type === "CHAT_STREAM_DELTA") {
-        const payload = event.payload as { delta?: string };
-        if (payload?.delta) {
-          setStreamingText((prev) => prev + payload.delta);
-          setIsStreamingRemote(true);
+      switch (event.type) {
+        case "CHAT_STREAM_DELTA": {
+          const p = event.payload as { delta?: string };
+          if (p?.delta) dispatch({ type: "TEXT_DELTA", delta: p.delta });
+          break;
         }
-      } else if (event.type === "CHAT_STREAM_COMPLETE") {
-        // Clear streaming state but DON'T clear existing messages —
-        // the refetch will update them when the host saves.
-        // This prevents the flash to empty state between steps.
-        setStreamingText("");
-        setIsStreamingRemote(false);
-        setTimeout(() => {
-          if (mountedRef.current) fetchMessages();
-        }, 500);
-      } else if (event.type === "CHAT_MESSAGES_UPDATED") {
-        fetchMessages();
+        case "CHAT_STREAM_TOOL_CALL": {
+          const p = event.payload as { toolCallId: string; toolName: string; args: unknown };
+          dispatch({
+            type: "TOOL_CALL",
+            toolCallId: p.toolCallId,
+            toolName: p.toolName,
+            input: p.args,
+          });
+          break;
+        }
+        case "CHAT_STREAM_TOOL_RESULT": {
+          const p = event.payload as { toolCallId: string; result: unknown };
+          dispatch({ type: "TOOL_RESULT", toolCallId: p.toolCallId, output: p.result });
+          break;
+        }
+        case "CHAT_STREAM_COMPLETE":
+          dispatch({ type: "STREAM_DONE" });
+          break;
+        case "CHAT_MESSAGES_UPDATED":
+          fetchMessages();
+          break;
       }
     });
     return unsub;
   }, [sessionId, subscribe, fetchMessages]);
 
-  // Poll when messages are empty — the host's save is debounced so
-  // the act may be empty when the joiner first loads.
-  // Increased interval from 2s to 10s now that real-time events handle sync.
+  // Draining safety net — if CHAT_MESSAGES_UPDATED is missed (WS blip),
+  // fetch after 3s so we don't stay in draining forever.
   useEffect(() => {
-    if (messages.length > 0 || isLoading) return;
+    if (state.phase !== "draining") return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => fetchMessages(controller.signal), 3000);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [state.phase, fetchMessages]);
 
-    const interval = setInterval(() => {
-      fetchMessages();
-    }, 10000); // Poll every 10s as fallback when WebSocket disconnects
+  // Fallback poll when idle with no messages (host save may have been missed)
+  useEffect(() => {
+    if (state.messages.length > 0 || state.isLoading || state.phase !== "idle") return;
+    const controller = new AbortController();
+    const interval = setInterval(() => fetchMessages(controller.signal), 10000);
+    return () => {
+      clearInterval(interval);
+      controller.abort();
+    };
+  }, [state.messages.length, state.isLoading, state.phase, fetchMessages]);
 
-    return () => clearInterval(interval);
-  }, [messages.length, isLoading, fetchMessages]);
-
-  return { messages, streamingText, isStreamingRemote, isLoading, error, refetch: fetchMessages };
+  return {
+    messages: state.messages,
+    streamingParts: state.parts,
+    isStreamingRemote: state.phase !== "idle",
+    isLoading: state.isLoading,
+    error: state.error,
+    refetch: fetchMessages,
+  };
 }

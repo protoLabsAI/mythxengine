@@ -180,7 +180,7 @@ function JoinerSessionContent({
   const { state } = useGameState();
   const {
     messages,
-    streamingText,
+    streamingParts,
     isStreamingRemote,
     isLoading: chatLoading,
   } = useMultiplayerChat(sessionId);
@@ -216,15 +216,16 @@ function JoinerSessionContent({
     );
   }
 
-  // Build display messages with synthetic streaming entry
+  // Build display messages — append synthetic streaming message with full parts
+  // (text + tool invocations) so the joiner sees dice rolls, etc. in real-time
   const displayMessages: UIMessage[] =
-    isStreamingRemote && streamingText
+    isStreamingRemote && streamingParts.length > 0
       ? [
           ...messages,
           {
             id: "streaming-remote",
             role: "assistant" as const,
-            parts: [{ type: "text" as const, text: streamingText }],
+            parts: streamingParts,
             createdAt: new Date(),
           } as UIMessage,
         ]
