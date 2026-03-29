@@ -393,7 +393,14 @@ export async function POST(req: Request) {
         if (chunk.type === "text-delta") {
           try {
             const eventBus = getEventBus();
-            eventBus.publish(`session:${sessionId}:chat`, {
+            const chatChannel = `session:${sessionId}:chat`;
+            const subCount = eventBus.getSubscriberCount(chatChannel);
+            if (subCount === 0) {
+              console.warn(
+                `[chat] No subscribers on ${chatChannel} — streaming tokens not bridged`
+              );
+            }
+            eventBus.publish(chatChannel, {
               id: `token-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               type: "CHAT_STREAM_DELTA",
               channel: `session:${sessionId}:chat`,
