@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback } from "react";
+import React, { useRef, useEffect, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
 import type { UIMessage } from "ai";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat, useSessionIdentity } from "@/hooks";
+import { useEventBusContext } from "@/contexts/EventBusContext";
 import { SoloView } from "./SoloView";
 import { cn } from "@/lib/utils";
 
@@ -112,11 +113,15 @@ function HostSessionContent({
 
   useGameStateSync(sessionId);
 
+  const { publish } = useEventBusContext();
   const startMessageSentRef = useRef(false);
 
   const handleStartAdventure = useCallback(() => {
     if (startMessageSentRef.current) return;
     startMessageSentRef.current = true;
+
+    // Tell joiners the game is starting
+    publish(`session:${sessionId}:state`, "GAME_STARTED", { sessionId });
 
     const hasCharacters = state.characters && state.characters.length > 0;
     const hasProgressed =
@@ -131,7 +136,7 @@ function HostSessionContent({
       { text: isContinuation ? "Resume my adventure." : "Start my adventure." },
       { body: { startContext } }
     );
-  }, [sendMessage, resolvedWorldId, state.characters, state.time]);
+  }, [sendMessage, resolvedWorldId, state.characters, state.time, sessionId]);
 
   if (state.isLoading) {
     return <LoadingState message="Loading session..." />;
@@ -207,8 +212,19 @@ function JoinerSessionContent({
 
   useGameStateSync(sessionId);
 
+  // Listen for GAME_STARTED event from host
+  const [gameStarted, setGameStarted] = useState(false);
+  const { subscribe } = useEventBusContext();
+  useEffect(() => {
+    const unsub = subscribe(`session:${sessionId}:state`, (event: { type: string }) => {
+      if (event.type === "GAME_STARTED") {
+        setGameStarted(true);
+      }
+    });
+    return unsub;
+  }, [sessionId, subscribe]);
+
   const characters = state.characters;
-  // Use the joiner's own characterId from the session cookie
   const playerCharacter = characterId
     ? (characters.find((c) => c.id === characterId) ?? characters[0])
     : characters[0];
@@ -226,7 +242,7 @@ function JoinerSessionContent({
   }
 
   // Waiting for host to start the game
-  if (messages.length === 0 && !isStreamingRemote) {
+  if (messages.length === 0 && !isStreamingRemote && !gameStarted) {
     return (
       <div className="h-full flex flex-col items-center justify-center gap-4 p-8">
         <div className="w-6 h-6 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
