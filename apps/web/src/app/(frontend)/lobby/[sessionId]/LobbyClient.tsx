@@ -48,26 +48,34 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
   // Fetch lobby state
   const fetchLobby = useCallback(async () => {
     try {
+      // Fetch players + join code (requires session cookie)
       const res = await fetch(`/api/sessions/${sessionId}/switch-control`);
-      if (!res.ok) return;
-      const data = await res.json();
+      if (!res.ok) {
+        console.error(`[Lobby] switch-control failed: ${res.status}`);
+        // If 401, the cookie might not match — still show lobby with empty state
+      }
+      const data = res.ok ? await res.json() : { players: [], joinCode: "" };
 
-      // Also fetch session metadata for name and worldPackId
+      // Fetch session metadata for name, worldPackId, and readyStates
+      // The session GET returns { session: { id, name, worldPackId }, gameSnapshot }
+      // For readyStates we need the raw session state
       const sessionRes = await fetch(`/api/sessions/${sessionId}`);
       const sessionData = sessionRes.ok ? await sessionRes.json() : {};
 
-      const worldState = sessionData.session?.worldState ?? {};
-      const readyStates = (worldState.readyStates ?? {}) as Record<string, boolean>;
+      // readyStates are stored in worldState, which the session GET doesn't expose.
+      // Fetch raw state from the session manager via switch-control's session data,
+      // or just track ready states client-side via WebSocket events.
+      // For now, use empty readyStates — the PLAYER_READY events update in real-time.
 
       setLobby({
-        sessionName: sessionData.session?.metadata?.name ?? "Game Session",
+        sessionName: sessionData.session?.name ?? "Game Session",
         joinCode: data.joinCode ?? "",
-        worldPackId: sessionData.session?.worldPackId,
+        worldPackId: sessionData.session?.worldPackId ?? sessionData.gameSnapshot?.worldPackId,
         players: data.players ?? [],
-        readyStates,
+        readyStates: {},
       });
-    } catch {
-      // Retry silently
+    } catch (err) {
+      console.error("[Lobby] fetchLobby error:", err);
     } finally {
       setLoading(false);
     }
@@ -82,8 +90,18 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
     if (!sessionId) return;
     const channel = `session:${sessionId}:state`;
     const unsub = subscribe(channel, (event: BusEvent) => {
-      if (event.type === "PLAYER_UPDATED" || event.type === "PLAYER_READY") {
+      if (event.type === "PLAYER_UPDATED") {
         fetchLobby();
+      } else if (event.type === "PLAYER_READY") {
+        const payload = event.payload as { playerId: string; ready: boolean };
+        setLobby((prev) =>
+          prev
+            ? {
+                ...prev,
+                readyStates: { ...prev.readyStates, [payload.playerId]: payload.ready },
+              }
+            : prev
+        );
       } else if (event.type === "SESSION_STARTED") {
         router.push(`/solo/${sessionId}`);
       }
