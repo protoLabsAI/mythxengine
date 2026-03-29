@@ -38,10 +38,12 @@ export function getAIPlayers(session: SessionState): Player[] {
 }
 
 /**
- * Get all PC players (human + AI, excluding GM).
+ * Get all players with characters (human + AI).
+ * Includes the GM/host — in our architecture the GM is also a player
+ * with their own character who participates in action rounds.
  */
 export function getPCPlayers(session: SessionState): Player[] {
-  return getSessionPlayers(session).filter((p) => p.role !== "gm" && p.characterId);
+  return getSessionPlayers(session).filter((p) => p.characterId);
 }
 
 // ── World State Helpers ─────────────────────────────────────────────────────
