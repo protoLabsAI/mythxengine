@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSharedDb, getSessionManager } from "@/lib/sqlite-tool-context";
 import { getEventBus, createEvent, Channels } from "@/server/eventBus";
+import { issueSessionToken, setSessionCookie } from "@/lib/session-token";
 import type { SessionState } from "@rpg-mcp/types";
 
 // Request body schema for join
@@ -170,13 +171,24 @@ export async function POST(request: Request) {
       console.warn("[/api/sessions/join] Failed to emit PLAYER_UPDATED:", emitErr);
     }
 
-    return NextResponse.json({
+    // Issue session cookie for the joining player
+    const token = await issueSessionToken({
+      sessionId,
+      playerId,
+      characterId: characterId ?? undefined,
+      isHost: false,
+      role: "player",
+    });
+
+    const response = NextResponse.json({
       sessionId,
       playerId,
       role: "player",
       name: session.metadata.name,
       ...(characterId ? { characterId } : {}),
     });
+    setSessionCookie(response, token);
+    return response;
   } catch (err) {
     console.error("[/api/sessions/join] Error:", err);
     return NextResponse.json({ error: "Failed to join session" }, { status: 500 });

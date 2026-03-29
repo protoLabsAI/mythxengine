@@ -24,6 +24,7 @@ import { join } from "path";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
+import { verifySessionToken } from "./src/lib/session-token";
 
 // Shared SQLite database
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
@@ -146,16 +147,34 @@ app.prepare().then(async () => {
 
     // Match /ws/game/:sessionId (multiplayer game WebSocket)
     // NOTE: Must be outside /api/ to avoid Payload CMS catch-all route
-    // URL format: /ws/game/:sessionId?role=gm|player|shared&actorId=xxx
+    // Auth: reads mythx-session cookie, falls back to query params for legacy clients
     const gameWsMatch = pathname?.match(/^\/ws\/game\/([^/?]+)/);
     if (gameWsMatch) {
       const sessionId = gameWsMatch[1];
-      const { role, actorId } = parseConnectionParams(req.url || "");
 
-      wss.handleUpgrade(req, socket, head, (ws) => {
-        wss.emit("connection", ws, req);
-        handleGameWebSocketConnection(ws as ExtendedWebSocket, sessionId, role, actorId);
-      });
+      // Try cookie-based auth first
+      const cookieHeader = req.headers.cookie || "";
+      const cookieMatch = cookieHeader.match(/mythx-session=([^;]+)/);
+      const token = cookieMatch ? cookieMatch[1] : null;
+
+      if (token) {
+        verifySessionToken(token).then((identity) => {
+          const role: ConnectionRole = identity?.isHost ? "gm" : identity ? "player" : "shared";
+          const actorId = identity?.playerId;
+
+          wss.handleUpgrade(req, socket, head, (ws) => {
+            wss.emit("connection", ws, req);
+            handleGameWebSocketConnection(ws as ExtendedWebSocket, sessionId, role, actorId);
+          });
+        });
+      } else {
+        // Fallback: query params (legacy clients without cookie)
+        const { role, actorId } = parseConnectionParams(req.url || "");
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit("connection", ws, req);
+          handleGameWebSocketConnection(ws as ExtendedWebSocket, sessionId, role, actorId);
+        });
+      }
       return;
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSharedDb, getSessionManager } from "@/lib/sqlite-tool-context";
+import { issueSessionToken, setSessionCookie } from "@/lib/session-token";
 
 // Request body schema
 const CreateSessionSchema = z.object({
@@ -112,12 +113,22 @@ export async function POST(request: Request) {
 
     await sessionManager.save(updatedSession);
 
-    return NextResponse.json({
+    // Issue session cookie for the GM
+    const token = await issueSessionToken({
+      sessionId,
+      playerId: gmPlayerId,
+      isHost: true,
+      role: "gm",
+    });
+
+    const response = NextResponse.json({
       sessionId,
       joinCode,
       gmPlayerId,
       name,
     });
+    setSessionCookie(response, token);
+    return response;
   } catch (err) {
     console.error("[/api/sessions/create] Error:", err);
     return NextResponse.json({ error: "Failed to create session" }, { status: 500 });

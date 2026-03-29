@@ -103,18 +103,14 @@ export function JoinSession({
           return;
         }
 
-        // Persist player identity for the session page
-        sessionStorage.setItem(`session:${sessionId}:playerId`, playerId);
+        // Session cookie is set by the server response (httpOnly).
+        // Keep displayName in sessionStorage as non-critical cache.
         sessionStorage.setItem(`session:${sessionId}:displayName`, name);
-        sessionStorage.setItem(`session:${sessionId}:role`, data.role ?? "player");
-        if (data.characterId) {
-          sessionStorage.setItem(`session:${sessionId}:characterId`, data.characterId);
-        }
-        sessionStorage.setItem(`session:${sessionId}:isHost`, "false");
 
         onJoined?.(sessionId, playerId);
 
         if (autoNavigate) {
+          // TODO: redirect to /lobby/${sessionId} for multiplayer sessions
           router.push(`/solo/${sessionId}`);
         }
       } catch (err) {

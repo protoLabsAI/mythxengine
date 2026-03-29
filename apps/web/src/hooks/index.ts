@@ -48,4 +48,9 @@ export {
 } from "./use-inventory-events";
 export { useAgentState, CharacterSummary, type AgentStatePayload } from "./use-agent-state";
 export { useMultiplayerChat, type UseMultiplayerChatReturn } from "./useMultiplayerChat";
+export {
+  useSessionIdentity,
+  type SessionIdentity,
+  type SessionIdentityState,
+} from "./use-session-identity";
 export type { AISuggestion } from "@/components/game";

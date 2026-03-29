@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect } from "react";
 import type { UIMessage } from "ai";
 import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
-import { useRpgAgent, useGameStateSync, useMultiplayerChat } from "@/hooks";
+import { useRpgAgent, useGameStateSync, useMultiplayerChat, useSessionIdentity } from "@/hooks";
 import { SoloView } from "./SoloView";
 
 // ============================================================================
@@ -62,40 +62,6 @@ function WelcomeState() {
 }
 
 // ============================================================================
-// Host/Joiner Detection
-// ============================================================================
-
-/**
- * Detect if current player is the session host.
- *
- * Returns:
- *   true  — player created the session (isHost=true in sessionStorage)
- *   false — player joined the session (isHost=false in sessionStorage)
- *   "unknown" — no session identity at all (direct URL visit, no join/create flow)
- *   null  — not yet determined (SSR / first render)
- *
- * "unknown" prevents strangers from accidentally triggering auto-start by
- * visiting a session URL directly. The caller should redirect to the join flow.
- */
-function useIsHost(sessionId: string): true | false | "unknown" | null {
-  const [isHost, setIsHost] = useState<true | false | "unknown" | null>(null);
-  useEffect(() => {
-    const hostFlag = sessionStorage.getItem(`session:${sessionId}:isHost`);
-    if (hostFlag === "true") {
-      setIsHost(true);
-    } else if (hostFlag === "false") {
-      setIsHost(false);
-    } else {
-      // No host flag at all — check if there's any session identity
-      // (playerId is set by both NewSoloClient and JoinSession)
-      const hasIdentity = sessionStorage.getItem(`session:${sessionId}:playerId`);
-      setIsHost(hasIdentity ? true : "unknown");
-    }
-  }, [sessionId]);
-  return isHost;
-}
-
-// ============================================================================
 // SoloSessionContent Props and Component
 // ============================================================================
 
@@ -110,32 +76,28 @@ export interface SoloSessionContentProps {
  * SoloSessionContent - Chat-first solo gameplay wrapper
  *
  * Routes to HostSessionContent (full AI chat) or JoinerSessionContent
- * (read-only chat) based on the isHost flag set during session creation
- * or join flow.
+ * (read-only chat) based on the server-issued session cookie.
  *
- * Used by:
- * - Solo route: /solo/[sessionId]
- * - Main session route: /world/[worldId]/session/[sessionId]
+ * Uses useSessionIdentity which reads from httpOnly cookie via
+ * GET /api/session-identity. Falls back to sessionStorage for legacy
+ * sessions and auto-migrates to cookie.
  */
 export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
-  const isHost = useIsHost(sessionId);
+  const identity = useSessionIdentity(sessionId);
   const router = useRouter();
 
-  // Wait for role detection before rendering — prevents joiner from
-  // briefly initializing useRpgAgent and firing auto-start
-  if (isHost === null) {
+  if (identity === "loading") {
     return <LoadingState message="Loading session..." />;
   }
 
-  // No session identity — user opened the URL directly without going through
-  // creation or join flow. Redirect to the join page so they get a proper player
-  // slot instead of accidentally triggering a second auto-start.
-  if (isHost === "unknown") {
+  // No valid session cookie and no legacy sessionStorage data.
+  // Redirect to join page to prevent accidental auto-start.
+  if (identity === "unauthenticated") {
     router.replace(`/join`);
     return <LoadingState message="Redirecting to join..." />;
   }
 
-  if (isHost) {
+  if (identity.isHost) {
     return <HostSessionContent sessionId={sessionId} worldId={worldId} />;
   }
   return <JoinerSessionContent sessionId={sessionId} worldId={worldId} />;

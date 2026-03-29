@@ -239,14 +239,18 @@ export default function NewSoloClient() {
         throw new Error(errorData.error || "Failed to create character");
       }
 
-      // Store the player's character ID so the session view knows which PC is ours
+      // Mint a session cookie so the session page knows we're the host
       const playerData = await playerResult.json().catch(() => null);
       if (playerData?.characterId) {
-        sessionStorage.setItem(`session:${sessionId}:characterId`, playerData.characterId);
-        sessionStorage.setItem(`session:${sessionId}:playerId`, playerData.characterId);
+        // Issue server-side session token (httpOnly cookie)
+        await fetch(`/api/sessions/${sessionId}/token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ playerId: playerData.characterId }),
+        });
+        // Keep sessionStorage as non-critical display cache
         sessionStorage.setItem(`session:${sessionId}:displayName`, playerName || "Adventurer");
       }
-      sessionStorage.setItem(`session:${sessionId}:isHost`, "true");
 
       // Log AI party member failures but don't block
       for (let i = 1; i < results.length; i++) {

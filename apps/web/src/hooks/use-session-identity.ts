@@ -1,0 +1,89 @@
+"use client";
+
+/**
+ * useSessionIdentity — server-authoritative player identity for a session.
+ *
+ * Replaces the old sessionStorage-based useIsHost approach. Reads identity
+ * from the server-issued httpOnly cookie via GET /api/session-identity.
+ *
+ * Falls back to sessionStorage for legacy sessions (pre-cookie) and
+ * auto-migrates by calling POST /api/sessions/[sessionId]/token.
+ */
+
+import { useState, useEffect, useRef } from "react";
+
+export interface SessionIdentity {
+  sessionId: string;
+  playerId: string;
+  characterId?: string;
+  isHost: boolean;
+  role: string;
+}
+
+export type SessionIdentityState = SessionIdentity | "loading" | "unauthenticated";
+
+export function useSessionIdentity(sessionId: string): SessionIdentityState {
+  const [state, setState] = useState<SessionIdentityState>("loading");
+  const fetchedRef = useRef(false);
+
+  useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+
+    let cancelled = false;
+
+    async function resolve() {
+      // Try the cookie-based identity first
+      try {
+        const res = await fetch("/api/session-identity");
+        if (res.ok) {
+          const data = await res.json();
+          // Cookie may be for a different session — validate
+          if (data.sessionId === sessionId) {
+            if (!cancelled) setState(data as SessionIdentity);
+            return;
+          }
+        }
+      } catch {
+        // Network error — fall through to legacy check
+      }
+
+      // Legacy migration: check sessionStorage for pre-cookie sessions
+      if (typeof window !== "undefined") {
+        const legacyPlayerId = sessionStorage.getItem(`session:${sessionId}:playerId`);
+        if (legacyPlayerId) {
+          try {
+            const res = await fetch(`/api/sessions/${sessionId}/token`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ playerId: legacyPlayerId }),
+            });
+            if (res.ok) {
+              // Cookie is now set — re-fetch identity
+              const identityRes = await fetch("/api/session-identity");
+              if (identityRes.ok) {
+                const data = await identityRes.json();
+                if (data.sessionId === sessionId && !cancelled) {
+                  setState(data as SessionIdentity);
+                  return;
+                }
+              }
+            }
+          } catch {
+            // Migration failed — treat as unauthenticated
+          }
+        }
+      }
+
+      if (!cancelled) setState("unauthenticated");
+    }
+
+    resolve();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  return state;
+}
