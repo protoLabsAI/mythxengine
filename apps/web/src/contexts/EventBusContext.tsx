@@ -108,8 +108,11 @@ export function EventBusProvider({
    * Connect to WebSocket
    */
   const connect = useCallback(() => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      return;
+    // Close existing WebSocket before creating new one (handles strict mode remount)
+    if (wsRef.current) {
+      const oldWs = wsRef.current;
+      wsRef.current = null;
+      oldWs.close(1000, "Reconnecting");
     }
 
     // Build WebSocket URL with role-based routing
@@ -305,21 +308,26 @@ export function EventBusProvider({
     [sessionId, role, actorId]
   );
 
-  // Connect on mount with small delay to let server initialize
+  // Connect on mount — follows the WebSocket + React Strict Mode pattern from CLAUDE.md
   useEffect(() => {
     if (!sessionId) return;
 
-    // Small delay before first connection to avoid race with server startup
-    const initialDelay = setTimeout(() => {
-      connect();
-    }, 100);
+    // Reset reconnect counter on fresh mount
+    reconnectAttemptsRef.current = 0;
+    connect();
 
     return () => {
-      clearTimeout(initialDelay);
+      // Clear any pending reconnect timers
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
       }
-      wsRef.current?.close();
+      // Clear ref BEFORE closing to prevent stale onclose callbacks from reconnecting
+      const ws = wsRef.current;
+      if (ws) {
+        wsRef.current = null;
+        ws.close(1000, "Component unmounting");
+      }
     };
   }, [connect, sessionId]);
 

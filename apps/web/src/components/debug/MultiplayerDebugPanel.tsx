@@ -10,7 +10,8 @@ interface DebugEvent {
 }
 
 export function MultiplayerDebugPanel({ sessionId }: { sessionId: string }) {
-  const { connectionState, subscribe } = useEventBusContext();
+  const ctx = useEventBusContext();
+  const { connectionState, subscribe } = ctx;
   const [events, setEvents] = useState<DebugEvent[]>([]);
   const [collapsed, setCollapsed] = useState(false);
   const eventsRef = useRef(events);
