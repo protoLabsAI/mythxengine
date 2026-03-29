@@ -318,11 +318,8 @@ app.prepare().then(async () => {
     const unsubChat = eventBus.subscribe(Channels.chat(sessionId), (event) => {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(event));
-      } else {
-        console.warn(`[Game-WS] Chat event dropped — WS not open (state: ${ws.readyState})`);
       }
     });
-    console.log(`[Game-WS] Subscribed to chat channel: ${Channels.chat(sessionId)}`);
 
     // Subscribe to game event channels so tool emitters reach WS clients
     // These channels are used by @rpg-mcp/tools emitters (emitDiceRolled,

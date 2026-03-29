@@ -145,10 +145,6 @@ export function EventBusProvider({
     ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data) as BusEvent;
-        // Debug: log all incoming WS messages with type + channel
-        if (data.type?.includes("CHAT") || data.channel?.includes("chat")) {
-          console.log(`[EventBusContext] WS message: type=${data.type} channel=${data.channel}`);
-        }
 
         // Message deduplication - skip if we've already seen this ID
         if (data.id && seenIdsRef.current.has(data.id)) {

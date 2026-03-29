@@ -237,8 +237,10 @@ export async function POST(req: Request) {
 
       const chars = sessionSnapshot.characters as Record<string, { name?: string }> | undefined;
 
+      // Include ALL human players — the GM/host is also a player with a character
+      // in multiplayer sessions. Only exclude spectators.
       humanPlayers = players
-        .filter((p) => p.controlType === "human" && p.role !== "gm" && p.role !== "spectator")
+        .filter((p) => p.controlType === "human" && p.role !== "spectator" && p.characterId)
         .map((p) => ({
           name: p.name ?? "Unknown",
           characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "Unknown",
@@ -393,14 +395,7 @@ export async function POST(req: Request) {
         if (chunk.type === "text-delta") {
           try {
             const eventBus = getEventBus();
-            const chatChannel = `session:${sessionId}:chat`;
-            const subCount = eventBus.getSubscriberCount(chatChannel);
-            if (subCount === 0) {
-              console.warn(
-                `[chat] No subscribers on ${chatChannel} — streaming tokens not bridged`
-              );
-            }
-            eventBus.publish(chatChannel, {
+            eventBus.publish(`session:${sessionId}:chat`, {
               id: `token-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               type: "CHAT_STREAM_DELTA",
               channel: `session:${sessionId}:chat`,

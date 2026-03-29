@@ -74,7 +74,6 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
   // Subscribe to real-time chat channel events for streaming and sync
   useEffect(() => {
     const channel = `session:${sessionId}:chat`;
-    console.log(`[useMultiplayerChat] Subscribing to ${channel}`);
     const unsub = subscribe(channel, (event: BusEvent<unknown>) => {
       if (event.type === "CHAT_STREAM_DELTA") {
         const payload = event.payload as { delta?: string };
