@@ -1,17 +1,15 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback, useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
+import { useEventBusContext, useEventListener } from "@/contexts/EventBusContext";
 import type { UIMessage } from "ai";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat, useSessionIdentity } from "@/hooks";
-import { useEventBusContext } from "@/contexts/EventBusContext";
 import { SoloView } from "./SoloView";
 import { cn } from "@/lib/utils";
 
-// ============================================================================
-// Loading and Error States
-// ============================================================================
+// ── Shared UI States ────────────────────────────────────────────────────────
 
 function LoadingState({ message }: { message: string }) {
   return (
@@ -39,44 +37,19 @@ function ErrorState({ message, detail }: { message: string; detail?: string }) {
   );
 }
 
-function WelcomeState() {
-  return (
-    <div className="h-full flex items-center justify-center">
-      <div className="flex flex-col items-center gap-4 max-w-md text-center p-6">
-        <span className="text-[var(--foreground)] text-[length:var(--typo-heading)] font-pixel">
-          Awaiting character creation...
-        </span>
-        <span className="text-[var(--foreground-muted)] text-xs">
-          The game will begin once your character is ready.
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// SoloSessionContent
-// ============================================================================
+// ── Router ───────────────────────────────────────────────────────────────────
 
 export interface SoloSessionContentProps {
   sessionId: string;
   worldId?: string;
 }
 
-/**
- * SoloSessionContent — solo-only gameplay wrapper.
- *
- * Validates identity via session cookie. Non-hosts are redirected to /join
- * (solo sessions don't have joiners — that's the multiplayer lobby's job).
- */
 export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   const identity = useSessionIdentity(sessionId);
   const router = useRouter();
 
   useEffect(() => {
-    if (identity === "unauthenticated") {
-      router.replace("/join");
-    }
+    if (identity === "unauthenticated") router.replace("/join");
   }, [identity, router]);
 
   if (identity === "loading" || identity === "unauthenticated") {
@@ -92,12 +65,11 @@ export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentPro
       />
     );
   }
+
   return <JoinerSessionContent sessionId={sessionId} characterId={identity.characterId} />;
 }
 
-// ============================================================================
-// HostSessionContent — Full AI-driven solo experience
-// ============================================================================
+// ── Host ─────────────────────────────────────────────────────────────────────
 
 function HostSessionContent({
   sessionId,
@@ -110,60 +82,50 @@ function HostSessionContent({
     sessionId,
     resolvedWorldId
   );
+  const { publish } = useEventBusContext();
+  const [started, setStarted] = useState(false);
 
   useGameStateSync(sessionId);
 
-  const { publish } = useEventBusContext();
-  const startMessageSentRef = useRef(false);
+  const handleStart = useCallback(() => {
+    if (started) return;
+    setStarted(true);
 
-  const handleStartAdventure = useCallback(() => {
-    if (startMessageSentRef.current) return;
-    startMessageSentRef.current = true;
-
-    // Tell joiners the game is starting
+    // Notify joiners immediately via WebSocket
     publish(`session:${sessionId}:state`, "GAME_STARTED", { sessionId });
 
-    const hasCharacters = state.characters && state.characters.length > 0;
     const hasProgressed =
       state.time && (state.time.day > 1 || state.time.hour > 6 || state.time.minute > 0);
-    const isContinuation = hasCharacters && hasProgressed;
-
-    const startContext = isContinuation
-      ? { continued: true, characterCount: state.characters.length }
-      : { newSession: !isContinuation, worldPackId: resolvedWorldId };
+    const isContinuation = state.characters.length > 0 && hasProgressed;
 
     sendMessage(
       { text: isContinuation ? "Resume my adventure." : "Start my adventure." },
-      { body: { startContext } }
+      {
+        body: {
+          startContext: isContinuation
+            ? { continued: true, characterCount: state.characters.length }
+            : { newSession: true, worldPackId: resolvedWorldId },
+        },
+      }
     );
-  }, [sendMessage, resolvedWorldId, state.characters, state.time, sessionId]);
+  }, [started, publish, sessionId, state.time, state.characters, sendMessage, resolvedWorldId]);
 
-  if (state.isLoading) {
-    return <LoadingState message="Loading session..." />;
-  }
+  if (state.isLoading) return <LoadingState message="Loading session..." />;
+  if (state.error) return <ErrorState message="Failed to load session" detail={state.error} />;
 
-  if (state.error) {
-    return <ErrorState message="Failed to load session" detail={state.error} />;
-  }
-
-  const characters = state.characters;
-  // Use characterId from session cookie when available (multiplayer),
-  // fall back to first isPlayer character (solo backward compat)
   const playerCharacter = cookieCharId
-    ? (characters.find((c) => c.id === cookieCharId) ?? characters[0])
-    : (characters.find((c) => c.isPlayer) ?? characters[0]);
+    ? (state.characters.find((c) => c.id === cookieCharId) ?? state.characters[0])
+    : (state.characters.find((c) => c.isPlayer) ?? state.characters[0]);
 
-  if (!playerCharacter) {
-    return <WelcomeState />;
-  }
+  if (!playerCharacter) return <LoadingState message="Loading characters..." />;
 
-  // Show "Start Adventure" button before the game begins
-  if (messages.length === 0 && !startMessageSentRef.current) {
+  // Pre-game: show start button
+  if (messages.length === 0 && !started) {
     return (
       <div className="h-full flex flex-col items-center justify-center gap-6 p-8">
         <button
           type="button"
-          onClick={handleStartAdventure}
+          onClick={handleStart}
           className={cn(
             "px-8 py-3 font-pixel text-[length:var(--typo-heading)]",
             "border-2 rounded-none inline-flex items-center gap-3",
@@ -191,9 +153,7 @@ function HostSessionContent({
   );
 }
 
-// ============================================================================
-// JoinerSessionContent — Read-only view for multiplayer joiners
-// ============================================================================
+// ── Joiner ───────────────────────────────────────────────────────────────────
 
 function JoinerSessionContent({
   sessionId,
@@ -212,37 +172,24 @@ function JoinerSessionContent({
 
   useGameStateSync(sessionId);
 
-  // Listen for GAME_STARTED event from host
+  // Transition out of waiting when host clicks Start Adventure
   const [gameStarted, setGameStarted] = useState(false);
-  const { subscribe } = useEventBusContext();
-  useEffect(() => {
-    const unsub = subscribe(`session:${sessionId}:state`, (event: { type: string }) => {
-      if (event.type === "GAME_STARTED") {
-        setGameStarted(true);
-      }
-    });
-    return unsub;
-  }, [sessionId, subscribe]);
+  useEventListener(`session:${sessionId}:state`, (event) => {
+    if (event.type === "GAME_STARTED") setGameStarted(true);
+  });
 
-  const characters = state.characters;
+  if (chatLoading || state.isLoading) return <LoadingState message="Syncing with game..." />;
+  if (state.error) return <ErrorState message="Failed to load session" detail={state.error} />;
+
   const playerCharacter = characterId
-    ? (characters.find((c) => c.id === characterId) ?? characters[0])
-    : characters[0];
+    ? (state.characters.find((c) => c.id === characterId) ?? state.characters[0])
+    : state.characters[0];
 
-  if (chatLoading || state.isLoading) {
-    return <LoadingState message="Syncing with game..." />;
-  }
+  if (!playerCharacter) return <LoadingState message="Loading characters..." />;
 
-  if (state.error) {
-    return <ErrorState message="Failed to load session" detail={state.error} />;
-  }
-
-  if (!playerCharacter) {
-    return <WelcomeState />;
-  }
-
-  // Waiting for host to start the game
-  if (messages.length === 0 && !isStreamingRemote && !gameStarted) {
+  // Pre-game: wait for host
+  const gameActive = gameStarted || messages.length > 0 || isStreamingRemote;
+  if (!gameActive) {
     return (
       <div className="h-full flex flex-col items-center justify-center gap-4 p-8">
         <div className="w-6 h-6 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
@@ -253,6 +200,7 @@ function JoinerSessionContent({
     );
   }
 
+  // Build display messages with synthetic streaming entry
   const displayMessages: UIMessage[] =
     isStreamingRemote && streamingText
       ? [
