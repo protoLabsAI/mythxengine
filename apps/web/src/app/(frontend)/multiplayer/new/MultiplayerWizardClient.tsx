@@ -116,14 +116,19 @@ export default function MultiplayerWizardClient() {
         const identityRes = await fetch("/api/session-identity");
         if (identityRes.ok) {
           const identity = await identityRes.json();
-          await fetch(`/api/sessions/${sessionId}/assign-character`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              playerId: identity.playerId,
-              characterId: charData.characterId,
-            }),
-          });
+          // Retry once on 404 (dev server may need to compile the route)
+          for (let attempt = 0; attempt < 2; attempt++) {
+            if (attempt > 0) await new Promise((r) => setTimeout(r, 1000));
+            const assignRes = await fetch(`/api/sessions/${sessionId}/assign-character`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                playerId: identity.playerId,
+                characterId: charData.characterId,
+              }),
+            });
+            if (assignRes.ok) break;
+          }
         }
       }
 
