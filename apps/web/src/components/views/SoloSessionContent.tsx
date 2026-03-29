@@ -82,16 +82,26 @@ export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentPro
   }
 
   if (identity.isHost) {
-    return <HostSessionContent sessionId={sessionId} worldId={worldId} />;
+    return (
+      <HostSessionContent
+        sessionId={sessionId}
+        worldId={worldId}
+        characterId={identity.characterId}
+      />
+    );
   }
-  return <JoinerSessionContent sessionId={sessionId} />;
+  return <JoinerSessionContent sessionId={sessionId} characterId={identity.characterId} />;
 }
 
 // ============================================================================
 // HostSessionContent — Full AI-driven solo experience
 // ============================================================================
 
-function HostSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
+function HostSessionContent({
+  sessionId,
+  worldId,
+  characterId: cookieCharId,
+}: SoloSessionContentProps & { characterId?: string }) {
   const { state } = useGameState();
   const resolvedWorldId = state.worldPackId ?? worldId ?? "solo";
   const { sendMessage, messages, isStreaming, status, stop, addToolOutput } = useRpgAgent(
@@ -153,7 +163,11 @@ function HostSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   }
 
   const characters = state.characters;
-  const playerCharacter = characters.find((c) => c.isPlayer) ?? characters[0];
+  // Use characterId from session cookie when available (multiplayer),
+  // fall back to first isPlayer character (solo backward compat)
+  const playerCharacter = cookieCharId
+    ? (characters.find((c) => c.id === cookieCharId) ?? characters[0])
+    : (characters.find((c) => c.isPlayer) ?? characters[0]);
 
   if (!playerCharacter) {
     return <WelcomeState />;
@@ -177,7 +191,13 @@ function HostSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
 // JoinerSessionContent — Read-only view for multiplayer joiners
 // ============================================================================
 
-function JoinerSessionContent({ sessionId }: { sessionId: string }) {
+function JoinerSessionContent({
+  sessionId,
+  characterId,
+}: {
+  sessionId: string;
+  characterId?: string;
+}) {
   const { state } = useGameState();
   const {
     messages,
@@ -189,7 +209,10 @@ function JoinerSessionContent({ sessionId }: { sessionId: string }) {
   useGameStateSync(sessionId);
 
   const characters = state.characters;
-  const playerCharacter = characters.find((c) => c.isPlayer) ?? characters[0];
+  // Use the joiner's own characterId from the session cookie
+  const playerCharacter = characterId
+    ? (characters.find((c) => c.id === characterId) ?? characters[0])
+    : characters[0];
 
   if (chatLoading || state.isLoading) {
     return <LoadingState message="Syncing with game..." />;
