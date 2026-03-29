@@ -9,45 +9,45 @@
  * Event source - identifies who emitted the event
  */
 export type EventSource =
-  | { type: 'client'; role: 'gm' | 'player' | 'shared'; actorId?: string }
-  | { type: 'server' }
-  | { type: 'agent'; nodeId: string }
-  | { type: 'system' }
-  | { type: 'service'; id: string }
+  | { type: "client"; role: "gm" | "player" | "shared"; actorId?: string }
+  | { type: "server" }
+  | { type: "agent"; nodeId: string }
+  | { type: "system" }
+  | { type: "service"; id: string };
 
 /**
  * Base event structure for all bus events
  */
 export interface BusEvent<T = unknown> {
   /** Unique event ID for deduplication and acknowledgment */
-  id: string
+  id: string;
   /** Event type discriminator */
-  type: string
+  type: string;
   /** Target channel */
-  channel: string
+  channel: string;
   /** Unix timestamp in milliseconds */
-  timestamp: number
+  timestamp: number;
   /** Who emitted this event */
-  source: EventSource
+  source: EventSource;
   /** Session context (if applicable) */
-  sessionId?: string
+  sessionId?: string;
   /** Event-specific payload */
-  payload: T
+  payload: T;
   /** Optional metadata */
   meta?: {
     /** ID of event that caused this one */
-    causedBy?: string
+    causedBy?: string;
     /** Sequence number for ordering within session */
-    sequence?: number
+    sequence?: number;
     /** Schema version for payload */
-    version?: number
-  }
+    version?: number;
+  };
 }
 
 /**
  * Event handler function
  */
-export type EventHandler<T = unknown> = (event: BusEvent<T>) => void | Promise<void>
+export type EventHandler<T = unknown> = (event: BusEvent<T>) => void | Promise<void>;
 
 /**
  * Pattern handler function (for Redis PSUBSCRIBE)
@@ -55,7 +55,7 @@ export type EventHandler<T = unknown> = (event: BusEvent<T>) => void | Promise<v
 export type PatternHandler<T = unknown> = (
   channel: string,
   event: BusEvent<T>
-) => void | Promise<void>
+) => void | Promise<void>;
 
 /**
  * Event Bus Provider Interface
@@ -70,7 +70,7 @@ export interface EventBusProvider {
    * @param handler - Function called when event is published
    * @returns Unsubscribe function
    */
-  subscribe<T = unknown>(channel: string, handler: EventHandler<T>): () => void
+  subscribe<T = unknown>(channel: string, handler: EventHandler<T>): () => void;
 
   /**
    * Subscribe to a channel pattern (wildcards)
@@ -81,7 +81,7 @@ export interface EventBusProvider {
    * @param handler - Function called with (channel, event)
    * @returns Unsubscribe function
    */
-  psubscribe<T = unknown>(pattern: string, handler: PatternHandler<T>): () => void
+  psubscribe<T = unknown>(pattern: string, handler: PatternHandler<T>): () => void;
 
   /**
    * Publish event to a channel
@@ -90,7 +90,7 @@ export interface EventBusProvider {
    * @param channel - Target channel
    * @param event - Event to publish
    */
-  publish<T = unknown>(channel: string, event: BusEvent<T>): void
+  publish<T = unknown>(channel: string, event: BusEvent<T>): void;
 
   /**
    * Publish event and wait for acknowledgment
@@ -104,25 +104,25 @@ export interface EventBusProvider {
     channel: string,
     event: BusEvent<T>,
     timeoutMs?: number
-  ): Promise<void>
+  ): Promise<void>;
 
   /**
    * Get count of subscribers for a channel
    * Useful for debugging and health checks.
    */
-  getSubscriberCount(channel: string): number
+  getSubscriberCount(channel: string): number;
 
   /**
    * Get all active channels
    * Useful for debugging.
    */
-  getActiveChannels(): string[]
+  getActiveChannels(): string[];
 
   /**
    * Graceful shutdown
    * Closes connections and cleans up resources.
    */
-  close(): Promise<void>
+  close(): Promise<void>;
 }
 
 /**
@@ -151,10 +151,10 @@ export const Channels = {
   connection: (sessionId: string) => `session:${sessionId}:connection` as const,
 
   /** Global error channel */
-  errors: () => 'global:errors' as const,
+  errors: () => "global:errors" as const,
 
   /** Global metrics channel */
-  metrics: () => 'global:metrics' as const,
+  metrics: () => "global:metrics" as const,
 
   /** Dice roll outcomes for a session */
   dice: (sessionId: string) => `session:${sessionId}:dice` as const,
@@ -163,72 +163,77 @@ export const Channels = {
   imageGen: (requestId: string) => `imagegen:${requestId}:progress` as const,
 
   /** Image generation requests channel (for service to receive) */
-  imageGenRequests: () => 'imagegen:requests' as const,
-}
+  imageGenRequests: () => "imagegen:requests" as const,
+};
 
 /**
  * Event type constants
  */
 export const EventTypes = {
   // Chat events
-  CHAT_MESSAGE: 'CHAT_MESSAGE',
-  CHAT_HISTORY: 'CHAT_HISTORY',
-  CHAT_CLEARED: 'CHAT_CLEARED',
-  CHAT_TYPING: 'CHAT_TYPING',
+  CHAT_MESSAGE: "CHAT_MESSAGE",
+  CHAT_HISTORY: "CHAT_HISTORY",
+  CHAT_CLEARED: "CHAT_CLEARED",
+  CHAT_TYPING: "CHAT_TYPING",
 
   // State events
-  STATE_UPDATE: 'STATE_UPDATE',
-  STATE_SYNC: 'STATE_SYNC',
+  STATE_UPDATE: "STATE_UPDATE",
+  STATE_SYNC: "STATE_SYNC",
 
   // World generation events
-  WORLDGEN_PROGRESS: 'WORLDGEN_PROGRESS',
-  WORLDGEN_COMPLETE: 'WORLDGEN_COMPLETE',
-  WORLDGEN_ERROR: 'WORLDGEN_ERROR',
+  WORLDGEN_PROGRESS: "WORLDGEN_PROGRESS",
+  WORLDGEN_COMPLETE: "WORLDGEN_COMPLETE",
+  WORLDGEN_ERROR: "WORLDGEN_ERROR",
 
   // Interrupt events
-  INTERRUPT_REQUEST: 'INTERRUPT_REQUEST',
-  INTERRUPT_RESPONSE: 'INTERRUPT_RESPONSE',
-  INTERRUPT_TIMEOUT: 'INTERRUPT_TIMEOUT',
-  INTERRUPT_CANCEL: 'INTERRUPT_CANCEL',
+  INTERRUPT_REQUEST: "INTERRUPT_REQUEST",
+  INTERRUPT_RESPONSE: "INTERRUPT_RESPONSE",
+  INTERRUPT_TIMEOUT: "INTERRUPT_TIMEOUT",
+  INTERRUPT_CANCEL: "INTERRUPT_CANCEL",
 
   // Agent events
-  AGENT_THINKING: 'AGENT_THINKING',
-  AGENT_ACTION: 'AGENT_ACTION',
-  AGENT_NARRATION: 'AGENT_NARRATION',
-  AGENT_ERROR: 'AGENT_ERROR',
+  AGENT_THINKING: "AGENT_THINKING",
+  AGENT_ACTION: "AGENT_ACTION",
+  AGENT_NARRATION: "AGENT_NARRATION",
+  AGENT_ERROR: "AGENT_ERROR",
 
   // Action events
-  PLAYER_ACTION: 'PLAYER_ACTION',
-  ACTION_QUEUED: 'ACTION_QUEUED',
-  ACTION_PROCESSING: 'ACTION_PROCESSING',
-  ACTION_RESOLVED: 'ACTION_RESOLVED',
-  ACTION_REJECTED: 'ACTION_REJECTED',
+  PLAYER_ACTION: "PLAYER_ACTION",
+  ACTION_QUEUED: "ACTION_QUEUED",
+  ACTION_PROCESSING: "ACTION_PROCESSING",
+  ACTION_RESOLVED: "ACTION_RESOLVED",
+  ACTION_REJECTED: "ACTION_REJECTED",
 
   // Connection events
-  CLIENT_CONNECTED: 'CLIENT_CONNECTED',
-  CLIENT_DISCONNECTED: 'CLIENT_DISCONNECTED',
-  CLIENT_RECONNECTED: 'CLIENT_RECONNECTED',
-  CONNECTION_STATUS: 'CONNECTION_STATUS',
+  CLIENT_CONNECTED: "CLIENT_CONNECTED",
+  CLIENT_DISCONNECTED: "CLIENT_DISCONNECTED",
+  CLIENT_RECONNECTED: "CLIENT_RECONNECTED",
+  CONNECTION_STATUS: "CONNECTION_STATUS",
 
   // System events
-  SESSION_SAVED: 'SESSION_SAVED',
-  SESSION_LOADED: 'SESSION_LOADED',
-  ERROR: 'ERROR',
-  HEARTBEAT: 'HEARTBEAT',
+  SESSION_SAVED: "SESSION_SAVED",
+  SESSION_LOADED: "SESSION_LOADED",
+  ERROR: "ERROR",
+  HEARTBEAT: "HEARTBEAT",
 
   // Dice events
-  DICE_ROLLED: 'DICE_ROLLED',
-  TEST_RESOLVED: 'TEST_RESOLVED',
+  DICE_ROLLED: "DICE_ROLLED",
+  TEST_RESOLVED: "TEST_RESOLVED",
 
   // Image generation events
-  IMAGEGEN_REQUEST: 'IMAGEGEN_REQUEST',
-  IMAGEGEN_PROGRESS: 'IMAGEGEN_PROGRESS',
-  IMAGEGEN_COMPLETE: 'IMAGEGEN_COMPLETE',
-  IMAGEGEN_ERROR: 'IMAGEGEN_ERROR',
-  IMAGEGEN_CANCEL: 'IMAGEGEN_CANCEL',
-} as const
+  IMAGEGEN_REQUEST: "IMAGEGEN_REQUEST",
+  IMAGEGEN_PROGRESS: "IMAGEGEN_PROGRESS",
+  IMAGEGEN_COMPLETE: "IMAGEGEN_COMPLETE",
+  IMAGEGEN_ERROR: "IMAGEGEN_ERROR",
+  IMAGEGEN_CANCEL: "IMAGEGEN_CANCEL",
 
-export type EventType = (typeof EventTypes)[keyof typeof EventTypes]
+  // Action round events (multiplayer simultaneous actions)
+  ACTION_ROUND_STARTED: "ACTION_ROUND_STARTED",
+  ACTION_SUBMITTED: "ACTION_SUBMITTED",
+  ACTION_ROUND_COMPLETE: "ACTION_ROUND_COMPLETE",
+} as const;
+
+export type EventType = (typeof EventTypes)[keyof typeof EventTypes];
 
 /**
  * Helper to create a new event with defaults
@@ -248,7 +253,7 @@ export function createEvent<T>(
     source,
     sessionId,
     payload,
-  }
+  };
 }
 
 /**
@@ -261,14 +266,14 @@ export function matchesPattern(pattern: string, channel: string): boolean {
   // ** matches any sequence including :
 
   // First, escape regex metacharacters except * (which we handle specially)
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 
   // Then convert glob patterns to regex
   const regexPattern = escaped
-    .replace(/\*\*/g, '<<<DOUBLESTAR>>>')
-    .replace(/\*/g, '[^:]*')
-    .replace(/<<<DOUBLESTAR>>>/g, '.*')
+    .replace(/\*\*/g, "<<<DOUBLESTAR>>>")
+    .replace(/\*/g, "[^:]*")
+    .replace(/<<<DOUBLESTAR>>>/g, ".*");
 
-  const regex = new RegExp(`^${regexPattern}$`)
-  return regex.test(channel)
+  const regex = new RegExp(`^${regexPattern}$`);
+  return regex.test(channel);
 }

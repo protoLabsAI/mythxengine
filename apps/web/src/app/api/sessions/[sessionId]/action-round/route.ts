@@ -15,7 +15,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
-import { getEventBus, Channels, createEvent } from "@/server/eventBus";
+import { getEventBus, Channels, createEvent, EventTypes } from "@/server/eventBus";
 import { getCompanionDecision } from "@/lib/ai-companion-agent";
 import type { CompanionDecisionOptions } from "@/lib/ai-companion-agent";
 
@@ -231,7 +231,7 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
   eventBus.publish(
     gameChannel,
     createEvent(
-      "ACTION_ROUND_STARTED",
+      EventTypes.ACTION_ROUND_STARTED,
       gameChannel,
       {
         roundId,
@@ -326,7 +326,7 @@ async function handleSubmitAction(sessionId: string, data: z.infer<typeof Submit
   eventBus.publish(
     gameChannel,
     createEvent(
-      "ACTION_SUBMITTED",
+      EventTypes.ACTION_SUBMITTED,
       gameChannel,
       {
         roundId: round.id,
@@ -413,7 +413,7 @@ async function triggerAIDecisions(
       eventBus.publish(
         gameChannel,
         createEvent(
-          "ACTION_SUBMITTED",
+          EventTypes.ACTION_SUBMITTED,
           gameChannel,
           {
             roundId: round.id,
@@ -448,7 +448,7 @@ async function triggerAIDecisions(
       eventBus.publish(
         gameChannel,
         createEvent(
-          "ACTION_SUBMITTED",
+          EventTypes.ACTION_SUBMITTED,
           gameChannel,
           {
             roundId: round.id,
@@ -496,7 +496,7 @@ function handleTimeout(sessionId: string) {
     eventBus.publish(
       gameChannel,
       createEvent(
-        "ACTION_SUBMITTED",
+        EventTypes.ACTION_SUBMITTED,
         gameChannel,
         {
           roundId: round.id,
@@ -532,7 +532,7 @@ function finalizeRound(sessionId: string, round: ActionRound): SubmittedAction[]
   eventBus.publish(
     gameChannel,
     createEvent(
-      "ACTION_ROUND_COMPLETE",
+      EventTypes.ACTION_ROUND_COMPLETE,
       gameChannel,
       { roundId: round.id, actions },
       { type: "server" },

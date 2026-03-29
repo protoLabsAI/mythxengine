@@ -905,6 +905,19 @@ function ToolPartRenderer({
     if (card) return <>{card}</>;
   }
 
+  // Action rounds are participatory — ALL players (including joiners) interact
+  if (toolName === "requestPartyActions") {
+    return (
+      <PartyActionsToolPart
+        args={args}
+        toolCallId={toolCallId}
+        state={state}
+        addToolOutput={addToolOutput}
+        sessionId={sessionId}
+      />
+    );
+  }
+
   // Interactive tools -- render form/stage (suppressed for readOnly joiners)
   if (INTERACTIVE_TOOLS.has(toolName) && !readOnly) {
     switch (toolName) {
@@ -960,16 +973,6 @@ function ToolPartRenderer({
             toolCallId={toolCallId}
             state={state}
             addToolOutput={addToolOutput}
-          />
-        );
-      case "requestPartyActions":
-        return (
-          <PartyActionsToolPart
-            args={args}
-            toolCallId={toolCallId}
-            state={state}
-            addToolOutput={addToolOutput}
-            sessionId={sessionId}
           />
         );
     }

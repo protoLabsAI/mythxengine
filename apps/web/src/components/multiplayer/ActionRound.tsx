@@ -7,6 +7,7 @@ import { typo, pixelSurface } from "@/lib/styles";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { EventTypes } from "@/server/eventBus/types";
 import type { BusEvent } from "@/server/eventBus/types";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -132,7 +133,7 @@ export function ActionRound({
 
     const channel = `session:${sessionId}:interrupt`;
     const unsubscribe = subscribe(channel, (event: BusEvent) => {
-      if (event.type === "ACTION_ROUND_STARTED") {
+      if (event.type === EventTypes.ACTION_ROUND_STARTED) {
         const payload = event.payload as ActionRoundState;
         // Update the tracked round ID whenever a new round starts
         currentRoundIdRef.current = payload.roundId;
@@ -145,7 +146,7 @@ export function ActionRound({
         setTimeRemaining(payload.timeoutSeconds);
         setTimeExpired(false);
         onStartRef.current?.();
-      } else if (event.type === "ACTION_SUBMITTED") {
+      } else if (event.type === EventTypes.ACTION_SUBMITTED) {
         const payload = event.payload as SubmissionStatus & { roundId: string };
         // Ignore events from a different round (stale or out-of-order)
         if (payload.roundId !== currentRoundIdRef.current) return;
@@ -154,7 +155,7 @@ export function ActionRound({
           if (prev.some((s) => s.playerId === payload.playerId)) return prev;
           return [...prev, payload];
         });
-      } else if (event.type === "ACTION_ROUND_COMPLETE") {
+      } else if (event.type === EventTypes.ACTION_ROUND_COMPLETE) {
         const payload = event.payload as {
           roundId: string;
           actions: Array<{
