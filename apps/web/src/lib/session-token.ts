@@ -92,33 +92,63 @@ const COOKIE_NAME = "mythx-session";
 const MAX_AGE = 86400; // 24 hours
 
 /**
- * Set the session cookie on a NextResponse.
- * Call this after issuing a token.
+ * Cookie options for session token.
+ * Returns the options object for use with NextResponse.cookies.set().
  */
-export function setSessionCookie(response: Response, token: string): Response {
-  const isProduction = process.env.NODE_ENV === "production";
-  const cookie = [
-    `${COOKIE_NAME}=${token}`,
-    `Path=/`,
-    `HttpOnly`,
-    `SameSite=Lax`,
-    `Max-Age=${MAX_AGE}`,
-    ...(isProduction ? ["Secure"] : []),
-  ].join("; ");
-
-  response.headers.append("Set-Cookie", cookie);
-  return response;
+export function getSessionCookieOptions(): {
+  name: string;
+  maxAge: number;
+  httpOnly: boolean;
+  sameSite: "lax";
+  path: string;
+  secure: boolean;
+} {
+  return {
+    name: COOKIE_NAME,
+    maxAge: MAX_AGE,
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    secure: process.env.NODE_ENV === "production",
+  };
 }
 
 /**
- * Clear the session cookie.
+ * Set the session cookie on a NextResponse.
+ * Uses NextResponse.cookies.set() for reliable cookie setting in Next.js App Router.
+ *
+ * @param response - Must be a NextResponse (has .cookies property)
  */
-export function clearSessionCookie(response: Response): Response {
-  response.headers.append(
-    "Set-Cookie",
-    `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
-  );
-  return response;
+export function setSessionCookie(
+  response: Response & {
+    cookies: { set: (name: string, value: string, options: Record<string, unknown>) => void };
+  },
+  token: string
+): void {
+  const opts = getSessionCookieOptions();
+  response.cookies.set(opts.name, token, {
+    maxAge: opts.maxAge,
+    httpOnly: opts.httpOnly,
+    sameSite: opts.sameSite,
+    path: opts.path,
+    secure: opts.secure,
+  });
+}
+
+/**
+ * Clear the session cookie on a NextResponse.
+ */
+export function clearSessionCookie(
+  response: Response & {
+    cookies: { set: (name: string, value: string, options: Record<string, unknown>) => void };
+  }
+): void {
+  response.cookies.set(COOKIE_NAME, "", {
+    maxAge: 0,
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+  });
 }
 
 /**

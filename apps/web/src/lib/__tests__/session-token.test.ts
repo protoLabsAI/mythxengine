@@ -152,36 +152,61 @@ describe("session-token", () => {
   });
 
   describe("setSessionCookie", () => {
-    it("sets httpOnly cookie on response", () => {
-      const response = new Response(null);
+    function makeMockResponse() {
+      const cookieStore = new Map<string, { value: string; options: Record<string, unknown> }>();
+      const response = {
+        cookies: {
+          set: (name: string, value: string, options: Record<string, unknown>) => {
+            cookieStore.set(name, { value, options });
+          },
+        },
+        _cookieStore: cookieStore,
+      } as unknown as Response & {
+        cookies: { set: (name: string, value: string, options: Record<string, unknown>) => void };
+        _cookieStore: Map<string, { value: string; options: Record<string, unknown> }>;
+      };
+      return response;
+    }
+
+    it("sets cookie via cookies.set() API", () => {
+      const response = makeMockResponse();
       setSessionCookie(response, "test-token-value");
 
-      const setCookie = response.headers.get("set-cookie");
-      expect(setCookie).toBeTruthy();
-      expect(setCookie).toContain("mythx-session=test-token-value");
-      expect(setCookie).toContain("HttpOnly");
-      expect(setCookie).toContain("SameSite=Lax");
-      expect(setCookie).toContain("Path=/");
-      expect(setCookie).toContain("Max-Age=86400");
+      const cookie = response._cookieStore.get("mythx-session");
+      expect(cookie).toBeTruthy();
+      expect(cookie!.value).toBe("test-token-value");
+      expect(cookie!.options.httpOnly).toBe(true);
+      expect(cookie!.options.sameSite).toBe("lax");
+      expect(cookie!.options.path).toBe("/");
+      expect(cookie!.options.maxAge).toBe(86400);
     });
 
-    it("does not include Secure in development", () => {
-      const response = new Response(null);
+    it("does not include secure in development", () => {
+      const response = makeMockResponse();
       setSessionCookie(response, "test-token");
-      const setCookie = response.headers.get("set-cookie");
+      const cookie = response._cookieStore.get("mythx-session");
       // NODE_ENV is 'test' in vitest, not 'production'
-      expect(setCookie).not.toContain("Secure");
+      expect(cookie!.options.secure).toBe(false);
     });
   });
 
   describe("clearSessionCookie", () => {
-    it("sets Max-Age=0 to expire cookie", () => {
-      const response = new Response(null);
+    it("sets maxAge=0 to expire cookie", () => {
+      const cookieStore = new Map<string, { value: string; options: Record<string, unknown> }>();
+      const response = {
+        cookies: {
+          set: (name: string, value: string, options: Record<string, unknown>) => {
+            cookieStore.set(name, { value, options });
+          },
+        },
+      } as unknown as Response & {
+        cookies: { set: (name: string, value: string, options: Record<string, unknown>) => void };
+      };
       clearSessionCookie(response);
-
-      const setCookie = response.headers.get("set-cookie");
-      expect(setCookie).toContain("mythx-session=");
-      expect(setCookie).toContain("Max-Age=0");
+      const cookie = cookieStore.get("mythx-session");
+      expect(cookie).toBeTruthy();
+      expect(cookie!.value).toBe("");
+      expect(cookie!.options.maxAge).toBe(0);
     });
   });
 
