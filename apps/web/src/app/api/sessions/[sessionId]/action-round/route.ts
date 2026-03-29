@@ -216,27 +216,29 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
 
   const allPCPlayers = getPCPlayers(session);
 
-  // Match playerPrompts to actual session players
+  // Match playerPrompts to actual session players — fail fast on bad IDs
   const targetedPlayerIds = new Set(data.playerPrompts.map((pp) => pp.playerId));
-  let targetedPlayers = allPCPlayers.filter((p) => targetedPlayerIds.has(p.id));
+  const targetedPlayers = allPCPlayers.filter((p) => targetedPlayerIds.has(p.id));
+
+  if (targetedPlayers.length === 0) {
+    const validIds = allPCPlayers.map((p) => p.id);
+    console.error(
+      `[action-round] No matching players. Received: [${[...targetedPlayerIds].join(", ")}]. Valid: [${validIds.join(", ")}]`
+    );
+    return NextResponse.json(
+      {
+        error: "No matching players found",
+        receivedIds: [...targetedPlayerIds],
+        validIds,
+      },
+      { status: 400 }
+    );
+  }
 
   // Build per-player prompt map
   const playerPromptsMap = new Map<string, PlayerPrompt>();
   for (const pp of data.playerPrompts) {
     playerPromptsMap.set(pp.playerId, { prompt: pp.prompt, options: pp.options });
-  }
-
-  // Fallback: if AI sent wrong player IDs, include ALL players with the shared prompt
-  if (targetedPlayers.length === 0 && allPCPlayers.length > 0) {
-    console.warn(
-      `[action-round] No matching players for IDs: ${[...targetedPlayerIds].join(", ")}. Falling back to all ${allPCPlayers.length} PC players.`
-    );
-    targetedPlayers = allPCPlayers;
-    for (const p of allPCPlayers) {
-      if (!playerPromptsMap.has(p.id)) {
-        playerPromptsMap.set(p.id, { prompt: data.prompt });
-      }
-    }
   }
 
   // Build round state

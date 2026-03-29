@@ -259,48 +259,53 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
   systemPrompt += "\n\n---\n\n" + assistModePrompt;
 
-  // Multiplayer mode guidance
-  if (options.humanPlayers && options.humanPlayers.length > 1) {
-    const playerList = options.humanPlayers
-      .map((p) => `- ${p.characterName} (played by ${p.name}, playerId: "${p.playerId}")`)
-      .join("\n");
-    const companionList = (options.aiCompanions ?? [])
-      .map((c) => `- ${c.characterName} (AI agent, ${c.playstyle}, playerId: "${c.playerId}")`)
-      .join("\n");
+  // Player roster + action routing (all sessions with players)
+  const allPlayers = [
+    ...(options.humanPlayers ?? []).map((p) => ({
+      playerId: p.playerId,
+      characterName: p.characterName,
+      type: "human" as const,
+      detail: `played by ${p.name}`,
+    })),
+    ...(options.aiCompanions ?? []).map((c) => ({
+      playerId: c.playerId,
+      characterName: c.characterName,
+      type: "ai" as const,
+      detail: `AI agent, ${c.playstyle}`,
+    })),
+  ];
 
+  if (allPlayers.length > 0) {
     systemPrompt += "\n\n---\n\n";
-    systemPrompt += "## Multiplayer Session\n\n";
-    systemPrompt += `**Human Players:**\n${playerList}\n\n`;
-    if (companionList) {
-      systemPrompt += `**AI Companions:**\n${companionList}\n\n`;
+    systemPrompt += "## Player Roster\n\n";
+    systemPrompt += "These are the EXACT player IDs you MUST use in `requestPartyActions`:\n\n";
+    systemPrompt += "| playerId | Character | Type |\n";
+    systemPrompt += "|----------|-----------|------|\n";
+    for (const p of allPlayers) {
+      systemPrompt += `| \`${p.playerId}\` | ${p.characterName} | ${p.detail} |\n`;
     }
-    systemPrompt += `### CRITICAL: Use \`requestPartyActions\` at EVERY Decision Point\n\n`;
-    systemPrompt += `Every player (human and AI) gets their own prompt via \`playerPrompts\`. Each entry targets a specific player by their \`playerId\`.\n\n`;
-    systemPrompt += `**Schema:**\n`;
-    systemPrompt += "```\n";
-    systemPrompt += `requestPartyActions({\n`;
-    systemPrompt += `  prompt: "Scene context everyone sees",\n`;
-    systemPrompt += `  playerPrompts: [\n`;
-    systemPrompt += `    { playerId: "player-abc", prompt: "What you see/face", options: [...] },\n`;
-    systemPrompt += `    { playerId: "player-xyz", prompt: "What you see/face", options: [...] }\n`;
+
+    systemPrompt += `\n### CRITICAL: Use \`requestPartyActions\` at EVERY Decision Point\n\n`;
+    systemPrompt += `Use the EXACT playerIds from the table above. Here is what your call MUST look like:\n\n`;
+    systemPrompt += "```json\n";
+    systemPrompt += `{\n`;
+    systemPrompt += `  "prompt": "Scene context everyone sees",\n`;
+    systemPrompt += `  "playerPrompts": [\n`;
+    for (let i = 0; i < allPlayers.length; i++) {
+      const p = allPlayers[i];
+      const comma = i < allPlayers.length - 1 ? "," : "";
+      systemPrompt += `    { "playerId": "${p.playerId}", "prompt": "What ${p.characterName} faces" }${comma}\n`;
+    }
     systemPrompt += `  ]\n`;
-    systemPrompt += `})\n`;
+    systemPrompt += `}\n`;
     systemPrompt += "```\n\n";
     systemPrompt += `**Rules:**\n`;
-    systemPrompt += `- Include ALL players (human + AI) in \`playerPrompts\` — AI companions are independent agents that decide for themselves\n`;
-    systemPrompt += `- Give each player a prompt tailored to their character's perspective and situation\n`;
-    systemPrompt += `- Use different options per player when the fiction demands it\n`;
-    systemPrompt += `- For split-party moments, only include the players present in each scene\n`;
-    systemPrompt += `- NEVER use \`requestPlayerAction\` — always use \`requestPartyActions\` with \`playerPrompts\`\n`;
-    systemPrompt += `- When resolving, narrate ALL characters' actions together\n`;
-    systemPrompt += `- Rotate spotlight — vary who gets the most dramatic prompts\n\n`;
-    systemPrompt += `### AI Companions Are Independent Agents\n`;
-    systemPrompt += `AI companions make their own decisions — they are NOT puppets:\n`;
-    systemPrompt += `- They have their own personality, goals, and perspective\n`;
-    systemPrompt += `- They voice opinions during planning ("I don't like this plan")\n`;
-    systemPrompt += `- They react emotionally to events\n`;
-    systemPrompt += `- They occasionally disagree or refuse\n`;
-    systemPrompt += `- Their actions reflect their playstyle\n`;
+    systemPrompt += `- Use ONLY the playerIds from the roster table — never invent IDs\n`;
+    systemPrompt += `- Include ALL players in \`playerPrompts\` for party-wide decisions\n`;
+    systemPrompt += `- Give each player a prompt tailored to their character's situation\n`;
+    systemPrompt += `- For split-party moments, include only the players present\n`;
+    systemPrompt += `- NEVER use \`requestPlayerAction\` — always use \`requestPartyActions\`\n`;
+    systemPrompt += `- AI companions are independent agents that decide for themselves\n`;
   }
 
   // Companion internal state section (if any companions have tracked state)
