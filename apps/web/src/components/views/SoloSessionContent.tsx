@@ -3,7 +3,8 @@
 import React, { useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
-import { useRpgAgent, useGameStateSync, useSessionIdentity } from "@/hooks";
+import type { UIMessage } from "ai";
+import { useRpgAgent, useGameStateSync, useMultiplayerChat, useSessionIdentity } from "@/hooks";
 import { SoloView } from "./SoloView";
 
 // ============================================================================
@@ -80,13 +81,10 @@ export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentPro
     return <LoadingState message="Loading session..." />;
   }
 
-  if (!identity.isHost) {
-    // Solo sessions don't support joiners — redirect to play hub
-    router.replace("/play");
-    return <LoadingState message="Redirecting..." />;
+  if (identity.isHost) {
+    return <HostSessionContent sessionId={sessionId} worldId={worldId} />;
   }
-
-  return <HostSessionContent sessionId={sessionId} worldId={worldId} />;
+  return <JoinerSessionContent sessionId={sessionId} />;
 }
 
 // ============================================================================
@@ -171,6 +169,63 @@ function HostSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
       status={status}
       stop={stop}
       addToolOutput={addToolOutput}
+    />
+  );
+}
+
+// ============================================================================
+// JoinerSessionContent — Read-only view for multiplayer joiners
+// ============================================================================
+
+function JoinerSessionContent({ sessionId }: { sessionId: string }) {
+  const { state } = useGameState();
+  const {
+    messages,
+    streamingText,
+    isStreamingRemote,
+    isLoading: chatLoading,
+  } = useMultiplayerChat(sessionId);
+
+  useGameStateSync(sessionId);
+
+  const characters = state.characters;
+  const playerCharacter = characters.find((c) => c.isPlayer) ?? characters[0];
+
+  if (chatLoading || state.isLoading) {
+    return <LoadingState message="Syncing with game..." />;
+  }
+
+  if (state.error) {
+    return <ErrorState message="Failed to load session" detail={state.error} />;
+  }
+
+  if (!playerCharacter) {
+    return <WelcomeState />;
+  }
+
+  const displayMessages: UIMessage[] =
+    isStreamingRemote && streamingText
+      ? [
+          ...messages,
+          {
+            id: "streaming-remote",
+            role: "assistant" as const,
+            parts: [{ type: "text" as const, text: streamingText }],
+            createdAt: new Date(),
+          } as UIMessage,
+        ]
+      : messages;
+
+  return (
+    <SoloView
+      sessionId={sessionId}
+      characterId={playerCharacter.id}
+      messages={displayMessages}
+      isStreaming={isStreamingRemote}
+      status={isStreamingRemote ? "streaming" : "ready"}
+      stop={() => {}}
+      addToolOutput={async () => {}}
+      readOnly
     />
   );
 }
