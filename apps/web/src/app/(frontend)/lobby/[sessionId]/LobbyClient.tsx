@@ -230,24 +230,15 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
         </div>
       </PixelWindow>
 
-      {/* Player List */}
+      {/* Player List — all human players shown equally, AI is always the GM */}
       <PixelWindow title="PLAYERS" variant="simple" className="flex-1 min-h-0">
         <div className="space-y-2">
           {lobby.players
-            .filter((p) => {
-              // Exclude GM records (shown separately below)
-              if (p.role === "gm") return false;
-              // Exclude auto-created player records from character API
-              // that duplicate the GM (same name, id=characterId)
-              if (p.characterId === p.id) {
-                const gmNames = lobby.players.filter((g) => g.role === "gm").map((g) => g.name);
-                if (gmNames.includes(p.name)) return false;
-              }
-              return true;
-            })
+            .filter((p) => p.controlType === "human" && p.name)
             .map((player) => {
               const isMe = player.id === identity.playerId;
-              const ready = lobby.readyStates[player.id] ?? false;
+              const isHostPlayer = player.role === "gm";
+              const ready = isHostPlayer || (lobby.readyStates[player.id] ?? false);
               return (
                 <div
                   key={player.id}
@@ -258,7 +249,7 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
                   )}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-lg">{ready ? "✓" : "⏳"}</span>
+                    <span className="text-lg">{ready ? "\u2713" : "\u23F3"}</span>
                     <div>
                       <span
                         className={cn(
@@ -277,12 +268,12 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    {player.controlType === "ai" && (
-                      <span className="font-pixel text-[9px] text-[var(--accent)] uppercase">
-                        AI
+                    {isHostPlayer && (
+                      <span className="font-pixel text-[9px] text-[var(--warning)] uppercase">
+                        Host
                       </span>
                     )}
-                    {!player.characterId && player.controlType === "human" && (
+                    {!player.characterId && !isHostPlayer && (
                       <span className="font-pixel text-[9px] text-[var(--warning)] uppercase">
                         No character
                       </span>
@@ -291,22 +282,6 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
                 </div>
               );
             })}
-
-          {/* GM row — show only named GM (skip auto-created AI "gm" record) */}
-          {lobby.players
-            .filter((p) => p.role === "gm" && p.name)
-            .slice(0, 1)
-            .map((gm) => (
-              <div
-                key={gm.id}
-                className={cn(pixelSurface, "p-3 flex items-center gap-3 opacity-60")}
-              >
-                <Icon name="ui-crown" size="sm" className="text-[var(--warning)]" />
-                <span className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]">
-                  {gm.name} (GM)
-                </span>
-              </div>
-            ))}
         </div>
       </PixelWindow>
 
