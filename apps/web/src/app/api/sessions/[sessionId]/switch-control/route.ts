@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { allSharedTools } from "@rpg-mcp/tools";
 import { createSqliteToolContext, getSessionManager } from "@/lib/sqlite-tool-context";
+import { getSessionFromRequest } from "@/lib/session-token";
 
 // ---- GET --------------------------------------------------------------------
 
@@ -17,10 +18,16 @@ import { createSqliteToolContext, getSessionManager } from "@/lib/sqlite-tool-co
  * control type, plus the session join code.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+
+  // Require valid session cookie
+  const identity = await getSessionFromRequest(request);
+  if (!identity || identity.sessionId !== sessionId) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
 
   try {
     const sessionManager = getSessionManager();
@@ -42,6 +49,9 @@ export async function GET(
     const worldState = session.worldState as Record<string, unknown> | undefined;
     const joinCode = (worldState?.joinCode as string | undefined) ?? null;
 
+    // Build character name lookup
+    const characters = (session.characters ?? {}) as Record<string, { name?: string }>;
+
     return NextResponse.json({
       players: allPlayers.map((p) => ({
         id: p.id,
@@ -50,15 +60,13 @@ export async function GET(
         controlType: p.controlType,
         status: p.status,
         characterId: p.characterId ?? null,
+        characterName: p.characterId ? (characters[p.characterId]?.name ?? null) : null,
       })),
       joinCode,
     });
   } catch (err) {
     console.error(`[/api/sessions/${sessionId}/switch-control GET] Error:`, err);
-    return NextResponse.json(
-      { error: "Failed to fetch players" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to fetch players" }, { status: 500 });
   }
 }
 
@@ -79,6 +87,15 @@ export async function POST(
 ) {
   const { sessionId } = await params;
 
+  // Only host can switch player control
+  const identity = await getSessionFromRequest(request);
+  if (!identity || identity.sessionId !== sessionId) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+  if (!identity.isHost) {
+    return NextResponse.json({ error: "Only the host can switch control" }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const parseResult = SwitchControlSchema.safeParse(body);
@@ -95,10 +112,7 @@ export async function POST(
     // Find the update_player tool
     const tool = allSharedTools.find((t) => t.name === "update_player");
     if (!tool) {
-      return NextResponse.json(
-        { error: "update_player tool not found" },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: "update_player tool not found" }, { status: 500 });
     }
 
     // Create SQLite-backed tool context
@@ -127,8 +141,7 @@ export async function POST(
     return NextResponse.json(
       {
         error: err instanceof Error ? err.message : "Unknown error",
-        stack:
-          process.env.NODE_ENV === "development" ? (err as Error).stack : undefined,
+        stack: process.env.NODE_ENV === "development" ? (err as Error).stack : undefined,
       },
       { status: 500 }
     );
