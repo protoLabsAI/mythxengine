@@ -16,6 +16,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { getEventBus, Channels, createEvent, EventTypes } from "@/server/eventBus";
+import { requireSession, requireHost } from "@/lib/session-auth";
+import { getPCPlayers } from "@/lib/session-helpers";
+import type { Player } from "@rpg-mcp/types";
 import { getCompanionDecision } from "@/lib/ai-companion-agent";
 import type { CompanionDecisionOptions } from "@/lib/ai-companion-agent";
 
@@ -92,18 +95,6 @@ const SubmitActionSchema = z.object({
 
 const ActionBodySchema = z.discriminatedUnion("action", [StartRoundSchema, SubmitActionSchema]);
 
-// ── Player type from session ────────────────────────────────────────────────
-
-interface SessionPlayer {
-  id: string;
-  name: string;
-  role: string;
-  controlType: string;
-  status: string;
-  characterId?: string;
-  aiPersona?: string;
-}
-
 // ── POST Handler ─────────────────────────────────────────────────────────────
 
 export async function POST(
@@ -113,7 +104,9 @@ export async function POST(
   const { sessionId } = await params;
 
   try {
-    const body = await request.json();
+    // Clone request so we can read body after auth check
+    const clonedRequest = request.clone();
+    const body = await clonedRequest.json();
     const parseResult = ActionBodySchema.safeParse(body);
 
     if (!parseResult.success) {
@@ -126,8 +119,14 @@ export async function POST(
     const data = parseResult.data;
 
     if (data.action === "start") {
+      // Only host can start action rounds (called by host's tool handler)
+      const auth = await requireHost(request, sessionId);
+      if ("response" in auth) return auth.response;
       return handleStartRound(sessionId, data);
     } else {
+      // Any session player can submit their action
+      const auth = await requireSession(request, sessionId);
+      if ("response" in auth) return auth.response;
       return handleSubmitAction(sessionId, data);
     }
   } catch (err) {
@@ -142,10 +141,13 @@ export async function POST(
 // ── GET Handler ──────────────────────────────────────────────────────────────
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) return auth.response;
 
   const round = getActiveRounds().get(sessionId);
   if (!round) {
@@ -201,8 +203,7 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
     return NextResponse.json({ error: "Session not found" }, { status: 404 });
   }
 
-  const allPlayers = Object.values(session.players ?? {}) as SessionPlayer[];
-  const pcPlayers = allPlayers.filter((p) => p.role !== "gm" && p.characterId);
+  const pcPlayers = getPCPlayers(session);
 
   if (pcPlayers.length === 0) {
     return NextResponse.json({ error: "No players with characters found" }, { status: 400 });
@@ -357,7 +358,7 @@ async function handleSubmitAction(sessionId: string, data: z.infer<typeof Submit
 async function triggerAIDecisions(
   sessionId: string,
   round: ActionRound,
-  aiPlayers: SessionPlayer[],
+  aiPlayers: Player[],
   characters: Array<{ id: string; name: string; archetype?: string; backstory?: string }>,
   data: z.infer<typeof StartRoundSchema>
 ) {
@@ -373,7 +374,7 @@ async function triggerAIDecisions(
         characterName: character.name,
         characterId: character.id,
         playstyle: character.archetype ?? "adventurer",
-        personality: player.aiPersona ?? character.backstory,
+        personality: player.aiPersona?.personalityNotes ?? character.backstory,
         situation: data.prompt,
         options: data.options,
       };
