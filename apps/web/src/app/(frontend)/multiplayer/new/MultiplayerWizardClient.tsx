@@ -93,14 +93,15 @@ export default function MultiplayerWizardClient() {
 
       const { sessionId } = await createRes.json();
 
-      // 2. Create the host's character
+      // 2. Create the host's character (isPlayer=false to avoid duplicate
+      //    player record — the GM player already exists from step 1)
       const charRes = await fetch(`/api/sessions/${sessionId}/characters`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: playerName,
           archetypeId: state.archetypeId,
-          isPlayer: true,
+          isPlayer: false,
         }),
       });
 
@@ -109,19 +110,19 @@ export default function MultiplayerWizardClient() {
         throw new Error(data.error || "Failed to create character");
       }
 
-      // 3. Update cookie with character assignment
+      // 3. Link character to the GM player record and re-issue cookie
       const charData = await charRes.json().catch(() => null);
       if (charData?.characterId) {
-        // Re-issue token with characterId
-        // The GM playerId is in the cookie from step 1, but we need to
-        // update it. Use the token endpoint with the GM's playerId.
         const identityRes = await fetch("/api/session-identity");
         if (identityRes.ok) {
           const identity = await identityRes.json();
-          await fetch(`/api/sessions/${sessionId}/token`, {
+          await fetch(`/api/sessions/${sessionId}/assign-character`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerId: identity.playerId }),
+            body: JSON.stringify({
+              playerId: identity.playerId,
+              characterId: charData.characterId,
+            }),
           });
         }
       }
