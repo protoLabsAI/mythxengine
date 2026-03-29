@@ -8,7 +8,6 @@
 
 import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
-import { NextResponse } from "next/server";
 
 // ── Token Payload ───────────────────────────────────────────────────────────
 
@@ -150,54 +149,6 @@ function parseCookieValue(cookieHeader: string, name: string): string | null {
 /** The cookie name, exported for use in middleware */
 export const SESSION_COOKIE_NAME = COOKIE_NAME;
 
-// ── Auth Guards (DRY helpers for API routes) ────────────────────────────────
-
-interface AuthResult {
-  identity: SessionTokenPayload;
-}
-
-interface AuthError {
-  response: NextResponse;
-}
-
-/**
- * Validate session identity from request cookie.
- * Returns the identity or a pre-built error response.
- *
- * Usage:
- *   const auth = await requireSession(request, sessionId);
- *   if ("response" in auth) return auth.response;
- *   const { identity } = auth;
- */
-export async function requireSession(
-  request: Request,
-  sessionId: string
-): Promise<AuthResult | AuthError> {
-  const identity = await getSessionFromRequest(request);
-  if (!identity || identity.sessionId !== sessionId) {
-    return {
-      response: NextResponse.json({ error: "Not authenticated" }, { status: 401 }),
-    };
-  }
-  return { identity };
-}
-
-/**
- * Validate session identity AND require host role.
- */
-export async function requireHost(
-  request: Request,
-  sessionId: string
-): Promise<AuthResult | AuthError> {
-  const result = await requireSession(request, sessionId);
-  if ("response" in result) return result;
-  if (!result.identity.isHost) {
-    return {
-      response: NextResponse.json(
-        { error: "Only the host can perform this action" },
-        { status: 403 }
-      ),
-    };
-  }
-  return result;
-}
+// Auth guards (requireSession, requireHost) are in ./session-auth.ts
+// to avoid importing NextResponse here — this file is also used by
+// server.ts which runs via tsx outside the Next.js runtime.

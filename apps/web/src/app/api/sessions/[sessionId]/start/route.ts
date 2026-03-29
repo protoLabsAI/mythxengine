@@ -8,7 +8,7 @@
 
 import { NextResponse } from "next/server";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
-import { requireHost } from "@/lib/session-token";
+import { requireHost } from "@/lib/session-auth";
 import { getHumanPlayers, getWorldState } from "@/lib/session-helpers";
 import { getEventBus, Channels, createEvent } from "@/server/eventBus";
 

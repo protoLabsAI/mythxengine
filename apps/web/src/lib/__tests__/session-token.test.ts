@@ -5,11 +5,10 @@ import {
   getSessionFromRequest,
   setSessionCookie,
   clearSessionCookie,
-  requireSession,
-  requireHost,
   SessionIdentitySchema,
   type SessionTokenPayload,
 } from "../session-token";
+import { requireSession, requireHost } from "../session-auth";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 

@@ -1,18 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
-
-/**
- * Middleware integration tests.
- *
- * These test the auth boundary by constructing requests with/without
- * valid cookies and verifying the middleware response behavior.
- *
- * Note: We test the middleware logic via the exported functions from
- * session-token.ts since Next.js middleware can't be directly imported
- * in vitest. The requireSession/requireHost guards are the same logic.
- */
-
-import { requireSession, requireHost } from "@/lib/session-token";
+import { requireSession, requireHost } from "@/lib/session-auth";
 
 function makeRequest(options: { cookie?: string; sessionId?: string } = {}): Request {
   const headers = new Headers();
