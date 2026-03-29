@@ -10,7 +10,7 @@
  * auto-migrates by calling POST /api/sessions/[sessionId]/token.
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { SessionIdentitySchema, type SessionTokenPayload } from "@/lib/session-token";
 
 export type SessionIdentity = SessionTokenPayload;
@@ -19,13 +19,11 @@ export type SessionIdentityState = SessionIdentity | "loading" | "unauthenticate
 
 export function useSessionIdentity(sessionId: string): SessionIdentityState {
   const [state, setState] = useState<SessionIdentityState>("loading");
-  const fetchedRef = useRef(false);
 
   useEffect(() => {
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
-
     let cancelled = false;
+    // Reset to loading when sessionId changes
+    setState("loading");
 
     async function resolve() {
       // Try the cookie-based identity first
