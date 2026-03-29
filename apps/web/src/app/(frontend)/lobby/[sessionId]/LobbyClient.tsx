@@ -10,7 +10,7 @@ import { GameViewport, ScreenFrame } from "@/components/layouts";
 import { PixelWindow } from "@/components/fantasy";
 import { EventBusProvider, useEventBusContext } from "@/contexts/EventBusContext";
 import { useSessionIdentity } from "@/hooks";
-import { JoinerCharacterSelect } from "@/components/multiplayer/JoinerCharacterSelect";
+import { CharacterSelect } from "@/components/multiplayer/CharacterSelect";
 import type { BusEvent } from "@/server/eventBus/types";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -184,14 +184,12 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
     fetchLobby();
   };
 
-  // Show character select for joiners who don't have one yet
-  if (!isHost && !hasCharacter && lobby.worldPackId) {
+  // Show character select for any player who doesn't have one yet
+  if (!hasCharacter && lobby.worldPackId) {
     return (
-      <JoinerCharacterSelect
+      <CharacterSelect
         sessionId={sessionId}
         worldPackId={lobby.worldPackId}
-        playerId={identity.playerId}
-        existingCharacterIds={lobby.players.filter((p) => p.characterId).map((p) => p.characterId!)}
         onComplete={handleCharacterCreated}
       />
     );

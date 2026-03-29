@@ -3,11 +3,8 @@
 /**
  * useSessionIdentity — server-authoritative player identity for a session.
  *
- * Replaces the old sessionStorage-based useIsHost approach. Reads identity
- * from the server-issued httpOnly cookie via GET /api/session-identity.
- *
- * Falls back to sessionStorage for legacy sessions (pre-cookie) and
- * auto-migrates by calling POST /api/sessions/[sessionId]/token.
+ * Reads identity from the server-issued httpOnly cookie via GET /api/session-identity.
+ * Falls back to sessionStorage for legacy sessions (pre-cookie) and auto-migrates.
  */
 
 import { useState, useEffect } from "react";
@@ -22,35 +19,26 @@ export function useSessionIdentity(sessionId: string): SessionIdentityState {
 
   useEffect(() => {
     let cancelled = false;
-    // Reset to loading when sessionId changes
     setState("loading");
 
     async function resolve() {
-      console.log(`[useSessionIdentity] resolving for sessionId=${sessionId}`);
-
-      // Try the cookie-based identity first
+      // Try cookie-based identity
       try {
         const res = await fetch("/api/session-identity");
-        console.log(`[useSessionIdentity] session-identity status=${res.status}`);
         if (res.ok) {
           const data = await res.json();
-          console.log(
-            `[useSessionIdentity] cookie sessionId=${data.sessionId}, url sessionId=${sessionId}, match=${data.sessionId === sessionId}`
-          );
-          // Cookie may be for a different session — validate
-          if (data.sessionId === sessionId) {
-            if (!cancelled) setState(SessionIdentitySchema.parse(data));
+          if (data.sessionId === sessionId && !cancelled) {
+            setState(SessionIdentitySchema.parse(data));
             return;
           }
         }
-      } catch (err) {
-        console.error("[useSessionIdentity] fetch error:", err);
+      } catch {
+        // Fall through to legacy check
       }
 
-      // Legacy migration: check sessionStorage for pre-cookie sessions
+      // Legacy migration: sessionStorage → cookie
       if (typeof window !== "undefined") {
         const legacyPlayerId = sessionStorage.getItem(`session:${sessionId}:playerId`);
-        console.log(`[useSessionIdentity] legacy playerId=${legacyPlayerId}`);
         if (legacyPlayerId) {
           try {
             const res = await fetch(`/api/sessions/${sessionId}/token`, {
@@ -74,7 +62,6 @@ export function useSessionIdentity(sessionId: string): SessionIdentityState {
         }
       }
 
-      console.warn(`[useSessionIdentity] falling to unauthenticated, cancelled=${cancelled}`);
       if (!cancelled) setState("unauthenticated");
     }
 

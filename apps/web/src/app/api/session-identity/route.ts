@@ -9,14 +9,9 @@ import { NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/session-token";
 
 export async function GET(request: Request) {
-  const cookieHeader = request.headers.get("cookie");
   const identity = await getSessionFromRequest(request);
 
   if (!identity) {
-    console.log(
-      "[session-identity] 401 — cookie header:",
-      cookieHeader ? `present (${cookieHeader.length} chars)` : "MISSING"
-    );
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
