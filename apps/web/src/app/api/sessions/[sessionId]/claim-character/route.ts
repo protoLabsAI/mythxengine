@@ -19,6 +19,7 @@ import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
 import { issueSessionToken, setSessionCookie } from "@/lib/session-token";
 import { getSessionPlayer } from "@/lib/session-helpers";
+import { getEventBus, Channels, createEvent } from "@/server/eventBus";
 
 const ClaimCharacterSchema = z.object({
   name: z.string().min(1).max(100),
@@ -135,6 +136,24 @@ export async function POST(
       characters: updatedCharacters as typeof session.characters,
       players: updatedPlayers as typeof session.players,
     });
+
+    // Notify other lobby clients so they refresh the player list
+    const eventBus = getEventBus();
+    const channel = Channels.state(sessionId);
+    eventBus.publish(
+      channel,
+      createEvent(
+        "PLAYER_UPDATED",
+        channel,
+        {
+          playerId: identity.playerId,
+          characterId,
+          characterName: name,
+        },
+        { type: "server" },
+        sessionId
+      )
+    );
 
     // Re-issue cookie with characterId
     const token = await issueSessionToken({
