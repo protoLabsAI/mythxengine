@@ -2,6 +2,7 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import type { UIMessage } from "ai";
+import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat } from "@/hooks";
 import { SoloView } from "./SoloView";
@@ -66,13 +67,30 @@ function WelcomeState() {
 
 /**
  * Detect if current player is the session host.
- * Defaults to true (host) when no flag is set — solo players are always hosts.
- * Uses useState to avoid SSR hydration mismatch.
+ *
+ * Returns:
+ *   true  — player created the session (isHost=true in sessionStorage)
+ *   false — player joined the session (isHost=false in sessionStorage)
+ *   "unknown" — no session identity at all (direct URL visit, no join/create flow)
+ *   null  — not yet determined (SSR / first render)
+ *
+ * "unknown" prevents strangers from accidentally triggering auto-start by
+ * visiting a session URL directly. The caller should redirect to the join flow.
  */
-function useIsHost(sessionId: string): boolean | null {
-  const [isHost, setIsHost] = useState<boolean | null>(null);
+function useIsHost(sessionId: string): true | false | "unknown" | null {
+  const [isHost, setIsHost] = useState<true | false | "unknown" | null>(null);
   useEffect(() => {
-    setIsHost(sessionStorage.getItem(`session:${sessionId}:isHost`) !== "false");
+    const hostFlag = sessionStorage.getItem(`session:${sessionId}:isHost`);
+    if (hostFlag === "true") {
+      setIsHost(true);
+    } else if (hostFlag === "false") {
+      setIsHost(false);
+    } else {
+      // No host flag at all — check if there's any session identity
+      // (playerId is set by both NewSoloClient and JoinSession)
+      const hasIdentity = sessionStorage.getItem(`session:${sessionId}:playerId`);
+      setIsHost(hasIdentity ? true : "unknown");
+    }
   }, [sessionId]);
   return isHost;
 }
@@ -101,11 +119,20 @@ export interface SoloSessionContentProps {
  */
 export function SoloSessionContent({ sessionId, worldId }: SoloSessionContentProps) {
   const isHost = useIsHost(sessionId);
+  const router = useRouter();
 
   // Wait for role detection before rendering — prevents joiner from
   // briefly initializing useRpgAgent and firing auto-start
   if (isHost === null) {
     return <LoadingState message="Loading session..." />;
+  }
+
+  // No session identity — user opened the URL directly without going through
+  // creation or join flow. Redirect to the join page so they get a proper player
+  // slot instead of accidentally triggering a second auto-start.
+  if (isHost === "unknown") {
+    router.replace(`/join`);
+    return <LoadingState message="Redirecting to join..." />;
   }
 
   if (isHost) {

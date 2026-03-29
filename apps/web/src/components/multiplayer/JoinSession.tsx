@@ -115,7 +115,7 @@ export function JoinSession({
         onJoined?.(sessionId, playerId);
 
         if (autoNavigate) {
-          router.push(`/world/default/session/${sessionId}`);
+          router.push(`/solo/${sessionId}`);
         }
       } catch (err) {
         console.error("[JoinSession] Error:", err);
