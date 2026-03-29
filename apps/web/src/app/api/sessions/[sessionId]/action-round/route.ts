@@ -216,18 +216,27 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
 
   const allPCPlayers = getPCPlayers(session);
 
-  // Only players listed in playerPrompts participate
+  // Match playerPrompts to actual session players
   const targetedPlayerIds = new Set(data.playerPrompts.map((pp) => pp.playerId));
-  const targetedPlayers = allPCPlayers.filter((p) => targetedPlayerIds.has(p.id));
-
-  if (targetedPlayers.length === 0) {
-    return NextResponse.json({ error: "No matching players found" }, { status: 400 });
-  }
+  let targetedPlayers = allPCPlayers.filter((p) => targetedPlayerIds.has(p.id));
 
   // Build per-player prompt map
   const playerPromptsMap = new Map<string, PlayerPrompt>();
   for (const pp of data.playerPrompts) {
     playerPromptsMap.set(pp.playerId, { prompt: pp.prompt, options: pp.options });
+  }
+
+  // Fallback: if AI sent wrong player IDs, include ALL players with the shared prompt
+  if (targetedPlayers.length === 0 && allPCPlayers.length > 0) {
+    console.warn(
+      `[action-round] No matching players for IDs: ${[...targetedPlayerIds].join(", ")}. Falling back to all ${allPCPlayers.length} PC players.`
+    );
+    targetedPlayers = allPCPlayers;
+    for (const p of allPCPlayers) {
+      if (!playerPromptsMap.has(p.id)) {
+        playerPromptsMap.set(p.id, { prompt: data.prompt });
+      }
+    }
   }
 
   // Build round state

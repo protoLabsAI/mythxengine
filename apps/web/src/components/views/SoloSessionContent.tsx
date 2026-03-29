@@ -91,8 +91,8 @@ function HostSessionContent({
     if (started) return;
     setStarted(true);
 
-    // Notify joiners immediately via WebSocket
-    publish(`session:${sessionId}:state`, "GAME_STARTED", { sessionId });
+    // Notify joiners via the chat channel (state channel blocks client messages)
+    publish(`session:${sessionId}:chat`, "GAME_STARTED", { sessionId });
 
     const hasProgressed =
       state.time && (state.time.day > 1 || state.time.hour > 6 || state.time.minute > 0);
@@ -174,7 +174,7 @@ function JoinerSessionContent({
 
   // Transition out of waiting when host clicks Start Adventure
   const [gameStarted, setGameStarted] = useState(false);
-  useEventListener(`session:${sessionId}:state`, (event) => {
+  useEventListener(`session:${sessionId}:chat`, (event) => {
     if (event.type === "GAME_STARTED") setGameStarted(true);
   });
 
