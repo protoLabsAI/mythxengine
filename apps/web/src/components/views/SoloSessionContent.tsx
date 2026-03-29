@@ -225,6 +225,18 @@ function JoinerSessionContent({
     return <WelcomeState />;
   }
 
+  // Waiting for host to start the game
+  if (messages.length === 0 && !isStreamingRemote) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center gap-4 p-8">
+        <div className="w-6 h-6 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
+        <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground-muted)]">
+          Waiting for host to start...
+        </span>
+      </div>
+    );
+  }
+
   const displayMessages: UIMessage[] =
     isStreamingRemote && streamingText
       ? [
