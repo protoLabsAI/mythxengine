@@ -99,25 +99,16 @@ export function JoinerCharacterSelect({
       }
 
       // Link character to the existing joiner player record
-      // and update the cookie with the characterId.
-      // Retry once on 404 (dev server may not have compiled the route yet).
-      let assignOk = false;
-      for (let attempt = 0; attempt < 2 && !assignOk; attempt++) {
-        if (attempt > 0) await new Promise((r) => setTimeout(r, 1000));
-        const assignRes = await fetch(`/api/sessions/${sessionId}/assign-character`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ playerId, characterId }),
-        });
-        assignOk = assignRes.ok;
-        if (!assignOk && assignRes.status !== 404) {
-          const data = await assignRes.json().catch(() => ({}));
-          throw new Error(data.error || "Failed to assign character");
-        }
-      }
+      // and re-issue cookie with characterId via the token endpoint
+      const tokenRes = await fetch(`/api/sessions/${sessionId}/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId, characterId }),
+      });
 
-      if (!assignOk) {
-        throw new Error("Failed to link character — please try again");
+      if (!tokenRes.ok) {
+        const data = await tokenRes.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to assign character");
       }
 
       onComplete();
