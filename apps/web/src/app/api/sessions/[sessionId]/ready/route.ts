@@ -8,7 +8,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
-import { getSessionFromRequest } from "@/lib/session-token";
+import { requireSession } from "@/lib/session-token";
 import { getEventBus, Channels, createEvent } from "@/server/eventBus";
 
 const ReadySchema = z.object({
@@ -20,11 +20,9 @@ export async function POST(
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
-  const identity = await getSessionFromRequest(request);
-
-  if (!identity || identity.sessionId !== sessionId) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) return auth.response;
+  const { identity } = auth;
 
   let body: unknown;
   try {

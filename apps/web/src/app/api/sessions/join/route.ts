@@ -177,7 +177,7 @@ export async function POST(request: Request) {
       playerId,
       characterId: characterId ?? undefined,
       isHost: false,
-      role: "player",
+      role: "pc",
     });
 
     const response = NextResponse.json({

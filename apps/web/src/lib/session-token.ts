@@ -6,16 +6,29 @@
  * new tabs, device switches, or direct URL visits.
  */
 
-import { SignJWT, jwtVerify, type JWTPayload } from "jose";
+import { SignJWT, jwtVerify } from "jose";
+import { z } from "zod";
+import { NextResponse } from "next/server";
 
 // ── Token Payload ───────────────────────────────────────────────────────────
+
+/** Matches PlayerRole from @rpg-mcp/types: "gm" | "pc" | "spectator" */
+export type SessionRole = "gm" | "pc" | "spectator";
+
+export const SessionIdentitySchema = z.object({
+  sessionId: z.string(),
+  playerId: z.string(),
+  characterId: z.string().optional(),
+  isHost: z.boolean(),
+  role: z.enum(["gm", "pc", "spectator"]),
+});
 
 export interface SessionTokenPayload {
   sessionId: string;
   playerId: string;
   characterId?: string;
   isHost: boolean;
-  role: "gm" | "player";
+  role: SessionRole;
 }
 
 // ── Secret ──────────────────────────────────────────────────────────────────
@@ -33,13 +46,14 @@ function getSecret(): Uint8Array {
  * Issue a signed JWT for a player's session identity.
  */
 export async function issueSessionToken(payload: SessionTokenPayload): Promise<string> {
-  return new SignJWT({
+  const jwt = new SignJWT({
     sid: payload.sessionId,
     pid: payload.playerId,
-    cid: payload.characterId,
-    host: payload.isHost,
+    cid: payload.characterId ?? "",
+    host: payload.isHost ? 1 : 0,
     role: payload.role,
-  } as unknown as JWTPayload)
+  });
+  return jwt
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("24h")
@@ -57,12 +71,16 @@ export async function verifySessionToken(token: string): Promise<SessionTokenPay
     const pid = payload.pid as string | undefined;
     if (!sid || !pid) return null;
 
+    const role = payload.role as string;
+    const validRole: SessionRole =
+      role === "gm" || role === "pc" || role === "spectator" ? role : "pc";
+
     return {
       sessionId: sid,
       playerId: pid,
       characterId: (payload.cid as string) || undefined,
       isHost: Boolean(payload.host),
-      role: (payload.role as "gm" | "player") || "player",
+      role: validRole,
     };
   } catch {
     return null;
@@ -131,3 +149,55 @@ function parseCookieValue(cookieHeader: string, name: string): string | null {
 
 /** The cookie name, exported for use in middleware */
 export const SESSION_COOKIE_NAME = COOKIE_NAME;
+
+// ── Auth Guards (DRY helpers for API routes) ────────────────────────────────
+
+interface AuthResult {
+  identity: SessionTokenPayload;
+}
+
+interface AuthError {
+  response: NextResponse;
+}
+
+/**
+ * Validate session identity from request cookie.
+ * Returns the identity or a pre-built error response.
+ *
+ * Usage:
+ *   const auth = await requireSession(request, sessionId);
+ *   if ("response" in auth) return auth.response;
+ *   const { identity } = auth;
+ */
+export async function requireSession(
+  request: Request,
+  sessionId: string
+): Promise<AuthResult | AuthError> {
+  const identity = await getSessionFromRequest(request);
+  if (!identity || identity.sessionId !== sessionId) {
+    return {
+      response: NextResponse.json({ error: "Not authenticated" }, { status: 401 }),
+    };
+  }
+  return { identity };
+}
+
+/**
+ * Validate session identity AND require host role.
+ */
+export async function requireHost(
+  request: Request,
+  sessionId: string
+): Promise<AuthResult | AuthError> {
+  const result = await requireSession(request, sessionId);
+  if ("response" in result) return result;
+  if (!result.identity.isHost) {
+    return {
+      response: NextResponse.json(
+        { error: "Only the host can perform this action" },
+        { status: 403 }
+      ),
+    };
+  }
+  return result;
+}

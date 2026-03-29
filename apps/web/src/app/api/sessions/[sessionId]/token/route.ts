@@ -70,7 +70,7 @@ export async function POST(
       playerId,
       characterId: player.characterId,
       isHost,
-      role: (player.role as "gm" | "player") || "player",
+      role: player.role === "gm" ? "gm" : "pc",
     });
 
     const response = NextResponse.json({ ok: true });

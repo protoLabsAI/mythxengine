@@ -11,14 +11,9 @@
  */
 
 import { useState, useEffect, useRef } from "react";
+import { SessionIdentitySchema, type SessionTokenPayload } from "@/lib/session-token";
 
-export interface SessionIdentity {
-  sessionId: string;
-  playerId: string;
-  characterId?: string;
-  isHost: boolean;
-  role: string;
-}
+export type SessionIdentity = SessionTokenPayload;
 
 export type SessionIdentityState = SessionIdentity | "loading" | "unauthenticated";
 
@@ -40,7 +35,7 @@ export function useSessionIdentity(sessionId: string): SessionIdentityState {
           const data = await res.json();
           // Cookie may be for a different session — validate
           if (data.sessionId === sessionId) {
-            if (!cancelled) setState(data as SessionIdentity);
+            if (!cancelled) setState(SessionIdentitySchema.parse(data));
             return;
           }
         }
@@ -64,7 +59,7 @@ export function useSessionIdentity(sessionId: string): SessionIdentityState {
               if (identityRes.ok) {
                 const data = await identityRes.json();
                 if (data.sessionId === sessionId && !cancelled) {
-                  setState(data as SessionIdentity);
+                  setState(SessionIdentitySchema.parse(data));
                   return;
                 }
               }

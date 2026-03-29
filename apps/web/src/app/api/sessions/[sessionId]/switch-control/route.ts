@@ -9,7 +9,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { allSharedTools } from "@rpg-mcp/tools";
 import { createSqliteToolContext, getSessionManager } from "@/lib/sqlite-tool-context";
-import { getSessionFromRequest } from "@/lib/session-token";
+import { requireSession, requireHost } from "@/lib/session-token";
 
 // ---- GET --------------------------------------------------------------------
 
@@ -23,11 +23,8 @@ export async function GET(
 ) {
   const { sessionId } = await params;
 
-  // Require valid session cookie
-  const identity = await getSessionFromRequest(request);
-  if (!identity || identity.sessionId !== sessionId) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) return auth.response;
 
   try {
     const sessionManager = getSessionManager();
@@ -87,14 +84,8 @@ export async function POST(
 ) {
   const { sessionId } = await params;
 
-  // Only host can switch player control
-  const identity = await getSessionFromRequest(request);
-  if (!identity || identity.sessionId !== sessionId) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
-  if (!identity.isHost) {
-    return NextResponse.json({ error: "Only the host can switch control" }, { status: 403 });
-  }
+  const auth = await requireHost(request, sessionId);
+  if ("response" in auth) return auth.response;
 
   try {
     const body = await request.json();

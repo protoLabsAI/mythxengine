@@ -8,7 +8,7 @@
 
 import { NextResponse } from "next/server";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
-import { getSessionFromRequest } from "@/lib/session-token";
+import { requireHost } from "@/lib/session-token";
 import { getEventBus, Channels, createEvent } from "@/server/eventBus";
 
 export async function POST(
@@ -16,15 +16,8 @@ export async function POST(
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
-  const identity = await getSessionFromRequest(request);
-
-  if (!identity || identity.sessionId !== sessionId) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
-
-  if (!identity.isHost) {
-    return NextResponse.json({ error: "Only the host can start the game" }, { status: 403 });
-  }
+  const auth = await requireHost(request, sessionId);
+  if ("response" in auth) return auth.response;
 
   try {
     const sessionManager = getSessionManager();
