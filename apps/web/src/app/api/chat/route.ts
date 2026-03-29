@@ -424,7 +424,7 @@ export async function POST(req: Request) {
               payload: {
                 toolCallId: chunk.toolCallId,
                 toolName: chunk.toolName,
-                args: chunk.args,
+                args: chunk.input,
               },
             });
           } else if (chunk.type === "tool-result") {
@@ -438,8 +438,8 @@ export async function POST(req: Request) {
               payload: {
                 toolCallId: chunk.toolCallId,
                 toolName: chunk.toolName,
-                args: chunk.args,
-                result: chunk.result,
+                args: chunk.input,
+                result: chunk.output,
               },
             });
           }

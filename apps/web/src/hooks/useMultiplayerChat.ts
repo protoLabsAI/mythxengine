@@ -80,13 +80,15 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
         phase: "streaming",
         parts: [
           ...state.parts,
+          // Cast through unknown — DynamicToolUIPart is a discriminated union
+          // and constructing it directly doesn't satisfy all variants
           {
             type: "dynamic-tool" as const,
             toolCallId: action.toolCallId,
             toolName: action.toolName,
             input: action.input,
             state: "input-available" as const,
-          },
+          } as unknown as MessagePart,
         ],
       };
 
@@ -97,7 +99,13 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
           if (p.type !== "dynamic-tool") return p;
           const dyn = p as { type: "dynamic-tool"; toolCallId: string };
           if (dyn.toolCallId !== action.toolCallId) return p;
-          return { ...p, state: "output-available" as const, output: action.output };
+          // Cast through unknown — the discriminated union doesn't allow
+          // spreading across state variants directly
+          return {
+            ...p,
+            state: "output-available" as const,
+            output: action.output,
+          } as unknown as MessagePart;
         }),
       };
 
