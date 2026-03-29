@@ -83,6 +83,7 @@ export function JoinerCharacterSelect({
           name: finalName,
           archetypeId: selectedId,
           isPlayer: false,
+          characterOnly: true,
         }),
       });
 

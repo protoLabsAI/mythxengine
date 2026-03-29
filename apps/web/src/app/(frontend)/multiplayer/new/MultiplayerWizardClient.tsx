@@ -102,6 +102,7 @@ export default function MultiplayerWizardClient() {
           name: playerName,
           archetypeId: state.archetypeId,
           isPlayer: false,
+          characterOnly: true,
         }),
       });
 

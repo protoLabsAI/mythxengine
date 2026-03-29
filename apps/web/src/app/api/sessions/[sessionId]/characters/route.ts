@@ -18,6 +18,9 @@ const CreateCharacterSchema = z.object({
   archetypeId: z.string().min(1),
   isPlayer: z.boolean().default(true),
   playstyle: z.enum(["tactical", "roleplay", "cautious", "reckless"]).optional(),
+  /** If true, only create the character record — don't touch players.
+   *  Used by multiplayer lobby where player records already exist. */
+  characterOnly: z.boolean().optional(),
 });
 
 /**
@@ -102,7 +105,7 @@ export async function POST(
       );
     }
 
-    const { name, archetypeId, isPlayer, playstyle } = parseResult.data;
+    const { name, archetypeId, isPlayer, playstyle, characterOnly } = parseResult.data;
     const db = getDb(DB_PATH);
 
     // Check if session exists
@@ -196,55 +199,61 @@ export async function POST(
       [characterId]: newCharacter,
     };
 
-    // Build players update
-    const updatedPlayers = { ...existingPlayers };
+    // Build players update — skip if characterOnly (multiplayer lobby flow
+    // where player records are managed separately via join + token endpoints)
+    let updatedPlayers = existingPlayers;
 
-    // Auto-create GM player record if it doesn't exist
-    if (!updatedPlayers["gm"]) {
-      updatedPlayers["gm"] = {
-        role: "gm",
-        controlType: "ai",
-      } as (typeof updatedPlayers)[string];
-    }
+    if (!characterOnly) {
+      updatedPlayers = { ...existingPlayers };
 
-    const now = new Date().toISOString();
-    if (isPlayer) {
-      // Human player character
-      updatedPlayers[characterId] = {
-        id: characterId,
-        name,
-        role: "pc" as const,
-        controlType: "human" as const,
-        characterId,
-        status: "active" as const,
-        joinedAt: now,
-        lastActiveAt: now,
-      };
-    } else {
-      // AI party member — create player record with aiPersona
-      const personalityNotes = archetypeData?.description || archetypeData?.tagline || "";
-      updatedPlayers[characterId] = {
-        id: characterId,
-        name,
-        role: "pc" as const,
-        controlType: "ai" as const,
-        characterId,
-        status: "active" as const,
-        joinedAt: now,
-        lastActiveAt: now,
-        aiPersona: {
-          playstyle: (playstyle as "tactical" | "roleplay" | "cautious" | "reckless") || "tactical",
-          talkativeness: 5,
-          personalityNotes,
-        },
-      };
+      // Auto-create GM player record if it doesn't exist
+      if (!updatedPlayers["gm"]) {
+        updatedPlayers["gm"] = {
+          role: "gm",
+          controlType: "ai",
+        } as (typeof updatedPlayers)[string];
+      }
+
+      const now = new Date().toISOString();
+      if (isPlayer) {
+        // Human player character
+        updatedPlayers[characterId] = {
+          id: characterId,
+          name,
+          role: "pc" as const,
+          controlType: "human" as const,
+          characterId,
+          status: "active" as const,
+          joinedAt: now,
+          lastActiveAt: now,
+        };
+      } else {
+        // AI party member — create player record with aiPersona
+        const personalityNotes = archetypeData?.description || archetypeData?.tagline || "";
+        updatedPlayers[characterId] = {
+          id: characterId,
+          name,
+          role: "pc" as const,
+          controlType: "ai" as const,
+          characterId,
+          status: "active" as const,
+          joinedAt: now,
+          lastActiveAt: now,
+          aiPersona: {
+            playstyle:
+              (playstyle as "tactical" | "roleplay" | "cautious" | "reckless") || "tactical",
+            talkativeness: 5,
+            personalityNotes,
+          },
+        };
+      }
     }
 
     // Save updated session state
     const updatedSession = {
       ...session,
       characters: updatedCharacters as typeof session.characters,
-      players: updatedPlayers as typeof session.players,
+      ...(characterOnly ? {} : { players: updatedPlayers as typeof session.players }),
     };
     await manager.save(updatedSession);
 
