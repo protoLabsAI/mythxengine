@@ -1,14 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  getDb,
-  getSessionState,
-  sessionExists,
-  getWorldCompiled,
-  SqliteSessionManager,
-} from "@rpg-mcp/storage";
+import { getDb, getSessionState, sessionExists, getWorldCompiled } from "@rpg-mcp/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
+import { getSessionManager } from "@/lib/sqlite-tool-context";
 
 /**
  * POST request body validation schema
@@ -113,8 +108,8 @@ export async function POST(
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
-    // Load session state
-    const manager = new SqliteSessionManager(db);
+    // Load session state — use shared singleton to avoid stale cache reads
+    const manager = getSessionManager();
     const session = await manager.get(sessionId);
     if (!session) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
