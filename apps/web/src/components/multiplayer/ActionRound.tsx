@@ -109,7 +109,21 @@ export function ActionRound({
           playerPrompts: data.playerPrompts ?? {},
           allowFreeText: data.allowFreeText,
           timeoutSeconds: data.timeoutSeconds,
-          players: [],
+          // Build players list from submitted + pending
+          players: [
+            ...(data.submittedPlayers ?? []).map(
+              (p: { playerId: string; characterName: string; controlType: string }) => ({
+                id: p.playerId,
+                name: p.characterName,
+                controlType: p.controlType,
+              })
+            ),
+            ...(data.pendingPlayers ?? []).map((id: string) => ({
+              id,
+              name: id,
+              controlType: "human",
+            })),
+          ],
         });
         setSubmitted(false);
         // Populate already-submitted players from GET response

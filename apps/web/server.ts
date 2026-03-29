@@ -321,6 +321,13 @@ app.prepare().then(async () => {
       }
     });
 
+    // Subscribe to interrupt channel for action round events
+    const unsubInterrupt = eventBus.subscribe(Channels.interrupt(sessionId), (event) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(event));
+      }
+    });
+
     // Subscribe to game event channels so tool emitters reach WS clients
     // These channels are used by @rpg-mcp/tools emitters (emitDiceRolled,
     // emitCharacterUpdated, emitCombatEvent, etc.) and the narrator service.
@@ -402,6 +409,7 @@ app.prepare().then(async () => {
       unsubState();
       unsubWorldGen();
       unsubChat();
+      unsubInterrupt();
       gameChannelUnsubs.forEach((unsub) => unsub());
       unsubImageGen();
 
