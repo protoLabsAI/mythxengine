@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
 import type { UIMessage } from "ai";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat, useSessionIdentity } from "@/hooks";
 import { SoloView } from "./SoloView";
+import { cn } from "@/lib/utils";
 
 // ============================================================================
 // Loading and Error States
@@ -113,46 +114,24 @@ function HostSessionContent({
 
   const startMessageSentRef = useRef(false);
 
-  useEffect(() => {
-    if (
-      !state.isLoading &&
-      !state.error &&
-      state.lastUpdated !== null &&
-      !startMessageSentRef.current &&
-      messages.length === 0
-    ) {
-      startMessageSentRef.current = true;
+  const handleStartAdventure = useCallback(() => {
+    if (startMessageSentRef.current) return;
+    startMessageSentRef.current = true;
 
-      try {
-        const hasCharacters = state.characters && state.characters.length > 0;
-        const hasProgressed =
-          state.time && (state.time.day > 1 || state.time.hour > 6 || state.time.minute > 0);
-        const isContinuation = hasCharacters && hasProgressed;
+    const hasCharacters = state.characters && state.characters.length > 0;
+    const hasProgressed =
+      state.time && (state.time.day > 1 || state.time.hour > 6 || state.time.minute > 0);
+    const isContinuation = hasCharacters && hasProgressed;
 
-        const startContext = isContinuation
-          ? { continued: true, characterCount: state.characters.length }
-          : { newSession: !isContinuation, worldPackId: resolvedWorldId };
+    const startContext = isContinuation
+      ? { continued: true, characterCount: state.characters.length }
+      : { newSession: !isContinuation, worldPackId: resolvedWorldId };
 
-        setTimeout(() => {
-          sendMessage(
-            { text: isContinuation ? "Resume my adventure." : "Start my adventure." },
-            { body: { startContext } }
-          );
-        }, 50);
-      } catch (error) {
-        console.error("[SoloSessionContent] Error sending auto-start:", error);
-      }
-    }
-  }, [
-    sendMessage,
-    messages.length,
-    state.isLoading,
-    state.error,
-    state.lastUpdated,
-    sessionId,
-    resolvedWorldId,
-    state.characters,
-  ]);
+    sendMessage(
+      { text: isContinuation ? "Resume my adventure." : "Start my adventure." },
+      { body: { startContext } }
+    );
+  }, [sendMessage, resolvedWorldId, state.characters, state.time]);
 
   if (state.isLoading) {
     return <LoadingState message="Loading session..." />;
@@ -171,6 +150,26 @@ function HostSessionContent({
 
   if (!playerCharacter) {
     return <WelcomeState />;
+  }
+
+  // Show "Start Adventure" button before the game begins
+  if (messages.length === 0 && !startMessageSentRef.current) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center gap-6 p-8">
+        <button
+          type="button"
+          onClick={handleStartAdventure}
+          className={cn(
+            "px-8 py-3 font-pixel text-[length:var(--typo-heading)]",
+            "border-2 rounded-none inline-flex items-center gap-3",
+            "bg-[var(--success)] text-[var(--success-foreground)] border-[var(--success)]",
+            "hover:opacity-90 cursor-pointer"
+          )}
+        >
+          Start Adventure
+        </button>
+      </div>
+    );
   }
 
   return (
