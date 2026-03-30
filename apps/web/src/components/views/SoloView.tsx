@@ -106,6 +106,8 @@ export function SoloView({
               sessionId={sessionId}
               messages={messages}
               isStreaming={isStreaming}
+              addToolOutput={addToolOutput}
+              readOnly={readOnly}
               className="flex-1 min-h-0"
             />
           ) : (

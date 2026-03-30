@@ -17,23 +17,22 @@
  *   showPortrait args   → portrait URL + NPC name (for DialogueLayout)
  */
 
-import {
-  useRef,
-  useEffect,
-  useState,
-  useCallback,
-  useMemo,
-} from "react";
+import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import type { UIMessage } from "ai";
 import { isToolUIPart, getToolName } from "ai";
 import type { DynamicToolUIPart } from "ai";
 import { cn } from "@/lib/utils";
 import { ScenePage } from "@/components/scene/ScenePage";
 import type { SceneLayoutType } from "@/components/scene/ScenePage";
+import { GameChatMessages } from "@/components/chat";
 import { SceneTransition } from "@/components/scene/SceneTransition";
 import type { ActFull } from "@/types/acts";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import type { BusEvent, PageTransitionPayload, TransitionAnimationType } from "@/server/eventBus/types";
+import type {
+  BusEvent,
+  PageTransitionPayload,
+  TransitionAnimationType,
+} from "@/server/eventBus/types";
 import { Channels, EventTypes } from "@/server/eventBus/types";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -45,6 +44,10 @@ export interface GamePageViewProps {
   messages: UIMessage[];
   /** Whether the AI is currently streaming */
   isStreaming?: boolean;
+  /** Add tool output for interactive tool calls */
+  addToolOutput?: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
+  /** Read-only mode (joiner) */
+  readOnly?: boolean;
   /** Additional CSS classes */
   className?: string;
 }
@@ -220,6 +223,8 @@ export function GamePageView({
   sessionId,
   messages,
   isStreaming = false,
+  addToolOutput,
+  readOnly,
   className,
 }: GamePageViewProps) {
   // ── Act history state ────────────────────────────────────────────────────
@@ -310,17 +315,13 @@ export function GamePageView({
         const closedSummaries = summaries.filter((a) => a.status === "closed");
 
         const actPromises = closedSummaries.map(async (summary) => {
-          const actRes = await fetch(
-            `/api/sessions/${sessionId}/acts/${summary.actNumber}`
-          );
+          const actRes = await fetch(`/api/sessions/${sessionId}/acts/${summary.actNumber}`);
           if (!actRes.ok) return null;
           const actData = (await actRes.json()) as { act: ActFull | null };
           return actData.act;
         });
 
-        const acts = (await Promise.all(actPromises)).filter(
-          (a): a is ActFull => a !== null
-        );
+        const acts = (await Promise.all(actPromises)).filter((a): a is ActFull => a !== null);
 
         // Sort by act number ascending
         acts.sort((a, b) => a.actNumber - b.actNumber);
@@ -366,24 +367,18 @@ export function GamePageView({
 
           // Only fetch acts we don't already have
           const existingNumbers = new Set(historyActs.map((a) => a.actNumber));
-          const newSummaries = closedSummaries.filter(
-            (s) => !existingNumbers.has(s.actNumber)
-          );
+          const newSummaries = closedSummaries.filter((s) => !existingNumbers.has(s.actNumber));
 
           if (newSummaries.length === 0) return;
 
           const actPromises = newSummaries.map(async (summary) => {
-            const actRes = await fetch(
-              `/api/sessions/${sessionId}/acts/${summary.actNumber}`
-            );
+            const actRes = await fetch(`/api/sessions/${sessionId}/acts/${summary.actNumber}`);
             if (!actRes.ok) return null;
             const actData = (await actRes.json()) as { act: ActFull | null };
             return actData.act;
           });
 
-          const newActs = (await Promise.all(actPromises)).filter(
-            (a): a is ActFull => a !== null
-          );
+          const newActs = (await Promise.all(actPromises)).filter((a): a is ActFull => a !== null);
 
           if (newActs.length > 0 && mountedRef.current) {
             setHistoryActs((prev) => {
@@ -438,20 +433,13 @@ export function GamePageView({
 
   // ─── Render ────────────────────────────────────────────────────────────────
   return (
-    <div
-      ref={containerRef}
-      className={cn("relative h-full overflow-y-auto", className)}
-    >
+    <div ref={containerRef} className={cn("relative h-full overflow-y-auto", className)}>
       {/* History pages */}
-      {!historyLoading &&
-        historyActs.map((act) => <HistoryPage key={act.actNumber} act={act} />)}
+      {!historyLoading && historyActs.map((act) => <HistoryPage key={act.actNumber} act={act} />)}
 
       {/* Live page — receives streaming messages, animated via SceneTransition */}
       <div ref={livePageRef} data-live-page className={transitionClass ?? undefined}>
-        <SceneTransition
-          sceneKey={sceneKey}
-          transitionType={transitionType}
-        >
+        <SceneTransition sceneKey={sceneKey} transitionType={transitionType}>
           <ScenePage
             layout={liveMeta.layout}
             image={liveMeta.image}
@@ -460,7 +448,16 @@ export function GamePageView({
             portrait={liveMeta.portrait}
             npcName={liveMeta.npcName}
             isStreaming={isStreaming}
-            isReadOnly={false}
+            isReadOnly={readOnly ?? false}
+            tools={
+              <GameChatMessages
+                messages={messages}
+                isStreaming={isStreaming}
+                addToolOutput={addToolOutput ?? (async () => {})}
+                readOnly={readOnly}
+                sessionId={sessionId}
+              />
+            }
           />
         </SceneTransition>
       </div>
