@@ -33,7 +33,7 @@ export const GenerateWorldSeedInputSchema = z.object({
     .optional()
     .default("medium")
     .describe(
-      "World size: small (3 archetypes, 4 locations), medium (4 archetypes, 6 locations), large (6 archetypes, 10 locations)"
+      "World size: small (6 archetypes, 4 locations), medium (6 archetypes, 6 locations), large (6 archetypes, 10 locations)"
     ),
   settings: z
     .object({

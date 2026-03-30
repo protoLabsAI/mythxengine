@@ -83,7 +83,7 @@ export function formatItemManifest(
  */
 export const tierContentCounts = {
   small: {
-    archetypes: 3,
+    archetypes: 6,
     locations: 4,
     npcs: 3,
     monsters: 6,
@@ -95,7 +95,7 @@ export const tierContentCounts = {
     factions: 2,
   },
   medium: {
-    archetypes: 4,
+    archetypes: 6,
     locations: 6,
     npcs: 5,
     monsters: 10,

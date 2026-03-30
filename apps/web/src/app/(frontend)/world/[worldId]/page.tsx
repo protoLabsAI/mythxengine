@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
 import { Icon } from "@rpg-mcp/mythx-theme";
 import { GameMenuLayout } from "@/components/layouts";
+import { WorldBrowser } from "@/components/world-browser/WorldBrowser";
 import { pixelSurface, typo } from "@/lib/styles";
 import { cn } from "@/lib/utils";
 
@@ -132,6 +133,13 @@ export default function WorldPage() {
               </PixelButton>
             )}
           </section>
+
+          {/* World Browser — explore & edit entities */}
+          {world?.exists !== false && (
+            <section className="mb-8">
+              <WorldBrowser worldId={worldId} worldName={world?.name ?? worldId} />
+            </section>
+          )}
 
           {/* Sessions List */}
           <section className="flex-1">
