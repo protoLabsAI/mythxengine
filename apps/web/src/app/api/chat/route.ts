@@ -370,6 +370,20 @@ export async function POST(req: Request) {
     // streamText expects ModelMessage format (with content as string/array).
     const modelMessages = await convertToModelMessages(filteredUIMessages, { tools });
 
+    // Sanitize tool_use blocks: Anthropic requires input to be a valid dictionary.
+    // Corrupted or null inputs from saved messages cause 400 errors.
+    for (const msg of modelMessages) {
+      if (!Array.isArray(msg.content)) continue;
+      for (const block of msg.content as Array<Record<string, unknown>>) {
+        if (
+          block.type === "tool_use" &&
+          (block.input == null || typeof block.input !== "object" || Array.isArray(block.input))
+        ) {
+          block.input = {};
+        }
+      }
+    }
+
     // Anthropic requires conversations to end with a user message.
     // If the conversation ends with assistant/tool messages (e.g. after a tool
     // call loop or restored history), append a continuation prompt instead of
