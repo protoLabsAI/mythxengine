@@ -183,7 +183,10 @@ function HistoryPage({ act }: HistoryPageProps) {
 
   return (
     <div
-      style={{ contentVisibility: "auto" }}
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "0px 500px",
+      }}
       data-act={act.actNumber}
       aria-label={`Scene ${act.actNumber}${act.title ? `: ${act.title}` : ""}`}
     >
