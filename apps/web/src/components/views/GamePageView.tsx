@@ -30,9 +30,10 @@ import type { DynamicToolUIPart } from "ai";
 import { cn } from "@/lib/utils";
 import { ScenePage } from "@/components/scene/ScenePage";
 import type { SceneLayoutType } from "@/components/scene/ScenePage";
+import { SceneTransition } from "@/components/scene/SceneTransition";
 import type { ActFull } from "@/types/acts";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import type { BusEvent, PageTransitionPayload } from "@/server/eventBus/types";
+import type { BusEvent, PageTransitionPayload, TransitionAnimationType } from "@/server/eventBus/types";
 import { Channels, EventTypes } from "@/server/eventBus/types";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -226,6 +227,11 @@ export function GamePageView({
   // Holds the CSS class to apply to the live-page wrapper. Cleared after the
   // animation completes so it can fire again on the next PAGE_TRANSITION event.
   const [transitionClass, setTransitionClass] = useState<string | null>(null);
+  // Tracks the TransitionAnimationType from the last PAGE_TRANSITION event so
+  // SceneTransition can play the correct animation.
+  const [transitionType, setTransitionType] = useState<TransitionAnimationType>("fade");
+  // Incremented each time a PAGE_TRANSITION fires so SceneTransition re-mounts.
+  const [sceneKey, setSceneKey] = useState(0);
 
   // ── IntersectionObserver state ───────────────────────────────────────────
   const [showJumpToLive, setShowJumpToLive] = useState(false);
@@ -259,6 +265,9 @@ export function GamePageView({
       const payload = event.payload as PageTransitionPayload;
       const cssClass = `page-transition-${payload.transitionType}`;
       setTransitionClass(cssClass);
+      setTransitionType(payload.transitionType);
+      // Bump sceneKey so SceneTransition remounts and replays the animation
+      setSceneKey((k: number) => k + 1);
 
       // Scroll to live page so the animation is visible
       requestAnimationFrame(() => {
@@ -434,18 +443,23 @@ export function GamePageView({
       {!historyLoading &&
         historyActs.map((act) => <HistoryPage key={act.actNumber} act={act} />)}
 
-      {/* Live page — receives streaming messages */}
+      {/* Live page — receives streaming messages, animated via SceneTransition */}
       <div ref={livePageRef} data-live-page className={transitionClass ?? undefined}>
-        <ScenePage
-          layout={liveMeta.layout}
-          image={liveMeta.image}
-          title={liveMeta.title}
-          narrative={liveNarrative}
-          portrait={liveMeta.portrait}
-          npcName={liveMeta.npcName}
-          isStreaming={isStreaming}
-          isReadOnly={false}
-        />
+        <SceneTransition
+          sceneKey={sceneKey}
+          transitionType={transitionType}
+        >
+          <ScenePage
+            layout={liveMeta.layout}
+            image={liveMeta.image}
+            title={liveMeta.title}
+            narrative={liveNarrative}
+            portrait={liveMeta.portrait}
+            npcName={liveMeta.npcName}
+            isStreaming={isStreaming}
+            isReadOnly={false}
+          />
+        </SceneTransition>
       </div>
 
       {/* Jump to Live button */}
