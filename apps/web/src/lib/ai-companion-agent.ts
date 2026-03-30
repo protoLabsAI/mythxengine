@@ -48,14 +48,25 @@ export async function getCompanionDecision(
 ): Promise<CompanionDecision> {
   const model = getModel("claude-haiku-4-5", "ai-player");
 
-  const { object } = await generateObject({
-    model,
-    schema: CompanionDecisionSchema,
-    prompt: buildCompanionPrompt(opts),
-    maxOutputTokens: 150,
-  });
+  try {
+    const { object } = await generateObject({
+      model,
+      schema: CompanionDecisionSchema,
+      prompt: buildCompanionPrompt(opts),
+      maxOutputTokens: 500,
+    });
 
-  return object;
+    return object;
+  } catch (err) {
+    // Fallback: if JSON parse fails (truncated output, malformed response),
+    // return a safe default action based on playstyle
+    console.error("[AI Companion] Decision failed, using fallback:", err);
+    return {
+      action: opts.options?.[0]?.label ?? "Wait and observe",
+      reasoning: "Could not decide — defaulting to cautious action",
+      optionId: opts.options?.[0]?.id,
+    };
+  }
 }
 
 function buildCompanionPrompt(opts: CompanionDecisionOptions): string {
