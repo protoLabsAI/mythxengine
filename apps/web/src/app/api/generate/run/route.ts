@@ -25,6 +25,16 @@ const RunRequestSchema = z.object({
   packId: z.string().min(1, "packId is required"),
   campaignSeed: z.string().min(1, "campaignSeed is required"),
   tier: z.enum(["small", "medium", "large"]).default("medium"),
+  settings: z
+    .object({
+      lethality: z.enum(["low", "medium", "high", "brutal"]).optional(),
+      magicLevel: z.enum(["none", "rare", "common", "high"]).optional(),
+      technologyLevel: z
+        .enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"])
+        .optional(),
+      supernaturalPresence: z.enum(["subtle", "common", "pervasive"]).optional(),
+    })
+    .optional(),
 });
 
 // Import event bus for progress updates
@@ -115,7 +125,13 @@ function updateWorldsDoc(
 async function runWorldGeneration(
   packId: string,
   campaignSeed: string,
-  tier: "small" | "medium" | "large"
+  tier: "small" | "medium" | "large",
+  settings?: {
+    lethality?: string;
+    magicLevel?: string;
+    technologyLevel?: string;
+    supernaturalPresence?: string;
+  }
 ) {
   console.log(`[generate/run] Starting workflow for ${packId}`);
 
@@ -169,6 +185,7 @@ async function runWorldGeneration(
           campaignSeed,
           tier,
           packId,
+          ...(settings ? { settings } : {}),
         },
       },
       {
@@ -262,11 +279,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const { packId, campaignSeed, tier } = parseResult.data;
+    const { packId, campaignSeed, tier, settings } = parseResult.data;
 
     // Fire and forget - run in background
     // We don't await this; the agent updates world_packs row as it progresses
-    runWorldGeneration(packId, campaignSeed, tier).catch((error) => {
+    runWorldGeneration(packId, campaignSeed, tier, settings).catch((error) => {
       console.error("[generate/run] Background error:", error);
     });
 

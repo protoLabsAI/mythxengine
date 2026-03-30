@@ -17,6 +17,16 @@ import { DB_PATH } from "@/lib/data-paths";
 const StartRequestSchema = z.object({
   campaignSeed: z.string().min(1, "campaignSeed is required"),
   tier: z.enum(["small", "medium", "large"]).default("medium"),
+  settings: z
+    .object({
+      lethality: z.enum(["low", "medium", "high", "brutal"]).optional(),
+      magicLevel: z.enum(["none", "rare", "common", "high"]).optional(),
+      technologyLevel: z
+        .enum(["primitive", "medieval", "renaissance", "industrial", "modern", "futuristic"])
+        .optional(),
+      supernaturalPresence: z.enum(["subtle", "common", "pervasive"]).optional(),
+    })
+    .optional(),
 });
 
 export async function POST(request: Request) {

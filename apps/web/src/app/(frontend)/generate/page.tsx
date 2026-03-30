@@ -54,6 +54,20 @@ const SUGGESTIONS = [
  * └──────────────────────────────────────────┘
  * ```
  */
+type Tier = "small" | "medium" | "large";
+type WorldSettings = {
+  lethality?: "low" | "medium" | "high" | "brutal";
+  magicLevel?: "none" | "rare" | "common" | "high";
+  technologyLevel?:
+    | "primitive"
+    | "medieval"
+    | "renaissance"
+    | "industrial"
+    | "modern"
+    | "futuristic";
+  supernaturalPresence?: "subtle" | "common" | "pervasive";
+};
+
 export default function GeneratePage() {
   const router = useRouter();
   const [packId, setPackId] = useState<string | null>(null);
@@ -61,6 +75,8 @@ export default function GeneratePage() {
   const [error, setError] = useState<string | null>(null);
   const [pendingCampaignSeed, setPendingCampaignSeed] = useState<string | null>(null);
   const runTriggeredRef = useRef(false);
+  const [tier, setTier] = useState<Tier>("medium");
+  const [settings, setSettings] = useState<WorldSettings>({});
 
   const { progress, isConnected, connectionState } = useWorldGenProgress(packId ?? "");
 
@@ -92,6 +108,8 @@ export default function GeneratePage() {
           body: JSON.stringify({
             packId,
             campaignSeed,
+            tier,
+            ...(Object.keys(settings).length > 0 ? { settings } : {}),
           }),
         });
 
@@ -137,7 +155,11 @@ export default function GeneratePage() {
         const startRes = await fetch("/api/generate/start", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ campaignSeed: campaignSeed.trim() }),
+          body: JSON.stringify({
+            campaignSeed: campaignSeed.trim(),
+            tier,
+            ...(Object.keys(settings).length > 0 ? { settings } : {}),
+          }),
         });
 
         if (!startRes.ok) {
@@ -205,12 +227,94 @@ export default function GeneratePage() {
                   </p>
                 </div>
 
-                <PixelWindow title="WORLD DESCRIPTION" variant="ornate" className="mb-6">
+                <PixelWindow title="WORLD DESCRIPTION" variant="ornate" className="mb-4">
                   <GenerateInput
                     onSubmit={handleGenerate}
                     disabled={!!isGenerating}
                     placeholder="A dark fantasy kingdom where undead roam the countryside..."
                   />
+                </PixelWindow>
+
+                {/* World Size */}
+                <PixelWindow title="WORLD SIZE" variant="simple" className="mb-4">
+                  <div className="flex gap-2">
+                    {(["small", "medium", "large"] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setTier(t)}
+                        className={cn(
+                          "flex-1 px-3 py-2 font-pixel text-[9px] uppercase border rounded-none transition-colors",
+                          tier === t
+                            ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                            : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--foreground-muted)]/50"
+                        )}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <p
+                    className={cn(
+                      typo.bodyPixel,
+                      "text-[var(--foreground-muted)] mt-2 text-center text-[9px]"
+                    )}
+                  >
+                    {tier === "small" && "6 classes, 4 locations, 6 monsters"}
+                    {tier === "medium" && "6 classes, 6 locations, 10 monsters"}
+                    {tier === "large" && "6 classes, 10 locations, 15 monsters"}
+                  </p>
+                </PixelWindow>
+
+                {/* World Style */}
+                <PixelWindow title="WORLD STYLE" variant="simple" className="mb-6">
+                  <div className="space-y-3">
+                    <SettingRow
+                      label="Lethality"
+                      value={settings.lethality}
+                      options={["low", "medium", "high", "brutal"]}
+                      onChange={(v) =>
+                        setSettings((s) => ({ ...s, lethality: v as WorldSettings["lethality"] }))
+                      }
+                    />
+                    <SettingRow
+                      label="Magic"
+                      value={settings.magicLevel}
+                      options={["none", "rare", "common", "high"]}
+                      onChange={(v) =>
+                        setSettings((s) => ({ ...s, magicLevel: v as WorldSettings["magicLevel"] }))
+                      }
+                    />
+                    <SettingRow
+                      label="Technology"
+                      value={settings.technologyLevel}
+                      options={[
+                        "primitive",
+                        "medieval",
+                        "renaissance",
+                        "industrial",
+                        "modern",
+                        "futuristic",
+                      ]}
+                      onChange={(v) =>
+                        setSettings((s) => ({
+                          ...s,
+                          technologyLevel: v as WorldSettings["technologyLevel"],
+                        }))
+                      }
+                    />
+                    <SettingRow
+                      label="Supernatural"
+                      value={settings.supernaturalPresence}
+                      options={["subtle", "common", "pervasive"]}
+                      onChange={(v) =>
+                        setSettings((s) => ({
+                          ...s,
+                          supernaturalPresence: v as WorldSettings["supernaturalPresence"],
+                        }))
+                      }
+                    />
+                  </div>
                 </PixelWindow>
               </>
             )}
@@ -289,5 +393,42 @@ export default function GeneratePage() {
         </ScrollArea>
       </div>
     </GameMenuLayout>
+  );
+}
+
+function SettingRow({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string | undefined;
+  options: readonly string[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <span className="font-pixel text-[9px] text-[var(--foreground-muted)] uppercase tracking-wider block mb-1">
+        {label}
+      </span>
+      <div className="flex flex-wrap gap-1">
+        {options.map((opt) => (
+          <button
+            key={opt}
+            type="button"
+            onClick={() => onChange(value === opt ? "" : opt)}
+            className={cn(
+              "px-2 py-1 font-pixel text-[8px] uppercase border rounded-none transition-colors",
+              value === opt
+                ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]"
+                : "border-[var(--foreground-muted)]/20 text-[var(--foreground-muted)]/60 hover:border-[var(--foreground-muted)]/40"
+            )}
+          >
+            {opt}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
