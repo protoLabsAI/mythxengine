@@ -47,12 +47,7 @@ export function DialogueLayout({
   const isImagePortrait = portrait && portrait.startsWith("http");
 
   return (
-    <div
-      className={cn(
-        "h-dvh w-full flex flex-col bg-[var(--background)]",
-        className
-      )}
-    >
+    <div className={cn("w-full flex flex-col bg-[var(--background)]", className)}>
       {/* Main area: portrait left + speech right */}
       <div className="flex-1 flex overflow-hidden min-h-0">
         {/* Left — portrait column */}
@@ -66,17 +61,9 @@ export function DialogueLayout({
             style={{ maxWidth: 180 }}
           >
             {isImagePortrait ? (
-              <img
-                src={portrait}
-                alt={npcName ?? "NPC"}
-                className="w-full h-full object-cover"
-              />
+              <img src={portrait} alt={npcName ?? "NPC"} className="w-full h-full object-cover" />
             ) : (
-              <span
-                className="text-5xl select-none"
-                role="img"
-                aria-label={npcName ?? "NPC"}
-              >
+              <span className="text-5xl select-none" role="img" aria-label={npcName ?? "NPC"}>
                 {portrait ?? "💬"}
               </span>
             )}
@@ -117,9 +104,7 @@ export function DialogueLayout({
           )}
 
           {/* Tool cards (response options, dice, etc.) */}
-          {!isReadOnly && tools && (
-            <div className="flex flex-col gap-2">{tools}</div>
-          )}
+          {tools && <div className="flex flex-col gap-2">{tools}</div>}
         </div>
       </div>
     </div>

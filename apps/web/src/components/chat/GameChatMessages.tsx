@@ -426,6 +426,7 @@ function DialogueToolPart({
   args,
   toolCallId,
   state,
+  output,
   addToolOutput,
   readOnly,
   sessionId,
@@ -433,6 +434,7 @@ function DialogueToolPart({
   args: ToolArgs;
   toolCallId: string;
   state: string;
+  output: unknown;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
   readOnly?: boolean;
   sessionId?: string;
@@ -448,6 +450,13 @@ function DialogueToolPart({
   const isTargeted = !targetPlayerId || targetPlayerId === currentPlayerId;
   const canRespond = isTargeted && !readOnly;
 
+  // When tool is complete, show the selected response from the output
+  const completedResponse =
+    selectedResponse ??
+    (isToolComplete(state) && output && typeof output === "object"
+      ? (((output as Record<string, unknown>).selectedResponse as string) ?? null)
+      : null);
+
   const content: DialogueContent = {
     npcId: args.npcId as string,
     npcName: args.npcName as string,
@@ -455,7 +464,7 @@ function DialogueToolPart({
     text: args.text as string,
     // Show choices only if this PC is the target and hasn't responded yet
     responses:
-      !canRespond || isToolComplete(state) || selectedResponse
+      !canRespond || isToolComplete(state) || completedResponse
         ? undefined
         : (args.responses as string[]),
   };
@@ -466,6 +475,7 @@ function DialogueToolPart({
         content={content}
         playerName={args.playerName as string | undefined}
         playerPortrait={args.playerPortrait as string | undefined}
+        selectedResponse={completedResponse ?? undefined}
         onSelectResponse={
           canRespond
             ? (response: string) => {
@@ -904,6 +914,7 @@ function ToolPartRenderer({
         args={args}
         toolCallId={toolCallId}
         state={state}
+        output={output}
         addToolOutput={addToolOutput}
         readOnly={readOnly || !isTargetedPC}
         sessionId={sessionId}

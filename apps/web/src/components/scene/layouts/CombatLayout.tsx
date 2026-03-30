@@ -58,25 +58,15 @@ export function CombatLayout({
   className,
 }: CombatLayoutProps) {
   return (
-    <div
-      className={cn(
-        "h-dvh w-full flex flex-col bg-[var(--background)]",
-        className
-      )}
-    >
+    <div className={cn("w-full flex flex-col bg-[var(--background)]", className)}>
       {/* Initiative bar — top strip */}
       {initiativeBar && (
-        <div className="flex-shrink-0 border-b-2 border-[var(--error)]/40">
-          {initiativeBar}
-        </div>
+        <div className="flex-shrink-0 border-b-2 border-[var(--error)]/40">{initiativeBar}</div>
       )}
 
       {/* Battle scene image */}
       {image && (
-        <div
-          className="flex-shrink-0 relative w-full"
-          style={{ maxHeight: "30vh" }}
-        >
+        <div className="flex-shrink-0 relative w-full" style={{ maxHeight: "30vh" }}>
           <img
             src={image}
             alt={title ?? "Battle Scene"}
@@ -143,9 +133,7 @@ export function CombatLayout({
         )}
 
         {/* Extra tool cards */}
-        {!isReadOnly && tools && (
-          <div className="flex flex-wrap gap-2">{tools}</div>
-        )}
+        {tools && <div>{tools}</div>}
       </div>
     </div>
   );

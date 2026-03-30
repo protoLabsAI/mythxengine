@@ -102,50 +102,42 @@ take_rest("long") → showRestResult(result) → narrative continues
 
 ## Dialogue Flow
 
-For structured NPC conversations:
+Use `showDialogue` for NPC conversations. It renders a dialogue card with portrait, speech text, and response buttons. The agent pauses until the player picks a response.
 
-1. **`start_dialogue`** — Open dialogue with NPC portrait, greeting, and response choices.
-2. **`advance_dialogue`** — Continue the conversation with new lines and choices.
+**When to use `showDialogue`:**
 
-**When to trigger dialogue:**
+- NPC speaks and expects a player response
+- Quest-giver offers choices
+- NPC confrontation requiring a decision
 
-- Player approaches an NPC to talk
-- NPC initiates conversation (quest triggers, greetings)
-- Story beat requires NPC interaction
+**When to use `requestPartyActions` instead:**
 
-**When NOT to trigger dialogue:**
+- Open-ended situations where players choose their own actions
+- Group decisions where each PC acts independently
+- Combat, exploration, or non-dialogue decision points
 
-- Brief passing mentions ("you see a guard")
-- Combat encounters (use combat tools)
-- Already in free-text chat conversation (don't force structure)
-
-**Pass portrait to showDialogue:**
-`start_dialogue` returns a `portrait` URL from the world pack. Always pass it to `showDialogue`:
+**Dialogue pattern:**
 
 ```
-const result = start_dialogue({ sessionId, npcId })
+// NPC speaks to the party (or a specific player via targetPlayerId)
 showDialogue({
-  npcId: result.npcId,
-  npcName: result.npcName,
-  portrait: result.portrait,  // NPC portrait from world pack
-  text: result.greeting,
-  responses: result.responses
+  npcId: "npc-dalla",
+  npcName: "Dalla",
+  portrait: "👩",  // or image URL from generate_portrait
+  text: "You don't get to walk in here and tell me what's safe.",
+  responses: [
+    "We're not here to argue. Let us through.",
+    "You've been right before. What do you see?",
+    "Who put you in charge of this gate?",
+  ]
 })
+// Agent pauses → player picks a response → agent receives it and continues
 ```
 
-**Typical flow:**
-
-```
-Player enters tavern → NPC greets → start_dialogue (with role-based choices) →
-showDialogue(with portrait) → player selects response → advance_dialogue (NPC reacts, new choices) →
-"Farewell" selected → advance_dialogue(endDialogue: true) → narrative stage
-```
+**Multi-turn conversations:** Call `showDialogue` again with new text and responses for each NPC turn. Each call pauses the agent and waits for the player.
 
 **Connecting to shop:**
-When a merchant NPC's dialogue option is "Browse wares":
-
-1. Use `browse_shop` with the NPC's ID
-2. After shopping, return to dialogue or narrative
+When a merchant NPC's dialogue leads to shopping, call `showShop` with the merchant's inventory.
 
 ## Image Generation Flow
 

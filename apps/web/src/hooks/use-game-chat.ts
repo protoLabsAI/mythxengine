@@ -3,6 +3,8 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from "ai";
 import type { ChatStatus, UIMessage } from "ai";
+import { isToolUIPart, getToolName } from "ai";
+import type { DynamicToolUIPart } from "ai";
 import { useMemo, useEffect, useRef } from "react";
 
 // ============================================================================
@@ -227,30 +229,88 @@ export function useGameChat({
     messagesRef.current = messages;
   }, [messages]);
 
-  // Detect frame_scene tool calls and trigger act close
+  // ── Act-breaking: frame_scene detection + automatic heuristics ────────────
+  //
+  // Acts close when EITHER:
+  // 1. The GM calls frame_scene (explicit scene transition)
+  // 2. The message count exceeds AUTO_BREAK_THRESHOLD and a natural break point
+  //    is detected (combat start/end, location change, time skip, or just
+  //    enough accumulated messages to warrant a page break)
+  //
+  // This prevents infinite single-page sessions when the GM forgets frame_scene.
+
+  const AUTO_BREAK_THRESHOLD = 25;
+
+  // Tool names that signal natural act boundaries
+  const ACT_BREAK_TOOLS = new Set(["frame_scene", "start_combat", "end_combat"]);
+
+  // Tools that hint at a location/time change (break only if over threshold)
+  const SOFT_BREAK_TOOLS = new Set(["advance_time"]);
+
   const lastCloseRef = useRef<number>(0);
   useEffect(() => {
     if (status !== "ready") return;
     const currentMessages = messagesRef.current;
     if (currentMessages.length === 0) return;
 
-    // Find the last assistant message
-    const lastAssistant = [...currentMessages].reverse().find((m) => m.role === "assistant");
-    if (!lastAssistant?.parts) return;
-
-    // Check if it contains a frame_scene tool call
-    const hasFrameScene = lastAssistant.parts.some(
-      (p) => p.type === "tool-invocation" && "toolName" in p && p.toolName === "frame_scene"
-    );
-    if (!hasFrameScene) return;
-
     // Debounce: don't close within 5s of last close
     const now = Date.now();
     if (now - lastCloseRef.current < 5000) return;
-    lastCloseRef.current = now;
 
-    // Find split index: message after the one containing frame_scene
+    // Scan the last assistant message for break-triggering tools
+    const lastAssistant = [...currentMessages].reverse().find((m) => m.role === "assistant");
+    if (!lastAssistant?.parts) return;
+
+    let shouldBreak = false;
+    let breakReason = "";
+
+    for (const part of lastAssistant.parts) {
+      if (!isToolUIPart(part)) continue;
+      const toolName = getToolName(part);
+
+      // Hard break: frame_scene always triggers a page break
+      if (toolName === "frame_scene") {
+        shouldBreak = true;
+        breakReason = "frame_scene";
+        break;
+      }
+
+      // Hard break: combat start/end (if over threshold)
+      if (ACT_BREAK_TOOLS.has(toolName) && currentMessages.length >= AUTO_BREAK_THRESHOLD) {
+        shouldBreak = true;
+        breakReason = toolName;
+        break;
+      }
+
+      // Soft break: time advance with large delta (if over threshold)
+      if (SOFT_BREAK_TOOLS.has(toolName) && currentMessages.length >= AUTO_BREAK_THRESHOLD) {
+        const dynamicPart = part as DynamicToolUIPart;
+        const input = (dynamicPart.input ?? {}) as Record<string, unknown>;
+        const minutes = typeof input.minutes === "number" ? input.minutes : 0;
+        if (minutes >= 30) {
+          shouldBreak = true;
+          breakReason = `advance_time (${minutes}min)`;
+          break;
+        }
+      }
+    }
+
+    // Pure message-count auto-break: if we're way past the threshold and the
+    // GM clearly isn't calling frame_scene, break at the next completed turn
+    if (!shouldBreak && currentMessages.length >= AUTO_BREAK_THRESHOLD * 1.5) {
+      shouldBreak = true;
+      breakReason = `message_count (${currentMessages.length})`;
+    }
+
+    if (!shouldBreak) return;
+
+    // Split at the message after the one containing the break tool.
+    // If that would leave zero messages in the new act, defer — the break
+    // will fire on the NEXT completed turn when there's content to carry over.
     const splitIndex = currentMessages.indexOf(lastAssistant) + 1;
+    if (splitIndex >= currentMessages.length) return;
+
+    lastCloseRef.current = now;
 
     const closeAct = async () => {
       try {
@@ -266,7 +326,7 @@ export function useGameChat({
           const data = await res.json();
           const newMessages = currentMessages.slice(splitIndex);
           setMessages(newMessages);
-          console.log(`[GameChat] Act closed, now on act ${data.newActNumber}`);
+          console.log(`[GameChat] Act closed (${breakReason}), now on act ${data.newActNumber}`);
         }
       } catch (err) {
         console.error("[GameChat] Failed to close act:", err);

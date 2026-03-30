@@ -21,10 +21,11 @@ export interface SplashLayoutProps {
 }
 
 /**
- * SplashLayout — Full-bleed image with centered overlay text.
+ * SplashLayout — Dramatic image header with content flowing below.
  *
- * Used for dramatic scene openers, act transitions, and title moments.
- * Image fills the viewport, text overlays at the bottom third.
+ * Image fills 50vh max as a header with overlay title, then content
+ * flows naturally below. No forced viewport height — works for both
+ * live streaming pages and read-only history.
  */
 export function SplashLayout({
   image,
@@ -36,51 +37,46 @@ export function SplashLayout({
   className,
 }: SplashLayoutProps) {
   return (
-    <div
-      className={cn(
-        "relative h-dvh w-full overflow-hidden flex flex-col",
-        className
-      )}
-    >
-      {/* Full-bleed background image */}
-      {image ? (
-        <img
-          src={image}
-          alt={title ?? "Scene"}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-      ) : (
-        <div className="absolute inset-0 bg-[var(--surface-elevated)]" />
-      )}
-
-      {/* Dark gradient overlay for text legibility */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-
-      {/* Content — pinned to the bottom */}
-      <div className="relative mt-auto px-6 py-8 flex flex-col gap-4">
-        {/* Title */}
-        {title && (
-          <h1 className="font-pixel text-2xl uppercase tracking-widest text-white drop-shadow-lg">
-            {title}
-          </h1>
+    <div className={cn("w-full flex flex-col bg-[var(--background)]", className)}>
+      {/* Hero image section — capped at 50vh */}
+      <div className="relative flex-shrink-0 w-full" style={{ maxHeight: "50vh" }}>
+        {image ? (
+          <img
+            src={image}
+            alt={title ?? "Scene"}
+            className="w-full h-full object-cover"
+            style={{ maxHeight: "50vh", display: "block" }}
+          />
+        ) : (
+          <div className="h-32 bg-[var(--surface-elevated)]" />
         )}
 
-        {/* Subtitle / narrative text */}
-        {subtitle && (
-          <p className="text-sm leading-relaxed text-white/80 max-w-2xl">
-            {subtitle}
-            {isStreaming && !isReadOnly && (
-              <span
-                className="inline-block w-2 h-[1em] ml-0.5 align-middle bg-white animate-pulse"
-                aria-hidden
-              />
-            )}
-          </p>
-        )}
+        {/* Dark gradient overlay for text legibility */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
-        {/* Tool cards slot */}
-        {!isReadOnly && tools && (
-          <div className="flex flex-wrap gap-2">{tools}</div>
+        {/* Title overlay — pinned to the bottom of the image */}
+        <div className="absolute bottom-0 left-0 right-0 px-6 py-4">
+          {title && (
+            <h1 className="font-pixel text-xl uppercase tracking-widest text-white drop-shadow-lg">
+              {title}
+            </h1>
+          )}
+          {subtitle && (
+            <p className="text-sm leading-relaxed text-white/80 max-w-2xl mt-1">{subtitle}</p>
+          )}
+        </div>
+      </div>
+
+      {/* Content area — tools/messages flow naturally below the image */}
+      <div className="flex-1 min-h-0 px-2 py-2">
+        {tools}
+
+        {/* Streaming cursor */}
+        {isStreaming && !isReadOnly && (
+          <span
+            className="inline-block w-2 h-3 ml-1 bg-[var(--primary)] animate-pulse"
+            aria-hidden
+          />
         )}
       </div>
     </div>

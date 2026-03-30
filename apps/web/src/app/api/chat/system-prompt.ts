@@ -46,11 +46,10 @@ export function detectGamePhase(
     return "world-creation";
   }
 
-  const characterCount = Object.keys(session.characters).length;
-  if (characterCount === 0) {
-    return "character-creation";
-  }
-
+  // Always go straight to gameplay when a world pack exists.
+  // Characters should be created in the lobby. If they weren't,
+  // the gameplay system prompt tells the GM to create them silently
+  // via tools — no separate character-creation phase needed.
   return "gameplay";
 }
 
@@ -354,17 +353,17 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     systemPrompt += `Tension: ${ps.tensionLevel}/100\n`;
     systemPrompt += `Scene beats: ${ps.sceneBeatCount}\n`;
 
-    // Find spotlight deficit — players with fewest beats or never spotlighted
+    // Find spotlight deficit — ALL PCs (human + AI) with fewest beats
     const players = sessionSnapshot?.players as
       | Record<string, { name?: string; controlType?: string; role?: string }>
       | undefined;
     if (players) {
-      const humanPCIds = Object.entries(players)
-        .filter(([, p]) => p.controlType === "human" && p.role !== "gm")
+      const allPCIds = Object.entries(players)
+        .filter(([, p]) => p.role !== "gm" && p.role !== "spectator")
         .map(([id]) => id);
 
-      if (humanPCIds.length > 0) {
-        const sorted = humanPCIds
+      if (allPCIds.length > 0) {
+        const sorted = allPCIds
           .map((id) => ({
             id,
             name: players[id]?.name ?? id,

@@ -11,6 +11,8 @@ export interface DialogueStageProps {
   content: DialogueContent;
   /** Callback when a response is selected */
   onSelectResponse?: (response: string) => void;
+  /** Pre-selected response (from saved tool output, shown on reload/for other players) */
+  selectedResponse?: string;
   /** Player name for the response bubble */
   playerName?: string;
   /** Player portrait (emoji or image URL) */
@@ -30,12 +32,15 @@ export interface DialogueStageProps {
 export function DialogueStage({
   content,
   onSelectResponse,
+  selectedResponse: initialSelectedResponse,
   playerName = "You",
   playerPortrait,
   className,
 }: DialogueStageProps) {
   const { npcName, portrait, text, responses } = content;
-  const [selectedResponse, setSelectedResponse] = useState<string | null>(null);
+  const [selectedResponse, setSelectedResponse] = useState<string | null>(
+    initialSelectedResponse ?? null
+  );
   const [customText, setCustomText] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 

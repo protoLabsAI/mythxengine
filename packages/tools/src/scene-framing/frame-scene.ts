@@ -7,32 +7,18 @@
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
 import type { GameTime } from "@rpg-mcp/types";
+import { generateSceneImageTool } from "../imagegen/generate-scene-image.js";
 
 /**
  * Input schema for frame_scene
  */
 export const FrameSceneInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  locationId: z
-    .string()
-    .optional()
-    .describe("Location ID from world pack"),
-  locationName: z
-    .string()
-    .optional()
-    .describe("Location name if no ID"),
-  timeOfDay: z
-    .string()
-    .optional()
-    .describe("Time context (optional)"),
-  mood: z
-    .string()
-    .optional()
-    .describe("Desired mood (optional)"),
-  focusOn: z
-    .array(z.string())
-    .optional()
-    .describe("Elements to emphasize (optional)"),
+  locationId: z.string().optional().describe("Location ID from world pack"),
+  locationName: z.string().optional().describe("Location name if no ID"),
+  timeOfDay: z.string().optional().describe("Time context (optional)"),
+  mood: z.string().optional().describe("Desired mood (optional)"),
+  focusOn: z.array(z.string()).optional().describe("Elements to emphasize (optional)"),
   layout: z
     .enum(["splash", "exploration", "dialogue", "combat", "transition"])
     .optional()
@@ -61,6 +47,8 @@ export interface FrameSceneOutput {
   promptForPlayers: string;
   tip: string;
   layout: "splash" | "exploration" | "dialogue" | "combat" | "transition";
+  /** Auto-generated scene image URL (from integrated image generation) */
+  imageUrl?: string;
 }
 
 /**
@@ -147,8 +135,7 @@ export const frameSceneTool = defineSharedTool({
     }
 
     const locationName = location?.name || input.locationName || "the area";
-    const timeOfDay =
-      input.timeOfDay || getTimeOfDay(session.gameTime.hour);
+    const timeOfDay = input.timeOfDay || getTimeOfDay(session.gameTime.hour);
 
     // Build sensory elements
     const sensoryDetails: string[] = [];
@@ -159,9 +146,7 @@ export const frameSceneTool = defineSharedTool({
 
       // Add features
       if (location.features && location.features.length > 0) {
-        sensoryDetails.push(
-          `Features: ${location.features.slice(0, 3).join(", ")}`
-        );
+        sensoryDetails.push(`Features: ${location.features.slice(0, 3).join(", ")}`);
       }
     }
 
@@ -169,18 +154,12 @@ export const frameSceneTool = defineSharedTool({
     const timeDetails: Record<string, string> = {
       "early morning":
         "The air is cool, dew still clinging to surfaces. Early light casts long shadows.",
-      morning:
-        "Bright daylight illuminates the area. The day's activity is building.",
-      midday:
-        "The sun is high, shadows at their shortest. Heat radiates from exposed surfaces.",
-      afternoon:
-        "Golden afternoon light slants across the scene. The day begins to wind down.",
-      evening:
-        "Sunset colors paint the sky. Shadows lengthen as darkness approaches.",
-      night:
-        "Darkness has fallen. Torchlight or moonlight provides the only illumination.",
-      "late night":
-        "Deep night. The world is quiet, sounds carrying far in the stillness.",
+      morning: "Bright daylight illuminates the area. The day's activity is building.",
+      midday: "The sun is high, shadows at their shortest. Heat radiates from exposed surfaces.",
+      afternoon: "Golden afternoon light slants across the scene. The day begins to wind down.",
+      evening: "Sunset colors paint the sky. Shadows lengthen as darkness approaches.",
+      night: "Darkness has fallen. Torchlight or moonlight provides the only illumination.",
+      "late night": "Deep night. The world is quiet, sounds carrying far in the stillness.",
     };
 
     if (timeDetails[timeOfDay]) {
@@ -199,12 +178,8 @@ export const frameSceneTool = defineSharedTool({
     const descriptionTemplate = {
       opening: `You arrive at ${locationName} as ${timeOfDay} settles in.`,
       atmosphere: location?.atmosphere || "The atmosphere is expectant.",
-      details:
-        location?.features?.slice(0, 2).join(". ") ||
-        "Take in your surroundings.",
-      focus: input.focusOn
-        ? `You notice: ${input.focusOn.join(", ")}`
-        : undefined,
+      details: location?.features?.slice(0, 2).join(". ") || "Take in your surroundings.",
+      focus: input.focusOn ? `You notice: ${input.focusOn.join(", ")}` : undefined,
     };
 
     // Generate prompt for players
@@ -214,12 +189,29 @@ export const frameSceneTool = defineSharedTool({
       "What's your first move?",
     ];
 
+    // Auto-generate a scene image (fire-and-forget, don't block on failure)
+    let imageUrl: string | undefined;
+    try {
+      const imageResult = await generateSceneImageTool.handler(
+        {
+          sessionId: input.sessionId,
+          locationId: input.locationId,
+          quality: "lightning",
+        },
+        ctx
+      );
+      imageUrl = imageResult.imageUrl;
+    } catch {
+      // Image generation failed — continue without image
+    }
+
     return {
       framing: framingElements,
       description: descriptionTemplate,
       promptForPlayers: prompts[Math.floor(Math.random() * prompts.length)],
       tip: "Establish the scene quickly, then ask what they do. Don't over-describe before players engage.",
       layout: input.layout,
+      imageUrl,
     };
   },
 });

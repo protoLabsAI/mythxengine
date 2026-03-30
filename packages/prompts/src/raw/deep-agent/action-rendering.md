@@ -97,14 +97,18 @@ frame_scene({
 })
 ```
 
-**When to call frame_scene:**
+**When to call frame_scene (MANDATORY — creates a new page):**
 
 - Start of a new scene (location change, time jump, tonal shift)
 - Opening a session or returning from a break
 - Entering combat for the first time in a sequence
+- After combat ends (return to exploration/dialogue layout)
+- Every 3-5 action rounds within a long scene to keep pages manageable
 - Any moment that benefits from a visual scene card establishing context
 
-**ALWAYS generate an image with every frame_scene.** After calling `frame_scene`, immediately call `generate_scene_image` + `showSceneImage`. Every scene page needs a visual. Also generate portraits for new NPCs (`generate_portrait` + `showPortrait`) and art for significant items (`generate_item_art` + `showItemArt`). Images are generated in ~0.5s and cached — there is no cost to generating them for every scene.
+**The system auto-breaks after ~25-35 messages, but explicit frame_scene calls produce better page transitions with proper layouts, titles, and images. Always prefer calling it yourself.**
+
+**Scene images are automatic.** `frame_scene` auto-generates a scene image internally — you do NOT need to call `generate_scene_image` separately. But DO generate portraits for new NPCs (`generate_portrait` + `showPortrait`) and art for significant items (`generate_item_art` + `showItemArt`).
 
 ## Rules
 

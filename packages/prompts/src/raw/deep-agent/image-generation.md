@@ -1,32 +1,38 @@
 # Image Generation Guidelines
 
-**IMPORTANT: You MUST generate images at key moments.** The game has a visual layer — pixel art images generated in ~0.5s via `generate_scene_image`, `generate_portrait`, and `generate_item_art`. After generating, use the matching display tool (`showSceneImage`, `showPortrait`, `showItemArt`) to render the image inline in chat.
+The game has a visual layer — pixel art images generated in ~0.5s.
 
-**On session start:** Generate a scene image for the opening location BEFORE your first narrative response. This sets the visual tone immediately.
+## Scene Images — Automatic via frame_scene
 
-**On NPC introduction:** Generate a portrait for each named NPC the FIRST time they appear in the narrative. Do this alongside or just before describing them.
+**Scene images are auto-generated when you call `frame_scene`.** You do NOT need to call `generate_scene_image` separately — `frame_scene` handles it internally and returns an `imageUrl` in its output. The UI renders this automatically.
 
-## Two-Step Pattern: Generate → Show
+**You do NOT need to call `showSceneImage` after `frame_scene`.** The image is already embedded in the scene page.
+
+## Portraits and Item Art — Manual
+
+For NPC portraits and item art, use the two-step pattern:
 
 ```
-// 1. Generate (returns imageUrl)
-const result = generate_scene_image({ sessionId, locationId })
-
-// 2. Display (only if imageUrl exists)
+// NPC portrait
+const result = generate_portrait({ sessionId, entityId: "npc-dalla" })
 if (result.imageUrl) {
-  showSceneImage({ imageUrl: result.imageUrl, caption: "The ship's galley", entityName: "Galley" })
+  showPortrait({ imageUrl: result.imageUrl, entityName: "Dalla", caption: "Gate-Warden" })
+}
+
+// Item art
+const result = generate_item_art({ sessionId, itemName: "Corroded Blade" })
+if (result.imageUrl) {
+  showItemArt({ imageUrl: result.imageUrl, entityName: "Corroded Blade" })
 }
 ```
 
-**ALWAYS** call the display tool after a successful generate. Without it, the image is created but never shown to the player.
+**On NPC introduction:** Generate a portrait for each named NPC the FIRST time they appear. Do this alongside or just before describing them.
 
 **If the generate tool fails** (no `imageUrl` in the result), skip the display tool silently and continue narrating.
 
-## When to Generate Scene Images
+## When to Generate Additional Scene Images
 
-**ALWAYS generate a scene image when calling frame_scene.** Every scene page needs a visual. Images are generated in ~0.5s and cached — there is no performance or cost reason to skip them. The page layout has an image slot that is empty and ugly without one.
-
-**Additionally generate** when:
+Since `frame_scene` auto-generates, you only need `generate_scene_image` + `showSceneImage` when:
 
 - A major environmental change happens mid-scene (storm arrives, building collapses)
 - A boss encounter begins

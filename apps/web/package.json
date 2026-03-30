@@ -33,6 +33,7 @@
     "@rpg-mcp/tools": "workspace:*",
     "@rpg-mcp/types": "workspace:*",
     "@rpg-mcp/worlds": "workspace:*",
+    "@tanstack/react-virtual": "^3.13.23",
     "@uidotdev/usehooks": "^2.4.1",
     "ai": "^6.0.116",
     "better-sqlite3": "^11.0.0",

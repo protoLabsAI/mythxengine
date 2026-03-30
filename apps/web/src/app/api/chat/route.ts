@@ -86,6 +86,11 @@ export async function POST(req: Request) {
       phase = phaseOverride as GamePhase;
     } else {
       const session = await toolContext.sessions.get(sessionId);
+      const charCount = session ? Object.keys(session.characters).length : 0;
+      const playerCount = session?.players ? Object.keys(session.players).length : 0;
+      console.log(
+        `[Chat:phase] session=${sessionId} characters=${charCount} players=${playerCount} worldPack=${worldPackId ?? "none"}`
+      );
       phase = detectGamePhase(session, worldPackId);
     }
 
@@ -401,14 +406,58 @@ export async function POST(req: Request) {
     // Get the AI model
     const model = getAnthropicModel();
 
-    // Stream the response
+    // Broadcast any client-side tool results (e.g. showDialogue responses) that
+    // were resolved between requests. Joiners only see streaming events, so they'd
+    // miss the player's dialogue choice without this.
     const chatChannel = `session:${sessionId}:chat`;
+    try {
+      const eventBus = getEventBus();
+      const CLIENT_TOOLS = new Set([
+        "showDialogue",
+        "showShop",
+        "requestCombatAction",
+        "requestConfirmation",
+        "requestSelection",
+      ]);
+      for (const msg of filteredUIMessages) {
+        if (msg.role !== "assistant") continue;
+        for (const part of msg.parts) {
+          if (
+            "type" in part &&
+            part.type === "tool-invocation" &&
+            "toolName" in part &&
+            CLIENT_TOOLS.has(part.toolName as string) &&
+            "state" in part &&
+            part.state === "result" &&
+            "result" in part
+          ) {
+            eventBus.publish(chatChannel, {
+              id: `client-tool-result-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              type: "CHAT_STREAM_TOOL_RESULT",
+              channel: chatChannel,
+              timestamp: Date.now(),
+              source: { type: "server" },
+              sessionId,
+              payload: {
+                toolCallId: (part as Record<string, unknown>).toolCallId,
+                toolName: (part as Record<string, unknown>).toolName,
+                result: (part as Record<string, unknown>).result,
+              },
+            });
+          }
+        }
+      }
+    } catch {
+      // EventBus not available — non-fatal
+    }
+
+    // Stream the response
     const result = streamText({
       model,
       system: systemPrompt,
       messages: modelMessages,
       tools,
-      stopWhen: stepCountIs(20),
+      stopWhen: stepCountIs(50),
       ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
       onChunk: ({ chunk }) => {
         // Broadcast stream chunks to all connected clients (joiners render in real-time)
@@ -461,9 +510,10 @@ export async function POST(req: Request) {
           // EventBus not available — non-fatal
         }
       },
-      onStepFinish: () => {
-        // Signal that an intermediate step finished (tool calls resolved)
-        // Joiners use this to know a batch of tool calls completed
+      onStepFinish: ({ toolCalls, finishReason }) => {
+        console.log(
+          `[Chat:step] session=${sessionId} tools=${toolCalls?.length ?? 0} finish=${finishReason}`
+        );
         try {
           const eventBus = getEventBus();
           eventBus.publish(chatChannel, {
@@ -479,9 +529,13 @@ export async function POST(req: Request) {
           // non-fatal
         }
       },
-      onFinish: () => {
-        // Signal that the entire stream is complete (all steps done)
-        // Joiners clear streaming state and fetch the saved messages
+      onFinish: ({ steps, finishReason }) => {
+        const toolNames = steps.flatMap(
+          (s) => s.toolCalls?.map((t: { toolName: string }) => t.toolName) ?? []
+        );
+        console.log(
+          `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} tools=[${toolNames.join(",")}]`
+        );
         try {
           const eventBus = getEventBus();
           eventBus.publish(chatChannel, {

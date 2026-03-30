@@ -21,11 +21,10 @@ export interface TransitionLayoutProps {
 }
 
 /**
- * TransitionLayout — Atmospheric image with centered text overlay.
+ * TransitionLayout — Atmospheric image header with content below.
  *
  * Used for act transitions, time skips, and dramatic scene changes.
- * The image fills the viewport; title and descriptive text are centered.
- * Intentionally minimal and cinematic.
+ * Image capped at 40vh with centered title overlay, content flows below.
  */
 export function TransitionLayout({
   image,
@@ -37,59 +36,53 @@ export function TransitionLayout({
   className,
 }: TransitionLayoutProps) {
   return (
-    <div
-      className={cn(
-        "relative h-dvh w-full overflow-hidden flex items-center justify-center",
-        className
-      )}
-    >
-      {/* Atmospheric background */}
-      {image ? (
-        <img
-          src={image}
-          alt={title ?? "Transition"}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-      ) : (
-        <div className="absolute inset-0 bg-black" />
-      )}
-
-      {/* Dark vignette */}
-      <div className="absolute inset-0 bg-black/50" />
-
-      {/* Centered content */}
-      <div className="relative flex flex-col items-center gap-6 px-8 text-center max-w-2xl">
-        {/* Title */}
-        {title && (
-          <h2 className="font-pixel text-3xl uppercase tracking-[0.2em] text-white drop-shadow-xl">
-            {title}
-          </h2>
-        )}
-
-        {/* Horizontal rule */}
-        {(title && text) && (
-          <div
-            className="w-24 h-px opacity-60"
-            style={{ background: "var(--accent)" }}
+    <div className={cn("w-full flex flex-col bg-[var(--background)]", className)}>
+      {/* Atmospheric image header */}
+      <div
+        className="relative flex-shrink-0 w-full flex items-center justify-center"
+        style={{ maxHeight: "40vh" }}
+      >
+        {image ? (
+          <img
+            src={image}
+            alt={title ?? "Transition"}
+            className="w-full h-full object-cover"
+            style={{ maxHeight: "40vh", display: "block" }}
           />
+        ) : (
+          <div className="h-24 w-full bg-black" />
         )}
 
-        {/* Atmospheric text */}
-        {text && (
-          <p className="text-base leading-relaxed text-white/75 italic drop-shadow">
-            {text}
-            {isStreaming && !isReadOnly && (
-              <span
-                className="inline-block w-2 h-[1em] ml-0.5 align-middle bg-white animate-pulse"
-                aria-hidden
-              />
-            )}
-          </p>
-        )}
+        {/* Dark vignette */}
+        <div className="absolute inset-0 bg-black/50" />
 
-        {/* Tool cards slot */}
-        {!isReadOnly && tools && (
-          <div className="flex flex-wrap justify-center gap-2 mt-2">{tools}</div>
+        {/* Centered content overlay */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-8 text-center">
+          {title && (
+            <h2 className="font-pixel text-2xl uppercase tracking-[0.2em] text-white drop-shadow-xl">
+              {title}
+            </h2>
+          )}
+          {title && text && (
+            <div className="w-24 h-px opacity-60" style={{ background: "var(--accent)" }} />
+          )}
+          {text && (
+            <p className="text-sm leading-relaxed text-white/75 italic drop-shadow max-w-2xl">
+              {text}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Content area — tools/messages flow below */}
+      <div className="flex-1 min-h-0 px-2 py-2">
+        {tools}
+
+        {isStreaming && !isReadOnly && (
+          <span
+            className="inline-block w-2 h-3 ml-1 bg-[var(--primary)] animate-pulse"
+            aria-hidden
+          />
         )}
       </div>
     </div>

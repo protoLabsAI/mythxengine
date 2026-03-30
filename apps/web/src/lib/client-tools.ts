@@ -218,7 +218,7 @@ export function getClientTools(): ToolSet {
     // ─── Interactive Tools (blocking, wait for player response) ──────
     showDialogue: tool({
       description:
-        "Display NPC dialogue with response options. If targetPlayerId is set, only that PC responds — others see it read-only. Agent waits for response.",
+        "Display NPC dialogue with response options. MUST include 2-4 response choices — the player cannot respond without them. Agent pauses until player picks a response.",
       inputSchema: z.object({
         targetPlayerId: z
           .string()
@@ -228,7 +228,12 @@ export function getClientTools(): ToolSet {
         npcName: z.string().describe("Display name of the NPC"),
         portrait: z.string().optional().describe("Portrait image URL or emoji"),
         text: z.string().describe("Dialogue text"),
-        responses: z.array(z.string()).describe("Response options for the addressed PC"),
+        responses: z
+          .array(z.string())
+          .min(2)
+          .describe(
+            "2-4 response choices the player can pick from. REQUIRED — without these the player has no way to reply. Include a mix of agreeable, skeptical, and probing options."
+          ),
       }),
     }),
 

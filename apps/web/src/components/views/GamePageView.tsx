@@ -118,6 +118,10 @@ function extractSceneMetadata(messages: UIMessage[]): SceneMetadata {
           if (!title && typeof args.locationName === "string") {
             title = args.locationName;
           }
+          // Auto-generated image from frame_scene
+          if (typeof output.imageUrl === "string") {
+            image = output.imageUrl;
+          }
           break;
         }
 
