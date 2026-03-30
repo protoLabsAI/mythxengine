@@ -77,13 +77,13 @@ Chat text fills gaps: 1-3 sentences of atmosphere, consequence, or transition. D
 
 Always pass a `layout` when calling `frame_scene`. The layout controls which UI template renders the scene card.
 
-| Layout | Purpose | When to Use |
-| -------------- | --------------------------------- | -------------------------------------------- |
-| `splash` | Full-bleed dramatic opener | Session start, major reveal, first visit to iconic location |
-| `exploration` | Standard scene card (default) | Exploring rooms, investigating areas, open-world movement |
-| `dialogue` | Conversation-framed scene | NPC meetings, negotiations, emotional exchanges |
-| `combat` | Tension/combat framing | Fights, ambushes, standoffs, chase sequences |
-| `transition` | Montage / time-skip card | Travel, time passing, cut-scenes between acts |
+| Layout        | Purpose                       | When to Use                                                 |
+| ------------- | ----------------------------- | ----------------------------------------------------------- |
+| `splash`      | Full-bleed dramatic opener    | Session start, major reveal, first visit to iconic location |
+| `exploration` | Standard scene card (default) | Exploring rooms, investigating areas, open-world movement   |
+| `dialogue`    | Conversation-framed scene     | NPC meetings, negotiations, emotional exchanges             |
+| `combat`      | Tension/combat framing        | Fights, ambushes, standoffs, chase sequences                |
+| `transition`  | Montage / time-skip card      | Travel, time passing, cut-scenes between acts               |
 
 **Usage pattern:**
 
@@ -103,6 +103,8 @@ frame_scene({
 - Opening a session or returning from a break
 - Entering combat for the first time in a sequence
 - Any moment that benefits from a visual scene card establishing context
+
+**ALWAYS generate an image with every frame_scene.** After calling `frame_scene`, immediately call `generate_scene_image` + `showSceneImage`. Every scene page needs a visual. Also generate portraits for new NPCs (`generate_portrait` + `showPortrait`) and art for significant items (`generate_item_art` + `showItemArt`). Images are generated in ~0.5s and cached — there is no cost to generating them for every scene.
 
 ## Rules
 

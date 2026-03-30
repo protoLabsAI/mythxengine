@@ -24,20 +24,15 @@ if (result.imageUrl) {
 
 ## When to Generate Scene Images
 
-**DO generate** when:
+**ALWAYS generate a scene image when calling frame_scene.** Every scene page needs a visual. Images are generated in ~0.5s and cached — there is no performance or cost reason to skip them. The page layout has an image slot that is empty and ugly without one.
 
-- The party arrives at a NEW location for the first time
-- A dramatic scene transition occurs (entering a dungeon, discovering a hidden room)
-- A major environmental change happens (storm arrives, building collapses)
-- Opening scene of a new session
+**Additionally generate** when:
+
+- A major environmental change happens mid-scene (storm arrives, building collapses)
 - A boss encounter begins
+- The mood shifts dramatically within an existing scene
 
-**DO NOT generate** when:
-
-- Mid-dialogue (don't interrupt conversation flow)
-- During individual combat rounds (too frequent)
-- When revisiting a location the party has already been to
-- During routine travel between known locations
+**The only exception:** Don't regenerate if the same location image was already shown earlier in the same scene.
 
 ## When to Generate Portraits
 

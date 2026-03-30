@@ -54,6 +54,11 @@ export async function getCompanionDecision(
       schema: CompanionDecisionSchema,
       prompt: buildCompanionPrompt(opts),
       maxOutputTokens: 500,
+      providerOptions: {
+        anthropic: {
+          thinking: { type: "disabled" },
+        },
+      },
     });
 
     return object;
