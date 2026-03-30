@@ -10,6 +10,9 @@ import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { ToolActivityLog } from "@/components/game-events/ToolActivityLog";
 import { cn } from "@/lib/utils";
 
+/** View mode: "chat" for freeform chat scroll, "pages" for scene-based pages */
+export type GameViewMode = "chat" | "pages";
+
 export interface SoloViewProps {
   sessionId: string;
   characterId: string;
@@ -26,6 +29,8 @@ export interface SoloViewProps {
   addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
   /** When true, hides the input form (joiner/observer mode) */
   readOnly?: boolean;
+  /** View mode — "chat" (freeform scroll) or "pages" (scene-based). Default: "chat" */
+  viewMode?: GameViewMode;
 }
 
 /**
@@ -46,6 +51,7 @@ export function SoloView({
   stop,
   addToolOutput,
   readOnly,
+  viewMode = "chat",
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
   const { combat, time } = state;
