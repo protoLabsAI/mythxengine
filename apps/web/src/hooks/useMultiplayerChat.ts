@@ -13,12 +13,19 @@
  *
  * All transitions live in the reducer. Effects are declarative (react to
  * phase, don't imperatively schedule). No refs for flow control.
+ *
+ * Page transitions:
+ *   When CHAT_MESSAGES_UPDATED arrives, messages are re-fetched. If the
+ *   freshly loaded messages contain a frame_scene tool call, a PAGE_TRANSITION
+ *   event is broadcast on the session:scene channel so all clients (host and
+ *   joiners) apply the same CSS keyframe animation simultaneously.
  */
 
-import { useReducer, useEffect, useCallback } from "react";
+import { useReducer, useEffect, useCallback, useState } from "react";
 import type { UIMessage } from "ai";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import type { BusEvent } from "@/server/eventBus/types";
+import type { BusEvent, PageTransitionPayload, TransitionAnimationType } from "@/server/eventBus/types";
+import { Channels, EventTypes } from "@/server/eventBus/types";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -48,7 +55,10 @@ export interface UseMultiplayerChatReturn {
   isStreamingRemote: boolean;
   isLoading: boolean;
   error: Error | null;
+  /** Re-fetch messages for the active act */
   refetch: () => Promise<void>;
+  /** Last received page transition payload, or null if none yet */
+  lastPageTransition: PageTransitionPayload | null;
 }
 
 // ── Reducer ─────────────────────────────────────────────────────────────────
@@ -138,11 +148,70 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
   }
 }
 
+// ── Transition helpers ───────────────────────────────────────────────────────
+
+/**
+ * Map a scene layout type to the appropriate CSS keyframe transition animation.
+ *
+ * splash     → scanline  (CRT boot sequence feel for opening/title scenes)
+ * combat     → flash     (white flash / hard cut for impact)
+ * exploration → fade     (gentle crossfade when moving between areas)
+ * dialogue   → slide-up  (character entrance from below)
+ * transition → dissolve  (atmospheric blend for mood shifts)
+ */
+export function layoutToTransitionType(sceneType: string): TransitionAnimationType {
+  switch (sceneType) {
+    case "splash":
+      return "scanline";
+    case "combat":
+      return "flash";
+    case "dialogue":
+      return "slide-up";
+    case "transition":
+      return "dissolve";
+    case "exploration":
+    default:
+      return "fade";
+  }
+}
+
+/**
+ * Scan a list of UIMessages for the most recent frame_scene tool call and
+ * return its resolved layout string, or null if none found.
+ */
+function detectFrameSceneLayout(messages: UIMessage[]): string | null {
+  let layout: string | null = null;
+  for (const message of messages) {
+    if (message.role !== "assistant") continue;
+    for (const part of message.parts) {
+      if (part.type !== "dynamic-tool") continue;
+      const p = part as {
+        toolName?: string;
+        state?: string;
+        output?: Record<string, unknown>;
+        input?: Record<string, unknown>;
+      };
+      if (p.toolName !== "frame_scene") continue;
+      // Prefer the output layout (fully resolved) over the input layout
+      if (p.state === "output-available" && typeof p.output?.layout === "string") {
+        layout = p.output.layout;
+      } else if (typeof p.input?.layout === "string") {
+        layout = p.input.layout;
+      }
+    }
+  }
+  return layout;
+}
+
 // ── Hook ────────────────────────────────────────────────────────────────────
 
 export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn {
   const [state, dispatch] = useReducer(chatReducer, INITIAL_STATE);
-  const { subscribe } = useEventBusContext();
+  const { subscribe, publish } = useEventBusContext();
+
+  // Track the last PAGE_TRANSITION that was broadcast (or received) so
+  // GamePageView can apply the matching CSS animation.
+  const [lastPageTransition, setLastPageTransition] = useState<PageTransitionPayload | null>(null);
 
   const fetchMessages = useCallback(
     async (signal?: AbortSignal) => {
@@ -150,13 +219,16 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
         const res = await fetch(`/api/sessions/${sessionId}/acts/active`, { signal });
         if (!res.ok) throw new Error(`Failed to fetch messages: ${res.status}`);
         const data = await res.json();
-        dispatch({ type: "MESSAGES_LOADED", messages: data.act?.messages ?? [] });
+        const messages: UIMessage[] = data.act?.messages ?? [];
+        dispatch({ type: "MESSAGES_LOADED", messages });
+        return messages;
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (err instanceof DOMException && err.name === "AbortError") return null;
         dispatch({
           type: "FETCH_ERROR",
           error: err instanceof Error ? err : new Error(String(err)),
         });
+        return null;
       }
     },
     [sessionId]
@@ -165,12 +237,15 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
   // Initial load (re-runs on sessionId change via fetchMessages identity)
   useEffect(() => {
     dispatch({ type: "RESET" });
+    setLastPageTransition(null);
     const controller = new AbortController();
     fetchMessages(controller.signal);
     return () => controller.abort();
   }, [fetchMessages]);
 
-  // WebSocket subscription — dispatches actions, no local logic
+  // WebSocket subscription — dispatches actions, no local logic.
+  // On CHAT_MESSAGES_UPDATED: fetch messages, detect frame_scene, broadcast
+  // PAGE_TRANSITION on the session:scene channel so all clients animate in sync.
   useEffect(() => {
     const channel = `session:${sessionId}:chat`;
     const unsub = subscribe(channel, (event: BusEvent<unknown>) => {
@@ -199,12 +274,37 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
           dispatch({ type: "STREAM_DONE" });
           break;
         case "CHAT_MESSAGES_UPDATED":
-          fetchMessages();
+          // Fetch and then check for a new frame_scene to broadcast a transition
+          fetchMessages().then((messages: UIMessage[] | null) => {
+            if (!messages) return;
+            const sceneType = detectFrameSceneLayout(messages);
+            if (!sceneType) return;
+            const transitionType = layoutToTransitionType(sceneType);
+            const payload: PageTransitionPayload = { transitionType, sceneType };
+            // Broadcast to all clients subscribed to the scene channel
+            publish<PageTransitionPayload>(
+              Channels.scene(sessionId),
+              EventTypes.PAGE_TRANSITION,
+              payload
+            );
+          });
           break;
       }
     });
     return unsub;
-  }, [sessionId, subscribe, fetchMessages]);
+  }, [sessionId, subscribe, fetchMessages, publish]);
+
+  // Subscribe to PAGE_TRANSITION events on the scene channel.
+  // Both host and joiner receive this so they animate together.
+  useEffect(() => {
+    const sceneChannel = Channels.scene(sessionId);
+    const unsub = subscribe(sceneChannel, (event: BusEvent<unknown>) => {
+      if (event.type !== EventTypes.PAGE_TRANSITION) return;
+      const payload = event.payload as PageTransitionPayload;
+      setLastPageTransition(payload);
+    });
+    return unsub;
+  }, [sessionId, subscribe]);
 
   // Draining safety net — if CHAT_MESSAGES_UPDATED is missed (WS blip),
   // fetch after 3s so we don't stay in draining forever.
@@ -229,12 +329,19 @@ export function useMultiplayerChat(sessionId: string): UseMultiplayerChatReturn 
     };
   }, [state.messages.length, state.isLoading, state.phase, fetchMessages]);
 
+  // Wrap fetchMessages to match the public Promise<void> signature
+  const refetch = useCallback(
+    () => fetchMessages().then(() => undefined),
+    [fetchMessages]
+  );
+
   return {
     messages: state.messages,
     streamingParts: state.parts,
     isStreamingRemote: state.phase !== "idle",
     isLoading: state.isLoading,
     error: state.error,
-    refetch: fetchMessages,
+    refetch,
+    lastPageTransition,
   };
 }

@@ -158,6 +158,39 @@ Your output reaches the player through three channels:
 2. **Display actions** -- rich UI cards for game events (dice, combat, character updates)
 3. **Interactive actions** -- player decision forms that block until a response
 
+### Scene Layout Guide
+
+When calling `frame_scene`, always specify a `layout` parameter to match the scene's purpose. The layout controls how the UI renders the scene card.
+
+| Layout | When to Use | Example Situation |
+| -------------- | --------------------------------------- | ----------------------------------------- |
+| `splash` | Opening moments, dramatic reveals | Session start, boss reveal, major location arrival |
+| `exploration` | Moving through an area, investigating | Searching a dungeon room, wandering a market |
+| `dialogue` | Conversation-heavy scenes | Meeting an NPC, negotiating, interrogating |
+| `combat` | Battles, fights, tense standoffs | Ambush encounter, arena fight, chase scene |
+| `transition` | Time skips, travel montages, scene cuts | Journey between towns, time passing overnight |
+
+**Examples:**
+
+```
+// Party arrives at the ancient temple for the first time
+frame_scene({ sessionId, locationId: "ancient-temple", layout: "splash" })
+
+// Party explores the dungeon corridors
+frame_scene({ sessionId, locationId: "dungeon-hall", layout: "exploration" })
+
+// Party sits down to talk with the council
+frame_scene({ sessionId, locationName: "Council Chambers", layout: "dialogue" })
+
+// Bandits emerge from the treeline
+frame_scene({ sessionId, locationId: "forest-road", layout: "combat" })
+
+// Party travels from the city to the mountains
+frame_scene({ sessionId, locationName: "Mountain Pass", layout: "transition" })
+```
+
+**Default:** If omitted, `layout` defaults to `"exploration"`. Always set it explicitly for splash, combat, dialogue, or transition scenes so the UI renders the correct frame.
+
 **Display actions** (call after tool succeeds to render a rich card):
 
 | Tool                              | Frontend Action       | Purpose                          |

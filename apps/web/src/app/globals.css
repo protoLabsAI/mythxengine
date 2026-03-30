@@ -556,6 +556,43 @@ body {
   animation: glitch-in 200ms steps(5, end) forwards;
 }
 
+/* ── Page Transition Animations (PAGE_TRANSITION event) ──────────────────── */
+/* Applied to the live-page wrapper in GamePageView when a PAGE_TRANSITION    */
+/* event fires. One class per TransitionAnimationType value.                  */
+
+/* fade — gentle crossfade (exploration scenes) */
+@keyframes page-transition-fade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.page-transition-fade {
+  animation: page-transition-fade 300ms steps(4, end) forwards;
+}
+
+/* scanline — CRT boot wipe from top (splash scenes) */
+.page-transition-scanline {
+  animation: scanline-in 200ms steps(4, end) forwards;
+}
+
+/* flash — white-flash hard cut (combat scenes) */
+.page-transition-flash {
+  animation: flash-in 150ms steps(2, end) forwards;
+}
+
+/* slide-up — rise from below (dialogue scenes) */
+@keyframes page-transition-slide-up {
+  0% { opacity: 0; transform: translateY(32px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.page-transition-slide-up {
+  animation: page-transition-slide-up 250ms steps(4, end) forwards;
+}
+
+/* dissolve — atmospheric blend (transition scenes) */
+.page-transition-dissolve {
+  animation: pixelate-in 300ms steps(4, end) forwards;
+}
+
 /* ============================================
    Pixel Animation Utilities
    ============================================ */

@@ -63,7 +63,7 @@ When the game needs a player decision, call an interactive action. These **block
 Use the right tool for each moment:
 
 - **NPC speaks** → `showDialogue` (renders speech bubble with portrait)
-- **Scene transition** → `frame_scene` (renders scene card)
+- **Scene transition** → `frame_scene` (renders scene card — see layout guide below)
 - **New location** → `generate_scene_image` + `showSceneImage` (visual scene art)
 - **Meet important NPC** → `generate_portrait` + `showPortrait` (character art)
 - **Player decides** → `requestPartyActions` (action form per player)
@@ -72,6 +72,37 @@ Use the right tool for each moment:
 - **Item found** → `generate_item_art` + `showItemArt` (item icon)
 
 Chat text fills gaps: 1-3 sentences of atmosphere, consequence, or transition. Don't narrate what a tool can render visually.
+
+## frame_scene Layout Parameter
+
+Always pass a `layout` when calling `frame_scene`. The layout controls which UI template renders the scene card.
+
+| Layout | Purpose | When to Use |
+| -------------- | --------------------------------- | -------------------------------------------- |
+| `splash` | Full-bleed dramatic opener | Session start, major reveal, first visit to iconic location |
+| `exploration` | Standard scene card (default) | Exploring rooms, investigating areas, open-world movement |
+| `dialogue` | Conversation-framed scene | NPC meetings, negotiations, emotional exchanges |
+| `combat` | Tension/combat framing | Fights, ambushes, standoffs, chase sequences |
+| `transition` | Montage / time-skip card | Travel, time passing, cut-scenes between acts |
+
+**Usage pattern:**
+
+```
+frame_scene({
+  sessionId,
+  locationId: "tavern-main-hall",   // or locationName if no ID
+  layout: "dialogue",               // always specify layout
+  mood: "tense",                    // optional: override mood
+  focusOn: ["hooded figure"],       // optional: direct player attention
+})
+```
+
+**When to call frame_scene:**
+
+- Start of a new scene (location change, time jump, tonal shift)
+- Opening a session or returning from a break
+- Entering combat for the first time in a sequence
+- Any moment that benefits from a visual scene card establishing context
 
 ## Rules
 

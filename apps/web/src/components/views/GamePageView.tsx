@@ -31,6 +31,9 @@ import { cn } from "@/lib/utils";
 import { ScenePage } from "@/components/scene/ScenePage";
 import type { SceneLayoutType } from "@/components/scene/ScenePage";
 import type { ActFull } from "@/types/acts";
+import { useEventBusContext } from "@/contexts/EventBusContext";
+import type { BusEvent, PageTransitionPayload } from "@/server/eventBus/types";
+import { Channels, EventTypes } from "@/server/eventBus/types";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -219,6 +222,11 @@ export function GamePageView({
   const [historyActs, setHistoryActs] = useState<ActFull[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
 
+  // ── Page transition animation state ──────────────────────────────────────
+  // Holds the CSS class to apply to the live-page wrapper. Cleared after the
+  // animation completes so it can fire again on the next PAGE_TRANSITION event.
+  const [transitionClass, setTransitionClass] = useState<string | null>(null);
+
   // ── IntersectionObserver state ───────────────────────────────────────────
   const [showJumpToLive, setShowJumpToLive] = useState(false);
 
@@ -230,6 +238,9 @@ export function GamePageView({
   // Track the act count so we can detect new acts and scroll
   const prevActCountRef = useRef(0);
 
+  // ── Event bus ────────────────────────────────────────────────────────────
+  const { subscribe } = useEventBusContext();
+
   // ── Fetch history acts on mount ──────────────────────────────────────────
   useEffect(() => {
     mountedRef.current = true;
@@ -237,6 +248,33 @@ export function GamePageView({
       mountedRef.current = false;
     };
   }, []);
+
+  // ── PAGE_TRANSITION event listener ────────────────────────────────────────
+  // Maps transitionType → CSS class, applies it to the live-page wrapper,
+  // then removes it after the animation so it can fire again next scene change.
+  useEffect(() => {
+    const sceneChannel = Channels.scene(sessionId);
+    const unsub = subscribe(sceneChannel, (event: BusEvent<unknown>) => {
+      if (event.type !== EventTypes.PAGE_TRANSITION) return;
+      const payload = event.payload as PageTransitionPayload;
+      const cssClass = `page-transition-${payload.transitionType}`;
+      setTransitionClass(cssClass);
+
+      // Scroll to live page so the animation is visible
+      requestAnimationFrame(() => {
+        livePageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      // Remove the class after the longest possible animation duration (400ms)
+      // so subsequent PAGE_TRANSITION events can re-apply it
+      const timer = setTimeout(() => {
+        if (mountedRef.current) setTransitionClass(null);
+      }, 400);
+
+      return () => clearTimeout(timer);
+    });
+    return unsub;
+  }, [sessionId, subscribe]);
 
   useEffect(() => {
     if (!sessionId) {
@@ -397,7 +435,7 @@ export function GamePageView({
         historyActs.map((act) => <HistoryPage key={act.actNumber} act={act} />)}
 
       {/* Live page — receives streaming messages */}
-      <div ref={livePageRef} data-live-page>
+      <div ref={livePageRef} data-live-page className={transitionClass ?? undefined}>
         <ScenePage
           layout={liveMeta.layout}
           image={liveMeta.image}
