@@ -33,6 +33,11 @@ export const FrameSceneInputSchema = z.object({
     .array(z.string())
     .optional()
     .describe("Elements to emphasize (optional)"),
+  layout: z
+    .enum(["splash", "exploration", "dialogue", "combat", "transition"])
+    .optional()
+    .default("exploration")
+    .describe("Scene layout type (default: exploration)"),
 });
 
 export type FrameSceneInput = z.infer<typeof FrameSceneInputSchema>;
@@ -55,6 +60,7 @@ export interface FrameSceneOutput {
   };
   promptForPlayers: string;
   tip: string;
+  layout: "splash" | "exploration" | "dialogue" | "combat" | "transition";
 }
 
 /**
@@ -213,6 +219,7 @@ export const frameSceneTool = defineSharedTool({
       description: descriptionTemplate,
       promptForPlayers: prompts[Math.floor(Math.random() * prompts.length)],
       tip: "Establish the scene quickly, then ask what they do. Don't over-describe before players engage.",
+      layout: input.layout,
     };
   },
 });
