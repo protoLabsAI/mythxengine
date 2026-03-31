@@ -95,9 +95,6 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "sell_item",
     // Rest
     "take_rest",
-    // Dialogue
-    "start_dialogue",
-    "advance_dialogue",
     // Inventory
     "list_inventory",
     "add_item",
@@ -113,8 +110,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "recover_stress",
     "flashback",
     "get_stress",
-    // World pack lookups
-    "load_world_summary",
+    // World pack lookups (load_world_summary not needed — data is pre-loaded)
     "get_archetype",
     "get_location",
     "get_npc",
@@ -182,9 +178,6 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   ],
 
   dialogue: [
-    // Dialogue
-    "start_dialogue",
-    "advance_dialogue",
     // Relationships
     "get_relationship",
     "initialize_relationship",
@@ -216,7 +209,6 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "get_npc",
     "get_location",
     "get_item",
-    "load_world_summary",
   ],
 
   "world-gen": [
