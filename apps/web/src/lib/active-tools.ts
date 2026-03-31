@@ -1,10 +1,18 @@
 /**
  * Active Tools Selector
  *
- * Selects a subset of tools based on game phase to reduce token overhead.
- * Each phase includes a core set of always-available tools plus
- * phase-specific tools. This keeps the tool list to ~20-30 tools
- * instead of the full 116+ tool catalog.
+ * Selects a subset of tools based on game phase to keep the active tool list
+ * small (~30-40 tools including client tools). Fewer tools = fewer spurious
+ * tool calls, smaller request payload, faster responses.
+ *
+ * Design rules:
+ * - No individual get_* lookup tools during gameplay — use quick_research /
+ *   batch_lookup (already in CORE) instead. get_* returns full JSON blobs;
+ *   quick_research returns compact markdown summaries.
+ * - No "research assist" tools that encourage the GM to call multiple lookups
+ *   before acting (analyze_scene, suggest_scene_cut, get_encounter_suggestions,
+ *   personalize_content, generate_engagement_hooks, etc.).
+ * - Each phase only includes tools the GM actually needs mid-turn.
  */
 
 import type { ToolSet } from "ai";
@@ -15,8 +23,7 @@ import type { ToolSet } from "ai";
 export type GamePhase = "exploration" | "combat" | "dialogue" | "world-gen";
 
 /**
- * Tool names that are always available regardless of phase.
- * These cover dice, session management, and character basics.
+ * Tool names always available regardless of phase.
  */
 const CORE_TOOLS = [
   // Dice
@@ -25,12 +32,11 @@ const CORE_TOOLS = [
   // Session
   "add_note",
   "search_notes",
-  // Character basics
-  "create_character",
+  // Character
   "get_character",
   "update_character",
   "list_characters",
-  // Lookup
+  // Lookup — use these instead of individual get_* tools
   "quick_research",
   "batch_lookup",
   // GM guidance
@@ -38,82 +44,47 @@ const CORE_TOOLS = [
 ] as const;
 
 /**
- * Phase-specific tool sets
+ * Phase-specific tool sets.
+ * Kept intentionally small — each tool here should be called multiple times
+ * per session, not once on startup.
  */
 const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   exploration: [
-    // Scene framing
-    "analyze_scene",
-    "suggest_scene_cut",
+    // Scene
     "frame_scene",
     // Encounters
     "generate_encounter",
-    "scale_encounter",
-    "get_encounter_suggestions",
     // Leads
     "get_available_leads",
     "reveal_lead",
-    "search_leads",
-    "get_discovered_leads",
-    "suggest_lead_opportunity",
-    // Clocks
+    // Situation clocks
     "start_situation_clock",
     "tick_clock",
     "get_active_clocks",
-    // Relationships
+    // NPC relationships
     "get_relationship",
-    "initialize_relationship",
     "update_relationship",
-    "list_relationships",
     "get_npc_disposition",
     // Time
-    "get_time",
     "advance_time",
-    // Investigation
-    "start_investigation",
-    "add_evidence",
-    "add_hypothesis",
-    "get_investigation_status",
-    "suggest_investigation_steps",
-    // Portable clues
-    "get_unrevealed_clues",
-    "reveal_clue",
-    "suggest_clue_delivery",
-    // Engagement
-    "personalize_content",
-    "generate_engagement_hooks",
-    // Image generation
-    "generate_scene_image",
+    // Images (scene image is inside frame_scene; portrait for new NPCs)
     "generate_portrait",
-    "generate_item_art",
-    // Shop
-    "browse_shop",
-    "buy_item",
-    "sell_item",
-    // Rest
-    "take_rest",
-    // Inventory
-    "list_inventory",
-    "add_item",
-    "remove_item",
-    "modify_gold",
-    "equip_item",
-    "unequip_item",
-    "use_item",
-    "transfer_item",
-    // Stress (available outside combat too)
+    // Stress
     "push_roll",
     "resist_consequence",
     "recover_stress",
     "flashback",
-    "get_stress",
-    // World pack lookups (load_world_summary not needed — data is pre-loaded)
-    "get_archetype",
-    "get_location",
-    "get_npc",
-    "get_monster",
-    "get_item",
-    "get_encounter",
+    // Inventory (simple add/remove/use — no equip/transfer/list bloat)
+    "add_item",
+    "remove_item",
+    "use_item",
+    // Economy
+    "browse_shop",
+    "buy_item",
+    "sell_item",
+    "modify_gold",
+    // Rest
+    "take_rest",
     // Turn coordination (multiplayer)
     "start_turns",
     "get_current_turn",
@@ -126,7 +97,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   ],
 
   combat: [
-    // Combat
+    // Combat core
     "start_combat",
     "roll_initiative",
     "attack",
@@ -140,29 +111,18 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "resist_consequence",
     "recover_stress",
     "flashback",
-    "get_stress",
-    // Clocks (auto-tick on combat)
-    "start_situation_clock",
+    // Clocks (tick on partial/failure)
     "tick_clock",
     "get_active_clocks",
     "check_clock_triggers",
     // Time
-    "get_time",
     "advance_time",
-    // Image generation
-    "generate_scene_image",
+    // Images (battle art)
     "generate_portrait",
-    // Inventory (for item use in combat)
-    "list_inventory",
+    // Inventory (item use in combat)
     "add_item",
     "remove_item",
     "use_item",
-    "equip_item",
-    "unequip_item",
-    // World pack lookups
-    "get_monster",
-    "get_item",
-    "get_encounter",
     // Turn coordination (multiplayer combat)
     "start_turns",
     "get_current_turn",
@@ -175,41 +135,40 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   ],
 
   dialogue: [
-    // Relationships
+    // Scene
+    "frame_scene",
+    // NPC relationships
     "get_relationship",
-    "initialize_relationship",
     "update_relationship",
     "get_npc_disposition",
-    // Leads
+    // Leads (dialogue often reveals leads)
     "get_available_leads",
     "reveal_lead",
-    "suggest_lead_opportunity",
-    // Portable clues
-    "get_unrevealed_clues",
-    "reveal_clue",
-    "suggest_clue_delivery",
-    // Engagement
-    "personalize_content",
-    "treasurify_information",
-    "mystify_content",
-    // Image generation
+    // Images (NPC portrait)
     "generate_portrait",
-    // Shop (can transition to shop from dialogue)
+    // Shop (can transition from dialogue)
     "browse_shop",
     "buy_item",
     "sell_item",
-    // Inventory
-    "list_inventory",
+    // Inventory / economy
     "add_item",
     "modify_gold",
-    // World pack lookups
-    "get_npc",
-    "get_location",
-    "get_item",
+    // Stress
+    "push_roll",
+    "resist_consequence",
+    // Turn coordination (multiplayer)
+    "start_turns",
+    "get_current_turn",
+    "advance_turn",
+    "end_turns",
+    "request_player_input",
+    "submit_player_action",
+    "get_ai_player_context",
+    "submit_ai_player_action",
   ],
 
   "world-gen": [
-    // Generation tools
+    // Generation
     "generate_world_seed",
     "generate_archetypes",
     "generate_monsters",
@@ -229,7 +188,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "list_world_packs",
     "load_world_pack",
     "delete_world_pack",
-    // Image pre-baking (run after assemble_world_pack)
+    // Image pre-baking
     "generate_world_images",
   ],
 };
@@ -237,31 +196,24 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
 /**
  * Select tools appropriate for the current game phase.
  *
- * Returns a filtered subset of tools containing:
- * - Core tools (always available)
- * - Phase-specific tools
- *
- * @param allTools - The full ToolSet from toAISDKTools()
- * @param phase - The current game phase
- * @returns Filtered ToolSet for the phase
+ * @param allTools - Full ToolSet from toAISDKTools()
+ * @param phase - Current game phase
+ * @returns Filtered ToolSet (~30-40 tools including client tools)
  */
 export function getActiveTools(allTools: ToolSet, phase: GamePhase): ToolSet {
   const allowedNames = new Set<string>([...CORE_TOOLS, ...PHASE_TOOLS[phase]]);
 
   const result: ToolSet = {};
-
   for (const [name, toolDef] of Object.entries(allTools)) {
     if (allowedNames.has(name)) {
       result[name] = toolDef;
     }
   }
-
   return result;
 }
 
 /**
- * Get the names of tools that would be active for a given phase.
- * Useful for debugging/logging.
+ * Get tool names active for a given phase (for debugging/logging).
  */
 export function getActiveToolNames(phase: GamePhase): string[] {
   return [...CORE_TOOLS, ...PHASE_TOOLS[phase]];

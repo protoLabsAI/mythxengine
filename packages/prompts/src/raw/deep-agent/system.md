@@ -232,6 +232,15 @@ frame_scene({ sessionId, locationName: "Mountain Pass", layout: "transition" })
 
 **Always call display actions AFTER tool execution succeeds.** Always write narrative context before calling interactive actions.
 
+## World Lookups — Use batch*lookup, Not Individual get*\* Calls
+
+The world data is pre-loaded in your context. When you need entity details:
+
+- **Single entity:** `quick_research({ worldPackId, query: "entity name" })`
+- **Multiple entities:** `batch_lookup({ worldPackId, queries: [...] })` — ONE call, not several
+
+**Never call `get_npc`, `get_location`, `get_archetype`, `get_monster`, etc. individually.** Those tools are not available during gameplay. Use `quick_research` or `batch_lookup` instead — they return compact summaries and cost one tool call regardless of how many entities you look up.
+
 ---
 
 ## Resolution Guidelines
