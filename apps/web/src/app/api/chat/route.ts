@@ -334,7 +334,7 @@ export async function POST(req: Request) {
         | null) ?? null;
 
     // Build the system prompt
-    const systemPrompt = await buildSystemPrompt({
+    let systemPrompt = await buildSystemPrompt({
       sessionId,
       worldPackId,
       phase,
@@ -348,6 +348,21 @@ export async function POST(req: Request) {
       companionStates,
       pacingState,
     });
+
+    // Opening shot override: first gameplay message must start with frame_scene.
+    // Appended at the END of the system prompt — highest salience position for Claude.
+    // This fires on the very first player message in a gameplay session.
+    if (
+      phase === "gameplay" &&
+      messages.filter((m: { role?: string }) => m.role === "user").length === 1
+    ) {
+      systemPrompt +=
+        "\n\n---\n\n" +
+        "## RIGHT NOW: Open the Adventure\n\n" +
+        "The player just said START. Your very next output is a `frame_scene` tool call — not text, not narration, not explanation. Just the tool call.\n\n" +
+        "After `frame_scene` completes: write 2-3 sentences of atmosphere, then call `requestPartyActions`.\n\n" +
+        "DO NOT WRITE ANY TEXT BEFORE CALLING frame_scene.";
+    }
 
     console.log(
       `[/api/chat] Session: ${sessionId}, Phase: ${phase}, ` +
