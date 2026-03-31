@@ -409,8 +409,11 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
 interface CharacterLike {
   id: string;
   name: string;
+  archetypeId?: string;
+  background?: string;
   hp: { current: number; max: number };
   conditions?: Array<{ name: string }>;
+  skills?: Array<{ name: string; bonus: number }>;
   isPlayer?: boolean;
 }
 
@@ -435,11 +438,19 @@ function formatSessionSnapshot(session: Record<string, unknown>): string {
     for (const char of Object.values(characters)) {
       const conditions =
         char.conditions && char.conditions.length > 0
-          ? ` | ${char.conditions.map((c) => c.name).join(", ")}`
+          ? ` | Conditions: ${char.conditions.map((c) => c.name).join(", ")}`
+          : "";
+      const archetype = char.archetypeId ? ` | ${char.archetypeId}` : "";
+      const skills =
+        char.skills && char.skills.length > 0
+          ? ` | Skills: ${char.skills.map((s) => `${s.name} +${s.bonus}`).join(", ")}`
           : "";
       lines.push(
-        `- ${char.name}: ${char.hp.current}/${char.hp.max} HP${conditions}${char.isPlayer ? " (PLAYER)" : ""}`
+        `- ${char.name}${archetype}: ${char.hp.current}/${char.hp.max} HP${conditions}${skills}${char.isPlayer ? " (PLAYER)" : ""}`
       );
+      if (char.background) {
+        lines.push(`  Background: ${char.background}`);
+      }
     }
     lines.push("");
   }
