@@ -409,6 +409,55 @@ const DISPLAY_TOOLS = new Set([
   "revealPrivateInfo",
 ]);
 
+// ─── Server tools that auto-render cards from their output ─────────────────
+
+const SERVER_DISPLAY_TOOLS = new Set(["roll_test", "attack"]);
+
+// ─── Server Tool Auto-Display (render card from tool output) ───────────────
+
+function renderServerDisplayTool(toolName: string, output: ToolArgs): React.ReactNode {
+  switch (toolName) {
+    case "roll_test": {
+      const roll = output.roll as { natural: number } | undefined;
+      const skill = output.skill as string | null;
+      const ability = output.ability as string;
+      return (
+        <TestOutcomeCard
+          characterName={output.character as string}
+          skill={skill ? `${skill} (${ability})` : ability}
+          outcome={output.outcome as TestOutcomeCardProps["outcome"]}
+          margin={output.margin as number}
+          position={output.position as TestOutcomeCardProps["position"]}
+          effect={output.effectLevel as TestOutcomeCardProps["effect"]}
+          suggestedMoves={output.suggestedMoves as string[] | undefined}
+          roll={roll?.natural}
+          difficulty={output.difficulty as number}
+          status="complete"
+        />
+      );
+    }
+    case "attack": {
+      const defenderHp = output.defenderHp as { current: number; max: number } | undefined;
+      const damage = (output.damage ?? output.grazeDamage ?? 0) as number;
+      return (
+        <AttackResultCard
+          attackerName={output.attacker as string}
+          defenderName={output.defender as string}
+          hit={output.hit as boolean}
+          damage={damage}
+          outcome={output.outcome as AttackResultCardProps["outcome"]}
+          defenderHp={defenderHp?.current ?? 0}
+          defenderMaxHp={defenderHp?.max ?? 0}
+          defeated={output.defeated as boolean}
+          status="complete"
+        />
+      );
+    }
+    default:
+      return null;
+  }
+}
+
 // ─── Set of known interactive tools ─────────────────────────────────────────
 
 const INTERACTIVE_TOOLS = new Set([
@@ -975,12 +1024,21 @@ function ToolPartRenderer({
     }
   }
 
+  // Server tools with auto-display — render card from output when complete
+  if (SERVER_DISPLAY_TOOLS.has(toolName)) {
+    if (!isToolComplete(state) || !outputArgs) {
+      return <GenericToolLoading name={toolName} />;
+    }
+    const card = renderServerDisplayTool(toolName, outputArgs);
+    if (card) return <>{card}</>;
+  }
+
   // Unknown tool -- show loading only while in progress, hide when complete
   if (isToolLoading(state)) {
     return <GenericToolLoading name={toolName} />;
   }
 
-  // Server-executed tools (like roll_dice, attack, etc.) don't need UI
+  // Server-executed tools don't need UI
   return null;
 }
 

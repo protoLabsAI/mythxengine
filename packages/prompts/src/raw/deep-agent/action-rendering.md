@@ -23,16 +23,15 @@ After calling a game tool, call the corresponding frontend action to render a ri
 | After This Tool                   | Call This Action      | Shows                                       |
 | --------------------------------- | --------------------- | ------------------------------------------- |
 | `roll_dice`                       | `showDiceRoll`        | Animated dice with expression, rolls, total |
-| `roll_test`                       | `showTestOutcome`     | Test result with position/effect framing    |
-| `attack`                          | `showAttackResult`    | Attack with damage, HP bar, conditions      |
 | `update_character`                | `showCharacterUpdate` | HP/condition/item changes                   |
 | `push_roll`, `resist_consequence` | `showStressChange`    | Stress bar with trauma warnings             |
 | `tick_clock`                      | `showClockTick`       | Clock progression visualization             |
 | `take_rest`                       | `showRestResult`      | Per-character HP/stress recovery cards      |
 | `buy_item` / `sell_item`          | `showInventoryChange` | Item acquired/sold with gold change         |
-| `generate_scene_image`            | `showSceneImage`      | Generated scene/location image              |
 | `generate_portrait`               | `showPortrait`        | Generated NPC portrait                      |
 | `generate_item_art`               | `showItemArt`         | Generated item icon/art                     |
+
+**`roll_test` and `attack` auto-render their result cards.** Do NOT call `showTestOutcome` or `showAttackResult` — the UI renders them automatically from the tool output.
 
 **Always call the display action AFTER the tool succeeds.** This renders a rich card inline in the chat alongside your narrative text.
 
@@ -40,8 +39,7 @@ After calling a game tool, call the corresponding frontend action to render a ri
 
 1. Player says "I try to pick the lock"
 2. Call `roll_test` with AGI, difficulty 14, risky position
-3. Call `showTestOutcome` with the result (renders card in chat)
-4. Write narrative: "The pick catches, turns... _click_. The door swings open to reveal a dust-choked storeroom."
+3. The result card renders automatically — write narrative: "The pick catches, turns... _click_. The door swings open to reveal a dust-choked storeroom."
 
 ## Channel 3: Interactive Actions (Player Decisions)
 
@@ -67,8 +65,8 @@ Use the right tool for each moment:
 - **New location** → `generate_scene_image` + `showSceneImage` (visual scene art)
 - **Meet important NPC** → `generate_portrait` + `showPortrait` (character art)
 - **Player decides** → `requestPartyActions` (action form per player)
-- **Dice roll** → `roll_test` + `showTestOutcome` (animated result card)
-- **Combat** → `attack` + `showAttackResult` (damage + HP bars)
+- **Dice roll** → `roll_test` (result card auto-renders)
+- **Combat** → `attack` (damage + HP card auto-renders)
 - **Item found** → `generate_item_art` + `showItemArt` (item icon)
 
 Chat text fills gaps: 1-3 sentences of atmosphere, consequence, or transition. Don't narrate what a tool can render visually.

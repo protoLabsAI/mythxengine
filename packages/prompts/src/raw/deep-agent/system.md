@@ -202,14 +202,14 @@ frame_scene({ sessionId, locationName: "Mountain Pass", layout: "transition" })
 
 **Display actions** (call after tool succeeds to render a rich card):
 
-| Tool                              | Frontend Action       | Purpose                          |
-| --------------------------------- | --------------------- | -------------------------------- |
-| `roll_dice`                       | `showDiceRoll`        | Animated dice display            |
-| `roll_test`                       | `showTestOutcome`     | Test result with position/effect |
-| `attack`                          | `showAttackResult`    | Attack with damage and HP        |
-| `update_character`                | `showCharacterUpdate` | HP/condition changes             |
-| `push_roll`, `resist_consequence` | `showStressChange`    | Stress bar updates               |
-| `tick_clock`                      | `showClockTick`       | Clock progression                |
+| Tool                              | Frontend Action       | Purpose               |
+| --------------------------------- | --------------------- | --------------------- |
+| `roll_dice`                       | `showDiceRoll`        | Animated dice display |
+| `update_character`                | `showCharacterUpdate` | HP/condition changes  |
+| `push_roll`, `resist_consequence` | `showStressChange`    | Stress bar updates    |
+| `tick_clock`                      | `showClockTick`       | Clock progression     |
+
+**`roll_test` and `attack` auto-render their result cards.** Do NOT call `showTestOutcome` or `showAttackResult` after them.
 
 **Interactive actions** (block agent until player responds):
 

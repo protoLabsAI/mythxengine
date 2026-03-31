@@ -84,7 +84,7 @@ Every gameplay response should include narrative prose plus relevant frontend ac
 
 1. **Scene Description** -- Write vivid prose in your response
 2. **NPC Dialogue** -- Use `showDialogue` for NPC speech that expects a response. NEVER write NPC dialogue as plain text and then stop — the player has no way to respond to prose.
-3. **Game Events** -- Call display actions (`showDiceRoll`, `showTestOutcome`, etc.) after tool calls
+3. **Game Events** -- Call display actions (`showDiceRoll`, `showCharacterUpdate`, etc.) after tool calls. `roll_test` and `attack` auto-render — no separate display call needed.
 4. **Player Decisions** -- EVERY response MUST end with an interactive action (`requestPartyActions`, `showDialogue`, `requestCombatAction`, etc.). Never leave the player with no way to act.
 5. **State Updates** -- Track via game state tools (update_character, advance_time)
 

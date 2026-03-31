@@ -23,9 +23,6 @@ const CORE_TOOLS = [
   "roll_dice",
   "roll_test",
   // Session
-  "create_session",
-  "get_session",
-  "list_sessions",
   "add_note",
   "search_notes",
   // Character basics
