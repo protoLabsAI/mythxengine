@@ -28,6 +28,7 @@ import { allSharedTools, createLangGraphContext, createInMemoryEventBus } from "
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { toStructuredTools, filterTools } from "./tools/adapter.js";
 import { resolveModelString } from "./config/llm-config.js";
+import { createLangfuseHandler } from "./langfuse.js";
 import {
   createContentGeneratorSubagent,
   CONTENT_GENERATOR_TOOLS,
@@ -269,12 +270,19 @@ export async function createWorldGenAgent(config: WorldGenAgentConfig): Promise<
     middleware,
   }) as unknown as AgentInstance;
 
+  const langfuseHandler = createLangfuseHandler({
+    name: "world-gen-agent",
+    sessionId: config.sessionId,
+    metadata: { tier, campaignSeed: config.campaignSeed },
+  });
+  const callbackConfig = langfuseHandler ? { callbacks: [langfuseHandler] } : {};
+
   return {
     async invoke(input: WorldGenAgentInput): Promise<unknown> {
       const validated = WorldGenAgentInputSchema.parse(input);
       return agent.invoke(
         { messages: validated.messages },
-        { configurable: { thread_id: config.threadId ?? config.sessionId } }
+        { configurable: { thread_id: config.threadId ?? config.sessionId }, ...callbackConfig }
       );
     },
 
@@ -282,7 +290,7 @@ export async function createWorldGenAgent(config: WorldGenAgentConfig): Promise<
       const validated = WorldGenAgentInputSchema.parse(input);
       for await (const event of await agent.stream(
         { messages: validated.messages },
-        { configurable: { thread_id: config.threadId ?? config.sessionId } }
+        { configurable: { thread_id: config.threadId ?? config.sessionId }, ...callbackConfig }
       )) {
         yield event;
       }

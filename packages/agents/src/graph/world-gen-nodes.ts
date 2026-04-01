@@ -7,7 +7,7 @@
 
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { CallbackHandler as LangfuseCallbackHandler } from "@langfuse/langchain";
+import { createLangfuseHandler } from "../langfuse.js";
 import {
   parseSeedXML,
   parseArchetypesXML,
@@ -106,27 +106,6 @@ function getModel(): BaseChatModel {
 }
 
 // ============================================================================
-// Langfuse Tracing
-// ============================================================================
-
-function createLangfuseHandler(opts: {
-  name: string;
-  sessionId: string;
-  metadata?: Record<string, unknown>;
-}): LangfuseCallbackHandler | null {
-  const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
-  const secretKey = process.env.LANGFUSE_SECRET_KEY;
-  if (!publicKey || !secretKey) return null;
-  return new LangfuseCallbackHandler({
-    publicKey,
-    secretKey,
-    baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
-    sessionId: opts.sessionId,
-    traceName: opts.name,
-    metadata: opts.metadata,
-  });
-}
-
 // ============================================================================
 // Retry Helper
 // ============================================================================

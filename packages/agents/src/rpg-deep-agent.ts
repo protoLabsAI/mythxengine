@@ -22,6 +22,7 @@ import { allSharedTools, createLangGraphContext } from "@rpg-mcp/tools";
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { toStructuredTools } from "./tools/adapter.js";
 import { resolveModelString } from "./config/llm-config.js";
+import { createLangfuseHandler } from "./langfuse.js";
 import {
   createDeepRoleplaySubagent,
   createAiPlayerSubagent,
@@ -350,12 +351,19 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
     middleware,
   }) as unknown as DeepAgentInstance;
 
+  const langfuseHandler = createLangfuseHandler({
+    name: "rpg-deep-agent",
+    sessionId: config.sessionId,
+    metadata: { phase, worldPackId: config.worldPackId },
+  });
+  const callbackConfig = langfuseHandler ? { callbacks: [langfuseHandler] } : {};
+
   return {
     async invoke(input: AgentInput): Promise<unknown> {
       const validated = AgentInputSchema.parse(input);
       return agent.invoke(
         { messages: validated.messages },
-        { configurable: { thread_id: config.threadId ?? config.sessionId } }
+        { configurable: { thread_id: config.threadId ?? config.sessionId }, ...callbackConfig }
       );
     },
 
@@ -363,7 +371,7 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
       const validated = AgentInputSchema.parse(input);
       for await (const event of await agent.stream(
         { messages: validated.messages },
-        { configurable: { thread_id: config.threadId ?? config.sessionId } }
+        { configurable: { thread_id: config.threadId ?? config.sessionId }, ...callbackConfig }
       )) {
         yield event;
       }
