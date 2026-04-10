@@ -16,6 +16,7 @@ import {
   type WorldCardProps,
   type WorldFiltersState,
 } from "@/components/world-library";
+import { flags } from "@/lib/flags";
 
 /**
  * Zod schema for API response validation
@@ -182,33 +183,35 @@ export default function WorldsClient() {
           style={{ gap: "var(--spacing-3, 24px)" }}
         >
           {/* Create World CTA */}
-          <PixelWindow title="WORLD FORGE" variant="default">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="flex-1">
-                <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
-                  Use AI to generate a unique world pack for your campaigns
-                </p>
+          {flags.worldGen && (
+            <PixelWindow title="WORLD FORGE" variant="default">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div className="flex-1">
+                  <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                    Use AI to generate a unique world pack for your campaigns
+                  </p>
+                </div>
+                <Link href="/generate">
+                  <PixelMotion
+                    as="button"
+                    steps={4}
+                    duration="fast"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    className={cn(
+                      "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
+                      "bg-[var(--primary)] text-[var(--primary-foreground)]",
+                      "border-2 border-[var(--primary)]",
+                      "inline-flex items-center gap-2"
+                    )}
+                  >
+                    <Icon name="ui-star" size="xs" aria-hidden />
+                    Generate World
+                  </PixelMotion>
+                </Link>
               </div>
-              <Link href="/generate">
-                <PixelMotion
-                  as="button"
-                  steps={4}
-                  duration="fast"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className={cn(
-                    "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                    "bg-[var(--primary)] text-[var(--primary-foreground)]",
-                    "border-2 border-[var(--primary)]",
-                    "inline-flex items-center gap-2"
-                  )}
-                >
-                  <Icon name="ui-star" size="xs" aria-hidden />
-                  Generate World
-                </PixelMotion>
-              </Link>
-            </div>
-          </PixelWindow>
+            </PixelWindow>
+          )}
 
           {/* Filters */}
           <WorldFilters filters={filters} onFiltersChange={setFilters} />
