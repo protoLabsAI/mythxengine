@@ -272,17 +272,17 @@ export default function GeneratePage() {
                     <SettingRow
                       label="Lethality"
                       value={settings.lethality}
-                      options={["low", "medium", "high", "brutal"]}
+                      options={["low", "medium", "high", "brutal"] as const}
                       onChange={(v) =>
-                        setSettings((s) => ({ ...s, lethality: v as WorldSettings["lethality"] }))
+                        setSettings((s) => ({ ...s, lethality: v }))
                       }
                     />
                     <SettingRow
                       label="Magic"
                       value={settings.magicLevel}
-                      options={["none", "rare", "common", "high"]}
+                      options={["none", "rare", "common", "high"] as const}
                       onChange={(v) =>
-                        setSettings((s) => ({ ...s, magicLevel: v as WorldSettings["magicLevel"] }))
+                        setSettings((s) => ({ ...s, magicLevel: v }))
                       }
                     />
                     <SettingRow
@@ -295,22 +295,22 @@ export default function GeneratePage() {
                         "industrial",
                         "modern",
                         "futuristic",
-                      ]}
+                      ] as const}
                       onChange={(v) =>
                         setSettings((s) => ({
                           ...s,
-                          technologyLevel: v as WorldSettings["technologyLevel"],
+                          technologyLevel: v,
                         }))
                       }
                     />
                     <SettingRow
                       label="Supernatural"
                       value={settings.supernaturalPresence}
-                      options={["subtle", "common", "pervasive"]}
+                      options={["subtle", "common", "pervasive"] as const}
                       onChange={(v) =>
                         setSettings((s) => ({
                           ...s,
-                          supernaturalPresence: v as WorldSettings["supernaturalPresence"],
+                          supernaturalPresence: v,
                         }))
                       }
                     />
@@ -396,16 +396,16 @@ export default function GeneratePage() {
   );
 }
 
-function SettingRow({
+function SettingRow<T extends string>({
   label,
   value,
   options,
   onChange,
 }: {
   label: string;
-  value: string | undefined;
-  options: readonly string[];
-  onChange: (value: string) => void;
+  value: T | undefined;
+  options: readonly T[];
+  onChange: (value: T | undefined) => void;
 }) {
   return (
     <div>
@@ -417,7 +417,7 @@ function SettingRow({
           <button
             key={opt}
             type="button"
-            onClick={() => onChange(value === opt ? "" : opt)}
+            onClick={() => onChange(value === opt ? undefined : opt)}
             className={cn(
               "px-2 py-1 font-pixel text-[8px] uppercase border rounded-none transition-colors",
               value === opt
