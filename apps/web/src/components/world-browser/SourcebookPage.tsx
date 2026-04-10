@@ -62,7 +62,12 @@ function DropCap({ children, className }: DropCapProps) {
   const rest = children.slice(1);
 
   return (
-    <p className={cn("text-[length:var(--typo-body)] text-(--foreground) leading-relaxed", className)}>
+    <p
+      className={cn(
+        "text-[length:var(--typo-body)] text-(--foreground) leading-relaxed",
+        className
+      )}
+    >
       <span
         className={cn(
           "float-left font-pixel leading-none mr-1",
@@ -92,9 +97,7 @@ function StatBlock({ title, entries, className }: StatBlockProps) {
       )}
     >
       {title && (
-        <p
-          className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30"
-        >
+        <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
           {title}
         </p>
       )}
@@ -105,9 +108,7 @@ function StatBlock({ title, entries, className }: StatBlockProps) {
             <dt className="font-pixel text-[length:var(--typo-label)] uppercase text-(--foreground-muted) whitespace-nowrap">
               {label}
             </dt>
-            <dd className="text-[length:var(--typo-body)] text-(--foreground)">
-              {value}
-            </dd>
+            <dd className="text-[length:var(--typo-body)] text-(--foreground)">{value}</dd>
           </div>
         ))}
       </dl>
@@ -133,9 +134,7 @@ function GmOnly({ label = "GM Only", children, className }: GmOnlyProps) {
       <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--error) tracking-widest mb-2">
         ⚠ {label}
       </p>
-      <div className="text-[length:var(--typo-body)] text-(--foreground-secondary)">
-        {children}
-      </div>
+      <div className="text-[length:var(--typo-body)] text-(--foreground-secondary)">{children}</div>
     </div>
   );
 }
@@ -170,18 +169,11 @@ function ImageSlot({ src, alt = "", position = "center", caption, className }: I
         )}
       >
         {src ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={src}
-            alt={alt}
-            className="w-full h-full object-cover"
-          />
+          <img src={src} alt={alt} className="w-full h-full object-cover" />
         ) : (
           /* Placeholder when no image is provided */
           <div className="w-full h-full flex flex-col items-center justify-center gap-2">
-            <span
-              className="font-pixel text-[length:var(--typo-label)] text-(--foreground-muted)/40 uppercase tracking-wider"
-            >
+            <span className="font-pixel text-[length:var(--typo-label)] text-(--foreground-muted)/40 uppercase tracking-wider">
               No Image
             </span>
             {/* Simple pixel decorative cross */}
