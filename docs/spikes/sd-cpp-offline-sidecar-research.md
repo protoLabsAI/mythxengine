@@ -141,7 +141,7 @@ at the output sizes we produce.
 2. **Benchmark `determine_best_k`** — 24× k-means on downsampled input should be fast but
    needs a real timing pass before committing to the approach.
 3. **Platform testing** — `fast_image_resize` SIMD paths on macOS ARM (Apple Silicon) vs. x86
-   Windows. Should be fine (crate has Neon support) but worth a smoke test.
+   Windows. This should be fine (crate has Neon support) but is worth a smoke test.
 
 ---
 
