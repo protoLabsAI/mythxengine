@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { flags } from "@/lib/flags";
 import { ChatPageClient } from "./ChatPageClient";
 
 export const metadata: Metadata = {
@@ -7,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function ChatRoute() {
+  if (!flags.chat) redirect("/");
   return <ChatPageClient />;
 }

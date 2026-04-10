@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { GameMenu, type MenuOption } from "@/components/menu";
 import { SettingsOverlay } from "@/components/settings/SettingsOverlay";
+import { flags } from "@/lib/flags";
 
 /**
  * HomeClient - Main menu with settings overlay
@@ -32,13 +33,17 @@ export function HomeClient() {
       href: "/image-gen",
       transitionStyle: "fade",
     },
-    {
-      id: "chat",
-      label: "CHAT",
-      description: "Talk with your GM Assistant",
-      href: "/chat",
-      transitionStyle: "fade",
-    },
+    ...(flags.chat
+      ? [
+          {
+            id: "chat",
+            label: "CHAT",
+            description: "Talk with your GM Assistant",
+            href: "/chat",
+            transitionStyle: "fade" as const,
+          },
+        ]
+      : []),
     {
       id: "settings",
       label: "SETTINGS",
