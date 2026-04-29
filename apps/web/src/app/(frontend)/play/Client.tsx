@@ -12,6 +12,7 @@ import { PixelWindow } from "@/components/fantasy";
 import { GameMenuLayout, PageHeader } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { type SessionData, type SessionStatus } from "@/components/play-hub";
+import { flags } from "@/lib/flags";
 
 // ─── API Schemas ────────────────────────────────────────────────────────────
 
@@ -200,28 +201,30 @@ export function PlayClient() {
                 </div>
               </PixelMotion>
             </Link>
-            <Link href="/multiplayer/new">
-              <PixelMotion
-                steps={4}
-                duration="fast"
-                whileHover={{ scale: 1.02 }}
-                className={cn(
-                  "flex items-center gap-3 p-3 h-full",
-                  "border-2 border-[var(--accent)]/40 bg-[var(--surface)]",
-                  "hover:border-[var(--accent)] cursor-pointer"
-                )}
-              >
-                <Icon name="ui-users" size="sm" className="text-[var(--accent)]" />
-                <div>
-                  <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
-                    Multiplayer
-                  </span>
-                  <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
-                    Play with friends
-                  </span>
-                </div>
-              </PixelMotion>
-            </Link>
+            {flags.multiplayer && (
+              <Link href="/multiplayer/new">
+                <PixelMotion
+                  steps={4}
+                  duration="fast"
+                  whileHover={{ scale: 1.02 }}
+                  className={cn(
+                    "flex items-center gap-3 p-3 h-full",
+                    "border-2 border-[var(--accent)]/40 bg-[var(--surface)]",
+                    "hover:border-[var(--accent)] cursor-pointer"
+                  )}
+                >
+                  <Icon name="ui-users" size="sm" className="text-[var(--accent)]" />
+                  <div>
+                    <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
+                      Multiplayer
+                    </span>
+                    <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
+                      Play with friends
+                    </span>
+                  </div>
+                </PixelMotion>
+              </Link>
+            )}
           </div>
 
           {/* Two-column: Sessions + Worlds */}
@@ -295,37 +298,39 @@ export function PlayClient() {
           </div>
 
           {/* Join Game */}
-          <PixelWindow title="JOIN GAME" variant="simple">
-            <div className="py-2 px-2 flex items-center justify-center gap-2">
-              <input
-                type="text"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.slice(0, 6))}
-                onKeyDown={(e) => e.key === "Enter" && handleJoinGame()}
-                placeholder="XXXXXX"
-                maxLength={6}
-                className={cn(
-                  typo.bodyPixel,
-                  "text-[var(--foreground)] text-center uppercase",
-                  "bg-[var(--background)] border-2 border-[var(--foreground-muted)]/40",
-                  "focus:border-[var(--primary)] focus:outline-none",
-                  "w-24 px-2 py-1 tracking-widest"
-                )}
-              />
-              <button
-                onClick={handleJoinGame}
-                disabled={joinCode.trim().length !== 6}
-                className={cn(
-                  typo.label,
-                  "px-3 py-1 border-2 border-[var(--primary)] text-[var(--primary)]",
-                  "hover:bg-[var(--primary)] hover:text-white",
-                  "disabled:opacity-30 disabled:cursor-not-allowed"
-                )}
-              >
-                JOIN
-              </button>
-            </div>
-          </PixelWindow>
+          {flags.multiplayer && (
+            <PixelWindow title="JOIN GAME" variant="simple">
+              <div className="py-2 px-2 flex items-center justify-center gap-2">
+                <input
+                  type="text"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.slice(0, 6))}
+                  onKeyDown={(e) => e.key === "Enter" && handleJoinGame()}
+                  placeholder="XXXXXX"
+                  maxLength={6}
+                  className={cn(
+                    typo.bodyPixel,
+                    "text-[var(--foreground)] text-center uppercase",
+                    "bg-[var(--background)] border-2 border-[var(--foreground-muted)]/40",
+                    "focus:border-[var(--primary)] focus:outline-none",
+                    "w-24 px-2 py-1 tracking-widest"
+                  )}
+                />
+                <button
+                  onClick={handleJoinGame}
+                  disabled={joinCode.trim().length !== 6}
+                  className={cn(
+                    typo.label,
+                    "px-3 py-1 border-2 border-[var(--primary)] text-[var(--primary)]",
+                    "hover:bg-[var(--primary)] hover:text-white",
+                    "disabled:opacity-30 disabled:cursor-not-allowed"
+                  )}
+                >
+                  JOIN
+                </button>
+              </div>
+            </PixelWindow>
+          )}
         </div>
       </div>
     </GameMenuLayout>

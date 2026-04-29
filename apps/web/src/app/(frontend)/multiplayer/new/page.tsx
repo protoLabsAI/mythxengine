@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { GameMenuLayout } from "@/components/layouts";
+import { flags } from "@/lib/flags";
 import MultiplayerWizardClient from "./MultiplayerWizardClient";
 
 function LoadingFallback() {
@@ -18,6 +20,7 @@ function LoadingFallback() {
 }
 
 export default function MultiplayerNewPage() {
+  if (!flags.multiplayer) redirect("/play");
   return (
     <Suspense fallback={<LoadingFallback />}>
       <MultiplayerWizardClient />
