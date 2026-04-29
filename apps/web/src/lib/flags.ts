@@ -1,16 +1,22 @@
 /**
  * Feature flags backed by NEXT_PUBLIC_ environment variables.
  *
- * `worldGen` and `chat` default ON — set to "false" to disable.
- * `multiplayer` defaults OFF — set to "true" to enable.
+ * `worldGen` defaults ON — set to "false" to disable.
+ * `chat`, `multiplayer`, `dev` default OFF — set to "true" to enable.
+ *
+ * `dev` gates the developer-facing surface: world browsing, world detail,
+ * image generation. The user-test build leaves this off so users only see
+ * the solo play flow.
  *
  * Usage in .env.local:
  *   NEXT_PUBLIC_FEATURE_WORLD_GEN=false
- *   NEXT_PUBLIC_FEATURE_CHAT=false
+ *   NEXT_PUBLIC_FEATURE_CHAT=true
  *   NEXT_PUBLIC_FEATURE_MULTIPLAYER=true
+ *   NEXT_PUBLIC_FEATURE_DEV=true
  */
 export const flags = {
   worldGen: process.env.NEXT_PUBLIC_FEATURE_WORLD_GEN !== "false",
-  chat: process.env.NEXT_PUBLIC_FEATURE_CHAT !== "false",
+  chat: process.env.NEXT_PUBLIC_FEATURE_CHAT === "true",
   multiplayer: process.env.NEXT_PUBLIC_FEATURE_MULTIPLAYER === "true",
+  dev: process.env.NEXT_PUBLIC_FEATURE_DEV === "true",
 } as const;

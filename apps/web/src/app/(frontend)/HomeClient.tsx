@@ -19,20 +19,24 @@ export function HomeClient() {
       href: "/play",
       transitionStyle: "scanline",
     },
-    {
-      id: "worlds",
-      label: "WORLDS",
-      description: "Browse and create world packs",
-      href: "/worlds",
-      transitionStyle: "wipe",
-    },
-    {
-      id: "image-gen",
-      label: "IMAGE GEN",
-      description: "Generate pixel art with AI",
-      href: "/image-gen",
-      transitionStyle: "fade",
-    },
+    ...(flags.dev
+      ? [
+          {
+            id: "worlds",
+            label: "WORLDS",
+            description: "Browse and create world packs",
+            href: "/worlds",
+            transitionStyle: "wipe" as const,
+          },
+          {
+            id: "image-gen",
+            label: "IMAGE GEN",
+            description: "Generate pixel art with AI",
+            href: "/image-gen",
+            transitionStyle: "fade" as const,
+          },
+        ]
+      : []),
     ...(flags.chat
       ? [
           {

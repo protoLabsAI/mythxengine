@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { flags } from "@/lib/flags";
 import { ImageGenClient } from "./ImageGenClient";
 
 export const metadata: Metadata = {
@@ -8,6 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default function ImageGenPage() {
+  if (!flags.dev) redirect("/play");
   return (
     <Suspense>
       <ImageGenClient />
