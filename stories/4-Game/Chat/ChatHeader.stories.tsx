@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { ChatHeader } from "@/components/chat/ChatHeader";
-import { fn } from "@storybook/test";
+import { fn } from "storybook/test";
 
 const meta: Meta<typeof ChatHeader> = {
   title: "4 Game/Chat/ChatHeader",

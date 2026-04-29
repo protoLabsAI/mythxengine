@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { PixelChatInput } from "@/components/chat/PixelChatInput";
-import { fn } from "@storybook/test";
+import { fn } from "storybook/test";
 
 /**
  * Pixel-art chat input component for the GlyphKit game interface.
