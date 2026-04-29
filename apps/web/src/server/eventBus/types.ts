@@ -45,33 +45,6 @@ export interface BusEvent<T = unknown> {
 }
 
 /**
- * Transition animation types — each maps to a CSS keyframe animation.
- * splash     → scanline wipe (CRT boot sequence)
- * combat     → white flash (impact)
- * exploration → fade (gentle crossfade)
- * dialogue   → slide-up (character entrance)
- * transition → dissolve (atmospheric blend)
- */
-export type TransitionAnimationType =
-  | "scanline"
-  | "flash"
-  | "fade"
-  | "slide-up"
-  | "dissolve";
-
-/**
- * Payload for PAGE_TRANSITION events
- */
-export interface PageTransitionPayload {
-  /** Animation to play when the new page opens */
-  transitionType: TransitionAnimationType;
-  /** The scene layout type that triggered the transition */
-  sceneType: string;
-  /** Act number of the new scene */
-  actNumber?: number;
-}
-
-/**
  * Event handler function
  */
 export type EventHandler<T = unknown> = (event: BusEvent<T>) => void | Promise<void>;
@@ -191,9 +164,6 @@ export const Channels = {
 
   /** Image generation requests channel (for service to receive) */
   imageGenRequests: () => "imagegen:requests" as const,
-
-  /** Scene/page transition events for a session */
-  scene: (sessionId: string) => `session:${sessionId}:scene` as const,
 };
 
 /**
@@ -261,9 +231,6 @@ export const EventTypes = {
   ACTION_ROUND_STARTED: "ACTION_ROUND_STARTED",
   ACTION_SUBMITTED: "ACTION_SUBMITTED",
   ACTION_ROUND_COMPLETE: "ACTION_ROUND_COMPLETE",
-
-  // Scene transition events (multiplayer page sync)
-  PAGE_TRANSITION: "PAGE_TRANSITION",
 } as const;
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes];
