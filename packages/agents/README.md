@@ -20,7 +20,7 @@ documented inline in their factory files.
 one-line campaign seed into a fully-cross-referenced `WorldContentPack`.
 The flow:
 
-```
+```text
 START
   ↓
 generateSeed                                  (single LLM call, produces
