@@ -166,7 +166,7 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
   const hp = data.hp ?? 0;
   const armor = data.armor ?? 0;
   const threat = data.threat ?? "standard";
-  const abilities = data.abilities ?? {};
+  const abilities = data.abilities;
   const attacks = Array.isArray(data.attacks) ? data.attacks : [];
   const specialAbilities = Array.isArray(data.specialAbilities) ? data.specialAbilities : [];
   const morale = data.morale ?? {};
@@ -175,25 +175,20 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
 
   const threatColor = THREAT_COLORS[threat] ?? THREAT_COLORS.standard;
 
+  // Render "—" instead of "0" when abilities are absent. The schema marks
+  // abilities optional precisely so minions and simple creatures can omit
+  // them — fabricating zeros makes "no stats" indistinguishable from "all
+  // zeros". This is the visibility-over-silent-failure pattern from Tier 1.
+  const fmtAbility = (n: number | undefined): string =>
+    n == null ? "—" : `${n >= 0 ? "+" : ""}${n}`;
+
   const statEntries = [
     { label: "HP", value: String(hp) },
     { label: "Armor", value: String(armor) },
-    {
-      label: "STR",
-      value: abilities.STR != null ? `${abilities.STR >= 0 ? "+" : ""}${abilities.STR}` : "0",
-    },
-    {
-      label: "AGI",
-      value: abilities.AGI != null ? `${abilities.AGI >= 0 ? "+" : ""}${abilities.AGI}` : "0",
-    },
-    {
-      label: "WIT",
-      value: abilities.WIT != null ? `${abilities.WIT >= 0 ? "+" : ""}${abilities.WIT}` : "0",
-    },
-    {
-      label: "CON",
-      value: abilities.CON != null ? `${abilities.CON >= 0 ? "+" : ""}${abilities.CON}` : "0",
-    },
+    { label: "STR", value: fmtAbility(abilities?.STR) },
+    { label: "AGI", value: fmtAbility(abilities?.AGI) },
+    { label: "WIT", value: fmtAbility(abilities?.WIT) },
+    { label: "CON", value: fmtAbility(abilities?.CON) },
   ];
 
   if (morale.threshold != null) {
