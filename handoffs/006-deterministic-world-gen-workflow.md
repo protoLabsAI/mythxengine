@@ -18,16 +18,17 @@ Replaced the tool-calling agent pattern for world generation with a deterministi
 
 ### Why This Change
 
-| Metric | Before (Agent) | After (Workflow) |
-|--------|----------------|------------------|
-| LLM calls | ~50+ | ~12 |
-| Token usage | ~100K+ | ~30K |
-| Parallelism | Sequential | 7+2 parallel |
-| Wave ordering | Prompt-dependent | Graph-enforced |
+| Metric        | Before (Agent)   | After (Workflow) |
+| ------------- | ---------------- | ---------------- |
+| LLM calls     | ~50+             | ~12              |
+| Token usage   | ~100K+           | ~30K             |
+| Parallelism   | Sequential       | 7+2 parallel     |
+| Wave ordering | Prompt-dependent | Graph-enforced   |
 
 ## Current State
 
 What has been completed:
+
 - [x] Created `world-gen-state.ts` with state annotation and reducers
 - [x] Created `world-gen-nodes.ts` with all 12 node functions
 - [x] Created `world-gen-workflow.ts` with graph builder using Send API
@@ -64,19 +65,20 @@ START → generateSeed → [7 parallel workers] → wave1Complete → [2 paralle
 ### Type Workaround
 
 The compiled StateGraph has a complex inferred type that exceeds TS serialization limits. Solved by:
+
 - Defining a simplified `WorldGenWorkflow` interface with just `invoke()` and `stream()`
 - Using type assertion in `createWorldGenWorkflow()`
 
 ## Key Files and Documentation
 
-| File | Purpose |
-|------|---------|
-| `packages/agents/src/graph/world-gen-state.ts` | State annotation with reducers for parallel collection |
-| `packages/agents/src/graph/world-gen-nodes.ts` | 12 node functions (seed, 7 wave1, wave1Complete, 2 wave2, assembly) |
-| `packages/agents/src/graph/world-gen-workflow.ts` | Graph definition with Send API dispatch |
-| `apps/web/src/app/api/generate/run/route.ts` | API endpoint using `createWorldGenWorkflow()` |
-| `apps/agent/src/world-gen.ts` | LangGraph server export |
-| `~/.claude/plans/stateful-stargazing-hollerith.md` | Original implementation plan |
+| File                                               | Purpose                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------- |
+| `packages/agents/src/graph/world-gen-state.ts`     | State annotation with reducers for parallel collection              |
+| `packages/agents/src/graph/world-gen-nodes.ts`     | 12 node functions (seed, 7 wave1, wave1Complete, 2 wave2, assembly) |
+| `packages/agents/src/graph/world-gen-workflow.ts`  | Graph definition with Send API dispatch                             |
+| `apps/web/src/app/api/generate/run/route.ts`       | API endpoint using `createWorldGenWorkflow()`                       |
+| `apps/agent/src/world-gen.ts`                      | LangGraph server export                                             |
+| `~/.claude/plans/stateful-stargazing-hollerith.md` | Original implementation plan                                        |
 
 ## Acceptance Criteria
 
@@ -100,3 +102,24 @@ The compiled StateGraph has a complex inferred type that exceeds TS serializatio
 3. **Verify content quality**: Review generated world pack for completeness
 4. **Performance measurement**: Compare generation time vs old approach
 5. **Consider cleanup**: Remove any unused parser code if generation succeeds
+
+---
+
+## 2026-04-30 update — superseded by current architecture
+
+This handoff captures the original deterministic-workflow migration
+(Feb 2026). The architecture has evolved substantially since then —
+notably:
+
+- **9 domains, not 8**: factions added as a third wave-2 worker (PR #244)
+- **Seed manifest coordination**: the seed step now pre-allocates
+  canonical IDs for every entity across all 9 domains. Wave generators
+  consume the manifest rather than inventing IDs in parallel (PR #245).
+- **Six-layer cross-reference defense**: prefix normalization,
+  structured-only encounter blocks, seed retry-with-feedback (parse +
+  count shortage), fuzzy-resolve against the manifest (PR #246, #247).
+
+For the current canonical reference see
+[`packages/agents/README.md`](../packages/agents/README.md).
+The "Open Questions" above (retry logic, parser fallbacks, content
+validation) are all addressed in the current architecture.
