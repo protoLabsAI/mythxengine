@@ -20,8 +20,23 @@ import {
   parseSituationsXML,
   parseArcsXML,
   parseFactionsXML,
+  resolveRef,
+  resolveRefs,
 } from "@rpg-mcp/tools";
-import { WorldContentPackSchema, type WorldContentPack, type WorldMeta } from "@rpg-mcp/worlds";
+import {
+  WorldContentPackSchema,
+  type WorldContentPack,
+  type WorldMeta,
+  type WorldSeed,
+  type WorldArchetype,
+  type WorldMonster,
+  type WorldEncounter,
+  type WorldLocation,
+  type WorldNPC,
+  type WorldFaction,
+  type WorldSituation,
+  type WorldArc,
+} from "@rpg-mcp/worlds";
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { getModelForRole } from "../config/llm-config.js";
 import {
@@ -207,6 +222,281 @@ function reassignIdsByPosition<T extends { id: string }>(
   return result;
 }
 
+/**
+ * Build a Set of canonical IDs from a list of seed entries. Used as
+ * the "manifest" parameter to `resolveRefs` for cross-ref fix-up.
+ */
+function manifestIds(seeds: ReadonlyArray<{ id: string }>): ReadonlySet<string> {
+  return new Set(seeds.map((s) => s.id));
+}
+
+/**
+ * Resolve a single ref against a manifest with the same trace logging
+ * the array helper provides. Returns null when the ref is unresolvable
+ * so callers can drop the field. The plain `resolveRef` from
+ * @rpg-mcp/tools is silent — this thin wrapper restores observability.
+ */
+function resolveSingleRef(
+  value: string,
+  manifest: ReadonlySet<string>,
+  context: string
+): string | null {
+  const result = resolveRef(value, manifest);
+  if (result.outcome === "fuzzy") {
+    console.warn(`[${context}] Fuzzy-resolved ref: ${result.original}→${result.resolved}`);
+  } else if (result.outcome === "missing") {
+    console.warn(`[${context}] Dropped unresolvable ref: ${result.original}`);
+  }
+  return result.resolved;
+}
+
+/**
+ * Patch cross-references on parsed entities against the seed manifest.
+ *
+ * Each entity has cross-refs to *other* domains (e.g. archetypes
+ * reference items, locations reference NPCs and encounters). The
+ * wave-1/wave-2 generators occasionally drift from the manifest IDs
+ * in subtle ways — typos like `nanoite-repair-paste` instead of
+ * `nanite-repair-paste`. `resolveRefs` does Levenshtein fuzzy match
+ * (≤ 2) to fix these in place; truly missing refs are dropped.
+ *
+ * Each function below takes the parsed entity list and the relevant
+ * domain manifests, and returns the patched list.
+ */
+
+function resolveArchetypeRefs(
+  archetypes: WorldArchetype[],
+  worldSeed: WorldSeed
+): WorldArchetype[] {
+  const itemMan = manifestIds(worldSeed.itemSeeds);
+  return archetypes.map((a) => ({
+    ...a,
+    startingItems: resolveRefs(a.startingItems, itemMan, `archetype:${a.id}.startingItems`),
+  }));
+}
+
+function resolveMonsterRefs(monsters: WorldMonster[], worldSeed: WorldSeed): WorldMonster[] {
+  const itemMan = manifestIds(worldSeed.itemSeeds);
+  return monsters.map((m) => ({
+    ...m,
+    loot: m.loot ? resolveRefs(m.loot, itemMan, `monster:${m.id}.loot`) : m.loot,
+  }));
+}
+
+function resolveEncounterRefs(
+  encounters: WorldEncounter[],
+  worldSeed: WorldSeed
+): WorldEncounter[] {
+  const monsterMan = manifestIds(worldSeed.monsterSeeds);
+  const npcMan = manifestIds(worldSeed.npcSeeds);
+  return encounters.map((e) => {
+    const next = { ...e };
+    if (next.combat?.monsters) {
+      const validMonsterIds = next.combat.monsters
+        .map((spawn) => {
+          const resolved = resolveSingleRef(
+            spawn.monsterId,
+            monsterMan,
+            `encounter:${e.id}.combat.monsters`
+          );
+          return resolved ? { ...spawn, monsterId: resolved } : null;
+        })
+        .filter((s): s is NonNullable<typeof s> => s !== null);
+      next.combat = { ...next.combat, monsters: validMonsterIds };
+    }
+    if (next.social?.npcIds) {
+      next.social = {
+        ...next.social,
+        npcIds: resolveRefs(next.social.npcIds, npcMan, `encounter:${e.id}.social.npcIds`),
+      };
+    }
+    return next;
+  });
+}
+
+function resolveLocationRefs(locations: WorldLocation[], worldSeed: WorldSeed): WorldLocation[] {
+  const locMan = manifestIds(worldSeed.locationSeeds);
+  const npcMan = manifestIds(worldSeed.npcSeeds);
+  const encMan = manifestIds(worldSeed.encounterSeeds);
+  return locations.map((l) => ({
+    ...l,
+    connections: resolveRefs(l.connections, locMan, `location:${l.id}.connections`),
+    encounters: resolveRefs(l.encounters, encMan, `location:${l.id}.encounters`),
+    npcs: resolveRefs(l.npcs, npcMan, `location:${l.id}.npcs`),
+  }));
+}
+
+function resolveNPCRefs(npcs: WorldNPC[], worldSeed: WorldSeed): WorldNPC[] {
+  const locMan = manifestIds(worldSeed.locationSeeds);
+  const npcMan = manifestIds(worldSeed.npcSeeds);
+  return npcs.map((n) => {
+    const next = { ...n };
+    if (next.locations) {
+      next.locations = resolveRefs(next.locations, locMan, `npc:${n.id}.locations`);
+    }
+    if (next.relationships) {
+      const fixed: Record<string, string> = {};
+      for (const [key, val] of Object.entries(next.relationships)) {
+        const resolved = resolveSingleRef(key, npcMan, `npc:${n.id}.relationships`);
+        if (resolved) fixed[resolved] = val;
+      }
+      next.relationships = Object.keys(fixed).length > 0 ? fixed : undefined;
+    }
+    return next;
+  });
+}
+
+function resolveFactionRefs(factions: WorldFaction[], worldSeed: WorldSeed): WorldFaction[] {
+  const locMan = manifestIds(worldSeed.locationSeeds);
+  const npcMan = manifestIds(worldSeed.npcSeeds);
+  const factionMan = manifestIds(worldSeed.factionSeeds);
+  return factions.map((f) => {
+    const next = { ...f };
+    next.territory = resolveRefs(f.territory, locMan, `faction:${f.id}.territory`);
+    next.keyMembers = resolveRefs(f.keyMembers, npcMan, `faction:${f.id}.keyMembers`);
+    if (f.relationships) {
+      // WorldFaction.relationships is required (z.record(...) not .optional()),
+      // so we keep it as `{}` even when all entries are unresolvable.
+      // (Compare WorldNPC.relationships, which is optional and can be undefined.)
+      const fixed: WorldFaction["relationships"] = {};
+      for (const [key, val] of Object.entries(f.relationships)) {
+        const resolved = resolveSingleRef(key, factionMan, `faction:${f.id}.relationships`);
+        if (resolved) fixed[resolved] = val;
+      }
+      next.relationships = fixed;
+    }
+    return next;
+  });
+}
+
+function resolveSituationRefs(
+  situations: WorldSituation[],
+  worldSeed: WorldSeed
+): WorldSituation[] {
+  const locMan = manifestIds(worldSeed.locationSeeds);
+  const npcMan = manifestIds(worldSeed.npcSeeds);
+  const sitMan = manifestIds(worldSeed.situationSeeds);
+  return situations.map((s) => {
+    const next = { ...s };
+    if (next.actors) {
+      next.actors = next.actors
+        .map((a) => {
+          const resolved = resolveSingleRef(a.entityId, npcMan, `situation:${s.id}.actors`);
+          return resolved ? { ...a, entityId: resolved } : null;
+        })
+        .filter((a): a is NonNullable<typeof a> => a !== null);
+    }
+    if (next.locations) {
+      const locs = next.locations;
+      next.locations = {
+        primary: resolveRefs(locs.primary ?? [], locMan, `situation:${s.id}.locations.primary`),
+        related: locs.related
+          ? resolveRefs(locs.related, locMan, `situation:${s.id}.locations.related`)
+          : locs.related,
+        details: locs.details,
+      };
+    }
+    // Outgoing leads point to other situations. Per LeadSchema, the
+    // discovery.sourceId can be an NPC, location, or item ID — we
+    // can't tell which from the schema alone, so leave it untouched
+    // here (the prompt should keep it consistent already; if it
+    // drifts, a separate per-domain pass would need to try multiple
+    // manifests).
+    if (next.outgoingLeads && next.outgoingLeads.length > 0) {
+      next.outgoingLeads = next.outgoingLeads
+        .map((lead) => {
+          const resolved = resolveSingleRef(
+            lead.targetSituationId,
+            sitMan,
+            `situation:${s.id}.outgoingLeads.targetSituationId`
+          );
+          return resolved ? { ...lead, targetSituationId: resolved } : null;
+        })
+        .filter((l): l is NonNullable<typeof l> => l !== null);
+    }
+    // entryPoints.directDiscovery may carry locationId / npcId — patch
+    // those domain-typed fields against their manifests.
+    if (next.entryPoints?.directDiscovery && next.entryPoints.directDiscovery.length > 0) {
+      next.entryPoints = {
+        ...next.entryPoints,
+        directDiscovery: next.entryPoints.directDiscovery.map((d) => {
+          const patched = { ...d };
+          if (d.locationId) {
+            const r = resolveSingleRef(
+              d.locationId,
+              locMan,
+              `situation:${s.id}.entryPoints.directDiscovery.locationId`
+            );
+            patched.locationId = r ?? undefined;
+          }
+          if (d.npcId) {
+            const r = resolveSingleRef(
+              d.npcId,
+              npcMan,
+              `situation:${s.id}.entryPoints.directDiscovery.npcId`
+            );
+            patched.npcId = r ?? undefined;
+          }
+          return patched;
+        }),
+      };
+    }
+    return next;
+  });
+}
+
+function resolveArcRefs(arcs: WorldArc[], worldSeed: WorldSeed): WorldArc[] {
+  const sitMan = manifestIds(worldSeed.situationSeeds);
+  return arcs.map((a) => {
+    const next = { ...a };
+    // Top-level situationIds — required field, the arc's defining membership
+    next.situationIds = resolveRefs(a.situationIds, sitMan, `arc:${a.id}.situationIds`);
+
+    if (next.structure) {
+      const struct = next.structure;
+      // climax & hub are optional. Drop them when unresolvable — leaving
+      // the original would ship a dangling cross-reference.
+      const climax = struct.climax
+        ? (resolveSingleRef(struct.climax, sitMan, `arc:${a.id}.structure.climax`) ?? undefined)
+        : undefined;
+      const hub = struct.hub
+        ? (resolveSingleRef(struct.hub, sitMan, `arc:${a.id}.structure.hub`) ?? undefined)
+        : undefined;
+
+      // entryPoints (situation IDs that begin the arc) — drop unresolvable
+      const entryPoints = struct.entryPoints
+        ? resolveRefs(struct.entryPoints, sitMan, `arc:${a.id}.structure.entryPoints`)
+        : struct.entryPoints;
+
+      // suggestedOrder — already handled, drop unresolvable
+      const suggestedOrder = struct.suggestedOrder
+        ? resolveRefs(struct.suggestedOrder, sitMan, `arc:${a.id}.structure.suggestedOrder`)
+        : struct.suggestedOrder;
+
+      // layers is keyed by situation ID — patch keys against the manifest
+      let layers = struct.layers;
+      if (layers) {
+        const fixed: Record<string, number> = {};
+        for (const [key, val] of Object.entries(layers)) {
+          const r = resolveSingleRef(key, sitMan, `arc:${a.id}.structure.layers`);
+          if (r) fixed[r] = val;
+        }
+        layers = Object.keys(fixed).length > 0 ? fixed : undefined;
+      }
+
+      next.structure = {
+        ...struct,
+        layers,
+        entryPoints,
+        climax,
+        hub,
+        suggestedOrder,
+      };
+    }
+    return next;
+  });
+}
+
 // ============================================================================
 // Seed Generation Node
 // ============================================================================
@@ -367,20 +657,15 @@ extras shown below).
   </arc_seeds>
 </seed>`;
 
-    const handler = createLangfuseHandler({
-      name: "world-gen:seed",
-      sessionId: packId,
-      metadata: { tier },
+    const worldSeed = await runSeedWithFeedback({
+      basePrompt: seedPrompt,
+      packId,
+      tier,
+      campaignSeed,
+      targets,
+      maxAttempts: 3,
+      delayMs: 1500,
     });
-    const model = getModel();
-    const response = await model.invoke(
-      [{ role: "user", content: seedPrompt }],
-      handler ? { callbacks: [handler] } : undefined
-    );
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const worldSeed = parseSeedXML(content, campaignSeed);
 
     await publishProgress(packId, "seed", 15, "World foundation complete", {
       name: worldSeed.name,
@@ -401,6 +686,151 @@ extras shown below).
       error: errorMsg,
     };
   }
+}
+
+/**
+ * Run the seed LLM call with feedback-driven retries.
+ *
+ * On parse error or count shortfall, append the failure reason to the
+ * next attempt's prompt and retry. Returns the first successful seed
+ * with both:
+ *   1. all 9 seed lists meeting their target count (off-by-one tolerance), and
+ *   2. valid Zod-parseable XML.
+ *
+ * Throws on exhaustion with the last error.
+ */
+async function runSeedWithFeedback(opts: {
+  basePrompt: string;
+  packId: string;
+  tier: "small" | "medium" | "large";
+  campaignSeed: string;
+  targets: (typeof SEED_TARGETS)[keyof typeof SEED_TARGETS];
+  maxAttempts: number;
+  delayMs: number;
+}): Promise<WorldSeed> {
+  let feedback = "";
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= opts.maxAttempts; attempt++) {
+    const promptForAttempt = feedback
+      ? `${opts.basePrompt}\n\n## CORRECTION REQUIRED\nYour previous attempt had this problem:\n${feedback}\n\nFix it and re-emit the FULL <seed>...</seed> XML. Do not output anything else.`
+      : opts.basePrompt;
+
+    // Step 1: invoke the model. Failures here are upstream (timeout,
+    // rate limit, auth) — they are NOT XML correction signals and must
+    // not be turned into "fix your XML" feedback for the next attempt.
+    let content: string;
+    try {
+      const handler = createLangfuseHandler({
+        name: "world-gen:seed",
+        sessionId: opts.packId,
+        metadata: { tier: opts.tier, attempt },
+      });
+      const model = getModel();
+      const response = await model.invoke(
+        [{ role: "user", content: promptForAttempt }],
+        handler ? { callbacks: [handler] } : undefined
+      );
+      content =
+        typeof response.content === "string" ? response.content : JSON.stringify(response.content);
+    } catch (err) {
+      lastError = err;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.warn(
+        `[generateSeedNode] Attempt ${attempt}/${opts.maxAttempts} provider error: ${errMsg}`
+      );
+      // Reset feedback — the previous attempt's correction (if any)
+      // wasn't the cause of this failure; don't carry it forward.
+      feedback = "";
+      if (attempt < opts.maxAttempts) {
+        await new Promise((r) => setTimeout(r, opts.delayMs));
+      }
+      continue;
+    }
+
+    // Step 2: parse + validate. Failures here ARE correction signals
+    // and become the next attempt's feedback block.
+    try {
+      const worldSeed = parseSeedXML(content, opts.campaignSeed);
+
+      // Validate counts. Tier targets are guidance for the seed prompt,
+      // not a hard cap — if the model produces MORE than the target
+      // (e.g. tier-small wants 8 monsters, model emits 10), we run with
+      // it. Wave nodes derive counts from manifest length, so the
+      // resulting world is consistent. Shortages are still flagged for
+      // retry since the wave generators expect at least target-1
+      // entries.
+      const shortages = checkSeedShortages(worldSeed, opts.targets);
+      if (shortages.length > 0) {
+        feedback = `Some seed lists were short. Produce EXACTLY the listed target counts:\n${shortages
+          .map((s) => `- ${s.field}: got ${s.got}, need ${s.target}`)
+          .join("\n")}`;
+        console.warn(
+          `[generateSeedNode] Attempt ${attempt}/${opts.maxAttempts} short: ${shortages.map((s) => `${s.field}=${s.got}/${s.target}`).join(", ")}`
+        );
+        lastError = new Error(`Seed count shortage on attempt ${attempt}`);
+        if (attempt < opts.maxAttempts) {
+          await new Promise((r) => setTimeout(r, opts.delayMs));
+        }
+        continue;
+      }
+
+      if (attempt > 1) {
+        console.log(`[generateSeedNode] Succeeded on attempt ${attempt}/${opts.maxAttempts}`);
+      }
+      return worldSeed;
+    } catch (err) {
+      lastError = err;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      feedback = `The XML parser rejected your output: ${errMsg}\n\nMake sure every required tag is present and the XML is well-formed.`;
+      console.warn(
+        `[generateSeedNode] Attempt ${attempt}/${opts.maxAttempts} parse failed: ${errMsg}`
+      );
+      if (attempt < opts.maxAttempts) {
+        await new Promise((r) => setTimeout(r, opts.delayMs));
+      }
+    }
+  }
+
+  throw lastError ?? new Error("Seed generation exhausted all attempts");
+}
+
+interface SeedShortage {
+  field: string;
+  got: number;
+  target: number;
+}
+
+/**
+ * Report any seed lists that are short of `target - 1` (off-by-one
+ * tolerance, matching the wave generators' threshold).
+ *
+ * Tier targets are guidance for the seed prompt, not a hard cap.
+ * Excesses pass through unchanged — the wave nodes pick up
+ * `worldSeed.<domain>Seeds.length` and the resulting pack is
+ * internally consistent. We only re-prompt on shortages.
+ */
+function checkSeedShortages(
+  seed: WorldSeed,
+  targets: (typeof SEED_TARGETS)[keyof typeof SEED_TARGETS]
+): SeedShortage[] {
+  const checks: Array<[string, number, number]> = [
+    ["archetype_seeds", seed.archetypeSeeds.length, targets.archetypes],
+    ["location_seeds", seed.locationSeeds.length, targets.locations],
+    ["npc_seeds", seed.npcSeeds.length, targets.npcs],
+    ["monster_seeds", seed.monsterSeeds.length, targets.monsters],
+    ["item_seeds", seed.itemSeeds.length, targets.items],
+    ["encounter_seeds", seed.encounterSeeds.length, targets.encounters],
+    ["faction_seeds", seed.factionSeeds.length, targets.factions],
+    ["situation_seeds", seed.situationSeeds.length, targets.situations],
+    ["arc_seeds", seed.arcSeeds.length, targets.arcs],
+  ];
+  const shortages: SeedShortage[] = [];
+  for (const [field, got, target] of checks) {
+    const minCount = target > 1 ? target - 1 : 1;
+    if (got < minCount) shortages.push({ field, got, target });
+  }
+  return shortages;
 }
 
 // ============================================================================
@@ -482,8 +912,9 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateArchetypesNode", targetCount: count }
     );
 
-    console.log(`[generateArchetypesNode] Generated ${archetypes.length} archetypes`);
-    return { archetypes };
+    const resolved = resolveArchetypeRefs(archetypes, worldSeed);
+    console.log(`[generateArchetypesNode] Generated ${resolved.length} archetypes`);
+    return { archetypes: resolved };
   } catch (error) {
     console.error("[generateArchetypesNode] Error after retries:", error);
     return { archetypes: [] };
@@ -567,8 +998,9 @@ Output ONLY valid XML in the <monsters> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode", targetCount: count }
     );
 
-    console.log(`[generateMonstersNode] Generated ${monsters.length} monsters`);
-    return { monsters };
+    const resolved = resolveMonsterRefs(monsters, worldSeed);
+    console.log(`[generateMonstersNode] Generated ${resolved.length} monsters`);
+    return { monsters: resolved };
   } catch (error) {
     console.error("[generateMonstersNode] Error after retries:", error);
     return { monsters: [] };
@@ -736,8 +1168,9 @@ Output ONLY valid XML in the <encounters> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateEncountersNode", targetCount: count }
     );
 
-    console.log(`[generateEncountersNode] Generated ${encounters.length} encounters`);
-    return { encounters };
+    const resolved = resolveEncounterRefs(encounters, worldSeed);
+    console.log(`[generateEncountersNode] Generated ${resolved.length} encounters`);
+    return { encounters: resolved };
   } catch (error) {
     console.error("[generateEncountersNode] Error after retries:", error);
     return { encounters: [] };
@@ -819,8 +1252,9 @@ Output ONLY valid XML in the <locations> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateLocationsNode", targetCount: count }
     );
 
-    console.log(`[generateLocationsNode] Generated ${locations.length} locations`);
-    return { locations };
+    const resolved = resolveLocationRefs(locations, worldSeed);
+    console.log(`[generateLocationsNode] Generated ${resolved.length} locations`);
+    return { locations: resolved };
   } catch (error) {
     console.error("[generateLocationsNode] Error after retries:", error);
     return { locations: [] };
@@ -904,8 +1338,9 @@ Output ONLY valid XML in the <npcs> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateNPCsNode", targetCount: count }
     );
 
-    console.log(`[generateNPCsNode] Generated ${npcs.length} NPCs`);
-    return { npcs };
+    const resolved = resolveNPCRefs(npcs, worldSeed);
+    console.log(`[generateNPCsNode] Generated ${resolved.length} NPCs`);
+    return { npcs: resolved };
   } catch (error) {
     console.error("[generateNPCsNode] Error after retries:", error);
     return { npcs: [] };
@@ -1141,8 +1576,9 @@ Output ONLY valid XML in the <situations> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateSituationsNode", targetCount: count }
     );
 
-    console.log(`[generateSituationsNode] Generated ${situations.length} situations`);
-    return { situations };
+    const resolved = resolveSituationRefs(situations, worldSeed);
+    console.log(`[generateSituationsNode] Generated ${resolved.length} situations`);
+    return { situations: resolved };
   } catch (error) {
     console.error("[generateSituationsNode] Error after retries:", error);
     return { situations: [] };
@@ -1238,8 +1674,9 @@ Output ONLY valid XML in the <arcs> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateArcsNode", targetCount: count }
     );
 
-    console.log(`[generateArcsNode] Generated ${arcs.length} arcs`);
-    return { arcs };
+    const resolved = resolveArcRefs(arcs, worldSeed);
+    console.log(`[generateArcsNode] Generated ${resolved.length} arcs`);
+    return { arcs: resolved };
   } catch (error) {
     console.error("[generateArcsNode] Error after retries:", error);
     return { arcs: [] };
@@ -1345,8 +1782,9 @@ Output ONLY valid XML in the <factions> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateFactionsNode", targetCount: count }
     );
 
-    console.log(`[generateFactionsNode] Generated ${factions.length} factions`);
-    return { factions };
+    const resolved = resolveFactionRefs(factions, worldSeed);
+    console.log(`[generateFactionsNode] Generated ${resolved.length} factions`);
+    return { factions: resolved };
   } catch (error) {
     console.error("[generateFactionsNode] Error after retries:", error);
     return { factions: [] };

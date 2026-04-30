@@ -150,7 +150,12 @@ export {
   tierContentCounts,
   inferTier,
   getRecommendedCount,
+  normalizeRef,
+  normalizeRefs,
+  resolveRef,
+  resolveRefs,
   type WorldTier,
+  type ResolveResult,
 } from "./manifest-helpers.js";
 
 // XML parsing utilities

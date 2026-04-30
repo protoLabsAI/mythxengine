@@ -52,6 +52,143 @@ export function normalizeRefs(refs: string[], prefix: string): string[] {
 }
 
 /**
+ * Compute Levenshtein distance between two strings using the standard
+ * O(m*n) dynamic programming approach.
+ *
+ * Used by `resolveRef` for fuzzy-matching slightly-misspelled entity
+ * IDs back to the canonical manifest (e.g. "item:nanoite-repair-paste"
+ * → "item:nanite-repair-paste"). Distance 1–2 catches typical typos
+ * (single-char insertion/deletion/substitution) without matching
+ * legitimately different IDs.
+ */
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+
+  // Two-row optimization
+  let prev = new Array(b.length + 1);
+  let curr = new Array(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(
+        prev[j] + 1, // deletion
+        curr[j - 1] + 1, // insertion
+        prev[j - 1] + cost // substitution
+      );
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[b.length];
+}
+
+/**
+ * Result of attempting to resolve a reference against a manifest.
+ *
+ * - `exact`: ref already matches a manifest entry; no change made
+ * - `fuzzy`: ref didn't match exactly but a single nearby manifest
+ *   entry (distance ≤ FUZZY_THRESHOLD) was substituted in
+ * - `missing`: no exact or fuzzy match — caller should drop the ref
+ *
+ * `original` and `resolved` are populated for `exact` and `fuzzy`
+ * outcomes; `resolved` is null for `missing`.
+ */
+export interface ResolveResult {
+  outcome: "exact" | "fuzzy" | "missing";
+  original: string;
+  resolved: string | null;
+}
+
+const FUZZY_THRESHOLD = 2;
+
+/**
+ * Resolve a reference against a manifest of valid IDs.
+ *
+ * 1. Exact match → return the original.
+ * 2. Levenshtein distance ≤ 2 to exactly one manifest entry → return
+ *    that entry as a substitution. Multiple equally-close matches
+ *    count as ambiguous and are treated as a miss to avoid silently
+ *    picking wrong.
+ * 3. Otherwise → miss.
+ *
+ * The caller decides what to do with each outcome. Typical use:
+ * keep `exact` and `fuzzy` (logging the latter), drop `missing`.
+ */
+export function resolveRef(ref: string, manifest: ReadonlySet<string>): ResolveResult {
+  if (manifest.has(ref)) {
+    return { outcome: "exact", original: ref, resolved: ref };
+  }
+
+  let bestDistance = FUZZY_THRESHOLD + 1;
+  let bestMatch: string | null = null;
+  let tied = false;
+
+  for (const candidate of manifest) {
+    const d = levenshtein(ref, candidate);
+    if (d < bestDistance) {
+      bestDistance = d;
+      bestMatch = candidate;
+      tied = false;
+    } else if (d === bestDistance) {
+      tied = true;
+    }
+  }
+
+  if (bestMatch && !tied && bestDistance <= FUZZY_THRESHOLD) {
+    return { outcome: "fuzzy", original: ref, resolved: bestMatch };
+  }
+  return { outcome: "missing", original: ref, resolved: null };
+}
+
+/**
+ * Resolve every reference in an array against a manifest, returning
+ * only the resolved IDs (exact + fuzzy). Missing refs are dropped.
+ *
+ * Logs a warning summary when fuzzy substitutions or drops occurred.
+ */
+export function resolveRefs(
+  refs: readonly string[],
+  manifest: ReadonlySet<string>,
+  context: string
+): string[] {
+  if (refs.length === 0) return [];
+  const out: string[] = [];
+  const fuzzy: Array<[string, string]> = [];
+  const missing: string[] = [];
+
+  for (const r of refs) {
+    const result = resolveRef(r, manifest);
+    if (result.outcome === "exact") {
+      out.push(result.resolved!);
+    } else if (result.outcome === "fuzzy") {
+      out.push(result.resolved!);
+      fuzzy.push([result.original, result.resolved!]);
+    } else {
+      missing.push(result.original);
+    }
+  }
+
+  if (fuzzy.length > 0) {
+    console.warn(
+      `[${context}] Fuzzy-resolved ${fuzzy.length} ref(s): ${fuzzy
+        .map(([from, to]) => `${from}→${to}`)
+        .join(", ")}`
+    );
+  }
+  if (missing.length > 0) {
+    console.warn(
+      `[${context}] Dropped ${missing.length} unresolvable ref(s): ${missing.join(", ")}`
+    );
+  }
+
+  return out;
+}
+
+/**
  * Get the entity ID, falling back to generating one from the name with the given prefix.
  */
 export function entityId(seed: { id?: string; name: string }, prefix: string): string {
