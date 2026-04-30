@@ -21,7 +21,12 @@ import {
   parseArcsXML,
   parseFactionsXML,
 } from "@rpg-mcp/tools";
-import { WorldContentPackSchema, type WorldContentPack, type WorldMeta } from "@rpg-mcp/worlds";
+import {
+  WorldContentPackSchema,
+  type WorldContentPack,
+  type WorldMeta,
+  type WorldSeed,
+} from "@rpg-mcp/worlds";
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 import { getModelForRole } from "../config/llm-config.js";
 import {
@@ -367,20 +372,15 @@ extras shown below).
   </arc_seeds>
 </seed>`;
 
-    const handler = createLangfuseHandler({
-      name: "world-gen:seed",
-      sessionId: packId,
-      metadata: { tier },
+    const worldSeed = await runSeedWithFeedback({
+      basePrompt: seedPrompt,
+      packId,
+      tier,
+      campaignSeed,
+      targets,
+      maxAttempts: 3,
+      delayMs: 1500,
     });
-    const model = getModel();
-    const response = await model.invoke(
-      [{ role: "user", content: seedPrompt }],
-      handler ? { callbacks: [handler] } : undefined
-    );
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const worldSeed = parseSeedXML(content, campaignSeed);
 
     await publishProgress(packId, "seed", 15, "World foundation complete", {
       name: worldSeed.name,
@@ -401,6 +401,121 @@ extras shown below).
       error: errorMsg,
     };
   }
+}
+
+/**
+ * Run the seed LLM call with feedback-driven retries.
+ *
+ * On parse error or count shortfall, append the failure reason to the
+ * next attempt's prompt and retry. Returns the first successful seed
+ * with both:
+ *   1. all 9 seed lists meeting their target count (off-by-one tolerance), and
+ *   2. valid Zod-parseable XML.
+ *
+ * Throws on exhaustion with the last error.
+ */
+async function runSeedWithFeedback(opts: {
+  basePrompt: string;
+  packId: string;
+  tier: "small" | "medium" | "large";
+  campaignSeed: string;
+  targets: (typeof SEED_TARGETS)[keyof typeof SEED_TARGETS];
+  maxAttempts: number;
+  delayMs: number;
+}): Promise<WorldSeed> {
+  let feedback = "";
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= opts.maxAttempts; attempt++) {
+    const promptForAttempt = feedback
+      ? `${opts.basePrompt}\n\n## CORRECTION REQUIRED\nYour previous attempt had this problem:\n${feedback}\n\nFix it and re-emit the FULL <seed>...</seed> XML. Do not output anything else.`
+      : opts.basePrompt;
+
+    try {
+      const handler = createLangfuseHandler({
+        name: "world-gen:seed",
+        sessionId: opts.packId,
+        metadata: { tier: opts.tier, attempt },
+      });
+      const model = getModel();
+      const response = await model.invoke(
+        [{ role: "user", content: promptForAttempt }],
+        handler ? { callbacks: [handler] } : undefined
+      );
+      const content =
+        typeof response.content === "string" ? response.content : JSON.stringify(response.content);
+
+      const worldSeed = parseSeedXML(content, opts.campaignSeed);
+
+      // Validate counts: all 9 domains must produce at least targetCount-1
+      // entries (off-by-one tolerance, same threshold the wave generators
+      // use). On shortfall, ask the LLM to fill the gaps.
+      const shortages = checkSeedCounts(worldSeed, opts.targets);
+      if (shortages.length > 0) {
+        feedback = `Some seed lists were short. Produce EXACTLY the listed target counts:\n${shortages
+          .map((s) => `- ${s.field}: got ${s.got}, need ${s.target}`)
+          .join("\n")}`;
+        console.warn(
+          `[generateSeedNode] Attempt ${attempt}/${opts.maxAttempts} short: ${shortages.map((s) => `${s.field}=${s.got}/${s.target}`).join(", ")}`
+        );
+        lastError = new Error(`Seed count shortage on attempt ${attempt}`);
+        if (attempt < opts.maxAttempts) {
+          await new Promise((r) => setTimeout(r, opts.delayMs));
+        }
+        continue;
+      }
+
+      if (attempt > 1) {
+        console.log(`[generateSeedNode] Succeeded on attempt ${attempt}/${opts.maxAttempts}`);
+      }
+      return worldSeed;
+    } catch (err) {
+      lastError = err;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      feedback = `The XML parser rejected your output: ${errMsg}\n\nMake sure every required tag is present and the XML is well-formed.`;
+      console.warn(
+        `[generateSeedNode] Attempt ${attempt}/${opts.maxAttempts} parse failed: ${errMsg}`
+      );
+      if (attempt < opts.maxAttempts) {
+        await new Promise((r) => setTimeout(r, opts.delayMs));
+      }
+    }
+  }
+
+  throw lastError ?? new Error("Seed generation exhausted all attempts");
+}
+
+interface SeedShortage {
+  field: string;
+  got: number;
+  target: number;
+}
+
+/**
+ * Off-by-one tolerance: accept count if `got >= target - 1` (matches
+ * the generateWithMinCount helper used by wave nodes).
+ */
+function checkSeedCounts(
+  seed: WorldSeed,
+  targets: (typeof SEED_TARGETS)[keyof typeof SEED_TARGETS]
+): SeedShortage[] {
+  const checks: Array<[string, number, number]> = [
+    ["archetype_seeds", seed.archetypeSeeds.length, targets.archetypes],
+    ["location_seeds", seed.locationSeeds.length, targets.locations],
+    ["npc_seeds", seed.npcSeeds.length, targets.npcs],
+    ["monster_seeds", seed.monsterSeeds.length, targets.monsters],
+    ["item_seeds", seed.itemSeeds.length, targets.items],
+    ["encounter_seeds", seed.encounterSeeds.length, targets.encounters],
+    ["faction_seeds", seed.factionSeeds.length, targets.factions],
+    ["situation_seeds", seed.situationSeeds.length, targets.situations],
+    ["arc_seeds", seed.arcSeeds.length, targets.arcs],
+  ];
+  const shortages: SeedShortage[] = [];
+  for (const [field, got, target] of checks) {
+    const minCount = target > 1 ? target - 1 : 1;
+    if (got < minCount) shortages.push({ field, got, target });
+  }
+  return shortages;
 }
 
 // ============================================================================
