@@ -81,36 +81,52 @@ Include these sections:
 ${(narrative?.openingScenes || []).map((s) => `- ${s}`).join("\n") || "- Suggest 3 compelling opening scenes"}
 
 3. SITUATIONS (story nodes)
-${situations.map((s) => `
+${situations
+  .map(
+    (s) => `
 ${s.name}:
 - Status: ${s.status}
 - Stakes: ${JSON.stringify(s.stakes)}
 - Actors: ${(s.actors || []).map((a) => a.entityId).join(", ") || "none"}
 - Clock: ${s.clock?.name || "none"}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 4. STORY ARCS
-${arcs.map((a) => `
+${arcs
+  .map(
+    (a) => `
 ${a.name}: ${a.description}
 - Central tension: ${a.tension.centralConflict}
 - Situations: ${a.situationIds.join(", ")}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 5. LOCATIONS (with secrets)
-${locations.map((l) => `
+${locations
+  .map(
+    (l) => `
 ${l.name} (${l.type}):
 - ${l.description}
 - Secrets: ${(l.secrets || []).join("; ") || "none"}
 - GM Notes: ${l.gmNotes || "none"}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 6. NPCs (full details)
-${npcs.map((n) => `
+${npcs
+  .map(
+    (n) => `
 ${n.name} (${n.narrativeRole}):
 - ${n.description}
 - Motivation: ${n.motivation}
 - Secrets: ${(n.secrets || []).join("; ") || "none"}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 7. ENCOUNTER TABLES
 - Random encounters by location
@@ -151,7 +167,9 @@ Include these sections:
 - What adventurers do here
 
 2. CHARACTER ARCHETYPES
-${archetypes.map((a) => `
+${archetypes
+  .map(
+    (a) => `
 ${a.name}
 - ${a.tagline}
 - ${a.description}
@@ -159,23 +177,36 @@ ${a.name}
 - Starting Abilities: STR ${a.starting.abilities.STR >= 0 ? "+" : ""}${a.starting.abilities.STR}, AGI ${a.starting.abilities.AGI >= 0 ? "+" : ""}${a.starting.abilities.AGI}, WIT ${a.starting.abilities.WIT >= 0 ? "+" : ""}${a.starting.abilities.WIT}, CON ${a.starting.abilities.CON >= 0 ? "+" : ""}${a.starting.abilities.CON}
 - HP: ${a.starting.hp}
 - Features: ${a.features.map((f) => f.name).join(", ")}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 3. KNOWN LOCATIONS
-${locations.map((l) => `
+${locations
+  .map(
+    (l) => `
 ${l.name} (${l.type}):
 - ${l.description}
 - Atmosphere: ${l.atmosphere || "mysterious"}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 4. KNOWN FIGURES
-${npcs.map((n) => `
+${npcs
+  .map(
+    (n) => `
 ${n.name}: ${n.narrativeRole}
 - ${n.description}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 5. EQUIPMENT CATALOG
-${items.slice(0, 20).map((i) => `- ${i.name}: ${i.description}`).join("\n")}
+${items
+  .slice(0, 20)
+  .map((i) => `- ${i.name}: ${i.description}`)
+  .join("\n")}
 
 6. QUICK REFERENCE
 - Difficulty levels
@@ -197,10 +228,15 @@ function buildBestiaryPrompt(pack: WorldContentPack): string {
     boss: monsters.filter((m) => m.threat === "boss"),
   };
 
-  const formatMonster = (m: typeof monsters[0]) => `
+  const formatAbilityLine = (m: (typeof monsters)[0]): string => {
+    if (!m.abilities) return "";
+    const sign = (n: number) => (n >= 0 ? "+" : "");
+    const a = m.abilities;
+    return `\nSTR ${sign(a.STR)}${a.STR} AGI ${sign(a.AGI)}${a.AGI} WIT ${sign(a.WIT)}${a.WIT} CON ${sign(a.CON)}${a.CON}`;
+  };
+  const formatMonster = (m: (typeof monsters)[0]) => `
 ${m.name} (${m.threat})
-HP: ${m.hp} | Armor: ${m.armor}
-STR ${m.abilities.STR >= 0 ? "+" : ""}${m.abilities.STR} AGI ${m.abilities.AGI >= 0 ? "+" : ""}${m.abilities.AGI} WIT ${m.abilities.WIT >= 0 ? "+" : ""}${m.abilities.WIT} CON ${m.abilities.CON >= 0 ? "+" : ""}${m.abilities.CON}
+HP: ${m.hp} | Armor: ${m.armor}${formatAbilityLine(m)}
 Attacks: ${m.attacks.map((a) => `${a.name} (${a.damage})`).join(", ")}
 ${m.specialAbilities?.length ? `Special: ${m.specialAbilities.join(", ")}` : ""}
 Tactics: ${m.tactics?.specialBehavior || "Standard combat"}
@@ -266,21 +302,31 @@ Include these sections:
 - Major powers and conflicts
 
 2. GEOGRAPHY
-${locations.map((l) => `
+${locations
+  .map(
+    (l) => `
 ${l.name}:
 - Type: ${l.type}
 - ${l.description}
 - Features: ${l.features?.join(", ") || "none listed"}
 - Connections: ${l.connections?.join(", ") || "isolated"}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 3. FACTIONS
-${factions.map((f) => `
+${
+  factions
+    .map(
+      (f) => `
 ${f.name}:
 - ${f.description}
 - Goals: ${f.goals?.join(", ") || "unknown"}
 - Resources: ${f.resources?.join(", ") || "unknown"}
-`).join("\n") || "Describe 3-5 major factions based on the world themes"}
+`
+    )
+    .join("\n") || "Describe 3-5 major factions based on the world themes"
+}
 
 4. CULTURES & PEOPLES
 - Who lives here
@@ -335,8 +381,7 @@ export const generateWorldBooksTool: MCPToolEntry = {
     }
 
     // Determine which books to generate (treat empty array as "all")
-    const requestedBooks =
-      input.books && input.books.length > 0 ? input.books : ["all"];
+    const requestedBooks = input.books && input.books.length > 0 ? input.books : ["all"];
     const generateAll = requestedBooks.includes("all");
     const booksToGenerate = generateAll
       ? (["gm", "player", "bestiary", "setting"] as const)
@@ -405,7 +450,16 @@ export const saveBookResultTool: MCPToolEntry = {
       },
       bookType: {
         type: "string",
-        enum: ["gm", "player", "bestiary", "setting", "items", "conditions", "encounters", "rulebook"],
+        enum: [
+          "gm",
+          "player",
+          "bestiary",
+          "setting",
+          "items",
+          "conditions",
+          "encounters",
+          "rulebook",
+        ],
         description: "Type of book being saved",
       },
       content: {
@@ -531,7 +585,7 @@ export const generateAppendiciesTool: MCPToolEntry = {
       switch (type) {
         case "items": {
           const items = Object.values(pack.items);
-          const formatItemStats = (i: typeof items[0]) => {
+          const formatItemStats = (i: (typeof items)[0]) => {
             if (i.weapon) return `Damage: ${i.weapon.damage}, ${i.weapon.ability}`;
             if (i.armor) return `DR: ${i.armor.damageReduction}`;
             if (i.consumable) return `Uses: ${i.consumable.uses}, Effect: ${i.consumable.effect}`;
@@ -547,11 +601,15 @@ Format each item with:
 - Cost/rarity
 
 Items:
-${items.map((i) => `
+${items
+  .map(
+    (i) => `
 ${i.name} (${i.kind})
 ${i.description}
 ${formatItemStats(i)}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 Organize by type with clear headers.`;
           break;
@@ -568,11 +626,15 @@ Format each condition with:
 - How to remove
 
 Conditions:
-${conditions.map((c) => `
+${conditions
+  .map(
+    (c) => `
 ${c.name}
 Effect: ${c.description}
 Duration: ${c.duration}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 Include a quick-reference table at the end.`;
           break;
@@ -589,11 +651,15 @@ Format encounters by type (combat/social/event):
 - Scaling notes
 
 Encounters:
-${encounters.map((e) => `
+${encounters
+  .map(
+    (e) => `
 ${e.name} (${e.type})
 ${e.description}
 GM Guidance: ${e.gmGuidance || "standard"}
-`).join("\n")}
+`
+  )
+  .join("\n")}
 
 Include random encounter tables by location.`;
           break;

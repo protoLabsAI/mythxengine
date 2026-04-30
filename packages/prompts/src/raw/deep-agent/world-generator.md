@@ -47,7 +47,8 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <archetype>
 <id>archetype:slug-name</id>
 <name>Display Name</name>
-<tagline>One-line concept</tagline>
+<tagline>One-line concept — what they DO at the table</tagline>
+<flavor>Short motto, signature phrase, or in-world saying about this archetype. Distinct from tagline — this is what the archetype says about themselves, not what the GM says about them.</flavor>
 <role>striker|defender|support|controller</role>
 <abilities><str>0</str><agi>0</agi><wit>0</wit><con>0</con></abilities>
 <hp_base>6</hp_base>
@@ -84,12 +85,21 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <id>npc:slug-name</id>
 <name>Full Name</name>
 <role>Their function in the world</role>
-<description>Physical appearance</description>
-<personality>How they act</personality>
-<motivation>What they want</motivation>
+<description>Physical appearance — the one detail a player would describe to another player</description>
+<personality>How they act, their voice, their tics</personality>
+<motivation>What they want and why; what they'd risk to get it</motivation>
 <location>location:where-found</location>
-<secrets><secret>Hidden information</secret></secrets>
-<connections><connection>npc:other-id</connection></connections>
+<dialogue_hints>
+  <hint>A specific phrase, question, or topic they raise. Use direct quotes when possible — this is what the GM says at the table, not voice notes.</hint>
+  <hint>Another concrete dialogue beat. At least 2.</hint>
+</dialogue_hints>
+<relationships>
+  <relationship>
+    <id>npc:other-id</id>
+    <description>The narrative tie — power asymmetry, debt, shared secret, rivalry. NOT just "Connected".</description>
+  </relationship>
+</relationships>
+<secrets><secret>Hidden information that changes the situation if revealed</secret></secrets>
 </npc>
 </npcs>
 ```
@@ -104,9 +114,25 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <threat_tier>minion|standard|elite|boss</threat_tier>
 <hp>8</hp>
 <damage>1d6</damage>
-<description>Appearance and behavior</description>
-<tactics>How it fights</tactics>
-<special_abilities><ability><name>Name</name><description>Effect</description></ability></special_abilities>
+<abilities>
+  <str>0</str>
+  <agi>0</agi>
+  <wit>0</wit>
+  <con>0</con>
+</abilities>
+<description>Physical appearance and what makes them visually distinct</description>
+<encounter_text>The narrative beat when players first see this creature — read-aloud-able prose, distinct from description</encounter_text>
+<lore>What this creature does in the world when not in combat — its ecology, what it eats, where it sleeps, what it fears</lore>
+<tactics>How it fights, range preference, target priority</tactics>
+<attacks>
+  <attack>
+    <name>Attack name</name>
+    <ability>STR|AGI|WIT|CON</ability>
+    <damage>1d6</damage>
+    <flavor>Sensory description of the attack — what players see, hear, feel when it lands</flavor>
+  </attack>
+</attacks>
+<special_abilities><ability><name>Name</name><description>Effect, including trigger and any cost or limit</description></ability></special_abilities>
 <loot><item>item:dropped-item</item></loot>
 </monster>
 </monsters>
@@ -120,8 +146,13 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <id>item:slug-name</id>
 <name>Display Name</name>
 <type>weapon|armor|consumable|tool|treasure</type>
-<description>What it looks like</description>
-<mechanical_effect>Game mechanics</mechanical_effect>
+<description>What it looks like — the most distinctive sensory detail</description>
+<mechanical_effect>Game mechanics — what rolls or actions it enables, costs, limits</mechanical_effect>
+<flavor>One-line evocative line — provenance, rumor, joke, threat. NOT a rarity tier.</flavor>
+<tags>
+  <tag>keyword</tag>
+  <tag>another keyword</tag>
+</tags>
 <value>gold value or rarity</value>
 </item>
 </items>

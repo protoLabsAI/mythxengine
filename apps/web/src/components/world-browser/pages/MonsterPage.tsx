@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { Fragment, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
 
@@ -126,9 +126,16 @@ function EditableText({
     <span
       role="button"
       tabIndex={0}
-      onClick={() => { setDraft(value); setEditing(true); }}
+      onClick={() => {
+        setDraft(value);
+        setEditing(true);
+      }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDraft(value); setEditing(true); }
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setDraft(value);
+          setEditing(true);
+        }
       }}
       title="Click to edit"
       className={cn(
@@ -171,10 +178,22 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
   const statEntries = [
     { label: "HP", value: String(hp) },
     { label: "Armor", value: String(armor) },
-    { label: "STR", value: abilities.STR != null ? `${abilities.STR >= 0 ? "+" : ""}${abilities.STR}` : "0" },
-    { label: "AGI", value: abilities.AGI != null ? `${abilities.AGI >= 0 ? "+" : ""}${abilities.AGI}` : "0" },
-    { label: "WIT", value: abilities.WIT != null ? `${abilities.WIT >= 0 ? "+" : ""}${abilities.WIT}` : "0" },
-    { label: "CON", value: abilities.CON != null ? `${abilities.CON >= 0 ? "+" : ""}${abilities.CON}` : "0" },
+    {
+      label: "STR",
+      value: abilities.STR != null ? `${abilities.STR >= 0 ? "+" : ""}${abilities.STR}` : "0",
+    },
+    {
+      label: "AGI",
+      value: abilities.AGI != null ? `${abilities.AGI >= 0 ? "+" : ""}${abilities.AGI}` : "0",
+    },
+    {
+      label: "WIT",
+      value: abilities.WIT != null ? `${abilities.WIT >= 0 ? "+" : ""}${abilities.WIT}` : "0",
+    },
+    {
+      label: "CON",
+      value: abilities.CON != null ? `${abilities.CON >= 0 ? "+" : ""}${abilities.CON}` : "0",
+    },
   ];
 
   if (morale.threshold != null) {
@@ -219,7 +238,12 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
 
         {description && (
           <p className="mt-3 text-[length:var(--typo-body)] text-(--foreground) leading-relaxed">
-            <EditableText value={description} field="description" onSave={onFieldChange} multiline />
+            <EditableText
+              value={description}
+              field="description"
+              onSave={onFieldChange}
+              multiline
+            />
           </p>
         )}
       </div>
@@ -252,20 +276,32 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
             </thead>
             <tbody>
               {attacks.map((attack, idx) => (
-                <tr key={idx} className="border-b border-(--accent)/10">
-                  <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground) py-1.5 pr-2">
-                    {attack.name}
-                  </td>
-                  <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground-muted) py-1.5 pr-2">
-                    {attack.ability ?? "—"}
-                  </td>
-                  <td className="font-pixel text-[length:var(--typo-body)] text-(--accent) py-1.5 pr-2">
-                    {attack.damage ?? "—"}
-                  </td>
-                  <td className="font-pixel text-[length:var(--typo-secondary)] text-(--foreground-muted) py-1.5">
-                    {attack.properties?.join(", ") ?? "—"}
-                  </td>
-                </tr>
+                <Fragment key={idx}>
+                  <tr className={attack.flavor ? "" : "border-b border-(--accent)/10"}>
+                    <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground) py-1.5 pr-2">
+                      {attack.name}
+                    </td>
+                    <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground-muted) py-1.5 pr-2">
+                      {attack.ability ?? "—"}
+                    </td>
+                    <td className="font-pixel text-[length:var(--typo-body)] text-(--accent) py-1.5 pr-2">
+                      {attack.damage ?? "—"}
+                    </td>
+                    <td className="font-pixel text-[length:var(--typo-secondary)] text-(--foreground-muted) py-1.5">
+                      {attack.properties?.join(", ") ?? "—"}
+                    </td>
+                  </tr>
+                  {attack.flavor && (
+                    <tr className="border-b border-(--accent)/10">
+                      <td
+                        colSpan={4}
+                        className="font-pixel text-[length:var(--typo-secondary)] italic text-(--foreground-muted) pb-2 pl-2"
+                      >
+                        {attack.flavor}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -282,7 +318,9 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
             {specialAbilities.map((ability, idx) => (
               <li key={idx} className="flex gap-2">
                 <span className="font-pixel text-(--accent) text-[8px] mt-1 select-none">✦</span>
-                <span className="text-[length:var(--typo-body)] text-(--foreground)">{ability}</span>
+                <span className="text-[length:var(--typo-body)] text-(--foreground)">
+                  {ability}
+                </span>
               </li>
             ))}
           </ul>
@@ -308,7 +346,12 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
                 Encounter
               </p>
               <p className="text-[length:var(--typo-body)] text-(--foreground-muted) leading-relaxed italic">
-                <EditableText value={encounterText} field="encounterText" onSave={onFieldChange} multiline />
+                <EditableText
+                  value={encounterText}
+                  field="encounterText"
+                  onSave={onFieldChange}
+                  multiline
+                />
               </p>
             </div>
           )}
@@ -318,7 +361,12 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
                 Defeat
               </p>
               <p className="text-[length:var(--typo-body)] text-(--foreground-muted) leading-relaxed italic">
-                <EditableText value={deathText} field="deathText" onSave={onFieldChange} multiline />
+                <EditableText
+                  value={deathText}
+                  field="deathText"
+                  onSave={onFieldChange}
+                  multiline
+                />
               </p>
             </div>
           )}
@@ -337,13 +385,17 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
             )}
             {tactics.targetPriority && (
               <>
-                <dt className="font-pixel text-[8px] uppercase text-(--foreground-muted)">Target</dt>
+                <dt className="font-pixel text-[8px] uppercase text-(--foreground-muted)">
+                  Target
+                </dt>
                 <dd className="text-[length:var(--typo-body)]">{tactics.targetPriority}</dd>
               </>
             )}
             {tactics.specialBehavior && (
               <>
-                <dt className="font-pixel text-[8px] uppercase text-(--foreground-muted)">Behavior</dt>
+                <dt className="font-pixel text-[8px] uppercase text-(--foreground-muted)">
+                  Behavior
+                </dt>
                 <dd className="text-[length:var(--typo-body)]">{tactics.specialBehavior}</dd>
               </>
             )}

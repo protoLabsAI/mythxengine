@@ -178,10 +178,10 @@ Output a JSON object:
           "ability": "STR|AGI|WIT|CON",
           "damage": "d6",
           "properties": ["optional", "tags"],
-          "flavor": "Narrative description of the attack"
+          "flavor": "Sensory description — what players see/hear/feel when it lands. Required, not optional."
         }
       ],
-      "specialAbilities": ["Description of special ability"],
+      "specialAbilities": ["Effect including trigger and any cost or limit"],
       "morale": {
         "threshold": 5,
         "checkWhen": "belowHalfHP|allyDies|firstHit|never",
@@ -192,8 +192,8 @@ Output a JSON object:
         "targetPriority": "weakest|strongest|nearest|random",
         "specialBehavior": "Optional tactical notes"
       },
-      "lore": "World lore about this creature",
-      "encounterText": "Narrative text when first encountered",
+      "lore": "What this creature does in the world when not in combat — its ecology, what it eats, where it sleeps, what it fears. Not optional flavor; this is what the GM telegraphs to players.",
+      "encounterText": "The read-aloud-able narrative beat when players first see this creature. Distinct from description (which is what they look like) — encounterText is what the GM says at the table.",
       "deathText": "Narrative text when defeated"
     }
   ]

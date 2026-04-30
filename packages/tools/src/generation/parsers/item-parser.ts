@@ -59,7 +59,6 @@ export function parseItemsXML(output: string): WorldItem[] {
 
     // Get mechanical effect (from prompt format)
     const mechanicalEffect = extractTag(block, "mechanical_effect") ?? "";
-    const value = extractTag(block, "value") ?? "";
 
     // Parse weapon properties if present (legacy detailed format)
     const weaponBlock = extractTag(block, "weapon");
@@ -124,7 +123,10 @@ export function parseItemsXML(output: string): WorldItem[] {
       name: extractRequiredTag(block, "name"),
       kind,
       description,
-      flavor: extractTag(block, "flavor") ?? value ?? "",
+      // No fallback to <value>. Flavor is one-line evocative prose
+      // (provenance, rumor, threat); value is rarity/price. Conflating
+      // them filled flavor with strings like "Rare" — visible junk.
+      flavor: extractTag(block, "flavor") ?? "",
       tags,
       slots: extractOptionalInt(block, "slots") ?? 1,
       weapon,

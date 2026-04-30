@@ -153,7 +153,7 @@ Output a JSON object:
     {
       "id": "archetype:slug-name",
       "name": "Archetype Name",
-      "tagline": "Short hook",
+      "tagline": "One-line concept — what they DO at the table",
       "description": "2-3 sentences describing the archetype",
       "visualDescription": "One sentence physical appearance for image generation",
       "starting": {
@@ -163,11 +163,11 @@ Output a JSON object:
       },
       "startingItems": ["item:weapon-id", "item:armor-id", "item:gear-id"],
       "features": [
-        { "id": "feature:feature-id", "name": "Feature Name", "description": "What it does" }
+        { "id": "feature:feature-id", "name": "Feature Name", "description": "What it does — include trigger and any cost or limit" }
       ],
       "playstyle": "How to play this archetype effectively",
       "background": "Lore and backstory for this archetype",
-      "flavor": "Evocative one-liner"
+      "flavor": "Short motto, signature phrase, or in-world saying about this archetype. Distinct from tagline — what the archetype says about themselves."
     }
   ]
 }
