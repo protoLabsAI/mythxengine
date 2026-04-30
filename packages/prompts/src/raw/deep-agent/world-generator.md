@@ -160,7 +160,7 @@ is no longer supported.
   <negotiable>true|false</negotiable>
 </social>
 
-<!-- Include this block ONLY when type=exploration or type=puzzle -->
+<!-- Include this block ONLY when type=exploration, type=puzzle, or type=event -->
 <event>
   <choices>
     <choice>

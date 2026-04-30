@@ -152,40 +152,41 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
         };
       }
     } else if (type === "event") {
+      // Event-type encounters require non-empty `choices` to satisfy Zod.
+      // Try the structured form; fall back to a synthesized "investigate"
+      // choice when the block is missing OR present-but-empty.
       const eventBlock = extractTag(block, "event");
+      let parsedChoices: NonNullable<WorldEncounter["event"]>["choices"] = [];
       if (eventBlock) {
         const choicesListBlock = extractTag(eventBlock, "choices") ?? "";
-        event = {
-          choices: extractAllTags(choicesListBlock, "choice").map((choiceBlock) => {
-            const testBlock = extractTag(choiceBlock, "test");
-            return {
-              text: extractTag(choiceBlock, "text") ?? "",
-              test: testBlock
-                ? {
-                    ability: parseAbility(extractTag(testBlock, "ability")),
-                    difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
-                  }
-                : undefined,
-              successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
-              failureOutcome: extractTag(choiceBlock, "failure_outcome"),
-            };
-          }),
-        };
-      } else {
-        // Event-type encounters require non-empty `choices` to satisfy
-        // Zod. Synthesize a single "investigate" choice rather than fail
-        // validation when the LLM omits the block.
-        event = {
-          choices: [
-            {
-              text: "Investigate",
-              test: undefined,
-              successOutcome: outcomes[0] ?? "You succeed",
-              failureOutcome: undefined,
-            },
-          ],
-        };
+        parsedChoices = extractAllTags(choicesListBlock, "choice").map((choiceBlock) => {
+          const testBlock = extractTag(choiceBlock, "test");
+          return {
+            text: extractTag(choiceBlock, "text") ?? "",
+            test: testBlock
+              ? {
+                  ability: parseAbility(extractTag(testBlock, "ability")),
+                  difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
+                }
+              : undefined,
+            successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
+            failureOutcome: extractTag(choiceBlock, "failure_outcome"),
+          };
+        });
       }
+      event = {
+        choices:
+          parsedChoices.length > 0
+            ? parsedChoices
+            : [
+                {
+                  text: "Investigate",
+                  test: undefined,
+                  successOutcome: outcomes[0] ?? "You succeed",
+                  failureOutcome: undefined,
+                },
+              ],
+      };
     }
 
     const description = extractTag(block, "description") ?? "";
