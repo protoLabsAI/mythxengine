@@ -51,76 +51,92 @@ export const WorldSeedSchema = z
     /** Core story conflict */
     coreConflict: z.string(),
 
-    /** Initial archetype names/concepts */
+    /**
+     * Pre-allocated seed entries with canonical IDs.
+     *
+     * Every seed list is required (not optional) and every entry has a
+     * non-optional `id`. The seed parser fills `id` deterministically via
+     * `slugify(name)` so wave-1 / wave-2 generators have a stable ID
+     * manifest to reference. This is what prevents the "archetypes name
+     * items the items generator never created" class of cross-reference
+     * bug — the IDs are coordinated upfront.
+     */
+
     archetypeSeeds: z.array(
       z.object({
-        id: z.string().optional(),
+        id: z.string(),
         name: z.string(),
         concept: z.string(),
       })
     ),
 
-    /** Initial location names/concepts */
     locationSeeds: z.array(
       z.object({
-        id: z.string().optional(),
+        id: z.string(),
         name: z.string(),
         concept: z.string(),
       })
     ),
 
-    /** Initial NPC names/concepts */
     npcSeeds: z.array(
       z.object({
-        id: z.string().optional(),
+        id: z.string(),
         name: z.string(),
         concept: z.string(),
       })
     ),
 
-    /** Initial monster names/concepts */
     monsterSeeds: z.array(
       z.object({
-        id: z.string().optional(),
+        id: z.string(),
         name: z.string(),
         concept: z.string(),
         threat: z.enum(["minion", "standard", "elite", "boss"]),
       })
     ),
 
-    /** Initial item names/concepts */
-    itemSeeds: z
-      .array(
-        z.object({
-          id: z.string().optional(),
-          name: z.string(),
-          kind: z.string().optional(),
-        })
-      )
-      .optional(),
+    itemSeeds: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        kind: z.enum(["weapon", "armor", "consumable", "tool", "treasure"]).optional(),
+      })
+    ),
 
-    /** Initial situation names/concepts (Alexandrian node-based design) */
-    situationSeeds: z
-      .array(
-        z.object({
-          id: z.string().optional(),
-          name: z.string(),
-          concept: z.string(),
-          urgency: z.enum(["low", "medium", "high", "critical"]).optional(),
-        })
-      )
-      .optional(),
+    encounterSeeds: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        concept: z.string(),
+        type: z.enum(["combat", "social", "exploration", "puzzle"]).optional(),
+      })
+    ),
 
-    /** Initial arc names/concepts (clusters of situations) */
-    arcSeeds: z
-      .array(
-        z.object({
-          name: z.string(),
-          concept: z.string(),
-          structure: z.enum(["funnel", "layer_cake", "hub_spoke", "chain", "web"]).optional(),
-        })
-      )
-      .optional(),
+    factionSeeds: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        concept: z.string(),
+      })
+    ),
+
+    situationSeeds: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        concept: z.string(),
+        urgency: z.enum(["low", "medium", "high", "critical"]).optional(),
+      })
+    ),
+
+    arcSeeds: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        concept: z.string(),
+        structure: z.enum(["funnel", "layer_cake", "hub_spoke", "chain", "web"]).optional(),
+      })
+    ),
 
     /** Optional rules configuration */
     rules: z.unknown().optional(),

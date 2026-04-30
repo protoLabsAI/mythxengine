@@ -2,9 +2,17 @@
  * World Seed XML Parser
  *
  * Parses XML output for world seed into WorldSeed schema.
+ *
+ * IDs are deterministically generated from the LLM-emitted names via
+ * `slugify`. The LLM should NOT emit `<id>` tags inside seed entries —
+ * the prompt explicitly tells it not to. We strip any IDs the LLM
+ * happens to emit and replace them with canonical `<prefix>:<slug>` IDs
+ * so the downstream wave-1 / wave-2 generators have a stable manifest
+ * to reference.
  */
 
 import { WorldSeedSchema, type WorldSeed } from "@rpg-mcp/worlds";
+import { slugify } from "../manifest-helpers.js";
 import {
   extractRequiredTag,
   extractTag,
@@ -26,91 +34,35 @@ const TECHNOLOGY_LEVEL_VALUES = [
 const SUPERNATURAL_PRESENCE_VALUES = ["subtle", "common", "pervasive"] as const;
 const THREAT_VALUES = ["minion", "standard", "elite", "boss"] as const;
 const URGENCY_VALUES = ["low", "medium", "high", "critical"] as const;
-const STRUCTURE_VALUES = [
-  "funnel",
-  "layer_cake",
-  "hub_spoke",
-  "chain",
-  "web",
-] as const;
+const STRUCTURE_VALUES = ["funnel", "layer_cake", "hub_spoke", "chain", "web"] as const;
+const ITEM_KIND_VALUES = ["weapon", "armor", "consumable", "tool", "treasure"] as const;
+const ENCOUNTER_TYPE_VALUES = ["combat", "social", "exploration", "puzzle"] as const;
+
+/**
+ * Build a canonical ID for a seed entry.
+ *
+ * Names are uniquified by appending `-2`, `-3`, ... when the same slug
+ * appears more than once within a domain — duplicate names from the
+ * LLM shouldn't collapse into a single manifest entry.
+ */
+function makeIdAllocator(prefix: string): (name: string) => string {
+  const seen = new Map<string, number>();
+  return (name: string) => {
+    const baseSlug = slugify(name) || "unnamed";
+    const count = (seen.get(baseSlug) ?? 0) + 1;
+    seen.set(baseSlug, count);
+    const slug = count === 1 ? baseSlug : `${baseSlug}-${count}`;
+    return `${prefix}:${slug}`;
+  };
+}
 
 /**
  * Parse a world seed from XML output.
  *
- * Expected format:
- * ```xml
- * <seed>
- *   <id>world:noir-city</id>
- *   <name>Noir City</name>
- *   <tagline>Where shadows hide secrets</tagline>
- *   <core_conflict>The city teeters on the brink of gang war...</core_conflict>
- *
- *   <aesthetic>
- *     <visual_style>Rain-slicked streets, neon lights, and smoky bars</visual_style>
- *     <tone>Gritty, morally ambiguous, tension-filled</tone>
- *     <themes>
- *       <theme>Corruption</theme>
- *       <theme>Redemption</theme>
- *     </themes>
- *     <inspirations>
- *       <inspiration>Blade Runner</inspiration>
- *       <inspiration>Chinatown</inspiration>
- *     </inspirations>
- *   </aesthetic>
- *
- *   <settings>
- *     <lethality>high</lethality>
- *     <magic_level>rare</magic_level>
- *     <technology_level>industrial</technology_level>
- *     <supernatural_presence>subtle</supernatural_presence>
- *   </settings>
- *
- *   <archetype_seeds>
- *     <archetype>
- *       <name>Private Eye</name>
- *       <concept>A hardboiled detective seeking truth in a city of lies</concept>
- *     </archetype>
- *   </archetype_seeds>
- *
- *   <location_seeds>
- *     <location>
- *       <name>The Rusty Anchor</name>
- *       <concept>A dockside bar where information flows like whiskey</concept>
- *     </location>
- *   </location_seeds>
- *
- *   <npc_seeds>
- *     <npc>
- *       <name>Vince "The Shadow" Morello</name>
- *       <concept>Crime boss with a veneer of respectability</concept>
- *     </npc>
- *   </npc_seeds>
- *
- *   <monster_seeds>
- *     <monster>
- *       <name>Street Thug</name>
- *       <concept>Low-level muscle for hire</concept>
- *       <threat>minion</threat>
- *     </monster>
- *   </monster_seeds>
- *
- *   <situation_seeds>
- *     <situation>
- *       <name>The Missing Heiress</name>
- *       <concept>A wealthy family's daughter has vanished</concept>
- *       <urgency>medium</urgency>
- *     </situation>
- *   </situation_seeds>
- *
- *   <arc_seeds>
- *     <arc>
- *       <name>City on Fire</name>
- *       <concept>Gang war threatens to consume everything</concept>
- *       <structure>funnel</structure>
- *     </arc>
- *   </arc_seeds>
- * </seed>
- * ```
+ * The seed must contain seed lists for ALL nine domains (archetypes,
+ * locations, npcs, monsters, items, encounters, factions, situations,
+ * arcs). Empty lists are tolerated by the parser but will cause the
+ * seed retry loop to fire (see generateSeedNode).
  */
 export function parseSeedXML(output: string, campaignSeed: string): WorldSeed {
   const seedBlock = extractRequiredTag(output, "seed");
@@ -121,10 +73,7 @@ export function parseSeedXML(output: string, campaignSeed: string): WorldSeed {
     visualStyle: extractRequiredTag(aestheticBlock, "visual_style"),
     tone: extractRequiredTag(aestheticBlock, "tone"),
     themes: extractAllTags(extractRequiredTag(aestheticBlock, "themes"), "theme"),
-    inspirations: extractAllTags(
-      extractRequiredTag(aestheticBlock, "inspirations"),
-      "inspiration"
-    ),
+    inspirations: extractAllTags(extractRequiredTag(aestheticBlock, "inspirations"), "inspiration"),
   };
 
   // Parse settings
@@ -144,62 +93,119 @@ export function parseSeedXML(output: string, campaignSeed: string): WorldSeed {
     ),
   };
 
-  // Parse archetype seeds
-  const archetypeSeedsBlock = extractTag(seedBlock, "archetype_seeds");
-  const archetypeSeeds = archetypeSeedsBlock
-    ? extractAllTags(archetypeSeedsBlock, "archetype").map((block) => ({
-        name: extractRequiredTag(block, "name"),
-        concept: extractRequiredTag(block, "concept"),
-      }))
-    : [];
+  // Helper for the simple {name, concept} domains (archetypes, locations,
+  // npcs, factions). Each domain gets its own ID allocator so dedup is
+  // scoped to the domain. Concept is descriptive and the LLM occasionally
+  // omits it — accept empty rather than failing the whole seed.
+  const parseSimpleSeeds = (
+    block: string | undefined,
+    childTag: string,
+    prefix: string
+  ): Array<{ id: string; name: string; concept: string }> => {
+    if (!block) return [];
+    const allocId = makeIdAllocator(prefix);
+    return extractAllTags(block, childTag).map((entry) => {
+      const name = extractRequiredTag(entry, "name");
+      return {
+        id: allocId(name),
+        name,
+        concept: extractTag(entry, "concept") ?? "",
+      };
+    });
+  };
 
-  // Parse location seeds
-  const locationSeedsBlock = extractTag(seedBlock, "location_seeds");
-  const locationSeeds = locationSeedsBlock
-    ? extractAllTags(locationSeedsBlock, "location").map((block) => ({
-        name: extractRequiredTag(block, "name"),
-        concept: extractRequiredTag(block, "concept"),
-      }))
-    : [];
+  const archetypeSeeds = parseSimpleSeeds(
+    extractTag(seedBlock, "archetype_seeds"),
+    "archetype",
+    "archetype"
+  );
+  const locationSeeds = parseSimpleSeeds(
+    extractTag(seedBlock, "location_seeds"),
+    "location",
+    "location"
+  );
+  const npcSeeds = parseSimpleSeeds(extractTag(seedBlock, "npc_seeds"), "npc", "npc");
+  const factionSeeds = parseSimpleSeeds(
+    extractTag(seedBlock, "faction_seeds"),
+    "faction",
+    "faction"
+  );
 
-  // Parse NPC seeds
-  const npcSeedsBlock = extractTag(seedBlock, "npc_seeds");
-  const npcSeeds = npcSeedsBlock
-    ? extractAllTags(npcSeedsBlock, "npc").map((block) => ({
-        name: extractRequiredTag(block, "name"),
-        concept: extractRequiredTag(block, "concept"),
-      }))
-    : [];
-
-  // Parse monster seeds
+  // Monsters carry threat tier
   const monsterSeedsBlock = extractTag(seedBlock, "monster_seeds");
+  const allocMonster = makeIdAllocator("monster");
   const monsterSeeds = monsterSeedsBlock
-    ? extractAllTags(monsterSeedsBlock, "monster").map((block) => ({
-        name: extractRequiredTag(block, "name"),
-        concept: extractRequiredTag(block, "concept"),
-        threat: extractRequiredEnum(block, "threat", THREAT_VALUES),
-      }))
+    ? extractAllTags(monsterSeedsBlock, "monster").map((entry) => {
+        const name = extractRequiredTag(entry, "name");
+        return {
+          id: allocMonster(name),
+          name,
+          concept: extractTag(entry, "concept") ?? "",
+          threat: extractRequiredEnum(entry, "threat", THREAT_VALUES),
+        };
+      })
     : [];
 
-  // Parse situation seeds (optional)
-  const situationSeedsBlock = extractTag(seedBlock, "situation_seeds");
-  const situationSeeds = situationSeedsBlock
-    ? extractAllTags(situationSeedsBlock, "situation").map((block) => ({
-        name: extractRequiredTag(block, "name"),
-        concept: extractRequiredTag(block, "concept"),
-        urgency: extractOptionalEnum(block, "urgency", URGENCY_VALUES),
-      }))
-    : undefined;
+  // Items carry kind (concept is replaced by kind for items — they're
+  // mechanical rather than narrative entities, so a category label is
+  // more useful than a sentence)
+  const itemSeedsBlock = extractTag(seedBlock, "item_seeds");
+  const allocItem = makeIdAllocator("item");
+  const itemSeeds = itemSeedsBlock
+    ? extractAllTags(itemSeedsBlock, "item").map((entry) => {
+        const name = extractRequiredTag(entry, "name");
+        return {
+          id: allocItem(name),
+          name,
+          kind: extractOptionalEnum(entry, "kind", ITEM_KIND_VALUES),
+        };
+      })
+    : [];
 
-  // Parse arc seeds (optional)
+  // Encounters carry type
+  const encounterSeedsBlock = extractTag(seedBlock, "encounter_seeds");
+  const allocEncounter = makeIdAllocator("encounter");
+  const encounterSeeds = encounterSeedsBlock
+    ? extractAllTags(encounterSeedsBlock, "encounter").map((entry) => {
+        const name = extractRequiredTag(entry, "name");
+        return {
+          id: allocEncounter(name),
+          name,
+          concept: extractTag(entry, "concept") ?? "",
+          type: extractOptionalEnum(entry, "type", ENCOUNTER_TYPE_VALUES),
+        };
+      })
+    : [];
+
+  // Situations carry urgency
+  const situationSeedsBlock = extractTag(seedBlock, "situation_seeds");
+  const allocSituation = makeIdAllocator("situation");
+  const situationSeeds = situationSeedsBlock
+    ? extractAllTags(situationSeedsBlock, "situation").map((entry) => {
+        const name = extractRequiredTag(entry, "name");
+        return {
+          id: allocSituation(name),
+          name,
+          concept: extractTag(entry, "concept") ?? "",
+          urgency: extractOptionalEnum(entry, "urgency", URGENCY_VALUES),
+        };
+      })
+    : [];
+
+  // Arcs carry structure
   const arcSeedsBlock = extractTag(seedBlock, "arc_seeds");
+  const allocArc = makeIdAllocator("arc");
   const arcSeeds = arcSeedsBlock
-    ? extractAllTags(arcSeedsBlock, "arc").map((block) => ({
-        name: extractRequiredTag(block, "name"),
-        concept: extractRequiredTag(block, "concept"),
-        structure: extractOptionalEnum(block, "structure", STRUCTURE_VALUES),
-      }))
-    : undefined;
+    ? extractAllTags(arcSeedsBlock, "arc").map((entry) => {
+        const name = extractRequiredTag(entry, "name");
+        return {
+          id: allocArc(name),
+          name,
+          concept: extractTag(entry, "concept") ?? "",
+          structure: extractOptionalEnum(entry, "structure", STRUCTURE_VALUES),
+        };
+      })
+    : [];
 
   const seed: WorldSeed = {
     id: extractRequiredTag(seedBlock, "id"),
@@ -213,11 +219,13 @@ export function parseSeedXML(output: string, campaignSeed: string): WorldSeed {
     locationSeeds,
     npcSeeds,
     monsterSeeds,
+    itemSeeds,
+    encounterSeeds,
+    factionSeeds,
     situationSeeds,
     arcSeeds,
     createdAt: new Date().toISOString(),
   };
 
-  // Validate against Zod schema
   return WorldSeedSchema.parse(seed);
 }

@@ -230,10 +230,15 @@ export const WorldGenStateAnnotation = Annotation.Root({
 export type WorldGenState = typeof WorldGenStateAnnotation.State;
 
 // ============================================================================
-// Content Counts by Tier
+// Seed-Time Target Counts by Tier
 // ============================================================================
+//
+// Inputs to the seed prompt only. The seed step pre-allocates names for
+// every entity across all 9 domains; downstream wave-1/wave-2 generators
+// derive their counts from the resulting manifest length, not from these
+// numbers. Tier is therefore a guideline for the seed step alone.
 
-export const TIER_COUNTS = {
+export const SEED_TARGETS = {
   small: {
     archetypes: 3,
     locations: 4,

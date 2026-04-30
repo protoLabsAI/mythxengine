@@ -53,9 +53,7 @@ type Ability = (typeof ABILITY_VALUES)[number];
 function parseAbility(value?: string): Ability {
   if (!value) return "WIT";
   const normalized = value.toUpperCase().trim();
-  return ABILITY_VALUES.includes(normalized as Ability)
-    ? (normalized as Ability)
-    : "WIT";
+  return ABILITY_VALUES.includes(normalized as Ability) ? (normalized as Ability) : "WIT";
 }
 
 /**
@@ -188,7 +186,10 @@ function parseStakes(
     risks,
     opportunities,
     primaryVictim: extractTag(stakesBlock, "primary_victim") ?? extractTag(stakesBlock, "victim"),
-    ifIgnored: extractTag(stakesBlock, "if_ignored") ?? extractTag(stakesBlock, "ignored") ?? "The situation will escalate",
+    ifIgnored:
+      extractTag(stakesBlock, "if_ignored") ??
+      extractTag(stakesBlock, "ignored") ??
+      "The situation will escalate",
   };
 }
 
@@ -203,9 +204,14 @@ function parseActors(actorsBlock: string | undefined): WorldSituation["actors"] 
   return extractAllTags(actorsBlock, "actor").map((actorBlock) => ({
     entityId: extractTag(actorBlock, "entity_id") ?? extractTag(actorBlock, "id") ?? "unknown",
     agenda: extractTag(actorBlock, "agenda") ?? extractTag(actorBlock, "goal") ?? "Unknown agenda",
-    leverage: extractTag(actorBlock, "leverage") ?? extractTag(actorBlock, "power") ?? "None specified",
-    defaultAction: extractTag(actorBlock, "default_action") ?? extractTag(actorBlock, "action") ?? "Act according to agenda",
-    isPrimaryAntagonist: extractBoolean(actorBlock, "is_primary_antagonist", false) ||
+    leverage:
+      extractTag(actorBlock, "leverage") ?? extractTag(actorBlock, "power") ?? "None specified",
+    defaultAction:
+      extractTag(actorBlock, "default_action") ??
+      extractTag(actorBlock, "action") ??
+      "Act according to agenda",
+    isPrimaryAntagonist:
+      extractBoolean(actorBlock, "is_primary_antagonist", false) ||
       extractBoolean(actorBlock, "primary_antagonist", false),
   }));
 }
@@ -215,11 +221,15 @@ function parseActors(actorsBlock: string | undefined): WorldSituation["actors"] 
  */
 function parseLocations(
   locationsBlock: string | undefined,
-  situationId: string
+  _situationId: string
 ): WorldSituation["locations"] {
   if (!locationsBlock) {
+    // No location block emitted — return an empty structure rather than
+    // fabricating a `location:<situation-slug>` ID that won't resolve to
+    // any real location in the pack. The validator will flag the missing
+    // primary; better to be honest than to ship a broken cross-reference.
     return {
-      primary: [`location:${situationId.replace("situation:", "")}`],
+      primary: [],
       related: undefined,
       details: undefined,
     };
@@ -243,10 +253,7 @@ function parseLocations(
   if (primaryLocations.length === 0) {
     primaryLocations = extractAllTags(locationsBlock, "location");
   }
-  if (primaryLocations.length === 0) {
-    // Use a derived ID as fallback
-    primaryLocations = [`location:${situationId.replace("situation:", "")}`];
-  }
+  // No fallback fabrication — empty stays empty.
 
   // Parse related locations
   const relatedBlock = extractTag(locationsBlock, "related");
@@ -336,8 +343,10 @@ function parseOutgoingLeads(leadsBlock: string | undefined): WorldSituation["out
 
     return {
       id: extractTag(leadBlock, "id") ?? `lead:unknown-${idx}`,
-      information: extractTag(leadBlock, "information") ?? extractTag(leadBlock, "info") ?? "Important clue",
-      targetSituationId: extractTag(leadBlock, "target_situation_id") ?? extractTag(leadBlock, "target") ?? "",
+      information:
+        extractTag(leadBlock, "information") ?? extractTag(leadBlock, "info") ?? "Important clue",
+      targetSituationId:
+        extractTag(leadBlock, "target_situation_id") ?? extractTag(leadBlock, "target") ?? "",
       discovery: {
         method,
         sourceId: discoveryBlock ? extractTag(discoveryBlock, "source_id") : undefined,
@@ -392,7 +401,9 @@ function parseEntryPoints(entryPointsBlock: string | undefined): WorldSituation[
 /**
  * Parse complications with flexible handling
  */
-function parseComplications(complicationsBlock: string | undefined): WorldSituation["complications"] {
+function parseComplications(
+  complicationsBlock: string | undefined
+): WorldSituation["complications"] {
   if (!complicationsBlock) {
     return [];
   }
@@ -505,9 +516,7 @@ function parseOutcomes(
 
   // Parse wildcards (optional)
   const wildcardsBlock = extractTag(outcomesBlock, "wildcards");
-  const wildcards = wildcardsBlock
-    ? extractAllTags(wildcardsBlock, "wildcard")
-    : undefined;
+  const wildcards = wildcardsBlock ? extractAllTags(wildcardsBlock, "wildcard") : undefined;
 
   return {
     victory,
@@ -549,17 +558,25 @@ function parseGmGuidance(
   }
 
   // Parse tone notes
-  const toneNotes = extractTag(gmGuidanceBlock, "tone_notes") ??
+  const toneNotes =
+    extractTag(gmGuidanceBlock, "tone_notes") ??
     extractTag(gmGuidanceBlock, "tone") ??
     defaultGuidance.toneNotes;
 
   // Parse anticipated approaches
-  const approachesBlock = extractTag(gmGuidanceBlock, "anticipated_approaches") ??
+  const approachesBlock =
+    extractTag(gmGuidanceBlock, "anticipated_approaches") ??
     extractTag(gmGuidanceBlock, "approaches");
   let anticipatedApproaches = approachesBlock
     ? extractAllTags(approachesBlock, "approach").map((approachBlock) => ({
-        approach: extractTag(approachBlock, "approach") ?? extractTag(approachBlock, "method") ?? "Unknown approach",
-        response: extractTag(approachBlock, "response") ?? extractTag(approachBlock, "result") ?? "Handle naturally",
+        approach:
+          extractTag(approachBlock, "approach") ??
+          extractTag(approachBlock, "method") ??
+          "Unknown approach",
+        response:
+          extractTag(approachBlock, "response") ??
+          extractTag(approachBlock, "result") ??
+          "Handle naturally",
       }))
     : [];
   if (anticipatedApproaches.length === 0) {
@@ -568,15 +585,11 @@ function parseGmGuidance(
 
   // Parse foreshadowing (optional)
   const foreshadowBlock = extractTag(gmGuidanceBlock, "foreshadowing");
-  const foreshadowing = foreshadowBlock
-    ? extractAllTags(foreshadowBlock, "element")
-    : undefined;
+  const foreshadowing = foreshadowBlock ? extractAllTags(foreshadowBlock, "element") : undefined;
 
   // Parse arc connections (optional)
   const arcBlock = extractTag(gmGuidanceBlock, "arc_connections");
-  const arcConnections = arcBlock
-    ? extractAllTags(arcBlock, "connection")
-    : undefined;
+  const arcConnections = arcBlock ? extractAllTags(arcBlock, "connection") : undefined;
 
   return {
     themes,
@@ -632,7 +645,8 @@ function parseClock(clockBlock: string): WorldSituation["clock"] | undefined {
       } else {
         trigger = {
           type: "event" as const,
-          eventDescription: extractTag(triggerBlock ?? "", "event_description") ?? "An event occurs",
+          eventDescription:
+            extractTag(triggerBlock ?? "", "event_description") ?? "An event occurs",
           flag: extractTag(triggerBlock ?? "", "flag"),
         };
       }
