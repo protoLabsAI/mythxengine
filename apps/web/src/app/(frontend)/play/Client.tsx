@@ -70,10 +70,13 @@ export function PlayClient() {
 
     const fetchData = async () => {
       try {
-        const [sessRes, worldsRes] = await Promise.all([
+        const requests: Promise<Response>[] = [
           fetch("/api/sessions", { signal: controller.signal }),
-          fetch("/api/worlds", { signal: controller.signal }),
-        ]);
+        ];
+        if (flags.dev) {
+          requests.push(fetch("/api/worlds", { signal: controller.signal }));
+        }
+        const [sessRes, worldsRes] = await Promise.all(requests);
 
         if (sessRes.ok) {
           const json = await sessRes.json();
@@ -94,7 +97,7 @@ export function PlayClient() {
           }
         }
 
-        if (worldsRes.ok) {
+        if (worldsRes?.ok) {
           const json = await worldsRes.json();
           const result = WorldsResponseSchema.safeParse(json);
           if (result.success) {
@@ -136,7 +139,7 @@ export function PlayClient() {
           icon="ui-play"
           nav={[
             { label: "MENU", href: "/" },
-            { label: "WORLDS", href: "/worlds" },
+            ...(flags.dev ? [{ label: "WORLDS", href: "/worlds" }] : []),
           ]}
         />
 
@@ -227,8 +230,8 @@ export function PlayClient() {
             )}
           </div>
 
-          {/* Two-column: Sessions + Worlds */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Sessions (and Worlds when dev flag is on) */}
+          <div className={cn("grid grid-cols-1 gap-3", flags.dev && "md:grid-cols-2")}>
             {/* Sessions */}
             <PixelWindow title="YOUR SESSIONS" variant="simple">
               <ScrollArea variant="pixel" className="max-h-48">
@@ -264,37 +267,39 @@ export function PlayClient() {
               </ScrollArea>
             </PixelWindow>
 
-            {/* Worlds */}
-            <PixelWindow title="MY WORLDS" variant="simple">
-              <ScrollArea variant="pixel" className="max-h-48">
-                {loading ? (
-                  <div className="space-y-2">
-                    {Array.from({ length: 2 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
-                      />
-                    ))}
-                  </div>
-                ) : worlds.length > 0 ? (
-                  <div className="space-y-1">
-                    {worlds.map((world) => (
-                      <WorldRow key={world.id} world={world} />
-                    ))}
-                  </div>
-                ) : (
-                  <Link
-                    href="/generate"
-                    className={cn(
-                      typo.secondary,
-                      "text-[var(--foreground-muted)] text-center py-4 block hover:text-[var(--accent)]"
-                    )}
-                  >
-                    Create your first world
-                  </Link>
-                )}
-              </ScrollArea>
-            </PixelWindow>
+            {/* Worlds — dev-only */}
+            {flags.dev && (
+              <PixelWindow title="MY WORLDS" variant="simple">
+                <ScrollArea variant="pixel" className="max-h-48">
+                  {loading ? (
+                    <div className="space-y-2">
+                      {Array.from({ length: 2 }).map((_, i) => (
+                        <div
+                          key={i}
+                          className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+                        />
+                      ))}
+                    </div>
+                  ) : worlds.length > 0 ? (
+                    <div className="space-y-1">
+                      {worlds.map((world) => (
+                        <WorldRow key={world.id} world={world} />
+                      ))}
+                    </div>
+                  ) : (
+                    <Link
+                      href="/generate"
+                      className={cn(
+                        typo.secondary,
+                        "text-[var(--foreground-muted)] text-center py-4 block hover:text-[var(--accent)]"
+                      )}
+                    >
+                      Create your first world
+                    </Link>
+                  )}
+                </ScrollArea>
+              </PixelWindow>
+            )}
           </div>
 
           {/* Join Game */}

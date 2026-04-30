@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { GameMenuLayout } from "@/components/layouts";
+import { flags } from "@/lib/flags";
 import Client from "./Client";
 
 // ============================================================================
@@ -35,6 +37,7 @@ function SessionLoadingFallback() {
  * All client-only logic (providers, hooks, SoloSessionContent) is in Client.tsx.
  */
 export default function GameSessionPage() {
+  if (!flags.dev) redirect("/play");
   return (
     <Suspense fallback={<SessionLoadingFallback />}>
       <Client />
