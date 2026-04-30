@@ -87,13 +87,32 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
       outcomes = extractAllTags(rewardsBlock, "reward");
     }
 
-    // Parse participants for combat/social setup
+    // Parse participants for combat/social setup. The XML format mixes
+    // monster and NPC IDs in a single <participants> block; we partition by
+    // prefix. For bare slugs (no `:`), use the encounter `type` as a hint:
+    // combat → monster:, social → npc:. Otherwise we can't tell them apart
+    // and drop them.
     const participantsBlock = extractTag(block, "participants");
-    const participants = participantsBlock ? extractAllTags(participantsBlock, "participant") : [];
+    const rawParticipants = participantsBlock
+      ? extractAllTags(participantsBlock, "participant").map((p) => p.trim())
+      : [];
 
-    // Separate monsters and NPCs from participants
-    const monsterIds = participants.filter((p) => p.startsWith("monster:"));
-    const npcIds = participants.filter((p) => p.startsWith("npc:"));
+    const monsterIds: string[] = [];
+    const npcIds: string[] = [];
+    for (const p of rawParticipants) {
+      if (!p) continue;
+      if (p.startsWith("monster:")) {
+        monsterIds.push(p);
+      } else if (p.startsWith("npc:")) {
+        npcIds.push(p);
+      } else if (!p.includes(":")) {
+        // Bare slug: route by encounter type
+        if (typeRaw === "combat") monsterIds.push(`monster:${p}`);
+        else if (typeRaw === "social") npcIds.push(`npc:${p}`);
+        // else: ambiguous, drop
+      }
+      // entries with another prefix are also dropped (alien domain)
+    }
 
     // Parse triggers
     const triggersBlock = extractTag(block, "triggers");

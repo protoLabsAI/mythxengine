@@ -25,18 +25,30 @@ export function slugify(name: string): string {
  * If the captured value doesn't contain `:`, prepend the expected prefix so
  * the reference resolves against the manifest.
  *
- * Pass-through for empty strings.
+ * Trims leading/trailing whitespace before checking and prefixing — XML
+ * whitespace can leak in from the LLM output and pollute every later
+ * comparison if not normalized here.
+ *
+ * Pass-through for empty (or whitespace-only) strings.
  */
 export function normalizeRef(ref: string, prefix: string): string {
   if (!ref) return ref;
-  return ref.includes(":") ? ref : `${prefix}:${ref}`;
+  const trimmed = ref.trim();
+  if (!trimmed) return trimmed;
+  return trimmed.includes(":") ? trimmed : `${prefix}:${trimmed}`;
 }
 
 /**
- * Apply normalizeRef to every entry in an array.
+ * Apply normalizeRef to every entry in an array. Drops entries that
+ * trim to empty (so callers don't see phantom `"prefix:"` refs).
  */
 export function normalizeRefs(refs: string[], prefix: string): string[] {
-  return refs.map((r) => normalizeRef(r, prefix));
+  const result: string[] = [];
+  for (const r of refs) {
+    const normalized = normalizeRef(r, prefix);
+    if (normalized) result.push(normalized);
+  }
+  return result;
 }
 
 /**
