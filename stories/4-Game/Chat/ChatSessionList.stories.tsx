@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { ChatSessionList } from "@/components/chat/ChatSessionList";
 import type { ChatSession } from "@/stores/chat-store";
-import { fn } from "@storybook/test";
+import { fn } from "storybook/test";
 
 const meta: Meta<typeof ChatSessionList> = {
   title: "4 Game/Chat/ChatSessionList",
