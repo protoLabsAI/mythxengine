@@ -154,6 +154,13 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <type>mystery|conflict|exploration|social</type>
 <description>What's happening</description>
 <stakes>Why it matters</stakes>
+<locations>
+<primary><location>location:where-it-takes-place</location></primary>
+<related><location>location:secondary-place</location></related>
+</locations>
+<actors>
+<actor><id>npc:involved-id</id><role>protagonist|antagonist|witness|ally</role></actor>
+</actors>
 <clock><name>Countdown Name</name><segments>4</segments><trigger>What happens at zero</trigger></clock>
 <leads><lead><to>situation:other-id</to><clue>How players discover this</clue></lead></leads>
 <resolution><outcome>How it can end</outcome></resolution>

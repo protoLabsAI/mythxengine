@@ -28,7 +28,7 @@ import {
   type WorldGenState,
   type WorkerContext,
   type Wave2WorkerContext,
-  TIER_COUNTS,
+  SEED_TARGETS,
 } from "./world-gen-state.js";
 
 // ============================================================================
@@ -161,6 +161,53 @@ async function generateWithMinCount<T>(
 }
 
 // ============================================================================
+// Manifest Helpers
+// ============================================================================
+
+/**
+ * Format a list of seed entries for prompt injection. Uses the canonical
+ * `id` already assigned by the seed parser.
+ *
+ *   archetype:jockey — Jockey: The cockpit is the only place they feel safe
+ *   archetype:wrench — Wrench: ...
+ */
+function formatSeedManifest(seeds: Array<{ id: string; name: string; concept?: string }>): string {
+  if (seeds.length === 0) return "(none)";
+  return seeds
+    .map((s) => (s.concept ? `${s.id} — ${s.name}: ${s.concept}` : `${s.id} — ${s.name}`))
+    .join("\n");
+}
+
+/**
+ * Format just the IDs (for cross-reference manifests where the agent doesn't
+ * need the full description, just the legal ID set).
+ */
+function formatIdList(seeds: Array<{ id: string }>): string {
+  if (seeds.length === 0) return "(none)";
+  return seeds.map((s) => s.id).join(", ");
+}
+
+/**
+ * Reassign each entity's `id` from the manifest by position. The seed-allocated
+ * IDs are canonical; the LLM's job is to flesh out the entity, not name it.
+ *
+ * If the LLM produced fewer entities than the manifest expected, the extras
+ * in the manifest are dropped (we can't make up content). If it produced
+ * more, the surplus are dropped (manifest is the contract).
+ */
+function reassignIdsByPosition<T extends { id: string }>(
+  parsed: T[],
+  manifest: Array<{ id: string }>
+): T[] {
+  const limit = Math.min(parsed.length, manifest.length);
+  const result: T[] = [];
+  for (let i = 0; i < limit; i++) {
+    result.push({ ...parsed[i], id: manifest[i].id });
+  }
+  return result;
+}
+
+// ============================================================================
 // Seed Generation Node
 // ============================================================================
 
@@ -193,15 +240,38 @@ export async function generateSeedNode(
       LETHALITY: "",
     });
 
-    // Build the full prompt for seed generation
+    // Tier-driven target counts for each domain. The seed step pre-allocates
+    // names for ALL nine domains; the seed parser slugifies each name into a
+    // canonical ID. Wave-1/Wave-2 generators receive the resulting ID manifest
+    // and reference each other by canonical ID — no more uncoordinated invented
+    // IDs across parallel generators.
+    const targets = SEED_TARGETS[tier];
+
     const seedPrompt = `${prompt}
 
 Generate a world seed for the following campaign concept:
 "${campaignSeed}"
 
-The seed should establish the world's name, core conflict, aesthetic, settings, and initial seeds for archetypes, locations, NPCs, and monsters.
+You must produce names + concepts for every entity that will exist in this world,
+across all nine domains. Each domain has a target count below — produce EXACTLY
+that many entries (don't be lazy, don't go over). Names must be unique within
+each domain.
+
+Target counts (tier: ${tier}):
+- archetype_seeds: ${targets.archetypes}
+- location_seeds: ${targets.locations}
+- npc_seeds: ${targets.npcs}
+- monster_seeds: ${targets.monsters}
+- item_seeds: ${targets.items}
+- encounter_seeds: ${targets.encounters}
+- faction_seeds: ${targets.factions}
+- situation_seeds: ${targets.situations}
+- arc_seeds: ${targets.arcs}
 
 Output ONLY valid XML in the <seed> format. No markdown, no explanation.
+Do NOT include <id> tags inside seed entries — IDs are generated deterministically
+from the names by the parser. Just emit <name> and <concept> (and any per-domain
+extras shown below).
 
 <seed>
   <id>world:your-world-id</id>
@@ -245,7 +315,7 @@ Output ONLY valid XML in the <seed> format. No markdown, no explanation.
 
   <npc_seeds>
     <npc>
-      <name>NPC Name</name>
+      <name>NPC Full Name</name>
       <concept>Brief concept</concept>
     </npc>
   </npc_seeds>
@@ -257,6 +327,28 @@ Output ONLY valid XML in the <seed> format. No markdown, no explanation.
       <threat>minion|standard|elite|boss</threat>
     </monster>
   </monster_seeds>
+
+  <item_seeds>
+    <item>
+      <name>Item Name</name>
+      <kind>weapon|armor|consumable|tool|treasure</kind>
+    </item>
+  </item_seeds>
+
+  <encounter_seeds>
+    <encounter>
+      <name>Encounter Name</name>
+      <concept>What happens, briefly</concept>
+      <type>combat|social|exploration|puzzle</type>
+    </encounter>
+  </encounter_seeds>
+
+  <faction_seeds>
+    <faction>
+      <name>Faction Name</name>
+      <concept>Their identity and what they want</concept>
+    </faction>
+  </faction_seeds>
 
   <situation_seeds>
     <situation>
@@ -331,7 +423,8 @@ export async function generateArchetypesNode(
     throw new Error("No worldSeed available for archetype generation");
   }
 
-  const count = TIER_COUNTS[tier].archetypes;
+  const targets = worldSeed.archetypeSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave1", 20, `Generating ${count} archetypes...`);
 
   try {
@@ -351,12 +444,19 @@ export async function generateArchetypesNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const seedHints = worldSeed.archetypeSeeds.map((s) => `- ${s.name}: ${s.concept}`).join("\n");
-
     const fullPrompt = `${prompt}
 
-Based on these archetype seeds:
-${seedHints}
+GENERATE EACH ARCHETYPE BELOW IN THIS ORDER. Use the listed ID exactly as given.
+Output the archetypes in the same order as this list:
+
+${formatSeedManifest(targets)}
+
+Cross-reference rules — when populating <starting_items>, you may ONLY use IDs
+from the items manifest below. If an item you'd like to give doesn't exist in
+the manifest, pick the closest one or omit it. Do NOT invent item IDs.
+
+Items available:
+${formatSeedManifest(worldSeed.itemSeeds)}
 
 Generate ${count} complete archetypes with full stats, abilities, and background.
 Output ONLY valid XML in the <archetypes> format shown above.`;
@@ -377,7 +477,7 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseArchetypesXML(content);
+        return reassignIdsByPosition(parseArchetypesXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateArchetypesNode", targetCount: count }
     );
@@ -405,7 +505,8 @@ export async function generateMonstersNode(
     throw new Error("No worldSeed available for monster generation");
   }
 
-  const count = TIER_COUNTS[tier].monsters;
+  const targets = worldSeed.monsterSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave1", 25, `Generating ${count} monsters...`);
 
   try {
@@ -425,17 +526,24 @@ export async function generateMonstersNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const seedHints = worldSeed.monsterSeeds
-      .map((s) => `- ${s.name} (${s.threat}): ${s.concept}`)
+    const monsterManifest = targets
+      .map((s) => `${s.id} — ${s.name} (${s.threat}): ${s.concept}`)
       .join("\n");
 
     const fullPrompt = `${prompt}
 
-Based on these monster seeds:
-${seedHints}
+GENERATE EACH MONSTER BELOW IN THIS ORDER. Use the listed ID exactly as given,
+and respect the threat tier shown:
+
+${monsterManifest}
+
+Cross-reference rules — when populating <loot>, use ONLY item IDs from below.
+Do NOT invent item IDs.
+
+Items available:
+${formatSeedManifest(worldSeed.itemSeeds)}
 
 Generate ${count} complete monsters with full stats, attacks, and tactics.
-Include a mix of threat tiers: minions, standard, elite, and at least one boss.
 Output ONLY valid XML in the <monsters> format shown above.`;
 
     const monsters = await generateWithMinCount(
@@ -454,7 +562,7 @@ Output ONLY valid XML in the <monsters> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseMonstersXML(content);
+        return reassignIdsByPosition(parseMonstersXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode", targetCount: count }
     );
@@ -482,7 +590,8 @@ export async function generateItemsNode(
     throw new Error("No worldSeed available for item generation");
   }
 
-  const count = TIER_COUNTS[tier].items;
+  const targets = worldSeed.itemSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave1", 30, `Generating ${count} items...`);
 
   try {
@@ -502,15 +611,18 @@ export async function generateItemsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
+    const itemManifest = targets
+      .map((s) => `${s.id} — ${s.name}${s.kind ? ` (${s.kind})` : ""}`)
+      .join("\n");
+
     const fullPrompt = `${prompt}
 
-Generate ${count} items appropriate for this world.
-Include a mix of:
-- Weapons (melee and ranged as appropriate for technology level)
-- Armor (light and heavy)
-- Consumables (healing, utility)
-- Special/misc items
+GENERATE EACH ITEM BELOW IN THIS ORDER. Use the listed ID exactly as given.
+The kind hint indicates the item's category — flesh out stats accordingly:
 
+${itemManifest}
+
+Items are leaf entities — they don't reference other domain IDs.
 Output ONLY valid XML in the <items> format shown above.`;
 
     const items = await generateWithMinCount(
@@ -529,7 +641,7 @@ Output ONLY valid XML in the <items> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseItemsXML(content);
+        return reassignIdsByPosition(parseItemsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateItemsNode", targetCount: count }
     );
@@ -557,7 +669,8 @@ export async function generateEncountersNode(
     throw new Error("No worldSeed available for encounter generation");
   }
 
-  const count = TIER_COUNTS[tier].encounters;
+  const targets = worldSeed.encounterSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave1", 35, `Generating ${count} encounters...`);
 
   try {
@@ -577,20 +690,28 @@ export async function generateEncountersNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    // Generate monster and NPC IDs based on seeds for reference
-    const monsterIds = worldSeed.monsterSeeds
-      .map((s) => `monster:${s.name.toLowerCase().replace(/\s+/g, "-")}`)
-      .join(", ");
-    const npcIds = worldSeed.npcSeeds
-      .map((s) => `npc:${s.name.toLowerCase().replace(/\s+/g, "-")}`)
-      .join(", ");
+    const encounterManifest = targets
+      .map((s) => `${s.id} — ${s.name}${s.type ? ` (${s.type})` : ""}: ${s.concept}`)
+      .join("\n");
 
     const fullPrompt = `${prompt}
 
-Generate ${count} encounters with a mix of types:
-- Combat encounters (use monster IDs like: ${monsterIds})
-- Social encounters (use NPC IDs like: ${npcIds})
-- Event encounters (environmental challenges)
+GENERATE EACH ENCOUNTER BELOW IN THIS ORDER. Use the listed ID exactly as given.
+The type hint indicates combat / social / exploration / puzzle:
+
+${encounterManifest}
+
+Cross-reference rules — when populating combatants, locations, or NPC actors,
+use ONLY IDs from the manifests below.
+
+Monsters available:
+${formatIdList(worldSeed.monsterSeeds)}
+
+NPCs available:
+${formatIdList(worldSeed.npcSeeds)}
+
+Locations available:
+${formatIdList(worldSeed.locationSeeds)}
 
 Output ONLY valid XML in the <encounters> format shown above.`;
 
@@ -610,7 +731,7 @@ Output ONLY valid XML in the <encounters> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseEncountersXML(content);
+        return reassignIdsByPosition(parseEncountersXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateEncountersNode", targetCount: count }
     );
@@ -638,7 +759,8 @@ export async function generateLocationsNode(
     throw new Error("No worldSeed available for location generation");
   }
 
-  const count = TIER_COUNTS[tier].locations;
+  const targets = worldSeed.locationSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave1", 40, `Generating ${count} locations...`);
 
   try {
@@ -658,16 +780,22 @@ export async function generateLocationsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const seedHints = worldSeed.locationSeeds.map((s) => `- ${s.name}: ${s.concept}`).join("\n");
-
     const fullPrompt = `${prompt}
 
-Based on these location seeds:
-${seedHints}
+GENERATE EACH LOCATION BELOW IN THIS ORDER. Use the listed ID exactly as given:
 
-Generate ${count} complete locations with connections to each other.
-Include a variety of types: settlements, dungeons, wilderness, landmarks, buildings.
-Make sure locations connect to form a navigable world.
+${formatSeedManifest(targets)}
+
+Cross-reference rules — for <connections>, use ONLY location IDs from the
+manifest above. For <npcs> and <encounters> arrays, use ONLY IDs from the
+manifests below. Make sure locations connect to form a navigable world.
+
+NPCs available:
+${formatIdList(worldSeed.npcSeeds)}
+
+Encounters available:
+${formatIdList(worldSeed.encounterSeeds)}
+
 Output ONLY valid XML in the <locations> format shown above.`;
 
     const locations = await generateWithMinCount(
@@ -686,7 +814,7 @@ Output ONLY valid XML in the <locations> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseLocationsXML(content);
+        return reassignIdsByPosition(parseLocationsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateLocationsNode", targetCount: count }
     );
@@ -714,7 +842,8 @@ export async function generateNPCsNode(
     throw new Error("No worldSeed available for NPC generation");
   }
 
-  const count = TIER_COUNTS[tier].npcs;
+  const targets = worldSeed.npcSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave1", 45, `Generating ${count} NPCs...`);
 
   try {
@@ -734,21 +863,24 @@ export async function generateNPCsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const seedHints = worldSeed.npcSeeds.map((s) => `- ${s.name}: ${s.concept}`).join("\n");
-
-    // Generate location IDs based on seeds for reference
-    const locationIds = worldSeed.locationSeeds
-      .map((s) => `location:${s.name.toLowerCase().replace(/\s+/g, "-")}`)
-      .join(", ");
-
     const fullPrompt = `${prompt}
 
-Based on these NPC seeds:
-${seedHints}
+GENERATE EACH NPC BELOW IN THIS ORDER. Use the listed ID exactly as given:
+
+${formatSeedManifest(targets)}
+
+Cross-reference rules — for <locations> and <connections>, use ONLY IDs from
+the manifests below.
+
+Locations available:
+${formatIdList(worldSeed.locationSeeds)}
+
+Other NPCs (for relationships):
+${formatIdList(targets)}
 
 Generate ${count} complete NPCs with motivations, dialogue hints, and relationships.
-Include a variety of narrative roles: quest_giver, ally, obstacle, information, antagonist, merchant, background.
-Reference locations (IDs like: ${locationIds}).
+Include a variety of narrative roles: quest_giver, ally, obstacle, information,
+antagonist, merchant, background.
 Output ONLY valid XML in the <npcs> format shown above.`;
 
     const npcs = await generateWithMinCount(
@@ -767,7 +899,7 @@ Output ONLY valid XML in the <npcs> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseNPCsXML(content);
+        return reassignIdsByPosition(parseNPCsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateNPCsNode", targetCount: count }
     );
@@ -927,7 +1059,8 @@ export async function generateSituationsNode(
     throw new Error("No worldSeed available for situation generation");
   }
 
-  const count = TIER_COUNTS[tier].situations;
+  const targets = worldSeed.situationSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave2", 65, `Generating ${count} situations...`);
 
   try {
@@ -947,30 +1080,43 @@ export async function generateSituationsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const situationSeeds =
-      worldSeed.situationSeeds
-        ?.map((s) => `- ${s.name} (${s.urgency ?? "medium"}): ${s.concept}`)
-        .join("\n") ?? "No situation seeds provided";
+    const situationManifest = targets
+      .map((s) => `${s.id} — ${s.name}${s.urgency ? ` [${s.urgency}]` : ""}: ${s.concept}`)
+      .join("\n");
 
-    const locationIds = locations.map((l) => l.id).join(", ");
-    const npcIds = npcs.map((n) => n.id).join(", ");
+    // Use realized wave-1 IDs when available (richer context), fall back to
+    // seed-allocated IDs (which are identical anyway since wave-1 used the
+    // manifest IDs verbatim).
+    const npcIdList =
+      npcs.length > 0 ? npcs.map((n) => n.id).join(", ") : formatIdList(worldSeed.npcSeeds);
+    const locationIdList =
+      locations.length > 0
+        ? locations.map((l) => l.id).join(", ")
+        : formatIdList(worldSeed.locationSeeds);
 
     const fullPrompt = `${prompt}
 
-Based on these situation seeds:
-${situationSeeds}
+GENERATE EACH SITUATION BELOW IN THIS ORDER. Use the listed ID exactly as given:
 
-Generate ${count} Alexandrian node-based situations with:
+${situationManifest}
+
+Cross-reference rules — for actors and locations, use ONLY IDs from the
+manifests below. For outgoing_leads.to, use ONLY situation IDs from the
+manifest above.
+
+NPCs available:
+${npcIdList}
+
+Locations available:
+${locationIdList}
+
+Generate Alexandrian node-based situations with:
 - Stakes (risks and opportunities)
 - Actors with agendas
 - Outgoing leads to other situations
 - Entry points (following the Three Clue Rule)
 - Complications
 - Victory and failure outcomes
-
-Reference existing content:
-- Location IDs: ${locationIds}
-- NPC IDs: ${npcIds}
 
 Output ONLY valid XML in the <situations> format shown above.`;
 
@@ -990,7 +1136,7 @@ Output ONLY valid XML in the <situations> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseSituationsXML(content);
+        return reassignIdsByPosition(parseSituationsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateSituationsNode", targetCount: count }
     );
@@ -1021,7 +1167,8 @@ export async function generateArcsNode(
     throw new Error("No worldSeed available for arc generation");
   }
 
-  const count = TIER_COUNTS[tier].arcs;
+  const targets = worldSeed.arcSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave2", 75, `Generating ${count} story arcs...`);
 
   try {
@@ -1041,26 +1188,32 @@ export async function generateArcsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const arcSeeds =
-      worldSeed.arcSeeds
-        ?.map((s) => `- ${s.name} (${s.structure ?? "funnel"}): ${s.concept}`)
-        .join("\n") ?? "No arc seeds provided";
+    const arcManifest = targets
+      .map((s) => `${s.id} — ${s.name}${s.structure ? ` [${s.structure}]` : ""}: ${s.concept}`)
+      .join("\n");
 
-    const situationIds = situations.map((s) => s.id).join(", ");
+    // Situations were pre-allocated in the seed; arcs reference them by
+    // canonical ID. Use the seed manifest directly — wave-2 dispatch may
+    // pass an empty `situations` array because situations and arcs run
+    // in parallel.
+    const situationIdList = formatIdList(worldSeed.situationSeeds);
+    void situations; // (unused; kept for context-shape compatibility)
 
     const fullPrompt = `${prompt}
 
-Based on these arc seeds:
-${arcSeeds}
+GENERATE EACH ARC BELOW IN THIS ORDER. Use the listed ID exactly as given:
 
-Generate ${count} story arcs that group situations into meaningful narratives.
-Each arc should have:
-- Central tension with opposing forces
-- Structure type (funnel, layer_cake, hub_spoke, chain, web)
-- Resolution patterns
-- GM guidance
+${arcManifest}
 
-Reference situation IDs: ${situationIds || "Generate new situation IDs as needed"}
+Cross-reference rules — for situationIds, use ONLY situation IDs from the
+manifest below. Pick a coherent subset for each arc; arcs may share situations.
+
+Situations available:
+${situationIdList}
+
+Generate story arcs that group situations into meaningful narratives. Each arc
+should have central tension, a structure type (funnel, layer_cake, hub_spoke,
+chain, web), resolution patterns, and GM guidance.
 
 Output ONLY valid XML in the <arcs> format shown above.`;
 
@@ -1080,7 +1233,7 @@ Output ONLY valid XML in the <arcs> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseArcsXML(content);
+        return reassignIdsByPosition(parseArcsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateArcsNode", targetCount: count }
     );
@@ -1112,7 +1265,8 @@ export async function generateFactionsNode(
     throw new Error("No worldSeed available for faction generation");
   }
 
-  const count = TIER_COUNTS[tier].factions;
+  const targets = worldSeed.factionSeeds;
+  const count = targets.length;
   await publishProgress(packId, "wave2", 70, `Generating ${count} factions...`);
 
   try {
@@ -1132,13 +1286,34 @@ export async function generateFactionsNode(
       LETHALITY: worldSeed.settings.lethality,
     });
 
-    const locationIds = locations.map((l) => l.id).join(", ");
-    const npcIds = npcs.map((n) => n.id).join(", ");
+    // Use realized wave-1 IDs when available, fall back to seed IDs
+    const npcIdList =
+      npcs.length > 0 ? npcs.map((n) => n.id).join(", ") : formatIdList(worldSeed.npcSeeds);
+    const locationIdList =
+      locations.length > 0
+        ? locations.map((l) => l.id).join(", ")
+        : formatIdList(worldSeed.locationSeeds);
 
     const fullPrompt = `${prompt}
 
-Generate ${count} factions that drive the world's politics and conflict.
-Each faction should have:
+GENERATE EACH FACTION BELOW IN THIS ORDER. Use the listed ID exactly as given:
+
+${formatSeedManifest(targets)}
+
+Cross-reference rules — for territory (locations), keyMembers (NPCs), and
+relationships (other factions), use ONLY IDs from the manifests below.
+
+Locations available:
+${locationIdList}
+
+NPCs available:
+${npcIdList}
+
+Other factions (for relationships):
+${formatIdList(targets)}
+
+Generate factions that drive the world's politics and conflict. Each faction
+should have:
 - Distinct goals (concrete, not vague)
 - Resources and power they command
 - Territory (location IDs they control or operate from)
@@ -1146,12 +1321,6 @@ Each faction should have:
 - Relationships to other factions (with attitudes and reasons)
 - Plot hooks for the GM
 - Hidden secrets that could reshape the world
-
-Reference existing content:
-- Location IDs: ${locationIds}
-- NPC IDs: ${npcIds}
-
-When the factions reference each other, use the IDs you assign in this output.
 
 Output ONLY valid XML in the <factions> format shown above.`;
 
@@ -1171,7 +1340,7 @@ Output ONLY valid XML in the <factions> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        return parseFactionsXML(content);
+        return reassignIdsByPosition(parseFactionsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateFactionsNode", targetCount: count }
     );
