@@ -19,6 +19,7 @@ import {
   parseNarrativeXML,
   parseSituationsXML,
   parseArcsXML,
+  parseFactionsXML,
 } from "@rpg-mcp/tools";
 import { WorldContentPackSchema, type WorldContentPack, type WorldMeta } from "@rpg-mcp/worlds";
 import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
@@ -1095,6 +1096,100 @@ Output ONLY valid XML in the <arcs> format shown above.`;
   }
 }
 
+/**
+ * Generate factions - organizations with NPCs as members and locations as territory
+ */
+export async function generateFactionsNode(
+  state: WorldGenState & Partial<Wave2WorkerContext>,
+  _config: RunnableConfig
+): Promise<Partial<WorldGenState>> {
+  const worldSeed = state.worldSeed ?? (state as Wave2WorkerContext).worldSeed;
+  const tier = state.input?.tier ?? (state as Wave2WorkerContext).tier;
+  const packId = state.input?.packId ?? (state as Wave2WorkerContext).packId;
+  const locations = state.locations?.length
+    ? state.locations
+    : ((state as Wave2WorkerContext).locations ?? []);
+  const npcs = state.npcs?.length ? state.npcs : ((state as Wave2WorkerContext).npcs ?? []);
+
+  if (!worldSeed) {
+    throw new Error("No worldSeed available for faction generation");
+  }
+
+  const count = TIER_COUNTS[tier].factions;
+  await publishProgress(packId, "wave2", 70, `Generating ${count} factions...`);
+
+  try {
+    const template = await getRawPrompt(PromptName.WorldGenerator);
+    const prompt = compileTemplate(template, {
+      CAMPAIGN_SEED: worldSeed.campaignSeed,
+      TIER: tier,
+      CONTENT_TYPE: "factions",
+      COUNT: count,
+      WORLD_NAME: worldSeed.name,
+      WORLD_DESCRIPTION: worldSeed.coreConflict,
+      TONE: worldSeed.aesthetic.tone,
+      THEMES: worldSeed.aesthetic.themes.join(", "),
+      TECH_LEVEL: worldSeed.settings.technologyLevel,
+      MAGIC_LEVEL: worldSeed.settings.magicLevel,
+      SUPERNATURAL_PRESENCE: worldSeed.settings.supernaturalPresence,
+      LETHALITY: worldSeed.settings.lethality,
+    });
+
+    const locationIds = locations.map((l) => l.id).join(", ");
+    const npcIds = npcs.map((n) => n.id).join(", ");
+
+    const fullPrompt = `${prompt}
+
+Generate ${count} factions that drive the world's politics and conflict.
+Each faction should have:
+- Distinct goals (concrete, not vague)
+- Resources and power they command
+- Territory (location IDs they control or operate from)
+- Key members (NPC IDs of leaders/important figures)
+- Relationships to other factions (with attitudes and reasons)
+- Plot hooks for the GM
+- Hidden secrets that could reshape the world
+
+Reference existing content:
+- Location IDs: ${locationIds}
+- NPC IDs: ${npcIds}
+
+When the factions reference each other, use the IDs you assign in this output.
+
+Output ONLY valid XML in the <factions> format shown above.`;
+
+    const factions = await withRetry(
+      async () => {
+        const handler = createLangfuseHandler({
+          name: "world-gen:factions",
+          sessionId: packId,
+          metadata: { tier, count },
+        });
+        const model = getModel();
+        const response = await model.invoke(
+          [{ role: "user", content: fullPrompt }],
+          handler ? { callbacks: [handler] } : undefined
+        );
+        handler?.flushAsync().catch(() => {});
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        const parsed = parseFactionsXML(content);
+        if (parsed.length === 0) throw new Error("LLM returned 0 factions");
+        return parsed;
+      },
+      { maxAttempts: 2, delayMs: 2000, label: "generateFactionsNode" }
+    );
+
+    console.log(`[generateFactionsNode] Generated ${factions.length} factions`);
+    return { factions };
+  } catch (error) {
+    console.error("[generateFactionsNode] Error after retries:", error);
+    return { factions: [] };
+  }
+}
+
 // ============================================================================
 // Assembly Node
 // ============================================================================
@@ -1166,7 +1261,7 @@ export async function assembleWorldPackNode(
         conditions: 0, // TODO: Generate conditions
         locations: state.locations.length,
         npcs: state.npcs.length,
-        factions: 0,
+        factions: state.factions.length,
       },
     };
 
@@ -1183,7 +1278,7 @@ export async function assembleWorldPackNode(
       conditions: {}, // TODO: Generate conditions
       locations: toRecord(state.locations),
       npcs: toRecord(state.npcs),
-      factions: undefined,
+      factions: state.factions.length > 0 ? toRecord(state.factions) : undefined,
       situations: state.situations.length > 0 ? toRecord(state.situations) : undefined,
       arcs: state.arcs.length > 0 ? toRecord(state.arcs) : undefined,
       narrativeGuidance: state.narrative ?? {

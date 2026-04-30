@@ -17,6 +17,7 @@ import type {
   NarrativeGuidance,
   WorldSituation,
   WorldArc,
+  WorldFaction,
   WorldContentPack,
 } from "@rpg-mcp/worlds";
 
@@ -24,13 +25,7 @@ import type {
 // Phase Types
 // ============================================================================
 
-export type WorldGenPhase =
-  | "seed"
-  | "wave1"
-  | "wave2"
-  | "assembly"
-  | "complete"
-  | "error";
+export type WorldGenPhase = "seed" | "wave1" | "wave2" | "assembly" | "complete" | "error";
 
 // ============================================================================
 // Input Configuration
@@ -211,6 +206,15 @@ export const WorldGenStateAnnotation = Annotation.Root({
     },
   }),
 
+  /** Factions with NPCs as members and locations as territory */
+  factions: Annotation<WorldFaction[]>({
+    default: () => [],
+    reducer: (existing, incoming) => {
+      const newItems = Array.isArray(incoming[0]) ? incoming[0] : incoming;
+      return existing.concat(newItems);
+    },
+  }),
+
   // =========================================================================
   // Final Output
   // =========================================================================
@@ -239,6 +243,7 @@ export const TIER_COUNTS = {
     encounters: 8,
     situations: 4,
     arcs: 1,
+    factions: 2,
   },
   medium: {
     archetypes: 4,
@@ -249,6 +254,7 @@ export const TIER_COUNTS = {
     encounters: 12,
     situations: 6,
     arcs: 2,
+    factions: 3,
   },
   large: {
     archetypes: 6,
@@ -259,5 +265,6 @@ export const TIER_COUNTS = {
     encounters: 18,
     situations: 10,
     arcs: 3,
+    factions: 5,
   },
 } as const;

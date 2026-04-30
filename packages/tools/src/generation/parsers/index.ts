@@ -14,3 +14,4 @@ export { parseNPCsXML } from "./npc-parser.js";
 export { parseNarrativeXML } from "./narrative-parser.js";
 export { parseSituationsXML } from "./situation-parser.js";
 export { parseArcsXML } from "./arc-parser.js";
+export { parseFactionsXML } from "./faction-parser.js";

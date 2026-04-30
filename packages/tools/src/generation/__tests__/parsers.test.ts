@@ -10,6 +10,7 @@ import { parseMonstersXML } from "../parsers/monster-parser.js";
 import { parseItemsXML } from "../parsers/item-parser.js";
 import { parseLocationsXML } from "../parsers/location-parser.js";
 import { parseNPCsXML } from "../parsers/npc-parser.js";
+import { parseFactionsXML } from "../parsers/faction-parser.js";
 
 describe("parseArchetypesXML", () => {
   const VALID_ARCHETYPE_XML = `
@@ -78,10 +79,7 @@ describe("parseArchetypesXML", () => {
   it("parses starting items", () => {
     const archetypes = parseArchetypesXML(VALID_ARCHETYPE_XML);
 
-    expect(archetypes[0].startingItems).toEqual([
-      "item:obsidian-daggers",
-      "item:smoke-bombs",
-    ]);
+    expect(archetypes[0].startingItems).toEqual(["item:obsidian-daggers", "item:smoke-bombs"]);
   });
 
   it("parses features", () => {
@@ -695,10 +693,7 @@ describe("parseLocationsXML", () => {
     expect(locations[0].id).toBe("location:rusty-anchor");
     expect(locations[0].type).toBe("building");
     expect(locations[0].atmosphere).toContain("Smoke");
-    expect(locations[0].connections).toEqual([
-      "location:docks",
-      "location:smuggler-tunnels",
-    ]);
+    expect(locations[0].connections).toEqual(["location:docks", "location:smuggler-tunnels"]);
     expect(locations[0].features).toHaveLength(2);
     expect(locations[0].encounters).toEqual(["encounter:bar-brawl"]);
     expect(locations[0].npcs).toEqual(["npc:one-eyed-jack"]);
@@ -795,7 +790,15 @@ describe("parseNPCsXML", () => {
   });
 
   it("handles all narrative role values", () => {
-    const roles = ["quest_giver", "ally", "obstacle", "information", "antagonist", "merchant", "background"];
+    const roles = [
+      "quest_giver",
+      "ally",
+      "obstacle",
+      "information",
+      "antagonist",
+      "merchant",
+      "background",
+    ];
     for (const role of roles) {
       const xml = `
         <npcs>
@@ -813,6 +816,122 @@ describe("parseNPCsXML", () => {
       const npcs = parseNPCsXML(xml);
       expect(npcs[0].narrativeRole).toBe(role);
     }
+  });
+});
+
+describe("parseFactionsXML", () => {
+  it("parses valid factions with relationships", () => {
+    const xml = `
+      <factions>
+        <faction>
+          <id>faction:silver-thread</id>
+          <name>The Silver Thread</name>
+          <description>A clandestine network of weavers turned spies.</description>
+          <goals>
+            <goal>Topple the Velvet Court</goal>
+            <goal>Recover the lost Tapestry</goal>
+          </goals>
+          <resources>
+            <resource>Coded sigils woven into commoners' clothing</resource>
+            <resource>Trusted couriers in every port</resource>
+          </resources>
+          <territory>
+            <location>location:loom-cellars</location>
+          </territory>
+          <key_members>
+            <npc>npc:mistress-tally</npc>
+          </key_members>
+          <relationships>
+            <relationship>
+              <faction_id>faction:velvet-court</faction_id>
+              <attitude>hostile</attitude>
+              <reason>The Court burned their founding hall</reason>
+            </relationship>
+            <relationship>
+              <faction_id>faction:dock-fraternity</faction_id>
+              <attitude>allied</attitude>
+              <reason>Shared smuggling routes through the river-gates</reason>
+            </relationship>
+          </relationships>
+          <hooks>
+            <hook>A coded scrap arrives in the party's lodgings</hook>
+          </hooks>
+          <secrets>
+            <secret>Mistress Tally is the last living daughter of the deposed queen</secret>
+          </secrets>
+        </faction>
+      </factions>
+    `;
+
+    const factions = parseFactionsXML(xml);
+
+    expect(factions).toHaveLength(1);
+    expect(factions[0].id).toBe("faction:silver-thread");
+    expect(factions[0].name).toBe("The Silver Thread");
+    expect(factions[0].goals).toHaveLength(2);
+    expect(factions[0].resources).toHaveLength(2);
+    expect(factions[0].territory).toEqual(["location:loom-cellars"]);
+    expect(factions[0].keyMembers).toEqual(["npc:mistress-tally"]);
+    expect(factions[0].relationships["faction:velvet-court"]).toEqual({
+      attitude: "hostile",
+      reason: "The Court burned their founding hall",
+    });
+    expect(factions[0].relationships["faction:dock-fraternity"]).toEqual({
+      attitude: "allied",
+      reason: "Shared smuggling routes through the river-gates",
+    });
+    expect(factions[0].hooks).toHaveLength(1);
+    expect(factions[0].secrets).toHaveLength(1);
+  });
+
+  it("normalizes unknown attitude values to neutral", () => {
+    const xml = `
+      <factions>
+        <faction>
+          <id>faction:test</id>
+          <name>Test</name>
+          <description>Test</description>
+          <goals><goal>Test</goal></goals>
+          <resources><resource>Test</resource></resources>
+          <territory><location>location:x</location></territory>
+          <key_members><npc>npc:y</npc></key_members>
+          <relationships>
+            <relationship>
+              <faction_id>faction:other</faction_id>
+              <attitude>WeIrDvAlUe</attitude>
+              <reason>Test</reason>
+            </relationship>
+          </relationships>
+          <hooks><hook>Test</hook></hooks>
+          <secrets><secret>Test</secret></secrets>
+        </faction>
+      </factions>
+    `;
+    const factions = parseFactionsXML(xml);
+    expect(factions[0].relationships["faction:other"].attitude).toBe("neutral");
+  });
+
+  it("handles missing optional sections gracefully", () => {
+    const xml = `
+      <factions>
+        <faction>
+          <id>faction:minimal</id>
+          <name>Minimal</name>
+          <description>Just enough fields</description>
+          <goals></goals>
+          <resources></resources>
+          <territory></territory>
+          <key_members></key_members>
+          <relationships></relationships>
+          <hooks></hooks>
+          <secrets></secrets>
+        </faction>
+      </factions>
+    `;
+    const factions = parseFactionsXML(xml);
+    expect(factions).toHaveLength(1);
+    expect(factions[0].goals).toEqual([]);
+    expect(factions[0].relationships).toEqual({});
   });
 });
 
