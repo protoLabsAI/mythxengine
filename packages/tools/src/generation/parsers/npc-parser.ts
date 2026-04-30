@@ -6,14 +6,18 @@
  */
 
 import { WorldNPCSchema, type WorldNPC } from "@rpg-mcp/worlds";
-import {
-  extractRequiredTag,
-  extractTag,
-  extractAllTags,
-} from "../xml-parser.js";
+import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
+import { extractRequiredTag, extractTag, extractAllTags } from "../xml-parser.js";
 
 type Attitude = "friendly" | "neutral" | "hostile" | "unknown";
-type NarrativeRole = "quest_giver" | "ally" | "obstacle" | "information" | "antagonist" | "merchant" | "background";
+type NarrativeRole =
+  | "quest_giver"
+  | "ally"
+  | "obstacle"
+  | "information"
+  | "antagonist"
+  | "merchant"
+  | "background";
 
 /**
  * Parse NPCs from XML output.
@@ -46,17 +50,25 @@ export function parseNPCsXML(output: string): WorldNPC[] {
       const role = extractTag(block, "role") ?? "";
       // Infer attitude from role/personality
       const roleLower = role.toLowerCase();
-      if (roleLower.includes("enemy") || roleLower.includes("villain") || roleLower.includes("antagonist")) {
+      if (
+        roleLower.includes("enemy") ||
+        roleLower.includes("villain") ||
+        roleLower.includes("antagonist")
+      ) {
         attitudeRaw = "hostile";
-      } else if (roleLower.includes("ally") || roleLower.includes("friend") || roleLower.includes("helper")) {
+      } else if (
+        roleLower.includes("ally") ||
+        roleLower.includes("friend") ||
+        roleLower.includes("helper")
+      ) {
         attitudeRaw = "friendly";
       } else {
         attitudeRaw = "neutral";
       }
     }
-    const attitude: Attitude = (["friendly", "neutral", "hostile", "unknown"].includes(attitudeRaw)
-      ? attitudeRaw
-      : "neutral") as Attitude;
+    const attitude: Attitude = (
+      ["friendly", "neutral", "hostile", "unknown"].includes(attitudeRaw) ? attitudeRaw : "neutral"
+    ) as Attitude;
 
     // Parse narrative role - try explicit tag, then infer from role description
     let narrativeRoleRaw = extractTag(block, "narrative_role");
@@ -68,7 +80,11 @@ export function parseNPCsXML(output: string): WorldNPC[] {
         narrativeRoleRaw = "merchant";
       } else if (role.includes("ally") || role.includes("friend")) {
         narrativeRoleRaw = "ally";
-      } else if (role.includes("enemy") || role.includes("villain") || role.includes("antagonist")) {
+      } else if (
+        role.includes("enemy") ||
+        role.includes("villain") ||
+        role.includes("antagonist")
+      ) {
         narrativeRoleRaw = "antagonist";
       } else if (role.includes("info") || role.includes("knowledge") || role.includes("sage")) {
         narrativeRoleRaw = "information";
@@ -78,15 +94,23 @@ export function parseNPCsXML(output: string): WorldNPC[] {
         narrativeRoleRaw = "background";
       }
     }
-    const narrativeRole: NarrativeRole = (["quest_giver", "ally", "obstacle", "information", "antagonist", "merchant", "background"].includes(narrativeRoleRaw)
-      ? narrativeRoleRaw
-      : "background") as NarrativeRole;
+    const narrativeRole: NarrativeRole = (
+      [
+        "quest_giver",
+        "ally",
+        "obstacle",
+        "information",
+        "antagonist",
+        "merchant",
+        "background",
+      ].includes(narrativeRoleRaw)
+        ? narrativeRoleRaw
+        : "background"
+    ) as NarrativeRole;
 
     // Parse dialogue hints - try explicit tag or generate from personality
     const dialogueHintsBlock = extractTag(block, "dialogue_hints");
-    let dialogueHints = dialogueHintsBlock
-      ? extractAllTags(dialogueHintsBlock, "hint")
-      : [];
+    let dialogueHints = dialogueHintsBlock ? extractAllTags(dialogueHintsBlock, "hint") : [];
 
     if (dialogueHints.length === 0) {
       const personality = extractTag(block, "personality") ?? "";
@@ -100,9 +124,9 @@ export function parseNPCsXML(output: string): WorldNPC[] {
     const singleLocation = extractTag(block, "location");
     let locations: string[] | undefined;
     if (locationsBlock) {
-      locations = extractAllTags(locationsBlock, "location");
+      locations = normalizeRefs(extractAllTags(locationsBlock, "location"), "location");
     } else if (singleLocation) {
-      locations = [singleLocation];
+      locations = [normalizeRef(singleLocation, "location")];
     }
 
     // Parse relationships/connections
@@ -135,9 +159,7 @@ export function parseNPCsXML(output: string): WorldNPC[] {
 
     // Parse secrets
     const secretsBlock = extractTag(block, "secrets");
-    const secrets = secretsBlock
-      ? extractAllTags(secretsBlock, "secret")
-      : undefined;
+    const secrets = secretsBlock ? extractAllTags(secretsBlock, "secret") : undefined;
 
     const npc: WorldNPC = {
       id: extractRequiredTag(block, "id"),
@@ -149,7 +171,8 @@ export function parseNPCsXML(output: string): WorldNPC[] {
       dialogueHints,
       narrativeRole,
       locations,
-      relationships: relationships && Object.keys(relationships).length > 0 ? relationships : undefined,
+      relationships:
+        relationships && Object.keys(relationships).length > 0 ? relationships : undefined,
       secrets: secrets && secrets.length > 0 ? secrets : undefined,
     };
 

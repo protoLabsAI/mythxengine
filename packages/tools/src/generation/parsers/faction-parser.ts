@@ -6,6 +6,7 @@
  */
 
 import { WorldFactionSchema, type WorldFaction } from "@rpg-mcp/worlds";
+import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import { extractRequiredTag, extractTag, extractAllTags } from "../xml-parser.js";
 
 type Attitude = "hostile" | "unfriendly" | "neutral" | "friendly" | "allied";
@@ -54,10 +55,14 @@ export function parseFactionsXML(output: string): WorldFaction[] {
     const resources = resourcesBlock ? extractAllTags(resourcesBlock, "resource") : [];
 
     const territoryBlock = extractTag(block, "territory");
-    const territory = territoryBlock ? extractAllTags(territoryBlock, "location") : [];
+    const territory = territoryBlock
+      ? normalizeRefs(extractAllTags(territoryBlock, "location"), "location")
+      : [];
 
     const keyMembersBlock = extractTag(block, "key_members");
-    const keyMembers = keyMembersBlock ? extractAllTags(keyMembersBlock, "npc") : [];
+    const keyMembers = keyMembersBlock
+      ? normalizeRefs(extractAllTags(keyMembersBlock, "npc"), "npc")
+      : [];
 
     const hooksBlock = extractTag(block, "hooks");
     const hooks = hooksBlock ? extractAllTags(hooksBlock, "hook") : [];
@@ -78,7 +83,8 @@ export function parseFactionsXML(output: string): WorldFaction[] {
     if (relationshipsBlock) {
       const relBlocks = extractAllTags(relationshipsBlock, "relationship");
       for (const relBlock of relBlocks) {
-        const factionId = extractTag(relBlock, "faction_id");
+        const rawFactionId = extractTag(relBlock, "faction_id");
+        const factionId = rawFactionId ? normalizeRef(rawFactionId, "faction") : undefined;
         const attitudeRaw = extractTag(relBlock, "attitude")?.toLowerCase().trim();
         const reason = extractTag(relBlock, "reason") ?? "";
         if (!factionId) continue;

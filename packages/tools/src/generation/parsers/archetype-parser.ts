@@ -6,6 +6,7 @@
  */
 
 import { WorldArchetypeSchema, type WorldArchetype } from "@rpg-mcp/worlds";
+import { normalizeRefs } from "../manifest-helpers.js";
 import {
   extractRequiredTag,
   extractTag,
@@ -71,13 +72,14 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
       maxHp: hpBase,
     };
 
-    // Parse starting items - try starting_gear first, then starting_items
+    // Parse starting items - try starting_gear first, then starting_items.
+    // Normalize prefix in case the model emits bare slugs.
     let startingItemsBlock = extractTag(block, "starting_gear");
     if (!startingItemsBlock) {
       startingItemsBlock = extractTag(block, "starting_items");
     }
     const startingItems = startingItemsBlock
-      ? extractAllTags(startingItemsBlock, "item")
+      ? normalizeRefs(extractAllTags(startingItemsBlock, "item"), "item")
       : [];
 
     // Parse features - try special_ability first, then features
@@ -90,11 +92,13 @@ export function parseArchetypesXML(output: string): WorldArchetype[] {
       const name = extractTag(specialAbilityBlock, "name") ?? "Special Ability";
       const description = extractTag(specialAbilityBlock, "description") ?? "";
       const id = extractTag(block, "id") ?? "archetype:unknown";
-      features = [{
-        id: `feature:${id.replace("archetype:", "")}-special`,
-        name,
-        description,
-      }];
+      features = [
+        {
+          id: `feature:${id.replace("archetype:", "")}-special`,
+          name,
+          description,
+        },
+      ];
     } else if (featuresBlock) {
       features = extractAllTags(featuresBlock, "feature").map((featureBlock, idx) => ({
         id: extractTag(featureBlock, "id") ?? `feature:unknown-${idx}`,

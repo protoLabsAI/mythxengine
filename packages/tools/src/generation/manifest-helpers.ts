@@ -18,6 +18,40 @@ export function slugify(name: string): string {
 }
 
 /**
+ * Ensure a cross-reference value carries the expected domain prefix.
+ *
+ * Some models emit bare slugs (e.g. `"pulse-rifle"`) inside cross-reference
+ * fields where the manifest contract is to use canonical IDs (`"item:pulse-rifle"`).
+ * If the captured value doesn't contain `:`, prepend the expected prefix so
+ * the reference resolves against the manifest.
+ *
+ * Trims leading/trailing whitespace before checking and prefixing — XML
+ * whitespace can leak in from the LLM output and pollute every later
+ * comparison if not normalized here.
+ *
+ * Pass-through for empty (or whitespace-only) strings.
+ */
+export function normalizeRef(ref: string, prefix: string): string {
+  if (!ref) return ref;
+  const trimmed = ref.trim();
+  if (!trimmed) return trimmed;
+  return trimmed.includes(":") ? trimmed : `${prefix}:${trimmed}`;
+}
+
+/**
+ * Apply normalizeRef to every entry in an array. Drops entries that
+ * trim to empty (so callers don't see phantom `"prefix:"` refs).
+ */
+export function normalizeRefs(refs: string[], prefix: string): string[] {
+  const result: string[] = [];
+  for (const r of refs) {
+    const normalized = normalizeRef(r, prefix);
+    if (normalized) result.push(normalized);
+  }
+  return result;
+}
+
+/**
  * Get the entity ID, falling back to generating one from the name with the given prefix.
  */
 export function entityId(seed: { id?: string; name: string }, prefix: string): string {

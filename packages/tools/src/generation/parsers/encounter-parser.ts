@@ -3,9 +3,17 @@
  *
  * Parses XML output for encounters into WorldEncounter schema.
  * Aligned with world-generator.md prompt format.
+ *
+ * Contract: encounters use type-specific structured blocks (`<combat>`,
+ * `<social>`, `<event>`). The legacy `<participants>` mixed-domain list
+ * has been removed — it forced us to pattern-match prefixes to recover
+ * what kind of entity each entry was, which broke when models emitted
+ * bare slugs. The structured form makes the domain explicit at the
+ * source.
  */
 
 import { WorldEncounterSchema, type WorldEncounter } from "@rpg-mcp/worlds";
+import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import {
   extractRequiredTag,
   extractTag,
@@ -24,9 +32,7 @@ type Attitude = (typeof validAttitudes)[number];
 function parseAttitude(value?: string): Attitude {
   if (!value) return "neutral";
   const normalized = value.toLowerCase().trim();
-  return validAttitudes.includes(normalized as Attitude)
-    ? (normalized as Attitude)
-    : "neutral";
+  return validAttitudes.includes(normalized as Attitude) ? (normalized as Attitude) : "neutral";
 }
 
 // Valid ability scores
@@ -36,9 +42,7 @@ type Ability = (typeof validAbilities)[number];
 function parseAbility(value?: string): Ability {
   if (!value) return "WIT";
   const normalized = value.toUpperCase().trim();
-  return validAbilities.includes(normalized as Ability)
-    ? (normalized as Ability)
-    : "WIT";
+  return validAbilities.includes(normalized as Ability) ? (normalized as Ability) : "WIT";
 }
 
 /**
@@ -48,14 +52,29 @@ function parseAbility(value?: string): Ability {
  * ```xml
  * <encounters>
  * <encounter>
- * <id>encounter:slug-name</id>
- * <name>Display Name</name>
- * <type>combat|social|exploration|puzzle</type>
- * <description>What happens</description>
- * <location>location:where</location>
- * <participants><participant>monster:id or npc:id</participant></participants>
- * <triggers><trigger>What starts this</trigger></triggers>
- * <rewards><reward>What players gain</reward></rewards>
+ *   <id>encounter:slug-name</id>
+ *   <name>Display Name</name>
+ *   <type>combat|social|exploration|puzzle|event</type>
+ *   <description>What happens</description>
+ *   <text>Narrative text</text>
+ *   <gm_guidance>...</gm_guidance>
+ *   <outcomes><outcome>...</outcome></outcomes>
+ *
+ *   <!-- ONE of <combat>, <social>, <event> based on type -->
+ *   <combat>
+ *     <monsters><monster><monster_id>monster:slug</monster_id><count>3</count></monster></monsters>
+ *     <surprise>none|enemies|party</surprise>
+ *   </combat>
+ *
+ *   <social>
+ *     <npcs><npc_id>npc:slug</npc_id></npcs>
+ *     <initial_attitude>...</initial_attitude>
+ *     <negotiable>true|false</negotiable>
+ *   </social>
+ *
+ *   <event>
+ *     <choices><choice>...</choice></choices>
+ *   </event>
  * </encounter>
  * </encounters>
  * ```
@@ -65,11 +84,8 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
   const encounterBlocks = extractAllTags(encountersBlock, "encounter");
 
   return encounterBlocks.map((block) => {
-    // Parse type with mapping
-    let typeRaw = extractTag(block, "type") ?? "event";
-    typeRaw = typeRaw.toLowerCase().trim();
-
-    // Map prompt values to schema values
+    // Parse type with mapping to schema-supported values
+    const typeRaw = (extractTag(block, "type") ?? "event").toLowerCase().trim();
     const typeMap: Record<string, EncounterType> = {
       combat: "combat",
       social: "social",
@@ -79,106 +95,107 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
     };
     const type: EncounterType = typeMap[typeRaw] ?? "event";
 
-    // Parse outcomes - try both <outcomes> and <rewards>
+    // Parse outcomes (with <rewards> as a backwards-compat alias for the
+    // semantically similar concept — kept because it's parser-side
+    // forgiveness, not a domain ambiguity)
     const outcomesBlock = extractTag(block, "outcomes");
     const rewardsBlock = extractTag(block, "rewards");
     let outcomes: string[] = [];
-
     if (outcomesBlock) {
       outcomes = extractAllTags(outcomesBlock, "outcome");
     } else if (rewardsBlock) {
       outcomes = extractAllTags(rewardsBlock, "reward");
     }
 
-    // Parse participants for combat/social setup
-    const participantsBlock = extractTag(block, "participants");
-    const participants = participantsBlock
-      ? extractAllTags(participantsBlock, "participant")
-      : [];
+    // Type ↔ block mapping is strict: only read the block matching the
+    // encounter's declared type. Stray blocks of other types are ignored.
+    // This enforces the "exactly one typed block" contract from the prompt
+    // and prevents mixed-shape data when models hedge by emitting multiple.
+    let combat: WorldEncounter["combat"];
+    let social: WorldEncounter["social"];
+    let event: WorldEncounter["event"];
 
-    // Separate monsters and NPCs from participants
-    const monsterIds = participants.filter((p) => p.startsWith("monster:"));
-    const npcIds = participants.filter((p) => p.startsWith("npc:"));
+    if (type === "combat") {
+      const combatBlock = extractTag(block, "combat");
+      if (combatBlock) {
+        const monstersListBlock = extractTag(combatBlock, "monsters") ?? "";
+        const monsters: { monsterId: string; count: number | string }[] = [];
+        for (const monsterBlock of extractAllTags(monstersListBlock, "monster")) {
+          // Require an explicit <monster_id> — the surrounding XML fragment
+          // is not a valid fallback (could be "\n<count>3</count>\n").
+          const rawMonsterId = extractTag(monsterBlock, "monster_id");
+          if (!rawMonsterId) continue;
+          const monsterId = normalizeRef(rawMonsterId, "monster");
+          if (!monsterId) continue;
+          const countStr = extractTag(monsterBlock, "count") ?? "1";
+          const num = parseInt(countStr, 10);
+          monsters.push({
+            monsterId,
+            count: (isNaN(num) ? countStr : num) as number | string,
+          });
+        }
+        const surpriseRaw = extractTag(combatBlock, "surprise")?.toLowerCase().trim();
+        const surprise =
+          surpriseRaw === "enemies" || surpriseRaw === "party" || surpriseRaw === "none"
+            ? surpriseRaw
+            : undefined;
+        combat = { monsters, surprise, environment: undefined };
+      }
+    } else if (type === "social") {
+      const socialBlock = extractTag(block, "social");
+      if (socialBlock) {
+        const npcsListBlock = extractTag(socialBlock, "npcs") ?? "";
+        social = {
+          npcIds: normalizeRefs(extractAllTags(npcsListBlock, "npc_id"), "npc"),
+          initialAttitude: parseAttitude(extractTag(socialBlock, "initial_attitude")),
+          negotiable: extractBoolean(socialBlock, "negotiable", true),
+        };
+      }
+    } else if (type === "event") {
+      // Event-type encounters require non-empty `choices` to satisfy Zod.
+      // Try the structured form; fall back to a synthesized "investigate"
+      // choice when the block is missing OR present-but-empty.
+      const eventBlock = extractTag(block, "event");
+      let parsedChoices: NonNullable<WorldEncounter["event"]>["choices"] = [];
+      if (eventBlock) {
+        const choicesListBlock = extractTag(eventBlock, "choices") ?? "";
+        parsedChoices = extractAllTags(choicesListBlock, "choice").map((choiceBlock) => {
+          const testBlock = extractTag(choiceBlock, "test");
+          return {
+            text: extractTag(choiceBlock, "text") ?? "",
+            test: testBlock
+              ? {
+                  ability: parseAbility(extractTag(testBlock, "ability")),
+                  difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
+                }
+              : undefined,
+            successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
+            failureOutcome: extractTag(choiceBlock, "failure_outcome"),
+          };
+        });
+      }
+      event = {
+        choices:
+          parsedChoices.length > 0
+            ? parsedChoices
+            : [
+                {
+                  text: "Investigate",
+                  test: undefined,
+                  successOutcome: outcomes[0] ?? "You succeed",
+                  failureOutcome: undefined,
+                },
+              ],
+      };
+    }
 
-    // Parse triggers
-    const triggersBlock = extractTag(block, "triggers");
-    const triggers = triggersBlock
-      ? extractAllTags(triggersBlock, "trigger")
-      : [];
-
-    // Build combat setup if there are monsters or type is combat
-    const combatBlock = extractTag(block, "combat");
-    const combat =
-      combatBlock || (type === "combat" && monsterIds.length > 0)
-        ? {
-            monsters: combatBlock
-              ? extractAllTags(extractTag(combatBlock, "monsters") ?? "", "monster").map(
-                  (monsterBlock) => ({
-                    monsterId: extractTag(monsterBlock, "monster_id") ?? monsterBlock,
-                    count: (() => {
-                      const countStr = extractTag(monsterBlock, "count") ?? "1";
-                      const num = parseInt(countStr, 10);
-                      return isNaN(num) ? countStr : num;
-                    })(),
-                  })
-                )
-              : monsterIds.map((id) => ({ monsterId: id, count: 1 as number | string })),
-            surprise: undefined,
-            environment: undefined,
-          }
-        : undefined;
-
-    // Build social setup if there are NPCs or type is social
-    const socialBlock = extractTag(block, "social");
-    const social =
-      socialBlock || (type === "social" && npcIds.length > 0)
-        ? {
-            npcIds: socialBlock
-              ? extractAllTags(extractTag(socialBlock, "npcs") ?? "", "npc_id")
-              : npcIds,
-            initialAttitude: parseAttitude(extractTag(socialBlock ?? "", "initial_attitude")),
-            negotiable: extractBoolean(socialBlock ?? "", "negotiable", true),
-          }
-        : undefined;
-
-    // Build event setup for non-combat/social
-    const eventBlock = extractTag(block, "event");
-    const event =
-      eventBlock || (type === "event" && !combat && !social)
-        ? {
-            choices: eventBlock
-              ? extractAllTags(extractTag(eventBlock, "choices") ?? "", "choice").map(
-                  (choiceBlock) => {
-                    const testBlock = extractTag(choiceBlock, "test");
-                    return {
-                      text: extractTag(choiceBlock, "text") ?? "",
-                      test: testBlock
-                        ? {
-                            ability: parseAbility(extractTag(testBlock, "ability")),
-                            difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
-                          }
-                        : undefined,
-                      successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
-                      failureOutcome: extractTag(choiceBlock, "failure_outcome"),
-                    };
-                  }
-                )
-              : [
-                  {
-                    text: "Investigate",
-                    test: undefined,
-                    successOutcome: outcomes[0] ?? "You succeed",
-                    failureOutcome: undefined,
-                  },
-                ],
-          }
-        : undefined;
-
-    // Build description and text
     const description = extractTag(block, "description") ?? "";
     const text = extractTag(block, "text") ?? description;
+    const triggersBlock = extractTag(block, "triggers");
+    const triggers = triggersBlock ? extractAllTags(triggersBlock, "trigger") : [];
     const gmGuidance =
-      extractTag(block, "gm_guidance") ?? (triggers.length > 0 ? triggers.join(". ") : "Run as written.");
+      extractTag(block, "gm_guidance") ??
+      (triggers.length > 0 ? triggers.join(". ") : "Run as written.");
 
     const encounter: WorldEncounter = {
       id: extractRequiredTag(block, "id"),
@@ -193,7 +210,6 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
       social,
     };
 
-    // Validate against Zod schema
     return WorldEncounterSchema.parse(encounter);
   });
 }

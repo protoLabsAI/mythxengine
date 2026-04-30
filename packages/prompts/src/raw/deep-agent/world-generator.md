@@ -129,17 +129,48 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 
 **Encounters:**
 
+The encounter shape depends on `<type>`. Emit ONLY the block matching the
+type (`<combat>` for combat, `<social>` for social, `<event>` for
+exploration / puzzle / event). Do NOT emit a `<participants>` block — it
+is no longer supported.
+
 ```xml
 <encounters>
 <encounter>
 <id>encounter:slug-name</id>
 <name>Display Name</name>
-<type>combat|social|exploration|puzzle</type>
-<description>What happens</description>
-<location>location:where</location>
-<participants><participant>monster:id or npc:id</participant></participants>
-<triggers><trigger>What starts this</trigger></triggers>
-<rewards><reward>What players gain</reward></rewards>
+<type>combat|social|exploration|puzzle|event</type>
+<description>What happens (one paragraph)</description>
+<text>Narrative text shown when the encounter begins</text>
+<gm_guidance>How the GM should run it</gm_guidance>
+<outcomes><outcome>Possible result 1</outcome><outcome>Possible result 2</outcome></outcomes>
+
+<!-- Include this block ONLY when type=combat -->
+<combat>
+  <monsters>
+    <monster><monster_id>monster:slug</monster_id><count>3</count></monster>
+  </monsters>
+  <surprise>none|enemies|party</surprise>
+</combat>
+
+<!-- Include this block ONLY when type=social -->
+<social>
+  <npcs><npc_id>npc:slug</npc_id></npcs>
+  <initial_attitude>hostile|unfriendly|neutral|friendly|allied</initial_attitude>
+  <negotiable>true|false</negotiable>
+</social>
+
+<!-- Include this block ONLY when type=exploration, type=puzzle, or type=event -->
+<event>
+  <choices>
+    <choice>
+      <text>Player option text</text>
+      <test><ability>STR|AGI|WIT|CON</ability><difficulty>10</difficulty></test>
+      <success_outcome>What happens on success</success_outcome>
+      <failure_outcome>What happens on failure</failure_outcome>
+    </choice>
+  </choices>
+</event>
 </encounter>
 </encounters>
 ```

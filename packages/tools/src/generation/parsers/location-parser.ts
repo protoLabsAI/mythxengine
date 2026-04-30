@@ -6,11 +6,8 @@
  */
 
 import { WorldLocationSchema, type WorldLocation } from "@rpg-mcp/worlds";
-import {
-  extractRequiredTag,
-  extractTag,
-  extractAllTags,
-} from "../xml-parser.js";
+import { normalizeRefs } from "../manifest-helpers.js";
+import { extractRequiredTag, extractTag, extractAllTags } from "../xml-parser.js";
 
 const _LOCATION_TYPE_VALUES = [
   "settlement",
@@ -74,9 +71,7 @@ export function parseLocationsXML(output: string): WorldLocation[] {
 
     // Parse features
     const featuresBlock = extractTag(block, "features");
-    const features = featuresBlock
-      ? extractAllTags(featuresBlock, "feature")
-      : [];
+    const features = featuresBlock ? extractAllTags(featuresBlock, "feature") : [];
 
     // Parse hazards and add to features
     const hazardsBlock = extractTag(block, "hazards");
@@ -84,27 +79,25 @@ export function parseLocationsXML(output: string): WorldLocation[] {
       ? extractAllTags(hazardsBlock, "hazard").map((h) => `Hazard: ${h}`)
       : [];
 
-    // Parse connections
+    // Parse connections (normalize prefix in case of bare slugs)
     const connectionsBlock = extractTag(block, "connections");
     const connections = connectionsBlock
-      ? extractAllTags(connectionsBlock, "connection")
+      ? normalizeRefs(extractAllTags(connectionsBlock, "connection"), "location")
       : [];
 
     // Parse encounters
     const encountersBlock = extractTag(block, "encounters");
     const encounters = encountersBlock
-      ? extractAllTags(encountersBlock, "encounter")
+      ? normalizeRefs(extractAllTags(encountersBlock, "encounter"), "encounter")
       : [];
 
     // Parse NPCs
     const npcsBlock = extractTag(block, "npcs");
-    const npcs = npcsBlock ? extractAllTags(npcsBlock, "npc") : [];
+    const npcs = npcsBlock ? normalizeRefs(extractAllTags(npcsBlock, "npc"), "npc") : [];
 
     // Parse secrets (optional)
     const secretsBlock = extractTag(block, "secrets");
-    const secrets = secretsBlock
-      ? extractAllTags(secretsBlock, "secret")
-      : undefined;
+    const secrets = secretsBlock ? extractAllTags(secretsBlock, "secret") : undefined;
 
     const location: WorldLocation = {
       id: extractRequiredTag(block, "id"),
