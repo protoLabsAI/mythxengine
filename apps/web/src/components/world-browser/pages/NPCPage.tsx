@@ -11,7 +11,7 @@ interface NPCData {
   name?: string;
   description?: string;
   personality?: string;
-  motivation?: string;
+  motivation?: string | { want?: string; fear?: string; lie?: string };
   attitude?: string;
   narrativeRole?: string;
   dialogueHints?: string[];
@@ -112,9 +112,16 @@ function EditableText({
     <span
       role="button"
       tabIndex={0}
-      onClick={() => { setDraft(value); setEditing(true); }}
+      onClick={() => {
+        setDraft(value);
+        setEditing(true);
+      }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDraft(value); setEditing(true); }
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setDraft(value);
+          setEditing(true);
+        }
       }}
       title="Click to edit"
       className={cn(
@@ -140,7 +147,20 @@ export function NPCPage({ entity, onFieldChange }: NPCPageProps) {
   const name = data.name ?? "Unknown NPC";
   const description = data.description ?? "";
   const personality = data.personality ?? "";
-  const motivation = data.motivation ?? "";
+  // Motivation accepts the want/fear/lie triad (preferred) or a flat
+  // string (legacy / model fallback). Normalize to the triad shape so
+  // the JSX below renders all three rows consistently — empty fields
+  // appear as "—" so absence is visible.
+  const motivationRaw = data.motivation;
+  const motivation =
+    typeof motivationRaw === "string"
+      ? { want: motivationRaw, fear: "", lie: "" }
+      : {
+          want: motivationRaw?.want ?? "",
+          fear: motivationRaw?.fear ?? "",
+          lie: motivationRaw?.lie ?? "",
+        };
+  const hasMotivation = !!(motivation.want || motivation.fear || motivation.lie);
   const attitude = data.attitude ?? "unknown";
   const narrativeRole = data.narrativeRole ?? "";
   const dialogueHints = Array.isArray(data.dialogueHints) ? data.dialogueHints : [];
@@ -150,7 +170,8 @@ export function NPCPage({ entity, onFieldChange }: NPCPageProps) {
   const portrait = data.images?.portrait?.url;
 
   const attitudeColor = ATTITUDE_COLORS[attitude] ?? ATTITUDE_COLORS.unknown;
-  const roleColor = ROLE_COLORS[narrativeRole] ?? "text-(--foreground-muted) border-(--foreground-muted)/30";
+  const roleColor =
+    ROLE_COLORS[narrativeRole] ?? "text-(--foreground-muted) border-(--foreground-muted)/30";
 
   const relationshipEntries = Object.entries(relationships);
 
@@ -206,9 +227,7 @@ export function NPCPage({ entity, onFieldChange }: NPCPageProps) {
       </div>
 
       {/* Description */}
-      {description && (
-        <SourcebookPage.DropCap>{description}</SourcebookPage.DropCap>
-      )}
+      {description && <SourcebookPage.DropCap>{description}</SourcebookPage.DropCap>}
 
       {/* Personality */}
       {personality && (
@@ -217,20 +236,36 @@ export function NPCPage({ entity, onFieldChange }: NPCPageProps) {
             Personality
           </p>
           <p className="text-[length:var(--typo-body)] text-(--foreground) leading-relaxed mt-2">
-            <EditableText value={personality} field="personality" onSave={onFieldChange} multiline />
+            <EditableText
+              value={personality}
+              field="personality"
+              onSave={onFieldChange}
+              multiline
+            />
           </p>
         </div>
       )}
 
-      {/* Motivation */}
-      {motivation && (
+      {/* Motivation triad — want/fear/lie */}
+      {hasMotivation && (
         <div className="mt-4">
-          <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-1">
+          <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Motivation
           </p>
-          <p className="text-[length:var(--typo-body)] text-(--foreground) leading-relaxed">
-            <EditableText value={motivation} field="motivation" onSave={onFieldChange} multiline />
-          </p>
+          <dl className="space-y-2 text-[length:var(--typo-body)] leading-relaxed">
+            <div className="flex gap-3">
+              <dt className="font-pixel text-(--accent) shrink-0 w-12 uppercase">Want</dt>
+              <dd className="text-(--foreground)">{motivation.want || "—"}</dd>
+            </div>
+            <div className="flex gap-3">
+              <dt className="font-pixel text-(--accent) shrink-0 w-12 uppercase">Fear</dt>
+              <dd className="text-(--foreground)">{motivation.fear || "—"}</dd>
+            </div>
+            <div className="flex gap-3">
+              <dt className="font-pixel text-(--accent) shrink-0 w-12 uppercase">Lie</dt>
+              <dd className="text-(--foreground)">{motivation.lie || "—"}</dd>
+            </div>
+          </dl>
         </div>
       )}
 

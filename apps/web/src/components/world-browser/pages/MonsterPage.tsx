@@ -32,6 +32,7 @@ interface MonsterData {
   };
   attacks?: MonsterAttack[];
   specialAbilities?: string[];
+  firstAction?: string;
   morale?: {
     threshold?: number;
     checkWhen?: string;
@@ -169,6 +170,7 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
   const abilities = data.abilities;
   const attacks = Array.isArray(data.attacks) ? data.attacks : [];
   const specialAbilities = Array.isArray(data.specialAbilities) ? data.specialAbilities : [];
+  const firstAction = data.firstAction ?? "";
   const morale = data.morale ?? {};
   const tactics = data.tactics ?? {};
   const portrait = data.images?.portrait?.url;
@@ -300,6 +302,23 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* First action — what the monster does at T=0 */}
+      {firstAction && (
+        <div className="mt-4">
+          <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
+            Opening Beat
+          </p>
+          <p className="text-[length:var(--typo-body)] text-(--foreground) leading-relaxed">
+            <EditableText
+              value={firstAction}
+              field="firstAction"
+              onSave={onFieldChange}
+              multiline
+            />
+          </p>
         </div>
       )}
 

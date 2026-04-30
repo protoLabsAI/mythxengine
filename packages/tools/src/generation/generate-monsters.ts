@@ -192,6 +192,7 @@ Output a JSON object:
         "targetPriority": "weakest|strongest|nearest|random",
         "specialBehavior": "Optional tactical notes"
       },
+      "firstAction": "Behavioral intent on round 1 — what does it DO at T=0 if the party does nothing? Pursue, posture, retreat, set a trap, call for backup, etc. Required.",
       "lore": "What this creature does in the world when not in combat — its ecology, what it eats, where it sleeps, what it fears. Not optional flavor; this is what the GM telegraphs to players.",
       "encounterText": "The read-aloud-able narrative beat when players first see this creature. Distinct from description (which is what they look like) — encounterText is what the GM says at the table.",
       "deathText": "Narrative text when defeated"

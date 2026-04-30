@@ -8,6 +8,7 @@
 import { z } from "zod";
 import type { MCPToolEntry } from "@rpg-mcp/types";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
+import { connectionId } from "@rpg-mcp/worlds";
 import { worldPackManager } from "../../state/worldpacks.js";
 
 const LoadWorldSummaryInput = z.object({
@@ -27,7 +28,9 @@ function generateWorldSummary(pack: WorldContentPack): string {
 
   // World settings (compact)
   lines.push("## World");
-  lines.push(`- **Tone**: ${pack.meta.aesthetic.tone} | **Magic**: ${pack.meta.settings.magicLevel} | **Lethality**: ${pack.meta.settings.lethality}`);
+  lines.push(
+    `- **Tone**: ${pack.meta.aesthetic.tone} | **Magic**: ${pack.meta.settings.magicLevel} | **Lethality**: ${pack.meta.settings.lethality}`
+  );
   lines.push(`- **Themes**: ${pack.meta.aesthetic.themes.join(", ")}`);
   lines.push("");
 
@@ -38,11 +41,12 @@ function generateWorldSummary(pack: WorldContentPack): string {
   lines.push("|----|------|---------|-----|-------------|");
   for (const a of archetypes) {
     const abilities = a.starting.abilities;
-    const keyAbility = Object.entries(abilities)
-      .filter(([_, v]) => v > 0)
-      .sort((a, b) => b[1] - a[1])
-      .map(([k, v]) => `${k}+${v}`)
-      .join(", ") || "balanced";
+    const keyAbility =
+      Object.entries(abilities)
+        .filter(([_, v]) => v > 0)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `${k}+${v}`)
+        .join(", ") || "balanced";
     lines.push(`| ${a.id} | ${a.name} | ${a.tagline} | ${a.starting.hp} | ${keyAbility} |`);
   }
   lines.push("");
@@ -53,7 +57,8 @@ function generateWorldSummary(pack: WorldContentPack): string {
   lines.push("| ID | Name | Type | Connects To |");
   lines.push("|----|------|------|-------------|");
   for (const loc of locations) {
-    const connections = loc.connections.length > 0 ? loc.connections.join(", ") : "-";
+    const connectionIds = loc.connections.map(connectionId);
+    const connections = connectionIds.length > 0 ? connectionIds.join(", ") : "-";
     lines.push(`| ${loc.id} | ${loc.name} | ${loc.type} | ${connections} |`);
   }
   lines.push("");
@@ -175,7 +180,8 @@ function generateWorldSummary(pack: WorldContentPack): string {
  */
 export const loadWorldSummaryTool: MCPToolEntry = {
   name: "load_world_summary",
-  description: "Load a compact GM reference for a world pack. Returns a token-efficient summary with entity IDs, names, and key stats. Use get_* tools (get_archetype, get_location, etc.) for full entity details.",
+  description:
+    "Load a compact GM reference for a world pack. Returns a token-efficient summary with entity IDs, names, and key stats. Use get_* tools (get_archetype, get_location, etc.) for full entity details.",
   inputSchema: {
     type: "object",
     properties: {

@@ -23,6 +23,7 @@ import type {
   WorldSituation,
   WorldArc,
 } from "@rpg-mcp/worlds";
+import { connectionId } from "@rpg-mcp/worlds";
 
 export const AssembleWorldPackInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -340,8 +341,8 @@ function validateWorldPack(pack: WorldContentPack): ValidationIssue[] {
 
   // Check location references
   for (const [id, loc] of Object.entries(pack.locations)) {
-    for (const connId of loc.connections) {
-      checkRef(connId, `locations.${id}.connections`);
+    for (const conn of loc.connections) {
+      checkRef(connectionId(conn), `locations.${id}.connections`);
     }
     for (const encId of loc.encounters) {
       checkRef(encId, `locations.${id}.encounters`);
@@ -446,6 +447,116 @@ function validateWorldPack(pack: WorldContentPack): ValidationIssue[] {
         });
       }
     }
+  }
+
+  // NPC motivation triad: warn when fear or lie are empty. The schema
+  // accepts flat-string motivation as a legacy fallback, but we want to
+  // see the full triad emerge over time so flag both shapes.
+  for (const [id, npc] of Object.entries(pack.npcs)) {
+    const m = npc.motivation;
+    if (typeof m === "string") {
+      issues.push({
+        type: "warning",
+        path: `npcs.${id}.motivation`,
+        message:
+          "NPC motivation is a flat string — prefer the want/fear/lie triad for richer interaction.",
+      });
+    } else {
+      if (!m.fear?.trim()) {
+        issues.push({
+          type: "warning",
+          path: `npcs.${id}.motivation.fear`,
+          message: "NPC motivation.fear is empty — what is this character avoiding?",
+        });
+      }
+      if (!m.lie?.trim()) {
+        issues.push({
+          type: "warning",
+          path: `npcs.${id}.motivation.lie`,
+          message: "NPC motivation.lie is empty — what false belief makes them exploitable?",
+        });
+      }
+    }
+  }
+
+  // Monster firstAction: optional in schema but required by Tier 3
+  // prompt. Surface absence so generation quality is visible.
+  for (const [id, monster] of Object.entries(pack.monsters)) {
+    if (!monster.firstAction?.trim()) {
+      issues.push({
+        type: "warning",
+        path: `monsters.${id}.firstAction`,
+        message: "Monster missing firstAction — what does it do round 1 if the party does nothing?",
+      });
+    }
+  }
+
+  // Actor defaultAction timeline: warn when escalation steps are absent.
+  // Flat-string defaultAction is accepted as legacy fallback but the
+  // triad is the goal.
+  if (pack.situations) {
+    for (const [id, sit] of Object.entries(pack.situations)) {
+      sit.actors.forEach((actor, idx) => {
+        const a = actor.defaultAction;
+        if (typeof a === "string") {
+          issues.push({
+            type: "warning",
+            path: `situations.${id}.actors[${idx}].defaultAction`,
+            message:
+              "Actor defaultAction is a flat string — prefer the now/ifIgnored1Step/ifIgnored2Steps triad.",
+          });
+        } else if (!a.ifIgnored1Step?.trim() || !a.ifIgnored2Steps?.trim()) {
+          issues.push({
+            type: "warning",
+            path: `situations.${id}.actors[${idx}].defaultAction`,
+            message:
+              "Actor defaultAction missing escalation timeline — what happens if the party keeps ignoring them?",
+          });
+        }
+      });
+    }
+  }
+
+  // Location features as verbs: heuristic. Look for at least one verb
+  // in a meaningful prefix position. If none of the features look like
+  // verbs, the location is scenery, not affordance. Soft warning only —
+  // English verb detection without NLP is approximate.
+  const verbPattern =
+    /^[A-Z]?[a-z]*(climb|cross|dig|drink|enter|escape|exploit|hide|hunt|investigate|listen|negotiate|observe|open|pry|push|read|search|smell|speak|steal|stop|study|swim|talk|test|trade|travel|trigger|unlock|use|walk|watch)\b/i;
+  for (const [id, loc] of Object.entries(pack.locations)) {
+    const features = loc.features ?? [];
+    if (features.length === 0) continue;
+    const verbCount = features.filter((f) => verbPattern.test(f.trim())).length;
+    if (verbCount === 0) {
+      issues.push({
+        type: "warning",
+        path: `locations.${id}.features`,
+        message:
+          "Location features read as nouns only — phrase at least half as actionable verbs (what can players DO here?).",
+      });
+    }
+  }
+
+  // Connection traversal narrative: warn when connections are flat
+  // strings or have empty travel. The schema accepts flat strings for
+  // backwards compat but the prompt asks for structured form with travel.
+  for (const [id, loc] of Object.entries(pack.locations)) {
+    loc.connections.forEach((conn, idx) => {
+      if (typeof conn === "string") {
+        issues.push({
+          type: "warning",
+          path: `locations.${id}.connections[${idx}]`,
+          message:
+            "Connection is a flat ID — prefer the structured form with <travel> narrative for what the trip is like.",
+        });
+      } else if (!conn.travel?.trim()) {
+        issues.push({
+          type: "warning",
+          path: `locations.${id}.connections[${idx}].travel`,
+          message: "Connection.travel is empty — describe the journey, not just the edge.",
+        });
+      }
+    });
   }
 
   return issues;

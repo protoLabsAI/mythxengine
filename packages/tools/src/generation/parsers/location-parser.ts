@@ -6,7 +6,7 @@
  */
 
 import { WorldLocationSchema, type WorldLocation } from "@rpg-mcp/worlds";
-import { normalizeRefs } from "../manifest-helpers.js";
+import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import { extractRequiredTag, extractTag, extractAllTags } from "../xml-parser.js";
 
 const _LOCATION_TYPE_VALUES = [
@@ -79,11 +79,28 @@ export function parseLocationsXML(output: string): WorldLocation[] {
       ? extractAllTags(hazardsBlock, "hazard").map((h) => `Hazard: ${h}`)
       : [];
 
-    // Parse connections (normalize prefix in case of bare slugs)
+    // Parse connections. Prefer the structured form with travel narrative
+    // (<connection><to>...</to><travel>...</travel><observation>...</observation>
+    // <risk>...</risk></connection>); fall back to flat ID strings for
+    // legacy / model-omitted-structure cases. Schema accepts both.
     const connectionsBlock = extractTag(block, "connections");
-    const connections = connectionsBlock
-      ? normalizeRefs(extractAllTags(connectionsBlock, "connection"), "location")
-      : [];
+    const connectionElems = connectionsBlock ? extractAllTags(connectionsBlock, "connection") : [];
+    const connections: WorldLocation["connections"] = connectionElems.map((el) => {
+      const toTag = extractTag(el, "to");
+      if (toTag) {
+        // Structured form. travel is required by the prompt; surface
+        // empty as visible rather than fabricating filler.
+        return {
+          to: normalizeRef(toTag, "location"),
+          travel: extractTag(el, "travel") ?? "",
+          observation: extractTag(el, "observation") ?? undefined,
+          risk: extractTag(el, "risk") ?? undefined,
+        };
+      }
+      // Flat-string form: the entire <connection>...</connection> body
+      // is just the ID.
+      return normalizeRef(el.trim(), "location");
+    });
 
     // Parse encounters
     const encountersBlock = extractTag(block, "encounters");

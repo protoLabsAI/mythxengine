@@ -167,12 +167,25 @@ export function parseNPCsXML(output: string): WorldNPC[] {
     const secretsBlock = extractTag(block, "secrets");
     const secrets = secretsBlock ? extractAllTags(secretsBlock, "secret") : undefined;
 
+    // Parse motivation triad. Prefer the structured form
+    // (<motivation><want><fear><lie>); fall back to the flat
+    // <motivation>X</motivation> form, populating want with the flat
+    // string and leaving fear/lie empty so the validator can flag.
+    const motivationBlock = extractTag(block, "motivation") ?? "";
+    const wantTag = extractTag(motivationBlock, "want");
+    const fearTag = extractTag(motivationBlock, "fear");
+    const lieTag = extractTag(motivationBlock, "lie");
+    const motivation =
+      wantTag !== undefined || fearTag !== undefined || lieTag !== undefined
+        ? { want: wantTag ?? "", fear: fearTag ?? "", lie: lieTag ?? "" }
+        : { want: motivationBlock.trim(), fear: "", lie: "" };
+
     const npc: WorldNPC = {
       id: extractRequiredTag(block, "id"),
       name: extractRequiredTag(block, "name"),
       description: extractTag(block, "description") ?? "",
       personality: extractTag(block, "personality") ?? "",
-      motivation: extractTag(block, "motivation") ?? "",
+      motivation,
       attitude,
       dialogueHints,
       narrativeRole,

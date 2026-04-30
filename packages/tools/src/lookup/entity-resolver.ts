@@ -292,9 +292,7 @@ export function resolveEntityLookup<T = unknown>(
 
         // Word-boundary match: searchName must be a complete word in name
         // This prevents "rat" from matching "pirate"
-        const wordBoundaryRegex = new RegExp(
-          `\\b${escapeRegExp(searchName)}\\b`
-        );
+        const wordBoundaryRegex = new RegExp(`\\b${escapeRegExp(searchName)}\\b`);
         if (wordBoundaryRegex.test(name)) {
           entity = value as T;
           break;
@@ -382,20 +380,25 @@ function resolveEntityReferences(
   switch (type) {
     case "location": {
       const loc = entity as {
-        connections?: string[];
+        connections?: Array<
+          string | { to: string; travel?: string; observation?: string; risk?: string }
+        >;
         npcs?: string[];
         encounters?: string[];
       };
       if (loc.connections?.length) {
-        references.connections = loc.connections.map((id) =>
-          resolveEntityLookup(pack, {
+        // Connections may be flat IDs or structured { to, travel, ... }.
+        // Extract the ID before recursing on the linked location.
+        references.connections = loc.connections.map((conn) => {
+          const targetId = typeof conn === "string" ? conn : conn.to;
+          return resolveEntityLookup(pack, {
             type: "location",
-            id,
+            id: targetId,
             includeSecrets,
             resolveReferences: shouldResolveNext,
             maxReferenceDepth: nextDepth,
-          })
-        );
+          });
+        });
       }
       if (loc.npcs?.length) {
         references.npcs = loc.npcs.map((id) =>
@@ -490,10 +493,7 @@ function resolveEntityReferences(
         actors?: Array<{ entityId: string }>;
         arcId?: string;
       };
-      const locationIds = [
-        ...(sit.locations?.primary ?? []),
-        ...(sit.locations?.related ?? []),
-      ];
+      const locationIds = [...(sit.locations?.primary ?? []), ...(sit.locations?.related ?? [])];
       if (locationIds.length) {
         references.locations = locationIds.map((id) =>
           resolveEntityLookup(pack, {
@@ -630,9 +630,7 @@ export function searchEntities(
 /**
  * Get entity counts by type
  */
-export function getEntityCounts(
-  pack: WorldContentPack
-): Record<LookupEntityType, number> {
+export function getEntityCounts(pack: WorldContentPack): Record<LookupEntityType, number> {
   return {
     monster: Object.keys(pack.monsters).length,
     npc: Object.keys(pack.npcs).length,
@@ -650,10 +648,7 @@ export function getEntityCounts(
 /**
  * List all entity IDs for a type
  */
-export function listEntityIds(
-  pack: WorldContentPack,
-  type: LookupEntityType
-): string[] {
+export function listEntityIds(pack: WorldContentPack, type: LookupEntityType): string[] {
   const collection = getCollection(pack, type);
   return collection ? Object.keys(collection) : [];
 }

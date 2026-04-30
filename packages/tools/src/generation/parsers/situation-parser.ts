@@ -202,24 +202,47 @@ function parseActors(actorsBlock: string | undefined): WorldSituation["actors"] 
     return [];
   }
 
-  return extractAllTags(actorsBlock, "actor").map((actorBlock) => ({
-    // Default actor entityIds to npc:* — if the model emits a bare slug or
-    // a non-prefixed ID, normalize to the npc namespace.
-    entityId: normalizeRef(
-      extractTag(actorBlock, "entity_id") ?? extractTag(actorBlock, "id") ?? "unknown",
-      "npc"
-    ),
-    agenda: extractTag(actorBlock, "agenda") ?? extractTag(actorBlock, "goal") ?? "Unknown agenda",
-    leverage:
-      extractTag(actorBlock, "leverage") ?? extractTag(actorBlock, "power") ?? "None specified",
-    defaultAction:
-      extractTag(actorBlock, "default_action") ??
-      extractTag(actorBlock, "action") ??
-      "Act according to agenda",
-    isPrimaryAntagonist:
-      extractBoolean(actorBlock, "is_primary_antagonist", false) ||
-      extractBoolean(actorBlock, "primary_antagonist", false),
-  }));
+  return extractAllTags(actorsBlock, "actor").map((actorBlock) => {
+    // Parse defaultAction with timeline. Prefer the structured triad
+    // (<default_action><now><if_ignored_1_step><if_ignored_2_steps>);
+    // fall back to a flat <default_action>X</default_action> by
+    // populating `now` and leaving the future steps empty for the
+    // validator to flag.
+    const actionBlock =
+      extractTag(actorBlock, "default_action") ?? extractTag(actorBlock, "action") ?? "";
+    const nowTag = extractTag(actionBlock, "now");
+    const if1Tag = extractTag(actionBlock, "if_ignored_1_step");
+    const if2Tag = extractTag(actionBlock, "if_ignored_2_steps");
+    const defaultAction =
+      nowTag !== undefined || if1Tag !== undefined || if2Tag !== undefined
+        ? {
+            now: nowTag ?? "",
+            ifIgnored1Step: if1Tag ?? "",
+            ifIgnored2Steps: if2Tag ?? "",
+          }
+        : {
+            now: actionBlock.trim() || "Act according to agenda",
+            ifIgnored1Step: "",
+            ifIgnored2Steps: "",
+          };
+
+    return {
+      // Default actor entityIds to npc:* — if the model emits a bare slug or
+      // a non-prefixed ID, normalize to the npc namespace.
+      entityId: normalizeRef(
+        extractTag(actorBlock, "entity_id") ?? extractTag(actorBlock, "id") ?? "unknown",
+        "npc"
+      ),
+      agenda:
+        extractTag(actorBlock, "agenda") ?? extractTag(actorBlock, "goal") ?? "Unknown agenda",
+      leverage:
+        extractTag(actorBlock, "leverage") ?? extractTag(actorBlock, "power") ?? "None specified",
+      defaultAction,
+      isPrimaryAntagonist:
+        extractBoolean(actorBlock, "is_primary_antagonist", false) ||
+        extractBoolean(actorBlock, "primary_antagonist", false),
+    };
+  });
 }
 
 /**

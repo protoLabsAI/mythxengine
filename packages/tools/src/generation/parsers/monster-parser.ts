@@ -187,6 +187,10 @@ export function parseMonstersXML(output: string): WorldMonster[] {
       specialAbilities,
       morale,
       tactics,
+      // Behavioral intent on round 1. Optional in the schema so existing
+      // packs don't fail to load; the prompt asks for it and the
+      // validator surfaces missing values.
+      firstAction: extractTag(block, "first_action") ?? undefined,
       lore: extractTag(block, "lore") ?? "",
       // No fallback to <description>. The two fields serve different
       // purposes — description is what the creature looks like,

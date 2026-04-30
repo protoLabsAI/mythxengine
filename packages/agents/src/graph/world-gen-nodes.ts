@@ -318,12 +318,28 @@ function resolveLocationRefs(locations: WorldLocation[], worldSeed: WorldSeed): 
   const locMan = manifestIds(worldSeed.locationSeeds);
   const npcMan = manifestIds(worldSeed.npcSeeds);
   const encMan = manifestIds(worldSeed.encounterSeeds);
-  return locations.map((l) => ({
-    ...l,
-    connections: resolveRefs(l.connections, locMan, `location:${l.id}.connections`),
-    encounters: resolveRefs(l.encounters, encMan, `location:${l.id}.encounters`),
-    npcs: resolveRefs(l.npcs, npcMan, `location:${l.id}.npcs`),
-  }));
+  return locations.map((l) => {
+    // Connections may be flat IDs or structured { to, travel, ... }.
+    // Resolve each ID against the manifest, preserving travel narrative
+    // when present. Drop entries whose target ID can't be resolved.
+    const resolvedConnections: WorldLocation["connections"] = [];
+    for (const conn of l.connections) {
+      const rawId = typeof conn === "string" ? conn : conn.to;
+      const single = resolveSingleRef(rawId, locMan, `location:${l.id}.connections`);
+      if (!single) continue;
+      if (typeof conn === "string") {
+        resolvedConnections.push(single);
+      } else {
+        resolvedConnections.push({ ...conn, to: single });
+      }
+    }
+    return {
+      ...l,
+      connections: resolvedConnections,
+      encounters: resolveRefs(l.encounters, encMan, `location:${l.id}.encounters`),
+      npcs: resolveRefs(l.npcs, npcMan, `location:${l.id}.npcs`),
+    };
+  });
 }
 
 function resolveNPCRefs(npcs: WorldNPC[], worldSeed: WorldSeed): WorldNPC[] {
