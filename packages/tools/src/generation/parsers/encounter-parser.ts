@@ -6,6 +6,7 @@
  */
 
 import { WorldEncounterSchema, type WorldEncounter } from "@rpg-mcp/worlds";
+import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import {
   extractRequiredTag,
   extractTag,
@@ -24,9 +25,7 @@ type Attitude = (typeof validAttitudes)[number];
 function parseAttitude(value?: string): Attitude {
   if (!value) return "neutral";
   const normalized = value.toLowerCase().trim();
-  return validAttitudes.includes(normalized as Attitude)
-    ? (normalized as Attitude)
-    : "neutral";
+  return validAttitudes.includes(normalized as Attitude) ? (normalized as Attitude) : "neutral";
 }
 
 // Valid ability scores
@@ -36,9 +35,7 @@ type Ability = (typeof validAbilities)[number];
 function parseAbility(value?: string): Ability {
   if (!value) return "WIT";
   const normalized = value.toUpperCase().trim();
-  return validAbilities.includes(normalized as Ability)
-    ? (normalized as Ability)
-    : "WIT";
+  return validAbilities.includes(normalized as Ability) ? (normalized as Ability) : "WIT";
 }
 
 /**
@@ -92,9 +89,7 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
 
     // Parse participants for combat/social setup
     const participantsBlock = extractTag(block, "participants");
-    const participants = participantsBlock
-      ? extractAllTags(participantsBlock, "participant")
-      : [];
+    const participants = participantsBlock ? extractAllTags(participantsBlock, "participant") : [];
 
     // Separate monsters and NPCs from participants
     const monsterIds = participants.filter((p) => p.startsWith("monster:"));
@@ -102,9 +97,7 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
 
     // Parse triggers
     const triggersBlock = extractTag(block, "triggers");
-    const triggers = triggersBlock
-      ? extractAllTags(triggersBlock, "trigger")
-      : [];
+    const triggers = triggersBlock ? extractAllTags(triggersBlock, "trigger") : [];
 
     // Build combat setup if there are monsters or type is combat
     const combatBlock = extractTag(block, "combat");
@@ -114,7 +107,10 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
             monsters: combatBlock
               ? extractAllTags(extractTag(combatBlock, "monsters") ?? "", "monster").map(
                   (monsterBlock) => ({
-                    monsterId: extractTag(monsterBlock, "monster_id") ?? monsterBlock,
+                    monsterId: normalizeRef(
+                      extractTag(monsterBlock, "monster_id") ?? monsterBlock,
+                      "monster"
+                    ),
                     count: (() => {
                       const countStr = extractTag(monsterBlock, "count") ?? "1";
                       const num = parseInt(countStr, 10);
@@ -134,7 +130,10 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
       socialBlock || (type === "social" && npcIds.length > 0)
         ? {
             npcIds: socialBlock
-              ? extractAllTags(extractTag(socialBlock, "npcs") ?? "", "npc_id")
+              ? normalizeRefs(
+                  extractAllTags(extractTag(socialBlock, "npcs") ?? "", "npc_id"),
+                  "npc"
+                )
               : npcIds,
             initialAttitude: parseAttitude(extractTag(socialBlock ?? "", "initial_attitude")),
             negotiable: extractBoolean(socialBlock ?? "", "negotiable", true),
@@ -178,7 +177,8 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
     const description = extractTag(block, "description") ?? "";
     const text = extractTag(block, "text") ?? description;
     const gmGuidance =
-      extractTag(block, "gm_guidance") ?? (triggers.length > 0 ? triggers.join(". ") : "Run as written.");
+      extractTag(block, "gm_guidance") ??
+      (triggers.length > 0 ? triggers.join(". ") : "Run as written.");
 
     const encounter: WorldEncounter = {
       id: extractRequiredTag(block, "id"),

@@ -6,11 +6,8 @@
  */
 
 import { WorldArcSchema, type WorldArc } from "@rpg-mcp/worlds";
-import {
-  extractRequiredTag,
-  extractTag,
-  extractAllTags,
-} from "../xml-parser.js";
+import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
+import { extractRequiredTag, extractTag, extractAllTags } from "../xml-parser.js";
 
 type Status = "dormant" | "foreshadowed" | "active" | "climax" | "resolved";
 type StructureType = "funnel" | "layer_cake" | "hub_spoke" | "chain" | "web";
@@ -50,7 +47,8 @@ export function parseArcsXML(output: string): WorldArc[] {
     const status: Status = statusMap[statusRaw] ?? "active";
 
     // Parse structure type - map prompt values to schema values
-    let structureTypeRaw = extractTag(block, "structure_type") ?? extractTag(block, "type") ?? "chain";
+    let structureTypeRaw =
+      extractTag(block, "structure_type") ?? extractTag(block, "type") ?? "chain";
     structureTypeRaw = structureTypeRaw.toLowerCase().trim();
     const structureTypeMap: Record<string, StructureType> = {
       linear: "chain",
@@ -81,9 +79,11 @@ export function parseArcsXML(output: string): WorldArc[] {
         situationIds = extractAllTags(situationsBlock, "situation");
       }
     }
+    situationIds = normalizeRefs(situationIds, "situation");
 
-    // Parse climax
-    const climax = extractTag(block, "climax");
+    // Parse climax — same canonical ID rule
+    const climaxRaw = extractTag(block, "climax");
+    const climax = climaxRaw ? normalizeRef(climaxRaw, "situation") : undefined;
 
     // Parse theme(s)
     const themeTag = extractTag(block, "theme");

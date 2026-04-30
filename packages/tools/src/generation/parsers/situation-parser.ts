@@ -9,6 +9,7 @@
  */
 
 import { WorldSituationSchema, type WorldSituation } from "@rpg-mcp/worlds";
+import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import {
   extractRequiredTag,
   extractTag,
@@ -202,7 +203,12 @@ function parseActors(actorsBlock: string | undefined): WorldSituation["actors"] 
   }
 
   return extractAllTags(actorsBlock, "actor").map((actorBlock) => ({
-    entityId: extractTag(actorBlock, "entity_id") ?? extractTag(actorBlock, "id") ?? "unknown",
+    // Default actor entityIds to npc:* — if the model emits a bare slug or
+    // a non-prefixed ID, normalize to the npc namespace.
+    entityId: normalizeRef(
+      extractTag(actorBlock, "entity_id") ?? extractTag(actorBlock, "id") ?? "unknown",
+      "npc"
+    ),
     agenda: extractTag(actorBlock, "agenda") ?? extractTag(actorBlock, "goal") ?? "Unknown agenda",
     leverage:
       extractTag(actorBlock, "leverage") ?? extractTag(actorBlock, "power") ?? "None specified",
@@ -254,6 +260,7 @@ function parseLocations(
     primaryLocations = extractAllTags(locationsBlock, "location");
   }
   // No fallback fabrication — empty stays empty.
+  primaryLocations = normalizeRefs(primaryLocations, "location");
 
   // Parse related locations
   const relatedBlock = extractTag(locationsBlock, "related");
@@ -262,6 +269,9 @@ function parseLocations(
     relatedLocations = extractAllTags(relatedBlock, "location_id");
     if (relatedLocations.length === 0) {
       relatedLocations = extractAllTags(relatedBlock, "location");
+    }
+    if (relatedLocations.length > 0) {
+      relatedLocations = normalizeRefs(relatedLocations, "location");
     }
   }
 

@@ -18,6 +18,28 @@ export function slugify(name: string): string {
 }
 
 /**
+ * Ensure a cross-reference value carries the expected domain prefix.
+ *
+ * Some models emit bare slugs (e.g. `"pulse-rifle"`) inside cross-reference
+ * fields where the manifest contract is to use canonical IDs (`"item:pulse-rifle"`).
+ * If the captured value doesn't contain `:`, prepend the expected prefix so
+ * the reference resolves against the manifest.
+ *
+ * Pass-through for empty strings.
+ */
+export function normalizeRef(ref: string, prefix: string): string {
+  if (!ref) return ref;
+  return ref.includes(":") ? ref : `${prefix}:${ref}`;
+}
+
+/**
+ * Apply normalizeRef to every entry in an array.
+ */
+export function normalizeRefs(refs: string[], prefix: string): string[] {
+  return refs.map((r) => normalizeRef(r, prefix));
+}
+
+/**
  * Get the entity ID, falling back to generating one from the name with the given prefix.
  */
 export function entityId(seed: { id?: string; name: string }, prefix: string): string {
