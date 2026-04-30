@@ -231,6 +231,26 @@ function manifestIds(seeds: ReadonlyArray<{ id: string }>): ReadonlySet<string> 
 }
 
 /**
+ * Resolve a single ref against a manifest with the same trace logging
+ * the array helper provides. Returns null when the ref is unresolvable
+ * so callers can drop the field. The plain `resolveRef` from
+ * @rpg-mcp/tools is silent — this thin wrapper restores observability.
+ */
+function resolveSingleRef(
+  value: string,
+  manifest: ReadonlySet<string>,
+  context: string
+): string | null {
+  const result = resolveRef(value, manifest);
+  if (result.outcome === "fuzzy") {
+    console.warn(`[${context}] Fuzzy-resolved ref: ${result.original}→${result.resolved}`);
+  } else if (result.outcome === "missing") {
+    console.warn(`[${context}] Dropped unresolvable ref: ${result.original}`);
+  }
+  return result.resolved;
+}
+
+/**
  * Patch cross-references on parsed entities against the seed manifest.
  *
  * Each entity has cross-refs to *other* domains (e.g. archetypes
@@ -274,8 +294,12 @@ function resolveEncounterRefs(
     if (next.combat?.monsters) {
       const validMonsterIds = next.combat.monsters
         .map((spawn) => {
-          const r = resolveRef(spawn.monsterId, monsterMan);
-          return r.resolved ? { ...spawn, monsterId: r.resolved } : null;
+          const resolved = resolveSingleRef(
+            spawn.monsterId,
+            monsterMan,
+            `encounter:${e.id}.combat.monsters`
+          );
+          return resolved ? { ...spawn, monsterId: resolved } : null;
         })
         .filter((s): s is NonNullable<typeof s> => s !== null);
       next.combat = { ...next.combat, monsters: validMonsterIds };
@@ -313,8 +337,8 @@ function resolveNPCRefs(npcs: WorldNPC[], worldSeed: WorldSeed): WorldNPC[] {
     if (next.relationships) {
       const fixed: Record<string, string> = {};
       for (const [key, val] of Object.entries(next.relationships)) {
-        const r = resolveRef(key, npcMan);
-        if (r.resolved) fixed[r.resolved] = val;
+        const resolved = resolveSingleRef(key, npcMan, `npc:${n.id}.relationships`);
+        if (resolved) fixed[resolved] = val;
       }
       next.relationships = Object.keys(fixed).length > 0 ? fixed : undefined;
     }
@@ -336,8 +360,8 @@ function resolveFactionRefs(factions: WorldFaction[], worldSeed: WorldSeed): Wor
       // (Compare WorldNPC.relationships, which is optional and can be undefined.)
       const fixed: WorldFaction["relationships"] = {};
       for (const [key, val] of Object.entries(f.relationships)) {
-        const r = resolveRef(key, factionMan);
-        if (r.resolved) fixed[r.resolved] = val;
+        const resolved = resolveSingleRef(key, factionMan, `faction:${f.id}.relationships`);
+        if (resolved) fixed[resolved] = val;
       }
       next.relationships = fixed;
     }
@@ -356,8 +380,8 @@ function resolveSituationRefs(
     if (next.actors) {
       next.actors = next.actors
         .map((a) => {
-          const r = resolveRef(a.entityId, npcMan);
-          return r.resolved ? { ...a, entityId: r.resolved } : null;
+          const resolved = resolveSingleRef(a.entityId, npcMan, `situation:${s.id}.actors`);
+          return resolved ? { ...a, entityId: resolved } : null;
         })
         .filter((a): a is NonNullable<typeof a> => a !== null);
     }
@@ -382,17 +406,11 @@ function resolveArcRefs(arcs: WorldArc[], worldSeed: WorldSeed): WorldArc[] {
     if (next.structure) {
       // climax is optional in WorldArcSchema. Drop it when we can't resolve
       // the ref against the situation manifest — leaving the original would
-      // ship a dangling cross-reference.
-      let climax: string | undefined;
-      if (next.structure.climax) {
-        const result = resolveRef(next.structure.climax, sitMan);
-        climax = result.resolved ?? undefined;
-        if (!result.resolved) {
-          console.warn(
-            `[arc:${a.id}.structure.climax] Dropped unresolvable ref: ${next.structure.climax}`
-          );
-        }
-      }
+      // ship a dangling cross-reference. resolveSingleRef logs the side-effect.
+      const climax = next.structure.climax
+        ? (resolveSingleRef(next.structure.climax, sitMan, `arc:${a.id}.structure.climax`) ??
+          undefined)
+        : undefined;
 
       next.structure = {
         ...next.structure,
@@ -629,6 +647,10 @@ async function runSeedWithFeedback(opts: {
       ? `${opts.basePrompt}\n\n## CORRECTION REQUIRED\nYour previous attempt had this problem:\n${feedback}\n\nFix it and re-emit the FULL <seed>...</seed> XML. Do not output anything else.`
       : opts.basePrompt;
 
+    // Step 1: invoke the model. Failures here are upstream (timeout,
+    // rate limit, auth) — they are NOT XML correction signals and must
+    // not be turned into "fix your XML" feedback for the next attempt.
+    let content: string;
     try {
       const handler = createLangfuseHandler({
         name: "world-gen:seed",
@@ -640,15 +662,37 @@ async function runSeedWithFeedback(opts: {
         [{ role: "user", content: promptForAttempt }],
         handler ? { callbacks: [handler] } : undefined
       );
-      const content =
+      content =
         typeof response.content === "string" ? response.content : JSON.stringify(response.content);
+    } catch (err) {
+      lastError = err;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.warn(
+        `[generateSeedNode] Attempt ${attempt}/${opts.maxAttempts} provider error: ${errMsg}`
+      );
+      // Reset feedback — the previous attempt's correction (if any)
+      // wasn't the cause of this failure; don't carry it forward.
+      feedback = "";
+      if (attempt < opts.maxAttempts) {
+        await new Promise((r) => setTimeout(r, opts.delayMs));
+      }
+      continue;
+    }
 
-      const worldSeed = parseSeedXML(content, opts.campaignSeed);
+    // Step 2: parse + validate. Failures here ARE correction signals
+    // and become the next attempt's feedback block.
+    try {
+      let worldSeed = parseSeedXML(content, opts.campaignSeed);
 
-      // Validate counts: all 9 domains must produce at least targetCount-1
-      // entries (off-by-one tolerance, same threshold the wave generators
-      // use). On shortfall, ask the LLM to fill the gaps.
-      const shortages = checkSeedCounts(worldSeed, opts.targets);
+      // Trim any over-target seed lists in place. Wave nodes use
+      // `worldSeed.<domain>Seeds.length` as their generation count, so
+      // an oversized seed inflates the whole workflow. Better to clip.
+      const { trimmed, shortages } = enforceSeedCounts(worldSeed, opts.targets);
+      worldSeed = trimmed;
+
+      // Shortage retry: ask the LLM to fill in the gaps. (Excesses
+      // were already trimmed silently — re-prompting just to shave
+      // entries wastes tokens.)
       if (shortages.length > 0) {
         feedback = `Some seed lists were short. Produce EXACTLY the listed target counts:\n${shortages
           .map((s) => `- ${s.field}: got ${s.got}, need ${s.target}`)
@@ -690,30 +734,56 @@ interface SeedShortage {
 }
 
 /**
- * Off-by-one tolerance: accept count if `got >= target - 1` (matches
- * the generateWithMinCount helper used by wave nodes).
+ * Trim each seed list to its tier target if it's over, and report any
+ * that are still short of `target - 1` (off-by-one tolerance, matching
+ * the wave generators' threshold).
+ *
+ * Trimming is safe-and-silent because the LLM produces seeds in
+ * priority order — we keep the first N entries it generated. Shortages
+ * are reported so the caller can re-prompt.
  */
-function checkSeedCounts(
+function enforceSeedCounts(
   seed: WorldSeed,
   targets: (typeof SEED_TARGETS)[keyof typeof SEED_TARGETS]
-): SeedShortage[] {
+): { trimmed: WorldSeed; shortages: SeedShortage[] } {
+  const trim = <T>(list: T[], target: number, field: string): T[] => {
+    if (list.length > target) {
+      console.warn(`[generateSeedNode] Trimming ${field}: ${list.length} → ${target}`);
+      return list.slice(0, target);
+    }
+    return list;
+  };
+
+  const trimmed: WorldSeed = {
+    ...seed,
+    archetypeSeeds: trim(seed.archetypeSeeds, targets.archetypes, "archetype_seeds"),
+    locationSeeds: trim(seed.locationSeeds, targets.locations, "location_seeds"),
+    npcSeeds: trim(seed.npcSeeds, targets.npcs, "npc_seeds"),
+    monsterSeeds: trim(seed.monsterSeeds, targets.monsters, "monster_seeds"),
+    itemSeeds: trim(seed.itemSeeds, targets.items, "item_seeds"),
+    encounterSeeds: trim(seed.encounterSeeds, targets.encounters, "encounter_seeds"),
+    factionSeeds: trim(seed.factionSeeds, targets.factions, "faction_seeds"),
+    situationSeeds: trim(seed.situationSeeds, targets.situations, "situation_seeds"),
+    arcSeeds: trim(seed.arcSeeds, targets.arcs, "arc_seeds"),
+  };
+
   const checks: Array<[string, number, number]> = [
-    ["archetype_seeds", seed.archetypeSeeds.length, targets.archetypes],
-    ["location_seeds", seed.locationSeeds.length, targets.locations],
-    ["npc_seeds", seed.npcSeeds.length, targets.npcs],
-    ["monster_seeds", seed.monsterSeeds.length, targets.monsters],
-    ["item_seeds", seed.itemSeeds.length, targets.items],
-    ["encounter_seeds", seed.encounterSeeds.length, targets.encounters],
-    ["faction_seeds", seed.factionSeeds.length, targets.factions],
-    ["situation_seeds", seed.situationSeeds.length, targets.situations],
-    ["arc_seeds", seed.arcSeeds.length, targets.arcs],
+    ["archetype_seeds", trimmed.archetypeSeeds.length, targets.archetypes],
+    ["location_seeds", trimmed.locationSeeds.length, targets.locations],
+    ["npc_seeds", trimmed.npcSeeds.length, targets.npcs],
+    ["monster_seeds", trimmed.monsterSeeds.length, targets.monsters],
+    ["item_seeds", trimmed.itemSeeds.length, targets.items],
+    ["encounter_seeds", trimmed.encounterSeeds.length, targets.encounters],
+    ["faction_seeds", trimmed.factionSeeds.length, targets.factions],
+    ["situation_seeds", trimmed.situationSeeds.length, targets.situations],
+    ["arc_seeds", trimmed.arcSeeds.length, targets.arcs],
   ];
   const shortages: SeedShortage[] = [];
   for (const [field, got, target] of checks) {
     const minCount = target > 1 ? target - 1 : 1;
     if (got < minCount) shortages.push({ field, got, target });
   }
-  return shortages;
+  return { trimmed, shortages };
 }
 
 // ============================================================================
