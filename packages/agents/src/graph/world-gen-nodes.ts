@@ -682,17 +682,16 @@ async function runSeedWithFeedback(opts: {
     // Step 2: parse + validate. Failures here ARE correction signals
     // and become the next attempt's feedback block.
     try {
-      let worldSeed = parseSeedXML(content, opts.campaignSeed);
+      const worldSeed = parseSeedXML(content, opts.campaignSeed);
 
-      // Trim any over-target seed lists in place. Wave nodes use
-      // `worldSeed.<domain>Seeds.length` as their generation count, so
-      // an oversized seed inflates the whole workflow. Better to clip.
-      const { trimmed, shortages } = enforceSeedCounts(worldSeed, opts.targets);
-      worldSeed = trimmed;
-
-      // Shortage retry: ask the LLM to fill in the gaps. (Excesses
-      // were already trimmed silently — re-prompting just to shave
-      // entries wastes tokens.)
+      // Validate counts. Tier targets are guidance for the seed prompt,
+      // not a hard cap — if the model produces MORE than the target
+      // (e.g. tier-small wants 8 monsters, model emits 10), we run with
+      // it. Wave nodes derive counts from manifest length, so the
+      // resulting world is consistent. Shortages are still flagged for
+      // retry since the wave generators expect at least target-1
+      // entries.
+      const shortages = checkSeedShortages(worldSeed, opts.targets);
       if (shortages.length > 0) {
         feedback = `Some seed lists were short. Produce EXACTLY the listed target counts:\n${shortages
           .map((s) => `- ${s.field}: got ${s.got}, need ${s.target}`)
@@ -734,56 +733,35 @@ interface SeedShortage {
 }
 
 /**
- * Trim each seed list to its tier target if it's over, and report any
- * that are still short of `target - 1` (off-by-one tolerance, matching
- * the wave generators' threshold).
+ * Report any seed lists that are short of `target - 1` (off-by-one
+ * tolerance, matching the wave generators' threshold).
  *
- * Trimming is safe-and-silent because the LLM produces seeds in
- * priority order — we keep the first N entries it generated. Shortages
- * are reported so the caller can re-prompt.
+ * Tier targets are guidance for the seed prompt, not a hard cap.
+ * Excesses pass through unchanged — the wave nodes pick up
+ * `worldSeed.<domain>Seeds.length` and the resulting pack is
+ * internally consistent. We only re-prompt on shortages.
  */
-function enforceSeedCounts(
+function checkSeedShortages(
   seed: WorldSeed,
   targets: (typeof SEED_TARGETS)[keyof typeof SEED_TARGETS]
-): { trimmed: WorldSeed; shortages: SeedShortage[] } {
-  const trim = <T>(list: T[], target: number, field: string): T[] => {
-    if (list.length > target) {
-      console.warn(`[generateSeedNode] Trimming ${field}: ${list.length} → ${target}`);
-      return list.slice(0, target);
-    }
-    return list;
-  };
-
-  const trimmed: WorldSeed = {
-    ...seed,
-    archetypeSeeds: trim(seed.archetypeSeeds, targets.archetypes, "archetype_seeds"),
-    locationSeeds: trim(seed.locationSeeds, targets.locations, "location_seeds"),
-    npcSeeds: trim(seed.npcSeeds, targets.npcs, "npc_seeds"),
-    monsterSeeds: trim(seed.monsterSeeds, targets.monsters, "monster_seeds"),
-    itemSeeds: trim(seed.itemSeeds, targets.items, "item_seeds"),
-    encounterSeeds: trim(seed.encounterSeeds, targets.encounters, "encounter_seeds"),
-    factionSeeds: trim(seed.factionSeeds, targets.factions, "faction_seeds"),
-    situationSeeds: trim(seed.situationSeeds, targets.situations, "situation_seeds"),
-    arcSeeds: trim(seed.arcSeeds, targets.arcs, "arc_seeds"),
-  };
-
+): SeedShortage[] {
   const checks: Array<[string, number, number]> = [
-    ["archetype_seeds", trimmed.archetypeSeeds.length, targets.archetypes],
-    ["location_seeds", trimmed.locationSeeds.length, targets.locations],
-    ["npc_seeds", trimmed.npcSeeds.length, targets.npcs],
-    ["monster_seeds", trimmed.monsterSeeds.length, targets.monsters],
-    ["item_seeds", trimmed.itemSeeds.length, targets.items],
-    ["encounter_seeds", trimmed.encounterSeeds.length, targets.encounters],
-    ["faction_seeds", trimmed.factionSeeds.length, targets.factions],
-    ["situation_seeds", trimmed.situationSeeds.length, targets.situations],
-    ["arc_seeds", trimmed.arcSeeds.length, targets.arcs],
+    ["archetype_seeds", seed.archetypeSeeds.length, targets.archetypes],
+    ["location_seeds", seed.locationSeeds.length, targets.locations],
+    ["npc_seeds", seed.npcSeeds.length, targets.npcs],
+    ["monster_seeds", seed.monsterSeeds.length, targets.monsters],
+    ["item_seeds", seed.itemSeeds.length, targets.items],
+    ["encounter_seeds", seed.encounterSeeds.length, targets.encounters],
+    ["faction_seeds", seed.factionSeeds.length, targets.factions],
+    ["situation_seeds", seed.situationSeeds.length, targets.situations],
+    ["arc_seeds", seed.arcSeeds.length, targets.arcs],
   ];
   const shortages: SeedShortage[] = [];
   for (const [field, got, target] of checks) {
     const minCount = target > 1 ? target - 1 : 1;
     if (got < minCount) shortages.push({ field, got, target });
   }
-  return { trimmed, shortages };
+  return shortages;
 }
 
 // ============================================================================
