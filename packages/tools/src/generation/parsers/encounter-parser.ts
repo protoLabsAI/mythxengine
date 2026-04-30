@@ -3,6 +3,13 @@
  *
  * Parses XML output for encounters into WorldEncounter schema.
  * Aligned with world-generator.md prompt format.
+ *
+ * Contract: encounters use type-specific structured blocks (`<combat>`,
+ * `<social>`, `<event>`). The legacy `<participants>` mixed-domain list
+ * has been removed — it forced us to pattern-match prefixes to recover
+ * what kind of entity each entry was, which broke when models emitted
+ * bare slugs. The structured form makes the domain explicit at the
+ * source.
  */
 
 import { WorldEncounterSchema, type WorldEncounter } from "@rpg-mcp/worlds";
@@ -45,14 +52,29 @@ function parseAbility(value?: string): Ability {
  * ```xml
  * <encounters>
  * <encounter>
- * <id>encounter:slug-name</id>
- * <name>Display Name</name>
- * <type>combat|social|exploration|puzzle</type>
- * <description>What happens</description>
- * <location>location:where</location>
- * <participants><participant>monster:id or npc:id</participant></participants>
- * <triggers><trigger>What starts this</trigger></triggers>
- * <rewards><reward>What players gain</reward></rewards>
+ *   <id>encounter:slug-name</id>
+ *   <name>Display Name</name>
+ *   <type>combat|social|exploration|puzzle</type>
+ *   <description>What happens</description>
+ *   <text>Narrative text</text>
+ *   <gm_guidance>...</gm_guidance>
+ *   <outcomes><outcome>...</outcome></outcomes>
+ *
+ *   <!-- ONE of <combat>, <social>, <event> based on type -->
+ *   <combat>
+ *     <monsters><monster><monster_id>monster:slug</monster_id><count>3</count></monster></monsters>
+ *     <surprise>none|enemies|party</surprise>
+ *   </combat>
+ *
+ *   <social>
+ *     <npcs><npc_id>npc:slug</npc_id></npcs>
+ *     <initial_attitude>...</initial_attitude>
+ *     <negotiable>true|false</negotiable>
+ *   </social>
+ *
+ *   <event>
+ *     <choices><choice>...</choice></choices>
+ *   </event>
  * </encounter>
  * </encounters>
  * ```
@@ -62,11 +84,8 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
   const encounterBlocks = extractAllTags(encountersBlock, "encounter");
 
   return encounterBlocks.map((block) => {
-    // Parse type with mapping
-    let typeRaw = extractTag(block, "type") ?? "event";
-    typeRaw = typeRaw.toLowerCase().trim();
-
-    // Map prompt values to schema values
+    // Parse type with mapping to schema-supported values
+    const typeRaw = (extractTag(block, "type") ?? "event").toLowerCase().trim();
     const typeMap: Record<string, EncounterType> = {
       combat: "combat",
       social: "social",
@@ -76,125 +95,94 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
     };
     const type: EncounterType = typeMap[typeRaw] ?? "event";
 
-    // Parse outcomes - try both <outcomes> and <rewards>
+    // Parse outcomes (with <rewards> as a backwards-compat alias for the
+    // semantically similar concept — kept because it's parser-side
+    // forgiveness, not a domain ambiguity)
     const outcomesBlock = extractTag(block, "outcomes");
     const rewardsBlock = extractTag(block, "rewards");
     let outcomes: string[] = [];
-
     if (outcomesBlock) {
       outcomes = extractAllTags(outcomesBlock, "outcome");
     } else if (rewardsBlock) {
       outcomes = extractAllTags(rewardsBlock, "reward");
     }
 
-    // Parse participants for combat/social setup. The XML format mixes
-    // monster and NPC IDs in a single <participants> block; we partition by
-    // prefix. For bare slugs (no `:`), use the encounter `type` as a hint:
-    // combat → monster:, social → npc:. Otherwise we can't tell them apart
-    // and drop them.
-    const participantsBlock = extractTag(block, "participants");
-    const rawParticipants = participantsBlock
-      ? extractAllTags(participantsBlock, "participant").map((p) => p.trim())
-      : [];
-
-    const monsterIds: string[] = [];
-    const npcIds: string[] = [];
-    for (const p of rawParticipants) {
-      if (!p) continue;
-      if (p.startsWith("monster:")) {
-        monsterIds.push(p);
-      } else if (p.startsWith("npc:")) {
-        npcIds.push(p);
-      } else if (!p.includes(":")) {
-        // Bare slug: route by encounter type
-        if (typeRaw === "combat") monsterIds.push(`monster:${p}`);
-        else if (typeRaw === "social") npcIds.push(`npc:${p}`);
-        // else: ambiguous, drop
-      }
-      // entries with another prefix are also dropped (alien domain)
+    // ── Combat block (only valid when type === "combat") ────────────────
+    const combatBlock = extractTag(block, "combat");
+    let combat: WorldEncounter["combat"];
+    if (combatBlock) {
+      const monstersListBlock = extractTag(combatBlock, "monsters") ?? "";
+      const monsters = extractAllTags(monstersListBlock, "monster").map((monsterBlock) => {
+        const rawMonsterId = extractTag(monsterBlock, "monster_id") ?? monsterBlock.trim();
+        const countStr = extractTag(monsterBlock, "count") ?? "1";
+        const num = parseInt(countStr, 10);
+        return {
+          monsterId: normalizeRef(rawMonsterId, "monster"),
+          count: (isNaN(num) ? countStr : num) as number | string,
+        };
+      });
+      const surpriseRaw = extractTag(combatBlock, "surprise")?.toLowerCase().trim();
+      const surprise =
+        surpriseRaw === "enemies" || surpriseRaw === "party" || surpriseRaw === "none"
+          ? surpriseRaw
+          : undefined;
+      combat = { monsters, surprise, environment: undefined };
     }
 
-    // Parse triggers
-    const triggersBlock = extractTag(block, "triggers");
-    const triggers = triggersBlock ? extractAllTags(triggersBlock, "trigger") : [];
-
-    // Build combat setup if there are monsters or type is combat
-    const combatBlock = extractTag(block, "combat");
-    const combat =
-      combatBlock || (type === "combat" && monsterIds.length > 0)
-        ? {
-            monsters: combatBlock
-              ? extractAllTags(extractTag(combatBlock, "monsters") ?? "", "monster").map(
-                  (monsterBlock) => ({
-                    monsterId: normalizeRef(
-                      extractTag(monsterBlock, "monster_id") ?? monsterBlock,
-                      "monster"
-                    ),
-                    count: (() => {
-                      const countStr = extractTag(monsterBlock, "count") ?? "1";
-                      const num = parseInt(countStr, 10);
-                      return isNaN(num) ? countStr : num;
-                    })(),
-                  })
-                )
-              : monsterIds.map((id) => ({ monsterId: id, count: 1 as number | string })),
-            surprise: undefined,
-            environment: undefined,
-          }
-        : undefined;
-
-    // Build social setup if there are NPCs or type is social
+    // ── Social block (only valid when type === "social") ────────────────
     const socialBlock = extractTag(block, "social");
-    const social =
-      socialBlock || (type === "social" && npcIds.length > 0)
-        ? {
-            npcIds: socialBlock
-              ? normalizeRefs(
-                  extractAllTags(extractTag(socialBlock, "npcs") ?? "", "npc_id"),
-                  "npc"
-                )
-              : npcIds,
-            initialAttitude: parseAttitude(extractTag(socialBlock ?? "", "initial_attitude")),
-            negotiable: extractBoolean(socialBlock ?? "", "negotiable", true),
-          }
-        : undefined;
+    let social: WorldEncounter["social"];
+    if (socialBlock) {
+      const npcsListBlock = extractTag(socialBlock, "npcs") ?? "";
+      social = {
+        npcIds: normalizeRefs(extractAllTags(npcsListBlock, "npc_id"), "npc"),
+        initialAttitude: parseAttitude(extractTag(socialBlock, "initial_attitude")),
+        negotiable: extractBoolean(socialBlock, "negotiable", true),
+      };
+    }
 
-    // Build event setup for non-combat/social
+    // ── Event block (exploration / puzzle / generic event) ──────────────
     const eventBlock = extractTag(block, "event");
-    const event =
-      eventBlock || (type === "event" && !combat && !social)
-        ? {
-            choices: eventBlock
-              ? extractAllTags(extractTag(eventBlock, "choices") ?? "", "choice").map(
-                  (choiceBlock) => {
-                    const testBlock = extractTag(choiceBlock, "test");
-                    return {
-                      text: extractTag(choiceBlock, "text") ?? "",
-                      test: testBlock
-                        ? {
-                            ability: parseAbility(extractTag(testBlock, "ability")),
-                            difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
-                          }
-                        : undefined,
-                      successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
-                      failureOutcome: extractTag(choiceBlock, "failure_outcome"),
-                    };
-                  }
-                )
-              : [
-                  {
-                    text: "Investigate",
-                    test: undefined,
-                    successOutcome: outcomes[0] ?? "You succeed",
-                    failureOutcome: undefined,
-                  },
-                ],
-          }
-        : undefined;
+    let event: WorldEncounter["event"];
+    if (eventBlock) {
+      const choicesListBlock = extractTag(eventBlock, "choices") ?? "";
+      event = {
+        choices: extractAllTags(choicesListBlock, "choice").map((choiceBlock) => {
+          const testBlock = extractTag(choiceBlock, "test");
+          return {
+            text: extractTag(choiceBlock, "text") ?? "",
+            test: testBlock
+              ? {
+                  ability: parseAbility(extractTag(testBlock, "ability")),
+                  difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
+                }
+              : undefined,
+            successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
+            failureOutcome: extractTag(choiceBlock, "failure_outcome"),
+          };
+        }),
+      };
+    } else if (type === "event") {
+      // Fallback for event-type encounters with no <event> block —
+      // synthesize a single "investigate" choice rather than fail Zod
+      // validation. Combat/social have no analogous fallback because the
+      // entity references must come from the LLM.
+      event = {
+        choices: [
+          {
+            text: "Investigate",
+            test: undefined,
+            successOutcome: outcomes[0] ?? "You succeed",
+            failureOutcome: undefined,
+          },
+        ],
+      };
+    }
 
-    // Build description and text
     const description = extractTag(block, "description") ?? "";
     const text = extractTag(block, "text") ?? description;
+    const triggersBlock = extractTag(block, "triggers");
+    const triggers = triggersBlock ? extractAllTags(triggersBlock, "trigger") : [];
     const gmGuidance =
       extractTag(block, "gm_guidance") ??
       (triggers.length > 0 ? triggers.join(". ") : "Run as written.");
@@ -212,7 +200,6 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
       social,
     };
 
-    // Validate against Zod schema
     return WorldEncounterSchema.parse(encounter);
   });
 }
