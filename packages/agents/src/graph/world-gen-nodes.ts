@@ -375,6 +375,7 @@ function resolveSituationRefs(
 ): WorldSituation[] {
   const locMan = manifestIds(worldSeed.locationSeeds);
   const npcMan = manifestIds(worldSeed.npcSeeds);
+  const sitMan = manifestIds(worldSeed.situationSeeds);
   return situations.map((s) => {
     const next = { ...s };
     if (next.actors) {
@@ -395,6 +396,51 @@ function resolveSituationRefs(
         details: locs.details,
       };
     }
+    // Outgoing leads point to other situations. Per LeadSchema, the
+    // discovery.sourceId can be an NPC, location, or item ID — we
+    // can't tell which from the schema alone, so leave it untouched
+    // here (the prompt should keep it consistent already; if it
+    // drifts, a separate per-domain pass would need to try multiple
+    // manifests).
+    if (next.outgoingLeads && next.outgoingLeads.length > 0) {
+      next.outgoingLeads = next.outgoingLeads
+        .map((lead) => {
+          const resolved = resolveSingleRef(
+            lead.targetSituationId,
+            sitMan,
+            `situation:${s.id}.outgoingLeads.targetSituationId`
+          );
+          return resolved ? { ...lead, targetSituationId: resolved } : null;
+        })
+        .filter((l): l is NonNullable<typeof l> => l !== null);
+    }
+    // entryPoints.directDiscovery may carry locationId / npcId — patch
+    // those domain-typed fields against their manifests.
+    if (next.entryPoints?.directDiscovery && next.entryPoints.directDiscovery.length > 0) {
+      next.entryPoints = {
+        ...next.entryPoints,
+        directDiscovery: next.entryPoints.directDiscovery.map((d) => {
+          const patched = { ...d };
+          if (d.locationId) {
+            const r = resolveSingleRef(
+              d.locationId,
+              locMan,
+              `situation:${s.id}.entryPoints.directDiscovery.locationId`
+            );
+            patched.locationId = r ?? undefined;
+          }
+          if (d.npcId) {
+            const r = resolveSingleRef(
+              d.npcId,
+              npcMan,
+              `situation:${s.id}.entryPoints.directDiscovery.npcId`
+            );
+            patched.npcId = r ?? undefined;
+          }
+          return patched;
+        }),
+      };
+    }
     return next;
   });
 }
@@ -403,25 +449,48 @@ function resolveArcRefs(arcs: WorldArc[], worldSeed: WorldSeed): WorldArc[] {
   const sitMan = manifestIds(worldSeed.situationSeeds);
   return arcs.map((a) => {
     const next = { ...a };
+    // Top-level situationIds — required field, the arc's defining membership
+    next.situationIds = resolveRefs(a.situationIds, sitMan, `arc:${a.id}.situationIds`);
+
     if (next.structure) {
-      // climax is optional in WorldArcSchema. Drop it when we can't resolve
-      // the ref against the situation manifest — leaving the original would
-      // ship a dangling cross-reference. resolveSingleRef logs the side-effect.
-      const climax = next.structure.climax
-        ? (resolveSingleRef(next.structure.climax, sitMan, `arc:${a.id}.structure.climax`) ??
-          undefined)
+      const struct = next.structure;
+      // climax & hub are optional. Drop them when unresolvable — leaving
+      // the original would ship a dangling cross-reference.
+      const climax = struct.climax
+        ? (resolveSingleRef(struct.climax, sitMan, `arc:${a.id}.structure.climax`) ?? undefined)
+        : undefined;
+      const hub = struct.hub
+        ? (resolveSingleRef(struct.hub, sitMan, `arc:${a.id}.structure.hub`) ?? undefined)
         : undefined;
 
+      // entryPoints (situation IDs that begin the arc) — drop unresolvable
+      const entryPoints = struct.entryPoints
+        ? resolveRefs(struct.entryPoints, sitMan, `arc:${a.id}.structure.entryPoints`)
+        : struct.entryPoints;
+
+      // suggestedOrder — already handled, drop unresolvable
+      const suggestedOrder = struct.suggestedOrder
+        ? resolveRefs(struct.suggestedOrder, sitMan, `arc:${a.id}.structure.suggestedOrder`)
+        : struct.suggestedOrder;
+
+      // layers is keyed by situation ID — patch keys against the manifest
+      let layers = struct.layers;
+      if (layers) {
+        const fixed: Record<string, number> = {};
+        for (const [key, val] of Object.entries(layers)) {
+          const r = resolveSingleRef(key, sitMan, `arc:${a.id}.structure.layers`);
+          if (r) fixed[r] = val;
+        }
+        layers = Object.keys(fixed).length > 0 ? fixed : undefined;
+      }
+
       next.structure = {
-        ...next.structure,
-        suggestedOrder: next.structure.suggestedOrder
-          ? resolveRefs(
-              next.structure.suggestedOrder,
-              sitMan,
-              `arc:${a.id}.structure.suggestedOrder`
-            )
-          : next.structure.suggestedOrder,
+        ...struct,
+        layers,
+        entryPoints,
         climax,
+        hub,
+        suggestedOrder,
       };
     }
     return next;
