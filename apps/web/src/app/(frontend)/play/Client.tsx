@@ -70,10 +70,13 @@ export function PlayClient() {
 
     const fetchData = async () => {
       try {
-        const [sessRes, worldsRes] = await Promise.all([
+        const requests: Promise<Response>[] = [
           fetch("/api/sessions", { signal: controller.signal }),
-          fetch("/api/worlds", { signal: controller.signal }),
-        ]);
+        ];
+        if (flags.dev) {
+          requests.push(fetch("/api/worlds", { signal: controller.signal }));
+        }
+        const [sessRes, worldsRes] = await Promise.all(requests);
 
         if (sessRes.ok) {
           const json = await sessRes.json();
@@ -94,7 +97,7 @@ export function PlayClient() {
           }
         }
 
-        if (worldsRes.ok) {
+        if (worldsRes?.ok) {
           const json = await worldsRes.json();
           const result = WorldsResponseSchema.safeParse(json);
           if (result.success) {
