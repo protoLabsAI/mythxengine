@@ -99,7 +99,7 @@ export const WorldSeedSchema = z
       z.object({
         id: z.string(),
         name: z.string(),
-        kind: z.string().optional(),
+        kind: z.enum(["weapon", "armor", "consumable", "tool", "treasure"]).optional(),
       })
     ),
 
