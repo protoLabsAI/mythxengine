@@ -54,7 +54,7 @@ function parseAbility(value?: string): Ability {
  * <encounter>
  *   <id>encounter:slug-name</id>
  *   <name>Display Name</name>
- *   <type>combat|social|exploration|puzzle</type>
+ *   <type>combat|social|exploration|puzzle|event</type>
  *   <description>What happens</description>
  *   <text>Narrative text</text>
  *   <gm_guidance>...</gm_guidance>
