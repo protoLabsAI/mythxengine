@@ -239,17 +239,22 @@ export function extractRequiredEnum<T extends string>(
     return validValues[exact];
   }
 
-  // 2. Tolerant match — pick the first valid option that appears as a
-  //    substring of the content. Handles the common LLM mistake of returning
-  //    a hyphenated/compound value like "renaissance-industrial" when only
-  //    one is valid. Tries longest valid options first so "futuristic" beats
-  //    "modern" when both appear.
-  const candidates = [...validValues]
-    .map((v, originalIndex) => ({ v, originalIndex, len: v.length }))
-    .sort((a, b) => b.len - a.len);
-  for (const { v } of candidates) {
-    if (contentLower.includes(v.toLowerCase())) {
-      return v;
+  // 2. Tolerant compound-token match. Some models return hyphenated /
+  //    slashed combinations like "renaissance-industrial" or
+  //    "minion/standard" when one of the listed values was expected.
+  //    Split on common separators and accept the result only when one
+  //    token EXACTLY matches a valid enum. Avoids silently coercing
+  //    unrelated values like "uncommon" into "common" or "modernized"
+  //    into "modern".
+  const tokens = contentLower.split(/[-/|,\s]+/).filter(Boolean);
+  if (tokens.length >= 2) {
+    // Prefer longer valid values when multiple tokens match
+    // (e.g. "futuristic-modern" → "futuristic" not "modern")
+    const sorted = [...validValues].sort((a, b) => b.length - a.length);
+    for (const v of sorted) {
+      if (tokens.includes(v.toLowerCase())) {
+        return v;
+      }
     }
   }
 
@@ -286,12 +291,14 @@ export function extractOptionalEnum<T extends string>(
     return validValues[exact];
   }
 
-  // 2. Tolerant substring match (longest first) for compound LLM values
-  //    like "renaissance-industrial" or "minion/standard"
-  const candidates = [...validValues].sort((a, b) => b.length - a.length);
-  for (const v of candidates) {
-    if (contentLower.includes(v.toLowerCase())) {
-      return v;
+  // 2. Tolerant compound-token match (see extractRequiredEnum for rationale)
+  const tokens = contentLower.split(/[-/|,\s]+/).filter(Boolean);
+  if (tokens.length >= 2) {
+    const sorted = [...validValues].sort((a, b) => b.length - a.length);
+    for (const v of sorted) {
+      if (tokens.includes(v.toLowerCase())) {
+        return v;
+      }
     }
   }
 

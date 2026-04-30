@@ -32,6 +32,10 @@ const VALID_ATTITUDES: ReadonlySet<Attitude> = new Set([
  * <territory><location>location:where-they-operate</location></territory>
  * <key_members><npc>npc:leader-id</npc></key_members>
  * <relationships><relationship><faction_id>faction:other-id</faction_id><attitude>hostile|unfriendly|neutral|friendly|allied</attitude><reason>Why</reason></relationship></relationships>
+ *
+ * The inner relationship target tag is `<faction_id>` (not `<faction>`)
+ * because the outer container is named `<faction>` and our non-greedy
+ * regex would match outer-open to inner-close otherwise.
  * <hooks><hook>Plot hook</hook></hooks>
  * <secrets><secret>Hidden truth</secret></secrets>
  * </faction>
@@ -62,14 +66,19 @@ export function parseFactionsXML(output: string): WorldFaction[] {
     const secrets = secretsBlock ? extractAllTags(secretsBlock, "secret") : [];
 
     // Relationships: a record keyed by other-faction-id
+    // The relationship target ID MUST use the tag name <faction_id>, not
+    // <faction>. The outer XML container is also named <faction>, and our
+    // non-greedy regex in extractAllTags would match the outer open to the
+    // inner close, truncating the entire faction block — by the time we get
+    // here, the relationships block has already been clipped off. So this
+    // isn't graceful degradation; it's a hard contract enforced by the
+    // prompt and by the format of the XML itself.
     const relationshipsBlock = extractTag(block, "relationships");
     const relationships: WorldFaction["relationships"] = {};
     if (relationshipsBlock) {
       const relBlocks = extractAllTags(relationshipsBlock, "relationship");
       for (const relBlock of relBlocks) {
-        // Try `faction_id` first (avoids tag-name collision with outer
-        // `<faction>` container), fall back to `faction` for forgiveness.
-        const factionId = extractTag(relBlock, "faction_id") ?? extractTag(relBlock, "faction");
+        const factionId = extractTag(relBlock, "faction_id");
         const attitudeRaw = extractTag(relBlock, "attitude")?.toLowerCase().trim();
         const reason = extractTag(relBlock, "reason") ?? "";
         if (!factionId) continue;

@@ -18,12 +18,11 @@ describe("world-gen workflow", () => {
     expect(typeof workflow.stream).toBe("function");
   });
 
-  it("includes faction counts at every tier", () => {
-    expect(TIER_COUNTS.small.factions).toBeGreaterThan(0);
-    expect(TIER_COUNTS.medium.factions).toBeGreaterThan(0);
-    expect(TIER_COUNTS.large.factions).toBeGreaterThan(0);
-    // Counts should scale up with tier
-    expect(TIER_COUNTS.medium.factions).toBeGreaterThanOrEqual(TIER_COUNTS.small.factions);
-    expect(TIER_COUNTS.large.factions).toBeGreaterThanOrEqual(TIER_COUNTS.medium.factions);
+  // Tier counts are a deterministic contract — assert exact values so
+  // accidental drift fails the test (CodeRabbit feedback on PR #244).
+  it("has exact faction counts: small=2, medium=3, large=5", () => {
+    expect(TIER_COUNTS.small.factions).toBe(2);
+    expect(TIER_COUNTS.medium.factions).toBe(3);
+    expect(TIER_COUNTS.large.factions).toBe(5);
   });
 });

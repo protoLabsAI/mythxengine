@@ -933,6 +933,43 @@ describe("parseFactionsXML", () => {
     expect(factions[0].goals).toEqual([]);
     expect(factions[0].relationships).toEqual({});
   });
+
+  it("strictly requires <faction_id> for relationship targets (not <faction>)", () => {
+    // The outer XML container is <faction>...</faction>. If the LLM uses
+    // <faction>X</faction> as the relationship target, our non-greedy
+    // regex inside extractAllTags(..., "faction") would match outer-open
+    // to inner-close — silently truncating the entire faction block. The
+    // relationship would never even reach the parser. So we contract on
+    // <faction_id> in the prompt; this test pins that behavior so the
+    // invariant doesn't drift.
+    const xml = `
+      <factions>
+        <faction>
+          <id>faction:loose</id>
+          <name>Loose Spec</name>
+          <description>Test</description>
+          <goals><goal>g</goal></goals>
+          <resources><resource>r</resource></resources>
+          <territory><location>location:x</location></territory>
+          <key_members><npc>npc:y</npc></key_members>
+          <relationships>
+            <relationship>
+              <faction>faction:other</faction>
+              <attitude>friendly</attitude>
+              <reason>Wrong inner tag</reason>
+            </relationship>
+          </relationships>
+          <hooks><hook>h</hook></hooks>
+          <secrets><secret>s</secret></secrets>
+        </faction>
+      </factions>
+    `;
+    // Parsing succeeds for the captured prefix, but the relationships
+    // block is unreachable — empty object, not the misformatted entry.
+    const factions = parseFactionsXML(xml);
+    expect(factions).toHaveLength(1);
+    expect(factions[0].relationships).toEqual({});
+  });
 });
 
 describe("parser error handling", () => {

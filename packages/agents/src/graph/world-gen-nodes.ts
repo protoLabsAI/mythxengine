@@ -112,29 +112,52 @@ function getModel(): BaseChatModel {
 // ============================================================================
 
 /**
- * Retry an async function up to maxAttempts times with a delay between attempts.
- * Returns the result on success, or the last error on exhaustion.
+ * Generate an array of items, retrying when the count is short of target.
+ * Returns the largest attempt across retries — never silently accepts 1 of 5
+ * but also never loses partial output to retry exhaustion.
+ *
+ * Threshold: at least `min(count, count - 1)` for count > 1, or 1 for count === 1.
+ * Tolerates off-by-one (LLMs occasionally short by one) but rejects severe
+ * under-generation.
  */
-async function withRetry<T>(
-  fn: () => Promise<T>,
-  opts: { maxAttempts: number; delayMs: number; label: string }
-): Promise<T> {
+async function generateWithMinCount<T>(
+  fn: () => Promise<T[]>,
+  opts: { maxAttempts: number; delayMs: number; label: string; targetCount: number }
+): Promise<T[]> {
+  const minCount = opts.targetCount > 1 ? opts.targetCount - 1 : 1;
+  let best: T[] = [];
   let lastError: unknown;
+
   for (let attempt = 1; attempt <= opts.maxAttempts; attempt++) {
     try {
-      return await fn();
+      const result = await fn();
+      if (result.length >= minCount) {
+        return result;
+      }
+      if (result.length > best.length) best = result;
+      console.warn(
+        `[${opts.label}] Attempt ${attempt}/${opts.maxAttempts}: got ${result.length}, target ${opts.targetCount} (min ${minCount})`
+      );
     } catch (err) {
       lastError = err;
       console.warn(
         `[${opts.label}] Attempt ${attempt}/${opts.maxAttempts} failed:`,
         err instanceof Error ? err.message : String(err)
       );
-      if (attempt < opts.maxAttempts) {
-        await new Promise((r) => setTimeout(r, opts.delayMs));
-      }
+    }
+    if (attempt < opts.maxAttempts) {
+      await new Promise((r) => setTimeout(r, opts.delayMs));
     }
   }
-  throw lastError;
+
+  if (best.length > 0) {
+    console.warn(
+      `[${opts.label}] Accepting best-effort partial: ${best.length} of ${opts.targetCount} target`
+    );
+    return best;
+  }
+  if (lastError) throw lastError;
+  return [];
 }
 
 // ============================================================================
@@ -338,7 +361,7 @@ ${seedHints}
 Generate ${count} complete archetypes with full stats, abilities, and background.
 Output ONLY valid XML in the <archetypes> format shown above.`;
 
-    const archetypes = await withRetry(
+    const archetypes = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:archetypes",
@@ -354,11 +377,9 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseArchetypesXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 archetypes");
-        return parsed;
+        return parseArchetypesXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateArchetypesNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateArchetypesNode", targetCount: count }
     );
 
     console.log(`[generateArchetypesNode] Generated ${archetypes.length} archetypes`);
@@ -417,7 +438,7 @@ Generate ${count} complete monsters with full stats, attacks, and tactics.
 Include a mix of threat tiers: minions, standard, elite, and at least one boss.
 Output ONLY valid XML in the <monsters> format shown above.`;
 
-    const monsters = await withRetry(
+    const monsters = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:monsters",
@@ -433,11 +454,9 @@ Output ONLY valid XML in the <monsters> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseMonstersXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 monsters");
-        return parsed;
+        return parseMonstersXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode", targetCount: count }
     );
 
     console.log(`[generateMonstersNode] Generated ${monsters.length} monsters`);
@@ -494,7 +513,7 @@ Include a mix of:
 
 Output ONLY valid XML in the <items> format shown above.`;
 
-    const items = await withRetry(
+    const items = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:items",
@@ -510,11 +529,9 @@ Output ONLY valid XML in the <items> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseItemsXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 items");
-        return parsed;
+        return parseItemsXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateItemsNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateItemsNode", targetCount: count }
     );
 
     console.log(`[generateItemsNode] Generated ${items.length} items`);
@@ -577,7 +594,7 @@ Generate ${count} encounters with a mix of types:
 
 Output ONLY valid XML in the <encounters> format shown above.`;
 
-    const encounters = await withRetry(
+    const encounters = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:encounters",
@@ -593,11 +610,9 @@ Output ONLY valid XML in the <encounters> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseEncountersXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 encounters");
-        return parsed;
+        return parseEncountersXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateEncountersNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateEncountersNode", targetCount: count }
     );
 
     console.log(`[generateEncountersNode] Generated ${encounters.length} encounters`);
@@ -655,7 +670,7 @@ Include a variety of types: settlements, dungeons, wilderness, landmarks, buildi
 Make sure locations connect to form a navigable world.
 Output ONLY valid XML in the <locations> format shown above.`;
 
-    const locations = await withRetry(
+    const locations = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:locations",
@@ -671,11 +686,9 @@ Output ONLY valid XML in the <locations> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseLocationsXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 locations");
-        return parsed;
+        return parseLocationsXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateLocationsNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateLocationsNode", targetCount: count }
     );
 
     console.log(`[generateLocationsNode] Generated ${locations.length} locations`);
@@ -738,7 +751,7 @@ Include a variety of narrative roles: quest_giver, ally, obstacle, information, 
 Reference locations (IDs like: ${locationIds}).
 Output ONLY valid XML in the <npcs> format shown above.`;
 
-    const npcs = await withRetry(
+    const npcs = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:npcs",
@@ -754,11 +767,9 @@ Output ONLY valid XML in the <npcs> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseNPCsXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 NPCs");
-        return parsed;
+        return parseNPCsXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateNPCsNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateNPCsNode", targetCount: count }
     );
 
     console.log(`[generateNPCsNode] Generated ${npcs.length} NPCs`);
@@ -963,7 +974,7 @@ Reference existing content:
 
 Output ONLY valid XML in the <situations> format shown above.`;
 
-    const situations = await withRetry(
+    const situations = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:situations",
@@ -979,11 +990,9 @@ Output ONLY valid XML in the <situations> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseSituationsXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 situations");
-        return parsed;
+        return parseSituationsXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateSituationsNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateSituationsNode", targetCount: count }
     );
 
     console.log(`[generateSituationsNode] Generated ${situations.length} situations`);
@@ -1055,7 +1064,7 @@ Reference situation IDs: ${situationIds || "Generate new situation IDs as needed
 
 Output ONLY valid XML in the <arcs> format shown above.`;
 
-    const arcs = await withRetry(
+    const arcs = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:arcs",
@@ -1071,11 +1080,9 @@ Output ONLY valid XML in the <arcs> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseArcsXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 arcs");
-        return parsed;
+        return parseArcsXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateArcsNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateArcsNode", targetCount: count }
     );
 
     console.log(`[generateArcsNode] Generated ${arcs.length} arcs`);
@@ -1148,7 +1155,7 @@ When the factions reference each other, use the IDs you assign in this output.
 
 Output ONLY valid XML in the <factions> format shown above.`;
 
-    const factions = await withRetry(
+    const factions = await generateWithMinCount(
       async () => {
         const handler = createLangfuseHandler({
           name: "world-gen:factions",
@@ -1164,11 +1171,9 @@ Output ONLY valid XML in the <factions> format shown above.`;
           typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
-        const parsed = parseFactionsXML(content);
-        if (parsed.length === 0) throw new Error("LLM returned 0 factions");
-        return parsed;
+        return parseFactionsXML(content);
       },
-      { maxAttempts: 2, delayMs: 2000, label: "generateFactionsNode" }
+      { maxAttempts: 2, delayMs: 2000, label: "generateFactionsNode", targetCount: count }
     );
 
     console.log(`[generateFactionsNode] Generated ${factions.length} factions`);
