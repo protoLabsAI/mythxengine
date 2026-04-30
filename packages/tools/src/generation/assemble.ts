@@ -402,6 +402,16 @@ function validateWorldPack(pack: WorldContentPack): ValidationIssue[] {
   if (pack.situations) {
     for (const [id, sit] of Object.entries(pack.situations)) {
       const leads = sit.outgoingLeads ?? [];
+      // Fewer than 2 leads is itself a Three Clue Rule violation — the rule
+      // says ≥3 leads, and you can't even talk about method/prominence
+      // diversity with 0 or 1. Flag it instead of silently skipping.
+      if (leads.length < 3) {
+        issues.push({
+          type: "warning",
+          path: `situations.${id}.outgoingLeads`,
+          message: `Three Clue Rule: only ${leads.length} outgoing lead(s). Aim for ≥3 with diverse discovery methods and prominence so a single party capability gap doesn't dead-end the situation.`,
+        });
+      }
       if (leads.length < 2) continue;
       const methods = new Set(leads.map((l) => l.discovery?.method).filter(Boolean));
       const prominences = new Set(leads.map((l) => l.prominence).filter(Boolean));
