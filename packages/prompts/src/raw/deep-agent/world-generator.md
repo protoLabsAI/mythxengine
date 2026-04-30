@@ -139,7 +139,7 @@ is no longer supported.
 <encounter>
 <id>encounter:slug-name</id>
 <name>Display Name</name>
-<type>combat|social|exploration|puzzle</type>
+<type>combat|social|exploration|puzzle|event</type>
 <description>What happens (one paragraph)</description>
 <text>Narrative text shown when the encounter begins</text>
 <gm_guidance>How the GM should run it</gm_guidance>

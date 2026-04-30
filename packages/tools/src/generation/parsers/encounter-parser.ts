@@ -107,76 +107,85 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
       outcomes = extractAllTags(rewardsBlock, "reward");
     }
 
-    // ── Combat block (only valid when type === "combat") ────────────────
-    const combatBlock = extractTag(block, "combat");
+    // Type ↔ block mapping is strict: only read the block matching the
+    // encounter's declared type. Stray blocks of other types are ignored.
+    // This enforces the "exactly one typed block" contract from the prompt
+    // and prevents mixed-shape data when models hedge by emitting multiple.
     let combat: WorldEncounter["combat"];
-    if (combatBlock) {
-      const monstersListBlock = extractTag(combatBlock, "monsters") ?? "";
-      const monsters = extractAllTags(monstersListBlock, "monster").map((monsterBlock) => {
-        const rawMonsterId = extractTag(monsterBlock, "monster_id") ?? monsterBlock.trim();
-        const countStr = extractTag(monsterBlock, "count") ?? "1";
-        const num = parseInt(countStr, 10);
-        return {
-          monsterId: normalizeRef(rawMonsterId, "monster"),
-          count: (isNaN(num) ? countStr : num) as number | string,
-        };
-      });
-      const surpriseRaw = extractTag(combatBlock, "surprise")?.toLowerCase().trim();
-      const surprise =
-        surpriseRaw === "enemies" || surpriseRaw === "party" || surpriseRaw === "none"
-          ? surpriseRaw
-          : undefined;
-      combat = { monsters, surprise, environment: undefined };
-    }
-
-    // ── Social block (only valid when type === "social") ────────────────
-    const socialBlock = extractTag(block, "social");
     let social: WorldEncounter["social"];
-    if (socialBlock) {
-      const npcsListBlock = extractTag(socialBlock, "npcs") ?? "";
-      social = {
-        npcIds: normalizeRefs(extractAllTags(npcsListBlock, "npc_id"), "npc"),
-        initialAttitude: parseAttitude(extractTag(socialBlock, "initial_attitude")),
-        negotiable: extractBoolean(socialBlock, "negotiable", true),
-      };
-    }
-
-    // ── Event block (exploration / puzzle / generic event) ──────────────
-    const eventBlock = extractTag(block, "event");
     let event: WorldEncounter["event"];
-    if (eventBlock) {
-      const choicesListBlock = extractTag(eventBlock, "choices") ?? "";
-      event = {
-        choices: extractAllTags(choicesListBlock, "choice").map((choiceBlock) => {
-          const testBlock = extractTag(choiceBlock, "test");
-          return {
-            text: extractTag(choiceBlock, "text") ?? "",
-            test: testBlock
-              ? {
-                  ability: parseAbility(extractTag(testBlock, "ability")),
-                  difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
-                }
-              : undefined,
-            successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
-            failureOutcome: extractTag(choiceBlock, "failure_outcome"),
-          };
-        }),
-      };
+
+    if (type === "combat") {
+      const combatBlock = extractTag(block, "combat");
+      if (combatBlock) {
+        const monstersListBlock = extractTag(combatBlock, "monsters") ?? "";
+        const monsters: { monsterId: string; count: number | string }[] = [];
+        for (const monsterBlock of extractAllTags(monstersListBlock, "monster")) {
+          // Require an explicit <monster_id> — the surrounding XML fragment
+          // is not a valid fallback (could be "\n<count>3</count>\n").
+          const rawMonsterId = extractTag(monsterBlock, "monster_id");
+          if (!rawMonsterId) continue;
+          const monsterId = normalizeRef(rawMonsterId, "monster");
+          if (!monsterId) continue;
+          const countStr = extractTag(monsterBlock, "count") ?? "1";
+          const num = parseInt(countStr, 10);
+          monsters.push({
+            monsterId,
+            count: (isNaN(num) ? countStr : num) as number | string,
+          });
+        }
+        const surpriseRaw = extractTag(combatBlock, "surprise")?.toLowerCase().trim();
+        const surprise =
+          surpriseRaw === "enemies" || surpriseRaw === "party" || surpriseRaw === "none"
+            ? surpriseRaw
+            : undefined;
+        combat = { monsters, surprise, environment: undefined };
+      }
+    } else if (type === "social") {
+      const socialBlock = extractTag(block, "social");
+      if (socialBlock) {
+        const npcsListBlock = extractTag(socialBlock, "npcs") ?? "";
+        social = {
+          npcIds: normalizeRefs(extractAllTags(npcsListBlock, "npc_id"), "npc"),
+          initialAttitude: parseAttitude(extractTag(socialBlock, "initial_attitude")),
+          negotiable: extractBoolean(socialBlock, "negotiable", true),
+        };
+      }
     } else if (type === "event") {
-      // Fallback for event-type encounters with no <event> block —
-      // synthesize a single "investigate" choice rather than fail Zod
-      // validation. Combat/social have no analogous fallback because the
-      // entity references must come from the LLM.
-      event = {
-        choices: [
-          {
-            text: "Investigate",
-            test: undefined,
-            successOutcome: outcomes[0] ?? "You succeed",
-            failureOutcome: undefined,
-          },
-        ],
-      };
+      const eventBlock = extractTag(block, "event");
+      if (eventBlock) {
+        const choicesListBlock = extractTag(eventBlock, "choices") ?? "";
+        event = {
+          choices: extractAllTags(choicesListBlock, "choice").map((choiceBlock) => {
+            const testBlock = extractTag(choiceBlock, "test");
+            return {
+              text: extractTag(choiceBlock, "text") ?? "",
+              test: testBlock
+                ? {
+                    ability: parseAbility(extractTag(testBlock, "ability")),
+                    difficulty: extractOptionalInt(testBlock, "difficulty") ?? 10,
+                  }
+                : undefined,
+              successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
+              failureOutcome: extractTag(choiceBlock, "failure_outcome"),
+            };
+          }),
+        };
+      } else {
+        // Event-type encounters require non-empty `choices` to satisfy
+        // Zod. Synthesize a single "investigate" choice rather than fail
+        // validation when the LLM omits the block.
+        event = {
+          choices: [
+            {
+              text: "Investigate",
+              test: undefined,
+              successOutcome: outcomes[0] ?? "You succeed",
+              failureOutcome: undefined,
+            },
+          ],
+        };
+      }
     }
 
     const description = extractTag(block, "description") ?? "";
