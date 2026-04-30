@@ -331,6 +331,9 @@ function resolveFactionRefs(factions: WorldFaction[], worldSeed: WorldSeed): Wor
     next.territory = resolveRefs(f.territory, locMan, `faction:${f.id}.territory`);
     next.keyMembers = resolveRefs(f.keyMembers, npcMan, `faction:${f.id}.keyMembers`);
     if (f.relationships) {
+      // WorldFaction.relationships is required (z.record(...) not .optional()),
+      // so we keep it as `{}` even when all entries are unresolvable.
+      // (Compare WorldNPC.relationships, which is optional and can be undefined.)
       const fixed: WorldFaction["relationships"] = {};
       for (const [key, val] of Object.entries(f.relationships)) {
         const r = resolveRef(key, factionMan);
@@ -377,6 +380,20 @@ function resolveArcRefs(arcs: WorldArc[], worldSeed: WorldSeed): WorldArc[] {
   return arcs.map((a) => {
     const next = { ...a };
     if (next.structure) {
+      // climax is optional in WorldArcSchema. Drop it when we can't resolve
+      // the ref against the situation manifest — leaving the original would
+      // ship a dangling cross-reference.
+      let climax: string | undefined;
+      if (next.structure.climax) {
+        const result = resolveRef(next.structure.climax, sitMan);
+        climax = result.resolved ?? undefined;
+        if (!result.resolved) {
+          console.warn(
+            `[arc:${a.id}.structure.climax] Dropped unresolvable ref: ${next.structure.climax}`
+          );
+        }
+      }
+
       next.structure = {
         ...next.structure,
         suggestedOrder: next.structure.suggestedOrder
@@ -386,9 +403,7 @@ function resolveArcRefs(arcs: WorldArc[], worldSeed: WorldSeed): WorldArc[] {
               `arc:${a.id}.structure.suggestedOrder`
             )
           : next.structure.suggestedOrder,
-        climax: next.structure.climax
-          ? (resolveRef(next.structure.climax, sitMan).resolved ?? next.structure.climax)
-          : next.structure.climax,
+        climax,
       };
     }
     return next;
