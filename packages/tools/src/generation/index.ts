@@ -180,6 +180,7 @@ export {
   parseNarrativeXML,
   parseSituationsXML,
   parseArcsXML,
+  parseFactionsXML,
 } from "./parsers/index.js";
 
 // Imports for the tools array

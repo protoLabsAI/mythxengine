@@ -9,9 +9,10 @@ You are generating content for an RPG world based on a campaign seed using XML s
 ## World Tier
 
 Tier: {{TIER}}
-- small: 3 archetypes, 4 locations, 6 NPCs, 8 monsters, 15 items, 8 encounters, 4 situations
-- medium: 4 archetypes, 6 locations, 10 NPCs, 12 monsters, 20 items, 12 encounters, 6 situations
-- large: 6 archetypes, 10 locations, 16 NPCs, 20 monsters, 30 items, 18 encounters, 10 situations
+
+- small: 3 archetypes, 4 locations, 6 NPCs, 8 monsters, 15 items, 8 encounters, 4 situations, 2 factions
+- medium: 4 archetypes, 6 locations, 10 NPCs, 12 monsters, 20 items, 12 encounters, 6 situations, 3 factions
+- large: 6 archetypes, 10 locations, 16 NPCs, 20 monsters, 30 items, 18 encounters, 10 situations, 5 factions
 
 ## World Seed (Generated)
 
@@ -27,6 +28,7 @@ Lethality: {{LETHALITY}}
 ## Content Type: {{CONTENT_TYPE}}
 
 Generate {{COUNT}} {{CONTENT_TYPE}} that:
+
 1. Fit the established tone and themes
 2. Reference each other when appropriate (NPCs at locations, monsters in encounters)
 3. Create hooks and connections for gameplay
@@ -39,6 +41,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ### XML Structure by Content Type
 
 **Archetypes:**
+
 ```xml
 <archetypes>
 <archetype>
@@ -56,6 +59,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Locations:**
+
 ```xml
 <locations>
 <location>
@@ -73,6 +77,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **NPCs:**
+
 ```xml
 <npcs>
 <npc>
@@ -90,6 +95,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Monsters:**
+
 ```xml
 <monsters>
 <monster>
@@ -107,6 +113,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Items:**
+
 ```xml
 <items>
 <item>
@@ -121,6 +128,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Encounters:**
+
 ```xml
 <encounters>
 <encounter>
@@ -137,6 +145,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Situations:**
+
 ```xml
 <situations>
 <situation>
@@ -153,6 +162,7 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 ```
 
 **Arcs:**
+
 ```xml
 <arcs>
 <arc>
@@ -164,6 +174,31 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <climax>situation:final-situation</climax>
 </arc>
 </arcs>
+```
+
+**Factions:**
+
+```xml
+<factions>
+<faction>
+<id>faction:slug-name</id>
+<name>Display Name</name>
+<description>Identity, ethos, and how they're perceived</description>
+<goals><goal>Concrete goal 1</goal><goal>Concrete goal 2</goal></goals>
+<resources><resource>What they command (wealth, soldiers, knowledge, terrain)</resource></resources>
+<territory><location>location:where-they-operate</location></territory>
+<key_members><npc>npc:leader-or-lieutenant</npc></key_members>
+<relationships>
+<relationship>
+<faction_id>faction:other-id</faction_id>
+<attitude>hostile|unfriendly|neutral|friendly|allied</attitude>
+<reason>Why this attitude exists</reason>
+</relationship>
+</relationships>
+<hooks><hook>Something the GM can spin into a session</hook></hooks>
+<secrets><secret>A truth that could reshape the world if revealed</secret></secrets>
+</faction>
+</factions>
 ```
 
 ## Quality Guidelines

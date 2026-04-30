@@ -6,7 +6,7 @@
  *
  * Flow:
  *   START → generateSeed → dispatchWave1Workers → [7 parallel workers] → wave1Complete
- *         → dispatchWave2Workers → [2 parallel workers] → assembleWorldPack → END
+ *         → dispatchWave2Workers → [3 parallel workers] → assembleWorldPack → END
  */
 
 import { StateGraph, END, START, Send } from "@langchain/langgraph";
@@ -24,6 +24,7 @@ import {
   wave1CompleteNode,
   generateSituationsNode,
   generateArcsNode,
+  generateFactionsNode,
   assembleWorldPackNode,
   setProgressPublisher,
   type ProgressPublisher,
@@ -98,11 +99,21 @@ function dispatchWave2Workers(state: WorldGenState): Send[] {
     situations: [],
   };
 
-  console.log("[dispatchWave2Workers] Dispatching 2 parallel workers");
+  // Factions need NPCs + locations (no situation dependency)
+  const factionsContext = {
+    worldSeed: state.worldSeed,
+    tier: state.input.tier,
+    packId: state.input.packId,
+    locations: state.locations,
+    npcs: state.npcs,
+  };
+
+  console.log("[dispatchWave2Workers] Dispatching 3 parallel workers");
 
   return [
     new Send("generateSituations", situationsContext),
     new Send("generateArcs", arcsContext),
+    new Send("generateFactions", factionsContext),
   ];
 }
 
@@ -155,7 +166,7 @@ function routeAfterAssembly(_state: WorldGenState): typeof END {
  * - generateSeed: Creates world foundation (sequential)
  * - Wave 1: 7 parallel workers for core content
  * - wave1Complete: Convergence point for wave 1
- * - Wave 2: 2 parallel workers for dependent content
+ * - Wave 2: 3 parallel workers for dependent content (situations, arcs, factions)
  * - assembleWorldPack: Final assembly (convergence)
  */
 const worldGenGraph = new StateGraph(WorldGenStateAnnotation)
@@ -181,6 +192,7 @@ const worldGenGraph = new StateGraph(WorldGenStateAnnotation)
   // Wave 2 workers (parallel via Send)
   .addNode("generateSituations", generateSituationsNode)
   .addNode("generateArcs", generateArcsNode)
+  .addNode("generateFactions", generateFactionsNode)
 
   // Final assembly
   .addNode("assembleWorldPack", assembleWorldPackNode)
@@ -210,6 +222,7 @@ const worldGenGraph = new StateGraph(WorldGenStateAnnotation)
   // Wave 2 workers converge to assembly
   .addEdge("generateSituations", "assembleWorldPack")
   .addEdge("generateArcs", "assembleWorldPack")
+  .addEdge("generateFactions", "assembleWorldPack")
 
   // Assembly → END
   .addConditionalEdges("assembleWorldPack", routeAfterAssembly);
