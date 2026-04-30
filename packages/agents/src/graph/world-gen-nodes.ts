@@ -262,7 +262,6 @@ Output ONLY valid XML in the <seed> format. No markdown, no explanation.
       [{ role: "user", content: seedPrompt }],
       handler ? { callbacks: [handler] } : undefined
     );
-    handler?.flushAsync().catch(() => {});
     const content =
       typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
@@ -351,7 +350,6 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -431,7 +429,6 @@ Output ONLY valid XML in the <monsters> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -509,7 +506,6 @@ Output ONLY valid XML in the <items> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -593,7 +589,6 @@ Output ONLY valid XML in the <encounters> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -672,7 +667,6 @@ Output ONLY valid XML in the <locations> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -756,7 +750,6 @@ Output ONLY valid XML in the <npcs> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -849,7 +842,6 @@ Output ONLY valid XML:
       [{ role: "user", content: fullPrompt }],
       handler ? { callbacks: [handler] } : undefined
     );
-    handler?.flushAsync().catch(() => {});
     const content =
       typeof response.content === "string" ? response.content : JSON.stringify(response.content);
 
@@ -983,7 +975,6 @@ Output ONLY valid XML in the <situations> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -1076,7 +1067,6 @@ Output ONLY valid XML in the <arcs> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content
@@ -1170,7 +1160,6 @@ Output ONLY valid XML in the <factions> format shown above.`;
           [{ role: "user", content: fullPrompt }],
           handler ? { callbacks: [handler] } : undefined
         );
-        handler?.flushAsync().catch(() => {});
         const content =
           typeof response.content === "string"
             ? response.content

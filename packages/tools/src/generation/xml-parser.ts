@@ -59,11 +59,7 @@ export function extractRequiredTag(output: string, tag: string): string {
  * @param defaultValue - Value to return if tag not found
  * @returns The trimmed content or default value
  */
-export function extractOptionalTag(
-  output: string,
-  tag: string,
-  defaultValue: string
-): string {
+export function extractOptionalTag(output: string, tag: string, defaultValue: string): string {
   return extractTag(output, tag) ?? defaultValue;
 }
 
@@ -144,12 +140,7 @@ export function extractRequiredInt(output: string, tag: string): number {
  * @returns The parsed and clamped integer
  * @throws Error if tag not found or not a valid integer
  */
-export function extractClampedInt(
-  output: string,
-  tag: string,
-  min: number,
-  max: number
-): number {
+export function extractClampedInt(output: string, tag: string, min: number, max: number): number {
   const value = extractRequiredInt(output, tag);
   return Math.max(min, Math.min(max, value));
 }
@@ -161,10 +152,7 @@ export function extractClampedInt(
  * @param tag - The tag name
  * @returns The parsed integer or undefined
  */
-export function extractOptionalInt(
-  output: string,
-  tag: string
-): number | undefined {
+export function extractOptionalInt(output: string, tag: string): number | undefined {
   const content = extractTag(output, tag);
   if (content === undefined) {
     return undefined;
@@ -207,11 +195,7 @@ export function extractOptionalClampedInt(
  * @param defaultValue - Value to return if tag not found
  * @returns The parsed boolean
  */
-export function extractBoolean(
-  output: string,
-  tag: string,
-  defaultValue: boolean
-): boolean {
+export function extractBoolean(output: string, tag: string, defaultValue: boolean): boolean {
   const content = extractTag(output, tag);
   if (content === undefined) {
     return defaultValue;
@@ -228,9 +212,7 @@ export function extractBoolean(
  */
 export function isXML(content: string): boolean {
   // Look for at least one XML-like tag pattern
-  return /<[a-zA-Z][a-zA-Z0-9_-]*>[\s\S]*?<\/[a-zA-Z][a-zA-Z0-9_-]*>/i.test(
-    content
-  );
+  return /<[a-zA-Z][a-zA-Z0-9_-]*>[\s\S]*?<\/[a-zA-Z][a-zA-Z0-9_-]*>/i.test(content);
 }
 
 /**
@@ -251,19 +233,29 @@ export function extractRequiredEnum<T extends string>(
   const content = extractRequiredTag(output, tag);
   const contentLower = content.toLowerCase();
 
-  // Find matching value using case-insensitive comparison
-  const matchIndex = validValues.findIndex(
-    (v) => v.toLowerCase() === contentLower
-  );
-
-  if (matchIndex === -1) {
-    throw new Error(
-      `Tag <${tag}> has invalid value "${content}". Must be one of: ${validValues.join(", ")}`
-    );
+  // 1. Exact case-insensitive match
+  const exact = validValues.findIndex((v) => v.toLowerCase() === contentLower);
+  if (exact !== -1) {
+    return validValues[exact];
   }
 
-  // Return the canonical casing from validValues
-  return validValues[matchIndex];
+  // 2. Tolerant match — pick the first valid option that appears as a
+  //    substring of the content. Handles the common LLM mistake of returning
+  //    a hyphenated/compound value like "renaissance-industrial" when only
+  //    one is valid. Tries longest valid options first so "futuristic" beats
+  //    "modern" when both appear.
+  const candidates = [...validValues]
+    .map((v, originalIndex) => ({ v, originalIndex, len: v.length }))
+    .sort((a, b) => b.len - a.len);
+  for (const { v } of candidates) {
+    if (contentLower.includes(v.toLowerCase())) {
+      return v;
+    }
+  }
+
+  throw new Error(
+    `Tag <${tag}> has invalid value "${content}". Must be one of: ${validValues.join(", ")}`
+  );
 }
 
 /**
@@ -288,19 +280,23 @@ export function extractOptionalEnum<T extends string>(
 
   const contentLower = content.toLowerCase();
 
-  // Find matching value using case-insensitive comparison
-  const matchIndex = validValues.findIndex(
-    (v) => v.toLowerCase() === contentLower
-  );
-
-  if (matchIndex === -1) {
-    // Tag exists but value is invalid - warn and return undefined
-    console.warn(
-      `Tag <${tag}> has invalid value "${content}". Expected one of: ${validValues.join(", ")}`
-    );
-    return undefined;
+  // 1. Exact case-insensitive match
+  const exact = validValues.findIndex((v) => v.toLowerCase() === contentLower);
+  if (exact !== -1) {
+    return validValues[exact];
   }
 
-  // Return the canonical casing from validValues
-  return validValues[matchIndex];
+  // 2. Tolerant substring match (longest first) for compound LLM values
+  //    like "renaissance-industrial" or "minion/standard"
+  const candidates = [...validValues].sort((a, b) => b.length - a.length);
+  for (const v of candidates) {
+    if (contentLower.includes(v.toLowerCase())) {
+      return v;
+    }
+  }
+
+  console.warn(
+    `Tag <${tag}> has invalid value "${content}". Expected one of: ${validValues.join(", ")}`
+  );
+  return undefined;
 }
