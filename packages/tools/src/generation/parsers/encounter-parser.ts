@@ -170,7 +170,14 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
                 }
               : undefined,
             successOutcome: extractTag(choiceBlock, "success_outcome") ?? "Success",
-            failureOutcome: extractTag(choiceBlock, "failure_outcome"),
+            // Schema now requires failureOutcome (fail-forward). When the
+            // model omits it, fall back to a fiction-advancing sentinel
+            // rather than undefined so the pack stays loadable. The
+            // validator will surface absent/blocking failureOutcomes as
+            // quality issues at assemble time.
+            failureOutcome:
+              extractTag(choiceBlock, "failure_outcome") ??
+              "You learn something costly: the situation shifts and a new complication arises.",
           };
         });
       }
@@ -183,7 +190,8 @@ export function parseEncountersXML(output: string): WorldEncounter[] {
                   text: "Investigate",
                   test: undefined,
                   successOutcome: outcomes[0] ?? "You succeed",
-                  failureOutcome: undefined,
+                  failureOutcome:
+                    "You uncover a partial truth at a cost — time passes, attention shifts, and a new pressure enters the scene.",
                 },
               ],
       };

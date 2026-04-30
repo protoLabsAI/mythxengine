@@ -196,7 +196,8 @@ Output a JSON object:
       "clock": {
         "id": "clock:situation-name",
         "name": "Clock Name",
-        "doom": "What the clock counts toward",
+        "doom": "What the clock counts toward at the final stage",
+        "pauseCondition": "What concrete player action stops, reverses, or resets this clock — the lever the players can pull. Required.",
         "stages": [
           {
             "id": "stage-1",

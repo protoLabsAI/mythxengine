@@ -198,7 +198,12 @@ is no longer supported.
       <text>Player option text</text>
       <test><ability>STR|AGI|WIT|CON</ability><difficulty>10</difficulty></test>
       <success_outcome>What happens on success</success_outcome>
-      <failure_outcome>What happens on failure</failure_outcome>
+      <!-- failure_outcome is REQUIRED. Fail-forward: the fiction must
+           advance. Never just "you fail", "nothing happens", or "you
+           cannot." On failure something must change — a new complication,
+           a cost paid, a piece of information learned the hard way, a
+           clock that ticks, an attitude that shifts. -->
+      <failure_outcome>What changes on failure — a complication, a cost, a partial truth, a clock tick, an attitude shift</failure_outcome>
     </choice>
   </choices>
 </event>
@@ -223,8 +228,41 @@ is no longer supported.
 <actors>
 <actor><id>npc:involved-id</id><role>protagonist|antagonist|witness|ally</role></actor>
 </actors>
-<clock><name>Countdown Name</name><segments>4</segments><trigger>What happens at zero</trigger></clock>
-<leads><lead><to>situation:other-id</to><clue>How players discover this</clue></lead></leads>
+<clock>
+  <id>clock:slug-name</id>
+  <name>Countdown Name</name>
+  <doom>The bad thing that happens at the final stage if PCs do nothing</doom>
+  <pause_condition>What concrete player action stops, reverses, or resets this clock — the lever the players can pull. Required.</pause_condition>
+  <stages>
+    <stage>
+      <id>stage:1</id>
+      <name>Stage Name</name>
+      <description>What changes at this stage</description>
+      <trigger><type>time|event|playerInaction</type><event_description>What advances the clock</event_description></trigger>
+      <consequences><narrative>What players observe at this stage</narrative></consequences>
+    </stage>
+  </stages>
+</clock>
+<!-- Three Clue Rule (Justin Alexander): every important conclusion needs
+     at least three independent leads. Diversity is mandatory — across the
+     leads in this situation you MUST use at least two different
+     `discovery.method` values AND at least two different `prominence`
+     levels. Three "investigation/hidden" leads all fail together for a
+     party with no investigator; mix methods and prominences so a party
+     that lacks one capability can still find at least one clue. -->
+<outgoing_leads>
+  <lead>
+    <id>lead:slug-name</id>
+    <information>What this lead reveals — the actual fact or inference</information>
+    <target_situation_id>situation:other-id</target_situation_id>
+    <discovery>
+      <method>location|npc|investigation|observation|document|consequence|rumor|item</method>
+      <source_id>npc:foo OR location:bar OR item:baz</source_id>
+      <description>How players actually find this clue at the table</description>
+    </discovery>
+    <prominence>obvious|available|hidden|obscured</prominence>
+  </lead>
+</outgoing_leads>
 <resolution><outcome>How it can end</outcome></resolution>
 </situation>
 </situations>

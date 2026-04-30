@@ -466,7 +466,12 @@ export const EventChoiceSchema = z.object({
     })
     .optional(),
   successOutcome: z.string(),
-  failureOutcome: z.string().optional(),
+  /**
+   * What happens on failure. Required (fail-forward). Must advance the
+   * fiction — never just block ("you fail", "nothing happens", "you cannot").
+   * On a failed test the situation should change, complicate, or escalate.
+   */
+  failureOutcome: z.string(),
 });
 
 export type EventChoice = z.infer<typeof EventChoiceSchema>;
@@ -897,6 +902,11 @@ export const SituationClockSchema = z.object({
   name: z.string(),
   /** What the clock counts toward (the doom) */
   doom: z.string(),
+  /**
+   * What player action pauses, reverses, or resets this clock. The lever
+   * the players can pull. Required so clocks aren't invisible railroads.
+   */
+  pauseCondition: z.string(),
   /** Stages of the clock */
   stages: z.array(ClockStageSchema),
   /** Current stage index (runtime state, null if not started) */

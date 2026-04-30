@@ -368,5 +368,75 @@ function validateWorldPack(pack: WorldContentPack): ValidationIssue[] {
     issues.push({ type: "warning", path: "locations", message: "No locations defined" });
   }
 
+  // Fail-forward heuristic: event-encounter failureOutcome strings that
+  // start with negative-blocking patterns are likely bad design — they
+  // halt the fiction instead of advancing it. Soft warning, not an error
+  // (the pack still loads), but useful signal during gen review.
+  const blockingPatterns =
+    /^(you fail|you cannot|nothing happens|nothing changes|you can't|you are unable|the attempt fails|the test fails)\b/i;
+  for (const [id, enc] of Object.entries(pack.encounters)) {
+    if (enc.type !== "event" || !enc.event) continue;
+    enc.event.choices.forEach((choice, idx) => {
+      const fo = choice.failureOutcome?.trim() ?? "";
+      if (!fo) {
+        issues.push({
+          type: "warning",
+          path: `encounters.${id}.event.choices[${idx}].failureOutcome`,
+          message: "Event-encounter failureOutcome is empty (fail-forward required)",
+        });
+      } else if (blockingPatterns.test(fo)) {
+        issues.push({
+          type: "warning",
+          path: `encounters.${id}.event.choices[${idx}].failureOutcome`,
+          message: `Event-encounter failureOutcome starts with a blocking pattern (advance the fiction instead): "${fo.slice(0, 80)}"`,
+        });
+      }
+    });
+  }
+
+  // Three Clue Rule diversity: per Justin Alexander's refined version, a
+  // situation's outgoing leads must use ≥2 different `discovery.method`
+  // values AND ≥2 different `prominence` levels. Three leads that all
+  // share the same method/prominence will all fail simultaneously for
+  // parties lacking that capability.
+  if (pack.situations) {
+    for (const [id, sit] of Object.entries(pack.situations)) {
+      const leads = sit.outgoingLeads ?? [];
+      if (leads.length < 2) continue;
+      const methods = new Set(leads.map((l) => l.discovery?.method).filter(Boolean));
+      const prominences = new Set(leads.map((l) => l.prominence).filter(Boolean));
+      if (methods.size < 2) {
+        issues.push({
+          type: "warning",
+          path: `situations.${id}.outgoingLeads`,
+          message: `Three Clue Rule: all ${leads.length} leads use the same discovery method (${[...methods].join(", ")}). Diversify so a party that lacks one capability can still find at least one clue.`,
+        });
+      }
+      if (prominences.size < 2) {
+        issues.push({
+          type: "warning",
+          path: `situations.${id}.outgoingLeads`,
+          message: `Three Clue Rule: all ${leads.length} leads share prominence "${[...prominences].join(", ")}". Mix obvious/available/hidden so leads aren't uniformly easy or uniformly buried.`,
+        });
+      }
+    }
+  }
+
+  // Situation clock pause conditions: schema requires the field but the
+  // parser falls back to empty string when the model omits the tag.
+  // Surface that as a warning so we can iterate on prompt quality.
+  if (pack.situations) {
+    for (const [id, sit] of Object.entries(pack.situations)) {
+      if (sit.clock && !sit.clock.pauseCondition?.trim()) {
+        issues.push({
+          type: "warning",
+          path: `situations.${id}.clock.pauseCondition`,
+          message:
+            "Situation clock missing pauseCondition — players need a legible lever to stop or reverse the clock.",
+        });
+      }
+    }
+  }
+
   return issues;
 }
