@@ -1,6 +1,21 @@
 "use client";
 
 /**
+ * ⚠️ PARKED — not wired into the play flow.
+ *
+ * Long-term vision is page-based scenes (this view), but the chat-first
+ * SoloView is the canonical play surface today and is the priority for
+ * iteration. Resurrect this when the chat loop is dialed in.
+ *
+ * What's parked:
+ * - This component (GameLoopView)
+ * - apps/web/src/hooks/use-game-loop.ts (client subscriber)
+ * - apps/web/src/server/game-loop/* (server action dispatcher)
+ *
+ * Don't delete on a dead-code sweep. Don't add features either — every
+ * change here is a fork that has to merge with whatever SoloView looks
+ * like by the time we revisit.
+ *
  * GameLoopView — State-driven game interface with Scene Panel
  *
  * Renders entirely from GameStateContext + EventBus events.
