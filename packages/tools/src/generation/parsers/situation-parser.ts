@@ -618,6 +618,12 @@ function parseClock(clockBlock: string): WorldSituation["clock"] | undefined {
     const id = extractTag(clockBlock, "id");
     const name = extractTag(clockBlock, "name");
     const doom = extractTag(clockBlock, "doom");
+    // pauseCondition is required by schema. If the LLM omits it, fall back
+    // to a soft sentinel rather than dropping the whole clock — the
+    // validator will surface this as a quality issue without making the
+    // pack fail to load. Empty stays visible.
+    const pauseCondition =
+      extractTag(clockBlock, "pause_condition") ?? extractTag(clockBlock, "pauseCondition") ?? "";
 
     if (!id || !name || !doom) {
       return undefined;
@@ -719,6 +725,7 @@ function parseClock(clockBlock: string): WorldSituation["clock"] | undefined {
       id,
       name,
       doom,
+      pauseCondition,
       stages,
       currentStage: null,
       startedAt: null,

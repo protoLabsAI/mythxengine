@@ -246,7 +246,7 @@ Output a JSON object:
             "text": "Choice description",
             "test": { "ability": "STR|AGI|WIT|CON", "difficulty": 12 },
             "successOutcome": "What happens on success",
-            "failureOutcome": "What happens on failure"
+            "failureOutcome": "Required (fail-forward). What CHANGES on failure — a complication, a cost, a partial truth, a clock tick, an attitude shift. Never just 'you fail' or 'nothing happens'."
           }
         ]
       },

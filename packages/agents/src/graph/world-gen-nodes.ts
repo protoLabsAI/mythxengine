@@ -1134,7 +1134,7 @@ The type hint indicates combat / social / exploration / puzzle:
 ${encounterManifest}
 
 Cross-reference rules — when populating combatants, locations, or NPC actors,
-use ONLY IDs from the manifests below.
+use ONLY IDs from the manifests below. Do NOT invent new IDs.
 
 Monsters available:
 ${formatIdList(worldSeed.monsterSeeds)}
@@ -1221,7 +1221,8 @@ ${formatSeedManifest(targets)}
 
 Cross-reference rules — for <connections>, use ONLY location IDs from the
 manifest above. For <npcs> and <encounters> arrays, use ONLY IDs from the
-manifests below. Make sure locations connect to form a navigable world.
+manifests below. Do NOT invent new IDs. Make sure locations connect to form
+a navigable world.
 
 NPCs available:
 ${formatIdList(worldSeed.npcSeeds)}
@@ -1304,7 +1305,7 @@ GENERATE EACH NPC BELOW IN THIS ORDER. Use the listed ID exactly as given:
 ${formatSeedManifest(targets)}
 
 Cross-reference rules — for <locations> and <connections>, use ONLY IDs from
-the manifests below.
+the manifests below. Do NOT invent new IDs.
 
 Locations available:
 ${formatIdList(worldSeed.locationSeeds)}
@@ -1536,8 +1537,8 @@ GENERATE EACH SITUATION BELOW IN THIS ORDER. Use the listed ID exactly as given:
 ${situationManifest}
 
 Cross-reference rules — for actors and locations, use ONLY IDs from the
-manifests below. For outgoing_leads.to, use ONLY situation IDs from the
-manifest above.
+manifests below. For outgoing_leads.target_situation_id, use ONLY situation
+IDs from the manifest above. Do NOT invent new IDs.
 
 NPCs available:
 ${npcIdList}
@@ -1642,7 +1643,8 @@ GENERATE EACH ARC BELOW IN THIS ORDER. Use the listed ID exactly as given:
 ${arcManifest}
 
 Cross-reference rules — for situationIds, use ONLY situation IDs from the
-manifest below. Pick a coherent subset for each arc; arcs may share situations.
+manifest below. Do NOT invent new IDs. Pick a coherent subset for each arc;
+arcs may share situations.
 
 Situations available:
 ${situationIdList}
@@ -1739,6 +1741,7 @@ ${formatSeedManifest(targets)}
 
 Cross-reference rules — for territory (locations), keyMembers (NPCs), and
 relationships (other factions), use ONLY IDs from the manifests below.
+Do NOT invent new IDs.
 
 Locations available:
 ${locationIdList}
