@@ -27,6 +27,8 @@ process.env.RPG_LLM_CONFIG = join(REPO_ROOT, "apps/web/llm-config.json");
 
 import { getModelForRole, resolveTierConfig } from "@rpg-mcp/agents/config";
 
+const INVOKE_TIMEOUT_MS = 30_000;
+
 interface SmokeResult {
   role: string;
   model: string;
@@ -35,6 +37,25 @@ interface SmokeResult {
   reply?: string;
   error?: string;
   ms?: number;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${label} exceeded ${ms}ms — provider may be stalled`)),
+      ms
+    );
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      }
+    );
+  });
 }
 
 async function smokeTestRole(role: "world-generator" | "orchestrator"): Promise<SmokeResult> {
@@ -47,13 +68,17 @@ async function smokeTestRole(role: "world-generator" | "orchestrator"): Promise<
 
   const t0 = Date.now();
   try {
-    const result = await model.invoke([
-      {
-        role: "user",
-        content:
-          "Reply with a single short sentence: name one mood-establishing sensory detail for a 1947 noir port city in perpetual rain.",
-      },
-    ]);
+    const result = await withTimeout(
+      model.invoke([
+        {
+          role: "user",
+          content:
+            "Reply with a single short sentence: name one mood-establishing sensory detail for a 1947 noir port city in perpetual rain.",
+        },
+      ]),
+      INVOKE_TIMEOUT_MS,
+      `[${role}] model.invoke`
+    );
     const ms = Date.now() - t0;
 
     const reply =

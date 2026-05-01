@@ -54,6 +54,7 @@ const ManifestSchema = z.object({
 });
 
 type ManifestPack = z.infer<typeof ManifestPackSchema>;
+type Manifest = z.infer<typeof ManifestSchema>;
 
 export interface ImportSummary {
   imported: string[];
@@ -75,7 +76,7 @@ export async function importBundledPacks(): Promise<ImportSummary> {
     return summary;
   }
 
-  let manifest;
+  let manifest: Manifest;
   try {
     const raw = await readFile(manifestPath, "utf-8");
     manifest = ManifestSchema.parse(JSON.parse(raw));
@@ -108,6 +109,8 @@ export async function importBundledPacks(): Promise<ImportSummary> {
     try {
       await importOnePack(pack);
       summary.imported.push(pack.id);
+      // Defensive: guard against duplicate IDs in manifest.packs.
+      existingIds.add(pack.id);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       summary.failed.push({ id: pack.id, error: message });
@@ -116,7 +119,7 @@ export async function importBundledPacks(): Promise<ImportSummary> {
   }
 
   if (summary.imported.length > 0) {
-    console.error(
+    console.info(
       `[bundled-packs] imported ${summary.imported.length} pack(s): ${summary.imported.join(", ")}`
     );
   }
