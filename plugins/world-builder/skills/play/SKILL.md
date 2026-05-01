@@ -422,12 +422,18 @@ Once all user choices are collected, fire ALL creation calls in a single paralle
 // GM player
 mcp__rpg__create_player({ sessionId, id: "gm", name: "Game Master", role: "gm", controlType: "ai" })
 
-// Human player's character
+// Human player's character.
+// IMPORTANT: split archetype.startingItems into `weapons` (anything containing
+// a dice expression like "(d6)" or "(1d6+1 damage, ...)") and `gear` (the rest).
+// If you skip this, the first attack will error with "no weapons" and you'll
+// have to retrofit via update_character.addWeapon.
 mcp__rpg__create_character({
   sessionId, id: "pc-<slug>", name: "<chosen-name>",
   archetypeId: "<chosen-archetype.id>",
   abilities: <archetype.starting.abilities>,  // already in context
   hp: <archetype.starting.hp>,                // already in context
+  weapons: <archetype.startingItems.filter(s => /\(\s*\d*d\d+/.test(s))>,
+  gear:    <archetype.startingItems.filter(s => !/\(\s*\d*d\d+/.test(s))>,
   background: "<generated-background>"
 })
 
@@ -437,12 +443,14 @@ mcp__rpg__create_player({
   controlType: "human", characterId: "pc-<slug>"
 })
 
-// Companion 1 character (if companions chosen)
+// Companion 1 character (if companions chosen) — same weapons/gear split as above
 mcp__rpg__create_character({
   sessionId, id: "pc-<companion1-slug>", name: "<generated-name>",
   archetypeId: "<companion1-archetype.id>",
   abilities: <archetype.starting.abilities>,
   hp: <archetype.starting.hp>,
+  weapons: <archetype.startingItems.filter(s => /\(\s*\d*d\d+/.test(s))>,
+  gear:    <archetype.startingItems.filter(s => !/\(\s*\d*d\d+/.test(s))>,
   background: "<generated-background>"
 })
 

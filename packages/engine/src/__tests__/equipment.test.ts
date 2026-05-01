@@ -41,6 +41,22 @@ describe("parseWeaponString", () => {
       expect(result.name).toBe("Sword");
       expect(result.damage).toBe("d8");
     });
+
+    it("parses dice expression with damage suffix word (world-gen format)", () => {
+      // Archetype starting items emit "(1d4 damage, 6 shots)" — the suffix
+      // word and second prop must not block dice extraction.
+      const result = parseWeaponString("Snub-nosed .38 revolver (1d6+1 damage, 6 shots)");
+      expect(result.name).toBe("Snub-nosed .38 revolver");
+      expect(result.damage).toBe("1d6+1");
+      expect(result.properties).toEqual(["6 shots"]);
+    });
+
+    it("parses dice expression with damage suffix only", () => {
+      const result = parseWeaponString("Slim switchblade (1d4 damage)");
+      expect(result.name).toBe("Slim switchblade");
+      expect(result.damage).toBe("1d4");
+      expect(result.properties).toBeUndefined();
+    });
   });
 
   describe("ranged weapons", () => {

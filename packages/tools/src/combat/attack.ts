@@ -150,7 +150,16 @@ export const attackTool = defineSharedTool({
     const weapon = allWeapons[input.weaponIndex];
 
     if (!weapon) {
-      throw new Error(`No weapon at index ${input.weaponIndex}`);
+      if (allWeapons.length === 0) {
+        throw new Error(
+          `${attacker.name} has no weapons. Use update_character with addWeapon ` +
+            `(format: "Name (d6)") to arm them, or pass weapons at create time.`
+        );
+      }
+      const available = allWeapons.map((w, i) => `[${i}] ${w.name}`).join(", ");
+      throw new Error(
+        `No weapon at index ${input.weaponIndex} for ${attacker.name}. Available: ${available}.`
+      );
     }
 
     // Load rules context
