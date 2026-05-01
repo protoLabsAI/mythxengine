@@ -1,0 +1,230 @@
+# `@rpg-mcp/agents`
+
+LangGraph workflows + agent factories for the RPG MCP system. The two
+graphs registered with the LangGraph server (`apps/agent/`) are built
+from this package.
+
+| Export                   | Purpose                                              |
+| :----------------------- | :--------------------------------------------------- |
+| `createWorldGenWorkflow` | Deterministic world-pack generation (PR #244–#247)   |
+| `createRPGDeepAgent`     | Gameplay GM agent — narration, combat, scene framing |
+| `createRPGGraph`         | Wraps `RPGDeepAgent` for the LangGraph server        |
+
+The rest of this README focuses on the world-gen workflow, which has
+the most moving parts and the most history. Gameplay-side agents are
+documented inline in their factory files.
+
+## World Generation Architecture
+
+`createWorldGenWorkflow()` produces a compiled LangGraph that turns a
+one-line campaign seed into a fully-cross-referenced `WorldContentPack`.
+The flow:
+
+```text
+START
+  ↓
+generateSeed                                  (single LLM call, produces
+                                               canonical IDs for all 9 entity
+                                               domains; narrative is a parallel
+                                               wave-1 worker that produces
+                                               guidance, not entities)
+  ↓
+[7 wave-1 workers in parallel]
+  generateArchetypes
+  generateMonsters
+  generateItems
+  generateEncounters
+  generateLocations
+  generateNPCs
+  generateNarrative
+  ↓
+wave1Complete                                 (convergence)
+  ↓
+[3 wave-2 workers in parallel]
+  generateSituations
+  generateArcs
+  generateFactions
+  ↓
+assembleWorldPack
+  ↓
+END
+```
+
+Wave 1 workers receive only the seed (their inputs are independent of
+each other). Wave 2 workers depend on wave-1 content (locations + NPCs)
+and run after wave-1 converges.
+
+### The seed step is the load-bearing piece
+
+This is where the cross-reference contract is established. Without
+seed-time coordination, parallel wave-1 workers would each invent
+their own IDs (the archetype generator imagining `item:pulse-rifle`,
+the items generator producing `item:rifle-pulse`) and cross-references
+would silently dangle.
+
+The seed prompt asks the LLM to produce **names + concepts** for every
+entity across all 9 entity domains:
+
+- archetypes, items, monsters, encounters, locations, npcs (wave 1, 6 domains)
+- situations, arcs, factions (wave 2, 3 domains)
+
+A 7th wave-1 worker, `generateNarrative`, runs in parallel with the
+entity workers but produces narrative guidance (themes, tone notes,
+GM hooks) rather than entities — that's why the diagram shows 10
+parallel workers but the seed only allocates IDs for 9 domains.
+
+The seed parser then **deterministically slugifies** each name into a
+canonical ID (`<domain>:<slug>`). The resulting `WorldSeed` is the
+manifest every wave generator references.
+
+### Tier targets are guidance, not caps
+
+`SEED_TARGETS` (in `world-gen-state.ts`) lists per-domain entity counts
+for `small`/`medium`/`large` tiers. These are inlined into the seed
+prompt. If the model overproduces (target 8 monsters → emits 10) we
+run with 10 — wave nodes derive their generation count from
+`worldSeed.<domain>Seeds.length` so the rest of the workflow scales
+to whatever the model picked. Shortages still trigger retry-with-feedback.
+
+### Wave generators consume the manifest
+
+Each wave-1 / wave-2 node:
+
+1. Pulls its target list from `worldSeed.<domain>Seeds`
+2. Embeds the **canonical IDs in order** in its prompt: "generate
+   archetypes for these IDs in this exact order…"
+3. Embeds **cross-domain ID lists** the model may reference: "items
+   available: …", "locations available: …"
+4. Parses the LLM's XML output
+5. **Reassigns parsed entity IDs by position** from the manifest
+   (`reassignIdsByPosition`) — even if the LLM deviated from the
+   suggested IDs, the resulting entities get canonical IDs by index
+6. **Runs cross-reference resolution** against the seed manifests
+   (`resolveArchetypeRefs`, `resolveLocationRefs`, etc.) — see below
+
+## Defense layers (prevention → repair)
+
+Six layers stack to prevent and repair cross-reference breakage. Each
+came from a real failure mode observed in production gen runs.
+
+### 1. Pre-allocate canonical IDs in the seed (PR #245)
+
+The seed is the only step that names entities. Wave generators don't
+invent IDs — they receive the manifest and use the IDs in order. This
+is **prevention**: the most common bug class (parallel generators
+disagreeing on IDs) becomes structurally impossible.
+
+### 2. Seed retry on parse error (PR #247)
+
+The seed step is one LLM call producing complex XML. Single failure
+used to kill the workflow ("Required tag `<name>` not found or empty").
+Now wrapped in `runSeedWithFeedback`:
+
+- Up to 3 attempts with 1.5s delay
+- Provider errors (timeout, rate-limit, auth) clear the feedback and
+  retry with the original prompt
+- Parse errors append the actual error message to the next prompt as
+  a `CORRECTION REQUIRED` block
+
+### 3. Seed retry on count shortage (PR #247)
+
+After a successful parse, `checkSeedShortages` validates that all 9
+entity domains met `target - 1` (off-by-one tolerance). Shortages re-prompt
+with explicit feedback: "monster_seeds: got 5, need 8". Excesses pass
+through unchanged.
+
+### 4. Prefix normalization (PR #246)
+
+Some models emit bare slugs (`pulse-rifle`) instead of canonical IDs
+(`item:pulse-rifle`) inside cross-reference fields. `normalizeRef` /
+`normalizeRefs` (in `@rpg-mcp/tools/manifest-helpers`) prepend the
+expected prefix when the captured value lacks `:`. Trims whitespace
+and drops empty entries.
+
+Applied in entity parsers (archetype.startingItems, location.connections,
+npc.locations, encounter combat/social, faction.territory/keyMembers,
+arc.situationIds/climax, situation.actors/locations).
+
+### 5. Structured-only encounter blocks (PR #246)
+
+The legacy `<participants>` block mixed monster + NPC IDs in one list,
+forcing the parser to pattern-match prefixes. Removed entirely.
+Encounters now emit ONE typed block matching `<type>`:
+
+- `<type>combat</type>` → `<combat><monsters><monster><monster_id>...`
+- `<type>social</type>` → `<social><npcs><npc_id>...`
+- `<type>exploration|puzzle|event</type>` → `<event><choices>...`
+
+The parser enforces type ↔ block matching: a `combat`-typed encounter
+with only a `<social>` block ignores the social block.
+
+### 6. Fuzzy resolve against manifest (PR #247)
+
+After parsing, every cross-reference field on every entity gets
+checked against the relevant seed manifest:
+
+- **Exact match** → keep
+- **Levenshtein distance ≤ 2** with single clear winner → substitute,
+  log warning (e.g. `nanoite-repair-paste` → `nanite-repair-paste`)
+- **Ambiguous fuzzy** (multiple equally-close candidates) → drop
+  rather than guess wrong
+- **No match** → drop with warning log including the original ref +
+  parent entity ID
+
+`resolveRef` / `resolveRefs` for arrays + records; `resolveSingleRef`
+wrapper in `world-gen-nodes.ts` adds trace logging for single-value
+sites (combat spawns, situation actors, arc.climax/hub, etc.).
+
+Each domain gets its own helper in `world-gen-nodes.ts`:
+`resolveArchetypeRefs`, `resolveMonsterRefs`, `resolveEncounterRefs`,
+`resolveLocationRefs`, `resolveNPCRefs`, `resolveFactionRefs`,
+`resolveSituationRefs`, `resolveArcRefs`. Each takes the parsed
+entity list + the `WorldSeed` and returns the patched list.
+
+## Adding a new domain
+
+If you add a 10th entity domain (e.g. `vehicles`), the touch points are:
+
+1. **Schema** (`packages/worlds/src/schema/world.ts`): add
+   `WorldVehicleSchema`, then `vehicles: z.record(WorldVehicleSchema)`
+   on `WorldContentPackSchema`.
+2. **Seed schema** (`packages/worlds/src/schema/generation.ts`): add
+   `vehicleSeeds` to `WorldSeedSchema`.
+3. **Seed parser** (`packages/tools/src/generation/parsers/seed-parser.ts`):
+   parse the new `<vehicle_seeds>` block, allocate IDs.
+4. **Seed prompt** (`world-gen-nodes.ts` `generateSeedNode`): add the
+   `<vehicle_seeds>` XML format and update the `Target counts:` list.
+5. **Tier targets** (`world-gen-state.ts` `SEED_TARGETS`): add
+   `vehicles: N` to small/medium/large.
+6. **Entity parser** (`packages/tools/src/generation/parsers/vehicle-parser.ts`):
+   parse `<vehicles>` XML, normalize cross-refs at parse time.
+7. **Wave node** (`world-gen-nodes.ts`): add `generateVehiclesNode`
+   following the archetype/monster pattern. Read targets from
+   `worldSeed.vehicleSeeds`, embed manifest in prompt, reassign IDs
+   by position, call `resolveVehicleRefs` after parse.
+8. **Resolve helper** (`world-gen-nodes.ts`): `resolveVehicleRefs`
+   with the cross-ref fields you added (e.g. owners → npcs).
+9. **State annotation** (`world-gen-state.ts`): add `vehicles` array
+   field with the standard parallel-collect reducer.
+10. **Workflow** (`world-gen-workflow.ts`): add the node, the dispatch
+    in `dispatchWave1Workers` or `dispatchWave2Workers` (depending on
+    deps), and the convergence edge.
+11. **Assemble node** (`world-gen-nodes.ts` `assembleWorldPackNode`):
+    include `state.vehicles` in `contentCounts` and `worldPack`.
+12. **Tests** (`packages/agents/src/__tests__/world-gen-workflow.test.ts`):
+    add `vehicles` to the domains list in the all-tiers test.
+
+## Configuration
+
+The world-gen workflow uses the `world-generator` LLM role from
+`packages/agents/src/config/llm-config.ts`. By default this resolves
+to the `creative` tier (high-temperature, 16K max-tokens). Override
+with `RPG_LLM_API_KEY_WORLD_GENERATOR` or via `llm-config.json`.
+
+## Tracing
+
+Every LLM call is wrapped in a Langfuse callback handler when
+`LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` are set. Trace names
+follow the pattern `world-gen:<step>` (`world-gen:seed`,
+`world-gen:archetypes`, etc.). Seed retries are tagged with
+`metadata.attempt`.

@@ -137,7 +137,7 @@ mythxengine/
 - `get_ai_player_context` - Get context for AI decision
 - `submit_ai_player_action` - Record AI player's action
 
-### World Generation Tools (11)
+### World Generation Tools (12)
 
 - `generate_world_seed` - Create world foundation from prompt
 - `generate_archetypes` - Create playable character classes
@@ -149,7 +149,15 @@ mythxengine/
 - `generate_narrative` - Create plot hooks and guidance
 - `generate_situations` - Create Alexandrian node-based situations
 - `generate_arcs` - Create story arcs grouping situations
+- `generate_factions` - Create factions with NPCs as members and locations as territory
 - `resume_generation` - Resume interrupted generation from file state
+
+> **Architecture note**: the canonical generation pipeline is the
+> deterministic LangGraph workflow in `packages/agents/src/graph/`,
+> not these MCP tools. The tools exist for ad-hoc / agent-driven
+> use cases. See [`packages/agents/README.md`](./packages/agents/README.md)
+> for the full architecture, defense layers, and the playbook for
+> adding a new domain.
 
 ### World Expansion Tools (4)
 
