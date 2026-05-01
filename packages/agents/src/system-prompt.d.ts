@@ -60,6 +60,13 @@ export interface BuildSystemPromptOptions {
     perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
     sceneBeatCount: number;
   } | null;
+  priorActs?: Array<{
+    actNumber: number;
+    title?: string;
+    summary?: string;
+    keyEvents?: string[];
+    summaryStatus: "none" | "pending" | "complete" | "failed";
+  }>;
 }
 
 export declare function buildSystemPrompt(options: BuildSystemPromptOptions): Promise<string>;
