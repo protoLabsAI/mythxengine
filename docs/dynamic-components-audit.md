@@ -104,12 +104,12 @@ The pipeline is whole. The bridge between step 6 and step 7 is manual — and th
 
 ### Per-tool status
 
-| Tool                    | Implementation                                  | Backend                             | Output                                                            | MCP orphan? | Working?                    |
-| ----------------------- | ----------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------- | ----------- | --------------------------- |
-| `generate_portrait`     | `tools/imagegen/generate-portrait.ts:95-238`    | pixelgen HTTP                       | `{ requestId, prompt, quality, entityType, entityId, imageUrl? }` | yes         | yes (via web/Anthropic SDK) |
-| `generate_scene_image`  | `tools/imagegen/generate-scene-image.ts:90-216` | pixelgen HTTP                       | `{ requestId, prompt, quality, imageUrl? }`                       | yes         | yes                         |
-| `generate_item_art`     | `tools/imagegen/generate-item-art.ts`           | pixelgen HTTP                       | same shape                                                        | yes         | yes                         |
-| `generate_world_images` | `tools/imagegen/generate-world-images.ts`       | (batch mode, unclear from one read) | (varies)                                                          | yes         | unverified                  |
+| Tool                    | Implementation                                               | Backend                             | Output                                                            | MCP orphan? | Working?                    |
+| ----------------------- | ------------------------------------------------------------ | ----------------------------------- | ----------------------------------------------------------------- | ----------- | --------------------------- |
+| `generate_portrait`     | `packages/tools/src/imagegen/generate-portrait.ts:95-238`    | pixelgen HTTP                       | `{ requestId, prompt, quality, entityType, entityId, imageUrl? }` | yes         | yes (via web/Anthropic SDK) |
+| `generate_scene_image`  | `packages/tools/src/imagegen/generate-scene-image.ts:90-216` | pixelgen HTTP                       | `{ requestId, prompt, quality, imageUrl? }`                       | yes         | yes                         |
+| `generate_item_art`     | `packages/tools/src/imagegen/generate-item-art.ts`           | pixelgen HTTP                       | same shape                                                        | yes         | yes                         |
+| `generate_world_images` | `packages/tools/src/imagegen/generate-world-images.ts`       | (batch mode, unclear from one read) | (varies)                                                          | yes         | unverified                  |
 
 ---
 
