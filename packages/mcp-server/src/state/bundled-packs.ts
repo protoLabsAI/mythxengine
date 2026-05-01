@@ -26,6 +26,7 @@ import { existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
+import type { WorldContentPack } from "@rpg-mcp/worlds";
 
 import { worldPackManager } from "./worldpacks.js";
 
@@ -130,12 +131,15 @@ async function importOnePack(pack: ManifestPack): Promise<void> {
   }
 
   const raw = await readFile(packPath, "utf-8");
-  const parsed = JSON.parse(raw);
+  const parsed = JSON.parse(raw) as unknown;
 
   // The on-disk form is the WorldContentPack JSON the workflow emits.
   // Sanity-check meta.id matches what the manifest claims so we don't
-  // import a pack under the wrong key.
-  const metaId = parsed?.meta?.id;
+  // import a pack under the wrong key, then narrow to WorldContentPack.
+  const metaId =
+    parsed && typeof parsed === "object" && "meta" in parsed
+      ? (parsed.meta as { id?: unknown })?.id
+      : undefined;
   if (typeof metaId !== "string") {
     throw new Error(`pack JSON has no meta.id`);
   }
@@ -143,5 +147,5 @@ async function importOnePack(pack: ManifestPack): Promise<void> {
     throw new Error(`pack meta.id ${metaId} does not match manifest id ${pack.id}`);
   }
 
-  await worldPackManager.save(pack.id, parsed);
+  await worldPackManager.save(pack.id, parsed as WorldContentPack);
 }

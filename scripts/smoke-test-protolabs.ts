@@ -97,9 +97,7 @@ async function main() {
 
   console.log("Smoke-testing protolabs routes via llm-config.json...");
   console.log(`Config: ${process.env.RPG_LLM_CONFIG}`);
-  console.log(
-    `Key prefix: ${process.env.OPENAI_API_KEY.slice(0, 8)}...${process.env.OPENAI_API_KEY.slice(-4)}`
-  );
+  console.log("OPENAI_API_KEY detected.");
 
   const results = await Promise.all([
     smokeTestRole("world-generator"), // → creative tier → protolabs/fast

@@ -31,7 +31,7 @@ pnpm tsx scripts/generate-bundled-packs.ts --slug port-miriam
 pnpm tsx scripts/generate-bundled-packs.ts --all
 ```
 
-Requires `ANTHROPIC_API_KEY` in `apps/web/.env`. Each medium-tier pack takes roughly 5–10 minutes wall-clock; running all four in parallel is roughly the same total time but consumes proportionally more API tokens.
+Requires `OPENAI_API_KEY` in `apps/web/.env` (the protolabs API uses an openai-compatible auth header). The script routes generation through `protolabs/fast` and `protolabs/smart` via `apps/web/llm-config.json`. Each medium-tier pack takes roughly 5–10 minutes wall-clock; running all four in parallel is roughly the same total time but consumes proportionally more API tokens.
 
 ## Bundling lifecycle
 
