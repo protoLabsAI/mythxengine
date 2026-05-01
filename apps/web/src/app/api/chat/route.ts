@@ -31,7 +31,7 @@ import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
 import { createSqliteToolContext, getActManager } from "@/lib/sqlite-tool-context";
-import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt";
+import { buildSystemPrompt, detectGamePhase, type GamePhase } from "@rpg-mcp/agents/system-prompt";
 import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
@@ -375,11 +375,29 @@ export async function POST(req: Request) {
 
     // Opening shot override: first gameplay message must start with frame_scene.
     // Appended at the END of the system prompt — highest salience position for Claude.
-    // This fires on the very first player message in a gameplay session.
-    if (
-      phase === "gameplay" &&
-      messages.filter((m: { role?: string }) => m.role === "user").length === 1
-    ) {
+    //
+    // Gate on `hasCharacters` because detectGamePhase no longer returns
+    // "character-creation" — a session with worldPackId but no PCs now
+    // resolves to "gameplay", and we don't want to skip character creation
+    // by jumping straight to a scene. The character-creation flow inside
+    // gameplay can run before this override fires (next turn).
+    const hasCharacters =
+      sessionSnapshot &&
+      typeof sessionSnapshot.characters === "object" &&
+      sessionSnapshot.characters !== null &&
+      Object.keys(sessionSnapshot.characters as Record<string, unknown>).length > 0;
+    // Count only VISIBLE user turns. The route filters [SYSTEM:*] user
+    // messages out before sending history to the model, so a control
+    // message preceding the first real player turn shouldn't suppress
+    // the opening-shot — the model still sees its first gameplay input.
+    const visibleUserMessageCount = (
+      messages as Array<{ role?: string; parts?: Array<{ type?: string; text?: string }> }>
+    ).filter((msg) => {
+      if (msg.role !== "user") return false;
+      const textPart = msg.parts?.find((p) => p.type === "text");
+      return !textPart?.text?.startsWith("[SYSTEM:");
+    }).length;
+    if (phase === "gameplay" && hasCharacters && visibleUserMessageCount === 1) {
       systemPrompt +=
         "\n\n---\n\n" +
         "## RIGHT NOW: Open the Adventure\n\n" +

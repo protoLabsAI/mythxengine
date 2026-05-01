@@ -6,6 +6,7 @@ export default defineConfig({
     index: "src/index.ts",
     "config/index": "src/config/index.ts",
     "subagents/index": "src/subagents/index.ts",
+    "system-prompt": "src/system-prompt.ts",
   },
   format: ["esm"],
   // Skip dts in tsup - workers don't respect NODE_OPTIONS memory limits
@@ -31,5 +32,7 @@ export default defineConfig({
     copyFileSync("src/types.d.ts", "dist/types.d.ts");
     // Copy config subpath type declarations
     copyFileSync("src/config/index.d.ts", "dist/config/index.d.ts");
+    // Copy system-prompt subpath type declarations
+    copyFileSync("src/system-prompt.d.ts", "dist/system-prompt.d.ts");
   },
 });

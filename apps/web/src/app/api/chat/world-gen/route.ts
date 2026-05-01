@@ -23,7 +23,7 @@ import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
-import { buildWorldGenSystemPrompt } from "../system-prompt";
+import { buildWorldGenSystemPrompt } from "@rpg-mcp/agents/system-prompt";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
 export async function POST(req: Request) {
@@ -52,6 +52,10 @@ export async function POST(req: Request) {
       });
     }
 
+    // Validate tier against the supported union — req.json() is untrusted.
+    const validTier: "small" | "medium" | "large" =
+      tier === "small" || tier === "large" ? tier : "medium";
+
     // Build tool context with SQLite backend
     const toolContext = createSqliteToolContext();
 
@@ -60,7 +64,7 @@ export async function POST(req: Request) {
     const tools = getActiveTools(allAITools, "world-gen");
 
     // Build world gen system prompt
-    const systemPrompt = await buildWorldGenSystemPrompt(sessionId, campaignSeed, tier);
+    const systemPrompt = await buildWorldGenSystemPrompt(sessionId, campaignSeed, validTier);
 
     // Filter UIMessages: drop system-role and [SYSTEM:*] user messages.
     // Messages arrive in UIMessage format (parts[]) from DefaultChatTransport.

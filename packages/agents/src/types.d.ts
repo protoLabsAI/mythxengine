@@ -11,13 +11,7 @@ import type { WorldContentPack, WorldSeed } from "@rpg-mcp/worlds";
 // World Generation Types
 // ============================================================================
 
-export type WorldGenPhase =
-  | "seed"
-  | "wave1"
-  | "wave2"
-  | "assembly"
-  | "complete"
-  | "error";
+export type WorldGenPhase = "seed" | "wave1" | "wave2" | "assembly" | "complete" | "error";
 
 export interface WorldGenWorkflowInput {
   /** The creative concept for the world */
@@ -76,10 +70,7 @@ export type ProgressPublisher = (
   details?: Record<string, unknown>
 ) => Promise<void>;
 
-export function registerProgressPublisher(
-  packId: string,
-  publisher: ProgressPublisher
-): void;
+export function registerProgressPublisher(packId: string, publisher: ProgressPublisher): void;
 
 export function unregisterProgressPublisher(packId: string): void;
 
@@ -87,3 +78,75 @@ export function unregisterProgressPublisher(packId: string): void;
  * @deprecated Use registerProgressPublisher instead for concurrent safety
  */
 export function setProgressPublisher(publisher: ProgressPublisher | null): void;
+
+// ============================================================================
+// System Prompt Assembly
+//
+// Re-exported from system-prompt.ts via index.ts. Declared here for the
+// `@rpg-mcp/agents` (default) entry's manual types (the package skips
+// tsup-generated dts to dodge LangChain OOM). For consumers importing from
+// the `@rpg-mcp/agents/system-prompt` subpath, see system-prompt.d.ts.
+// ============================================================================
+
+export type GamePhase = "session-selection" | "world-creation" | "character-creation" | "gameplay";
+
+export type DetectedGamePhase = Exclude<GamePhase, "character-creation">;
+
+export declare function detectGamePhase(
+  session: { characters: Record<string, unknown> } | null,
+  worldPackId?: string
+): DetectedGamePhase;
+
+export interface BuildSystemPromptOptions {
+  sessionId: string;
+  worldPackId?: string;
+  phase?: GamePhase;
+  tone?: string | null;
+  playMode?: "interactive" | "auto";
+  sessionSnapshot?: Record<string, unknown> | null;
+  worldSummary?: string | null;
+  actMessageCount?: number;
+  humanPlayers?: Array<{
+    playerId: string;
+    name: string;
+    characterName: string;
+    characterId: string;
+  }>;
+  aiCompanions?: Array<{
+    playerId: string;
+    name: string;
+    characterName: string;
+    playstyle: string;
+  }>;
+  companionStates?: Array<{
+    characterId: string;
+    characterName: string;
+    playstyle: string;
+    loyalty: number;
+    mood: string;
+    grievances: string[];
+    disagreements: string[];
+    behaviorHint: string;
+    loyaltyTriggers?: Array<{
+      id: string;
+      condition: string;
+      effect: "increase" | "decrease" | "betray" | "sacrifice";
+      magnitude: number;
+      fired: boolean;
+    }>;
+  }>;
+  pacingState?: {
+    currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
+    tensionLevel: number;
+    perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
+    sceneBeatCount: number;
+  } | null;
+}
+
+export declare function buildSystemPrompt(options: BuildSystemPromptOptions): Promise<string>;
+
+export declare function buildWorldGenSystemPrompt(
+  sessionId: string,
+  campaignSeed: string,
+  tier: WorldGenWorkflowInput["tier"]
+): Promise<string>;
