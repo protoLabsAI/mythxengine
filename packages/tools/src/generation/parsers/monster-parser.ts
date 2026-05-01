@@ -41,7 +41,11 @@ export function parseMonstersXML(output: string): WorldMonster[] {
   const monsterBlocks = extractAllTags(monstersBlock, "monster");
 
   return monsterBlocks.map((block) => {
-    // Parse abilities - each stat is optional with default 0, clamped to -3..3
+    // Parse abilities. Schema marks this optional — return undefined when
+    // the LLM doesn't emit the block rather than fabricating an all-zero
+    // stat row that reads as a real (but useless) entry. Within an emitted
+    // block, individual stats default to 0 (clamped -3..3) since the LLM
+    // sometimes omits a stat tag while emitting the rest.
     const abilitiesBlock = extractTag(block, "abilities");
     const abilities = abilitiesBlock
       ? {
@@ -50,7 +54,7 @@ export function parseMonstersXML(output: string): WorldMonster[] {
           WIT: extractOptionalClampedInt(abilitiesBlock, "wit", -3, 3, 0),
           CON: extractOptionalClampedInt(abilitiesBlock, "con", -3, 3, 0),
         }
-      : { STR: 0, AGI: 0, WIT: 0, CON: 0 };
+      : undefined;
 
     // Parse threat - try threat_tier first, then threat
     let threatRaw = extractTag(block, "threat_tier") ?? extractTag(block, "threat") ?? "standard";
@@ -74,7 +78,13 @@ export function parseMonstersXML(output: string): WorldMonster[] {
 
     // Parse attacks - try explicit block or create from damage
     const attacksBlock = extractTag(block, "attacks");
-    let attacks: { name: string; ability: "STR" | "AGI" | "WIT" | "CON"; damage: string; properties?: string[]; flavor: string }[];
+    let attacks: {
+      name: string;
+      ability: "STR" | "AGI" | "WIT" | "CON";
+      damage: string;
+      properties?: string[];
+      flavor: string;
+    }[];
 
     if (attacksBlock) {
       attacks = extractAllTags(attacksBlock, "attack").map((attackBlock) => {
@@ -82,7 +92,11 @@ export function parseMonstersXML(output: string): WorldMonster[] {
         const abilityRaw = (extractTag(attackBlock, "ability") ?? "STR").toUpperCase();
         return {
           name: extractTag(attackBlock, "name") ?? "Attack",
-          ability: (["STR", "AGI", "WIT", "CON"].includes(abilityRaw) ? abilityRaw : "STR") as "STR" | "AGI" | "WIT" | "CON",
+          ability: (["STR", "AGI", "WIT", "CON"].includes(abilityRaw) ? abilityRaw : "STR") as
+            | "STR"
+            | "AGI"
+            | "WIT"
+            | "CON",
           damage: extractTag(attackBlock, "damage") ?? "1d6",
           properties: propsBlock ? extractAllTags(propsBlock, "property") : undefined,
           flavor: extractTag(attackBlock, "flavor") ?? "",
@@ -92,13 +106,15 @@ export function parseMonstersXML(output: string): WorldMonster[] {
       // Create default attack from damage tag
       const damage = extractTag(block, "damage") ?? "1d6";
       const name = extractRequiredTag(block, "name");
-      attacks = [{
-        name: `${name} Attack`,
-        ability: "STR" as const,
-        damage,
-        properties: undefined,
-        flavor: "",
-      }];
+      attacks = [
+        {
+          name: `${name} Attack`,
+          ability: "STR" as const,
+          damage,
+          properties: undefined,
+          flavor: "",
+        },
+      ];
     }
 
     // Parse special abilities - handle both formats
@@ -123,7 +139,11 @@ export function parseMonstersXML(output: string): WorldMonster[] {
     const morale = moraleBlock
       ? {
           threshold: extractOptionalInt(moraleBlock, "threshold") ?? 6,
-          checkWhen: (extractTag(moraleBlock, "check_when") ?? "belowHalfHP") as "belowHalfHP" | "allyDies" | "firstHit" | "never",
+          checkWhen: (extractTag(moraleBlock, "check_when") ?? "belowHalfHP") as
+            | "belowHalfHP"
+            | "allyDies"
+            | "firstHit"
+            | "never",
           fleesBelowHP: extractOptionalInt(moraleBlock, "flees_below_hp"),
         }
       : {
@@ -135,17 +155,25 @@ export function parseMonstersXML(output: string): WorldMonster[] {
     // Parse tactics - try explicit block or use description
     const tacticsBlock = extractTag(block, "tactics");
     const tacticsDesc = extractTag(block, "tactics");
-    const tactics = tacticsBlock && extractTag(tacticsBlock, "preferred_range")
-      ? {
-          preferredRange: (extractTag(tacticsBlock, "preferred_range") ?? "melee") as "melee" | "ranged" | "any",
-          targetPriority: (extractTag(tacticsBlock, "target_priority") ?? "nearest") as "weakest" | "strongest" | "nearest" | "random",
-          specialBehavior: extractTag(tacticsBlock, "special_behavior"),
-        }
-      : {
-          preferredRange: "melee" as const,
-          targetPriority: "nearest" as const,
-          specialBehavior: tacticsDesc || undefined,
-        };
+    const tactics =
+      tacticsBlock && extractTag(tacticsBlock, "preferred_range")
+        ? {
+            preferredRange: (extractTag(tacticsBlock, "preferred_range") ?? "melee") as
+              | "melee"
+              | "ranged"
+              | "any",
+            targetPriority: (extractTag(tacticsBlock, "target_priority") ?? "nearest") as
+              | "weakest"
+              | "strongest"
+              | "nearest"
+              | "random",
+            specialBehavior: extractTag(tacticsBlock, "special_behavior"),
+          }
+        : {
+            preferredRange: "melee" as const,
+            targetPriority: "nearest" as const,
+            specialBehavior: tacticsDesc || undefined,
+          };
 
     const monster: WorldMonster = {
       id: extractRequiredTag(block, "id"),
@@ -160,7 +188,11 @@ export function parseMonstersXML(output: string): WorldMonster[] {
       morale,
       tactics,
       lore: extractTag(block, "lore") ?? "",
-      encounterText: extractTag(block, "encounter_text") ?? extractTag(block, "description") ?? "",
+      // No fallback to <description>. The two fields serve different
+      // purposes — description is what the creature looks like,
+      // encounter_text is the read-aloud-able beat when players first
+      // see it. Empty stays empty so missing fields are visible.
+      encounterText: extractTag(block, "encounter_text") ?? "",
       deathText: extractTag(block, "death_text") ?? "",
     };
 

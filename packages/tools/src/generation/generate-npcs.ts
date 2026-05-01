@@ -140,16 +140,16 @@ Output a JSON object:
       "motivation": "What drives this NPC's actions",
       "attitude": "friendly|neutral|hostile|unknown",
       "dialogueHints": [
-        "Example speech pattern or catchphrase",
-        "Topic they like to discuss",
-        "How they react to strangers"
+        "A specific phrase or direct quote — what the GM says at the table, not voice notes",
+        "A topic that unlocks information they'd otherwise withhold",
+        "Another concrete dialogue beat. Minimum 2."
       ],
       "narrativeRole": "quest_giver|ally|obstacle|information|antagonist|merchant|background",
       "locations": ["location:where-they-can-be-found"],
       "relationships": {
-        "npc:other-npc-id": "Description of relationship"
+        "npc:other-npc-id": "Narrative tie — power asymmetry, debt, shared secret, rivalry. NOT just 'connected' or 'allied'."
       },
-      "secrets": ["Something hidden about this NPC"]
+      "secrets": ["Hidden information that changes the situation if revealed"]
     }
   ]
 }

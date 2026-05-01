@@ -108,16 +108,17 @@ export function parseNPCsXML(output: string): WorldNPC[] {
         : "background"
     ) as NarrativeRole;
 
-    // Parse dialogue hints - try explicit tag or generate from personality
+    // Parse dialogue hints. No fallback to personality — wrapping the
+    // personality string in *...* and calling it a dialogue hint just
+    // hides the fact that the LLM didn't emit any. Empty stays empty
+    // so the prompt requirement is enforced through visibility, not
+    // patched over silently.
     const dialogueHintsBlock = extractTag(block, "dialogue_hints");
-    let dialogueHints = dialogueHintsBlock ? extractAllTags(dialogueHintsBlock, "hint") : [];
-
-    if (dialogueHints.length === 0) {
-      const personality = extractTag(block, "personality") ?? "";
-      if (personality) {
-        dialogueHints = [`*${personality}*`];
-      }
-    }
+    const dialogueHints = dialogueHintsBlock
+      ? extractAllTags(dialogueHintsBlock, "hint")
+          .map((h) => h.trim())
+          .filter((h) => h.length > 0)
+      : [];
 
     // Parse locations - try both location (singular) and locations
     const locationsBlock = extractTag(block, "locations");
@@ -129,28 +130,33 @@ export function parseNPCsXML(output: string): WorldNPC[] {
       locations = [normalizeRef(singleLocation, "location")];
     }
 
-    // Parse relationships/connections
+    // Parse relationships. The schema is `Record<string, string>` —
+    // keyed by other-NPC ID, value is the narrative tie ("uses Aldric
+    // as an informant; Aldric resents the leverage"). Requires the
+    // structured <relationship><id>...</id><description>...</description>
+    // form. The legacy <connections> shorthand has been retired —
+    // value-less connections produced uniform "Connected" strings that
+    // the UI faithfully rendered as junk.
     const relationshipsBlock = extractTag(block, "relationships");
-    const connectionsBlock = extractTag(block, "connections");
     let relationships: Record<string, string> | undefined;
 
     if (relationshipsBlock) {
       relationships = extractAllTags(relationshipsBlock, "relationship").reduce(
         (acc, relBlock) => {
-          const id = extractTag(relBlock, "id");
-          const description = extractTag(relBlock, "description");
-          if (id && description) {
-            acc[id] = description;
+          const rawId = extractTag(relBlock, "id")?.trim();
+          const description = extractTag(relBlock, "description")?.trim();
+          if (rawId && description) {
+            // Normalize bare slugs ("thug") to npc-prefixed IDs ("npc:thug")
+            // to keep relationship keys consistent with the rest of the
+            // ID graph. Downstream lookup code expects the "npc:" prefix
+            // because this map is documented as NPC-to-NPC ties; reject
+            // anything that isn't a real npc:* ID, including the bare
+            // "npc:" sentinel that normalizeRef returns for empty input
+            // and stray cross-domain IDs like "location:foo" that the
+            // model might emit by mistake.
+            const id = normalizeRef(rawId, "npc");
+            if (id?.startsWith("npc:") && id !== "npc:") acc[id] = description;
           }
-          return acc;
-        },
-        {} as Record<string, string>
-      );
-    } else if (connectionsBlock) {
-      const connections = extractAllTags(connectionsBlock, "connection");
-      relationships = connections.reduce(
-        (acc, conn) => {
-          acc[conn] = "Connected";
           return acc;
         },
         {} as Record<string, string>

@@ -192,9 +192,12 @@ function generateMarkdown(pack: WorldContentPack): string {
     lines.push("");
     lines.push(monster.description);
     lines.push("");
-    lines.push(
-      `**Stats:** HP ${monster.hp} | Armor ${monster.armor} | STR ${monster.abilities.STR} AGI ${monster.abilities.AGI} WIT ${monster.abilities.WIT} CON ${monster.abilities.CON}`
-    );
+    // Abilities are optional — minions and simple creatures fight on
+    // HP/damage alone. Only render the ability line when scores exist.
+    const abilityLine = monster.abilities
+      ? ` | STR ${monster.abilities.STR} AGI ${monster.abilities.AGI} WIT ${monster.abilities.WIT} CON ${monster.abilities.CON}`
+      : "";
+    lines.push(`**Stats:** HP ${monster.hp} | Armor ${monster.armor}${abilityLine}`);
     lines.push("");
     lines.push("**Attacks:**");
     for (const attack of monster.attacks) {

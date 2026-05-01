@@ -377,7 +377,14 @@ export const WorldMonsterSchema = z.object({
   /** Base stats */
   hp: z.number().min(1),
   armor: z.number().min(0),
-  abilities: AbilitiesSchema,
+  /**
+   * Ability scores. Optional — minions and simple creatures often don't
+   * need stat blocks (they fight on HP/damage alone). When the prompt
+   * fills the abilities block, downstream tools use it; when absent,
+   * UI and gameplay fall back to "no ability mod" rather than fabricated
+   * zeros that read as a populated stat block.
+   */
+  abilities: AbilitiesSchema.optional(),
 
   /** Threat tier */
   threat: ThreatTierSchema,

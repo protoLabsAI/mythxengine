@@ -149,8 +149,8 @@ Output a JSON object:
       "kind": "weapon|armor|consumable|special|misc",
       "description": "What the item is and does",
       "visualDescription": "One sentence physical appearance for image generation",
-      "flavor": "Evocative description or lore",
-      "tags": ["melee", "ranged", "magical", "etc"],
+      "flavor": "One-line evocative line — provenance, rumor, threat, joke. NOT a rarity tier like 'Rare' or 'Epic'.",
+      "tags": ["one-word keywords for filtering — at least 2"],
       "slots": 1,
       "weapon": {
         "damage": "d6",

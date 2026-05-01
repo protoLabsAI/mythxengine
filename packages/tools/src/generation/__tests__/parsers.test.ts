@@ -454,10 +454,30 @@ describe("parseMonstersXML", () => {
     const monsters = parseMonstersXML(VALID_MONSTER_XML);
     const { abilities } = monsters[0];
 
-    expect(abilities.STR).toBe(1);
-    expect(abilities.AGI).toBe(2);
-    expect(abilities.WIT).toBe(-1);
-    expect(abilities.CON).toBe(0);
+    // Abilities are optional in the schema; the test XML emits the
+    // <abilities> block so the parsed result must be defined here.
+    expect(abilities).toBeDefined();
+    expect(abilities!.STR).toBe(1);
+    expect(abilities!.AGI).toBe(2);
+    expect(abilities!.WIT).toBe(-1);
+    expect(abilities!.CON).toBe(0);
+  });
+
+  it("returns undefined abilities when the block is omitted", () => {
+    const xml = `
+      <monsters>
+        <monster>
+          <id>monster:thug</id>
+          <name>Thug</name>
+          <threat_tier>minion</threat_tier>
+          <hp>4</hp>
+          <damage>1d4</damage>
+          <description>Generic enforcer</description>
+        </monster>
+      </monsters>
+    `;
+    const monsters = parseMonstersXML(xml);
+    expect(monsters[0].abilities).toBeUndefined();
   });
 
   it("parses attacks", () => {
