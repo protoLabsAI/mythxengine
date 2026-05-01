@@ -26,7 +26,7 @@ import { existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
-import type { WorldContentPack } from "@mythxengine/worlds";
+import { WorldContentPackSchema } from "@mythxengine/worlds";
 
 import { worldPackManager } from "./worldpacks.js";
 
@@ -136,19 +136,17 @@ async function importOnePack(pack: ManifestPack): Promise<void> {
   const raw = await readFile(packPath, "utf-8");
   const parsed = JSON.parse(raw) as unknown;
 
-  // The on-disk form is the WorldContentPack JSON the workflow emits.
+  // Validate the full pack against the canonical schema before saving.
+  // This catches malformed bundles (truncated files, schema drift between
+  // a stale bundled pack and a newer mcp-server build) before they reach
+  // SQLite and surface as runtime crashes during play.
+  const validated = WorldContentPackSchema.parse(parsed);
+
   // Sanity-check meta.id matches what the manifest claims so we don't
-  // import a pack under the wrong key, then narrow to WorldContentPack.
-  const metaId =
-    parsed && typeof parsed === "object" && "meta" in parsed
-      ? (parsed.meta as { id?: unknown })?.id
-      : undefined;
-  if (typeof metaId !== "string") {
-    throw new Error(`pack JSON has no meta.id`);
-  }
-  if (metaId !== pack.id) {
-    throw new Error(`pack meta.id ${metaId} does not match manifest id ${pack.id}`);
+  // import a pack under the wrong key.
+  if (validated.meta.id !== pack.id) {
+    throw new Error(`pack meta.id ${validated.meta.id} does not match manifest id ${pack.id}`);
   }
 
-  await worldPackManager.save(pack.id, parsed as WorldContentPack);
+  await worldPackManager.save(pack.id, validated);
 }
