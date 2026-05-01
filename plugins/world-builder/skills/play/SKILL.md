@@ -417,7 +417,13 @@ Assign playstyles to companions in selection order: first archetype picked gets 
 Once all user choices are collected, fire ALL creation calls in a single parallel batch. Archetype data is already in context from Step 1 — no fetches needed.
 
 ```
-// Fire ALL of these in parallel — one message, multiple tool calls:
+// Fire ALL of these in parallel — one message, multiple tool calls.
+//
+// IMPORTANT: split archetype.startingItems into `weapons` (anything containing
+// a dice expression like "(d6)" or "(1d6+1 damage, ...)") and `gear` (the rest).
+// If you skip this, the first attack will error with "no weapons" and you'll
+// have to retrofit via update_character.addWeapon.
+const WEAPON_PATTERN = /\([^)]*\b\d*d\d+(?:[+-]\d+)?\b/i
 
 // GM player
 mcp__rpg__create_player({ sessionId, id: "gm", name: "Game Master", role: "gm", controlType: "ai" })
@@ -428,6 +434,8 @@ mcp__rpg__create_character({
   archetypeId: "<chosen-archetype.id>",
   abilities: <archetype.starting.abilities>,  // already in context
   hp: <archetype.starting.hp>,                // already in context
+  weapons: <archetype.startingItems.filter(s => WEAPON_PATTERN.test(s))>,
+  gear:    <archetype.startingItems.filter(s => !WEAPON_PATTERN.test(s))>,
   background: "<generated-background>"
 })
 
@@ -437,12 +445,14 @@ mcp__rpg__create_player({
   controlType: "human", characterId: "pc-<slug>"
 })
 
-// Companion 1 character (if companions chosen)
+// Companion 1 character (if companions chosen) — same weapons/gear split as above
 mcp__rpg__create_character({
   sessionId, id: "pc-<companion1-slug>", name: "<generated-name>",
   archetypeId: "<companion1-archetype.id>",
   abilities: <archetype.starting.abilities>,
   hp: <archetype.starting.hp>,
+  weapons: <archetype.startingItems.filter(s => WEAPON_PATTERN.test(s))>,
+  gear:    <archetype.startingItems.filter(s => !WEAPON_PATTERN.test(s))>,
   background: "<generated-background>"
 })
 

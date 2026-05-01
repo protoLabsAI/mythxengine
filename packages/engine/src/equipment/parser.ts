@@ -58,10 +58,7 @@ const ABILITY_KEYWORDS: Record<string, AbilityName> = {
  * @param options - Parse options
  * @returns Parsed Weapon object
  */
-export function parseWeaponString(
-  weaponStr: string,
-  options: WeaponParseOptions = {}
-): Weapon {
+export function parseWeaponString(weaponStr: string, options: WeaponParseOptions = {}): Weapon {
   const { defaultAbility = "STR", defaultDamage = "d4" } = options;
 
   // Trim whitespace
@@ -85,12 +82,17 @@ export function parseWeaponString(
   // Split properties by comma
   const props = propsStr.split(",").map((p) => p.trim().toLowerCase());
 
-  // Extract damage dice (anything matching dN or NdN pattern)
+  // Extract damage dice. Matches a dice expression at the start of a prop —
+  // tolerates trailing words like "1d6+1 damage" or "1d4 damage, 6 shots"
+  // that the world-gen produces in archetype.startingItems.
   let damage = defaultDamage;
-  const diceRegex = /^\d*d\d+$/;
-  const diceProps = props.filter((p) => diceRegex.test(p));
-  if (diceProps.length > 0) {
-    damage = diceProps[0];
+  const diceExtractRegex = /^(\d*d\d+(?:[+-]\d+)?)\b/i;
+  for (const prop of props) {
+    const match = prop.match(diceExtractRegex);
+    if (match) {
+      damage = match[1];
+      break;
+    }
   }
 
   // Check for explicit ability override first
@@ -109,16 +111,12 @@ export function parseWeaponString(
     ability = explicitAbility;
   } else {
     // If no explicit ability, check for ranged keyword to use AGI
-    const hasRanged = props.some((p) =>
-      RANGED_KEYWORDS.some((kw) => p.includes(kw))
-    );
+    const hasRanged = props.some((p) => RANGED_KEYWORDS.some((kw) => p.includes(kw)));
     ability = hasRanged ? "AGI" : defaultAbility;
   }
 
-  // Extract properties (non-dice, non-ability)
-  const properties = props.filter(
-    (p) => !diceRegex.test(p) && !ABILITY_KEYWORDS[p]
-  );
+  // Extract properties (non-dice-bearing, non-ability)
+  const properties = props.filter((p) => !diceExtractRegex.test(p) && !ABILITY_KEYWORDS[p]);
 
   const result: Weapon = {
     name,
@@ -180,10 +178,7 @@ export function parseArmorString(armorStr: string): ParsedArmor {
  * @param options - Parse options
  * @returns Array of parsed Weapon objects
  */
-export function parseWeapons(
-  weapons: string[],
-  options: WeaponParseOptions = {}
-): Weapon[] {
+export function parseWeapons(weapons: string[], options: WeaponParseOptions = {}): Weapon[] {
   return weapons.map((w) => parseWeaponString(w, options));
 }
 
@@ -194,10 +189,7 @@ export function parseWeapons(
  * @param options - Parse options to determine defaults (for round-trip consistency)
  * @returns Formatted string like "Longsword (d8)" or just "Dagger" for simple defaults
  */
-export function formatWeaponString(
-  weapon: Weapon,
-  options: WeaponParseOptions = {}
-): string {
+export function formatWeaponString(weapon: Weapon, options: WeaponParseOptions = {}): string {
   const { defaultAbility = "STR", defaultDamage = "d4" } = options;
 
   const hasProperties = weapon.properties && weapon.properties.length > 0;
