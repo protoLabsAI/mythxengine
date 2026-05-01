@@ -139,14 +139,17 @@ export function parseNPCsXML(output: string): WorldNPC[] {
     if (relationshipsBlock) {
       relationships = extractAllTags(relationshipsBlock, "relationship").reduce(
         (acc, relBlock) => {
-          const rawId = extractTag(relBlock, "id");
-          const description = extractTag(relBlock, "description");
+          const rawId = extractTag(relBlock, "id")?.trim();
+          const description = extractTag(relBlock, "description")?.trim();
           if (rawId && description) {
             // Normalize bare slugs ("thug") to npc-prefixed IDs ("npc:thug")
             // to keep relationship keys consistent with the rest of the
             // ID graph. Downstream lookup code expects "npc:" prefix.
+            // Reject the bare "npc:" sentinel that normalizeRef produces
+            // for inputs that are missing or post-trim empty — truthy
+            // but not a valid cross-reference target.
             const id = normalizeRef(rawId, "npc");
-            if (id) acc[id] = description;
+            if (id && id !== "npc:") acc[id] = description;
           }
           return acc;
         },
