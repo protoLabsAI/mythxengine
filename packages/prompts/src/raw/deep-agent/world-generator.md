@@ -61,6 +61,17 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 
 **Locations:**
 
+Features should describe what players DO at this location, not just nouns.
+At least half of the `<feature>` entries should read as actionable verbs —
+things players can investigate, climb, bargain at, hide behind, exploit. A
+location whose features are all noun phrases (a statue, a fountain, a guard
+post) gives the GM nothing to play with.
+
+Connections describe the journey, not just the graph edge. Each connection
+includes `<travel>` (what the trip is like — terrain, time, mood),
+optionally `<observation>` (what players notice in transit), and optionally
+`<risk>` (a hazard or threat encountered en route).
+
 ```xml
 <locations>
 <location>
@@ -69,8 +80,18 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <type>urban|wilderness|dungeon|building</type>
 <description>Physical description and atmosphere</description>
 <atmosphere>Sensory details</atmosphere>
-<connections><connection>location:other-id</connection></connections>
-<features><feature>Notable feature</feature></features>
+<connections>
+  <connection>
+    <to>location:other-id</to>
+    <travel>What the trip is like — terrain, time, mood</travel>
+    <observation>What players notice in transit (optional)</observation>
+    <risk>Hazard or threat encountered en route (optional)</risk>
+  </connection>
+</connections>
+<features>
+  <feature>Verb-phrased: "Climb the leaning belfry to reach the rookery"</feature>
+  <feature>Verb-phrased: "Bargain with the bone-scrivener for a name"</feature>
+</features>
 <hazards><hazard>Environmental danger</hazard></hazards>
 <secrets><secret>Hidden information</secret></secrets>
 </location>
@@ -87,7 +108,13 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <role>Their function in the world</role>
 <description>Physical appearance — the one detail a player would describe to another player</description>
 <personality>How they act, their voice, their tics</personality>
-<motivation>What they want and why; what they'd risk to get it</motivation>
+<!-- Motivation triad (Apocalypse World fronts + Save the Cat beats):
+     three independent levers for play. All three are required. -->
+<motivation>
+  <want>The conscious goal they pursue at the table — what they ARE doing</want>
+  <fear>What they're avoiding — the source of their resistance, what makes them flinch</fear>
+  <lie>The false belief they hold — exploitable by perceptive PCs, the door to a real arc</lie>
+</motivation>
 <location>location:where-found</location>
 <dialogue_hints>
   <hint>A specific phrase, question, or topic they raise. Use direct quotes when possible — this is what the GM says at the table, not voice notes.</hint>
@@ -124,6 +151,10 @@ Respond with valid XML using semantic tags. **Output ONLY XML, no markdown or ex
 <encounter_text>The narrative beat when players first see this creature — read-aloud-able prose, distinct from description</encounter_text>
 <lore>What this creature does in the world when not in combat — its ecology, what it eats, where it sleeps, what it fears</lore>
 <tactics>How it fights, range preference, target priority</tactics>
+<!-- Behavioral intent on round 1. Concrete, observable, in-fiction —
+     what does it DO at T=0 if the party does nothing? Gives the GM an
+     opening move and lets players read the threat before initiative. -->
+<first_action>What the monster does in the opening beat — pursue, posture, retreat, set a trap, call for backup, etc.</first_action>
 <attacks>
   <attack>
     <name>Attack name</name>
@@ -226,7 +257,21 @@ is no longer supported.
 <related><location>location:secondary-place</location></related>
 </locations>
 <actors>
-<actor><id>npc:involved-id</id><role>protagonist|antagonist|witness|ally</role></actor>
+<actor>
+  <entity_id>npc:involved-id</entity_id>
+  <agenda>What this actor wants from the situation</agenda>
+  <leverage>What power, knowledge, or position they bring</leverage>
+  <!-- defaultAction with timeline (Apocalypse World "if no one stops it" doctrine).
+       Each step is what this actor does next IF the players continue not engaging
+       with this thread. Required so the situation has motion regardless of party
+       focus. -->
+  <default_action>
+    <now>Their next-round move — concrete, observable, ready to play</now>
+    <if_ignored_1_step>Escalation if PCs don't engage this turn</if_ignored_1_step>
+    <if_ignored_2_steps>Further escalation if PCs continue to ignore them</if_ignored_2_steps>
+  </default_action>
+  <is_primary_antagonist>true|false</is_primary_antagonist>
+</actor>
 </actors>
 <clock>
   <id>clock:slug-name</id>

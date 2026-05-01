@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
+import { connectionId } from "@rpg-mcp/worlds";
 
 export const LoadWorldSummaryInputSchema = z.object({
   packId: z.string().describe("Pack ID to load"),
@@ -26,15 +27,39 @@ interface WorldPackLike {
     aesthetic: { tone: string; themes: string[] };
     settings: { magicLevel: string; lethality: string };
   };
-  archetypes: Record<string, { id: string; name: string; tagline: string; starting: { hp: number; abilities: Record<string, number> } }>;
-  locations: Record<string, { id: string; name: string; type: string; connections: string[] }>;
-  npcs: Record<string, { id: string; name: string; narrativeRole: string; attitude: string; locations?: string[] }>;
+  archetypes: Record<
+    string,
+    {
+      id: string;
+      name: string;
+      tagline: string;
+      starting: { hp: number; abilities: Record<string, number> };
+    }
+  >;
+  locations: Record<
+    string,
+    {
+      id: string;
+      name: string;
+      type: string;
+      connections: Array<
+        string | { to: string; travel: string; observation?: string; risk?: string }
+      >;
+    }
+  >;
+  npcs: Record<
+    string,
+    { id: string; name: string; narrativeRole: string; attitude: string; locations?: string[] }
+  >;
   monsters: Record<string, { id: string; name: string; threat: string; hp: number; armor: number }>;
   items: Record<string, { id: string; name: string; kind: string }>;
   encounters: Record<string, { id: string; name: string; type: string }>;
   conditions: Record<string, { id: string; name: string; duration: number | string }>;
   factions?: Record<string, { id: string; name: string; goals: string[] }>;
-  situations?: Record<string, { id: string; name: string; status: string; clock?: { doom: string } }>;
+  situations?: Record<
+    string,
+    { id: string; name: string; status: string; clock?: { doom: string } }
+  >;
   arcs?: Record<string, { id: string; name: string; status: string; structure: { type: string } }>;
   narrativeGuidance: { plotHooks: string[]; openingScenes: string[] };
 }
@@ -52,7 +77,9 @@ function generateWorldSummary(pack: WorldPackLike): string {
 
   // World settings (compact)
   lines.push("## World");
-  lines.push(`- **Tone**: ${pack.meta.aesthetic.tone} | **Magic**: ${pack.meta.settings.magicLevel} | **Lethality**: ${pack.meta.settings.lethality}`);
+  lines.push(
+    `- **Tone**: ${pack.meta.aesthetic.tone} | **Magic**: ${pack.meta.settings.magicLevel} | **Lethality**: ${pack.meta.settings.lethality}`
+  );
   lines.push(`- **Themes**: ${pack.meta.aesthetic.themes.join(", ")}`);
   lines.push("");
 
@@ -63,11 +90,12 @@ function generateWorldSummary(pack: WorldPackLike): string {
   lines.push("|----|------|---------|-----|-------------|");
   for (const a of archetypes) {
     const abilities = a.starting.abilities;
-    const keyAbility = Object.entries(abilities)
-      .filter(([_, v]) => v > 0)
-      .sort((a, b) => b[1] - a[1])
-      .map(([k, v]) => `${k}+${v}`)
-      .join(", ") || "balanced";
+    const keyAbility =
+      Object.entries(abilities)
+        .filter(([_, v]) => v > 0)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `${k}+${v}`)
+        .join(", ") || "balanced";
     lines.push(`| ${a.id} | ${a.name} | ${a.tagline} | ${a.starting.hp} | ${keyAbility} |`);
   }
   lines.push("");
@@ -78,7 +106,8 @@ function generateWorldSummary(pack: WorldPackLike): string {
   lines.push("| ID | Name | Type | Connects To |");
   lines.push("|----|------|------|-------------|");
   for (const loc of locations) {
-    const connections = loc.connections.length > 0 ? loc.connections.join(", ") : "-";
+    const connectionIds = loc.connections.map(connectionId);
+    const connections = connectionIds.length > 0 ? connectionIds.join(", ") : "-";
     lines.push(`| ${loc.id} | ${loc.name} | ${loc.type} | ${connections} |`);
   }
   lines.push("");
@@ -201,7 +230,8 @@ function generateWorldSummary(pack: WorldPackLike): string {
 
 export const loadWorldSummaryTool = defineSharedTool({
   name: "load_world_summary",
-  description: "Load a compact GM reference for a world pack. Returns a token-efficient summary with entity IDs, names, and key stats. Use get_* tools for full entity details.",
+  description:
+    "Load a compact GM reference for a world pack. Returns a token-efficient summary with entity IDs, names, and key stats. Use get_* tools for full entity details.",
   inputSchema: LoadWorldSummaryInputSchema,
   handler: async (input, ctx): Promise<LoadWorldSummaryOutput> => {
     const pack = await ctx.worldPacks.get(input.packId);

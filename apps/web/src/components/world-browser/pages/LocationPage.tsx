@@ -13,7 +13,9 @@ interface LocationData {
   type?: string;
   atmosphere?: string;
   features?: string[];
-  connections?: string[];
+  connections?: Array<
+    string | { to: string; travel?: string; observation?: string; risk?: string }
+  >;
   encounters?: string[];
   npcs?: string[];
   secrets?: string[];
@@ -101,9 +103,16 @@ function EditableText({
     <span
       role="button"
       tabIndex={0}
-      onClick={() => { setDraft(value); setEditing(true); }}
+      onClick={() => {
+        setDraft(value);
+        setEditing(true);
+      }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDraft(value); setEditing(true); }
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setDraft(value);
+          setEditing(true);
+        }
       }}
       title="Click to edit"
       className={cn(
@@ -185,9 +194,7 @@ export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
       </div>
 
       {/* Description */}
-      {description && (
-        <SourcebookPage.DropCap>{description}</SourcebookPage.DropCap>
-      )}
+      {description && <SourcebookPage.DropCap>{description}</SourcebookPage.DropCap>}
 
       {/* Features */}
       {features.length > 0 && (
@@ -197,7 +204,10 @@ export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
           </p>
           <ul className="space-y-1">
             {features.map((feature, idx) => (
-              <li key={idx} className="flex gap-2 text-[length:var(--typo-body)] text-(--foreground)">
+              <li
+                key={idx}
+                className="flex gap-2 text-[length:var(--typo-body)] text-(--foreground)"
+              >
                 <span className="font-pixel text-(--accent) text-[8px] mt-1 select-none">→</span>
                 {feature}
               </li>
@@ -206,22 +216,53 @@ export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
         </div>
       )}
 
-      {/* Connections */}
+      {/* Connections — structured form renders travel narrative; flat
+          IDs render as compact badges for backwards compat. */}
       {connections.length > 0 && (
         <div className="mt-4">
-          <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2">
+          <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Connections
           </p>
-          <div className="flex flex-wrap gap-2">
-            {connections.map((conn, idx) => (
-              <span
-                key={idx}
-                className="px-2 py-0.5 text-[8px] font-pixel border border-(--info)/30 text-(--info) bg-(--info)/5"
-              >
-                {conn}
-              </span>
-            ))}
-          </div>
+          {connections.every((c): c is string => typeof c === "string") ? (
+            <div className="flex flex-wrap gap-2">
+              {connections.map((conn, idx) => (
+                <span
+                  key={idx}
+                  className="px-2 py-0.5 text-[8px] font-pixel border border-(--info)/30 text-(--info) bg-(--info)/5"
+                >
+                  {conn}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {connections.map((conn, idx) => {
+                const obj = typeof conn === "string" ? { to: conn } : conn;
+                return (
+                  <li key={idx} className="border-l-2 border-(--info)/40 pl-3">
+                    <p className="font-pixel text-[length:var(--typo-body)] text-(--info) mb-1">
+                      → {obj.to}
+                    </p>
+                    {obj.travel && (
+                      <p className="text-[length:var(--typo-body)] text-(--foreground) leading-relaxed">
+                        {obj.travel}
+                      </p>
+                    )}
+                    {obj.observation && (
+                      <p className="mt-1 text-[length:var(--typo-secondary)] italic text-(--foreground-muted) leading-relaxed">
+                        {obj.observation}
+                      </p>
+                    )}
+                    {obj.risk && (
+                      <p className="mt-1 text-[length:var(--typo-secondary)] text-(--warning) leading-relaxed">
+                        Risk: {obj.risk}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       )}
 
@@ -277,7 +318,9 @@ export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
         <SourcebookPage.GmOnly>
           {secrets.length > 0 && (
             <div className="mb-3">
-              <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">Secrets</p>
+              <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
+                Secrets
+              </p>
               <ul className="space-y-1">
                 {secrets.map((secret, idx) => (
                   <li key={idx} className="flex gap-2 text-[length:var(--typo-body)]">
@@ -290,7 +333,9 @@ export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
           )}
           {gmNotes && (
             <div>
-              <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">GM Notes</p>
+              <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
+                GM Notes
+              </p>
               <p className="text-[length:var(--typo-body)] leading-relaxed">
                 <EditableText value={gmNotes} field="gmNotes" onSave={onFieldChange} multiline />
               </p>

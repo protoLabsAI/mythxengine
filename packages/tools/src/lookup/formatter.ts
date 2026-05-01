@@ -38,10 +38,7 @@ export interface FormatOptions {
  * @param options - Formatting options
  * @returns Markdown string
  */
-export function formatEntityAsMarkdown(
-  result: LookupResult,
-  options: FormatOptions = {}
-): string {
+export function formatEntityAsMarkdown(result: LookupResult, options: FormatOptions = {}): string {
   const {
     template = "full",
     accessLevel = "gm",
@@ -224,9 +221,13 @@ function formatNPC(
     return lines.join("\n");
   }
 
-  // Personality and motivation
+  // Personality and motivation. Motivation accepts the want/fear/lie
+  // triad (preferred) or a flat string (legacy fallback).
   const personality = entity.personality as string;
-  const motivation = entity.motivation as string;
+  const motivation = entity.motivation as
+    | string
+    | { want?: string; fear?: string; lie?: string }
+    | undefined;
 
   if (personality) {
     lines.push("");
@@ -237,7 +238,13 @@ function formatNPC(
   if (motivation) {
     lines.push("");
     lines.push(`${h}# Motivation`);
-    lines.push(motivation);
+    if (typeof motivation === "string") {
+      lines.push(motivation);
+    } else {
+      if (motivation.want) lines.push(`- Want: ${motivation.want}`);
+      if (motivation.fear) lines.push(`- Fear: ${motivation.fear}`);
+      if (motivation.lie) lines.push(`- Lie: ${motivation.lie}`);
+    }
   }
 
   // Dialogue hints
@@ -313,8 +320,11 @@ function formatLocation(
     }
   }
 
-  // Connections (referenced locations)
-  const connections = entity.connections as string[];
+  // Connections (referenced locations). Accept structured form with
+  // travel narrative or flat ID strings.
+  const connections = entity.connections as Array<
+    string | { to: string; travel?: string; observation?: string; risk?: string }
+  >;
   if (connections?.length) {
     lines.push("");
     lines.push(`${h}# Connections`);
@@ -328,7 +338,7 @@ function formatLocation(
         }
       }
     } else {
-      lines.push(connections.join(", "));
+      lines.push(connections.map((c) => (typeof c === "string" ? c : c.to)).join(", "));
     }
   }
 
@@ -726,9 +736,7 @@ function formatEncounter(
         const count = combat.monsters[i]?.count ?? 1;
         if (ref.found) {
           const refEntity = ref.entity as Record<string, unknown>;
-          lines.push(
-            `- ${count}x **${refEntity.name}** (${refEntity.threat})`
-          );
+          lines.push(`- ${count}x **${refEntity.name}** (${refEntity.threat})`);
         } else {
           lines.push(`- ${count}x ${combat.monsters[i]?.monsterId} (not found)`);
         }
@@ -946,11 +954,7 @@ function formatArc(
 /**
  * Generic entity formatter
  */
-function formatGeneric(
-  entity: Record<string, unknown>,
-  type: LookupEntityType,
-  h: string
-): string {
+function formatGeneric(entity: Record<string, unknown>, type: LookupEntityType, h: string): string {
   const lines: string[] = [];
   const name = (entity.name as string) ?? type;
   const description = entity.description as string;
@@ -971,8 +975,6 @@ export function formatMultipleEntities(
   results: LookupResult[],
   options: FormatOptions = {}
 ): string {
-  const sections = results.map((result) =>
-    formatEntityAsMarkdown(result, options)
-  );
+  const sections = results.map((result) => formatEntityAsMarkdown(result, options));
   return sections.join("\n\n---\n\n");
 }

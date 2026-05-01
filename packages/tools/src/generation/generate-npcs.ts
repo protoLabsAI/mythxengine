@@ -137,7 +137,11 @@ Output a JSON object:
       "description": "Physical description and role",
       "visualDescription": "One sentence physical appearance for image generation",
       "personality": "Key personality traits and quirks",
-      "motivation": "What drives this NPC's actions",
+      "motivation": {
+        "want": "Conscious goal they pursue at the table — what they ARE doing",
+        "fear": "What they're avoiding — the source of their resistance",
+        "lie": "False belief they hold — exploitable by perceptive PCs"
+      },
       "attitude": "friendly|neutral|hostile|unknown",
       "dialogueHints": [
         "A specific phrase or direct quote — what the GM says at the table, not voice notes",

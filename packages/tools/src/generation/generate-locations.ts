@@ -152,8 +152,17 @@ Output a JSON object:
       "visualDescription": "One sentence physical appearance for image generation",
       "type": "settlement|dungeon|wilderness|landmark|building",
       "atmosphere": "Sensory details - what players see, hear, smell",
-      "features": ["Notable feature 1", "Notable feature 2", "Notable feature 3"],
-      "connections": ["location:other-location-id"],
+      "features": [
+        "Verb-phrased: 'Climb the leaning belfry to reach the rookery' — at least half of features should read as actionable verbs (what can players DO here?), not noun phrases."
+      ],
+      "connections": [
+        {
+          "to": "location:other-location-id",
+          "travel": "What the trip is like — terrain, time, mood",
+          "observation": "What players notice in transit (optional)",
+          "risk": "Hazard or threat encountered en route (optional)"
+        }
+      ],
       "encounters": [],
       "npcs": ["npc:resident-npc-id"],
       "secrets": ["Hidden thing players might discover"],

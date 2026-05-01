@@ -180,7 +180,11 @@ Output a JSON object:
           "entityId": "npc:entity-id or faction:id",
           "agenda": "What they want",
           "leverage": "Their power/resources",
-          "defaultAction": "What they do if unopposed",
+          "defaultAction": {
+            "now": "Their next-round move — concrete, observable, ready to play",
+            "ifIgnored1Step": "Escalation if PCs don't engage this turn",
+            "ifIgnored2Steps": "Further escalation if PCs continue to ignore them"
+          },
           "isPrimaryAntagonist": true
         }
       ],

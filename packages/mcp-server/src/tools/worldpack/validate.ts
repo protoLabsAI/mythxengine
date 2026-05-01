@@ -7,6 +7,7 @@
 import { z } from "zod";
 import type { MCPToolEntry } from "@rpg-mcp/types";
 import type { WorldContentPack, ValidationResult, ValidationIssue } from "@rpg-mcp/worlds";
+import { connectionId } from "@rpg-mcp/worlds";
 import { sessionManager } from "../../state/manager.js";
 import { worldPackManager } from "../../state/worldpacks.js";
 
@@ -149,8 +150,8 @@ function validatePack(pack: WorldContentPack): ValidationResult {
 
   // Check location references
   for (const [id, location] of Object.entries(pack.locations)) {
-    for (const connId of location.connections) {
-      checkRef(connId, `locations.${id}.connections`);
+    for (const conn of location.connections) {
+      checkRef(connectionId(conn), `locations.${id}.connections`);
     }
     for (const encId of location.encounters) {
       checkRef(encId, `locations.${id}.encounters`);
@@ -212,7 +213,7 @@ function validatePack(pack: WorldContentPack): ValidationResult {
     (pack.situations ? Object.keys(pack.situations).length : 0) +
     (pack.arcs ? Object.keys(pack.arcs).length : 0);
 
-  const errorCount = issues.filter(i => i.type === "error").length;
+  const errorCount = issues.filter((i) => i.type === "error").length;
 
   return {
     valid: errorCount === 0,

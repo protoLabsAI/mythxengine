@@ -401,6 +401,15 @@ export const WorldMonsterSchema = z.object({
   /** Combat AI guidance */
   tactics: MonsterTacticsSchema,
 
+  /**
+   * Behavioral intent on round 1. What the monster does at T=0 if the
+   * party does nothing — concrete, observable, in-fiction. Gives the
+   * GM something to play instead of having to invent opening behavior
+   * mid-encounter, and helps players read the threat before initiative.
+   * Optional during the schema migration; required by Tier 3 prompt.
+   */
+  firstAction: z.string().optional(),
+
   /** World lore */
   lore: z.string(),
 
@@ -548,8 +557,31 @@ export const WorldLocationSchema = z.object({
   /** What can be found here */
   features: z.array(z.string()),
 
-  /** Connected location IDs */
-  connections: z.array(z.string()),
+  /**
+   * Connected locations with traversal narrative. Each connection
+   * answers what players actually experience moving between places —
+   * the journey, not just the graph edge.
+   *
+   * Accepts either structured `{ to, travel, observation?, risk? }`
+   * objects (preferred) OR flat ID strings (legacy / model fallback).
+   * The parser normalizes flat strings to `{ to: ID, travel: "" }` so
+   * pre-existing packs continue to load.
+   */
+  connections: z.array(
+    z.union([
+      z.object({
+        /** Target location ID */
+        to: z.string(),
+        /** What the trip is like — terrain, time, mood */
+        travel: z.string(),
+        /** What the players notice in transit (optional) */
+        observation: z.string().optional(),
+        /** Hazards or threats encountered en route (optional) */
+        risk: z.string().optional(),
+      }),
+      z.string(),
+    ])
+  ),
 
   /** Encounter IDs that can occur here */
   encounters: z.array(z.string()),
@@ -571,6 +603,18 @@ export const WorldLocationSchema = z.object({
 });
 
 export type WorldLocation = z.infer<typeof WorldLocationSchema>;
+
+/**
+ * A connection element accepts either the structured form or a flat ID.
+ * This helper extracts the target ID without forcing every call site to
+ * branch on the union — use it everywhere connections are read for ID
+ * lookup or graph traversal.
+ */
+export type LocationConnection = WorldLocation["connections"][number];
+
+export function connectionId(c: LocationConnection): string {
+  return typeof c === "string" ? c : c.to;
+}
 
 // ============================================================================
 // NPC
@@ -602,8 +646,26 @@ export const WorldNPCSchema = z.object({
   /** Personality traits */
   personality: z.string(),
 
-  /** What drives this NPC */
-  motivation: z.string(),
+  /**
+   * What drives this NPC. The want/fear/lie triad (Apocalypse World fronts +
+   * Save the Cat character beats) gives players three independent levers
+   * for interaction:
+   * - want: the conscious goal they pursue at the table
+   * - fear: what they're avoiding, the source of their resistance
+   * - lie: the false belief they hold, exploitable by perceptive PCs
+   *
+   * Accepts either the structured triad (preferred) OR a flat string
+   * (legacy / model fallback) which the parser populates as `want` with
+   * empty `fear`/`lie`.
+   */
+  motivation: z.union([
+    z.object({
+      want: z.string(),
+      fear: z.string(),
+      lie: z.string(),
+    }),
+    z.string(),
+  ]),
 
   /** Initial attitude */
   attitude: z.enum(["friendly", "neutral", "hostile", "unknown"]),
@@ -965,8 +1027,23 @@ export const WorldSituationSchema = z.object({
       agenda: z.string(),
       /** What power they have */
       leverage: z.string(),
-      /** What they do if not opposed */
-      defaultAction: z.string(),
+      /**
+       * What they do if not opposed, with timeline. The triad is the
+       * GM's playbook: now is the next-round move, then the cascade if
+       * players continue not engaging this actor. Accepts either the
+       * structured triad (preferred) or a flat string (legacy / model
+       * fallback) which the parser populates as `now` with empty future
+       * steps. Required so the situation has motion regardless of what
+       * the players do.
+       */
+      defaultAction: z.union([
+        z.object({
+          now: z.string(),
+          ifIgnored1Step: z.string(),
+          ifIgnored2Steps: z.string(),
+        }),
+        z.string(),
+      ]),
       /** Is this the main antagonist? */
       isPrimaryAntagonist: z.boolean().optional(),
     })

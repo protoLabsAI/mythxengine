@@ -14,6 +14,7 @@ import { writeFile, mkdir } from "fs/promises";
 import { join, dirname } from "path";
 import type { MCPToolEntry } from "@rpg-mcp/types";
 import type { WorldContentPack } from "@rpg-mcp/worlds";
+import { connectionId } from "@rpg-mcp/worlds";
 import { loadWorldPack, getWorldBooksDir, getRulesDir } from "../../state/worldpacks.js";
 
 /**
@@ -309,7 +310,7 @@ ${l.name}:
 - Type: ${l.type}
 - ${l.description}
 - Features: ${l.features?.join(", ") || "none listed"}
-- Connections: ${l.connections?.join(", ") || "isolated"}
+- Connections: ${l.connections?.length ? l.connections.map(connectionId).join(", ") : "isolated"}
 `
   )
   .join("\n")}
