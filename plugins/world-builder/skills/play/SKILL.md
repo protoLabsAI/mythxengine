@@ -432,8 +432,8 @@ mcp__rpg__create_character({
   archetypeId: "<chosen-archetype.id>",
   abilities: <archetype.starting.abilities>,  // already in context
   hp: <archetype.starting.hp>,                // already in context
-  weapons: <archetype.startingItems.filter(s => /\(\s*\d*d\d+/.test(s))>,
-  gear:    <archetype.startingItems.filter(s => !/\(\s*\d*d\d+/.test(s))>,
+  weapons: <archetype.startingItems.filter(s => /\([^)]*\b\d*d\d+(?:[+-]\d+)?\b/i.test(s))>,
+  gear:    <archetype.startingItems.filter(s => !/\([^)]*\b\d*d\d+(?:[+-]\d+)?\b/i.test(s))>,
   background: "<generated-background>"
 })
 
@@ -449,8 +449,8 @@ mcp__rpg__create_character({
   archetypeId: "<companion1-archetype.id>",
   abilities: <archetype.starting.abilities>,
   hp: <archetype.starting.hp>,
-  weapons: <archetype.startingItems.filter(s => /\(\s*\d*d\d+/.test(s))>,
-  gear:    <archetype.startingItems.filter(s => !/\(\s*\d*d\d+/.test(s))>,
+  weapons: <archetype.startingItems.filter(s => /\([^)]*\b\d*d\d+(?:[+-]\d+)?\b/i.test(s))>,
+  gear:    <archetype.startingItems.filter(s => !/\([^)]*\b\d*d\d+(?:[+-]\d+)?\b/i.test(s))>,
   background: "<generated-background>"
 })
 
