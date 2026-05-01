@@ -18,7 +18,10 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "bundled-packs/manifest.json",
+    "bundled-packs/packs",
+    "bundled-packs/README.md"
   ],
   "scripts": {
     "build": "tsc",

@@ -10,11 +10,25 @@
 import { createMCPServer, startMCPServer } from "./server.js";
 import { createToolRegistry } from "./tools/index.js";
 import { createResourceHandler } from "./resources/index.js";
+import { importBundledPacks } from "./state/bundled-packs.js";
 
 const SERVER_NAME = "mythxengine";
 const SERVER_VERSION = "0.1.0";
 
 async function main() {
+  // First-run: import any bundled packs not yet present in the user's db.
+  // Idempotent and best-effort — failures inside the function are logged.
+  // Wrap the call here too so any future refactor that lets exceptions
+  // escape can't accidentally block server startup.
+  try {
+    await importBundledPacks();
+  } catch (err) {
+    console.warn(
+      "[startup] bundled-pack import failed; continuing without bundle:",
+      err instanceof Error ? err.message : err
+    );
+  }
+
   // Create tool registry
   const tools = createToolRegistry();
 
