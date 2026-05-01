@@ -36,19 +36,28 @@ import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
 /**
- * Map internal game phases to tool-phase categories.
- * The tool selector uses broader categories (exploration, combat, dialogue, world-gen).
+ * Pick the tool subset the agent should see this turn.
+ *
+ * Combat unlocks the combat-only tools (start_combat, roll_initiative,
+ * attack, apply_damage, next_turn, etc.) when `session.combat.active` is
+ * true. Anything else falls back to the exploration superset, which
+ * already covers dialogue concerns (relationships, leads, shop, frame_scene).
+ *
+ * Dialogue mode is intentionally not auto-detected here: there's no first-
+ * class session signal for "in conversation" — the closest proxy would be
+ * inspecting recent messages for a pending `showDialogue` tool call, but
+ * that's resolved by the time the next /api/chat request arrives. Until
+ * a session field is added, dialogue is reachable via the explicit
+ * `toolPhase` override on the request body.
  */
-function gamePhaseToToolPhase(phase: GamePhase): ToolPhase {
-  switch (phase) {
-    case "session-selection":
-    case "world-creation":
-      return "exploration";
-    case "character-creation":
-      return "exploration";
-    case "gameplay":
-      return "exploration";
+function selectToolPhase(
+  gamePhase: GamePhase,
+  session: { combat?: { active?: boolean } | null } | null
+): ToolPhase {
+  if (gamePhase === "gameplay" && session?.combat?.active) {
+    return "combat";
   }
+  return "exploration";
 }
 
 export async function POST(req: Request) {
@@ -80,34 +89,38 @@ export async function POST(req: Request) {
     // Build tool context with SQLite backend
     const toolContext = createSqliteToolContext();
 
+    // Fetch session once and reuse for phase / tool-phase / playMode reads.
+    // Was previously fetched 2-3 times in this route body.
+    let session: Awaited<ReturnType<typeof toolContext.sessions.get>> | null = null;
+    try {
+      session = await toolContext.sessions.get(sessionId);
+    } catch {
+      // Session may not exist yet — phase detection handles null.
+    }
+
     // Detect game phase (auto-detect from session state or use override)
     let phase: GamePhase;
     if (phaseOverride) {
       phase = phaseOverride as GamePhase;
     } else {
-      const session = await toolContext.sessions.get(sessionId);
       const charCount = session ? Object.keys(session.characters).length : 0;
       const playerCount = session?.players ? Object.keys(session.players).length : 0;
       console.log(
-        `[Chat:phase] session=${sessionId} characters=${charCount} players=${playerCount} worldPack=${worldPackId ?? "none"}`
+        `[Chat:phase] session=${sessionId} characters=${charCount} players=${playerCount} worldPack=${worldPackId ?? "none"} combat=${session?.combat?.active ?? false}`
       );
       phase = detectGamePhase(session, worldPackId);
     }
 
     // Read play mode from session state
-    let playMode: "interactive" | "auto" | undefined;
-    try {
-      const session = await toolContext.sessions.get(sessionId);
-      playMode = (session?.playMode as "interactive" | "auto") ?? undefined;
-    } catch {
-      // Session may not exist yet
-    }
+    const playMode: "interactive" | "auto" | undefined =
+      (session?.playMode as "interactive" | "auto") ?? undefined;
 
     // Convert all shared tools to AI SDK format
     const allAITools = toAISDKTools(allSharedTools, toolContext);
 
-    // Select phase-appropriate tool subset
-    const toolPhase: ToolPhase = toolPhaseOverride || gamePhaseToToolPhase(phase);
+    // Select phase-appropriate tool subset.
+    // Auto-detects combat from session.combat.active; explicit body override wins.
+    const toolPhase: ToolPhase = toolPhaseOverride || selectToolPhase(phase, session);
     const activeTools = getActiveTools(allAITools, toolPhase);
 
     // Merge in client-side interactive tools (no execute = stream pauses)
@@ -119,13 +132,9 @@ export async function POST(req: Request) {
     let worldSummaryMarkdown: string | null = null;
 
     if (phase === "gameplay") {
-      try {
-        const session = await toolContext.sessions.get(sessionId);
-        if (session) {
-          sessionSnapshot = session as unknown as Record<string, unknown>;
-        }
-      } catch {
-        // Fall back to agent loading via tools
+      // Reuse the session fetched above; no need to hit storage twice.
+      if (session) {
+        sessionSnapshot = session as unknown as Record<string, unknown>;
       }
 
       if (worldPackId) {

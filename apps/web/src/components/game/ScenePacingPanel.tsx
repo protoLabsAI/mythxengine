@@ -78,7 +78,7 @@ function pacingProgress(minutes: number, thresholds: { normal: number; long: num
  * - Scene type badge
  * - Contextual suggestions when pacing is off
  *
- * Designed to fit compactly in the GMView right sidebar.
+ * Designed to fit compactly in a right sidebar.
  */
 export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
   const {
