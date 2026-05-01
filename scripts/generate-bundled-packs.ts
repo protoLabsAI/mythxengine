@@ -41,9 +41,13 @@ try {
 
 // Imported AFTER env setup so the llm-config loader sees RPG_LLM_CONFIG.
 const { createWorldGenWorkflow } = await import("@mythxengine/agents");
+const { generateWorldImagesTool, nullEventBus } = await import("@mythxengine/tools");
+const { WorldMediaManager, SqliteWorldPackManager, getDb } = await import("@mythxengine/storage");
 
 const BUNDLE_DIR = join(REPO_ROOT, "packages/mcp-server/bundled-packs");
 const MANIFEST_PATH = join(BUNDLE_DIR, "manifest.json");
+const DATA_DIR = join(REPO_ROOT, "data");
+const DB_PATH = join(DATA_DIR, "mythx.db");
 
 interface ManifestPack {
   id: string;
@@ -71,7 +75,7 @@ function extractSeedBody(markdown: string): string {
   return (match ? match[1] : markdown).trim();
 }
 
-async function generatePack(pack: ManifestPack): Promise<void> {
+async function generatePack(pack: ManifestPack, options: { skipImages: boolean }): Promise<void> {
   const seedPath = join(BUNDLE_DIR, pack.seedFile);
   const packPath = join(BUNDLE_DIR, pack.packFile);
 
@@ -108,10 +112,44 @@ async function generatePack(pack: ManifestPack): Promise<void> {
     throw new Error(`[${pack.slug}] no worldPack returned (phase: ${result.phase})`);
   }
 
+  const textElapsedMin = ((Date.now() - t0) / 60000).toFixed(1);
+  console.log(`[${pack.slug}] text gen complete (${textElapsedMin} min)`);
+
+  // Image bake (inline by default — produces a fully-visual pack).
+  // The workflow's assembleWorldPackNode already saved the pack to SQLite
+  // via ctx.worldPacks.save; the imagegen step reads from there, generates
+  // images for each entity, and writes them to data/worlds/<packId>/media/.
+  if (!options.skipImages) {
+    console.log(`[${pack.slug}] baking images (this is the long part)…`);
+    const imgT0 = Date.now();
+    // generate_world_images only touches worldPacks + worldMedia + eventBus
+    // (and not sessions / getRules in any meaningful way). Build a partial
+    // ctx with only the surface the tool actually needs, then cast at the
+    // boundary — clearer than `sessions: null as never` and fails at compile
+    // time if the tool's surface ever expands.
+    const partialCtx = {
+      worldPacks: new SqliteWorldPackManager(getDb(DB_PATH)),
+      worldMedia: new WorldMediaManager(DATA_DIR),
+      eventBus: nullEventBus,
+      getRules: async () => ({ rules: {} }),
+    };
+    const bakeResult = await generateWorldImagesTool.handler(
+      { packId: pack.id },
+      partialCtx as Parameters<typeof generateWorldImagesTool.handler>[1]
+    );
+    const imgElapsedMin = ((Date.now() - imgT0) / 60000).toFixed(1);
+    console.log(
+      `[${pack.slug}] image bake: ${bakeResult.generated} generated, ` +
+        `${bakeResult.cached} cached, ${bakeResult.failed} failed (${imgElapsedMin} min)`
+    );
+  } else {
+    console.log(`[${pack.slug}] skipping image bake (--skip-images)`);
+  }
+
   await mkdir(dirname(packPath), { recursive: true });
   await writeFile(packPath, JSON.stringify(result.worldPack, null, 2), "utf-8");
-  const elapsedMin = ((Date.now() - t0) / 60000).toFixed(1);
-  console.log(`[${pack.slug}] ✅ wrote ${pack.packFile} (${elapsedMin} min)`);
+  const totalMin = ((Date.now() - t0) / 60000).toFixed(1);
+  console.log(`[${pack.slug}] ✅ wrote ${pack.packFile} (${totalMin} min total)`);
 }
 
 async function main() {
@@ -128,9 +166,10 @@ async function main() {
   const slugFlag = args.indexOf("--slug");
   const slug = slugArg ?? (slugFlag !== -1 ? args[slugFlag + 1] : null);
   const all = args.includes("--all");
+  const skipImages = args.includes("--skip-images");
 
   if (!all && !slug) {
-    console.error("Usage: --all  OR  --slug <slug>");
+    console.error("Usage: --all  OR  --slug <slug>  [--skip-images]");
     process.exit(1);
   }
 
@@ -148,7 +187,7 @@ async function main() {
   console.log(`Each medium-tier pack takes roughly 5–10 minutes wall-clock.`);
 
   const t0 = Date.now();
-  const results = await Promise.allSettled(targets.map(generatePack));
+  const results = await Promise.allSettled(targets.map((p) => generatePack(p, { skipImages })));
 
   const failed = results
     .map((r, i) => ({ r, slug: targets[i].slug }))
