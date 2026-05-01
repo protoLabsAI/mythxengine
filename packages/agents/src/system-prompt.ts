@@ -107,21 +107,26 @@ async function loadToneGuidance(tone: string | null): Promise<string | null> {
 // Session Snapshot Formatter
 // ============================================================================
 
+// All fields below are intentionally optional. `BuildSystemPromptOptions.sessionSnapshot`
+// is `Record<string, unknown>` — callers may forward partial snapshots
+// (e.g. from a session lobby that hasn't fully materialized characters
+// yet). The formatter must not throw on missing nested data; it skips
+// entries it can't safely render rather than crash the whole turn.
 interface CharacterLike {
-  id: string;
-  name: string;
+  id?: string;
+  name?: string;
   archetypeId?: string;
   background?: string;
-  hp: { current: number; max: number };
-  conditions?: Array<{ name: string }>;
-  skills?: Array<{ name: string; bonus: number }>;
+  hp?: { current?: number; max?: number };
+  conditions?: Array<{ name?: string }>;
+  skills?: Array<{ name?: string; bonus?: number }>;
   isPlayer?: boolean;
 }
 
 interface PlayerLike {
-  id: string;
-  name: string;
-  controlType: "human" | "ai";
+  id?: string;
+  name?: string;
+  controlType?: "human" | "ai" | string;
   characterId?: string;
   aiPersona?: { playstyle?: string };
 }
@@ -132,48 +137,73 @@ function formatSessionSnapshot(session: Record<string, unknown>): string {
 
   const characters = session.characters as Record<string, CharacterLike> | undefined;
   if (characters && typeof characters === "object") {
-    lines.push("**Characters:**");
+    const charLines: string[] = [];
     for (const char of Object.values(characters)) {
+      if (!char || typeof char !== "object" || !char.name) continue;
       const conditions =
         char.conditions && char.conditions.length > 0
-          ? ` | Conditions: ${char.conditions.map((c) => c.name).join(", ")}`
+          ? ` | Conditions: ${char.conditions
+              .map((c) => c?.name)
+              .filter((n): n is string => typeof n === "string")
+              .join(", ")}`
           : "";
       const archetype = char.archetypeId ? ` | ${char.archetypeId}` : "";
       const skills =
         char.skills && char.skills.length > 0
-          ? ` | Skills: ${char.skills.map((s) => `${s.name} +${s.bonus}`).join(", ")}`
+          ? ` | Skills: ${char.skills
+              .map((s) =>
+                s?.name && typeof s?.bonus === "number" ? `${s.name} +${s.bonus}` : null
+              )
+              .filter((s): s is string => s !== null)
+              .join(", ")}`
           : "";
-      lines.push(
-        `- ${char.name}${archetype}: ${char.hp.current}/${char.hp.max} HP${conditions}${skills}${char.isPlayer ? " (PLAYER)" : ""}`
+      const hp =
+        typeof char.hp?.current === "number" && typeof char.hp?.max === "number"
+          ? `: ${char.hp.current}/${char.hp.max} HP`
+          : "";
+      charLines.push(
+        `- ${char.name}${archetype}${hp}${conditions}${skills}${char.isPlayer ? " (PLAYER)" : ""}`
       );
-      if (char.background) lines.push(`  Background: ${char.background}`);
+      if (char.background) charLines.push(`  Background: ${char.background}`);
     }
-    lines.push("");
+    if (charLines.length > 0) {
+      lines.push("**Characters:**", ...charLines, "");
+    }
   }
 
   const players = session.players as Record<string, PlayerLike> | undefined;
   if (players && typeof players === "object") {
-    lines.push("**Players:**");
+    const playerLines: string[] = [];
     for (const player of Object.values(players)) {
+      if (!player || typeof player !== "object" || !player.name) continue;
       const control =
-        player.controlType === "ai" ? `AI (${player.aiPersona?.playstyle ?? "tactical"})` : "Human";
-      lines.push(`- ${player.name}: ${control}`);
+        player.controlType === "ai"
+          ? `AI (${player.aiPersona?.playstyle ?? "tactical"})`
+          : player.controlType === "human"
+            ? "Human"
+            : "(unknown)";
+      playerLines.push(`- ${player.name}: ${control}`);
     }
-    lines.push("");
+    if (playerLines.length > 0) {
+      lines.push("**Players:**", ...playerLines, "");
+    }
   }
 
   const gameTime = session.gameTime as { day?: number; hour?: number; minute?: number } | undefined;
-  if (gameTime) {
+  if (gameTime && typeof gameTime === "object") {
+    const day = typeof gameTime.day === "number" ? gameTime.day : 1;
+    const hour = typeof gameTime.hour === "number" ? gameTime.hour : 6;
+    const minute = typeof gameTime.minute === "number" ? gameTime.minute : 0;
     lines.push(
-      `**Time:** Day ${gameTime.day ?? 1}, ${String(gameTime.hour ?? 6).padStart(2, "0")}:${String(gameTime.minute ?? 0).padStart(2, "0")}`
+      `**Time:** Day ${day}, ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`
     );
   }
 
   const notes = session.notes as unknown[] | undefined;
-  if (notes && Array.isArray(notes)) lines.push(`**Notes:** ${notes.length} session notes`);
+  if (Array.isArray(notes)) lines.push(`**Notes:** ${notes.length} session notes`);
 
   const combat = session.combat as { active?: boolean } | undefined;
-  if (combat?.active) lines.push("**Combat:** Active");
+  if (combat && typeof combat === "object" && combat.active) lines.push("**Combat:** Active");
 
   return lines.join("\n");
 }
