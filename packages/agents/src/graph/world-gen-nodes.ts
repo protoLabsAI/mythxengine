@@ -1564,7 +1564,10 @@ ${locationIdList}
 
 Generate Alexandrian node-based situations with:
 - Stakes (risks and opportunities)
-- Actors with agendas
+- Actors with agendas AND a three-beat default_action timeline (now,
+  if_ignored_1_step, if_ignored_2_steps) — each beat must be a DIFFERENT
+  concrete event, escalating across sessions. Empty future steps mean
+  the actor freezes waiting for players — that's wrong.
 - Outgoing leads to other situations
 - Entry points (following the Three Clue Rule)
 - Complications
