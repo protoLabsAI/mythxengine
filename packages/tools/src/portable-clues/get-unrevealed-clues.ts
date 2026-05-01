@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import {
-  SIGNIFICANCE_LEVELS,
-  getClues,
-  checkPrerequisites,
-} from "./types.js";
+import { defineSharedTool } from "@mythxengine/types";
+import { SIGNIFICANCE_LEVELS, getClues, checkPrerequisites } from "./types.js";
 
 /**
  * Input schema for get_unrevealed_clues
@@ -51,7 +47,8 @@ export interface GetUnrevealedCluesOutput {
  */
 export const getUnrevealedCluesTool = defineSharedTool({
   name: "get_unrevealed_clues",
-  description: "List clues that haven't been discovered yet. Filter by significance, location, or NPC.",
+  description:
+    "List clues that haven't been discovered yet. Filter by significance, location, or NPC.",
   inputSchema: GetUnrevealedCluesInputSchema,
 
   handler: async (input, ctx): Promise<GetUnrevealedCluesOutput> => {
@@ -61,35 +58,32 @@ export const getUnrevealedCluesTool = defineSharedTool({
     }
 
     const clues = getClues(session);
-    const investigations = (session.worldState.investigations as Array<{ evidence: Array<{ id: string }> }>) || [];
+    const investigations =
+      (session.worldState.investigations as Array<{ evidence: Array<{ id: string }> }>) || [];
 
     // Filter unrevealed clues
-    let filtered = clues.filter(c => !c.revealed);
+    let filtered = clues.filter((c) => !c.revealed);
 
     // Check prerequisites
-    filtered = filtered.filter(c => {
+    filtered = filtered.filter((c) => {
       const check = checkPrerequisites(c, session.flags, session.gameTime, investigations);
       return check.available;
     });
 
     // Apply filters
     if (input.significance) {
-      filtered = filtered.filter(c => c.significance === input.significance);
+      filtered = filtered.filter((c) => c.significance === input.significance);
     }
 
     if (input.locationId) {
-      filtered = filtered.filter(c =>
-        c.suggestedSources.some(s =>
-          s.type === "location" && s.id === input.locationId
-        )
+      filtered = filtered.filter((c) =>
+        c.suggestedSources.some((s) => s.type === "location" && s.id === input.locationId)
       );
     }
 
     if (input.npcId) {
-      filtered = filtered.filter(c =>
-        c.suggestedSources.some(s =>
-          s.type === "npc" && s.id === input.npcId
-        )
+      filtered = filtered.filter((c) =>
+        c.suggestedSources.some((s) => s.type === "npc" && s.id === input.npcId)
       );
     }
 
@@ -99,11 +93,11 @@ export const getUnrevealedCluesTool = defineSharedTool({
 
     return {
       message: `${filtered.length} unrevealed clue(s) available`,
-      clues: filtered.map(c => ({
+      clues: filtered.map((c) => ({
         id: c.id,
         information: c.information,
         significance: c.significance,
-        suggestedSources: c.suggestedSources.map(s => ({
+        suggestedSources: c.suggestedSources.map((s) => ({
           type: s.type,
           description: s.description,
         })),

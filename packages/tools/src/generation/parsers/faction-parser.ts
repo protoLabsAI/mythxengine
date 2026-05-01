@@ -5,7 +5,7 @@
  * Aligned with world-generator.md prompt format.
  */
 
-import { WorldFactionSchema, type WorldFaction } from "@rpg-mcp/worlds";
+import { WorldFactionSchema, type WorldFaction } from "@mythxengine/worlds";
 import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import { extractRequiredTag, extractTag, extractAllTags } from "../xml-parser.js";
 

@@ -16,7 +16,7 @@ import type {
   SessionState,
   Character,
   Player,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { emitAgentState, noopEmitAgentState, type AgentStatePayload } from "../state-emitter.js";
 
 import {

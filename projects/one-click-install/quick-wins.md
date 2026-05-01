@@ -9,11 +9,11 @@ Low-effort, high-payoff items to tackle before diving into full Electron impleme
 **File**: `apps/web/src/app/api/health/route.ts`
 
 ```typescript
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
 
 export async function GET() {
   return NextResponse.json({
-    status: 'ok',
+    status: "ok",
     timestamp: new Date().toISOString(),
   });
 }
@@ -29,7 +29,7 @@ Useful for: Electron startup, cloud monitoring, load balancer health checks.
 
 ```typescript
 const nextConfig: NextConfig = {
-  output: process.env.ELECTRON_BUILD ? 'standalone' : undefined,
+  output: process.env.ELECTRON_BUILD ? "standalone" : undefined,
   // ... existing config
 };
 ```
@@ -41,8 +41,9 @@ No behavior change unless `ELECTRON_BUILD=1` is set.
 ### 3. SQLite Dual-Adapter (~30 min)
 
 **Install**:
+
 ```bash
-pnpm --filter @rpg-mcp/web add @payloadcms/db-sqlite
+pnpm --filter @mythxengine/web add @payloadcms/db-sqlite
 ```
 
 **File**: `apps/web/src/payload.config.ts`
@@ -65,7 +66,7 @@ const getAdapter = () => {
 db: getAdapter(),
 ```
 
-Test with: `DATABASE_TYPE=sqlite pnpm --filter @rpg-mcp/web dev`
+Test with: `DATABASE_TYPE=sqlite pnpm --filter @mythxengine/web dev`
 
 ---
 
@@ -107,15 +108,15 @@ See: [phase-2-in-process-agents.md](./phase-2-in-process-agents.md)
 
 ## Cloud vs Desktop Matrix
 
-| Aspect | Cloud | Desktop |
-|--------|-------|---------|
-| Database | MongoDB (hosted) | SQLite (local) |
-| Agents | LangGraph CLI/Cloud | In-process |
-| Frontend | CopilotKit | Direct invocation |
-| Auth | Clerk/Payload | Local-only (TBD) |
-| Licensing | Subscription | Keygen.sh |
-| CI/CD | Vercel/Railway | GitHub Actions |
-| Updates | Auto (platform) | electron-updater |
+| Aspect    | Cloud               | Desktop           |
+| --------- | ------------------- | ----------------- |
+| Database  | MongoDB (hosted)    | SQLite (local)    |
+| Agents    | LangGraph CLI/Cloud | In-process        |
+| Frontend  | CopilotKit          | Direct invocation |
+| Auth      | Clerk/Payload       | Local-only (TBD)  |
+| Licensing | Subscription        | Keygen.sh         |
+| CI/CD     | Vercel/Railway      | GitHub Actions    |
+| Updates   | Auto (platform)     | electron-updater  |
 
 ## Open Questions
 

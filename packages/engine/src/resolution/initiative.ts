@@ -2,7 +2,7 @@
  * Initiative resolution
  */
 
-import type { Character, Enemy, InitiativeResult } from "@rpg-mcp/types";
+import type { Character, Enemy, InitiativeResult } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
 
@@ -14,10 +14,7 @@ type Combatant = Character | Enemy;
  * Initiative = d20 + AGI
  * Returns array of IDs in order (highest first)
  */
-export function rollInitiative(
-  combatants: readonly Combatant[],
-  rng: RNG
-): string[] {
+export function rollInitiative(combatants: readonly Combatant[], rng: RNG): string[] {
   const results: InitiativeResult[] = [];
 
   for (const combatant of combatants) {

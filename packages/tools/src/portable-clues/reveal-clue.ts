@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import {
-  getClues,
-  saveClues,
-  formatGameTime,
-} from "./types.js";
+import { defineSharedTool } from "@mythxengine/types";
+import { getClues, saveClues, formatGameTime } from "./types.js";
 
 /**
  * Input schema for reveal_clue
@@ -55,7 +51,7 @@ export const revealClueTool = defineSharedTool({
     }
 
     const clues = getClues(session);
-    const clue = clues.find(c => c.id === input.clueId);
+    const clue = clues.find((c) => c.id === input.clueId);
 
     if (!clue) {
       throw new Error(`Clue not found: ${input.clueId}`);

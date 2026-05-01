@@ -21,6 +21,7 @@ Attempted to simplify world generation by using CopilotKit's built-in LangGraph 
 ### Why It Failed
 
 **CopilotKit + LangGraph.js ToolMessage Incompatibility:**
+
 ```
 ZodError: toolCallId required (expected camelCase)
 LangGraph.js sends: tool_call_id (snake_case)
@@ -33,6 +34,7 @@ This is a known issue documented in CopilotKit's ecosystem. The state streaming 
 ### Decision
 
 Adopt **hybrid architecture**:
+
 - **CopilotKit**: Keep for `rpgAgent` chat UI (works well there)
 - **Event Bus + WebSocket**: Real-time state updates (world gen progress, multiplayer)
 - **Payload CMS**: Persistence layer replacing file-based managers
@@ -40,26 +42,28 @@ Adopt **hybrid architecture**:
 ## Current State
 
 ### What Works
+
 - [x] `worldGenAgent` registered and callable via LangGraph server
 - [x] Agent executes world generation workflow (seed → wave1 → wave2 → assembly)
 - [x] `generate_world_seed` auto-creates sessions
 - [x] Tools execute successfully (with some bugs in `save_generation_result`)
 
 ### What Doesn't Work
+
 - [ ] CopilotKit state streaming (ToolMessage format mismatch)
 - [ ] UI progress updates (stuck on initial phase)
 - [ ] `save_generation_result` has bug with monsters parsing
 
 ### Files Modified in This Session
 
-| File | Status | Notes |
-|------|--------|-------|
-| `apps/web/src/app/api/copilotkit/route.ts` | Modified | Added worldGenAgent |
-| `packages/agents/src/graph/world-gen-builder.ts` | Modified | Added copilotkitEmitState |
-| `apps/web/src/hooks/use-world-gen-agent.ts` | Created | CopilotKit hook (not working) |
-| `apps/web/src/app/generate/page.tsx` | Modified | Uses CopilotKit provider |
-| `packages/tools/src/generation/generate-seed.ts` | Modified | Auto-creates sessions |
-| `apps/web/src/app/api/generate/route.ts` | **Deleted** | Was custom SSE handler |
+| File                                             | Status      | Notes                         |
+| ------------------------------------------------ | ----------- | ----------------------------- |
+| `apps/web/src/app/api/copilotkit/route.ts`       | Modified    | Added worldGenAgent           |
+| `packages/agents/src/graph/world-gen-builder.ts` | Modified    | Added copilotkitEmitState     |
+| `apps/web/src/hooks/use-world-gen-agent.ts`      | Created     | CopilotKit hook (not working) |
+| `apps/web/src/app/generate/page.tsx`             | Modified    | Uses CopilotKit provider      |
+| `packages/tools/src/generation/generate-seed.ts` | Modified    | Auto-creates sessions         |
+| `apps/web/src/app/api/generate/route.ts`         | **Deleted** | Was custom SSE handler        |
 
 ## Technical Approach: Event Bus Architecture
 
@@ -129,7 +133,7 @@ const Channels = {
 
   // Human-in-the-loop interrupts
   interrupt: (sessionId: string) => `session:${sessionId}:interrupt`,
-}
+};
 ```
 
 ### Event Types for World Gen
@@ -137,14 +141,14 @@ const Channels = {
 ```typescript
 // World generation events
 interface WorldGenProgressEvent {
-  type: 'WORLDGEN_PROGRESS'
+  type: "WORLDGEN_PROGRESS";
   payload: {
-    phase: 'idle' | 'seed' | 'wave1' | 'wave2' | 'assembly' | 'complete' | 'error'
-    progress: number
-    message: string
-    worldId?: string
-    error?: string
-  }
+    phase: "idle" | "seed" | "wave1" | "wave2" | "assembly" | "complete" | "error";
+    progress: number;
+    message: string;
+    worldId?: string;
+    error?: string;
+  };
 }
 ```
 
@@ -154,39 +158,40 @@ interface WorldGenProgressEvent {
 
 ```typescript
 // In Payload collection hooks
-import { getEventBus, Channels, createEvent, EventTypes } from '@/server/eventBus'
+import { getEventBus, Channels, createEvent, EventTypes } from "@/server/eventBus";
 
 const SessionsCollection: CollectionConfig = {
   hooks: {
     afterChange: [
       async ({ doc, operation }) => {
-        const eventBus = getEventBus()
+        const eventBus = getEventBus();
         eventBus.publish(
           Channels.state(doc.id),
           createEvent(EventTypes.STATE_UPDATE, { session: doc })
-        )
-      }
-    ]
-  }
-}
+        );
+      },
+    ],
+  },
+};
 ```
 
 ### 2. Replace File-Based Managers
 
-Current interfaces in `@rpg-mcp/types`:
+Current interfaces in `@mythxengine/types`:
+
 ```typescript
 interface ISessionManager {
-  get(sessionId: string): Promise<SessionState | null>
-  save(session: SessionState): Promise<void>
-  list(): Promise<SessionSummary[]>
-  delete(sessionId: string): Promise<void>
+  get(sessionId: string): Promise<SessionState | null>;
+  save(session: SessionState): Promise<void>;
+  list(): Promise<SessionSummary[]>;
+  delete(sessionId: string): Promise<void>;
 }
 
 interface IWorldPackManager {
-  get(packId: string): Promise<WorldContentPack | null>
-  save(pack: WorldContentPack): Promise<void>
-  list(): Promise<WorldPackSummary[]>
-  delete(packId: string): Promise<void>
+  get(packId: string): Promise<WorldContentPack | null>;
+  save(pack: WorldContentPack): Promise<void>;
+  list(): Promise<WorldPackSummary[]>;
+  delete(packId: string): Promise<void>;
 }
 ```
 
@@ -195,6 +200,7 @@ Payload implementations would query/mutate collections instead of files.
 ### 3. Custom Next.js Server
 
 Required for WebSocket support. Key points:
+
 - Use `/ws/*` path, NOT `/api/*` (Payload catches `/api/*`)
 - Handle upgrade requests for WebSocket
 - Share event bus singleton with Payload process
@@ -214,6 +220,7 @@ Required for WebSocket support. Key points:
 ## Acceptance Criteria
 
 For this architecture to be considered complete:
+
 - [ ] Event bus singleton accessible from Payload hooks
 - [ ] WebSocket server running on `/ws/*`
 - [ ] `useEventBus` hook working for world gen progress
@@ -230,25 +237,28 @@ For this architecture to be considered complete:
 
 3. **CopilotKit Future**: Keep for chat UI, but could eventually migrate to pure event bus if issues persist
 
-4. **Existing EventBus in @rpg-mcp/tools**: There's already `createInMemoryEventBus()` - should align or replace with rogue-borg pattern
+4. **Existing EventBus in @mythxengine/tools**: There's already `createInMemoryEventBus()` - should align or replace with rogue-borg pattern
 
 5. **Tool Context Migration**: Tools currently receive `ToolContext` with managers. Need to inject Payload-backed managers.
 
 ## Next Steps
 
 ### For Payload Team
+
 1. Review this handoff and rogue-borg tutorial
 2. Set up Payload collections (Sessions, WorldPacks, Characters)
 3. Implement `ISessionManager` and `IWorldPackManager` using Payload
 4. Add collection hooks that publish to event bus
 
 ### For Frontend Team
+
 1. Implement custom `server.ts` with WebSocket support
 2. Port `useEventBus` hook from rogue-borg
 3. Update `/generate` page to use WebSocket instead of CopilotKit
 4. Keep rpgAgent chat UI on CopilotKit
 
 ### For Agent Team
+
 1. Update `world-gen-builder.ts` to publish to event bus instead of `copilotkitEmitState`
 2. Fix `save_generation_result` bug with monsters parsing
 3. Inject Payload-backed managers into tool context

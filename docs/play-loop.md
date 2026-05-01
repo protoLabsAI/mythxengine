@@ -25,7 +25,7 @@ This is the **chat-first SoloView** path, which is canonical today. Page-based s
         │         │                                    │ tool call  │
         │         │                         ┌──────────▼──────────┐ │
         │         │                         │  Shared tools       │ │
-        │         │                         │  (@rpg-mcp/tools)   │ │
+        │         │                         │  (@mythxengine/tools)   │ │
         │         │                         └──────────┬──────────┘ │
         │         │                                    │ writes     │
         │         │                         ┌──────────▼──────────┐ │
@@ -43,7 +43,7 @@ This is the **chat-first SoloView** path, which is canonical today. Page-based s
         └─────────────────────────────────────────────────────────────┘
 ```
 
-The chat route does NOT use LangGraph. The standalone `apps/agent` server does (via `@rpg-mcp/agents` `createRPGDeepAgent`), but it's not in the live web path. Both consume the same shared tools and same system-prompt assembly.
+The chat route does NOT use LangGraph. The standalone `apps/agent` server does (via `@mythxengine/agents` `createRPGDeepAgent`), but it's not in the live web path. Both consume the same shared tools and same system-prompt assembly.
 
 ## Files of record
 
@@ -69,7 +69,7 @@ The chat route does NOT use LangGraph. The standalone `apps/agent` server does (
 
 3. **`/api/chat` route**:
    - Auth check (cookie-based JWT via `useSessionIdentity`)
-   - Detects `GamePhase` from session state (`session-selection` | `world-creation` | `gameplay`) via `detectGamePhase` from `@rpg-mcp/agents/system-prompt`.
+   - Detects `GamePhase` from session state (`session-selection` | `world-creation` | `gameplay`) via `detectGamePhase` from `@mythxengine/agents/system-prompt`.
    - Selects tool subset via `selectToolPhase` (PR #254): combat tools when `session.combat.active`, otherwise exploration.
    - Builds the **system prompt as two halves** (`buildSystemPromptParts`):
      - `staticPart` — base + phase + templates + party roster. Pinned for Anthropic prompt caching via `cacheControl: { type: "ephemeral" }`.
@@ -80,7 +80,7 @@ The chat route does NOT use LangGraph. The standalone `apps/agent` server does (
 4. **Anthropic streams** text + tool calls. Each chunk is broadcast to the EventBus channel `session:<id>:chat` so multiplayer joiners see real-time deltas.
 
 5. **Tool calls** route to one of:
-   - **Server-side tools** (from `@rpg-mcp/tools` via `toAISDKTools`) — execute synchronously, return JSON, written back to the model as a tool result.
+   - **Server-side tools** (from `@mythxengine/tools` via `toAISDKTools`) — execute synchronously, return JSON, written back to the model as a tool result.
    - **Client-side display tools** (from `getClientTools()`) — `execute()` returns args verbatim; the UI renders a card from those args. Fire-and-forget.
    - **Client-side interactive tools** — no `execute`, the stream pauses until `addToolOutput()` resolves with the player's choice. Includes `requestPartyActions`, `showDialogue`, `showShop`, etc.
 

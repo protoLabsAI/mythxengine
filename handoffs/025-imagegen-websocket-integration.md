@@ -45,6 +45,7 @@ Fixed imagegen events not reaching browser clients:
 ### Documentation
 
 Added to `CLAUDE.md`:
+
 - **WebSocket + React Strict Mode pattern** - How to properly handle WebSocket refs with double-mount
 - **useLocalStorage pattern** - Using refs for setters in callbacks
 
@@ -71,7 +72,7 @@ Added to `CLAUDE.md`:
 
 ## Known Issues
 
-- `@rpg-mcp/types` vitest config has Storybook dependency issue (pre-existing)
+- `@mythxengine/types` vitest config has Storybook dependency issue (pre-existing)
 - Some framer-motion type mismatches (pre-existing)
 
 ## Future Improvements

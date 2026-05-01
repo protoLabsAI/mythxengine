@@ -10,8 +10,8 @@
  */
 
 import { randomUUID } from "crypto";
-import { FileMediaManager, WorldMediaManager } from "@rpg-mcp/storage";
-import type { MediaEntry } from "@rpg-mcp/storage";
+import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
+import type { MediaEntry } from "@mythxengine/storage";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
 

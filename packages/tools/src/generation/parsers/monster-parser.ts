@@ -5,7 +5,7 @@
  * Aligned with world-generator.md prompt format.
  */
 
-import { WorldMonsterSchema, type WorldMonster } from "@rpg-mcp/worlds";
+import { WorldMonsterSchema, type WorldMonster } from "@mythxengine/worlds";
 import {
   extractRequiredTag,
   extractTag,

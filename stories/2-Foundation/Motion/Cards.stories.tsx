@@ -1,10 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import {
-  PixelCard,
-  PixelCardFan,
-} from "@rpg-mcp/mythx-theme/motion";
+import { PixelCard, PixelCardFan } from "@mythxengine/mythx-theme/motion";
 
 /**
  * PixelCard provides animated card components for hover, selection, and fan layouts.
@@ -78,9 +75,7 @@ export const HoverEffects: Story = {
         <PixelCard key={i} variant="default" style={cardStyle}>
           <div style={{ fontSize: "32px", marginBottom: "8px" }}>{item.emoji}</div>
           <div>{item.name}</div>
-          <div style={{ color: "var(--foreground-muted)", marginTop: "4px" }}>
-            {item.stat}
-          </div>
+          <div style={{ color: "var(--foreground-muted)", marginTop: "4px" }}>{item.stat}</div>
         </PixelCard>
       ))}
     </div>
@@ -167,11 +162,7 @@ export const FanSpread: Story = {
  */
 export const InventoryGrid: Story = {
   render: () => {
-    const items = [
-      "🗡️", "🛡️", "🧪", "📜",
-      "💎", "🔑", "🍖", "🏹",
-      "⚗️", "📿", "🪄", "🎒",
-    ];
+    const items = ["🗡️", "🛡️", "🧪", "📜", "💎", "🔑", "🍖", "🏹", "⚗️", "📿", "🪄", "🎒"];
 
     return (
       <div

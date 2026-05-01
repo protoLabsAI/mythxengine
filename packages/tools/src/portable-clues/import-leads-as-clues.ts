@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import {
   type PortableClue,
   type SourceType,
@@ -53,23 +53,24 @@ export const importLeadsAsCluesTool = defineSharedTool({
     }
 
     // Get situation
-    const situations = session.generation?.generatedContent?.situations as Array<{
-      id: string;
-      name: string;
-      outgoingLeads: Array<{
+    const situations =
+      (session.generation?.generatedContent?.situations as Array<{
         id: string;
-        information: string;
-        targetSituationId: string;
-        discovery: {
-          method: string;
-          sourceId?: string;
-          description: string;
-        };
-        prominence: string;
-      }>;
-    }> || [];
+        name: string;
+        outgoingLeads: Array<{
+          id: string;
+          information: string;
+          targetSituationId: string;
+          discovery: {
+            method: string;
+            sourceId?: string;
+            description: string;
+          };
+          prominence: string;
+        }>;
+      }>) || [];
 
-    const situation = situations.find(s => s.id === input.situationId);
+    const situation = situations.find((s) => s.id === input.situationId);
     if (!situation) {
       throw new Error(`Situation not found: ${input.situationId}`);
     }
@@ -86,30 +87,45 @@ export const importLeadsAsCluesTool = defineSharedTool({
 
     for (const lead of situation.outgoingLeads) {
       // Check if already imported
-      if (clues.some(c => c.gmNotes?.includes(lead.id))) {
+      if (clues.some((c) => c.gmNotes?.includes(lead.id))) {
         continue;
       }
 
       // Map lead method to source type
-      const sourceType = (lead.discovery.method === "npc" ? "npc" :
-        lead.discovery.method === "location" ? "location" :
-          lead.discovery.method === "document" ? "document" :
-            lead.discovery.method === "item" ? "item" : "observation") as SourceType;
+      const sourceType = (
+        lead.discovery.method === "npc"
+          ? "npc"
+          : lead.discovery.method === "location"
+            ? "location"
+            : lead.discovery.method === "document"
+              ? "document"
+              : lead.discovery.method === "item"
+                ? "item"
+                : "observation"
+      ) as SourceType;
 
       // Determine significance from prominence
-      const significance = (lead.prominence === "obvious" ? "minor" :
-        lead.prominence === "available" ? "moderate" :
-          lead.prominence === "hidden" ? "major" : "critical") as SignificanceLevel;
+      const significance = (
+        lead.prominence === "obvious"
+          ? "minor"
+          : lead.prominence === "available"
+            ? "moderate"
+            : lead.prominence === "hidden"
+              ? "major"
+              : "critical"
+      ) as SignificanceLevel;
 
       const clue: PortableClue = {
         id: `clue:from-lead-${lead.id}-${Date.now()}`,
         information: lead.information,
         significance,
-        suggestedSources: [{
-          type: sourceType,
-          id: lead.discovery.sourceId,
-          description: lead.discovery.description,
-        }],
+        suggestedSources: [
+          {
+            type: sourceType,
+            id: lead.discovery.sourceId,
+            description: lead.discovery.description,
+          },
+        ],
         revealsLeadTo: lead.targetSituationId,
         revealed: false,
         gmNotes: `Imported from lead: ${lead.id}`,

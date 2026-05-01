@@ -8,7 +8,7 @@
  * tag names gracefully, providing sensible defaults where needed.
  */
 
-import { WorldSituationSchema, type WorldSituation } from "@rpg-mcp/worlds";
+import { WorldSituationSchema, type WorldSituation } from "@mythxengine/worlds";
 import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import {
   extractRequiredTag,

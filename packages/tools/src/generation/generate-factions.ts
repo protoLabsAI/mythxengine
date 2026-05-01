@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 export const GenerateFactionsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),

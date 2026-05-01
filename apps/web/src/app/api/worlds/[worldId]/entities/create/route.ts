@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, getWorldCompiled, updateWorldGeneration } from "@rpg-mcp/storage";
+import { getDb, getWorldCompiled, updateWorldGeneration } from "@mythxengine/storage";
 import { randomUUID } from "crypto";
 
 import { DB_PATH } from "@/lib/data-paths";

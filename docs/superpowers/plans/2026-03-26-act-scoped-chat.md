@@ -86,7 +86,7 @@ Notes:
 
 - [ ] **Step 2: Verify schema applies cleanly**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @rpg-mcp/storage`
+Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @mythxengine/storage`
 Expected: Build succeeds. The schema uses `IF NOT EXISTS` so existing DBs won't break.
 
 - [ ] **Step 3: Commit**
@@ -540,7 +540,7 @@ git commit -m "feat(storage): add ActManager for act-scoped chat persistence"
 In `apps/web/src/lib/sqlite-tool-context.ts`, add after `_sessionMediaManager`:
 
 ```typescript
-import { ActManager } from "@rpg-mcp/storage";
+import { ActManager } from "@mythxengine/storage";
 
 let _actManager: ActManager | null = null;
 
@@ -644,7 +644,7 @@ export async function GET(
 
 - [ ] **Step 5: Verify build**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @rpg-mcp/storage`
+Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @mythxengine/storage`
 Expected: Build succeeds
 
 - [ ] **Step 6: Commit**
@@ -927,8 +927,8 @@ Create `apps/web/src/components/chat/ActSummaryCard.tsx`:
 
 import React, { useState } from "react";
 import type { UIMessage } from "ai";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import { Icon } from "@rpg-mcp/mythx-theme";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import type { ActSummary } from "@/types/acts";
@@ -1437,7 +1437,7 @@ Update the `closeAct` prepared statement:
 
 - [ ] **Step 6: Verify build**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @rpg-mcp/storage && pnpm tsgo --noEmit`
+Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @mythxengine/storage && pnpm tsgo --noEmit`
 Expected: No type errors
 
 - [ ] **Step 7: Commit**

@@ -12,9 +12,9 @@
 import { z } from "zod";
 import { writeFile, mkdir } from "fs/promises";
 import { join, dirname } from "path";
-import type { MCPToolEntry } from "@rpg-mcp/types";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
-import { connectionId } from "@rpg-mcp/worlds";
+import type { MCPToolEntry } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
+import { connectionId } from "@mythxengine/worlds";
 import { loadWorldPack, getWorldBooksDir, getRulesDir } from "../../state/worldpacks.js";
 
 /**

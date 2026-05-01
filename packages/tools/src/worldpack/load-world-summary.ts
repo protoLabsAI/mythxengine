@@ -5,8 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import { connectionId } from "@rpg-mcp/worlds";
+import { defineSharedTool } from "@mythxengine/types";
+import { connectionId } from "@mythxengine/worlds";
 
 export const LoadWorldSummaryInputSchema = z.object({
   packId: z.string().describe("Pack ID to load"),
@@ -18,7 +18,7 @@ export interface LoadWorldSummaryOutput {
   summary: string;
 }
 
-// Type for world pack structure (matches @rpg-mcp/worlds WorldContentPack)
+// Type for world pack structure (matches @mythxengine/worlds WorldContentPack)
 interface WorldPackLike {
   meta: {
     id: string;

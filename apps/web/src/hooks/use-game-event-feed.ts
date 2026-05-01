@@ -3,7 +3,7 @@
 import { useEffect, useCallback, useRef, useState } from "react";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
-import type { OutcomeType } from "@rpg-mcp/types";
+import type { OutcomeType } from "@mythxengine/types";
 
 // ============================================================================
 // Event Payload Types

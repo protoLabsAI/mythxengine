@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import type { MCPToolEntry } from "@rpg-mcp/types";
+import type { MCPToolEntry } from "@mythxengine/types";
 import { worldPackManager } from "../../state/worldpacks.js";
 
 // ============================================================================
@@ -244,7 +244,8 @@ const GetSituationInput = z.object({
 
 export const getSituationTool: MCPToolEntry = {
   name: "get_situation",
-  description: "Get full details for a specific situation from a world pack. Includes leads, clock, complications, and outcomes.",
+  description:
+    "Get full details for a specific situation from a world pack. Includes leads, clock, complications, and outcomes.",
   inputSchema: {
     type: "object",
     properties: {
@@ -277,7 +278,8 @@ const GetArcInput = z.object({
 
 export const getArcTool: MCPToolEntry = {
   name: "get_arc",
-  description: "Get full details for a specific story arc from a world pack. Includes structure, situations, and resolution patterns.",
+  description:
+    "Get full details for a specific story arc from a world pack. Includes structure, situations, and resolution patterns.",
   inputSchema: {
     type: "object",
     properties: {

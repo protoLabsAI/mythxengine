@@ -1,5 +1,5 @@
 {
-  "name": "@rpg-mcp/agent",
+  "name": "@mythxengine/agent",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,10 +15,10 @@
     "@langchain/core": "^1.1.18",
     "@langchain/langgraph": "^1.1.2",
     "@langchain/langgraph-checkpoint": "^1.0.0",
-    "@rpg-mcp/agents": "workspace:*",
-    "@rpg-mcp/mcp-server": "workspace:*",
-    "@rpg-mcp/tools": "workspace:*",
-    "@rpg-mcp/types": "workspace:*",
+    "@mythxengine/agents": "workspace:*",
+    "@mythxengine/mcp-server": "workspace:*",
+    "@mythxengine/tools": "workspace:*",
+    "@mythxengine/types": "workspace:*",
     "zod": "^3.23.8"
   },
   "devDependencies": {

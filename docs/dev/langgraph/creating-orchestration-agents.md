@@ -5,6 +5,7 @@ This guide documents the pattern for creating and registering new LangGraph orch
 ## Overview
 
 Orchestration agents are LangGraph `StateGraph` instances that coordinate complex workflows. They:
+
 - Define state annotations for tracking progress
 - Use nodes for processing steps (LLM calls, tool execution)
 - Route between nodes based on state
@@ -53,6 +54,7 @@ Orchestration agents are LangGraph `StateGraph` instances that coordinate comple
 When building multi-agent systems, distinguish between **coordinators** and **subagents**:
 
 ### Coordinators
+
 - Orchestrate workflow, delegate tasks to subagents
 - **Restricted tool access**: Only task management, session, delegation tools
 - Route between phases, handle errors, assemble final outputs
@@ -73,6 +75,7 @@ const COORDINATOR_TOOLS = [
 ```
 
 ### Subagents
+
 - Execute specific domain tasks (content generation, combat resolution, etc.)
 - **Full domain tool access**: All tools needed for their specialization
 - Return structured outputs via `responseFormat` for coordinator parsing
@@ -123,7 +126,7 @@ const response = await model.invoke(messages, {
 // Verify coordinator doesn't have domain tools
 test("coordinator has restricted tools", () => {
   const tools = filterTools(allTools, COORDINATOR_TOOLS);
-  const toolNames = tools.map(t => t.name);
+  const toolNames = tools.map((t) => t.name);
 
   expect(toolNames).toContain("load_session");
   expect(toolNames).not.toContain("generate_archetypes");
@@ -146,8 +149,8 @@ import { AIMessage, HumanMessage, type BaseMessageLike } from "@langchain/core/m
 import { MemorySaver, START, StateGraph, END, Annotation } from "@langchain/langgraph";
 import { ChatAnthropic } from "@langchain/anthropic";
 import { ToolNode } from "@langchain/langgraph/prebuilt";
-import type { ISessionManager, IWorldPackManager } from "@rpg-mcp/types";
-import { allSharedTools, createLangGraphContext, createInMemoryEventBus } from "@rpg-mcp/tools";
+import type { ISessionManager, IWorldPackManager } from "@mythxengine/types";
+import { allSharedTools, createLangGraphContext, createInMemoryEventBus } from "@mythxengine/tools";
 import { toStructuredTools, filterTools } from "../tools/adapter.js";
 import { DEFAULT_MODELS, getModelForRole } from "../config/llm-config.js";
 
@@ -190,11 +193,8 @@ export interface MyAgentGraphConfig {
 // Constants
 // ============================================================================
 
-// Tools this agent can use (must match names in @rpg-mcp/tools)
-const MY_AGENT_TOOLS = [
-  "tool_name_1",
-  "tool_name_2",
-] as const;
+// Tools this agent can use (must match names in @mythxengine/tools)
+const MY_AGENT_TOOLS = ["tool_name_1", "tool_name_2"] as const;
 
 // ============================================================================
 // ToolNode Wrapper (Required for StateGraph)
@@ -254,7 +254,7 @@ function routeAfterAgent(state: MyAgentState): string {
 }
 
 function routeAfterTools(_state: MyAgentState): string {
-  return "agent";  // Always go back to agent after tools
+  return "agent"; // Always go back to agent after tools
 }
 
 // ============================================================================
@@ -324,7 +324,7 @@ Create `apps/agent/src/my-agent.ts`:
  * Entry point for LangGraph server registration.
  */
 
-import { createMyAgentGraph } from "@rpg-mcp/agents";
+import { createMyAgentGraph } from "@mythxengine/agents";
 import { sessionManager, worldPackManager } from "./storage.js";
 
 const { graph } = createMyAgentGraph({
@@ -370,7 +370,7 @@ const response = await fetch(`${deploymentUrl}/runs/stream`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
-    assistant_id: "myAgent",  // Must match langgraph.json key
+    assistant_id: "myAgent", // Must match langgraph.json key
     input: {
       messages: [{ role: "user", content: "..." }],
     },
@@ -426,6 +426,7 @@ metadata: Annotation<Record<string, unknown>>({
 ```
 
 **Shallow vs Deep Merge**: The spread operator does shallow merge - nested objects are replaced entirely, not merged recursively. This is generally preferred for LangGraph because:
+
 - State updates should be explicit and atomic
 - Avoids subtle bugs with array merging behavior
 - If you need to update nested data, provide the full object
@@ -493,14 +494,14 @@ workflow
 
 ## Existing Agents
 
-| Agent | Graph ID | Entry Point | Builder |
-|-------|----------|-------------|---------|
-| RPG Deep Agent | `rpgAgent` | `agent.ts` | `graph/builder.ts` |
+| Agent           | Graph ID        | Entry Point    | Builder                      |
+| --------------- | --------------- | -------------- | ---------------------------- |
+| RPG Deep Agent  | `rpgAgent`      | `agent.ts`     | `graph/builder.ts`           |
 | World Gen Agent | `worldGenAgent` | `world-gen.ts` | `graph/world-gen-builder.ts` |
 
 ## Model Configuration
 
-**IMPORTANT**: Never hardcode model IDs. Always use the centralized config from `@rpg-mcp/agents`.
+**IMPORTANT**: Never hardcode model IDs. Always use the centralized config from `@mythxengine/agents`.
 
 ### Available Models
 
@@ -508,9 +509,9 @@ workflow
 import { DEFAULT_MODELS } from "../config/llm-config.js";
 
 // DEFAULT_MODELS has three tiers:
-DEFAULT_MODELS.fast      // "claude-haiku-4-5" - Quick, low cost
-DEFAULT_MODELS.smart     // "claude-sonnet-4-5" - Balanced capability
-DEFAULT_MODELS.creative  // "claude-sonnet-4-5" - High temperature for creativity
+DEFAULT_MODELS.fast; // "claude-haiku-4-5" - Quick, low cost
+DEFAULT_MODELS.smart; // "claude-sonnet-4-5" - Balanced capability
+DEFAULT_MODELS.creative; // "claude-sonnet-4-5" - High temperature for creativity
 ```
 
 ### Role-Based Selection
@@ -521,7 +522,7 @@ For fine-grained control, use `getModelForRole`:
 import { getModelForRole } from "../config/llm-config.js";
 
 // Get model configured for a specific agent role
-const model = getModelForRole("world-generator");  // Uses smart + temp 0.8
+const model = getModelForRole("world-generator"); // Uses smart + temp 0.8
 const deepRoleplay = getModelForRole("deep-roleplay"); // Uses creative + temp 0.9
 ```
 
@@ -557,17 +558,20 @@ Agent logs appear in the terminal running `pnpm dev` in `apps/agent`.
 
 1. **"Assistant not found"**: Graph ID in API call doesn't match `langgraph.json`
 2. **Build errors**: Run `pnpm build` after changes to `packages/agents`
-3. **Tool not found**: Tool name in `MY_AGENT_TOOLS` doesn't match `@rpg-mcp/tools`
+3. **Tool not found**: Tool name in `MY_AGENT_TOOLS` doesn't match `@mythxengine/tools`
 4. **"MODEL_NOT_FOUND" (404)**: Hardcoded invalid model ID. Always use `DEFAULT_MODELS` from config:
+
    ```typescript
    // WRONG - hardcoded, may be invalid
-   model: "claude-sonnet-4-5-20250514"
+   model: "claude-sonnet-4-5-20250514";
 
    // CORRECT - uses centralized config
    import { DEFAULT_MODELS } from "../config/llm-config.js";
-   model: DEFAULT_MODELS.smart
+   model: DEFAULT_MODELS.smart;
    ```
+
 5. **"ToolNode only accepts BaseMessage[]"**: ToolNode expects `{ messages: BaseMessage[] }` but StateGraph passes the full state. Wrap it:
+
    ```typescript
    // WRONG - direct ToolNode in StateGraph
    .addNode("tools", new ToolNode(tools))

@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Trauma } from "@rpg-mcp/types";
-import {
-  createRNG,
-  pushRoll as enginePushRoll,
-  ensureStressTracker,
-} from "@rpg-mcp/engine";
+import { defineSharedTool, type Trauma } from "@mythxengine/types";
+import { createRNG, pushRoll as enginePushRoll, ensureStressTracker } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 

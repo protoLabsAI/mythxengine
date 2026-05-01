@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 
@@ -65,9 +65,7 @@ export const tickClockTool = defineSharedTool({
       throw new Error("No active clocks in session");
     }
 
-    const clockIndex = session.activeClocks.findIndex(
-      (c) => c.clockId === input.clockId
-    );
+    const clockIndex = session.activeClocks.findIndex((c) => c.clockId === input.clockId);
     if (clockIndex === -1) {
       throw new Error(`Clock not found: ${input.clockId}`);
     }
@@ -153,9 +151,7 @@ export const tickClockTool = defineSharedTool({
     }
 
     if (consequences.removeFlags) {
-      session.flags = session.flags.filter(
-        (f) => !consequences.removeFlags!.includes(f)
-      );
+      session.flags = session.flags.filter((f) => !consequences.removeFlags!.includes(f));
     }
 
     await ctx.sessions.save(session);

@@ -6,7 +6,7 @@
  * (apps/agent + rpg-deep-agent.ts). Previously these had two parallel
  * implementations; every prompt change risked silent drift.
  *
- * This module is a leaf — it depends only on @rpg-mcp/prompts so it can
+ * This module is a leaf — it depends only on @mythxengine/prompts so it can
  * be consumed from the web bundle without pulling in langchain.
  *
  * Composition order (each section gated by phase / options):
@@ -27,7 +27,7 @@
  *  14. Scene transition nudge (long act)
  */
 
-import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
+import { getRawPrompt, compileTemplate, PromptName } from "@mythxengine/prompts";
 
 // ============================================================================
 // Game Phase Detection

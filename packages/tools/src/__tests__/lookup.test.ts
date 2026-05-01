@@ -7,11 +7,8 @@ import {
   getEntityCounts,
   listEntityIds,
 } from "../lookup/entity-resolver.js";
-import {
-  formatEntityAsMarkdown,
-  formatMultipleEntities,
-} from "../lookup/formatter.js";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+import { formatEntityAsMarkdown, formatMultipleEntities } from "../lookup/formatter.js";
+import type { WorldContentPack } from "@mythxengine/worlds";
 
 // Minimal mock world pack for testing
 const mockWorldPack: WorldContentPack = {
@@ -27,10 +24,18 @@ const mockWorldPack: WorldContentPack = {
       technologyLevel: "medieval",
       tone: { primary: "adventure", secondary: [] },
     },
-    contentCounts: { archetypes: 1, items: 1, monsters: 1, encounters: 1, locations: 1, npcs: 1, conditions: 1 },
+    contentCounts: {
+      archetypes: 1,
+      items: 1,
+      monsters: 1,
+      encounters: 1,
+      locations: 1,
+      npcs: 1,
+      conditions: 1,
+    },
   },
   archetypes: {
-    "warrior": {
+    warrior: {
       id: "warrior",
       name: "Warrior",
       tagline: "Master of arms",
@@ -44,7 +49,7 @@ const mockWorldPack: WorldContentPack = {
     },
   },
   items: {
-    "sword": {
+    sword: {
       id: "sword",
       name: "Steel Sword",
       kind: "weapon",
@@ -66,7 +71,7 @@ const mockWorldPack: WorldContentPack = {
     },
   },
   monsters: {
-    "goblin": {
+    goblin: {
       id: "goblin",
       name: "Goblin",
       description: "A small, nasty creature",
@@ -74,9 +79,7 @@ const mockWorldPack: WorldContentPack = {
       armor: 0,
       abilities: { STR: -1, AGI: 2, WIT: 0, CON: -1 },
       threat: "minion",
-      attacks: [
-        { name: "Rusty Dagger", damage: "d4", description: "A quick stab" },
-      ],
+      attacks: [{ name: "Rusty Dagger", damage: "d4", description: "A quick stab" }],
       specialAbilities: ["Pack Tactics"],
       morale: { breakpoint: "50% HP or allies flee", fleeBehavior: "scatter" },
       tactics: { preferred: "ambush", fallback: "flee", targetPriority: "isolated" },
@@ -101,7 +104,7 @@ const mockWorldPack: WorldContentPack = {
     },
   },
   conditions: {
-    "poisoned": {
+    poisoned: {
       id: "poisoned",
       name: "Poisoned",
       description: "Taking ongoing damage",

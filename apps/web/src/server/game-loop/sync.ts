@@ -10,40 +10,40 @@
  * - Provide a per-client full-state send for reconnecting players
  */
 
-import { getDb, getSessionMeta, getSessionState } from '@rpg-mcp/storage'
-import { getEventBus, Channels, createEvent } from '../eventBus'
-import { DB_PATH } from '../../lib/data-paths'
-import type { GameSnapshot } from '@rpg-mcp/types'
+import { getDb, getSessionMeta, getSessionState } from "@mythxengine/storage";
+import { getEventBus, Channels, createEvent } from "../eventBus";
+import { DB_PATH } from "../../lib/data-paths";
+import type { GameSnapshot } from "@mythxengine/types";
 
 // ============================================================================
 // Internal: SessionState shape (matches what the API route uses)
 // ============================================================================
 
 interface RawCharacter {
-  id: string
-  name: string
-  hp?: { current?: number; max?: number } | number
-  maxHp?: number
-  conditions?: Array<{ name: string } | string>
-  hidden?: boolean
+  id: string;
+  name: string;
+  hp?: { current?: number; max?: number } | number;
+  maxHp?: number;
+  conditions?: Array<{ name: string } | string>;
+  hidden?: boolean;
 }
 
 interface RawPlayer {
-  characterId?: string
+  characterId?: string;
 }
 
 interface RawSessionState {
-  worldPackId?: string
-  characters?: Record<string, RawCharacter>
-  enemies?: Record<string, RawCharacter>
-  players?: Record<string, RawPlayer>
+  worldPackId?: string;
+  characters?: Record<string, RawCharacter>;
+  enemies?: Record<string, RawCharacter>;
+  players?: Record<string, RawPlayer>;
   combat?: {
-    active?: boolean
-    round?: number
-    currentTurnId?: string
-    turnOrder?: string[]
-  }
-  gameTime?: { day?: number; hour?: number; minute?: number }
+    active?: boolean;
+    round?: number;
+    currentTurnId?: string;
+    turnOrder?: string[];
+  };
+  gameTime?: { day?: number; hour?: number; minute?: number };
 }
 
 // ============================================================================
@@ -61,76 +61,60 @@ interface RawSessionState {
  */
 export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
   try {
-    const db = getDb(DB_PATH)
-    const meta = getSessionMeta(db, sessionId)
-    const stateJson = getSessionState(db, sessionId)
+    const db = getDb(DB_PATH);
+    const meta = getSessionMeta(db, sessionId);
+    const stateJson = getSessionState(db, sessionId);
 
     if (!meta || !stateJson) {
-      return null
+      return null;
     }
 
-    const state = JSON.parse(stateJson) as RawSessionState
+    const state = JSON.parse(stateJson) as RawSessionState;
 
     // Build character list — include all non-hidden characters (hidden ones
     // are GM-only; clients filter via getVisibleState)
-    const allCharacters = Object.values(state.characters ?? {})
+    const allCharacters = Object.values(state.characters ?? {});
     const characters = allCharacters.map((char) => {
-      const hpValue =
-        typeof char.hp === 'object'
-          ? char.hp
-          : { current: char.hp, max: char.maxHp }
+      const hpValue = typeof char.hp === "object" ? char.hp : { current: char.hp, max: char.maxHp };
       return {
         id: char.id,
         name: char.name,
         hp: hpValue?.current ?? 0,
         maxHp: hpValue?.max ?? char.maxHp ?? 10,
-        conditions: (char.conditions ?? []).map((c) =>
-          typeof c === 'string' ? c : c.name
-        ),
-        isPlayer: Object.values(state.players ?? {}).some(
-          (p) => p.characterId === char.id
-        ),
-      }
-    })
+        conditions: (char.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
+        isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
+      };
+    });
 
     // Build combat snapshot
-    const sessionCombat = state.combat
+    const sessionCombat = state.combat;
     const combat = sessionCombat?.active
       ? {
           active: true,
           round: sessionCombat.round ?? 1,
           currentTurnId: sessionCombat.currentTurnId ?? null,
-          combatants: (sessionCombat.turnOrder ?? []).map(
-            (id: string, index: number) => {
-              const char =
-                state.characters?.[id] ?? state.enemies?.[id]
-              const isEnemy = id in (state.enemies ?? {})
-              const hpValue = char?.hp
-              const hp =
-                typeof hpValue === 'object'
-                  ? (hpValue?.current ?? 0)
-                  : (hpValue ?? 0)
-              const maxHp =
-                typeof hpValue === 'object'
-                  ? (hpValue?.max ?? 10)
-                  : (char?.maxHp ?? 10)
-              return {
-                id,
-                name: char?.name ?? id,
-                hp,
-                maxHp,
-                initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
-                isEnemy,
-              }
-            }
-          ),
+          combatants: (sessionCombat.turnOrder ?? []).map((id: string, index: number) => {
+            const char = state.characters?.[id] ?? state.enemies?.[id];
+            const isEnemy = id in (state.enemies ?? {});
+            const hpValue = char?.hp;
+            const hp = typeof hpValue === "object" ? (hpValue?.current ?? 0) : (hpValue ?? 0);
+            const maxHp = typeof hpValue === "object" ? (hpValue?.max ?? 10) : (char?.maxHp ?? 10);
+            return {
+              id,
+              name: char?.name ?? id,
+              hp,
+              maxHp,
+              initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
+              isEnemy,
+            };
+          }),
         }
-      : null
+      : null;
 
-    const gameTime = state.gameTime
-    const day = gameTime?.day ?? 1
-    const hour = gameTime?.hour ?? 8
-    const minute = gameTime?.minute ?? 0
+    const gameTime = state.gameTime;
+    const day = gameTime?.day ?? 1;
+    const hour = gameTime?.hour ?? 8;
+    const minute = gameTime?.minute ?? 0;
 
     const snapshot: GameSnapshot = {
       sessionId: meta.id,
@@ -141,15 +125,15 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
         day,
         hour,
         minute,
-        formatted: `Day ${day}, ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+        formatted: `Day ${day}, ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
       },
       lastUpdated: meta.updated_at ?? new Date().toISOString(),
-    }
+    };
 
-    return snapshot
+    return snapshot;
   } catch (err) {
-    console.error('[Sync] Failed to build game snapshot for session', sessionId, err)
-    return null
+    console.error("[Sync] Failed to build game snapshot for session", sessionId, err);
+    return null;
   }
 }
 
@@ -167,25 +151,19 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
  * @param sessionId - The session to sync
  */
 export function publishStateSync(sessionId: string): void {
-  const snapshot = buildGameSnapshot(sessionId)
+  const snapshot = buildGameSnapshot(sessionId);
   if (!snapshot) {
-    console.warn('[Sync] Cannot publish STATE_SYNC — session not found:', sessionId)
-    return
+    console.warn("[Sync] Cannot publish STATE_SYNC — session not found:", sessionId);
+    return;
   }
 
-  const eventBus = getEventBus()
-  const channel = Channels.state(sessionId)
+  const eventBus = getEventBus();
+  const channel = Channels.state(sessionId);
 
   eventBus.publish(
     channel,
-    createEvent(
-      'STATE_SYNC',
-      channel,
-      { snapshot },
-      { type: 'server' },
-      sessionId
-    )
-  )
+    createEvent("STATE_SYNC", channel, { snapshot }, { type: "server" }, sessionId)
+  );
 
-  console.log('[Sync] Published STATE_SYNC for session', sessionId)
+  console.log("[Sync] Published STATE_SYNC for session", sessionId);
 }

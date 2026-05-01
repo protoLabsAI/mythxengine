@@ -5,13 +5,13 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Effect } from "@rpg-mcp/types";
+import { defineSharedTool, type Effect } from "@mythxengine/types";
 import {
   createRNG,
   resolveCustomTest,
   findCustomTest,
   type RulesContext,
-} from "@rpg-mcp/engine";
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCustomTestResolved } from "../events/emitters.js";
 
@@ -21,9 +21,7 @@ import { emitCustomTestResolved } from "../events/emitters.js";
 export const RollCustomTestInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   characterId: z.string().describe("Character performing the test"),
-  testId: z
-    .string()
-    .describe("Custom test ID (e.g., 'panic', 'sanity_check')"),
+  testId: z.string().describe("Custom test ID (e.g., 'panic', 'sanity_check')"),
   modifiers: z.number().optional().describe("Additional modifiers"),
 });
 
@@ -81,11 +79,8 @@ export const rollCustomTestTool = defineSharedTool({
     // Find the custom test definition
     const testDef = findCustomTest(rules, input.testId);
     if (!testDef) {
-      const availableTests =
-        rules.rules.customTests?.map((t) => t.id).join(", ") || "(none)";
-      throw new Error(
-        `Custom test not found: ${input.testId}. Available tests: ${availableTests}`
-      );
+      const availableTests = rules.rules.customTests?.map((t) => t.id).join(", ") || "(none)";
+      throw new Error(`Custom test not found: ${input.testId}. Available tests: ${availableTests}`);
     }
 
     const rng = createRNG(session.rng);

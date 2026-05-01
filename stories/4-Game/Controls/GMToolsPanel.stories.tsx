@@ -1,11 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
-import {
-  GMToolsPanel,
-  type GMQuickAction,
-} from "@/components/game/GMToolsPanel";
+import { GMToolsPanel, type GMQuickAction } from "@/components/game/GMToolsPanel";
 import type { TestOutcome } from "@/components/game/OutcomeDisplay";
-import type { Position, EffectLevel } from "@rpg-mcp/types";
+import type { Position, EffectLevel } from "@mythxengine/types";
 
 /**
  * GMToolsPanel provides GM tools for roll framing and quick actions.
@@ -51,9 +48,7 @@ const createOutcome = (
 export const Default: Story = {
   render: () => (
     <div className="w-80 h-[500px] bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-      <GMToolsPanel
-        onQuickAction={(action) => console.log("Quick action:", action)}
-      />
+      <GMToolsPanel onQuickAction={(action) => console.log("Quick action:", action)} />
     </div>
   ),
 };
@@ -157,9 +152,7 @@ export const PositionVariants: Story = {
   render: () => (
     <div className="flex gap-4">
       <div className="w-80 h-[400px] bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-        <div className="px-3 py-1 bg-blue-500/20 text-blue-400 text-xs">
-          Controlled
-        </div>
+        <div className="px-3 py-1 bg-blue-500/20 text-blue-400 text-xs">Controlled</div>
         <GMToolsPanel
           position="controlled"
           effect="standard"
@@ -168,9 +161,7 @@ export const PositionVariants: Story = {
       </div>
 
       <div className="w-80 h-[400px] bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-        <div className="px-3 py-1 bg-amber-500/20 text-amber-400 text-xs">
-          Risky
-        </div>
+        <div className="px-3 py-1 bg-amber-500/20 text-amber-400 text-xs">Risky</div>
         <GMToolsPanel
           position="risky"
           effect="standard"
@@ -179,9 +170,7 @@ export const PositionVariants: Story = {
       </div>
 
       <div className="w-80 h-[400px] bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-        <div className="px-3 py-1 bg-red-500/20 text-red-400 text-xs">
-          Desperate
-        </div>
+        <div className="px-3 py-1 bg-red-500/20 text-red-400 text-xs">Desperate</div>
         <GMToolsPanel
           position="desperate"
           effect="standard"
@@ -241,9 +230,7 @@ export const InSidebarContext: Story = {
       </div>
 
       {/* Main content area */}
-      <div className="flex-1 flex items-center justify-center text-gray-600">
-        Chat area
-      </div>
+      <div className="flex-1 flex items-center justify-center text-gray-600">Chat area</div>
 
       {/* Right sidebar with GMToolsPanel */}
       <div className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col">
@@ -252,9 +239,7 @@ export const InSidebarContext: Story = {
           <div className="px-3 py-2 border-b border-gray-800">
             <h3 className="text-xs text-gray-500 uppercase">Recent Outcomes</h3>
           </div>
-          <div className="p-3 text-xs text-gray-500 text-center">
-            Outcomes appear here...
-          </div>
+          <div className="p-3 text-xs text-gray-500 text-center">Outcomes appear here...</div>
         </div>
 
         {/* GM Tools Panel (bottom half) */}
@@ -303,8 +288,8 @@ export const CombinedRightSidebar: Story = {
                   outcome.outcome === "success"
                     ? "border-green-500/30 bg-green-500/5"
                     : outcome.outcome === "partial"
-                    ? "border-amber-500/30 bg-amber-500/5"
-                    : "border-red-500/30 bg-red-500/5"
+                      ? "border-amber-500/30 bg-amber-500/5"
+                      : "border-red-500/30 bg-red-500/5"
                 }`}
               >
                 <div className="flex justify-between">

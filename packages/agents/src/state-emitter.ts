@@ -6,7 +6,7 @@
  * can receive real-time updates about agent activity and game state.
  */
 
-import type { IEventBus, BusEvent } from "@rpg-mcp/types";
+import type { IEventBus, BusEvent } from "@mythxengine/types";
 import { randomUUID } from "crypto";
 
 // ============================================================================

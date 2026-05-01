@@ -11,7 +11,7 @@
  * to reference.
  */
 
-import { WorldSeedSchema, type WorldSeed } from "@rpg-mcp/worlds";
+import { WorldSeedSchema, type WorldSeed } from "@mythxengine/worlds";
 import { slugify } from "../manifest-helpers.js";
 import {
   extractRequiredTag,

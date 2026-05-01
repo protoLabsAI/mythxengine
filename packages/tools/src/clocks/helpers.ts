@@ -4,7 +4,7 @@
  * Shared utilities for clock tools.
  */
 
-import type { GameTime } from "@rpg-mcp/types";
+import type { GameTime } from "@mythxengine/types";
 
 /**
  * Format game time as human-readable string

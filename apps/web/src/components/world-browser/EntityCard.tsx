@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@rpg-mcp/mythx-theme";
+import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 

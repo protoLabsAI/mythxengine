@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, createEmptyGenerationSession } from "@rpg-mcp/types";
+import { defineSharedTool, createEmptyGenerationSession } from "@mythxengine/types";
 
 export const ResumeGenerationInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),

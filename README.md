@@ -108,10 +108,10 @@ Player (browser)
                                          │
                                          ▼
                               ┌─────────────────────┐
-                              │  @rpg-mcp/tools      │
+                              │  @mythxengine/tools      │
                               │  (116 game tools)    │
                               │  ┌─────────────────┐ │
-                              │  │ @rpg-mcp/engine  │ │
+                              │  │ @mythxengine/engine  │ │
                               │  │ (pure mechanics) │ │
                               │  └─────────────────┘ │
                               └─────────────────────┘
@@ -122,18 +122,18 @@ The AI GM agent receives player messages via CopilotKit, calls game tools to res
 ### Package Dependency Graph
 
 ```
-@rpg-mcp/types          (zod only)
+@mythxengine/types          (zod only)
      ↑
-@rpg-mcp/engine         (depends on types)
+@mythxengine/engine         (depends on types)
      ↑
-@rpg-mcp/tools          (depends on types, engine)
+@mythxengine/tools          (depends on types, engine)
      ↑
-@rpg-mcp/agents         (depends on tools, types, engine)
-@rpg-mcp/mcp-server     (depends on tools, types, engine, worlds)
+@mythxengine/agents         (depends on tools, types, engine)
+@mythxengine/mcp-server     (depends on tools, types, engine, worlds)
 
-@rpg-mcp/prompts        (standalone -- Langfuse integration)
-@rpg-mcp/mythx-theme    (standalone -- design system)
-@rpg-mcp/worlds         (depends on types)
+@mythxengine/prompts        (standalone -- Langfuse integration)
+@mythxengine/mythx-theme    (standalone -- design system)
+@mythxengine/worlds         (depends on types)
 ```
 
 ## Game Mechanics
@@ -142,24 +142,26 @@ The AI GM agent receives player messages via CopilotKit, calls game tools to res
 
 Every `roll_test` and `attack` returns one of five outcomes, replacing binary pass/fail:
 
-| Outcome | Trigger | What Happens |
-|---------|---------|-------------|
-| Critical Success | Margin >= 10 or nat 20 | Full success + bonus effect |
-| Success | Margin >= 0 | Full intended effect |
-| Partial | Margin -4 to -1 | "Yes, but..." -- succeed with a complication |
-| Failure | Margin < -4 | No success + GM makes a move against you |
-| Critical Failure | Nat 1 | Disaster -- severe consequences |
+| Outcome          | Trigger                | What Happens                                 |
+| ---------------- | ---------------------- | -------------------------------------------- |
+| Critical Success | Margin >= 10 or nat 20 | Full success + bonus effect                  |
+| Success          | Margin >= 0            | Full intended effect                         |
+| Partial          | Margin -4 to -1        | "Yes, but..." -- succeed with a complication |
+| Failure          | Margin < -4            | No success + GM makes a move against you     |
+| Critical Failure | Nat 1                  | Disaster -- severe consequences              |
 
 ### Position & Effect
 
 Before rolling, the GM frames the situation:
 
 **Position** (how dangerous is this?)
+
 - **Controlled** -- safe approach, minor consequences on failure
 - **Risky** -- standard stakes (default)
 - **Desperate** -- high danger, severe consequences
 
 **Effect** (how much do you accomplish?)
+
 - **Limited** -- partial progress even on success
 - **Standard** -- full intended result (default)
 - **Great** -- bonus effects beyond expectation
@@ -168,22 +170,22 @@ Before rolling, the GM frames the situation:
 
 On partial success or failure, the system suggests contextual GM moves based on position:
 
-| Position | Suggested Moves |
-|----------|----------------|
-| Controlled | Drain resources, reveal unwelcome truth |
-| Risky | Inflict harm, put someone in a spot, tick clock, offer hard bargain |
-| Desperate | Severe harm, use their flaw, turn their move against them |
+| Position   | Suggested Moves                                                     |
+| ---------- | ------------------------------------------------------------------- |
+| Controlled | Drain resources, reveal unwelcome truth                             |
+| Risky      | Inflict harm, put someone in a spot, tick clock, offer hard bargain |
+| Desperate  | Severe harm, use their flaw, turn their move against them           |
 
 ### Stress System
 
 Characters track stress (max 9) as a meta-currency for player agency:
 
-| Action | Cost | Effect |
-|--------|------|--------|
-| **Push** | 2 stress | +1d6 bonus after failure or partial |
-| **Resist** | 1-3 stress | Reduce consequence severity |
-| **Flashback** | 2 stress | Retroactive preparation scene |
-| **Trauma** | -- | Triggered when stress exceeds max |
+| Action        | Cost       | Effect                              |
+| ------------- | ---------- | ----------------------------------- |
+| **Push**      | 2 stress   | +1d6 bonus after failure or partial |
+| **Resist**    | 1-3 stress | Reduce consequence severity         |
+| **Flashback** | 2 stress   | Retroactive preparation scene       |
+| **Trauma**    | --         | Triggered when stress exceeds max   |
 
 ### Situation Clocks
 
@@ -197,26 +199,26 @@ Clocks create mounting tension. They auto-tick on partial/failure outcomes:
 
 116 tools organized by domain:
 
-| Domain | Count | Examples |
-|--------|-------|---------|
-| Dice & Tests | 2 | `roll_dice`, `roll_test` |
-| Stress | 5 | `push_roll`, `resist_consequence`, `flashback` |
-| Characters | 5 | `create_character`, `update_character` |
-| Sessions | 6 | `create_session`, `add_note`, `search_notes` |
-| Combat | 8 | `start_combat`, `attack`, `next_turn` |
-| Time | 5 | `advance_time`, `add_deadline` |
-| Players | 6 | `create_player`, `assign_character` |
-| Turns | 8 | `start_turns`, `request_player_input` |
-| World Generation | 11 | `generate_world_seed`, `generate_npcs`, `generate_situations` |
-| World Packs | 14 | `load_world_pack`, `validate_world_pack` |
-| Clocks | 6 | `start_situation_clock`, `tick_clock` |
-| Leads & Clues | 10 | `reveal_lead`, `suggest_lead_opportunity`, `create_portable_clue` |
-| Relationships | 5 | `update_relationship`, `get_npc_disposition` |
-| Investigation | 8 | `add_evidence`, `test_hypothesis` |
-| Scene & Encounters | 6 | `analyze_scene`, `generate_encounter` |
-| Engagement | 4 | `personalize_content`, `treasurify_information` |
-| Lookup | 2 | `quick_research`, `batch_lookup` |
-| GM Guidance | 1 | `get_gm_guidance` (5 modes) |
+| Domain             | Count | Examples                                                          |
+| ------------------ | ----- | ----------------------------------------------------------------- |
+| Dice & Tests       | 2     | `roll_dice`, `roll_test`                                          |
+| Stress             | 5     | `push_roll`, `resist_consequence`, `flashback`                    |
+| Characters         | 5     | `create_character`, `update_character`                            |
+| Sessions           | 6     | `create_session`, `add_note`, `search_notes`                      |
+| Combat             | 8     | `start_combat`, `attack`, `next_turn`                             |
+| Time               | 5     | `advance_time`, `add_deadline`                                    |
+| Players            | 6     | `create_player`, `assign_character`                               |
+| Turns              | 8     | `start_turns`, `request_player_input`                             |
+| World Generation   | 11    | `generate_world_seed`, `generate_npcs`, `generate_situations`     |
+| World Packs        | 14    | `load_world_pack`, `validate_world_pack`                          |
+| Clocks             | 6     | `start_situation_clock`, `tick_clock`                             |
+| Leads & Clues      | 10    | `reveal_lead`, `suggest_lead_opportunity`, `create_portable_clue` |
+| Relationships      | 5     | `update_relationship`, `get_npc_disposition`                      |
+| Investigation      | 8     | `add_evidence`, `test_hypothesis`                                 |
+| Scene & Encounters | 6     | `analyze_scene`, `generate_encounter`                             |
+| Engagement         | 4     | `personalize_content`, `treasurify_information`                   |
+| Lookup             | 2     | `quick_research`, `batch_lookup`                                  |
+| GM Guidance        | 1     | `get_gm_guidance` (5 modes)                                       |
 
 See [CLAUDE.md](CLAUDE.md) for the complete tool reference.
 
@@ -262,17 +264,17 @@ The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph
 
 ### Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Next.js 15, React 19, Tailwind CSS 4 |
-| PWA | Web App Manifest, Service Worker (`/sw.js`), self-hosted fonts |
-| Chat | CopilotKit |
-| Agent | LangGraph, LangChain, Claude |
-| Design System | GlyphKit (`@rpg-mcp/mythx-theme`) |
-| Validation | Zod (all schemas, no `any` types) |
-| Build | Turbo, Tsup, pnpm workspaces |
-| Testing | Vitest, Storybook, Playwright |
-| Type Checking | tsgo (native TypeScript compiler) |
+| Layer         | Technology                                                     |
+| ------------- | -------------------------------------------------------------- |
+| Frontend      | Next.js 15, React 19, Tailwind CSS 4                           |
+| PWA           | Web App Manifest, Service Worker (`/sw.js`), self-hosted fonts |
+| Chat          | CopilotKit                                                     |
+| Agent         | LangGraph, LangChain, Claude                                   |
+| Design System | GlyphKit (`@mythxengine/mythx-theme`)                          |
+| Validation    | Zod (all schemas, no `any` types)                              |
+| Build         | Turbo, Tsup, pnpm workspaces                                   |
+| Testing       | Vitest, Storybook, Playwright                                  |
+| Type Checking | tsgo (native TypeScript compiler)                              |
 
 ### Design Principles
 
@@ -285,26 +287,26 @@ The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph
 
 ## Documentation
 
-| Document | Description |
-|----------|-------------|
-| [CLAUDE.md](CLAUDE.md) | Complete tool reference (116 tools) |
-| [Quick Start](docs/quick-start.md) | 10-minute setup guide |
-| [Architecture Patterns](docs/architecture-patterns.md) | Design decisions |
-| [Play Flow](docs/play-flow-diagram.md) | Session flow visualization |
-| [GM Mastery 101](docs/gm/gm-mastery-101.md) | How the AI GM runs games |
-| [Agent Architecture](docs/dev/langgraph/rpgagent-architecture.md) | LangGraph agent design |
-| [Design System](docs/dev/design-system.md) | GlyphKit tokens and themes |
-| [Storybook Guide](docs/dev/storybook-guide.md) | Component documentation |
-| [Prompt Engineering](docs/prompt-engineering/) | Writing and managing prompts |
+| Document                                                          | Description                         |
+| ----------------------------------------------------------------- | ----------------------------------- |
+| [CLAUDE.md](CLAUDE.md)                                            | Complete tool reference (116 tools) |
+| [Quick Start](docs/quick-start.md)                                | 10-minute setup guide               |
+| [Architecture Patterns](docs/architecture-patterns.md)            | Design decisions                    |
+| [Play Flow](docs/play-flow-diagram.md)                            | Session flow visualization          |
+| [GM Mastery 101](docs/gm/gm-mastery-101.md)                       | How the AI GM runs games            |
+| [Agent Architecture](docs/dev/langgraph/rpgagent-architecture.md) | LangGraph agent design              |
+| [Design System](docs/dev/design-system.md)                        | GlyphKit tokens and themes          |
+| [Storybook Guide](docs/dev/storybook-guide.md)                    | Component documentation             |
+| [Prompt Engineering](docs/prompt-engineering/)                    | Writing and managing prompts        |
 
 ## Environment Variables
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `ANTHROPIC_API_KEY` | Claude API key for the AI GM | Yes |
-| `RPG_MCP_DATA_DIR` | Session data directory | No (default: `./data`) |
-| `LANGFUSE_PUBLIC_KEY` | Langfuse observability | No |
-| `LANGFUSE_SECRET_KEY` | Langfuse observability | No |
+| Variable              | Description                  | Required               |
+| --------------------- | ---------------------------- | ---------------------- |
+| `ANTHROPIC_API_KEY`   | Claude API key for the AI GM | Yes                    |
+| `RPG_MCP_DATA_DIR`    | Session data directory       | No (default: `./data`) |
+| `LANGFUSE_PUBLIC_KEY` | Langfuse observability       | No                     |
+| `LANGFUSE_SECRET_KEY` | Langfuse observability       | No                     |
 
 ## License
 

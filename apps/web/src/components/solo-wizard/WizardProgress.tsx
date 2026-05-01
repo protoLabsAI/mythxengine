@@ -1,7 +1,7 @@
 "use client";
 
-import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
-import { Icon } from "@rpg-mcp/mythx-theme";
+import { PixelButton } from "@mythxengine/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { WIZARD_STEPS, canNavigateToStep, type WizardState, type WizardStep } from "./types";
 
@@ -31,17 +31,10 @@ export interface WizardProgressProps {
  * />
  * ```
  */
-export function WizardProgress({
-  state,
-  onStepClick,
-  className,
-}: WizardProgressProps) {
+export function WizardProgress({ state, onStepClick, className }: WizardProgressProps) {
   return (
     <nav
-      className={cn(
-        "flex items-center justify-center gap-2 sm:gap-4",
-        className
-      )}
+      className={cn("flex items-center justify-center gap-2 sm:gap-4", className)}
       aria-label="Wizard progress"
     >
       {WIZARD_STEPS.map((stepDef, index) => {
@@ -66,9 +59,7 @@ export function WizardProgress({
                   "ring-2 ring-(--accent)/50 ring-offset-1 ring-offset-(--background)",
                 ],
                 // Pending state
-                !isCompleted && !isCurrent && [
-                  "bg-(--surface) border-(--foreground-muted)/30",
-                ],
+                !isCompleted && !isCurrent && ["bg-(--surface) border-(--foreground-muted)/30"],
                 // Hover state for clickable
                 isClickable && "group-hover:border-(--accent)/70"
               )}
@@ -84,9 +75,7 @@ export function WizardProgress({
                 <Icon
                   name={stepDef.icon}
                   size="sm"
-                  className={cn(
-                    isCurrent ? "text-(--accent)" : "text-(--foreground-muted)"
-                  )}
+                  className={cn(isCurrent ? "text-(--accent)" : "text-(--foreground-muted)")}
                   aria-hidden
                 />
               )}

@@ -5,12 +5,12 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Trauma } from "@rpg-mcp/types";
+import { defineSharedTool, type Trauma } from "@mythxengine/types";
 import {
   executeFlashback as engineFlashback,
   ensureStressTracker,
   FLASHBACK_COST,
-} from "@rpg-mcp/engine";
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 

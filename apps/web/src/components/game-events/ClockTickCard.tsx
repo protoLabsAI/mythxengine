@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { ClockDisplay } from "@/components/game/ClockDisplay";
 import type { Clock } from "@/contexts/GameStateContext";
 import { cn } from "@/lib/utils";

@@ -14,7 +14,11 @@
  */
 
 import { NextResponse } from "next/server";
-import { getDb, findPushSubscriptionsByUser, deletePushSubscriptionById } from "@rpg-mcp/storage";
+import {
+  getDb,
+  findPushSubscriptionsByUser,
+  deletePushSubscriptionById,
+} from "@mythxengine/storage";
 import webpush from "web-push";
 import { z } from "zod";
 

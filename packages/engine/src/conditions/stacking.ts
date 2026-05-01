@@ -11,7 +11,7 @@ import type {
   Effect,
   EffectType,
   GameTime,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { compareGameTime } from "../time/expiration.js";
 
 /**
@@ -103,9 +103,7 @@ export function addCondition(options: AddConditionOptions): AddConditionResult {
  * @param options - Remove options
  * @returns Result with updated conditions array
  */
-export function removeCondition(
-  options: RemoveConditionOptions
-): RemoveConditionResult {
+export function removeCondition(options: RemoveConditionOptions): RemoveConditionResult {
   const { conditions, conditionId } = options;
 
   const index = conditions.findIndex((c) => c.id === conditionId);
@@ -136,10 +134,7 @@ export function removeCondition(
  * @param conditionId - Condition ID to remove
  * @returns Updated conditions array
  */
-export function removeAllConditionsById(
-  conditions: Condition[],
-  conditionId: string
-): Condition[] {
+export function removeAllConditionsById(conditions: Condition[], conditionId: string): Condition[] {
   return conditions.filter((c) => c.id !== conditionId);
 }
 
@@ -150,10 +145,7 @@ export function removeAllConditionsById(
  * @param currentTime - Current game time
  * @returns true if the condition has expired
  */
-export function isConditionExpired(
-  condition: Condition,
-  currentTime: GameTime
-): boolean {
+export function isConditionExpired(condition: Condition, currentTime: GameTime): boolean {
   // Permanent conditions never expire
   if (condition.duration === "permanent") {
     return false;
@@ -180,10 +172,7 @@ export function isConditionExpired(
  * @param currentTime - Current game time
  * @returns Only conditions that haven't expired
  */
-export function getActiveConditions(
-  conditions: Condition[],
-  currentTime: GameTime
-): Condition[] {
+export function getActiveConditions(conditions: Condition[], currentTime: GameTime): Condition[] {
   return conditions.filter((c) => !isConditionExpired(c, currentTime));
 }
 
@@ -198,9 +187,7 @@ export function getConditionsWithEffect(
   conditions: Condition[],
   effectType: EffectType
 ): Condition[] {
-  return conditions.filter((c) =>
-    c.effects.some((e) => e.type === effectType)
-  );
+  return conditions.filter((c) => c.effects.some((e) => e.type === effectType));
 }
 
 /**
@@ -234,14 +221,9 @@ export function getEffectsOfType<T extends EffectType>(
  * @param ability - Ability name to sum modifiers for
  * @returns Total modifier (can be negative)
  */
-export function getTotalAbilityModifier(
-  conditions: Condition[],
-  ability: AbilityName
-): number {
+export function getTotalAbilityModifier(conditions: Condition[], ability: AbilityName): number {
   const effects = getEffectsOfType(conditions, "MODIFY_ABILITY");
-  return effects
-    .filter((e) => e.ability === ability)
-    .reduce((sum, e) => sum + e.amount, 0);
+  return effects.filter((e) => e.ability === ability).reduce((sum, e) => sum + e.amount, 0);
 }
 
 /**
@@ -251,14 +233,9 @@ export function getTotalAbilityModifier(
  * @param skillId - Skill ID to sum modifiers for
  * @returns Total modifier (can be negative)
  */
-export function getTotalSkillModifier(
-  conditions: Condition[],
-  skillId: string
-): number {
+export function getTotalSkillModifier(conditions: Condition[], skillId: string): number {
   const effects = getEffectsOfType(conditions, "MODIFY_SKILL");
-  return effects
-    .filter((e) => e.skillId === skillId)
-    .reduce((sum, e) => sum + e.amount, 0);
+  return effects.filter((e) => e.skillId === skillId).reduce((sum, e) => sum + e.amount, 0);
 }
 
 /**
@@ -268,10 +245,7 @@ export function getTotalSkillModifier(
  * @param scope - Scope to check for
  * @returns true if any condition grants advantage for the scope
  */
-export function hasAdvantage(
-  conditions: Condition[],
-  scope: AdvantageScope
-): boolean {
+export function hasAdvantage(conditions: Condition[], scope: AdvantageScope): boolean {
   const effects = getEffectsOfType(conditions, "GRANT_ADVANTAGE");
   return effects.some((e) => e.scope === "all" || e.scope === scope);
 }
@@ -283,10 +257,7 @@ export function hasAdvantage(
  * @param scope - Scope to check for
  * @returns true if any condition grants disadvantage for the scope
  */
-export function hasDisadvantage(
-  conditions: Condition[],
-  scope: AdvantageScope
-): boolean {
+export function hasDisadvantage(conditions: Condition[], scope: AdvantageScope): boolean {
   const effects = getEffectsOfType(conditions, "GRANT_DISADVANTAGE");
   return effects.some((e) => e.scope === "all" || e.scope === scope);
 }
@@ -307,10 +278,7 @@ export function getResistance(
   // Single-pass: find both the matching effect and its source condition
   for (const condition of conditions) {
     for (const effect of condition.effects) {
-      if (
-        effect.type === "RESISTANCE" &&
-        effect.damageType.toLowerCase() === damageTypeLower
-      ) {
+      if (effect.type === "RESISTANCE" && effect.damageType.toLowerCase() === damageTypeLower) {
         return {
           multiplier: effect.multiplier ?? 0.5,
           source: condition.name,
@@ -338,10 +306,7 @@ export function getVulnerability(
   // Single-pass: find both the matching effect and its source condition
   for (const condition of conditions) {
     for (const effect of condition.effects) {
-      if (
-        effect.type === "VULNERABILITY" &&
-        effect.damageType.toLowerCase() === damageTypeLower
-      ) {
+      if (effect.type === "VULNERABILITY" && effect.damageType.toLowerCase() === damageTypeLower) {
         return {
           multiplier: effect.multiplier ?? 2,
           source: condition.name,
@@ -369,10 +334,7 @@ export function tickConditionDurations(conditions: Condition[]): {
 
   for (const condition of conditions) {
     // Permanent or until_rest don't tick
-    if (
-      condition.duration === "permanent" ||
-      condition.duration === "until_rest"
-    ) {
+    if (condition.duration === "permanent" || condition.duration === "until_rest") {
       updated.push(condition);
       continue;
     }

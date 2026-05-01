@@ -5,11 +5,7 @@
  */
 
 import { z } from "zod";
-import {
-  defineSharedTool,
-  gameTimeToMinutes,
-  formatDuration,
-} from "@rpg-mcp/types";
+import { defineSharedTool, gameTimeToMinutes, formatDuration } from "@mythxengine/types";
 import { formatGameTime } from "./helpers.js";
 
 /**
@@ -19,9 +15,7 @@ export const CheckClockTriggersInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
 });
 
-export type CheckClockTriggersInput = z.infer<
-  typeof CheckClockTriggersInputSchema
->;
+export type CheckClockTriggersInput = z.infer<typeof CheckClockTriggersInputSchema>;
 
 /**
  * Output type for check_clock_triggers
@@ -71,8 +65,7 @@ function isTimeTrigger(trigger: unknown): trigger is TimeTrigger {
  */
 export const checkClockTriggersTool = defineSharedTool({
   name: "check_clock_triggers",
-  description:
-    "Check if any time-based clock stages have triggered based on current game time.",
+  description: "Check if any time-based clock stages have triggered based on current game time.",
   inputSchema: CheckClockTriggersInputSchema,
 
   handler: async (input, ctx): Promise<CheckClockTriggersOutput> => {
@@ -109,8 +102,7 @@ export const checkClockTriggersTool = defineSharedTool({
 
         // Use type guard instead of unsafe cast
         if (isTimeTrigger(stage.trigger)) {
-          const minutesUntilTrigger =
-            stage.trigger.minutesFromStart - elapsedMinutes;
+          const minutesUntilTrigger = stage.trigger.minutesFromStart - elapsedMinutes;
 
           if (minutesUntilTrigger <= 0) {
             // This stage has triggered!

@@ -1,5 +1,5 @@
 /**
- * Type declarations for @rpg-mcp/agents/system-prompt
+ * Type declarations for @mythxengine/agents/system-prompt
  *
  * The system-prompt module is the canonical implementation for assembling
  * the gameplay system prompt. Both apps/web /api/chat (streamText) and

@@ -103,16 +103,16 @@ importers:
       '@langchain/langgraph-checkpoint':
         specifier: ^1.0.0
         version: 1.0.0(@langchain/core@1.1.18(@opentelemetry/api@1.9.0)(@opentelemetry/sdk-trace-base@2.6.1(@opentelemetry/api@1.9.0))(openai@6.31.0(ws@8.19.0(bufferutil@4.1.0)(utf-8-validate@6.0.6))(zod@3.25.76)))
-      '@rpg-mcp/agents':
+      '@mythxengine/agents':
         specifier: workspace:*
         version: link:../../packages/agents
-      '@rpg-mcp/mcp-server':
+      '@mythxengine/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
-      '@rpg-mcp/tools':
+      '@mythxengine/tools':
         specifier: workspace:*
         version: link:../../packages/tools
-      '@rpg-mcp/types':
+      '@mythxengine/types':
         specifier: workspace:*
         version: link:../../packages/types
       zod:
@@ -164,33 +164,33 @@ importers:
       '@langfuse/tracing':
         specifier: ^5
         version: 5.0.1(@opentelemetry/api@1.9.0)
+      '@mythxengine/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
+      '@mythxengine/mcp-server':
+        specifier: workspace:*
+        version: link:../../packages/mcp-server
+      '@mythxengine/mythx-theme':
+        specifier: workspace:*
+        version: link:../../packages/mythx-theme
+      '@mythxengine/prompts':
+        specifier: workspace:*
+        version: link:../../packages/prompts
+      '@mythxengine/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
+      '@mythxengine/tools':
+        specifier: workspace:*
+        version: link:../../packages/tools
+      '@mythxengine/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      '@mythxengine/worlds':
+        specifier: workspace:*
+        version: link:../../packages/worlds
       '@opentelemetry/sdk-trace-node':
         specifier: ^2
         version: 2.6.1(@opentelemetry/api@1.9.0)
-      '@rpg-mcp/agents':
-        specifier: workspace:*
-        version: link:../../packages/agents
-      '@rpg-mcp/mcp-server':
-        specifier: workspace:*
-        version: link:../../packages/mcp-server
-      '@rpg-mcp/mythx-theme':
-        specifier: workspace:*
-        version: link:../../packages/mythx-theme
-      '@rpg-mcp/prompts':
-        specifier: workspace:*
-        version: link:../../packages/prompts
-      '@rpg-mcp/storage':
-        specifier: workspace:*
-        version: link:../../packages/storage
-      '@rpg-mcp/tools':
-        specifier: workspace:*
-        version: link:../../packages/tools
-      '@rpg-mcp/types':
-        specifier: workspace:*
-        version: link:../../packages/types
-      '@rpg-mcp/worlds':
-        specifier: workspace:*
-        version: link:../../packages/worlds
       '@tanstack/react-virtual':
         specifier: ^3.13.23
         version: 3.13.23(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -345,19 +345,19 @@ importers:
       '@langfuse/langchain':
         specifier: ^5
         version: 5.0.1(@langchain/core@1.1.18(@opentelemetry/api@1.9.0)(@opentelemetry/sdk-trace-base@2.6.1(@opentelemetry/api@1.9.0))(openai@6.31.0(ws@8.19.0(bufferutil@4.1.0)(utf-8-validate@6.0.6))(zod@3.25.76)))(@opentelemetry/api@1.9.0)
-      '@rpg-mcp/engine':
+      '@mythxengine/engine':
         specifier: workspace:*
         version: link:../engine
-      '@rpg-mcp/prompts':
+      '@mythxengine/prompts':
         specifier: workspace:*
         version: link:../prompts
-      '@rpg-mcp/tools':
+      '@mythxengine/tools':
         specifier: workspace:*
         version: link:../tools
-      '@rpg-mcp/types':
+      '@mythxengine/types':
         specifier: workspace:*
         version: link:../types
-      '@rpg-mcp/worlds':
+      '@mythxengine/worlds':
         specifier: workspace:*
         version: link:../worlds
       deepagents:
@@ -388,7 +388,7 @@ importers:
 
   packages/engine:
     dependencies:
-      '@rpg-mcp/types':
+      '@mythxengine/types':
         specifier: workspace:*
         version: link:../types
     devDependencies:
@@ -407,19 +407,19 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.0.0
         version: 1.25.3(@cfworker/json-schema@4.1.1)(hono@4.11.7)(zod@3.25.76)
-      '@rpg-mcp/engine':
+      '@mythxengine/engine':
         specifier: workspace:*
         version: link:../engine
-      '@rpg-mcp/storage':
+      '@mythxengine/storage':
         specifier: workspace:*
         version: link:../storage
-      '@rpg-mcp/tools':
+      '@mythxengine/tools':
         specifier: workspace:*
         version: link:../tools
-      '@rpg-mcp/types':
+      '@mythxengine/types':
         specifier: workspace:*
         version: link:../types
-      '@rpg-mcp/worlds':
+      '@mythxengine/worlds':
         specifier: workspace:*
         version: link:../worlds
       lodash-es:
@@ -509,10 +509,10 @@ importers:
 
   packages/storage:
     dependencies:
-      '@rpg-mcp/types':
+      '@mythxengine/types':
         specifier: workspace:*
         version: link:../types
-      '@rpg-mcp/worlds':
+      '@mythxengine/worlds':
         specifier: workspace:*
         version: link:../worlds
       better-sqlite3:
@@ -537,13 +537,13 @@ importers:
 
   packages/tools:
     dependencies:
-      '@rpg-mcp/engine':
+      '@mythxengine/engine':
         specifier: workspace:*
         version: link:../engine
-      '@rpg-mcp/types':
+      '@mythxengine/types':
         specifier: workspace:*
         version: link:../types
-      '@rpg-mcp/worlds':
+      '@mythxengine/worlds':
         specifier: workspace:*
         version: link:../worlds
       lodash-es:
@@ -593,7 +593,7 @@ importers:
 
   packages/worlds:
     dependencies:
-      '@rpg-mcp/types':
+      '@mythxengine/types':
         specifier: workspace:*
         version: link:../types
       zod:

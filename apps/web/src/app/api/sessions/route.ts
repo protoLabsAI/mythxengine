@@ -8,8 +8,8 @@ import {
   getWorldMeta,
   sessionExists,
   SqliteSessionManager,
-} from "@rpg-mcp/storage";
-import { createEmptySession } from "@rpg-mcp/types";
+} from "@mythxengine/storage";
+import { createEmptySession } from "@mythxengine/types";
 
 import { DB_PATH } from "@/lib/data-paths";
 

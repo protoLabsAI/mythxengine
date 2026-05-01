@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { arrowVariants } from "@rpg-mcp/mythx-theme/motion";
+import { arrowVariants } from "@mythxengine/mythx-theme/motion";
 
 interface MenuCursorProps {
   isSelected: boolean;

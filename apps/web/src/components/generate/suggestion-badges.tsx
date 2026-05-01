@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 
 interface Suggestion {

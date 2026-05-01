@@ -1,5 +1,5 @@
 /**
- * Type declarations for @rpg-mcp/agents/config
+ * Type declarations for @mythxengine/agents/config
  *
  * Covers both the LangChain-based model helpers (llm-config.ts)
  * and the provider-agnostic schema/loader (llm-config-schema.ts).

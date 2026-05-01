@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, createInitialGameTime, type GameTime } from "@rpg-mcp/types";
+import { defineSharedTool, createInitialGameTime, type GameTime } from "@mythxengine/types";
 
 /**
  * Input schema for set_time

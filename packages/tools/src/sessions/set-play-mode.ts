@@ -8,7 +8,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 export const SetPlayModeInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),

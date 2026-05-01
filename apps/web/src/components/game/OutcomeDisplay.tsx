@@ -1,11 +1,11 @@
 "use client";
 
-import { PixelMotion, PixelCard } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion, PixelCard } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { OutcomeBadge, PositionBadge, EffectBadge, isSuccessful } from "./OutcomeBadge";
 import { GMMovesSuggestion } from "./GMMovesSuggestion";
 import { DiceRollInline } from "./DiceDisplay";
-import type { OutcomeType, Position, EffectLevel, GMMove } from "@rpg-mcp/types";
+import type { OutcomeType, Position, EffectLevel, GMMove } from "@mythxengine/types";
 
 /**
  * Roll result data for display

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Condition, GameTime } from "@rpg-mcp/types";
+import type { Condition, GameTime } from "@mythxengine/types";
 import {
   addCondition,
   removeCondition,
@@ -234,10 +234,13 @@ describe("getEffectsOfType", () => {
 
 describe("getTotalAbilityModifier", () => {
   it("sums modifiers for a specific ability", () => {
-    const conditions = [wounded, makeCondition({
-      id: "bonus",
-      effects: [{ type: "MODIFY_ABILITY", ability: "STR", amount: 2 }],
-    })];
+    const conditions = [
+      wounded,
+      makeCondition({
+        id: "bonus",
+        effects: [{ type: "MODIFY_ABILITY", ability: "STR", amount: 2 }],
+      }),
+    ];
 
     const result = getTotalAbilityModifier(conditions, "STR");
     expect(result).toBe(1); // -1 + 2
@@ -363,11 +366,7 @@ describe("tickConditionDurations", () => {
 
 describe("clearRestConditions", () => {
   it("removes until_rest conditions", () => {
-    const { conditions, cleared } = clearRestConditions([
-      wounded,
-      blessed,
-      fireResistant,
-    ]);
+    const { conditions, cleared } = clearRestConditions([wounded, blessed, fireResistant]);
 
     expect(conditions).toHaveLength(2);
     expect(cleared).toHaveLength(1);

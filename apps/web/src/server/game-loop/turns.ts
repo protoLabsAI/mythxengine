@@ -11,10 +11,10 @@
  * This module adds the enforcement and event layer on top.
  */
 
-import { getDb, getSessionState, getSessionMeta } from "@rpg-mcp/storage";
+import { getDb, getSessionState, getSessionMeta } from "@mythxengine/storage";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { DB_PATH } from "../../lib/data-paths";
-import type { TurnState } from "@rpg-mcp/types";
+import type { TurnState } from "@mythxengine/types";
 
 // ============================================================================
 // Internal types
@@ -131,9 +131,7 @@ export function buildTurnSnapshot(sessionId: string): TurnSnapshot | null {
       };
     });
 
-    const currentPlayer = turns.currentPlayerId
-      ? players[turns.currentPlayerId]
-      : null;
+    const currentPlayer = turns.currentPlayerId ? players[turns.currentPlayerId] : null;
 
     // Collect pending action info for the current player
     const pendingAction = turns.currentPlayerId
@@ -152,11 +150,7 @@ export function buildTurnSnapshot(sessionId: string): TurnSnapshot | null {
       pendingChoices: pendingAction?.choices,
     };
   } catch (err) {
-    console.error(
-      "[Turns] Failed to build turn snapshot for session",
-      sessionId,
-      err
-    );
+    console.error("[Turns] Failed to build turn snapshot for session", sessionId, err);
     return null;
   }
 }
@@ -175,10 +169,7 @@ export function buildTurnSnapshot(sessionId: string): TurnSnapshot | null {
 export function publishTurnChanged(sessionId: string): void {
   const snapshot = buildTurnSnapshot(sessionId);
   if (!snapshot) {
-    console.warn(
-      "[Turns] Cannot publish TURN_CHANGED — session not found:",
-      sessionId
-    );
+    console.warn("[Turns] Cannot publish TURN_CHANGED — session not found:", sessionId);
     return;
   }
 
@@ -187,13 +178,7 @@ export function publishTurnChanged(sessionId: string): void {
 
   eventBus.publish(
     channel,
-    createEvent(
-      "TURN_CHANGED",
-      channel,
-      { turnSnapshot: snapshot },
-      { type: "server" },
-      sessionId
-    )
+    createEvent("TURN_CHANGED", channel, { turnSnapshot: snapshot }, { type: "server" }, sessionId)
   );
 
   console.log(
@@ -232,10 +217,7 @@ export interface TurnCheckResult {
  * @param actorId   - The player ID submitting the action
  * @returns TurnCheckResult with allowed flag and optional rejection reason
  */
-export function checkTurnAllowed(
-  sessionId: string,
-  actorId: string
-): TurnCheckResult {
+export function checkTurnAllowed(sessionId: string, actorId: string): TurnCheckResult {
   try {
     const db = getDb(DB_PATH);
     const stateJson = getSessionState(db, sessionId);
@@ -275,13 +257,7 @@ export function checkTurnAllowed(
       currentPlayerName,
     };
   } catch (err) {
-    console.error(
-      "[Turns] Failed to check turn for session",
-      sessionId,
-      "actor",
-      actorId,
-      err
-    );
+    console.error("[Turns] Failed to check turn for session", sessionId, "actor", actorId, err);
     // On error, allow the action (fail open to avoid blocking gameplay)
     return { allowed: true };
   }

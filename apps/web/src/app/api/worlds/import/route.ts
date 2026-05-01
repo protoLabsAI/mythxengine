@@ -12,7 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, worldExists, createWorldStub, updateWorldGeneration } from "@rpg-mcp/storage";
+import { getDb, worldExists, createWorldStub, updateWorldGeneration } from "@mythxengine/storage";
 import { z } from "zod";
 // Inline world pack validation (replaces deleted world-pack-importer.ts)
 interface WorldPackFile {

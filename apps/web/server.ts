@@ -19,7 +19,7 @@ import { parse } from "url";
 import next from "next";
 import { WebSocketServer, WebSocket } from "ws";
 import { z } from "zod";
-import { getDb, getSessionMeta } from "@rpg-mcp/storage";
+import { getDb, getSessionMeta } from "@mythxengine/storage";
 import { join } from "path";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
@@ -329,7 +329,7 @@ app.prepare().then(async () => {
     });
 
     // Subscribe to game event channels so tool emitters reach WS clients
-    // These channels are used by @rpg-mcp/tools emitters (emitDiceRolled,
+    // These channels are used by @mythxengine/tools emitters (emitDiceRolled,
     // emitCharacterUpdated, emitCombatEvent, etc.) and the narrator service.
     const forwardToWs = (event: BusEvent) => {
       if (ws.readyState === WebSocket.OPEN) {

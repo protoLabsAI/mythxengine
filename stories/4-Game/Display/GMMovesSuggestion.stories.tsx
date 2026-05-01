@@ -6,7 +6,7 @@ import {
   getSuggestedMoves,
 } from "@/components/game/GMMovesSuggestion";
 import { OutcomeBadge } from "@/components/game/OutcomeBadge";
-import type { GMMove, OutcomeType, Position } from "@rpg-mcp/types";
+import type { GMMove, OutcomeType, Position } from "@mythxengine/types";
 
 /**
  * GMMovesSuggestion displays suggested GM moves based on outcome and position.
@@ -165,29 +165,17 @@ export const Variants: Story = {
     <div className="space-y-6 max-w-md">
       <div>
         <div className="text-xs text-gray-400 mb-2">Compact</div>
-        <GMMovesSuggestion
-          outcome="failure"
-          position="risky"
-          variant="compact"
-        />
+        <GMMovesSuggestion outcome="failure" position="risky" variant="compact" />
       </div>
 
       <div>
         <div className="text-xs text-gray-400 mb-2">Default</div>
-        <GMMovesSuggestion
-          outcome="failure"
-          position="risky"
-          variant="default"
-        />
+        <GMMovesSuggestion outcome="failure" position="risky" variant="default" />
       </div>
 
       <div>
         <div className="text-xs text-gray-400 mb-2">Expanded</div>
-        <GMMovesSuggestion
-          outcome="failure"
-          position="risky"
-          variant="expanded"
-        />
+        <GMMovesSuggestion outcome="failure" position="risky" variant="expanded" />
       </div>
     </div>
   ),
@@ -206,9 +194,7 @@ export const SuccessNoMoves: Story = {
           <OutcomeBadge outcome="critical_success" variant="compact" />
         </div>
         <GMMovesSuggestion outcome="critical_success" position="risky" />
-        <div className="text-xs text-gray-500 mt-2">
-          (No GM moves suggested for full success)
-        </div>
+        <div className="text-xs text-gray-500 mt-2">(No GM moves suggested for full success)</div>
       </div>
 
       <div className="p-4 bg-gray-800 rounded-lg">
@@ -216,9 +202,7 @@ export const SuccessNoMoves: Story = {
           <OutcomeBadge outcome="success" variant="compact" />
         </div>
         <GMMovesSuggestion outcome="success" position="risky" />
-        <div className="text-xs text-gray-500 mt-2">
-          (No GM moves suggested for full success)
-        </div>
+        <div className="text-xs text-gray-500 mt-2">(No GM moves suggested for full success)</div>
       </div>
     </div>
   ),
@@ -344,9 +328,7 @@ export const RollResultWithGuidance: Story = {
   render: () => (
     <div className="p-4 bg-gray-800 rounded-lg max-w-md">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-medium text-gray-200">
-          Stealth Check
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200">Stealth Check</h3>
         <OutcomeBadge outcome="partial" />
       </div>
 
@@ -393,16 +375,12 @@ export const MoveMatrix: Story = {
 
     return (
       <div className="p-4 bg-gray-800 rounded-lg">
-        <h3 className="text-sm font-medium text-gray-200 mb-4">
-          GM Move Matrix
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200 mb-4">GM Move Matrix</h3>
 
         <div className="space-y-6">
           {positions.map((pos) => (
             <div key={pos}>
-              <h4 className="text-xs text-gray-400 uppercase mb-2 capitalize">
-                {pos} Position
-              </h4>
+              <h4 className="text-xs text-gray-400 uppercase mb-2 capitalize">{pos} Position</h4>
               <div className="space-y-2">
                 {outcomes.map((outcome) => {
                   const moves = getSuggestedMoves(outcome, pos);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { GameTime, Deadline } from "@rpg-mcp/types";
+import type { GameTime, Deadline } from "@mythxengine/types";
 import {
   gameTimeToMinutes,
   minutesToGameTime,
@@ -295,44 +295,44 @@ describe("sortDeadlinesBySoonest", () => {
 
 describe("formatTimeRemaining", () => {
   it("formats expired", () => {
-    expect(formatTimeRemaining({ totalMinutes: -10, days: 0, hours: 0, minutes: 0, expired: true }))
-      .toBe("expired");
+    expect(
+      formatTimeRemaining({ totalMinutes: -10, days: 0, hours: 0, minutes: 0, expired: true })
+    ).toBe("expired");
   });
 
   it("formats minutes only", () => {
-    expect(formatTimeRemaining({ totalMinutes: 30, days: 0, hours: 0, minutes: 30, expired: false }))
-      .toBe("30m");
+    expect(
+      formatTimeRemaining({ totalMinutes: 30, days: 0, hours: 0, minutes: 30, expired: false })
+    ).toBe("30m");
   });
 
   it("formats hours and minutes", () => {
-    expect(formatTimeRemaining({ totalMinutes: 90, days: 0, hours: 1, minutes: 30, expired: false }))
-      .toBe("1h 30m");
+    expect(
+      formatTimeRemaining({ totalMinutes: 90, days: 0, hours: 1, minutes: 30, expired: false })
+    ).toBe("1h 30m");
   });
 
   it("formats days, hours, and minutes", () => {
-    expect(formatTimeRemaining({ totalMinutes: 1590, days: 1, hours: 2, minutes: 30, expired: false }))
-      .toBe("1d 2h 30m");
+    expect(
+      formatTimeRemaining({ totalMinutes: 1590, days: 1, hours: 2, minutes: 30, expired: false })
+    ).toBe("1d 2h 30m");
   });
 });
 
 describe("formatGameTime", () => {
   it("formats short style", () => {
-    expect(formatGameTime({ day: 1, hour: 14, minute: 30 }))
-      .toBe("Day 1, 2:30 PM");
+    expect(formatGameTime({ day: 1, hour: 14, minute: 30 })).toBe("Day 1, 2:30 PM");
   });
 
   it("formats long style", () => {
-    expect(formatGameTime({ day: 1, hour: 9, minute: 5 }, "long"))
-      .toBe("Day 1 at 9:05 AM");
+    expect(formatGameTime({ day: 1, hour: 9, minute: 5 }, "long")).toBe("Day 1 at 9:05 AM");
   });
 
   it("handles midnight", () => {
-    expect(formatGameTime({ day: 2, hour: 0, minute: 0 }))
-      .toBe("Day 2, 12:00 AM");
+    expect(formatGameTime({ day: 2, hour: 0, minute: 0 })).toBe("Day 2, 12:00 AM");
   });
 
   it("handles noon", () => {
-    expect(formatGameTime({ day: 1, hour: 12, minute: 0 }))
-      .toBe("Day 1, 12:00 PM");
+    expect(formatGameTime({ day: 1, hour: 12, minute: 0 })).toBe("Day 1, 12:00 PM");
   });
 });

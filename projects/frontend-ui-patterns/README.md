@@ -5,7 +5,8 @@ Research and patterns from comp exploration for `apps/web`.
 ## Status: In Progress
 
 ### Done
-- [x] **GlyphKit Design System** (`@rpg-mcp/mythx-theme`)
+
+- [x] **GlyphKit Design System** (`@mythxengine/mythx-theme`)
   - 5 genre themes (Fantasy, Sci-Fi, Paranoia, Horror, Dungeon)
   - Motion module with Framer Motion integration
   - Pixel-perfect animations with step-based easing
@@ -21,6 +22,7 @@ Research and patterns from comp exploration for `apps/web`.
 - [x] **Basic Chat Interface**
 
 ### Not Started
+
 - [ ] **Frontend React Contexts**
   - GameStateContext (session data, characters, combat)
   - EventBusContext (WebSocket, real-time events)
@@ -39,17 +41,18 @@ Research and patterns from comp exploration for `apps/web`.
 
 ## Quick Links
 
-| Document | Description |
-|----------|-------------|
-| [State Management](./state-management.md) | Multi-context architecture from rogue-borg |
-| [Game Components](./game-components.md) | UI components: HPBar, DiceDisplay, etc. |
-| [Interrupt System](./interrupt-system.md) | Player input forms and dialog handling |
+| Document                                  | Description                                      |
+| ----------------------------------------- | ------------------------------------------------ |
+| [State Management](./state-management.md) | Multi-context architecture from rogue-borg       |
+| [Game Components](./game-components.md)   | UI components: HPBar, DiceDisplay, etc.          |
+| [Interrupt System](./interrupt-system.md) | Player input forms and dialog handling           |
 | [Event-UI Mapping](./event-ui-mapping.md) | Maps EventBus events to UI components/animations |
-| [Reference Files](./reference-files.md) | Key files from comps to reference |
+| [Reference Files](./reference-files.md)   | Key files from comps to reference                |
 
 ## Source Comps Analyzed
 
 ### rogue-borg (`comps/rogue-borg`)
+
 **Best for:** Game UI components, state management, interrupt system
 
 - 50+ interrupt form components
@@ -58,12 +61,14 @@ Research and patterns from comp exploration for `apps/web`.
 - Full game UI: HPBar, DiceDisplay, CombatStatus, CharacterSheet
 
 Key paths:
+
 - `src/app/(frontend)/dashboard/context/` - Context providers
 - `src/app/(frontend)/dashboard/components/shared/` - Reusable game components
 - `src/app/(frontend)/dashboard/config/interruptConfig.tsx` - Interrupt type registry
 - `src/app/(frontend)/styles.css` - Color system
 
 ### rabbit-hole.io (`comps/rabbit-hole.io`)
+
 **Best for:** Role-based views, GM tools, real-time collaboration
 
 - Role separation: GMView, PlayerView, SharedView
@@ -72,11 +77,13 @@ Key paths:
 - Yjs/Hocuspocus for real-time state sync
 
 Key paths:
+
 - `apps/rabbit-hole/app/gm/campaigns/[campaignId]/session/[sessionId]/GMSessionClient.tsx`
 - `apps/rabbit-hole/app/gm/worlds/[worldId]/worldbuilder/WorldbuilderClient.tsx`
 - `handoffs/2026-01-24_GM_TOOL_PLATFORM_PIVOT.md`
 
 ### content-creation (`comps/content-creation`)
+
 **Best for:** LangGraph conversation UI, pacing controls
 
 - ConversationTurn format for chat display
@@ -85,12 +92,14 @@ Key paths:
 - Solo game client pattern
 
 Key paths:
+
 - `apps/web/src/app/solo/[sessionId]/solo-game-client.tsx`
 - `PRD.md` - Full architecture documentation
 
 ## Current apps/web State
 
 **Has:**
+
 - Next.js 15, React 19, Tailwind 4
 - CopilotKit + LangGraph agent integration
 - Server-side EventBus (Memory provider)
@@ -100,6 +109,7 @@ Key paths:
 - Genre-specific UI components (Fantasy, Paranoia, Sci-Fi)
 
 **Missing:**
+
 - Frontend EventBus integration (React context + WebSocket bridge)
 - Game components (HPBar, DiceDisplay, ConditionBadge, etc.)
 - Interrupt/dialog system for player input
@@ -141,12 +151,14 @@ Key paths:
 ### Files to Create (Post Design System)
 
 **Contexts:**
+
 - `src/contexts/GameStateContext.tsx`
 - `src/contexts/EventBusContext.tsx`
 - `src/contexts/DialogContext.tsx`
 - `src/contexts/index.ts`
 
 **Game Components:**
+
 - `src/components/game/HPBar.tsx`
 - `src/components/game/DiceDisplay.tsx`
 - `src/components/game/ConditionBadge.tsx`
@@ -155,6 +167,7 @@ Key paths:
 - `src/components/game/TimeTracker.tsx`
 
 **Interrupt System:**
+
 - `src/components/interrupts/InterruptFormWrapper.tsx`
 - `src/components/interrupts/InterruptRouter.tsx`
 - `src/components/interrupts/forms/*.tsx`
@@ -162,34 +175,42 @@ Key paths:
 ## Key Patterns Summary
 
 ### 1. Multi-Context State Management
+
 Separate concerns into focused contexts that compose together:
+
 - GameStateContext: Session data, characters, combat
 - EventBusContext: WebSocket, real-time events, interrupts
 - DialogContext: Modal/dialog queue with resolver pattern
 
 ### 2. Event-Driven UI Updates
+
 Events flow from backend tools through EventBus to UI components:
+
 - Channel-based routing: `session:{id}:combat`, `session:{id}:dice`, etc.
 - Each event type maps to specific UI animations
 - GlyphKit motion variants provide genre-appropriate effects
 - See [Event-UI Mapping](./event-ui-mapping.md) for complete mapping
 
 ### 3. Semantic Color System
+
 From rogue-borg's `styles.css`:
+
 ```css
---color-success-500: hsl(142 76% 36%);  /* Green: healthy/positive */
---color-warning-500: hsl(38 92% 50%);   /* Yellow: caution */
---color-error-500: hsl(0 84% 60%);      /* Red: danger/critical */
---color-info-500: hsl(199 89% 48%);     /* Cyan: info/PC highlight */
+--color-success-500: hsl(142 76% 36%); /* Green: healthy/positive */
+--color-warning-500: hsl(38 92% 50%); /* Yellow: caution */
+--color-error-500: hsl(0 84% 60%); /* Red: danger/critical */
+--color-info-500: hsl(199 89% 48%); /* Cyan: info/PC highlight */
 ```
 
 ### 4. HPBar Color Logic
+
 ```typescript
 const getColor = (pct: number) =>
-  pct > 75 ? 'bg-success-500' : pct > 25 ? 'bg-warning-500' : 'bg-error-500';
+  pct > 75 ? "bg-success-500" : pct > 25 ? "bg-warning-500" : "bg-error-500";
 ```
 
 ### 5. Interrupt Flow
+
 1. Agent sends `INTERRUPT_REQUEST` via WebSocket
 2. DialogContext displays form via InterruptRouter
 3. Form collects player input
@@ -197,6 +218,7 @@ const getColor = (pct: number) =>
 5. Agent continues with response
 
 ### 6. Role-Based Views
+
 - **GMView**: Full control, all combatants, NPC controls
 - **PlayerView**: Own character focus, action forms only
 - **SharedView**: Narrative display, no controls

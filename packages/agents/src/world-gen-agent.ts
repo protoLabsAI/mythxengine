@@ -23,9 +23,9 @@ import type {
   IWorldPackManager,
   IEventBus,
   GetRulesFunction,
-} from "@rpg-mcp/types";
-import { allSharedTools, createLangGraphContext, createInMemoryEventBus } from "@rpg-mcp/tools";
-import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
+} from "@mythxengine/types";
+import { allSharedTools, createLangGraphContext, createInMemoryEventBus } from "@mythxengine/tools";
+import { getRawPrompt, compileTemplate, PromptName } from "@mythxengine/prompts";
 import { toStructuredTools, filterTools } from "./tools/adapter.js";
 import { resolveModelString } from "./config/llm-config.js";
 import { createLangfuseHandler } from "./langfuse.js";
@@ -123,7 +123,7 @@ export interface WorldGenAgent {
  * because these are orchestration-level operations, not content generation.
  * Content generation is delegated to content-generator subagents.
  *
- * These must match tool names in @rpg-mcp/tools generation tools.
+ * These must match tool names in @mythxengine/tools generation tools.
  */
 export const WORLD_GEN_COORDINATOR_TOOLS = [
   // Seed generation (coordinator does this directly - sets up the world before delegation)
@@ -232,7 +232,7 @@ export async function createWorldGenAgent(config: WorldGenAgentConfig): Promise<
     createContentGeneratorSubagent(contentGeneratorTools),
   ]);
 
-  // Load system prompt from @rpg-mcp/prompts
+  // Load system prompt from @mythxengine/prompts
   const tier = config.tier ?? "medium";
   const systemPrompt = await loadSystemPrompt(config.sessionId, config.campaignSeed, tier);
   console.log(`[createWorldGenAgent] Session: ${config.sessionId}, Tier: ${tier}`);

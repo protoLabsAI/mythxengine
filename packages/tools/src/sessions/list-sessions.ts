@@ -3,7 +3,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 export const ListSessionsInputSchema = z.object({
   worldPackId: z.string().optional().describe("Filter by world pack ID"),
@@ -53,9 +53,7 @@ export const listSessionsTool = defineSharedTool({
     }
 
     // Sort by updatedAt descending (most recent first)
-    sessions.sort((a, b) =>
-      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-    );
+    sessions.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
     return {
       count: sessions.length,

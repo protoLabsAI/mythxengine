@@ -4,13 +4,13 @@ Package RPG MCP as an Electron desktop app with SQLite persistence and optional 
 
 ## Quick Links
 
-| Phase | Document | Status |
-|-------|----------|--------|
-| 1 | [SQLite Migration](./phase-1-sqlite-migration.md) | Ready |
-| 2 | [In-Process Agents](./phase-2-in-process-agents.md) | Ready |
-| 3 | [Electron Shell](./phase-3-electron-shell.md) | Ready |
-| 4 | [Build Pipeline](./phase-4-build-pipeline.md) | Ready |
-| 5 | [Licensing](./phase-5-licensing.md) | Deferred |
+| Phase | Document                                            | Status   |
+| ----- | --------------------------------------------------- | -------- |
+| 1     | [SQLite Migration](./phase-1-sqlite-migration.md)   | Ready    |
+| 2     | [In-Process Agents](./phase-2-in-process-agents.md) | Ready    |
+| 3     | [Electron Shell](./phase-3-electron-shell.md)       | Ready    |
+| 4     | [Build Pipeline](./phase-4-build-pipeline.md)       | Ready    |
+| 5     | [Licensing](./phase-5-licensing.md)                 | Deferred |
 
 ## Architecture Overview
 
@@ -60,7 +60,7 @@ The current `apps/agent` uses `@langchain/langgraph-cli` which is a **developmen
 - Needs external dependencies (Redis, Postgres)
 - Has licensing concerns for redistribution
 
-**Solution**: The agent graphs (`rpgAgent`, `worldGenAgent`) from `@rpg-mcp/agents` are pure JavaScript StateGraphs. They can be invoked directly from Next.js API routes without the CLI.
+**Solution**: The agent graphs (`rpgAgent`, `worldGenAgent`) from `@mythxengine/agents` are pure JavaScript StateGraphs. They can be invoked directly from Next.js API routes without the CLI.
 
 ```typescript
 // Current: External process
@@ -72,12 +72,12 @@ Next.js → Direct function call → Agent Graphs (MemorySaver checkpointer)
 
 ## Why This Stack?
 
-| Component | Choice | Rationale |
-|-----------|--------|-----------|
-| Desktop Framework | Electron | Native Node.js - Next.js, PayloadCMS, and agent graphs run without modification |
-| Database | SQLite | Single file, no daemon, PayloadCMS has official adapter |
-| Licensing | Keygen.sh | SaaS ($49-299/mo), handles machine limits, offline validation |
-| Updates | electron-updater | GitHub Releases with delta updates |
+| Component         | Choice           | Rationale                                                                       |
+| ----------------- | ---------------- | ------------------------------------------------------------------------------- |
+| Desktop Framework | Electron         | Native Node.js - Next.js, PayloadCMS, and agent graphs run without modification |
+| Database          | SQLite           | Single file, no daemon, PayloadCMS has official adapter                         |
+| Licensing         | Keygen.sh        | SaaS ($49-299/mo), handles machine limits, offline validation                   |
+| Updates           | electron-updater | GitHub Releases with delta updates                                              |
 
 ### Why Not Alternatives?
 
@@ -111,22 +111,22 @@ rpg-mcp/
 
 ## Estimated Bundle Size
 
-| Component | Size |
-|-----------|------|
-| Electron runtime | ~90 MB |
-| Next.js standalone | ~43 MB |
-| Node modules (prod) | ~50 MB |
-| Static assets | ~18 MB |
-| **Total** | **~200 MB** |
+| Component           | Size        |
+| ------------------- | ----------- |
+| Electron runtime    | ~90 MB      |
+| Next.js standalone  | ~43 MB      |
+| Node modules (prod) | ~50 MB      |
+| Static assets       | ~18 MB      |
+| **Total**           | **~200 MB** |
 
 ## Costs
 
-| Item | Cost |
-|------|------|
-| Keygen.sh | $49-299/month |
-| Apple Developer | $99/year |
-| Windows EV Cert | ~$400/year |
-| GitHub Actions | Free (public) or included |
+| Item            | Cost                      |
+| --------------- | ------------------------- |
+| Keygen.sh       | $49-299/month             |
+| Apple Developer | $99/year                  |
+| Windows EV Cert | ~$400/year                |
+| GitHub Actions  | Free (public) or included |
 
 ## Open Questions
 
@@ -140,5 +140,5 @@ rpg-mcp/
 
 - [ ] SQLite: Run test suite with `DATABASE_TYPE=sqlite`
 - [ ] Direct agents: Invoke world generation without LangGraph CLI running
-- [ ] Electron build: `pnpm --filter @rpg-mcp/desktop build` produces installers
+- [ ] Electron build: `pnpm --filter @mythxengine/desktop build` produces installers
 - [ ] End-to-end: Fresh install on clean machine, run full game session

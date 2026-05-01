@@ -1,10 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState, useEffect } from "react";
-import {
-  PixelStatusBar,
-  PixelHealthBar,
-  PixelSegmentBar,
-} from "@rpg-mcp/mythx-theme/motion";
+import { PixelStatusBar, PixelHealthBar, PixelSegmentBar } from "@mythxengine/mythx-theme/motion";
 
 /**
  * PixelStatusBar provides animated health bars, progress indicators, and segment-based displays.
@@ -100,22 +96,12 @@ export const RPGStats: Story = {
 
       <div style={barContainerStyle}>
         <div style={labelStyle}>MP: 30/80</div>
-        <PixelStatusBar
-          value={30}
-          max={80}
-          fillColor="var(--info)"
-          style={barStyle}
-        />
+        <PixelStatusBar value={30} max={80} fillColor="var(--info)" style={barStyle} />
       </div>
 
       <div style={barContainerStyle}>
         <div style={labelStyle}>EXP: 450/1000</div>
-        <PixelStatusBar
-          value={450}
-          max={1000}
-          fillColor="var(--warning)"
-          style={barStyle}
-        />
+        <PixelStatusBar value={450} max={1000} fillColor="var(--warning)" style={barStyle} />
       </div>
 
       <div style={barContainerStyle}>

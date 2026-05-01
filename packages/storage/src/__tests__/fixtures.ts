@@ -1,8 +1,8 @@
 /**
  * Test fixture factory functions
  */
-import type { SessionState } from "@rpg-mcp/types";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+import type { SessionState } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
 import type { AppConfig } from "../schemas/config.js";
 import type { ChatMessage } from "../schemas/chat.js";
 import type { MediaEntry } from "../schemas/media.js";

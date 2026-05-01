@@ -1,8 +1,8 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import { Icon } from "@rpg-mcp/mythx-theme";
-import type { CombatSnapshot } from "@rpg-mcp/types";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
+import type { CombatSnapshot } from "@mythxengine/types";
 import type { Clock } from "@/contexts/GameStateContext";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";

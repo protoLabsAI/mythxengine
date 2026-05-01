@@ -1,5 +1,5 @@
 {
-  "name": "@rpg-mcp/engine",
+  "name": "@mythxengine/engine",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -23,7 +23,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@rpg-mcp/types": "workspace:*"
+    "@mythxengine/types": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, createTurnState, type Player } from "@rpg-mcp/types";
+import { defineSharedTool, createTurnState, type Player } from "@mythxengine/types";
 
 /**
  * Input schema for start_turns
@@ -50,9 +50,7 @@ export interface StartTurnsOutput {
  * Get PC players (excluding GM and spectators)
  */
 function getPCPlayers(players: Record<string, Player>): Player[] {
-  return Object.values(players).filter(
-    (p) => p.role === "pc" && p.status === "active"
-  );
+  return Object.values(players).filter((p) => p.role === "pc" && p.status === "active");
 }
 
 /**
@@ -105,9 +103,7 @@ export const startTurnsTool = defineSharedTool({
     }
 
     if (turnOrder.length === 0) {
-      throw new Error(
-        "No players available for turn order. Create players first."
-      );
+      throw new Error("No players available for turn order. Create players first.");
     }
 
     session.turns = createTurnState(input.strategy, turnOrder);

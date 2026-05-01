@@ -3,7 +3,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type SessionNote } from "@rpg-mcp/types";
+import { defineSharedTool, type SessionNote } from "@mythxengine/types";
 import { randomUUID } from "crypto";
 
 export const AddNoteInputSchema = z.object({

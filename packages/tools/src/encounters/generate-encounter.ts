@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { DIFFICULTIES, ENCOUNTER_TYPES, type Difficulty } from "./types.js";
 import {
   getMonsters,
@@ -80,7 +80,8 @@ export interface GenerateEncounterOutput {
 
 export const generateEncounterTool = defineSharedTool({
   name: "generate_encounter",
-  description: "Create an encounter matching the specified parameters. Uses available monsters from the world pack.",
+  description:
+    "Create an encounter matching the specified parameters. Uses available monsters from the world pack.",
   inputSchema: GenerateEncounterInputSchema,
 
   handler: async (input, ctx): Promise<GenerateEncounterOutput> => {
@@ -109,7 +110,7 @@ export const generateEncounterTool = defineSharedTool({
 
     // Get location context if provided
     const location = input.locationId
-      ? locations.find(l => l.id === input.locationId)
+      ? locations.find((l) => l.id === input.locationId)
       : undefined;
 
     const partySize = getPartyStrength(session);
@@ -121,10 +122,11 @@ export const generateEncounterTool = defineSharedTool({
       let availableMonsters = monsters;
       if (input.theme) {
         const themeLower = input.theme.toLowerCase();
-        const themeMonsters = monsters.filter(m =>
-          m.tags?.some(t => t.toLowerCase().includes(themeLower)) ||
-          m.name.toLowerCase().includes(themeLower) ||
-          m.description.toLowerCase().includes(themeLower)
+        const themeMonsters = monsters.filter(
+          (m) =>
+            m.tags?.some((t) => t.toLowerCase().includes(themeLower)) ||
+            m.name.toLowerCase().includes(themeLower) ||
+            m.description.toLowerCase().includes(themeLower)
         );
         if (themeMonsters.length > 0) {
           availableMonsters = themeMonsters;
@@ -196,7 +198,7 @@ export const generateEncounterTool = defineSharedTool({
         threatTotal: totalThreat,
         partySize,
 
-        monsters: selected.map(s => ({
+        monsters: selected.map((s) => ({
           id: s.monster.id,
           name: s.monster.name,
           count: s.count,
@@ -231,11 +233,12 @@ export const generateEncounterTool = defineSharedTool({
         message: `Generated ${input.difficulty} combat encounter`,
         encounter,
         notes: {
-          balanceCheck: totalThreat >= target.min && totalThreat <= target.max
-            ? "Within target range"
-            : totalThreat > target.max
-              ? "Slightly overtuned - consider removing a monster"
-              : "Slightly undertuned - consider adding minions",
+          balanceCheck:
+            totalThreat >= target.min && totalThreat <= target.max
+              ? "Within target range"
+              : totalThreat > target.max
+                ? "Slightly overtuned - consider removing a monster"
+                : "Slightly undertuned - consider adding minions",
         },
       };
     } else {
@@ -246,11 +249,12 @@ export const generateEncounterTool = defineSharedTool({
         type: input.type,
         difficulty: input.difficulty,
 
-        description: input.type === "social"
-          ? "A social situation requiring negotiation, persuasion, or deception."
-          : input.type === "puzzle"
-            ? "A puzzle or riddle that must be solved to proceed."
-            : "An environmental hazard or obstacle to overcome.",
+        description:
+          input.type === "social"
+            ? "A social situation requiring negotiation, persuasion, or deception."
+            : input.type === "puzzle"
+              ? "A puzzle or riddle that must be solved to proceed."
+              : "An environmental hazard or obstacle to overcome.",
 
         setup: `Present the ${input.type} challenge with clear stakes.`,
 

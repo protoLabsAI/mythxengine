@@ -70,7 +70,7 @@ Cache update flow:
 The service worker is only generated during production builds:
 
 ```bash
-pnpm --filter @rpg-mcp/web build
+pnpm --filter @mythxengine/web build
 # Output: public/sw.js (compiled from src/app/sw.ts)
 ```
 
@@ -91,6 +91,6 @@ pnpm --filter @rpg-mcp/web build
 
 After making changes to `src/app/sw.ts`:
 
-1. Run `pnpm --filter @rpg-mcp/web build`
+1. Run `pnpm --filter @mythxengine/web build`
 2. The new `public/sw.js` will be served
 3. Active SW instances will update on next page reload

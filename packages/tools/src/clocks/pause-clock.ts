@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 
@@ -38,8 +38,7 @@ export interface PauseClockOutput {
  */
 export const pauseClockTool = defineSharedTool({
   name: "pause_clock",
-  description:
-    "Pause an active clock. Time-based triggers will not fire while paused.",
+  description: "Pause an active clock. Time-based triggers will not fire while paused.",
   inputSchema: PauseClockInputSchema,
   emits: [EventTypes.CLOCK_PAUSED],
 

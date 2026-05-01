@@ -6,13 +6,9 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
-import {
-  resolveEntityLookup,
-  searchEntities,
-  type LookupEntityType,
-} from "./entity-resolver.js";
+import { defineSharedTool } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
+import { resolveEntityLookup, searchEntities, type LookupEntityType } from "./entity-resolver.js";
 import { formatEntityAsMarkdown } from "./formatter.js";
 
 /**
@@ -85,13 +81,7 @@ export const quickResearchTool = defineSharedTool({
   inputSchema: QuickResearchInputSchema,
 
   handler: async (input, ctx): Promise<QuickResearchOutput> => {
-    const {
-      worldPackId,
-      query,
-      entityType: typeHint,
-      includeSecrets,
-      resolveReferences,
-    } = input;
+    const { worldPackId, query, entityType: typeHint, includeSecrets, resolveReferences } = input;
 
     // Load world pack
     const pack = (await ctx.worldPacks.get(worldPackId)) as WorldContentPack | null;
@@ -107,12 +97,7 @@ export const quickResearchTool = defineSharedTool({
     const entityType: LookupEntityType | undefined = typeHint;
 
     // Search for matches
-    const searchResults = searchEntities(
-      pack,
-      query,
-      entityType ? [entityType] : undefined,
-      10
-    );
+    const searchResults = searchEntities(pack, query, entityType ? [entityType] : undefined, 10);
 
     if (searchResults.length === 0) {
       return {

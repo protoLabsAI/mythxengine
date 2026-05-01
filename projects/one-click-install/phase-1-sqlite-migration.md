@@ -13,14 +13,14 @@ PayloadCMS supports multiple database adapters. We'll add conditional adapter se
 
 ## Collection Compatibility Check
 
-| Collection | SQLite Compatible | Notes |
-|------------|-------------------|-------|
-| Users | Yes | Standard fields |
-| Sessions | Yes | JSON fields supported via `jsonb` |
-| Characters | Yes | JSON fields supported |
-| Worlds | Yes | JSON fields supported |
-| Messages | Yes | Standard fields |
-| Media | Yes | File uploads unchanged (stored on disk) |
+| Collection | SQLite Compatible | Notes                                   |
+| ---------- | ----------------- | --------------------------------------- |
+| Users      | Yes               | Standard fields                         |
+| Sessions   | Yes               | JSON fields supported via `jsonb`       |
+| Characters | Yes               | JSON fields supported                   |
+| Worlds     | Yes               | JSON fields supported                   |
+| Messages   | Yes               | Standard fields                         |
+| Media      | Yes               | File uploads unchanged (stored on disk) |
 
 **Note**: The only unsupported type is Point/GeoJSON fields, which we don't use.
 
@@ -29,7 +29,7 @@ PayloadCMS supports multiple database adapters. We'll add conditional adapter se
 ### Step 1: Add SQLite Dependency
 
 ```bash
-pnpm --filter @rpg-mcp/web add @payloadcms/db-sqlite
+pnpm --filter @mythxengine/web add @payloadcms/db-sqlite
 ```
 
 ### Step 2: Update Payload Config
@@ -37,19 +37,19 @@ pnpm --filter @rpg-mcp/web add @payloadcms/db-sqlite
 **File**: `apps/web/src/payload.config.ts`
 
 ```typescript
-import { buildConfig } from 'payload';
-import { lexicalEditor } from '@payloadcms/richtext-lexical';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import sharp from 'sharp';
+import { buildConfig } from "payload";
+import { lexicalEditor } from "@payloadcms/richtext-lexical";
+import path from "path";
+import { fileURLToPath } from "url";
+import sharp from "sharp";
 
 // Collections
-import { Users } from './collections/Users';
-import { Sessions } from './collections/Sessions';
-import { Characters } from './collections/Characters';
-import { Worlds } from './collections/Worlds';
-import { Messages } from './collections/Messages';
-import { Media } from './collections/Media';
+import { Users } from "./collections/Users";
+import { Sessions } from "./collections/Sessions";
+import { Characters } from "./collections/Characters";
+import { Worlds } from "./collections/Worlds";
+import { Messages } from "./collections/Messages";
+import { Media } from "./collections/Media";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -59,12 +59,12 @@ const getPayloadSecret = (): string => {
   const secret = process.env.PAYLOAD_SECRET;
   if (secret) return secret;
 
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('PAYLOAD_SECRET environment variable is required in production');
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("PAYLOAD_SECRET environment variable is required in production");
   }
 
-  console.warn('[Payload] Using default secret - set PAYLOAD_SECRET for production');
-  return 'DEV_ONLY_SECRET_CHANGE_IN_PRODUCTION';
+  console.warn("[Payload] Using default secret - set PAYLOAD_SECRET for production");
+  return "DEV_ONLY_SECRET_CHANGE_IN_PRODUCTION";
 };
 
 /**
@@ -75,10 +75,10 @@ const getPayloadSecret = (): string => {
 const getAdapter = () => {
   const dbType = process.env.DATABASE_TYPE;
 
-  if (dbType === 'sqlite') {
+  if (dbType === "sqlite") {
     // Dynamic import to avoid loading unnecessary adapter
-    const { sqliteAdapter } = require('@payloadcms/db-sqlite');
-    const dbPath = process.env.DATABASE_URL || 'file:./data/rpg-mcp.db';
+    const { sqliteAdapter } = require("@payloadcms/db-sqlite");
+    const dbPath = process.env.DATABASE_URL || "file:./data/rpg-mcp.db";
     console.log(`[Payload] Using SQLite adapter: ${dbPath}`);
     return sqliteAdapter({
       client: { url: dbPath },
@@ -86,9 +86,11 @@ const getAdapter = () => {
   }
 
   // Default: MongoDB
-  const { mongooseAdapter } = require('@payloadcms/db-mongodb');
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/rpg-mcp';
-  console.log(`[Payload] Using MongoDB adapter: ${mongoUri.replace(/\/\/[^:]+:[^@]+@/, '//***:***@')}`);
+  const { mongooseAdapter } = require("@payloadcms/db-mongodb");
+  const mongoUri = process.env.MONGODB_URI || "mongodb://localhost:27017/rpg-mcp";
+  console.log(
+    `[Payload] Using MongoDB adapter: ${mongoUri.replace(/\/\/[^:]+:[^@]+@/, "//***:***@")}`
+  );
   return mongooseAdapter({
     url: mongoUri,
   });
@@ -101,14 +103,14 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
     meta: {
-      titleSuffix: '- RPG MCP',
+      titleSuffix: "- RPG MCP",
     },
   },
   collections: [Users, Sessions, Characters, Worlds, Messages, Media],
   editor: lexicalEditor(),
   secret: getPayloadSecret(),
   typescript: {
-    outputFile: path.resolve(dirname, 'payload-types.ts'),
+    outputFile: path.resolve(dirname, "payload-types.ts"),
   },
   db: getAdapter(),
   sharp,
@@ -119,6 +121,7 @@ export default buildConfig({
 ### Step 3: Update Environment Variables
 
 **Desktop `.env`**:
+
 ```env
 DATABASE_TYPE=sqlite
 DATABASE_URL=file:./data/rpg-mcp.db
@@ -126,6 +129,7 @@ PAYLOAD_SECRET=your-production-secret-here
 ```
 
 **Cloud `.env`** (unchanged):
+
 ```env
 # DATABASE_TYPE not set = MongoDB (default)
 MONGODB_URI=mongodb://localhost:27017/rpg-mcp
@@ -138,11 +142,11 @@ Ensure the data directory exists before startup:
 
 ```typescript
 // apps/web/src/lib/ensure-data-dir.ts
-import fs from 'fs';
-import path from 'path';
+import fs from "fs";
+import path from "path";
 
 export function ensureDataDir(): string {
-  const dataDir = process.env.RPG_MCP_DATA_DIR || './data';
+  const dataDir = process.env.RPG_MCP_DATA_DIR || "./data";
   const absolutePath = path.resolve(dataDir);
 
   if (!fs.existsSync(absolutePath)) {
@@ -171,12 +175,12 @@ For users migrating existing data from MongoDB to SQLite.
  *   MONGODB_URI=mongodb://... DATABASE_URL=file:./data/rpg-mcp.db tsx migrate-mongo-to-sqlite.ts
  */
 
-import { MongoClient } from 'mongodb';
-import Database from 'better-sqlite3';
-import { getPayload } from 'payload';
-import config from '../payload.config';
+import { MongoClient } from "mongodb";
+import Database from "better-sqlite3";
+import { getPayload } from "payload";
+import config from "../payload.config";
 
-const COLLECTIONS = ['users', 'sessions', 'characters', 'worlds', 'messages', 'media'];
+const COLLECTIONS = ["users", "sessions", "characters", "worlds", "messages", "media"];
 
 async function exportMongoDB(mongoUri: string): Promise<Map<string, any[]>> {
   const client = new MongoClient(mongoUri);
@@ -200,7 +204,7 @@ async function exportMongoDB(mongoUri: string): Promise<Map<string, any[]>> {
 
 async function importToPayloadSQLite(data: Map<string, any[]>) {
   // Initialize Payload with SQLite
-  process.env.DATABASE_TYPE = 'sqlite';
+  process.env.DATABASE_TYPE = "sqlite";
   const payload = await getPayload({ config });
 
   for (const [collection, docs] of data) {
@@ -223,17 +227,17 @@ async function importToPayloadSQLite(data: Map<string, any[]>) {
     }
   }
 
-  console.log('[Import] Migration complete');
+  console.log("[Import] Migration complete");
 }
 
 async function main() {
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri) {
-    console.error('MONGODB_URI environment variable required');
+    console.error("MONGODB_URI environment variable required");
     process.exit(1);
   }
 
-  console.log('Starting MongoDB → SQLite migration...\n');
+  console.log("Starting MongoDB → SQLite migration...\n");
 
   const data = await exportMongoDB(mongoUri);
   await importToPayloadSQLite(data);
@@ -248,10 +252,10 @@ main().catch(console.error);
 
 ```bash
 # Start with SQLite
-DATABASE_TYPE=sqlite pnpm --filter @rpg-mcp/web dev
+DATABASE_TYPE=sqlite pnpm --filter @mythxengine/web dev
 
 # Run tests against SQLite
-DATABASE_TYPE=sqlite pnpm --filter @rpg-mcp/web test
+DATABASE_TYPE=sqlite pnpm --filter @mythxengine/web test
 ```
 
 ### Verify All Operations
@@ -267,11 +271,11 @@ DATABASE_TYPE=sqlite pnpm --filter @rpg-mcp/web test
 
 SQLite is typically faster for single-user desktop scenarios:
 
-| Operation | MongoDB | SQLite |
-|-----------|---------|--------|
-| Single read | ~5ms | ~1ms |
-| Single write | ~10ms | ~2ms |
-| Bulk write (100) | ~50ms | ~20ms |
+| Operation        | MongoDB | SQLite |
+| ---------------- | ------- | ------ |
+| Single read      | ~5ms    | ~1ms   |
+| Single write     | ~10ms   | ~2ms   |
+| Bulk write (100) | ~50ms   | ~20ms  |
 
 ## Rollback Plan
 
@@ -279,12 +283,12 @@ If issues arise, simply remove `DATABASE_TYPE` from environment to revert to Mon
 
 ## Files Modified
 
-| File | Change |
-|------|--------|
-| `apps/web/package.json` | Add `@payloadcms/db-sqlite` |
-| `apps/web/src/payload.config.ts` | Dual adapter support |
-| `apps/web/src/lib/ensure-data-dir.ts` | Create (new) |
-| `apps/web/src/scripts/migrate-mongo-to-sqlite.ts` | Create (new, optional) |
+| File                                              | Change                      |
+| ------------------------------------------------- | --------------------------- |
+| `apps/web/package.json`                           | Add `@payloadcms/db-sqlite` |
+| `apps/web/src/payload.config.ts`                  | Dual adapter support        |
+| `apps/web/src/lib/ensure-data-dir.ts`             | Create (new)                |
+| `apps/web/src/scripts/migrate-mongo-to-sqlite.ts` | Create (new, optional)      |
 
 ## Next Phase
 

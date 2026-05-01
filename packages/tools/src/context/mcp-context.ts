@@ -13,7 +13,7 @@ import type {
   IWorldPackManager,
   GetRulesFunction,
   IEventBus,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 /**
  * Configuration for creating an MCP context
@@ -62,9 +62,7 @@ export function createMCPContext(config: MCPContextConfig): ToolContext {
  * @param getConfig - Function to get the context configuration
  * @returns Function that returns the ToolContext
  */
-export function createMCPContextFactory(
-  getConfig: () => MCPContextConfig
-): () => ToolContext {
+export function createMCPContextFactory(getConfig: () => MCPContextConfig): () => ToolContext {
   let cachedContext: ToolContext | null = null;
 
   return () => {

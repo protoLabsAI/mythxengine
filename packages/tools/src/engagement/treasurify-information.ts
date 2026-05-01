@@ -5,22 +5,18 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 /**
  * Input schema for treasurify_information
  */
 export const TreasurifyInformationInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  information: z
-    .string()
-    .describe("The lore or plot point to make valuable"),
+  information: z.string().describe("The lore or plot point to make valuable"),
   context: z.string().describe("Current situation for context"),
 });
 
-export type TreasurifyInformationInput = z.infer<
-  typeof TreasurifyInformationInputSchema
->;
+export type TreasurifyInformationInput = z.infer<typeof TreasurifyInformationInputSchema>;
 
 /**
  * Output type for treasurify_information
@@ -52,10 +48,9 @@ export const treasurifyInformationTool = defineSharedTool({
 
     // Get world tone for appropriate suggestions
     const tone =
-      ((session.worldState?.worldSeed as { settings?: { tone?: string } })
-        ?.settings?.tone) || "neutral";
-    const toneIsDark =
-      tone === "dark" || tone === "gritty" || tone === "horror";
+      (session.worldState?.worldSeed as { settings?: { tone?: string } })?.settings?.tone ||
+      "neutral";
+    const toneIsDark = tone === "dark" || tone === "gritty" || tone === "horror";
 
     const asItem: string[] = [];
     const asDocument: string[] = [];
@@ -123,10 +118,7 @@ export const treasurifyInformationTool = defineSharedTool({
       );
     }
 
-    if (
-      contextLower.includes("search") ||
-      contextLower.includes("investigate")
-    ) {
+    if (contextLower.includes("search") || contextLower.includes("investigate")) {
       specificSuggestions.push(
         "Hidden in a false bottom of a container",
         "Scratched into the underside of furniture",

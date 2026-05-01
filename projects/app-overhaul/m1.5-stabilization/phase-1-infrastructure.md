@@ -62,10 +62,12 @@ The `set_stage` shared tool at `packages/tools/src/stage/set-stage.ts` only supp
 Two parallel event paths exist with different event types and payload shapes:
 
 **CopilotKit path** (`useAgentEventConsumer` at `apps/web/src/hooks/use-agent-event-consumer.ts`):
+
 - Source: `eventCollector.drain()` in `packages/agents/src/rpg-deep-agent.ts` → `pendingEvents` in agent state → `useCoAgent` sync
 - Handles: `CHARACTER_UPDATED`, `COMBAT_STARTED`, `COMBAT_ENDED`, `TIME_ADVANCED`, `CLOCK_TICKED`, `DAMAGE_TAKEN`, `STRESS_CHANGED`
 
 **WebSocket path** (`useGameStateSync` at `apps/web/src/hooks/use-game-state-sync.ts`):
+
 - Source: EventBus → WebSocket → `EventBusContext` → channel subscribers
 - Handles: `CHARACTER_UPDATED`, `COMBAT_STARTED`, `COMBAT_ENDED`, `TURN_ADVANCED`, `DAMAGE_DEALT`, `TIME_ADVANCED`, `CLOCK_TICKED`, `CLOCK_STARTED`, `SNAPSHOT_UPDATED`
 
@@ -106,8 +108,8 @@ Two parallel event paths exist with different event types and payload shapes:
   - ✅ Delete use-agent-event-consumer.ts file (249 lines removed)
 
 - [x] **Verification** (Phase D - in progress):
-  - ✅ @rpg-mcp/tools package builds cleanly
-  - ✅ @rpg-mcp/agents package builds cleanly
+  - ✅ @mythxengine/tools package builds cleanly
+  - ✅ @mythxengine/agents package builds cleanly
   - [ ] Run full end-to-end test with combat and stress mechanics
   - [ ] Verify no regressions in state updates
 
@@ -145,21 +147,24 @@ pnpm build
 ## Handoff Checklist
 
 ### Item 1: set_stage Schema ✅ COMPLETE
+
 - [x] All 8 stages triggerable via `set_stage` tool (commit b0c524b)
 - [x] shop stage schema complete (shopName, shopkeeperName, shopkeeperPortrait, items, playerGold, flavor)
 - [x] rest stage schema complete (restType, location, durationHours, partyStatus, flavor)
 - [x] buildStageContent() handles shop and rest cases
 
 ### Item 2: Event Pipeline Consolidation ✅ COMPLETE
+
 - [x] Event audit document created (EVENT_AUDIT.md)
 - [x] Comprehensive event mapping table (67 event types by channel)
 - [x] `useAgentEventConsumer` removed entirely
 - [x] WebSocket EventBus is sole event delivery path
 - [x] All event handlers added to useGameStateSync
 - [x] Type guards for all event payloads
-- [x] Backend packages build cleanly (@rpg-mcp/tools, @rpg-mcp/agents)
+- [x] Backend packages build cleanly (@mythxengine/tools, @mythxengine/agents)
 
 ### Ready for Phase 2
+
 - [x] Single source of truth: WebSocket EventBus only
 - [x] No CopilotKit state accumulation for game events
 - [x] Clean agent interface with required eventBus parameter

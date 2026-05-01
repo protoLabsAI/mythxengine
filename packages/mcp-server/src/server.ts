@@ -11,7 +11,7 @@ import {
   ListResourcesRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { MCPToolRegistry } from "@rpg-mcp/types";
+import type { MCPToolRegistry } from "@mythxengine/types";
 
 export interface MCPServerConfig {
   name: string;
@@ -20,7 +20,9 @@ export interface MCPServerConfig {
 
 export interface ResourceHandler {
   list: () => Promise<Array<{ uri: string; name: string; mimeType?: string }>>;
-  read: (uri: string) => Promise<{ contents: Array<{ uri: string; mimeType: string; text: string }> }>;
+  read: (
+    uri: string
+  ) => Promise<{ contents: Array<{ uri: string; mimeType: string; text: string }> }>;
 }
 
 export interface MCPServerOptions {
@@ -32,10 +34,7 @@ export interface MCPServerOptions {
 /**
  * Create an MCP server with the given tools
  */
-export function createMCPServer(
-  config: MCPServerConfig,
-  options: MCPServerOptions
-): Server {
+export function createMCPServer(config: MCPServerConfig, options: MCPServerOptions): Server {
   const server = new Server(
     {
       name: config.name,

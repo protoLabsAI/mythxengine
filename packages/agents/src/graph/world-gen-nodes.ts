@@ -22,7 +22,7 @@ import {
   parseFactionsXML,
   resolveRef,
   resolveRefs,
-} from "@rpg-mcp/tools";
+} from "@mythxengine/tools";
 import {
   WorldContentPackSchema,
   type WorldContentPack,
@@ -36,8 +36,8 @@ import {
   type WorldFaction,
   type WorldSituation,
   type WorldArc,
-} from "@rpg-mcp/worlds";
-import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
+} from "@mythxengine/worlds";
+import { getRawPrompt, compileTemplate, PromptName } from "@mythxengine/prompts";
 import { getModelForRole } from "../config/llm-config.js";
 import {
   type WorldGenState,
@@ -234,7 +234,7 @@ function manifestIds(seeds: ReadonlyArray<{ id: string }>): ReadonlySet<string> 
  * Resolve a single ref against a manifest with the same trace logging
  * the array helper provides. Returns null when the ref is unresolvable
  * so callers can drop the field. The plain `resolveRef` from
- * @rpg-mcp/tools is silent — this thin wrapper restores observability.
+ * @mythxengine/tools is silent — this thin wrapper restores observability.
  */
 function resolveSingleRef(
   value: string,

@@ -276,7 +276,7 @@ Run: `cd /Users/kj/dev/mythxengine && pnpm tsgo --noEmit`
 
 - [ ] **Step 6: Build and test**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @rpg-mcp/tools && pnpm --filter @rpg-mcp/tools test`
+Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @mythxengine/tools && pnpm --filter @mythxengine/tools test`
 
 - [ ] **Step 7: Commit**
 
@@ -299,4 +299,4 @@ Run: `cd /Users/kj/dev/mythxengine && pnpm tsgo --noEmit`
 
 - [ ] **Step 3: Run tests**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @rpg-mcp/tools test`
+Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @mythxengine/tools test`

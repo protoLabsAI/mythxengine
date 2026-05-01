@@ -7,7 +7,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 
@@ -95,9 +95,7 @@ export const startDialogueTool = defineSharedTool({
         }>;
       } | null;
       if (worldPack) {
-        const npc = (worldPack.npcs ?? []).find(
-          (n) => n.id === input.npcId
-        );
+        const npc = (worldPack.npcs ?? []).find((n) => n.id === input.npcId);
         if (npc) {
           npcName = npc.name;
           narrativeRole = npc.narrativeRole;
@@ -105,8 +103,7 @@ export const startDialogueTool = defineSharedTool({
 
           // Auto-generate greeting from NPC data if not provided
           if (!input.greeting) {
-            const hint =
-              npc.dialogueHints?.[0] ?? `Greetings, traveler.`;
+            const hint = npc.dialogueHints?.[0] ?? `Greetings, traveler.`;
             greeting = hint;
           }
 

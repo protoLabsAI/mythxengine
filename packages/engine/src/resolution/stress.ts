@@ -2,13 +2,8 @@
  * Stress mechanics for FitD-style push/resist
  */
 
-import type {
-  Character,
-  AbilityName,
-  StressConfig,
-  StressTracker,
-} from "@rpg-mcp/types";
-import { BASE_STRESS } from "@rpg-mcp/types";
+import type { Character, AbilityName, StressConfig, StressTracker } from "@mythxengine/types";
+import { BASE_STRESS } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
 
@@ -192,10 +187,7 @@ export function recoverStress(options: RecoveryOptions): RecoveryResult {
   // Determine recovery amount
   let recovery: number;
   if (options.restType === "long") {
-    recovery =
-      config.recoveryPerLongRest === "all"
-        ? currentStress
-        : config.recoveryPerLongRest;
+    recovery = config.recoveryPerLongRest === "all" ? currentStress : config.recoveryPerLongRest;
   } else {
     recovery = config.recoveryPerShortRest;
   }
@@ -248,9 +240,7 @@ export interface FlashbackOptions {
 export function executeFlashback(options: FlashbackOptions): FlashbackResult {
   const currentStress = options.character.stress?.current ?? 0;
   const maxStress =
-    options.character.stress?.max ??
-    options.config?.maxStress ??
-    BASE_STRESS.maxStress;
+    options.character.stress?.max ?? options.config?.maxStress ?? BASE_STRESS.maxStress;
 
   const newStress = currentStress + FLASHBACK_COST;
   const traumaTriggered = newStress > maxStress;
@@ -284,10 +274,7 @@ export function ensureStressTracker(
  *
  * Returns true if spending the given stress would remain at or below max.
  */
-export function canAffordStress(
-  character: Character,
-  cost: number
-): boolean {
+export function canAffordStress(character: Character, cost: number): boolean {
   const current = character.stress?.current ?? 0;
   const max = character.stress?.max ?? BASE_STRESS.maxStress;
   return current + cost <= max;

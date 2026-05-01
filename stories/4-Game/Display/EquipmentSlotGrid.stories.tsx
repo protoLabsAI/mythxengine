@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
 import { EquipmentSlotGrid } from "@/components/inventory/EquipmentSlotGrid";
-import type { Item, EquipmentSlot, EquipmentLoadout } from "@rpg-mcp/types";
+import type { Item, EquipmentSlot, EquipmentLoadout } from "@mythxengine/types";
 
 /**
  * Create sample equipment items
@@ -12,24 +12,30 @@ const createEquipment = (
   slot: EquipmentSlot,
   rarity: Item["rarity"],
   icon: string
-): Item => ({
-  id,
-  name,
-  description: `Equipped in ${slot}`,
-  type: slot === "mainHand" || slot === "offHand" ? "weapon" : "armor",
-  rarity,
-  icon,
-  quantity: 1,
-  stackable: false,
-  maxStack: 1,
-  value: 100,
-  weight: 2,
-  equipSlot: slot,
-  stats: [],
-  ...(slot === "mainHand" || slot === "offHand"
-    ? { damage: "1d8", damageType: "physical" as const, range: "melee" as const, twoHanded: false }
-    : { armorValue: 5 }),
-} as Item);
+): Item =>
+  ({
+    id,
+    name,
+    description: `Equipped in ${slot}`,
+    type: slot === "mainHand" || slot === "offHand" ? "weapon" : "armor",
+    rarity,
+    icon,
+    quantity: 1,
+    stackable: false,
+    maxStack: 1,
+    value: 100,
+    weight: 2,
+    equipSlot: slot,
+    stats: [],
+    ...(slot === "mainHand" || slot === "offHand"
+      ? {
+          damage: "1d8",
+          damageType: "physical" as const,
+          range: "melee" as const,
+          twoHanded: false,
+        }
+      : { armorValue: 5 }),
+  }) as Item;
 
 // Sample equipment
 const helmet = createEquipment("helm", "Iron Helm", "head", "common", "🪖");
@@ -202,16 +208,12 @@ export const Interactive: Story = {
               <p className="font-pixel text-sm text-[var(--foreground)] mt-1">
                 {selectedItem.name}
               </p>
-              <p className="text-xs text-[var(--foreground-muted)] mt-1">
-                {selectedItem.rarity}
-              </p>
+              <p className="text-xs text-[var(--foreground-muted)] mt-1">{selectedItem.rarity}</p>
             </div>
           ) : selectedSlot ? (
             <p className="text-xs text-[var(--foreground-muted)]">Empty slot</p>
           ) : (
-            <p className="text-xs text-[var(--foreground-muted)]">
-              Click a slot to select
-            </p>
+            <p className="text-xs text-[var(--foreground-muted)]">Click a slot to select</p>
           )}
         </div>
       </div>
@@ -249,7 +251,8 @@ export const KeyboardNavigation: Story = {
   parameters: {
     docs: {
       description: {
-        story: "Click the paperdoll and use keyboard to navigate. The navigation follows visual layout.",
+        story:
+          "Click the paperdoll and use keyboard to navigate. The navigation follows visual layout.",
       },
     },
   },
@@ -263,12 +266,7 @@ export const CharacterSheetPanel: Story = {
     <div className="p-4 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30">
       <h3 className="font-pixel text-sm text-[var(--foreground)] mb-4">EQUIPMENT</h3>
       <div className="flex justify-center">
-        <EquipmentSlotGrid
-          equipment={fullLoadout}
-          items={itemMap}
-          slotSize="md"
-          showLabels
-        />
+        <EquipmentSlotGrid equipment={fullLoadout} items={itemMap} slotSize="md" showLabels />
       </div>
       <div className="mt-4 pt-4 border-t border-[var(--foreground-muted)]/30">
         <div className="flex justify-between text-xs">

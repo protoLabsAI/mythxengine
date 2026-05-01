@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "@rpg-mcp/mythx-theme";
+import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 

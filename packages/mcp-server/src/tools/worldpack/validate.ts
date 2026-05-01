@@ -5,9 +5,9 @@
  */
 
 import { z } from "zod";
-import type { MCPToolEntry } from "@rpg-mcp/types";
-import type { WorldContentPack, ValidationResult, ValidationIssue } from "@rpg-mcp/worlds";
-import { connectionId } from "@rpg-mcp/worlds";
+import type { MCPToolEntry } from "@mythxengine/types";
+import type { WorldContentPack, ValidationResult, ValidationIssue } from "@mythxengine/worlds";
+import { connectionId } from "@mythxengine/worlds";
 import { sessionManager } from "../../state/manager.js";
 import { worldPackManager } from "../../state/worldpacks.js";
 

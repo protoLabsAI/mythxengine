@@ -15,14 +15,9 @@
 
 import { Annotation, StateGraph, END, interrupt } from "@langchain/langgraph";
 import { z } from "zod";
-import { createRNG, resolveAttack } from "@rpg-mcp/engine";
-import type { RNG } from "@rpg-mcp/engine";
-import type {
-  SessionState,
-  Character,
-  AttackResult,
-  Weapon,
-} from "@rpg-mcp/types";
+import { createRNG, resolveAttack } from "@mythxengine/engine";
+import type { RNG } from "@mythxengine/engine";
+import type { SessionState, Character, AttackResult, Weapon } from "@mythxengine/types";
 
 // ============================================================================
 // Input/Output Schemas
@@ -185,9 +180,7 @@ async function loadCombatantsNode(
 /**
  * Resolve the attack roll and damage
  */
-async function resolveAttackNode(
-  state: CombatStateType
-): Promise<Partial<CombatStateType>> {
+async function resolveAttackNode(state: CombatStateType): Promise<Partial<CombatStateType>> {
   if (state.error || !state.attacker || !state.defender || !state.weapon || !state.rng) {
     return {};
   }
@@ -208,9 +201,7 @@ async function resolveAttackNode(
 /**
  * Apply damage to defender
  */
-async function applyDamageNode(
-  state: CombatStateType
-): Promise<Partial<CombatStateType>> {
+async function applyDamageNode(state: CombatStateType): Promise<Partial<CombatStateType>> {
   if (state.error || !state.attackResult || !state.defender) {
     return {};
   }
@@ -235,9 +226,7 @@ async function applyDamageNode(
 /**
  * Handle death choice via interrupt
  */
-async function deathChoiceNode(
-  state: CombatStateType
-): Promise<Partial<CombatStateType>> {
+async function deathChoiceNode(state: CombatStateType): Promise<Partial<CombatStateType>> {
   if (state.error || !state.isDead) {
     return {};
   }

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import type { TimeSnapshot } from "@rpg-mcp/types";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import type { TimeSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 
 /**

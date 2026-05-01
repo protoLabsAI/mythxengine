@@ -2,7 +2,7 @@
  * Frontend Types for RPG Agent State
  *
  * These types mirror the agent state for frontend display.
- * Snapshot types are imported from the shared @rpg-mcp/types package.
+ * Snapshot types are imported from the shared @mythxengine/types package.
  */
 
 // Import and re-export shared snapshot types
@@ -11,7 +11,7 @@ import type {
   CombatSnapshot,
   TimeSnapshot,
   GameSnapshot,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 export type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, GameSnapshot };
 

@@ -2,7 +2,7 @@
  * Dice roller
  */
 
-import type { DiceResult, Abilities } from "@rpg-mcp/types";
+import type { DiceResult, Abilities } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { parseDice } from "./parser.js";
 
@@ -14,11 +14,7 @@ import { parseDice } from "./parser.js";
  * @param abilities - Optional abilities for ability modifiers
  * @returns Dice result with all roll details
  */
-export function rollDice(
-  expression: string,
-  rng: RNG,
-  abilities?: Abilities
-): DiceResult {
+export function rollDice(expression: string, rng: RNG, abilities?: Abilities): DiceResult {
   const parsed = parseDice(expression);
 
   // Roll each die

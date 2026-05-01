@@ -6,8 +6,8 @@
  */
 
 import type Database from "better-sqlite3";
-import type { SessionState, ISessionManager } from "@rpg-mcp/types";
-import { createEmptySession } from "@rpg-mcp/types";
+import type { SessionState, ISessionManager } from "@mythxengine/types";
+import { createEmptySession } from "@mythxengine/types";
 
 export class SqliteSessionManager implements ISessionManager {
   private cache = new Map<string, SessionState>();

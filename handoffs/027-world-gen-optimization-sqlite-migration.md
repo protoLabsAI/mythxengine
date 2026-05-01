@@ -36,7 +36,7 @@ Major infrastructure overhaul: replaced Payload CMS with shared SQLite storage, 
 
 - [x] `generate_conditions` tool — generates status effects (combat, environmental, magical, social)
 - [x] `generate_factions` tool — generates faction objects with relationships, territory, goals
-- [x] Code is compiled in `@rpg-mcp/tools` dist bundle
+- [x] Code is compiled in `@mythxengine/tools` dist bundle
 - [ ] **Needs Claude Code restart** to pick up new MCP server code — tools won't appear until then
 
 ### Not yet done
@@ -56,7 +56,7 @@ MCP Server ──┐
 Web App ─────┘    SqliteWorldPackManager
 ```
 
-Both import from `@rpg-mcp/storage`. Same DB path via `MYTHX_DB_PATH` env var (default: `./data/mythx.db`).
+Both import from `@mythxengine/storage`. Same DB path via `MYTHX_DB_PATH` env var (default: `./data/mythx.db`).
 
 ### Generation Pipeline (optimized)
 

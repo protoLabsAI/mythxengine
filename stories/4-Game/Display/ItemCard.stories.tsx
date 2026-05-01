@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
 import { ItemCard } from "@/components/inventory/ItemCard";
-import type { Item, WeaponItem, ArmorItem, ConsumableItem } from "@rpg-mcp/types";
+import type { Item, WeaponItem, ArmorItem, ConsumableItem } from "@mythxengine/types";
 
 /**
  * Helper to create mock items

@@ -12,6 +12,7 @@ Comprehensive modernization of the MythX RPG engine with Forged in the Dark (Fit
 ## Background/Context
 
 The original engine had binary success/failure resolution. This overhaul introduces:
+
 - **Five-tier outcomes**: critical_success, success, partial, failure, critical_failure
 - **Position/Effect framing**: Risk levels (controlled/risky/desperate) and impact (limited/standard/great)
 - **Stress system**: Universal currency for pushing rolls, resisting consequences, and flashbacks
@@ -19,16 +20,16 @@ The original engine had binary success/failure resolution. This overhaul introdu
 
 ### Key Design Decisions
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Partial threshold | margin -4 to -1 | ~20% of failures become partial |
-| Graze damage | 50% of full | Simple, meaningful damage on partial hits |
-| Keep `success` boolean | Yes | Backwards compatibility |
-| Stress max default | 9 | Blades in the Dark standard |
-| Push cost | 2 stress | Meaningful cost, 4-5 uses before trauma |
-| Flashback cost | Fixed 2 stress | Simpler than variable complexity-based |
-| Trauma | Narrative only | Story hooks for GM, no mechanical penalties |
-| Partial ticks clocks | Yes | FitD tension style |
+| Decision               | Choice          | Rationale                                   |
+| ---------------------- | --------------- | ------------------------------------------- |
+| Partial threshold      | margin -4 to -1 | ~20% of failures become partial             |
+| Graze damage           | 50% of full     | Simple, meaningful damage on partial hits   |
+| Keep `success` boolean | Yes             | Backwards compatibility                     |
+| Stress max default     | 9               | Blades in the Dark standard                 |
+| Push cost              | 2 stress        | Meaningful cost, 4-5 uses before trauma     |
+| Flashback cost         | Fixed 2 stress  | Simpler than variable complexity-based      |
+| Trauma                 | Narrative only  | Story hooks for GM, no mechanical penalties |
+| Partial ticks clocks   | Yes             | FitD tension style                          |
 
 ## Current State
 
@@ -49,7 +50,7 @@ All phases complete:
 ```typescript
 // TestResult maintains both:
 interface TestResult {
-  success: boolean;     // KEPT - derived from outcome
+  success: boolean; // KEPT - derived from outcome
   outcome: OutcomeType; // NEW - primary field
 }
 
@@ -70,24 +71,25 @@ Trauma:         Triggered when stress exceeds max (narrative consequence)
 ### GM Moves Matrix
 
 Position determines consequence severity on failure/partial:
+
 - Controlled → minor (tick clock, lesser harm, complicate)
 - Risky → moderate (harm, lose opportunity, worse position)
 - Desperate → severe (severe harm, catastrophic, lose control)
 
 ## Key Files and Documentation
 
-| File | Purpose |
-|------|---------|
-| `packages/types/src/game/outcome.ts` | OutcomeType, Position, EffectLevel types |
-| `packages/types/src/game/gm-moves.ts` | GMMove type, GM_MOVE_MATRIX constant |
-| `packages/types/src/rules/mechanics.ts` | CriticalsConfig, OutcomeThresholdsConfig, StressConfig |
-| `packages/engine/src/resolution/outcome.ts` | determineOutcome(), helper functions |
-| `packages/engine/src/resolution/stress.ts` | pushRoll(), resistConsequence(), recoverStress(), executeFlashback() |
-| `packages/tools/src/stress/*.ts` | Tool implementations (push_roll, resist_consequence, etc.) |
-| `packages/tools/src/dice/roll-test.ts` | Updated with position, effectLevel, suggestedMoves |
-| `packages/tools/src/combat/attack.ts` | Updated with outcome, grazeDamage |
-| `packages/engine/src/__tests__/outcome.test.ts` | 25 tests for outcome system |
-| `packages/engine/src/__tests__/stress.test.ts` | 24 tests for stress system |
+| File                                            | Purpose                                                              |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| `packages/types/src/game/outcome.ts`            | OutcomeType, Position, EffectLevel types                             |
+| `packages/types/src/game/gm-moves.ts`           | GMMove type, GM_MOVE_MATRIX constant                                 |
+| `packages/types/src/rules/mechanics.ts`         | CriticalsConfig, OutcomeThresholdsConfig, StressConfig               |
+| `packages/engine/src/resolution/outcome.ts`     | determineOutcome(), helper functions                                 |
+| `packages/engine/src/resolution/stress.ts`      | pushRoll(), resistConsequence(), recoverStress(), executeFlashback() |
+| `packages/tools/src/stress/*.ts`                | Tool implementations (push_roll, resist_consequence, etc.)           |
+| `packages/tools/src/dice/roll-test.ts`          | Updated with position, effectLevel, suggestedMoves                   |
+| `packages/tools/src/combat/attack.ts`           | Updated with outcome, grazeDamage                                    |
+| `packages/engine/src/__tests__/outcome.test.ts` | 25 tests for outcome system                                          |
+| `packages/engine/src/__tests__/stress.test.ts`  | 24 tests for stress system                                           |
 
 ## Acceptance Criteria
 
@@ -121,13 +123,13 @@ Position determines consequence severity on failure/partial:
 
 ```bash
 # Run engine tests
-pnpm --filter @rpg-mcp/engine test
+pnpm --filter @mythxengine/engine test
 
 # Run tools tests
-pnpm --filter @rpg-mcp/tools test
+pnpm --filter @mythxengine/tools test
 
 # Build core packages
-pnpm --filter @rpg-mcp/types --filter @rpg-mcp/engine --filter @rpg-mcp/tools build
+pnpm --filter @mythxengine/types --filter @mythxengine/engine --filter @mythxengine/tools build
 
 # Type check (note: apps/web has unrelated build issue)
 pnpm tsgo --noEmit

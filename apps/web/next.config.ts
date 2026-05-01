@@ -22,8 +22,8 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   serverExternalPackages: [
-    "@rpg-mcp/agents",
-    "@rpg-mcp/storage",
+    "@mythxengine/agents",
+    "@mythxengine/storage",
     "better-sqlite3",
     "bindings",
     "file-uri-to-path",

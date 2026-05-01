@@ -31,7 +31,7 @@ export interface ISessionManager {
 
 /**
  * World pack storage interface
- * Uses `unknown` for WorldContentPack to avoid circular dependency with @rpg-mcp/worlds
+ * Uses `unknown` for WorldContentPack to avoid circular dependency with @mythxengine/worlds
  */
 export interface IWorldPackManager {
   /** Get a world pack by ID */
@@ -106,7 +106,7 @@ export const nullEventBus: IEventBus = {
 
 /**
  * Rules context interface - minimal definition to avoid circular deps
- * Full implementation in @rpg-mcp/engine
+ * Full implementation in @mythxengine/engine
  */
 export interface IRulesContext {
   rules: {

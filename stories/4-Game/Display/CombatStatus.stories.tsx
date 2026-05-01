@@ -1,10 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
-import {
-  CombatStatus,
-  CombatStatusCompact,
-} from "@/components/game/CombatStatus";
-import type { CombatSnapshot, CombatantSnapshot } from "@rpg-mcp/types";
+import { CombatStatus, CombatStatusCompact } from "@/components/game/CombatStatus";
+import type { CombatSnapshot, CombatantSnapshot } from "@mythxengine/types";
 import { createCombatant } from "../../8-Views/_decorators";
 
 /**
@@ -151,9 +148,7 @@ export const InteractiveTurns: Story = {
     const [round, setRound] = useState(1);
     const [turnIndex, setTurnIndex] = useState(0);
 
-    const sortedCombatants = [...combatants].sort(
-      (a, b) => b.initiative - a.initiative
-    );
+    const sortedCombatants = [...combatants].sort((a, b) => b.initiative - a.initiative);
     const currentTurnId = sortedCombatants[turnIndex].id;
 
     const nextTurn = () => {
@@ -172,18 +167,18 @@ export const InteractiveTurns: Story = {
 
     return (
       <div className="w-80">
-        <CombatStatus
-          combat={createCombat(combatants, round, currentTurnId)}
-        />
+        <CombatStatus combat={createCombat(combatants, round, currentTurnId)} />
 
         <div className="flex gap-2 mt-3">
-          <button type="button"
+          <button
+            type="button"
             onClick={nextTurn}
             className="flex-1 px-3 py-2 text-sm bg-amber-600 text-white rounded hover:bg-amber-700"
           >
             Next Turn
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={reset}
             className="px-3 py-2 text-sm bg-gray-600 text-white rounded hover:bg-gray-700"
           >
@@ -272,9 +267,7 @@ export const CompactStatus: Story = {
       <div className="space-y-4">
         <h3 className="text-sm text-gray-400">Compact Combat Status</h3>
         <CombatStatusCompact combat={combat} />
-        <p className="text-xs text-gray-500">
-          Minimal display for headers or status bars
-        </p>
+        <p className="text-xs text-gray-500">Minimal display for headers or status bars</p>
       </div>
     );
   },
@@ -343,7 +336,10 @@ export const GMPanelContext: Story = {
 
         <div className="mt-4 pt-4 border-t border-gray-700">
           <div className="flex gap-2">
-            <button type="button" className="flex-1 px-3 py-2 text-sm bg-amber-600 text-white rounded">
+            <button
+              type="button"
+              className="flex-1 px-3 py-2 text-sm bg-amber-600 text-white rounded"
+            >
               Next Turn
             </button>
             <button type="button" className="px-3 py-2 text-sm bg-blue-600 text-white rounded">

@@ -6,7 +6,12 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, hasItemizedInventory, type CharacterInventory, type Item } from "@rpg-mcp/types";
+import {
+  defineSharedTool,
+  hasItemizedInventory,
+  type CharacterInventory,
+  type Item,
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 
 export const BuyItemInputSchema = z.object({
@@ -17,7 +22,11 @@ export const BuyItemInputSchema = z.object({
   price: z.number().int().nonnegative().describe("Price per unit in gold"),
   itemName: z.string().describe("Display name of the item"),
   itemDescription: z.string().optional().default("").describe("Item description"),
-  itemCategory: z.string().optional().default("misc").describe("Item category (weapon, armor, consumable, misc)"),
+  itemCategory: z
+    .string()
+    .optional()
+    .default("misc")
+    .describe("Item category (weapon, armor, consumable, misc)"),
 });
 
 export type BuyItemInput = z.infer<typeof BuyItemInputSchema>;
@@ -80,7 +89,9 @@ export const buyItemTool = defineSharedTool({
     for (let i = 0; i < input.quantity; i++) {
       // Check for stackable existing item first
       const existingItem = inventory.items.find(
-        (item) => item.templateId === input.itemId && (item.type === "consumable" || item.type === "material")
+        (item) =>
+          item.templateId === input.itemId &&
+          (item.type === "consumable" || item.type === "material")
       );
 
       if (existingItem && existingItem.quantity !== undefined) {

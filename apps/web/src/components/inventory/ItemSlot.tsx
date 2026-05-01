@@ -3,7 +3,7 @@
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
-import type { Item, ItemRarity } from "@rpg-mcp/types";
+import type { Item, ItemRarity } from "@mythxengine/types";
 
 /**
  * Rarity color mapping for borders and glows

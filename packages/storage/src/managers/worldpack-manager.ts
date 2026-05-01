@@ -8,8 +8,8 @@
 
 import { readFile, readdir, rm } from "fs/promises";
 import { join } from "path";
-import type { IWorldPackManager } from "@rpg-mcp/types";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+import type { IWorldPackManager } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 

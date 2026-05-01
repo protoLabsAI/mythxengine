@@ -23,9 +23,9 @@ export default defineConfig({
   minify: false,
   external: [
     // Workspace dependencies - keep external to avoid bundling
-    "@rpg-mcp/engine",
-    "@rpg-mcp/types",
-    "@rpg-mcp/worlds",
+    "@mythxengine/engine",
+    "@mythxengine/types",
+    "@mythxengine/worlds",
     // Runtime dependencies - keep external
     "lodash-es",
     "zod",

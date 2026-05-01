@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Character, type Enemy } from "@rpg-mcp/types";
+import { defineSharedTool, type Character, type Enemy } from "@mythxengine/types";
 
 /**
  * Input schema for get_combat_state

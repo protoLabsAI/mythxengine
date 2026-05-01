@@ -13,8 +13,8 @@ import {
   type GMMove,
   type Position,
   getGMMoves,
-} from "@rpg-mcp/types";
-import { createRNG, resolveAttack, parseWeapons, type RulesContext } from "@rpg-mcp/engine";
+} from "@mythxengine/types";
+import { createRNG, resolveAttack, parseWeapons, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";

@@ -11,7 +11,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { z } from "zod";
-import { allSharedTools } from "@rpg-mcp/tools";
+import { allSharedTools } from "@mythxengine/tools";
 
 // ─── Execute Route Request Schema ────────────────────────────────────────────
 // Mirrors the inline schema in apps/web/src/app/api/tools/execute/route.ts

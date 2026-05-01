@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import type { MCPToolEntry } from "@rpg-mcp/types";
+import type { MCPToolEntry } from "@mythxengine/types";
 import { sessionManager } from "../../state/manager.js";
 
 const ExpandArchetypeInput = z.object({

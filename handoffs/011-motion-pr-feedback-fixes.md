@@ -19,6 +19,7 @@ Addressed comprehensive PR feedback on the GlyphKit Framer Motion integration. F
 ## Current State
 
 What has been completed:
+
 - [x] Fixed Storybook 10 imports (`storybook/*` instead of `@storybook/*`)
 - [x] DRYed up step counts with `pixelEasingConfig` in pixel-easing.ts
 - [x] Made `FLOAT_PROPERTIES` internal in pixel-utils.ts
@@ -39,6 +40,7 @@ What has been completed:
 - [x] Updated docs/dev/README.md with motion system section
 
 Build fixes:
+
 - [x] Removed unused `useMemo` import from usePixelSpring.ts
 - [x] Removed unused `HTMLMotionProps` import from PixelMotion.tsx
 - [x] Fixed genre/index.ts to import presets before using in genreVariantPresets
@@ -46,7 +48,9 @@ Build fixes:
 ## Technical Approach
 
 ### Type Handling
+
 Framer Motion's types are too complex for TypeScript to handle directly ("union type too complex" errors). Solution:
+
 ```typescript
 interface MotionPropsBase {
   className?: string;
@@ -54,10 +58,13 @@ interface MotionPropsBase {
   // ... simplified props
 }
 
-const MotionComponent = motion[as] as React.ComponentType<MotionPropsBase & { children?: React.ReactNode }>;
+const MotionComponent = motion[as] as React.ComponentType<
+  MotionPropsBase & { children?: React.ReactNode }
+>;
 ```
 
 ### DRY Step Configuration
+
 ```typescript
 export const pixelEasingConfig = {
   retro2: { steps: 2, easing: pixelSteps(2) },
@@ -72,6 +79,7 @@ export function getStepCount(preset: PixelSteps): number {
 ```
 
 ### Runtime Type Guard for PixelCard
+
 ```typescript
 PixelCard.displayName = "PixelCard";
 
@@ -79,31 +87,31 @@ function isPixelCard(child: React.ReactElement): child is React.ReactElement<Pix
   return (
     child.type === PixelCard ||
     (typeof child.type === "function" &&
-     (child.type as { displayName?: string }).displayName === "PixelCard")
+      (child.type as { displayName?: string }).displayName === "PixelCard")
   );
 }
 ```
 
 ## Key Files and Documentation
 
-| File | Purpose |
-|------|---------|
-| `packages/mythx-theme/src/motion/core/pixel-easing.ts` | DRYed step configuration |
-| `packages/mythx-theme/src/motion/core/pixel-utils.ts` | Made FLOAT_PROPERTIES internal |
-| `packages/mythx-theme/src/motion/core/PixelMotion.tsx` | Simplified type approach |
-| `packages/mythx-theme/src/motion/hooks/usePixelAnimation.ts` | Fixed mutation issue |
-| `packages/mythx-theme/src/motion/hooks/usePixelSpring.ts` | Added useTransform snapping |
-| `packages/mythx-theme/src/motion/components/PixelButton.tsx` | Gated motion by reduced motion |
-| `packages/mythx-theme/src/motion/components/PixelCard.tsx` | Added runtime type guard |
-| `packages/mythx-theme/src/motion/components/PixelStatusBar.tsx` | Fixed variant handling |
-| `packages/mythx-theme/src/motion/variants/genre/index.ts` | Fixed import/export pattern |
-| `CLAUDE.md` | Added tsgo command |
-| `packages/mythx-theme/README.md` | Added Motion module docs |
-| `docs/dev/README.md` | Added motion system section |
+| File                                                            | Purpose                        |
+| --------------------------------------------------------------- | ------------------------------ |
+| `packages/mythx-theme/src/motion/core/pixel-easing.ts`          | DRYed step configuration       |
+| `packages/mythx-theme/src/motion/core/pixel-utils.ts`           | Made FLOAT_PROPERTIES internal |
+| `packages/mythx-theme/src/motion/core/PixelMotion.tsx`          | Simplified type approach       |
+| `packages/mythx-theme/src/motion/hooks/usePixelAnimation.ts`    | Fixed mutation issue           |
+| `packages/mythx-theme/src/motion/hooks/usePixelSpring.ts`       | Added useTransform snapping    |
+| `packages/mythx-theme/src/motion/components/PixelButton.tsx`    | Gated motion by reduced motion |
+| `packages/mythx-theme/src/motion/components/PixelCard.tsx`      | Added runtime type guard       |
+| `packages/mythx-theme/src/motion/components/PixelStatusBar.tsx` | Fixed variant handling         |
+| `packages/mythx-theme/src/motion/variants/genre/index.ts`       | Fixed import/export pattern    |
+| `CLAUDE.md`                                                     | Added tsgo command             |
+| `packages/mythx-theme/README.md`                                | Added Motion module docs       |
+| `docs/dev/README.md`                                            | Added motion system section    |
 
 ## Acceptance Criteria
 
-- [x] `pnpm --filter @rpg-mcp/mythx-theme build` succeeds
+- [x] `pnpm --filter @mythxengine/mythx-theme build` succeeds
 - [x] `pnpm tsgo --noEmit` passes for mythx-theme package
 - [x] No unused import warnings
 - [x] Documentation updated for tsgo
@@ -131,7 +139,7 @@ function isPixelCard(child: React.ReactElement): child is React.ReactElement<Pix
 
 ```bash
 # Build mythx-theme
-pnpm --filter @rpg-mcp/mythx-theme build
+pnpm --filter @mythxengine/mythx-theme build
 
 # Type check
 pnpm tsgo --noEmit

@@ -8,7 +8,7 @@
  */
 
 import { z } from "zod";
-import type { SharedToolDefinition, ToolContext } from "@rpg-mcp/types";
+import type { SharedToolDefinition, ToolContext } from "@mythxengine/types";
 
 /**
  * LangGraph tool interface (minimal definition to avoid dependency)
@@ -67,7 +67,7 @@ export function toLangGraphTools(
  *
  * ```typescript
  * import { tool } from "@langchain/core/tools";
- * import { createLangChainTool } from "@rpg-mcp/tools/adapters";
+ * import { createLangChainTool } from "@mythxengine/tools/adapters";
  *
  * const myTool = createLangChainTool(sharedToolDef, getContext, tool);
  * ```
@@ -81,7 +81,10 @@ export function createLangChainTool<TInput extends z.ZodTypeAny, TOutput>(
   sharedTool: SharedToolDefinition<TInput, TOutput>,
   getContext: () => ToolContext,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  toolFactory: (fn: (input: z.infer<TInput>) => Promise<string>, config: { name: string; description: string; schema: TInput }) => any
+  toolFactory: (
+    fn: (input: z.infer<TInput>) => Promise<string>,
+    config: { name: string; description: string; schema: TInput }
+  ) => any
 ): unknown {
   return toolFactory(
     async (input: z.infer<TInput>): Promise<string> => {

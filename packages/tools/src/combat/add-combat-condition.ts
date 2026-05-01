@@ -12,7 +12,7 @@ import {
   type Condition,
   advanceGameTime,
   createInitialGameTime,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 
 /**
@@ -63,11 +63,7 @@ export const AddCombatConditionInputSchema = z.object({
     id: z.string(),
     name: z.string(),
     description: z.string(),
-    duration: z.union([
-      z.number(),
-      z.literal("permanent"),
-      z.literal("until_rest"),
-    ]),
+    duration: z.union([z.number(), z.literal("permanent"), z.literal("until_rest")]),
     durationMinutes: z
       .number()
       .min(1)

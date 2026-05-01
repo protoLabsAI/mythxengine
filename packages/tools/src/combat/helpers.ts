@@ -4,7 +4,7 @@
  * Shared utilities for combat tools.
  */
 
-import type { Character, Enemy } from "@rpg-mcp/types";
+import type { Character, Enemy } from "@mythxengine/types";
 
 /**
  * Session shape expected by combat helpers
@@ -21,9 +21,6 @@ export interface CombatSession {
  * @param id - Combatant ID to look up
  * @returns Character or Enemy if found, null otherwise
  */
-export function getCombatant(
-  session: CombatSession,
-  id: string
-): Character | Enemy | null {
+export function getCombatant(session: CombatSession, id: string): Character | Enemy | null {
   return session.characters[id] || session.enemies[id] || null;
 }

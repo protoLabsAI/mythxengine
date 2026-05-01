@@ -7,7 +7,7 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { allSharedTools } from "@rpg-mcp/tools";
+import { allSharedTools } from "@mythxengine/tools";
 import { createSqliteToolContext, getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession, requireHost } from "@/lib/session-auth";
 import { getSessionPlayers, getWorldState, getCharacterName } from "@/lib/session-helpers";

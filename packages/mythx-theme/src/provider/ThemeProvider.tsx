@@ -67,7 +67,7 @@ interface ThemeProviderProps {
  *
  * @example
  * ```tsx
- * import { ThemeProvider, themeRegistry } from "@rpg-mcp/mythx-theme";
+ * import { ThemeProvider, themeRegistry } from "@mythxengine/mythx-theme";
  *
  * function App() {
  *   return (
@@ -203,12 +203,7 @@ export function ThemeProvider({
     root.style.setProperty("-moz-osx-font-smoothing", "unset");
 
     // Add effects classes based on theme
-    root.classList.remove(
-      "effect-scanlines",
-      "effect-crt",
-      "effect-vignette",
-      "effect-glitch"
-    );
+    root.classList.remove("effect-scanlines", "effect-crt", "effect-vignette", "effect-glitch");
 
     theme.pixel.effects.forEach((effect) => {
       if (effect !== "none") {
@@ -239,14 +234,19 @@ export function ThemeProvider({
       setTransition: setTransitionVariant,
       isLoaded,
     }),
-    [theme, themeId, colorScheme, setTheme, setColorScheme, transition, setTransitionVariant, isLoaded]
+    [
+      theme,
+      themeId,
+      colorScheme,
+      setTheme,
+      setColorScheme,
+      transition,
+      setTransitionVariant,
+      isLoaded,
+    ]
   );
 
-  return (
-    <ThemeContext.Provider value={contextValue}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;
 }
 
 /**

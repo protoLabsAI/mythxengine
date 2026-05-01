@@ -13,7 +13,7 @@ import type {
   GetRulesFunction,
   SessionState,
   BusEvent,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import {
   getDb,
   SqliteSessionManager,
@@ -21,7 +21,7 @@ import {
   WorldMediaManager,
   FileMediaManager,
   ActManager,
-} from "@rpg-mcp/storage";
+} from "@mythxengine/storage";
 import type Database from "better-sqlite3";
 import { getEventBus } from "../server/eventBus";
 import { DB_PATH, DATA_DIR } from "./data-paths";

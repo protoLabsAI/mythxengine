@@ -6,7 +6,7 @@ import {
   EffectBadge,
   PositionEffectBadge,
 } from "@/components/game/OutcomeBadge";
-import type { OutcomeType, Position, EffectLevel } from "@rpg-mcp/types";
+import type { OutcomeType, Position, EffectLevel } from "@mythxengine/types";
 
 // Shared constant for all outcome types
 const ALL_OUTCOMES: OutcomeType[] = [
@@ -343,10 +343,7 @@ export const TestResultsPanel: Story = {
       <div className="space-y-2 p-4 bg-gray-800 rounded-lg max-w-md">
         <h3 className="text-sm text-gray-400 mb-3">Recent Tests</h3>
         {results.map((result, i) => (
-          <div
-            key={i}
-            className="flex items-center justify-between p-2 bg-gray-900/50 rounded"
-          >
+          <div key={i} className="flex items-center justify-between p-2 bg-gray-900/50 rounded">
             <span className="text-sm text-gray-300">{result.skill}</span>
             <div className="flex items-center gap-3">
               <span className="text-sm font-mono text-gray-400">

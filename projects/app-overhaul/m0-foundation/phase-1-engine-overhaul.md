@@ -22,18 +22,21 @@ Implement Forged in the Dark inspired mechanics: three-tier outcomes, stress, po
 **Goal**: Fix existing issues before adding new features
 
 **Tasks**:
+
 - [ ] Add `armorValue?: number` to `CharacterEquipment` type
 - [ ] Update `getArmorValue()` to prefer explicit field over parsing
 - [ ] Fix all ESLint unused variable errors
 - [ ] Add explicit `armor` field to Character schema
 
 **Files**:
+
 - `packages/types/src/game/character.ts`
 - `packages/engine/src/mechanics/combat.ts`
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/engine test
+pnpm --filter @mythxengine/engine test
 pnpm tsgo --noEmit
 ```
 
@@ -44,6 +47,7 @@ pnpm tsgo --noEmit
 **Goal**: Define all new types for outcome system
 
 **Tasks**:
+
 - [ ] Create `packages/types/src/game/outcome.ts`
   - `OutcomeType` enum
   - `OutcomeThresholds` config
@@ -59,6 +63,7 @@ pnpm tsgo --noEmit
 - [ ] Extend `MechanicsConfig` with outcome thresholds
 
 **Files**:
+
 - `packages/types/src/game/outcome.ts` (new)
 - `packages/types/src/game/gm-moves.ts` (new)
 - `packages/types/src/game/stress.ts` (new)
@@ -66,12 +71,14 @@ pnpm tsgo --noEmit
 - `packages/types/src/game/mechanics.ts` (extend)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/types build
+pnpm --filter @mythxengine/types build
 pnpm tsgo --noEmit
 ```
 
 **Types to Define**:
+
 ```typescript
 // outcome.ts
 export type OutcomeType =
@@ -82,9 +89,9 @@ export type OutcomeType =
   | "critical_failure";
 
 export interface OutcomeThresholds {
-  criticalSuccess: number;  // default 10
-  success: number;          // default 0
-  partial: number;          // default -4
+  criticalSuccess: number; // default 10
+  success: number; // default 0
+  partial: number; // default -4
   criticalFailure?: number; // optional explicit threshold
 }
 
@@ -93,7 +100,7 @@ export interface TestResult {
   total: number;
   margin: number;
   difficulty: number;
-  success: boolean;  // KEEP for backwards compat
+  success: boolean; // KEEP for backwards compat
 
   // New fields
   outcome: OutcomeType;
@@ -141,6 +148,7 @@ export interface Trauma {
 **Goal**: Update core engine functions to use outcomes
 
 **Tasks**:
+
 - [ ] Create `packages/engine/src/mechanics/outcome.ts`
   - `determineOutcome(margin, natural, thresholds)` function
   - `selectGMMoves(position, outcome)` function
@@ -160,12 +168,14 @@ export interface Trauma {
   - `addTrauma(character, trauma)` function
 
 **Files**:
+
 - `packages/engine/src/mechanics/outcome.ts` (new)
 - `packages/engine/src/mechanics/stress.ts` (new)
 - `packages/engine/src/mechanics/test.ts` (modify)
 - `packages/engine/src/mechanics/combat.ts` (modify)
 
 **Implementation Example**:
+
 ```typescript
 // outcome.ts
 export function determineOutcome(
@@ -189,17 +199,15 @@ export function determineOutcome(
   return "failure";
 }
 
-export function selectGMMoves(
-  position: Position,
-  outcome: OutcomeType
-): GMMove[] {
+export function selectGMMoves(position: Position, outcome: OutcomeType): GMMove[] {
   return GM_MOVE_MATRIX[position][outcome] || [];
 }
 ```
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/engine test
+pnpm --filter @mythxengine/engine test
 ```
 
 ---
@@ -209,6 +217,7 @@ pnpm --filter @rpg-mcp/engine test
 **Goal**: Update tools to use new engine mechanics
 
 **Tasks**:
+
 - [ ] Update `packages/tools/src/dice/roll-test.ts`
   - Accept `position?: Position` and `effectLevel?: EffectLevel` params
   - Pass to engine `resolveTest()`
@@ -226,6 +235,7 @@ pnpm --filter @rpg-mcp/engine test
 - [ ] Update tool exports in `packages/tools/src/index.ts`
 
 **Files**:
+
 - `packages/tools/src/dice/roll-test.ts` (modify)
 - `packages/tools/src/combat/attack.ts` (modify)
 - `packages/tools/src/stress/push-roll.ts` (new)
@@ -234,6 +244,7 @@ pnpm --filter @rpg-mcp/engine test
 - `packages/tools/src/stress/recover-stress.ts` (new)
 
 **Tool Schemas**:
+
 ```typescript
 // roll-test.ts input schema
 export const RollTestInputSchema = z.object({
@@ -262,6 +273,7 @@ export const ResistConsequenceInputSchema = z.object({
 ```
 
 **Event Types**:
+
 ```typescript
 // Add to packages/tools/src/events/types.ts
 export const EventTypes = {
@@ -275,8 +287,9 @@ export const EventTypes = {
 ```
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/tools test
+pnpm --filter @mythxengine/tools test
 pnpm build
 ```
 
@@ -287,6 +300,7 @@ pnpm build
 **Goal**: Comprehensive test coverage and docs
 
 **Tasks**:
+
 - [ ] Write unit tests for `outcome.ts`
   - Test margin thresholds
   - Test natural roll overrides
@@ -307,6 +321,7 @@ pnpm build
 - [ ] Create migration guide for legacy sessions
 
 **Files**:
+
 - `packages/engine/src/mechanics/__tests__/outcome.test.ts` (new)
 - `packages/engine/src/mechanics/__tests__/stress.test.ts` (new)
 - `packages/tools/src/dice/__tests__/roll-test.test.ts` (update)
@@ -314,6 +329,7 @@ pnpm build
 - `docs/migration-guide.md` (new)
 
 **Test Cases**:
+
 ```typescript
 // outcome.test.ts
 describe("determineOutcome", () => {
@@ -337,6 +353,7 @@ describe("determineOutcome", () => {
 ```
 
 **Verification**:
+
 ```bash
 pnpm test
 pnpm build
@@ -348,17 +365,20 @@ git diff CLAUDE.md  # Verify docs updated
 ## Deliverables
 
 ### Code
-- [ ] All types defined in `@rpg-mcp/types`
+
+- [ ] All types defined in `@mythxengine/types`
 - [ ] Engine functions return outcomes + GM moves
 - [ ] 4 stress tools implemented
 - [ ] Tests passing with >80% coverage
 
 ### Documentation
+
 - [ ] `CLAUDE.md` updated with mechanics
 - [ ] Migration guide for legacy sessions
 - [ ] API docs for new tool parameters
 
 ### Verification Artifacts
+
 - [ ] Test suite passing
 - [ ] No TypeScript errors
 - [ ] Build succeeds
@@ -385,11 +405,13 @@ Before marking Phase 1 complete:
 ## Reference
 
 **Source Material**:
+
 - `projects/engine-overhaul/` - Original detailed plan
 - Blades in the Dark SRD - Position/Effect mechanics
 - Apocalypse World - GM moves framework
 
 **Key Patterns**:
+
 - Margin-based outcomes with natural roll overrides
 - Stress as universal meta-currency
 - GM moves provide structured guidance, not prescriptive actions

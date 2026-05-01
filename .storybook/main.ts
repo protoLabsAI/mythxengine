@@ -13,14 +13,11 @@ function getAbsolutePath(value: string): string {
 }
 
 const config: StorybookConfig = {
-  stories: [
-    "../stories/**/*.mdx",
-    "../stories/**/*.stories.@(js|jsx|mjs|ts|tsx)",
-  ],
+  stories: ["../stories/**/*.mdx", "../stories/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
   addons: [
     getAbsolutePath("@storybook/addon-docs"),
     getAbsolutePath("@storybook/addon-a11y"),
-    getAbsolutePath("@storybook/addon-vitest")
+    getAbsolutePath("@storybook/addon-vitest"),
   ],
   framework: getAbsolutePath("@storybook/react-vite"),
   staticDirs: ["../apps/web/public", "../storybook-public"],
@@ -36,8 +33,8 @@ const config: StorybookConfig = {
           "react-dom": join(__dirname, "../node_modules/react-dom"),
 
           // Package aliases
-          "@rpg-mcp/mythx-theme/motion": join(__dirname, "../packages/mythx-theme/src/motion"),
-          "@rpg-mcp/mythx-theme": join(__dirname, "../packages/mythx-theme/src"),
+          "@mythxengine/mythx-theme/motion": join(__dirname, "../packages/mythx-theme/src/motion"),
+          "@mythxengine/mythx-theme": join(__dirname, "../packages/mythx-theme/src"),
           "@/": join(__dirname, "../apps/web/src/"),
         },
       },

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { PositionEffectSelector } from "./PositionSelector";
 import { GMGuidancePanel } from "./GMMovesSuggestion";
 import type { TestOutcome } from "./OutcomeDisplay";
-import type { Position, EffectLevel } from "@rpg-mcp/types";
+import type { Position, EffectLevel } from "@mythxengine/types";
 
 /**
  * Props for GMToolsPanel component

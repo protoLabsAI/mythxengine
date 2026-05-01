@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { DiceDisplay } from "@/components/game/DiceDisplay";
 import { cn } from "@/lib/utils";
 

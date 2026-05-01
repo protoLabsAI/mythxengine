@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type DiscoveredLead } from "@rpg-mcp/types";
+import { defineSharedTool, type DiscoveredLead } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 import { getSituations, getAllLeads, formatGameTime } from "./helpers.js";

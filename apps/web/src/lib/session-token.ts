@@ -11,7 +11,7 @@ import { z } from "zod";
 
 // ── Token Payload ───────────────────────────────────────────────────────────
 
-/** Matches PlayerRole from @rpg-mcp/types: "gm" | "pc" | "spectator" */
+/** Matches PlayerRole from @mythxengine/types: "gm" | "pc" | "spectator" */
 export type SessionRole = "gm" | "pc" | "spectator";
 
 export const SessionIdentitySchema = z.object({

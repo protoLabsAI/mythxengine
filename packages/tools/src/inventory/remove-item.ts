@@ -12,7 +12,7 @@ import {
   getInventoryItem,
   type CharacterInventory,
   type EquipmentSlot,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 import { findEquippedSlotForItem } from "./helpers.js";
 

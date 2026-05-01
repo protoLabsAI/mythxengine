@@ -2,14 +2,14 @@
  * Narrative System Prompt Builder
  *
  * Assembles the system prompt for the /api/narrative endpoint.
- * Uses @rpg-mcp/prompts for prompt composition (tone guidance).
+ * Uses @mythxengine/prompts for prompt composition (tone guidance).
  *
  * This is a narrative-only prompt — no tools, no structured output.
  * The AI narrates what just happened based on game context provided
  * as the user message.
  */
 
-import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
+import { getRawPrompt, compileTemplate, PromptName } from "@mythxengine/prompts";
 
 // ---------------------------------------------------------------------------
 // Base narrative system prompt
@@ -74,7 +74,7 @@ Write to unsettle. Focus on wrongness — things that move wrong, sound wrong, f
  *
  * Composes:
  * 1. Base narrative directives
- * 2. Tone guidance (inline supplement + @rpg-mcp/prompts ToneGuidance if tone specified)
+ * 2. Tone guidance (inline supplement + @mythxengine/prompts ToneGuidance if tone specified)
  *
  * @param tone - Optional tone for genre adaptation (dark, heroic, comedy, mystery, horror)
  * @returns Assembled system prompt string
@@ -90,7 +90,7 @@ export async function buildNarrativeSystemPrompt(tone?: string | null): Promise<
       prompt += "\n\n---\n\n" + TONE_SUPPLEMENTS[toneKey];
     }
 
-    // Tone guidance from @rpg-mcp/prompts (full vocabulary guide)
+    // Tone guidance from @mythxengine/prompts (full vocabulary guide)
     try {
       const toneMap: Record<string, string> = {
         dark: "TONE_DARK",

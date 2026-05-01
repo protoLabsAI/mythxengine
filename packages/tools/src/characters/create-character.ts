@@ -11,7 +11,7 @@ import {
   createDefaultAbilities,
   createEmptyPsychology,
   createStressTracker,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 /**
  * Input schema for create_character

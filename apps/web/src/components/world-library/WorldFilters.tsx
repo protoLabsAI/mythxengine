@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import { Icon } from "@rpg-mcp/mythx-theme";
-import { getGenreIconId } from "@rpg-mcp/mythx-theme/icons";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
+import { getGenreIconId } from "@mythxengine/mythx-theme/icons";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 import type { WorldTier } from "./WorldCard";

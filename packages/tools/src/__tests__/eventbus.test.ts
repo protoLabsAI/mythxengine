@@ -4,7 +4,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { createInMemoryEventBus } from "../context/langgraph-context.js";
-import type { BusEvent } from "@rpg-mcp/types";
+import type { BusEvent } from "@mythxengine/types";
 
 describe("createInMemoryEventBus", () => {
   it("publishes and receives events on same channel", () => {
@@ -78,10 +78,7 @@ describe("createInMemoryEventBus", () => {
 
     eventBus.psubscribe("session:*:state", handler);
 
-    eventBus.publish(
-      "session:123:combat",
-      createEvent("TEST", "session:123:combat", {})
-    );
+    eventBus.publish("session:123:combat", createEvent("TEST", "session:123:combat", {}));
     eventBus.publish("other:channel", createEvent("TEST", "other:channel", {}));
 
     expect(handler).not.toHaveBeenCalled();
@@ -106,14 +103,8 @@ describe("createInMemoryEventBus", () => {
 
     eventBus.psubscribe("session:**", handler);
 
-    eventBus.publish(
-      "session:123",
-      createEvent("TEST", "session:123", { level: 1 })
-    );
-    eventBus.publish(
-      "session:123:state",
-      createEvent("TEST", "session:123:state", { level: 2 })
-    );
+    eventBus.publish("session:123", createEvent("TEST", "session:123", { level: 1 }));
+    eventBus.publish("session:123:state", createEvent("TEST", "session:123:state", { level: 2 }));
     eventBus.publish(
       "session:123:state:nested",
       createEvent("TEST", "session:123:state:nested", { level: 3 })

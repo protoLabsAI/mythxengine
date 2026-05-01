@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot } from "@mythxengine/types";
 import React, { useState } from "react";
 import {
   CharacterCardList,
@@ -11,7 +11,7 @@ import {
   GMGuidancePanel,
   type TestOutcome,
 } from "@/components/game";
-import type { Position, EffectLevel } from "@rpg-mcp/types";
+import type { Position, EffectLevel } from "@mythxengine/types";
 import {
   mockParty,
   mockNPCs,
@@ -47,12 +47,13 @@ export default meta;
 type Story = StoryObj;
 
 // Helper to create stress for characters
-const addStress = (characters: CharacterSnapshot[], stressLevels: Record<string, number>): CharacterSnapshot[] => {
-  return characters.map(c => ({
+const addStress = (
+  characters: CharacterSnapshot[],
+  stressLevels: Record<string, number>
+): CharacterSnapshot[] => {
+  return characters.map((c) => ({
     ...c,
-    stress: stressLevels[c.id] !== undefined
-      ? { current: stressLevels[c.id], max: 9 }
-      : undefined
+    stress: stressLevels[c.id] !== undefined ? { current: stressLevels[c.id], max: 9 } : undefined,
   }));
 };
 
@@ -83,18 +84,15 @@ const mockOutcomes: TestOutcome[] = [
 /**
  * Mock GM Tools Panel
  */
-const MockGMToolsPanel = ({
-  latestOutcome,
-}: {
-  latestOutcome?: TestOutcome;
-}) => {
+const MockGMToolsPanel = ({ latestOutcome }: { latestOutcome?: TestOutcome }) => {
   const [position, setPosition] = useState<Position>("risky");
   const [effect, setEffect] = useState<EffectLevel>("standard");
 
-  const showGuidance = latestOutcome &&
+  const showGuidance =
+    latestOutcome &&
     (latestOutcome.outcome === "partial" ||
-     latestOutcome.outcome === "failure" ||
-     latestOutcome.outcome === "critical_failure");
+      latestOutcome.outcome === "failure" ||
+      latestOutcome.outcome === "critical_failure");
 
   return (
     <div className="flex flex-col">
@@ -119,19 +117,31 @@ const MockGMToolsPanel = ({
       <div className="px-3 py-3 border-b border-gray-800">
         <h4 className="text-xs text-gray-400 mb-2">Quick Actions</h4>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs text-purple-400 hover:bg-purple-500/20">
+          <button
+            type="button"
+            className="flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs text-purple-400 hover:bg-purple-500/20"
+          >
             <span className="font-mono text-[10px]">+S</span>
             <span>Add Stress</span>
           </button>
-          <button type="button" className="flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs text-amber-400 hover:bg-amber-500/20">
+          <button
+            type="button"
+            className="flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs text-amber-400 hover:bg-amber-500/20"
+          >
             <span className="font-mono text-[10px]">C+</span>
             <span>Tick Clock</span>
           </button>
-          <button type="button" className="flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs text-blue-400 hover:bg-blue-500/20">
+          <button
+            type="button"
+            className="flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs text-blue-400 hover:bg-blue-500/20"
+          >
             <span className="font-mono text-[10px]">+C</span>
             <span>Add Condition</span>
           </button>
-          <button type="button" className="flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs text-red-400 hover:bg-red-500/20">
+          <button
+            type="button"
+            className="flex items-center gap-2 px-2 py-1.5 rounded border border-gray-700 text-xs text-red-400 hover:bg-red-500/20"
+          >
             <span className="font-mono text-[10px]">-HP</span>
             <span>Inflict Harm</span>
           </button>
@@ -142,10 +152,7 @@ const MockGMToolsPanel = ({
       {showGuidance && latestOutcome.position && (
         <div className="px-3 py-3 flex-1 overflow-y-auto">
           <h4 className="text-xs text-gray-400 mb-2">GM Guidance</h4>
-          <GMGuidancePanel
-            outcome={latestOutcome.outcome}
-            position={latestOutcome.position}
-          />
+          <GMGuidancePanel outcome={latestOutcome.outcome} position={latestOutcome.position} />
         </div>
       )}
     </div>
@@ -165,12 +172,7 @@ const MockOutcomePanel = ({ outcomes = mockOutcomes }: { outcomes?: TestOutcome[
         <div className="text-center py-4 text-gray-500 text-sm">No rolls yet</div>
       ) : (
         outcomes.map((outcome, i) => (
-          <OutcomeDisplay
-            key={i}
-            outcome={outcome}
-            variant="compact"
-            showGMMoves={true}
-          />
+          <OutcomeDisplay key={i} outcome={outcome} variant="compact" showGMMoves={true} />
         ))
       )}
     </div>
@@ -198,9 +200,7 @@ const GMViewLayout = ({
   showStress?: boolean;
 }) => {
   // Add stress data if enabled
-  const partyWithStress = showStress
-    ? addStress(party, { p1: 3, p2: 5, p3: 7 })
-    : party;
+  const partyWithStress = showStress ? addStress(party, { p1: 3, p2: 5, p3: 7 }) : party;
 
   return (
     <div className="flex h-full min-h-screen bg-gray-900">
@@ -251,9 +251,7 @@ const GMViewLayout = ({
           {/* NPCs */}
           {npcs.length > 0 && (
             <section>
-              <h3 className="text-xs text-gray-500 uppercase mb-2">
-                NPCs ({npcs.length})
-              </h3>
+              <h3 className="text-xs text-gray-500 uppercase mb-2">NPCs ({npcs.length})</h3>
               <CharacterCardList characters={npcs} variant="compact" />
             </section>
           )}
@@ -376,15 +374,13 @@ export const ManyClocks: Story = {
  */
 export const WithStress: Story = {
   render: () => (
-    <GMViewLayout
-      showStress={true}
-      party={addStress(mockParty, { p1: 2, p2: 6, p3: 8, p4: 4 })}
-    />
+    <GMViewLayout showStress={true} party={addStress(mockParty, { p1: 2, p2: 6, p3: 8, p4: 4 })} />
   ),
   parameters: {
     docs: {
       description: {
-        story: "GM view showing stress bars on character cards. Stress is only visible in GM view (private).",
+        story:
+          "GM view showing stress bars on character cards. Stress is only visible in GM view (private).",
       },
     },
   },
@@ -403,15 +399,16 @@ export const CriticalCombat: Story = {
           c.isEnemy ? c : { ...c, hp: Math.floor(c.hp * 0.3) }
         ),
       }}
-      clocks={[
-        createClock("c1", "Escape Window", 6, 5, "countdown"),
-      ]}
-      party={addStress(mockParty.map(c => ({ ...c, hp: Math.floor(c.hp * 0.3) })), {
-        p1: 6,
-        p2: 8,
-        p3: 5,
-        p4: 7,
-      })}
+      clocks={[createClock("c1", "Escape Window", 6, 5, "countdown")]}
+      party={addStress(
+        mockParty.map((c) => ({ ...c, hp: Math.floor(c.hp * 0.3) })),
+        {
+          p1: 6,
+          p2: 8,
+          p3: 5,
+          p4: 7,
+        }
+      )}
       outcomes={[
         {
           outcome: "critical_failure",

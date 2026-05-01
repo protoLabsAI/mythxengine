@@ -26,8 +26,8 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@rpg-mcp/mythx-theme/motion": join(__dirname, "packages/mythx-theme/src/motion"),
-      "@rpg-mcp/mythx-theme": join(__dirname, "packages/mythx-theme/src"),
+      "@mythxengine/mythx-theme/motion": join(__dirname, "packages/mythx-theme/src/motion"),
+      "@mythxengine/mythx-theme": join(__dirname, "packages/mythx-theme/src"),
       "@/": join(__dirname, "apps/web/src/"),
     },
   },

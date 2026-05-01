@@ -10,7 +10,7 @@ import type {
   Effect,
   Position,
   EffectLevel,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import type { RulesContext } from "../rules/context.js";
@@ -45,9 +45,7 @@ export interface TestOptions {
  * Get the ability associated with a skill
  */
 function getSkillAbility(character: Character, skillName: string): AbilityName {
-  const skill = character.skills.find(
-    (s) => s.name.toLowerCase() === skillName.toLowerCase()
-  );
+  const skill = character.skills.find((s) => s.name.toLowerCase() === skillName.toLowerCase());
   return skill?.ability ?? "WIT";
 }
 
@@ -55,9 +53,7 @@ function getSkillAbility(character: Character, skillName: string): AbilityName {
  * Get the bonus from a skill
  */
 function getSkillBonus(character: Character, skillName: string): number {
-  const skill = character.skills.find(
-    (s) => s.name.toLowerCase() === skillName.toLowerCase()
-  );
+  const skill = character.skills.find((s) => s.name.toLowerCase() === skillName.toLowerCase());
   return skill?.bonus ?? 0;
 }
 
@@ -104,10 +100,7 @@ function getConditionAdvantage(
           if (
             !effect.skills ||
             effect.skills.length === 0 ||
-            (skillName &&
-              effect.skills.some(
-                (s) => s.toLowerCase() === skillName.toLowerCase()
-              ))
+            (skillName && effect.skills.some((s) => s.toLowerCase() === skillName.toLowerCase()))
           ) {
             advantageSources.push(`condition:${condition.name}`);
           }
@@ -117,10 +110,7 @@ function getConditionAdvantage(
           if (
             !effect.skills ||
             effect.skills.length === 0 ||
-            (skillName &&
-              effect.skills.some(
-                (s) => s.toLowerCase() === skillName.toLowerCase()
-              ))
+            (skillName && effect.skills.some((s) => s.toLowerCase() === skillName.toLowerCase()))
           ) {
             disadvantageSources.push(`condition:${condition.name}`);
           }
@@ -179,20 +169,14 @@ export function resolveTest(options: TestOptions): TestResult {
   const conditionAdvantage = getConditionAdvantage(character, "skill_tests", skill);
 
   // Combine explicit and condition-based advantage sources
-  const allAdvantageSources = [
-    ...advantageSources,
-    ...conditionAdvantage.advantageSources,
-  ];
+  const allAdvantageSources = [...advantageSources, ...conditionAdvantage.advantageSources];
   const allDisadvantageSources = [
     ...disadvantageSources,
     ...conditionAdvantage.disadvantageSources,
   ];
 
   // Calculate net advantage state
-  const advantageState = calculateNetAdvantage(
-    allAdvantageSources,
-    allDisadvantageSources
-  );
+  const advantageState = calculateNetAdvantage(allAdvantageSources, allDisadvantageSources);
 
   // Roll with advantage/disadvantage (dice type from rules)
   const dice = getTestDice(rules);
@@ -208,12 +192,7 @@ export function resolveTest(options: TestOptions): TestResult {
 
   // Determine three-tier outcome
   const { criticals, outcomeThresholds } = rules.rules.mechanics;
-  const outcome = determineOutcomeFromConfig(
-    margin,
-    roll.natural,
-    outcomeThresholds,
-    criticals
-  );
+  const outcome = determineOutcomeFromConfig(margin, roll.natural, outcomeThresholds, criticals);
 
   // Derive success boolean for backwards compatibility
   const success = isSuccessful(outcome);

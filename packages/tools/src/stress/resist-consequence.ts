@@ -5,13 +5,13 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Trauma } from "@rpg-mcp/types";
+import { defineSharedTool, type Trauma } from "@mythxengine/types";
 import {
   createRNG,
   resistConsequence as engineResist,
   ensureStressTracker,
   type ConsequenceSeverity,
-} from "@rpg-mcp/engine";
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 
@@ -27,10 +27,7 @@ export const ResistConsequenceInputSchema = z.object({
   resistAbility: z
     .enum(["STR", "AGI", "WIT", "CON"])
     .describe("Ability to roll for potential cost reduction"),
-  consequence: z
-    .string()
-    .optional()
-    .describe("Description of the consequence being resisted"),
+  consequence: z.string().optional().describe("Description of the consequence being resisted"),
 });
 
 export type ResistConsequenceInput = z.infer<typeof ResistConsequenceInputSchema>;

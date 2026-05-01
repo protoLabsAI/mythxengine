@@ -30,11 +30,13 @@
 CopilotKit supports two primary modes:
 
 ### Copilot Mode (Sidebar Assistant)
+
 - AI assistant lives in a sidebar/popup
 - Application is the primary interface
 - Copilot helps with tasks in the existing app
 
 ### Agent-Native Mode (Agent Drives the Experience)
+
 - The agent IS the primary orchestrator of the application
 - The chat interface IS the main UI surface
 - Rich React components render INLINE in the chat
@@ -46,9 +48,11 @@ CopilotKit supports two primary modes:
 ### The Mental Model Shift
 
 Instead of thinking:
+
 > "The chat is a side channel. The real UI is the stage/viewport."
 
 Think:
+
 > "The chat IS the game. Narrative text, game events, interactive choices, and rich UI all live together in the message stream, just like a tabletop game where narrative and mechanics interleave."
 
 ---
@@ -58,15 +62,19 @@ Think:
 CopilotKit provides three distinct mechanisms for agent-to-frontend communication:
 
 ### Channel 1: Chat Messages (Text)
+
 The agent's natural language responses appear as assistant messages in the chat. This is where narrative text, GM descriptions, and dialogue naturally belong.
 
 ### Channel 2: Frontend Actions with Render (Rich UI in Chat)
+
 Frontend actions registered via `useCopilotAction` can render React components inline in the chat when the agent calls them as tools. This is the primary mechanism for game event displays (dice rolls, combat results, shop interfaces).
 
 ### Channel 3: Agent State Sync (Sidebar/Persistent UI)
+
 `useCoAgent` provides bidirectional state sync between agent and frontend. `useCoAgentStateRender` can render state changes in the chat. This is best for persistent UI elements like character status, time tracking, and combat state.
 
 ### Channel 4: Readable Context (Frontend-to-Agent)
+
 `useCopilotReadable` makes frontend state available to the agent for decision-making.
 
 ---
@@ -110,6 +118,7 @@ useCopilotAction({
 ```
 
 The `render` function receives:
+
 - **status**: `"executing"` | `"inProgress"` | `"complete"` | `"error"`
 - **args**: The parameters the agent passed to the tool
 - **result**: The return value from the handler (when complete)
@@ -143,6 +152,7 @@ useCopilotAction({
 ```
 
 Key behaviors of `renderAndWaitForResponse`:
+
 - Agent execution PAUSES until `respond()` is called
 - The `respond()` callback sends data back to the agent as the tool result
 - The component renders inline in the chat
@@ -211,13 +221,13 @@ useCoAgentStateRender({
 
 ### When to Use State Render vs. Actions
 
-| Use Case | Mechanism | Why |
-|----------|-----------|-----|
-| Dice roll result | `useCopilotAction` with `render` | Discrete event, triggered by tool call |
-| Combat progress indicator | `useCoAgentStateRender` | Continuous state, updates during processing |
-| Dialogue choices | `useCopilotAction` with `renderAndWaitForResponse` | Needs user input, pauses agent |
-| Character HP change | `useCopilotAction` with `render` | Discrete event triggered by tool |
-| Agent "thinking" indicator | `useCoAgentStateRender` | Shows ongoing agent activity |
+| Use Case                   | Mechanism                                          | Why                                         |
+| -------------------------- | -------------------------------------------------- | ------------------------------------------- |
+| Dice roll result           | `useCopilotAction` with `render`                   | Discrete event, triggered by tool call      |
+| Combat progress indicator  | `useCoAgentStateRender`                            | Continuous state, updates during processing |
+| Dialogue choices           | `useCopilotAction` with `renderAndWaitForResponse` | Needs user input, pauses agent              |
+| Character HP change        | `useCopilotAction` with `render`                   | Discrete event triggered by tool            |
+| Agent "thinking" indicator | `useCoAgentStateRender`                            | Shows ongoing agent activity                |
 
 ---
 
@@ -316,7 +326,7 @@ function CombatActionInterrupt() {
   return (
     <div>
       <p>{value?.prompt}</p>
-      {value?.options.map(option => (
+      {value?.options.map((option) => (
         <button key={option} onClick={() => interrupt(option)}>
           {option}
         </button>
@@ -328,13 +338,13 @@ function CombatActionInterrupt() {
 
 ### renderAndWaitForResponse vs. LangGraph Interrupts
 
-| Feature | renderAndWaitForResponse | LangGraph Interrupts |
-|---------|-------------------------|---------------------|
-| Trigger | Agent calls a frontend tool | Agent hits interrupt() in graph |
-| UI Location | Inline in chat | Can be chat or overlay |
-| State Persistence | Tool call state | Full graph checkpoint |
-| Resumability | Within conversation | Survives disconnects |
-| Best For | Quick choices, confirmations | Critical decisions, complex forms |
+| Feature           | renderAndWaitForResponse     | LangGraph Interrupts              |
+| ----------------- | ---------------------------- | --------------------------------- |
+| Trigger           | Agent calls a frontend tool  | Agent hits interrupt() in graph   |
+| UI Location       | Inline in chat               | Can be chat or overlay            |
+| State Persistence | Tool call state              | Full graph checkpoint             |
+| Resumability      | Within conversation          | Survives disconnects              |
+| Best For          | Quick choices, confirmations | Critical decisions, complex forms |
 
 **Recommendation:** Use `renderAndWaitForResponse` for most in-game interactions (dialogue choices, shop purchases, simple combat actions). Use LangGraph interrupts for critical decisions that must survive disconnections (character death choices, major plot decisions).
 
@@ -427,11 +437,11 @@ async def combat_resolution_node(state, config):
 
 ### Key Configuration Options
 
-| Option | Type | Default | Purpose |
-|--------|------|---------|---------|
-| `emit_messages` | `bool` | `True` | Whether LLM text responses appear in chat |
-| `emit_tool_calls` | `bool \| list[str]` | `True` | Whether tool calls are sent to frontend |
-| `emit_intermediate_state` | `list[dict]` | `[]` | Which state fields to stream mid-execution |
+| Option                    | Type                | Default | Purpose                                    |
+| ------------------------- | ------------------- | ------- | ------------------------------------------ |
+| `emit_messages`           | `bool`              | `True`  | Whether LLM text responses appear in chat  |
+| `emit_tool_calls`         | `bool \| list[str]` | `True`  | Whether tool calls are sent to frontend    |
+| `emit_intermediate_state` | `list[dict]`        | `[]`    | Which state fields to stream mid-execution |
 
 ---
 
@@ -476,6 +486,7 @@ async def combat_resolution_node(state, config):
 ### Core Principle: The Chat IS the Game Table
 
 The chat window becomes the tabletop. Messages interleave:
+
 - **GM narrative text** (assistant messages) -- descriptions, NPC speech, scene-setting
 - **Dice roll cards** (rendered via `useCopilotAction`) -- inline styled components
 - **Combat result cards** (rendered via `useCopilotAction`) -- damage, HP, outcomes
@@ -519,40 +530,40 @@ The chat window becomes the tabletop. Messages interleave:
 
 ### Remove/Replace These
 
-| Current | Replace With |
-|---------|-------------|
-| `message-output-filter.ts` | DELETE. Let narrative flow naturally. |
-| `set_stage` tool | DELETE. No more stage switching. |
-| `InterruptOverlay` (modal) | `renderAndWaitForResponse` inline in chat |
-| `InterruptContext` (WebSocket) | CopilotKit native interrupt handling |
-| Context injection hack | `useCopilotReadable` (already partially done) |
+| Current                        | Replace With                                  |
+| ------------------------------ | --------------------------------------------- |
+| `message-output-filter.ts`     | DELETE. Let narrative flow naturally.         |
+| `set_stage` tool               | DELETE. No more stage switching.              |
+| `InterruptOverlay` (modal)     | `renderAndWaitForResponse` inline in chat     |
+| `InterruptContext` (WebSocket) | CopilotKit native interrupt handling          |
+| Context injection hack         | `useCopilotReadable` (already partially done) |
 
 ### Keep and Enhance These
 
-| Current | Enhancement |
-|---------|------------|
-| `DiceRollCard` | Wire to `useCopilotAction` with `render` |
-| `TestOutcomeCard` | Wire to `useCopilotAction` with `render` |
-| `AttackResultCard` | Wire to `useCopilotAction` with `render` |
-| `CharacterUpdateCard` | Wire to `useCopilotAction` with `render` |
-| `StressChangeCard` | Wire to `useCopilotAction` with `render` |
-| `ClockTickCard` | Wire to `useCopilotAction` with `render` |
+| Current                | Enhancement                                   |
+| ---------------------- | --------------------------------------------- |
+| `DiceRollCard`         | Wire to `useCopilotAction` with `render`      |
+| `TestOutcomeCard`      | Wire to `useCopilotAction` with `render`      |
+| `AttackResultCard`     | Wire to `useCopilotAction` with `render`      |
+| `CharacterUpdateCard`  | Wire to `useCopilotAction` with `render`      |
+| `StressChangeCard`     | Wire to `useCopilotAction` with `render`      |
+| `ClockTickCard`        | Wire to `useCopilotAction` with `render`      |
 | `CharacterDetailPanel` | Keep in sidebar, drive via `useCoAgent` state |
-| `CombatStatus` | Keep in sidebar, drive via `useCoAgent` state |
-| AI Suggestions | Already uses `useCopilotAction` -- good |
+| `CombatStatus`         | Keep in sidebar, drive via `useCoAgent` state |
+| AI Suggestions         | Already uses `useCopilotAction` -- good       |
 
 ### New Components Needed
 
-| Component | Mechanism | Purpose |
-|-----------|-----------|---------|
-| `DialogueChoices` | `renderAndWaitForResponse` | NPC dialogue with choices |
-| `ShopInterface` | `renderAndWaitForResponse` | Buy/sell items |
-| `RestMenu` | `renderAndWaitForResponse` | Short/long rest options |
-| `CombatActionPicker` | `renderAndWaitForResponse` | Choose combat action |
-| `SkillCheckPrompt` | `renderAndWaitForResponse` | Confirm/modify skill check |
-| `LootDisplay` | `render` | Show discovered items |
-| `MapReveal` | `render` | Show location on map |
-| `QuestUpdate` | `render` | Quest progress notification |
+| Component            | Mechanism                  | Purpose                     |
+| -------------------- | -------------------------- | --------------------------- |
+| `DialogueChoices`    | `renderAndWaitForResponse` | NPC dialogue with choices   |
+| `ShopInterface`      | `renderAndWaitForResponse` | Buy/sell items              |
+| `RestMenu`           | `renderAndWaitForResponse` | Short/long rest options     |
+| `CombatActionPicker` | `renderAndWaitForResponse` | Choose combat action        |
+| `SkillCheckPrompt`   | `renderAndWaitForResponse` | Confirm/modify skill check  |
+| `LootDisplay`        | `render`                   | Show discovered items       |
+| `MapReveal`          | `render`                   | Show location on map        |
+| `QuestUpdate`        | `render`                   | Quest progress notification |
 
 ---
 
@@ -735,7 +746,8 @@ export function useGameInteractionActions() {
   // Shop Interface
   useCopilotAction({
     name: "showShop",
-    description: "Open a shop interface for buying/selling items. Agent pauses until player finishes shopping.",
+    description:
+      "Open a shop interface for buying/selling items. Agent pauses until player finishes shopping.",
     parameters: [
       { name: "shopName", type: "string", required: true },
       { name: "shopkeeperName", type: "string", required: true },
@@ -788,9 +800,7 @@ export function useGameInteractionActions() {
           targets={args.targets}
           round={args.roundNumber}
           situation={args.situationSummary}
-          onAction={(action, target) =>
-            respond?.({ action, target })
-          }
+          onAction={(action, target) => respond?.({ action, target })}
         />
       );
     },
@@ -805,7 +815,7 @@ export function useGameInteractionActions() {
 "use client";
 
 import { useCoAgentStateRender } from "@copilotkit/react-core";
-import type { AgentState } from "@rpg-mcp/types";
+import type { AgentState } from "@mythxengine/types";
 
 export function useGameStateRender() {
   useCoAgentStateRender<AgentState>({
@@ -828,9 +838,7 @@ export function useGameStateRender() {
       if (state.currentActivity === "generating_content") {
         return (
           <div className="my-2 p-3 bg-purple-900/20 border border-purple-500/30 rounded-none animate-pulse">
-            <span className="text-xs font-pixel text-purple-400">
-              The GM contemplates...
-            </span>
+            <span className="text-xs font-pixel text-purple-400">The GM contemplates...</span>
           </div>
         );
       }
@@ -882,8 +890,8 @@ export function GameSessionProvider({
   return (
     <CopilotKit runtimeUrl="/api/copilotkit" agent="rpgAgent" threadId={sessionId}>
       <GameStateProvider sessionId={sessionId} initialSnapshot={initialSnapshot}>
-        <GameEventActions />     {/* Registers all useCopilotAction hooks */}
-        <GameStateRenderer />    {/* Registers useCoAgentStateRender */}
+        <GameEventActions /> {/* Registers all useCopilotAction hooks */}
+        <GameStateRenderer /> {/* Registers useCoAgentStateRender */}
         {children}
       </GameStateProvider>
     </CopilotKit>
@@ -949,7 +957,7 @@ export function GameView({ sessionId, worldId }) {
 - [CopilotKit - Tool-Based Generative UI](https://docs.copilotkit.ai/langgraph/generative-ui/tool-based)
 - [CopilotKit - Human-in-the-Loop](https://docs.copilotkit.ai/coagents/human-in-the-loop)
 - [CopilotKit - LangGraph SDK Reference](https://docs.copilotkit.ai/reference/sdk/python/LangGraph)
-- [CopilotKit Python SDK DeepWiki](https://deepwiki.com/CopilotKit/CopilotKit/6-python-sdk-(copilotkit))
+- [CopilotKit Python SDK DeepWiki](<https://deepwiki.com/CopilotKit/CopilotKit/6-python-sdk-(copilotkit)>)
 - [CopilotKit GitHub - renderAndWaitForResponse Issue #1455](https://github.com/CopilotKit/CopilotKit/issues/1455)
 - [Blog: Build UI for LangGraph Agent with CopilotKit](https://www.copilotkit.ai/blog/easily-build-a-ui-for-your-ai-agent-in-minutes-langgraph-copilotkit)
 - [Blog: Build Agent-Native Applications](https://www.copilotkit.ai/blog/everything-you-need-to-build-agent-native-applications)

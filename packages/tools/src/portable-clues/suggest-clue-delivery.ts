@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { getClues } from "./types.js";
 
 /**
@@ -58,7 +58,7 @@ export const suggestClueDeliveryTool = defineSharedTool({
     }
 
     const clues = getClues(session);
-    const clue = clues.find(c => c.id === input.clueId);
+    const clue = clues.find((c) => c.id === input.clueId);
 
     if (!clue) {
       throw new Error(`Clue not found: ${input.clueId}`);
@@ -74,7 +74,11 @@ export const suggestClueDeliveryTool = defineSharedTool({
     for (const source of clue.suggestedSources) {
       let matchesContext = false;
 
-      if (source.type === "location" && input.currentLocationId && source.id === input.currentLocationId) {
+      if (
+        source.type === "location" &&
+        input.currentLocationId &&
+        source.id === input.currentLocationId
+      ) {
         matchesContext = true;
       }
       if (source.type === "npc" && input.presentNpcIds?.includes(source.id || "")) {

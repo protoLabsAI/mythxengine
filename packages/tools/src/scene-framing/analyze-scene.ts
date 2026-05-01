@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 /**
  * Input schema for analyze_scene
@@ -13,13 +13,8 @@ import { defineSharedTool } from "@rpg-mcp/types";
 export const AnalyzeSceneInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   currentActivity: z.string().describe("What's happening now"),
-  playerEnergy: z
-    .enum(["high", "medium", "low"])
-    .describe("GM's read on player engagement"),
-  minutesInScene: z
-    .number()
-    .min(0)
-    .describe("Real-time minutes in scene"),
+  playerEnergy: z.enum(["high", "medium", "low"]).describe("GM's read on player engagement"),
+  minutesInScene: z.number().min(0).describe("Real-time minutes in scene"),
 });
 
 export type AnalyzeSceneInput = z.infer<typeof AnalyzeSceneInputSchema>;
@@ -98,8 +93,7 @@ export const analyzeSceneTool = defineSharedTool({
       pacing = "rushed";
     } else if (
       input.minutesInScene > threshold.long ||
-      (input.minutesInScene > threshold.normal &&
-        input.playerEnergy === "low")
+      (input.minutesInScene > threshold.normal && input.playerEnergy === "low")
     ) {
       pacing = "dragging";
     } else {
@@ -111,59 +105,35 @@ export const analyzeSceneTool = defineSharedTool({
 
     if (pacing === "dragging") {
       if (isConversation) {
-        suggestions.push(
-          "Have the NPC make a decision, reveal something, or end the conversation"
-        );
-        suggestions.push(
-          "Interrupt with an external event (noise, arrival, urgent message)"
-        );
+        suggestions.push("Have the NPC make a decision, reveal something, or end the conversation");
+        suggestions.push("Interrupt with an external event (noise, arrival, urgent message)");
       } else if (isInvestigation) {
-        suggestions.push(
-          "Provide a definitive clue or confirm there's nothing more here"
-        );
-        suggestions.push(
-          "Introduce a complication (someone notices them, time pressure)"
-        );
+        suggestions.push("Provide a definitive clue or confirm there's nothing more here");
+        suggestions.push("Introduce a complication (someone notices them, time pressure)");
       } else if (isTravel) {
-        suggestions.push(
-          "Skip ahead: 'After an uneventful journey, you arrive...'"
-        );
-        suggestions.push(
-          "Interrupt with an encounter only if it advances the story"
-        );
+        suggestions.push("Skip ahead: 'After an uneventful journey, you arrive...'");
+        suggestions.push("Interrupt with an encounter only if it advances the story");
       } else if (isCombat) {
-        suggestions.push(
-          "Have enemies retreat, surrender, or the environment change"
-        );
+        suggestions.push("Have enemies retreat, surrender, or the environment change");
         suggestions.push("Describe a decisive moment that could end things");
       } else {
-        suggestions.push(
-          "Identify the next meaningful choice and cut to it"
-        );
-        suggestions.push(
-          "Ask 'What are you trying to accomplish?' to refocus"
-        );
+        suggestions.push("Identify the next meaningful choice and cut to it");
+        suggestions.push("Ask 'What are you trying to accomplish?' to refocus");
       }
     } else if (pacing === "rushed") {
-      suggestions.push(
-        "Let the moment breathe - not everything needs immediate resolution"
-      );
+      suggestions.push("Let the moment breathe - not everything needs immediate resolution");
       suggestions.push("Add sensory details to ground the scene");
     }
 
     // Check for clock pressure
     const clockPressure = (session.activeClocks || []).length > 0;
     if (clockPressure && pacing !== "rushed") {
-      suggestions.push(
-        "Reminder: Active clocks running - consider time pressure"
-      );
+      suggestions.push("Reminder: Active clocks running - consider time pressure");
     }
 
     // Low energy specific suggestions
     if (input.playerEnergy === "low" && pacing !== "rushed") {
-      suggestions.push(
-        "Players seem disengaged - consider a dramatic reveal or action beat"
-      );
+      suggestions.push("Players seem disengaged - consider a dramatic reveal or action beat");
       suggestions.push("Ask players what they want to focus on next");
     }
 

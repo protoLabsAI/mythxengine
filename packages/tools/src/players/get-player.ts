@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Player } from "@rpg-mcp/types";
+import { defineSharedTool, type Player } from "@mythxengine/types";
 
 /**
  * Input schema for get_player

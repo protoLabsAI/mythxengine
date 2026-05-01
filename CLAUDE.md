@@ -53,21 +53,21 @@ rpg-mcp/
 ### Package Dependencies
 
 ```
-@rpg-mcp/types          (zod only)
+@mythxengine/types          (zod only)
      ↑
-@rpg-mcp/engine         (depends on types)
+@mythxengine/engine         (depends on types)
      ↑
-@rpg-mcp/tools          (depends on types, engine)
+@mythxengine/tools          (depends on types, engine)
      ↑
-@rpg-mcp/mcp-server     (depends on tools, types, engine, worlds, @modelcontextprotocol/sdk)
+@mythxengine/mcp-server     (depends on tools, types, engine, worlds, @modelcontextprotocol/sdk)
 
-@rpg-mcp/prompts        (standalone, Langfuse integration)
-@rpg-mcp/worlds         (depends on types)
+@mythxengine/prompts        (standalone, Langfuse integration)
+@mythxengine/worlds         (depends on types)
 ```
 
 ## MCP Tools (116 tools)
 
-**Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@rpg-mcp/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
+**Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 
 ### Dice Tools (2)
 
@@ -295,7 +295,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 3. **File-based Persistence** - Sessions stored as JSON files for simplicity.
 
-4. **Type Safety** - Full TypeScript with Zod validation at boundaries. **Never use `any` type** - always use proper types from the appropriate packages (e.g., `WorldContentPack` from `@rpg-mcp/worlds`, `SessionState` from `@rpg-mcp/types`). If types are missing, add them to the source package rather than using `any`.
+4. **Type Safety** - Full TypeScript with Zod validation at boundaries. **Never use `any` type** - always use proper types from the appropriate packages (e.g., `WorldContentPack` from `@mythxengine/worlds`, `SessionState` from `@mythxengine/types`). If types are missing, add them to the source package rather than using `any`.
 
 5. **Tiered Access** - World packs accessible via summary (~15KB) or full pack, with on-demand lookup tools.
 
@@ -425,7 +425,7 @@ Engine code in `packages/engine/src/` should:
 - Be pure functions (state in, state out)
 - Use the RNG interface for randomness
 - Be fully unit testable
-- **NEVER call runtime functions from `@rpg-mcp/types`** (like `getGMMoves()`) - engine depends only on type definitions
+- **NEVER call runtime functions from `@mythxengine/types`** (like `getGMMoves()`) - engine depends only on type definitions
 
 ### Architectural Boundary: Engine vs Tools
 
@@ -442,14 +442,14 @@ The monorepo enforces a strict dependency hierarchy: `types → engine → tools
 
 - **Responsibility**: Business logic, GM support, and user-facing features
 - **Uses**: Engine functions to compute mechanics
-- **Derives**: GM moves by calling `getGMMoves(outcome, position)` from `@rpg-mcp/types`
+- **Derives**: GM moves by calling `getGMMoves(outcome, position)` from `@mythxengine/types`
 - **Returns**: Both mechanical results AND GM guidance (suggestedMoves, consequenceGuidance)
 - **Example**: `attackTool` calls `resolveAttack()`, then derives GM moves based on outcome + position
 
 **Why this matters**:
 
 - Engine remains pure, testable, and reusable across different contexts
-- GM guidance logic lives in one place (`@rpg-mcp/types/src/game/outcome.ts`)
+- GM guidance logic lives in one place (`@mythxengine/types/src/game/outcome.ts`)
 - Tools layer provides the contextual support GMs need without polluting core mechanics
 - Violations of this boundary break the dependency graph and should be rejected in code review
 

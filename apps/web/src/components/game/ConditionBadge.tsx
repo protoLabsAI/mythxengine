@@ -1,7 +1,7 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import { Icon, getConditionIconId } from "@rpg-mcp/mythx-theme";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { Icon, getConditionIconId } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 
 /**
@@ -115,9 +115,7 @@ export function ConditionBadge({
 
   // Animation states
   const initial = entering ? { scale: 0, opacity: 0 } : undefined;
-  const animate = removing
-    ? { scale: 0, opacity: 0 }
-    : { scale: 1, opacity: 1 };
+  const animate = removing ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 };
   const exit = { scale: 0, opacity: 0 };
 
   // Format display name
@@ -171,9 +169,7 @@ export function ConditionBadge({
       <Icon name={iconId} size="xs" aria-hidden />
       <span>{displayName}</span>
       {duration !== undefined && (
-        <span className="text-white/70 text-[10px] ml-0.5">
-          ({duration})
-        </span>
+        <span className="text-white/70 text-[10px] ml-0.5">({duration})</span>
       )}
     </PixelMotion>
   );
@@ -205,8 +201,7 @@ export function ConditionList({
     <div className={cn("flex flex-wrap gap-1", className)}>
       {conditions.map((condition, i) => {
         const name = typeof condition === "string" ? condition : condition.name;
-        const duration =
-          typeof condition === "object" ? condition.duration : undefined;
+        const duration = typeof condition === "object" ? condition.duration : undefined;
 
         return (
           <ConditionBadge

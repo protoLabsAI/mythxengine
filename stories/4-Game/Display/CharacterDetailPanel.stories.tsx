@@ -4,7 +4,7 @@ import {
   CharacterDetailPanel,
   CharacterDetailPanelCompact,
 } from "@/components/game/CharacterDetailPanel";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot } from "@mythxengine/types";
 
 /**
  * Helper to create a character with stress
@@ -61,14 +61,10 @@ type Story = StoryObj<typeof CharacterDetailPanel>;
  */
 export const Default: Story = {
   args: {
-    character: createCharacterWithStress(
-      "player-1",
-      "Elara the Swift",
-      75,
-      100,
-      [],
-      { current: 2, max: 9 }
-    ),
+    character: createCharacterWithStress("player-1", "Elara the Swift", 75, 100, [], {
+      current: 2,
+      max: 9,
+    }),
     showStress: true,
   },
 };
@@ -78,14 +74,10 @@ export const Default: Story = {
  */
 export const MyTurn: Story = {
   args: {
-    character: createCharacterWithStress(
-      "player-1",
-      "Theron the Bold",
-      85,
-      100,
-      [],
-      { current: 4, max: 9 }
-    ),
+    character: createCharacterWithStress("player-1", "Theron the Bold", 85, 100, [], {
+      current: 4,
+      max: 9,
+    }),
     isMyTurn: true,
     showStress: true,
   },
@@ -130,13 +122,7 @@ export const Critical: Story = {
  */
 export const WithoutStress: Story = {
   args: {
-    character: createCharacterWithStress(
-      "player-1",
-      "Kira Nightwhisper",
-      60,
-      75,
-      ["blessed"]
-    ),
+    character: createCharacterWithStress("player-1", "Kira Nightwhisper", 60, 75, ["blessed"]),
     showStress: false,
   },
 };
@@ -146,14 +132,10 @@ export const WithoutStress: Story = {
  */
 export const Compact: Story = {
   args: {
-    character: createCharacterWithStress(
-      "player-1",
-      "Rolen Swiftblade",
-      90,
-      100,
-      [],
-      { current: 1, max: 9 }
-    ),
+    character: createCharacterWithStress("player-1", "Rolen Swiftblade", 90, 100, [], {
+      current: 1,
+      max: 9,
+    }),
     variant: "compact",
     showStress: true,
   },
@@ -165,14 +147,10 @@ export const Compact: Story = {
 export const CompactExported: Story = {
   render: () => (
     <CharacterDetailPanelCompact
-      character={createCharacterWithStress(
-        "player-1",
-        "Serana Duskwalker",
-        55,
-        75,
-        ["hidden"],
-        { current: 3, max: 9 }
-      )}
+      character={createCharacterWithStress("player-1", "Serana Duskwalker", 55, 75, ["hidden"], {
+        current: 3,
+        max: 9,
+      })}
       showStress={true}
     />
   ),
@@ -191,14 +169,10 @@ export const InPlayerViewContext: Story = {
   ],
   render: () => (
     <CharacterDetailPanel
-      character={createCharacterWithStress(
-        "player-1",
-        "Aria Moonsinger",
-        68,
-        85,
-        ["inspired"],
-        { current: 2, max: 9 }
-      )}
+      character={createCharacterWithStress("player-1", "Aria Moonsinger", 68, 85, ["inspired"], {
+        current: 2,
+        max: 9,
+      })}
       isMyTurn={true}
       showStress={true}
     />
@@ -221,28 +195,20 @@ export const VariantComparison: Story = {
       <div className="w-56 bg-gray-900 p-4">
         <div className="text-xs text-gray-400 mb-2">Default</div>
         <CharacterDetailPanel
-          character={createCharacterWithStress(
-            "player-1",
-            "Theron",
-            70,
-            100,
-            ["blessed"],
-            { current: 3, max: 9 }
-          )}
+          character={createCharacterWithStress("player-1", "Theron", 70, 100, ["blessed"], {
+            current: 3,
+            max: 9,
+          })}
           showStress={true}
         />
       </div>
       <div className="w-56 bg-gray-900 p-4">
         <div className="text-xs text-gray-400 mb-2">Compact</div>
         <CharacterDetailPanel
-          character={createCharacterWithStress(
-            "player-1",
-            "Theron",
-            70,
-            100,
-            ["blessed"],
-            { current: 3, max: 9 }
-          )}
+          character={createCharacterWithStress("player-1", "Theron", 70, 100, ["blessed"], {
+            current: 3,
+            max: 9,
+          })}
           variant="compact"
           showStress={true}
         />

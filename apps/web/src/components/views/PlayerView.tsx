@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot } from "@mythxengine/types";
 import {
   CharacterCard,
   CharacterDetailPanel,

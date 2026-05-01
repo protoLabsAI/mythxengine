@@ -1,17 +1,17 @@
 /**
  * World pack persistence
  *
- * Delegates to @rpg-mcp/storage SQLite manager for world pack management.
+ * Delegates to @mythxengine/storage SQLite manager for world pack management.
  * Helper functions (getWorldBooksDir, getRulesDir) remain local.
  */
 
 import { join } from "path";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
-import { getDb, SqliteWorldPackManager } from "@rpg-mcp/storage";
+import type { WorldContentPack } from "@mythxengine/worlds";
+import { getDb, SqliteWorldPackManager } from "@mythxengine/storage";
 import { DB_PATH, BOOKS_DIR, RULES_DIR } from "../config/paths.js";
 
 // ============================================================================
-// World Pack Manager (SQLite-backed via @rpg-mcp/storage)
+// World Pack Manager (SQLite-backed via @mythxengine/storage)
 // ============================================================================
 
 const _sqliteWorldPackManager = new SqliteWorldPackManager(getDb(DB_PATH));

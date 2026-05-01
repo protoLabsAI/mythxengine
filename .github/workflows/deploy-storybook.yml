@@ -41,8 +41,8 @@ jobs:
 
       - name: Build workspace packages
         run: |
-          pnpm --filter @rpg-mcp/types build
-          pnpm --filter @rpg-mcp/mythx-theme build
+          pnpm --filter @mythxengine/types build
+          pnpm --filter @mythxengine/mythx-theme build
 
       - name: Build Storybook
         run: pnpm build-storybook

@@ -5,7 +5,7 @@
  * Eliminates repeated unsafe casts of session.players and session.worldState.
  */
 
-import type { SessionState, Player } from "@rpg-mcp/types";
+import type { SessionState, Player } from "@mythxengine/types";
 
 // ── Player Helpers ──────────────────────────────────────────────────────────
 

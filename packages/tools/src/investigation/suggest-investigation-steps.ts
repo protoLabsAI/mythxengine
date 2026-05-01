@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { getInvestigations } from "./types.js";
 
 /**
@@ -51,7 +51,7 @@ export const suggestInvestigationStepsTool = defineSharedTool({
     }
 
     const investigations = getInvestigations(session);
-    const investigation = investigations.find(i => i.id === input.investigationId);
+    const investigation = investigations.find((i) => i.id === input.investigationId);
 
     if (!investigation) {
       throw new Error(`Investigation not found: ${input.investigationId}`);
@@ -62,20 +62,20 @@ export const suggestInvestigationStepsTool = defineSharedTool({
     const tests: string[] = [];
 
     // Suggest based on undiscovered key facts
-    const undiscoveredFacts = investigation.truth.keyFacts.filter(fact => {
+    const undiscoveredFacts = investigation.truth.keyFacts.filter((fact) => {
       const factLower = fact.toLowerCase();
-      return !investigation.evidence.some(e =>
-        e.description.toLowerCase().includes(factLower)
-      );
+      return !investigation.evidence.some((e) => e.description.toLowerCase().includes(factLower));
     });
 
     if (undiscoveredFacts.length > 0) {
-      suggestions.push(`Key fact still hidden: Consider placing a clue about "${undiscoveredFacts[0]}"`);
+      suggestions.push(
+        `Key fact still hidden: Consider placing a clue about "${undiscoveredFacts[0]}"`
+      );
     }
 
     // Suggest based on active hypotheses needing tests
     const untestedHypotheses = investigation.hypotheses.filter(
-      h => h.status === "active" && h.tests.length === 0
+      (h) => h.status === "active" && h.tests.length === 0
     );
     for (const h of untestedHypotheses.slice(0, 2)) {
       tests.push(`Test hypothesis: "${h.statement}" - what would prove or disprove this?`);
@@ -85,9 +85,13 @@ export const suggestInvestigationStepsTool = defineSharedTool({
     questions.push(...investigation.openQuestions.slice(0, 3));
 
     // Suggest connections if evidence is disconnected
-    const unconnectedEvidence = investigation.evidence.filter(e => !e.connects || e.connects.length === 0);
+    const unconnectedEvidence = investigation.evidence.filter(
+      (e) => !e.connects || e.connects.length === 0
+    );
     if (unconnectedEvidence.length > 2) {
-      suggestions.push("Consider how evidence pieces connect - players may need help seeing patterns.");
+      suggestions.push(
+        "Consider how evidence pieces connect - players may need help seeing patterns."
+      );
     }
 
     // If many null results, players might be stuck
@@ -110,7 +114,7 @@ export const suggestInvestigationStepsTool = defineSharedTool({
       hypothesesToTest: tests,
       status: {
         evidenceCount: investigation.evidence.length,
-        activeHypotheses: investigation.hypotheses.filter(h => h.status === "active").length,
+        activeHypotheses: investigation.hypotheses.filter((h) => h.status === "active").length,
         remainingKeyFacts: undiscoveredFacts.length,
       },
     };

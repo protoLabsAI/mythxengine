@@ -1,7 +1,7 @@
 /**
  * RPG Agent State Definition
  *
- * Re-exports the state annotation from @rpg-mcp/agents for use by apps/agent.
+ * Re-exports the state annotation from @mythxengine/agents for use by apps/agent.
  */
 
 export {
@@ -13,4 +13,4 @@ export {
   type GameSnapshot,
   /** @deprecated Legacy type from CopilotKit era */
   type CopilotKitContextItem,
-} from "@rpg-mcp/agents";
+} from "@mythxengine/agents";

@@ -20,6 +20,7 @@ Ensure all TypeScript types are complete, exported, and consistent across packag
 ### 1. Type Audit (1 day)
 
 **Search for type issues**:
+
 ```bash
 # Find any 'any' types
 rg ":\s*any" packages/ --type ts
@@ -32,11 +33,13 @@ pnpm tsgo --noEmit --strict
 ```
 
 **Fix**:
+
 - [ ] Replace all `any` with proper types
 - [ ] Add missing type exports
 - [ ] Fix implicit any errors
 
 **Files to Check**:
+
 - `packages/types/src/game/*.ts`
 - `packages/types/src/session/*.ts`
 - `packages/engine/src/**/*.ts`
@@ -49,32 +52,29 @@ pnpm tsgo --noEmit --strict
 **Ensure all types are exported from index files**:
 
 **Check**:
+
 - [ ] `packages/types/src/game/index.ts` exports all game types
 - [ ] `packages/types/src/session/index.ts` exports all session types
 - [ ] `packages/types/src/index.ts` re-exports everything
 
 **Pattern**:
+
 ```typescript
 // packages/types/src/game/index.ts
 export * from "./character.js";
 export * from "./mechanics.js";
-export * from "./outcome.js";      // NEW
-export * from "./gm-moves.js";     // NEW
-export * from "./stress.js";       // NEW
+export * from "./outcome.js"; // NEW
+export * from "./gm-moves.js"; // NEW
+export * from "./stress.js"; // NEW
 export * from "./inventory.js";
 // ... etc
 ```
 
 **Verification**:
+
 ```typescript
 // Test imports work from consuming packages
-import {
-  OutcomeType,
-  Position,
-  EffectLevel,
-  GMMove,
-  StressTracker,
-} from "@rpg-mcp/types";
+import { OutcomeType, Position, EffectLevel, GMMove, StressTracker } from "@mythxengine/types";
 ```
 
 ---
@@ -84,11 +84,13 @@ import {
 **Ensure Zod schemas match TypeScript types**:
 
 **Tasks**:
+
 - [ ] Verify `CharacterSchema` includes optional `stress` field
 - [ ] Verify `SessionStateSchema` includes new fields
 - [ ] Verify all tool input schemas match their TypeScript interfaces
 
 **Pattern**:
+
 ```typescript
 // Type
 export interface StressTracker {
@@ -109,6 +111,7 @@ export type StressTracker = z.infer<typeof StressTrackerSchema>;
 ```
 
 **Files**:
+
 - `packages/types/src/game/character.ts`
 - `packages/types/src/session/state.ts`
 - `packages/tools/src/*/schemas.ts` (various)
@@ -120,6 +123,7 @@ export type StressTracker = z.infer<typeof StressTrackerSchema>;
 **Add TSDoc comments to all major types**:
 
 **Example**:
+
 ```typescript
 /**
  * Five-tier outcome system inspired by Forged in the Dark.
@@ -150,6 +154,7 @@ export type Position = "controlled" | "risky" | "desperate";
 ```
 
 **Files**:
+
 - `packages/types/src/game/outcome.ts`
 - `packages/types/src/game/gm-moves.ts`
 - `packages/types/src/game/stress.ts`
@@ -161,21 +166,24 @@ export type Position = "controlled" | "risky" | "desperate";
 **Ensure consuming packages use correct types**:
 
 **Tasks**:
-- [ ] `@rpg-mcp/engine` imports types from `@rpg-mcp/types`, not inline definitions
-- [ ] `@rpg-mcp/tools` imports types from `@rpg-mcp/types` and `@rpg-mcp/engine`
-- [ ] `@rpg-mcp/mcp-server` imports types correctly
+
+- [ ] `@mythxengine/engine` imports types from `@mythxengine/types`, not inline definitions
+- [ ] `@mythxengine/tools` imports types from `@mythxengine/types` and `@mythxengine/engine`
+- [ ] `@mythxengine/mcp-server` imports types correctly
 - [ ] `apps/web` imports types correctly
 
 **Anti-Pattern (fix these)**:
+
 ```typescript
 // ❌ BAD: Redefining types locally
 type OutcomeType = "success" | "failure";
 
 // ✅ GOOD: Import from source package
-import { OutcomeType } from "@rpg-mcp/types";
+import { OutcomeType } from "@mythxengine/types";
 ```
 
 **Verification**:
+
 ```bash
 # Search for duplicate type definitions
 rg "type OutcomeType|interface OutcomeType" --type ts
@@ -188,17 +196,20 @@ rg "type OutcomeType|interface OutcomeType" --type ts
 ## Deliverables
 
 ### Type Safety
+
 - [ ] Zero `any` types in packages/types
 - [ ] Zero `any` types in packages/engine
 - [ ] Zero implicit any errors
 - [ ] All exports properly typed
 
 ### Documentation
+
 - [ ] TSDoc comments on all major types
 - [ ] Type usage examples in docs
 - [ ] Migration notes for breaking changes
 
 ### Validation
+
 - [ ] `pnpm tsgo --noEmit --strict` passes
 - [ ] All packages build successfully
 - [ ] Import statements verified
@@ -236,6 +247,7 @@ node -e "
 **Symptom**: `Cannot access 'X' before initialization`
 
 **Fix**:
+
 ```typescript
 // ❌ BAD: Circular import
 // character.ts
@@ -247,7 +259,7 @@ import { Character } from "./character.js";
 // ✅ GOOD: Use forward reference
 // character.ts
 export interface Character {
-  sessionId: string;  // Just reference ID, not full type
+  sessionId: string; // Just reference ID, not full type
 }
 ```
 
@@ -258,6 +270,7 @@ export interface Character {
 **Symptom**: Runtime validation fails despite TypeScript passing
 
 **Fix**:
+
 ```typescript
 // ✅ Always infer type from schema
 export const StressTrackerSchema = z.object({

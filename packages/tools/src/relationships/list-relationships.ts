@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { ATTITUDES, type Attitude, getAttitudeSummary, formatGameTime } from "./helpers.js";
 
 /**
@@ -13,15 +13,10 @@ import { ATTITUDES, type Attitude, getAttitudeSummary, formatGameTime } from "./
  */
 export const ListRelationshipsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  attitudeFilter: z
-    .enum(ATTITUDES)
-    .optional()
-    .describe("Filter by attitude level"),
+  attitudeFilter: z.enum(ATTITUDES).optional().describe("Filter by attitude level"),
 });
 
-export type ListRelationshipsInput = z.infer<
-  typeof ListRelationshipsInputSchema
->;
+export type ListRelationshipsInput = z.infer<typeof ListRelationshipsInputSchema>;
 
 /**
  * Output type for list_relationships
@@ -59,10 +54,7 @@ export const listRelationshipsTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    if (
-      !session.relationships ||
-      Object.keys(session.relationships).length === 0
-    ) {
+    if (!session.relationships || Object.keys(session.relationships).length === 0) {
       return {
         message: "No relationships tracked",
         relationships: [],
@@ -72,15 +64,12 @@ export const listRelationshipsTool = defineSharedTool({
     let relationships = Object.values(session.relationships);
 
     if (input.attitudeFilter) {
-      relationships = relationships.filter(
-        (r) => r.attitude === input.attitudeFilter
-      );
+      relationships = relationships.filter((r) => r.attitude === input.attitudeFilter);
     }
 
     // Sort by attitude (hostile first, then by interaction count)
     relationships.sort((a, b) => {
-      const attitudeOrder =
-        ATTITUDES.indexOf(a.attitude) - ATTITUDES.indexOf(b.attitude);
+      const attitudeOrder = ATTITUDES.indexOf(a.attitude) - ATTITUDES.indexOf(b.attitude);
       if (attitudeOrder !== 0) return attitudeOrder;
       return b.history.length - a.history.length;
     });
@@ -94,9 +83,7 @@ export const listRelationshipsTool = defineSharedTool({
       lastInteraction:
         rel.history.length > 0
           ? {
-              when: formatGameTime(
-                rel.history[rel.history.length - 1].timestamp
-              ),
+              when: formatGameTime(rel.history[rel.history.length - 1].timestamp),
               what: rel.history[rel.history.length - 1].interaction,
               impact: rel.history[rel.history.length - 1].impact,
             }

@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import type { MCPToolEntry } from "@rpg-mcp/types";
+import type { MCPToolEntry } from "@mythxengine/types";
 import { worldPackManager } from "../../state/worldpacks.js";
 
 const LoadWorldPackInput = z.object({

@@ -40,8 +40,7 @@ export const GameChannels = {
   /** Image generation request channel (for SDXL service) */
   imageGenRequests: () => "imagegen:requests" as const,
   /** Image generation progress channel (per-request) */
-  imageGenProgress: (requestId: string) =>
-    `imagegen:${requestId}:progress` as const,
+  imageGenProgress: (requestId: string) => `imagegen:${requestId}:progress` as const,
 
   // Pattern-based subscriptions (Redis-style wildcards)
   /** All session channels */
@@ -60,7 +59,7 @@ export const GameChannels = {
 
 /**
  * Standard event types for the RPG system
- * Activates and extends the existing GameEvent types from @rpg-mcp/types
+ * Activates and extends the existing GameEvent types from @mythxengine/types
  */
 export const EventTypes = {
   // Session events

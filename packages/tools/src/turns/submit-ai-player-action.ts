@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 
 /**
@@ -15,15 +15,10 @@ export const SubmitAIPlayerActionInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   playerId: z.string().describe("AI player ID"),
   action: z.string().describe("The action the AI decided on"),
-  reasoning: z
-    .string()
-    .optional()
-    .describe("Brief reasoning for the choice (optional)"),
+  reasoning: z.string().optional().describe("Brief reasoning for the choice (optional)"),
 });
 
-export type SubmitAIPlayerActionInput = z.infer<
-  typeof SubmitAIPlayerActionInputSchema
->;
+export type SubmitAIPlayerActionInput = z.infer<typeof SubmitAIPlayerActionInputSchema>;
 
 /**
  * Output type for submit_ai_player_action

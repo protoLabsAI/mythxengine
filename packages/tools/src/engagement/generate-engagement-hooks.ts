@@ -5,24 +5,19 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 /**
  * Input schema for generate_engagement_hooks
  */
 export const GenerateEngagementHooksInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  situationId: z
-    .string()
-    .optional()
-    .describe("Situation to generate hooks for"),
+  situationId: z.string().optional().describe("Situation to generate hooks for"),
   locationId: z.string().optional().describe("Location context"),
   theme: z.string().optional().describe("Thematic focus (optional)"),
 });
 
-export type GenerateEngagementHooksInput = z.infer<
-  typeof GenerateEngagementHooksInputSchema
->;
+export type GenerateEngagementHooksInput = z.infer<typeof GenerateEngagementHooksInputSchema>;
 
 /**
  * Hook types
@@ -62,10 +57,7 @@ interface CharacterAnalysis {
 /**
  * Analyze character for personalization hooks
  */
-function analyzeCharacter(character: {
-  name: string;
-  background?: string;
-}): CharacterAnalysis {
+function analyzeCharacter(character: { name: string; background?: string }): CharacterAnalysis {
   const themes: string[] = [];
 
   // Parse background for themes
@@ -104,8 +96,7 @@ function analyzeCharacter(character: {
  */
 export const generateEngagementHooksTool = defineSharedTool({
   name: "generate_engagement_hooks",
-  description:
-    "Generate personalized engagement hooks for a situation, location, or theme.",
+  description: "Generate personalized engagement hooks for a situation, location, or theme.",
   inputSchema: GenerateEngagementHooksInputSchema,
 
   handler: async (input, ctx): Promise<GenerateEngagementHooksOutput> => {
@@ -137,12 +128,8 @@ export const generateEngagementHooksTool = defineSharedTool({
         description?: string;
       }>) || [];
 
-    const situation = input.situationId
-      ? situations.find((s) => s.id === input.situationId)
-      : null;
-    const location = input.locationId
-      ? locations.find((l) => l.id === input.locationId)
-      : null;
+    const situation = input.situationId ? situations.find((s) => s.id === input.situationId) : null;
+    const location = input.locationId ? locations.find((l) => l.id === input.locationId) : null;
 
     const hooks: Array<{
       type: HookType;
@@ -176,8 +163,7 @@ export const generateEngagementHooksTool = defineSharedTool({
     hooks.push({
       type: "treasure",
       description: "Reward tied to investigation",
-      delivery:
-        "Solving this mystery leads to both answers and material reward",
+      delivery: "Solving this mystery leads to both answers and material reward",
     });
 
     // Generate MYSTERY hooks
@@ -222,8 +208,7 @@ export const generateEngagementHooksTool = defineSharedTool({
         hooks.push({
           type: "mystery",
           description: "The corruption has a source that must be found",
-          delivery:
-            "Track the corruption to its origin through symptoms and witnesses",
+          delivery: "Track the corruption to its origin through symptoms and witnesses",
         });
       }
 
@@ -231,8 +216,7 @@ export const generateEngagementHooksTool = defineSharedTool({
         hooks.push({
           type: "personal",
           description: "An ally may not be what they seem",
-          delivery:
-            "Small inconsistencies in behavior hint at hidden agenda",
+          delivery: "Small inconsistencies in behavior hint at hidden agenda",
         });
       }
 
@@ -240,8 +224,7 @@ export const generateEngagementHooksTool = defineSharedTool({
         hooks.push({
           type: "threat",
           description: "The victim's condition worsens over time",
-          delivery:
-            "Each delay has visible consequences when they finally arrive",
+          delivery: "Each delay has visible consequences when they finally arrive",
         });
       }
     }

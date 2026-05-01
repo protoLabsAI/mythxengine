@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import {
-  TEST_RESULTS,
-  getInvestigations,
-  saveInvestigations,
-} from "./types.js";
+import { defineSharedTool } from "@mythxengine/types";
+import { TEST_RESULTS, getInvestigations, saveInvestigations } from "./types.js";
 
 /**
  * Input schema for test_hypothesis
@@ -56,13 +52,13 @@ export const testHypothesisTool = defineSharedTool({
     }
 
     const investigations = getInvestigations(session);
-    const investigation = investigations.find(i => i.id === input.investigationId);
+    const investigation = investigations.find((i) => i.id === input.investigationId);
 
     if (!investigation) {
       throw new Error(`Investigation not found: ${input.investigationId}`);
     }
 
-    const hypothesis = investigation.hypotheses.find(h => h.id === input.hypothesisId);
+    const hypothesis = investigation.hypotheses.find((h) => h.id === input.hypothesisId);
     if (!hypothesis) {
       throw new Error(`Hypothesis not found: ${input.hypothesisId}`);
     }
@@ -74,8 +70,8 @@ export const testHypothesisTool = defineSharedTool({
     });
 
     // Update hypothesis status based on results
-    const supports = hypothesis.tests.filter(t => t.result === "supports").length;
-    const refutes = hypothesis.tests.filter(t => t.result === "refutes").length;
+    const supports = hypothesis.tests.filter((t) => t.result === "supports").length;
+    const refutes = hypothesis.tests.filter((t) => t.result === "refutes").length;
 
     if (refutes >= 2 || (refutes >= 1 && supports === 0)) {
       hypothesis.status = "refuted";
@@ -96,9 +92,10 @@ export const testHypothesisTool = defineSharedTool({
         supports,
         refutes,
       },
-      tip: input.result === "refutes"
-        ? "Null results help players eliminate false theories - this is good investigation design."
-        : undefined,
+      tip:
+        input.result === "refutes"
+          ? "Null results help players eliminate false theories - this is good investigation design."
+          : undefined,
     };
   },
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { PixelDialog } from "@rpg-mcp/mythx-theme/motion";
+import { PixelDialog } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";

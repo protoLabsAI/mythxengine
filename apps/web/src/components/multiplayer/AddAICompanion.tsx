@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
+import { PixelButton } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";

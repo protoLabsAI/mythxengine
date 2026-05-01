@@ -10,7 +10,7 @@ import {
   hasItemizedInventory,
   getInventoryItem,
   type CharacterInventory,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 
 /**
@@ -94,7 +94,12 @@ export const useItemTool = defineSharedTool({
     // Check if item is usable
     if (item.type !== "consumable") {
       // Check for usable simple items
-      if (item.type === "key" || item.type === "quest" || item.type === "misc" || item.type === "material") {
+      if (
+        item.type === "key" ||
+        item.type === "quest" ||
+        item.type === "misc" ||
+        item.type === "material"
+      ) {
         if (!("usable" in item) || !item.usable) {
           throw new Error(`Item '${item.name}' is not usable`);
         }

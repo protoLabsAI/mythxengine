@@ -7,7 +7,7 @@
 
 ## Overview/Summary
 
-Added Framer Motion animation support to `@rpg-mcp/mythx-theme` as an optional `/motion` submodule. The implementation provides pixel-perfect, retro 16-bit style animations using step-based easing functions that match CSS `steps(N, end)` timing. All animations respect accessibility preferences via `prefers-reduced-motion`.
+Added Framer Motion animation support to `@mythxengine/mythx-theme` as an optional `/motion` submodule. The implementation provides pixel-perfect, retro 16-bit style animations using step-based easing functions that match CSS `steps(N, end)` timing. All animations respect accessibility preferences via `prefers-reduced-motion`.
 
 This work enables rich, theme-appropriate animations for RPG UI components while maintaining the pixel-art aesthetic of the GlyphKit design system.
 
@@ -21,6 +21,7 @@ This work enables rich, theme-appropriate animations for RPG UI components while
 ## Current State
 
 What has been completed:
+
 - [x] Core infrastructure (pixel-easing, pixel-utils, PixelMotion component)
 - [x] Hooks (usePixelAnimation, usePixelSpring, useReducedMotion)
 - [x] Animation variant library (button, card, dialog, status-bar, cursor)
@@ -32,6 +33,7 @@ What has been completed:
 - [x] Build passing with type definitions
 
 Remaining work:
+
 - [ ] User testing in actual application
 - [ ] Performance profiling with many animated elements
 - [ ] Consider adding motion presets for specific game scenarios
@@ -39,51 +41,54 @@ Remaining work:
 ## Technical Approach
 
 ### Step-Based Easing
+
 ```typescript
 export const pixelEasing = {
-  retro2: pixelSteps(2),   // NES-style, very choppy
-  retro4: pixelSteps(4),   // SNES-style, classic
-  retro8: pixelSteps(8),   // Smoother but still pixelated
-  instant: pixelSteps(1),  // Single frame snap
+  retro2: pixelSteps(2), // NES-style, very choppy
+  retro4: pixelSteps(4), // SNES-style, classic
+  retro8: pixelSteps(8), // Smoother but still pixelated
+  instant: pixelSteps(1), // Single frame snap
 };
 ```
 
 ### Duration Presets
+
 ```typescript
 export const pixelDurations = {
   instant: 0,
-  fast: 0.1,     // 100ms - button press
-  normal: 0.2,   // 200ms - standard transition
-  slow: 0.4,     // 400ms - bar fill
+  fast: 0.1, // 100ms - button press
+  normal: 0.2, // 200ms - standard transition
+  slow: 0.4, // 400ms - bar fill
   verySlow: 0.8, // 800ms - dramatic effect
 };
 ```
 
 ### Type Workaround
+
 Framer Motion's types are extremely complex, causing "union type too complex" errors. The PixelMotion component uses a type assertion (`as any`) for the props object to bypass this while maintaining our own clean interface types. This is a pragmatic solution that doesn't affect runtime behavior.
 
 ## Key Files and Documentation
 
-| File | Purpose |
-|------|---------|
-| `stories/Docs/GettingStarted.mdx` | Developer quick-start guide for Storybook |
-| `stories/Introduction.mdx` | Theme system overview (updated with motion section) |
-| `stories/Motion/Overview.mdx` | Motion module API documentation |
-| `packages/mythx-theme/src/motion/index.ts` | Public exports for the motion submodule |
-| `packages/mythx-theme/src/motion/core/pixel-easing.ts` | Step-based easing functions |
-| `packages/mythx-theme/src/motion/core/pixel-utils.ts` | Pixel snapping utilities |
-| `packages/mythx-theme/src/motion/core/PixelMotion.tsx` | Core animation wrapper component |
-| `packages/mythx-theme/src/motion/hooks/` | Animation control hooks |
-| `packages/mythx-theme/src/motion/variants/` | Animation presets by component type |
-| `packages/mythx-theme/src/motion/variants/genre/` | Theme-specific animation presets |
-| `packages/mythx-theme/src/motion/components/` | Pre-built animated components |
-| `stories/Motion/` | Storybook documentation and demos |
-| `projects/glyphkit-motion/README.md` | Implementation checklist and overview |
+| File                                                   | Purpose                                             |
+| ------------------------------------------------------ | --------------------------------------------------- |
+| `stories/Docs/GettingStarted.mdx`                      | Developer quick-start guide for Storybook           |
+| `stories/Introduction.mdx`                             | Theme system overview (updated with motion section) |
+| `stories/Motion/Overview.mdx`                          | Motion module API documentation                     |
+| `packages/mythx-theme/src/motion/index.ts`             | Public exports for the motion submodule             |
+| `packages/mythx-theme/src/motion/core/pixel-easing.ts` | Step-based easing functions                         |
+| `packages/mythx-theme/src/motion/core/pixel-utils.ts`  | Pixel snapping utilities                            |
+| `packages/mythx-theme/src/motion/core/PixelMotion.tsx` | Core animation wrapper component                    |
+| `packages/mythx-theme/src/motion/hooks/`               | Animation control hooks                             |
+| `packages/mythx-theme/src/motion/variants/`            | Animation presets by component type                 |
+| `packages/mythx-theme/src/motion/variants/genre/`      | Theme-specific animation presets                    |
+| `packages/mythx-theme/src/motion/components/`          | Pre-built animated components                       |
+| `stories/Motion/`                                      | Storybook documentation and demos                   |
+| `projects/glyphkit-motion/README.md`                   | Implementation checklist and overview               |
 
 ## Acceptance Criteria
 
-- [x] `pnpm --filter @rpg-mcp/mythx-theme build` succeeds
-- [x] Motion module exports work: `import { PixelButton } from '@rpg-mcp/mythx-theme/motion'`
+- [x] `pnpm --filter @mythxengine/mythx-theme build` succeeds
+- [x] Motion module exports work: `import { PixelButton } from '@mythxengine/mythx-theme/motion'`
 - [x] Type definitions generated for all exports
 - [x] Framer-motion is an optional peer dependency
 - [x] Storybook build succeeds (`pnpm build-storybook`)
@@ -110,6 +115,7 @@ Framer Motion's types are extremely complex, causing "union type too complex" er
 ## Next Steps
 
 1. **Test in Storybook**:
+
    ```bash
    pnpm storybook
    # Opens at http://localhost:6006
@@ -118,16 +124,18 @@ Framer Motion's types are extremely complex, causing "union type too complex" er
    ```
 
 2. **Integrate into Application**:
+
    ```tsx
    // In a client component
-   import { PixelButton, PixelCard } from '@rpg-mcp/mythx-theme/motion';
+   import { PixelButton, PixelCard } from "@mythxengine/mythx-theme/motion";
    ```
 
 3. **Add to Existing Components**: Wrap existing UI elements with motion wrappers for gradual enhancement.
 
 4. **Create Application-Specific Variants**: Use the genre variants as starting points, customize as needed:
+
    ```typescript
-   import { fantasyVariantPresets } from '@rpg-mcp/mythx-theme/motion';
+   import { fantasyVariantPresets } from "@mythxengine/mythx-theme/motion";
    // Extend or modify for your specific use case
    ```
 
@@ -136,8 +144,9 @@ Framer Motion's types are extremely complex, causing "union type too complex" er
 ## Quick Reference
 
 ### Basic Usage
+
 ```tsx
-import { PixelButton, PixelMotion } from '@rpg-mcp/mythx-theme/motion';
+import { PixelButton, PixelMotion } from '@mythxengine/mythx-theme/motion';
 
 // Pre-built component
 <PixelButton variant="pixel">Press Start</PixelButton>
@@ -155,16 +164,18 @@ import { PixelButton, PixelMotion } from '@rpg-mcp/mythx-theme/motion';
 ```
 
 ### Imperative Animation
+
 ```tsx
-import { usePixelAnimation } from '@rpg-mcp/mythx-theme/motion';
+import { usePixelAnimation } from "@mythxengine/mythx-theme/motion";
 
 const controls = usePixelAnimation({ steps: 4 });
 await controls.animatePixel({ y: -16, opacity: 1 });
 ```
 
 ### Accessibility Check
+
 ```tsx
-import { useReducedMotion } from '@rpg-mcp/mythx-theme/motion';
+import { useReducedMotion } from "@mythxengine/mythx-theme/motion";
 
 const shouldReduceMotion = useReducedMotion();
 // Animations automatically skipped, but use this for custom logic

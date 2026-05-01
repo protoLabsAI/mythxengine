@@ -10,14 +10,14 @@ The current architecture uses `@langchain/langgraph-cli` to serve agents on port
 2. Needs external Redis/Postgres for checkpointing
 3. Has licensing concerns for redistribution
 
-The agent graphs from `@rpg-mcp/agents` are pure JavaScript StateGraphs that can be invoked directly from Next.js API routes.
+The agent graphs from `@mythxengine/agents` are pure JavaScript StateGraphs that can be invoked directly from Next.js API routes.
 
 ## Current Architecture
 
 ```
 apps/agent/src/agent.ts:
 ┌────────────────────────────────────────────────────────────┐
-│  import { createRPGGraph } from "@rpg-mcp/agents"          │
+│  import { createRPGGraph } from "@mythxengine/agents"          │
 │                                                            │
 │  const { graph } = createRPGGraph({                        │
 │    sessionManager,                                         │
@@ -42,7 +42,7 @@ apps/agent/src/agent.ts:
 ```
 apps/web/src/app/api/agent/invoke/route.ts:
 ┌────────────────────────────────────────────────────────────┐
-│  import { createRPGGraph } from "@rpg-mcp/agents"          │
+│  import { createRPGGraph } from "@mythxengine/agents"          │
 │  import { MemorySaver } from "@langchain/langgraph"        │
 │                                                            │
 │  // In-memory checkpointer (no Redis/Postgres needed)      │
@@ -61,20 +61,20 @@ apps/web/src/app/api/agent/invoke/route.ts:
 ### Step 1: Add Dependencies to Web App
 
 ```bash
-pnpm --filter @rpg-mcp/web add @langchain/langgraph @langchain/core
+pnpm --filter @mythxengine/web add @langchain/langgraph @langchain/core
 ```
 
-Note: `@rpg-mcp/agents` should already export everything needed.
+Note: `@mythxengine/agents` should already export everything needed.
 
 ### Step 2: Create Direct Invocation API Route
 
 **File**: `apps/web/src/app/api/agent/invoke/route.ts`
 
 ```typescript
-import { NextRequest, NextResponse } from 'next/server';
-import { createRPGGraph, createRPGDeepAgent } from '@rpg-mcp/agents';
-import { MemorySaver } from '@langchain/langgraph';
-import { createInMemoryEventBus } from '@rpg-mcp/tools';
+import { NextRequest, NextResponse } from "next/server";
+import { createRPGGraph, createRPGDeepAgent } from "@mythxengine/agents";
+import { MemorySaver } from "@langchain/langgraph";
+import { createInMemoryEventBus } from "@mythxengine/tools";
 
 // Singleton instances for desktop mode
 let graphInstance: ReturnType<typeof createRPGGraph> | null = null;
@@ -85,7 +85,7 @@ function getGraphInstance() {
     checkpointer = new MemorySaver();
 
     // Import storage managers (these should be shared with existing code)
-    const { sessionManager, worldPackManager } = require('@/lib/storage');
+    const { sessionManager, worldPackManager } = require("@/lib/storage");
 
     graphInstance = createRPGGraph({
       sessionManager,
@@ -113,14 +113,11 @@ export async function POST(request: NextRequest) {
       sessionId,
       worldPackId,
       messages,
-      mode = 'rpg', // 'rpg' | 'worldgen'
+      mode = "rpg", // 'rpg' | 'worldgen'
     } = body;
 
     if (!sessionId) {
-      return NextResponse.json(
-        { error: 'sessionId is required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "sessionId is required" }, { status: 400 });
     }
 
     const { graph } = getGraphInstance();
@@ -145,9 +142,9 @@ export async function POST(request: NextRequest) {
       sessionId: result.sessionId,
     });
   } catch (error) {
-    console.error('[agent/invoke] Error:', error);
+    console.error("[agent/invoke] Error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Unknown error' },
+      { error: error instanceof Error ? error.message : "Unknown error" },
       { status: 500 }
     );
   }
@@ -161,17 +158,17 @@ For real-time streaming responses in desktop mode.
 **File**: `apps/web/src/app/api/agent/stream/route.ts`
 
 ```typescript
-import { NextRequest } from 'next/server';
-import { createRPGGraph, createRPGDeepAgent } from '@rpg-mcp/agents';
-import { MemorySaver } from '@langchain/langgraph';
-import { createInMemoryEventBus } from '@rpg-mcp/tools';
+import { NextRequest } from "next/server";
+import { createRPGGraph, createRPGDeepAgent } from "@mythxengine/agents";
+import { MemorySaver } from "@langchain/langgraph";
+import { createInMemoryEventBus } from "@mythxengine/tools";
 
 // Reuse singleton pattern from invoke route
-import { getGraphInstance } from './invoke/route';
+import { getGraphInstance } from "./invoke/route";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { sessionId, worldPackId, messages, mode = 'rpg' } = body;
+  const { sessionId, worldPackId, messages, mode = "rpg" } = body;
 
   const { graph } = getGraphInstance();
 
@@ -185,14 +182,14 @@ export async function POST(request: NextRequest) {
         );
 
         for await (const chunk of streamResult) {
-          const data = JSON.stringify(chunk) + '\n';
+          const data = JSON.stringify(chunk) + "\n";
           controller.enqueue(encoder.encode(`data: ${data}\n`));
         }
 
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         controller.close();
       } catch (error) {
-        console.error('[agent/stream] Error:', error);
+        console.error("[agent/stream] Error:", error);
         controller.error(error);
       }
     },
@@ -200,9 +197,9 @@ export async function POST(request: NextRequest) {
 
   return new Response(stream, {
     headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
     },
   });
 }
@@ -213,10 +210,10 @@ export async function POST(request: NextRequest) {
 **File**: `apps/web/src/hooks/use-rpg-agent.ts`
 
 ```typescript
-import { useState, useCallback } from 'react';
-import { useCopilotAction } from '@copilotkit/react-core';
+import { useState, useCallback } from "react";
+import { useCopilotAction } from "@copilotkit/react-core";
 
-type AgentMode = 'copilotkit' | 'direct';
+type AgentMode = "copilotkit" | "direct";
 
 interface UseRPGAgentOptions {
   sessionId: string;
@@ -224,7 +221,7 @@ interface UseRPGAgentOptions {
 }
 
 interface AgentMessage {
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
 }
 
@@ -239,8 +236,7 @@ export function useRPGAgent({ sessionId, worldPackId }: UseRPGAgentOptions) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
-  const mode: AgentMode =
-    (process.env.NEXT_PUBLIC_AGENT_MODE as AgentMode) || 'copilotkit';
+  const mode: AgentMode = (process.env.NEXT_PUBLIC_AGENT_MODE as AgentMode) || "copilotkit";
 
   const invokeDirectly = useCallback(
     async (messages: AgentMessage[]) => {
@@ -248,9 +244,9 @@ export function useRPGAgent({ sessionId, worldPackId }: UseRPGAgentOptions) {
       setError(null);
 
       try {
-        const response = await fetch('/api/agent/invoke', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const response = await fetch("/api/agent/invoke", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sessionId,
             worldPackId,
@@ -260,12 +256,12 @@ export function useRPGAgent({ sessionId, worldPackId }: UseRPGAgentOptions) {
 
         if (!response.ok) {
           const err = await response.json();
-          throw new Error(err.error || 'Agent invocation failed');
+          throw new Error(err.error || "Agent invocation failed");
         }
 
         return await response.json();
       } catch (err) {
-        setError(err instanceof Error ? err : new Error('Unknown error'));
+        setError(err instanceof Error ? err : new Error("Unknown error"));
         throw err;
       } finally {
         setIsLoading(false);
@@ -281,7 +277,7 @@ export function useRPGAgent({ sessionId, worldPackId }: UseRPGAgentOptions) {
     mode,
     isLoading,
     error,
-    invoke: mode === 'direct' ? invokeDirectly : undefined,
+    invoke: mode === "direct" ? invokeDirectly : undefined,
     // CopilotKit actions are registered separately via useCopilotAction
   };
 }
@@ -290,11 +286,13 @@ export function useRPGAgent({ sessionId, worldPackId }: UseRPGAgentOptions) {
 ### Step 5: Environment Configuration
 
 **Desktop `.env.local`**:
+
 ```env
 NEXT_PUBLIC_AGENT_MODE=direct
 ```
 
 **Cloud `.env.local`** (unchanged):
+
 ```env
 NEXT_PUBLIC_AGENT_MODE=copilotkit
 COPILOTKIT_REMOTE_URL=http://localhost:8123
@@ -342,16 +340,17 @@ export function RPGChat({ sessionId, worldPackId }: Props) {
 For persistent conversation history across app restarts:
 
 ```typescript
-import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
-import Database from 'better-sqlite3';
+import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
+import Database from "better-sqlite3";
 
-const db = new Database('./data/checkpoints.db');
+const db = new Database("./data/checkpoints.db");
 const checkpointer = new SqliteSaver(db);
 ```
 
 Add dependency:
+
 ```bash
-pnpm --filter @rpg-mcp/web add @langchain/langgraph-checkpoint-sqlite better-sqlite3
+pnpm --filter @mythxengine/web add @langchain/langgraph-checkpoint-sqlite better-sqlite3
 ```
 
 ## Testing
@@ -360,7 +359,7 @@ pnpm --filter @rpg-mcp/web add @langchain/langgraph-checkpoint-sqlite better-sql
 
 ```bash
 # Start web app in direct mode
-NEXT_PUBLIC_AGENT_MODE=direct pnpm --filter @rpg-mcp/web dev
+NEXT_PUBLIC_AGENT_MODE=direct pnpm --filter @mythxengine/web dev
 
 # Test the endpoint
 curl -X POST http://localhost:3000/api/agent/invoke \
@@ -379,13 +378,13 @@ curl -X POST http://localhost:3000/api/agent/invoke \
 
 ## Files to Create/Modify
 
-| File | Action |
-|------|--------|
-| `apps/web/package.json` | Add `@langchain/langgraph` if not present |
-| `apps/web/src/app/api/agent/invoke/route.ts` | Create |
-| `apps/web/src/app/api/agent/stream/route.ts` | Create (optional) |
-| `apps/web/src/hooks/use-rpg-agent.ts` | Create |
-| `apps/web/src/lib/storage.ts` | Create/export session/worldPack managers |
+| File                                         | Action                                    |
+| -------------------------------------------- | ----------------------------------------- |
+| `apps/web/package.json`                      | Add `@langchain/langgraph` if not present |
+| `apps/web/src/app/api/agent/invoke/route.ts` | Create                                    |
+| `apps/web/src/app/api/agent/stream/route.ts` | Create (optional)                         |
+| `apps/web/src/hooks/use-rpg-agent.ts`        | Create                                    |
+| `apps/web/src/lib/storage.ts`                | Create/export session/worldPack managers  |
 
 ## Migration Path
 
@@ -398,7 +397,7 @@ curl -X POST http://localhost:3000/api/agent/invoke \
 
 - The `apps/agent` package remains for cloud deployments using LangGraph CLI
 - Desktop deployments skip it entirely
-- Both modes share the same `@rpg-mcp/agents` library
+- Both modes share the same `@mythxengine/agents` library
 
 ## Next Phase
 

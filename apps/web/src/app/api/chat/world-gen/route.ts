@@ -18,12 +18,12 @@
  */
 
 import { streamText, stepCountIs, convertToModelMessages } from "ai";
-import { allSharedTools } from "@rpg-mcp/tools";
+import { allSharedTools } from "@mythxengine/tools";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
-import { buildWorldGenSystemPrompt } from "@rpg-mcp/agents/system-prompt";
+import { buildWorldGenSystemPrompt } from "@mythxengine/agents/system-prompt";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
 export async function POST(req: Request) {

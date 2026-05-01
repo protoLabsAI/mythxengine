@@ -5,7 +5,7 @@ import {
   OutcomeDisplayInline,
   type TestOutcome,
 } from "@/components/game/OutcomeDisplay";
-import type { OutcomeType, Position, EffectLevel } from "@rpg-mcp/types";
+import type { OutcomeType, Position, EffectLevel } from "@mythxengine/types";
 
 /**
  * OutcomeDisplay shows complete test results including roll, margin, position/effect, and GM moves.
@@ -91,7 +91,12 @@ export const AllOutcomes: Story = {
       difficulty: number;
       label: string;
     }> = [
-      { outcome: "critical_success", roll: 25, difficulty: 15, label: "Critical Success (margin ≥10 or nat 20)" },
+      {
+        outcome: "critical_success",
+        roll: 25,
+        difficulty: 15,
+        label: "Critical Success (margin ≥10 or nat 20)",
+      },
       { outcome: "success", roll: 17, difficulty: 15, label: "Success (margin ≥0)" },
       { outcome: "partial", roll: 14, difficulty: 15, label: "Partial (margin -4 to -1)" },
       { outcome: "failure", roll: 8, difficulty: 15, label: "Failure (margin <-4)" },
@@ -104,10 +109,7 @@ export const AllOutcomes: Story = {
         {outcomes.map(({ outcome, roll, difficulty, label }) => (
           <div key={outcome}>
             <div className="text-xs text-gray-500 mb-1">{label}</div>
-            <OutcomeDisplay
-              outcome={createOutcome(outcome, roll, difficulty)}
-              variant="compact"
-            />
+            <OutcomeDisplay outcome={createOutcome(outcome, roll, difficulty)} variant="compact" />
           </div>
         ))}
       </div>
@@ -234,7 +236,8 @@ export const WithContext: Story = {
       characterName: "Elara",
       position: "risky",
       effectLevel: "standard",
-      context: "You slip past the first guard, but the second one catches movement from the corner of their eye.",
+      context:
+        "You slip past the first guard, but the second one catches movement from the corner of their eye.",
     }),
     showGMMoves: true,
     variant: "default",
@@ -300,29 +303,14 @@ export const Inline: Story = {
     <div className="space-y-4">
       <p className="text-sm text-gray-300">
         Elara attempts a Stealth check:{" "}
-        <OutcomeDisplayInline
-          outcome="success"
-          roll={18}
-          difficulty={15}
-          skill="Stealth"
-        />
+        <OutcomeDisplayInline outcome="success" roll={18} difficulty={15} skill="Stealth" />
       </p>
       <p className="text-sm text-gray-300">
-        The fireball save:{" "}
-        <OutcomeDisplayInline
-          outcome="failure"
-          roll={8}
-          difficulty={15}
-        />
+        The fireball save: <OutcomeDisplayInline outcome="failure" roll={8} difficulty={15} />
       </p>
       <p className="text-sm text-gray-300">
         Critical hit!{" "}
-        <OutcomeDisplayInline
-          outcome="critical_success"
-          roll={20}
-          difficulty={12}
-          skill="Attack"
-        />
+        <OutcomeDisplayInline outcome="critical_success" roll={20} difficulty={12} skill="Attack" />
       </p>
     </div>
   ),
@@ -342,16 +330,10 @@ export const RollHistory: Story = {
 
     return (
       <div className="p-4 bg-gray-800 rounded-lg max-w-md">
-        <h3 className="text-sm font-medium text-gray-200 mb-3">
-          Recent Rolls
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200 mb-3">Recent Rolls</h3>
         <div className="space-y-2">
           {history.map((outcome, i) => (
-            <OutcomeDisplay
-              key={i}
-              outcome={outcome}
-              variant="compact"
-            />
+            <OutcomeDisplay key={i} outcome={outcome} variant="compact" />
           ))}
         </div>
       </div>
@@ -366,12 +348,8 @@ export const GMResolutionPanel: Story = {
   render: () => (
     <div className="p-4 bg-gray-900 rounded-lg max-w-lg">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-medium text-gray-200">
-          Stealth Check Resolution
-        </h3>
-        <span className="text-xs text-gray-500">
-          Elara vs Guard Perception
-        </span>
+        <h3 className="text-lg font-medium text-gray-200">Stealth Check Resolution</h3>
+        <span className="text-xs text-gray-500">Elara vs Guard Perception</span>
       </div>
 
       <OutcomeDisplay
@@ -380,7 +358,8 @@ export const GMResolutionPanel: Story = {
           characterName: "Elara the Swift",
           position: "risky",
           effectLevel: "standard",
-          context: "The guard's attention is drawn to a noise, but they haven't spotted you yet. You have one action before they investigate.",
+          context:
+            "The guard's attention is drawn to a noise, but they haven't spotted you yet. You have one action before they investigate.",
           roll: {
             expression: "d20+7",
             rolls: [7],
@@ -393,7 +372,10 @@ export const GMResolutionPanel: Story = {
       />
 
       <div className="mt-4 pt-4 border-t border-gray-700">
-        <button type="button" className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+        <button
+          type="button"
+          className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+        >
           Continue Play
         </button>
       </div>
@@ -414,9 +396,7 @@ export const GMResolutionPanel: Story = {
 export const PlayerView: Story = {
   render: () => (
     <div className="p-4 bg-gray-800 rounded-lg max-w-md">
-      <h3 className="text-sm font-medium text-gray-200 mb-3">
-        Your Roll
-      </h3>
+      <h3 className="text-sm font-medium text-gray-200 mb-3">Your Roll</h3>
       <OutcomeDisplay
         outcome={createOutcome("partial", 14, 15, {
           skill: "Stealth",
@@ -426,9 +406,7 @@ export const PlayerView: Story = {
         showGMMoves={false}
         variant="default"
       />
-      <div className="mt-3 text-xs text-gray-500">
-        Waiting for GM to describe the outcome...
-      </div>
+      <div className="mt-3 text-xs text-gray-500">Waiting for GM to describe the outcome...</div>
     </div>
   ),
 };
@@ -461,9 +439,7 @@ export const AttackRollOutcome: Story = {
 
       <div className="p-3 bg-gray-800 rounded">
         <div className="text-xs text-gray-400 mb-2">Damage Roll</div>
-        <div className="text-lg font-mono text-red-400">
-          2d6+4 = 12 slashing damage
-        </div>
+        <div className="text-lg font-mono text-red-400">2d6+4 = 12 slashing damage</div>
       </div>
     </div>
   ),

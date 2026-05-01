@@ -1,5 +1,5 @@
 /**
- * @rpg-mcp/worlds
+ * @mythxengine/worlds
  *
  * World content generation and schemas for RPG MCP
  */

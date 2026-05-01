@@ -1,5 +1,10 @@
 import React from "react";
-import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, CombatantSnapshot } from "@rpg-mcp/types";
+import type {
+  CharacterSnapshot,
+  CombatSnapshot,
+  TimeSnapshot,
+  CombatantSnapshot,
+} from "@mythxengine/types";
 import type { Clock } from "@/contexts/GameStateContext";
 
 // Re-export Clock type for use in story files
@@ -146,15 +151,11 @@ export const MockChat = ({ readonly = false }: { readonly?: boolean }) => (
       </div>
       <div className="text-sm">
         <span className="text-green-400 font-medium">Elara:</span>
-        <span className="text-gray-300 ml-2">
-          I scout ahead, staying in the shadows.
-        </span>
+        <span className="text-gray-300 ml-2">I scout ahead, staying in the shadows.</span>
       </div>
       <div className="text-sm">
         <span className="text-blue-400 font-medium">GM:</span>
-        <span className="text-gray-300 ml-2">
-          Roll Stealth to move unseen.
-        </span>
+        <span className="text-gray-300 ml-2">Roll Stealth to move unseen.</span>
       </div>
       <div className="text-sm text-amber-400 bg-amber-500/10 p-2 rounded">
         🎲 Elara rolls Stealth: 18 vs DC 15 - Success!
@@ -175,7 +176,10 @@ export const MockChat = ({ readonly = false }: { readonly?: boolean }) => (
             placeholder="Type a message..."
             className="flex-1 px-3 py-2 bg-gray-900 border border-gray-600 rounded text-sm text-gray-200 placeholder-gray-500"
           />
-          <button type="button" className="px-4 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700">
+          <button
+            type="button"
+            className="px-4 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700"
+          >
             Send
           </button>
         </div>

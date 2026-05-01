@@ -1,5 +1,5 @@
 {
-  "name": "@rpg-mcp/mythx-theme",
+  "name": "@mythxengine/mythx-theme",
   "version": "0.1.0",
   "description": "GlyphKit - 16-bit pixel-art design system for MythxEngine TTRPG",
   "type": "module",

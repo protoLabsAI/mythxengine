@@ -42,7 +42,7 @@ Key characteristics:
 ### Installation
 
 ```bash
-pnpm add use-stick-to-bottom --filter @rpg-mcp/web
+pnpm add use-stick-to-bottom --filter @mythxengine/web
 ```
 
 ### Integration pattern for GameChatMessages
@@ -138,7 +138,7 @@ The AI SDK documentation confirms: "You can throttle the UI updates with the `ex
 ### Installation
 
 ```bash
-pnpm add marked --filter @rpg-mcp/web
+pnpm add marked --filter @mythxengine/web
 ```
 
 ### Implementation

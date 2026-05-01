@@ -6,9 +6,9 @@
  */
 
 import { z } from "zod";
-import type { MCPToolEntry } from "@rpg-mcp/types";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
-import { connectionId } from "@rpg-mcp/worlds";
+import type { MCPToolEntry } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
+import { connectionId } from "@mythxengine/worlds";
 import { worldPackManager } from "../../state/worldpacks.js";
 
 const LoadWorldSummaryInput = z.object({

@@ -4,7 +4,7 @@
  * Parameterized test suite encoding the behavioral contract of IWorldPackManager.
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import type { IWorldPackManager } from "@rpg-mcp/types";
+import type { IWorldPackManager } from "@mythxengine/types";
 import { createTestWorldPack } from "../fixtures.js";
 
 export interface WorldPackManagerFactory {

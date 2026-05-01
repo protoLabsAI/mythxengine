@@ -5,8 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import type { GameTime } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
+import type { GameTime } from "@mythxengine/types";
 import { generateSceneImageTool } from "../imagegen/generate-scene-image.js";
 
 /**

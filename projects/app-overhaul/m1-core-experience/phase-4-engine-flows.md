@@ -15,20 +15,20 @@ Build dedicated UI stages and agent tools for the three core RPG activities that
 
 ## What Already Exists
 
-| Component | Location | Status |
-|-----------|----------|--------|
-| Stage system + set_stage | Phase 1 deliverables | Done (Phase 1) |
-| Interrupt system | Phase 2 deliverables | Done (Phase 2) |
-| DialogueStage | `apps/web/src/components/stage/DialogueStage.tsx` | Done |
-| DialogueContent type | `apps/web/src/components/stage/types.ts` | Done |
-| Inventory tools (9) | `packages/tools/src/inventory/` | Done |
-| Gold management | `packages/tools/src/inventory/modify-gold.ts` | Done |
-| Stress recovery tool | `packages/tools/src/stress/recover-stress.ts` | Done |
-| GamePhase.REST | `packages/types/src/game/state.ts` | Done |
-| GamePhase.DIALOGUE | `packages/types/src/game/state.ts` | Done |
-| World pack NPCs | `packages/worlds/src/schema/world.ts` | Done |
-| World pack items | `packages/worlds/src/schema/world.ts` | Done |
-| World pack locations | `packages/worlds/src/schema/world.ts` | Done |
+| Component                | Location                                          | Status         |
+| ------------------------ | ------------------------------------------------- | -------------- |
+| Stage system + set_stage | Phase 1 deliverables                              | Done (Phase 1) |
+| Interrupt system         | Phase 2 deliverables                              | Done (Phase 2) |
+| DialogueStage            | `apps/web/src/components/stage/DialogueStage.tsx` | Done           |
+| DialogueContent type     | `apps/web/src/components/stage/types.ts`          | Done           |
+| Inventory tools (9)      | `packages/tools/src/inventory/`                   | Done           |
+| Gold management          | `packages/tools/src/inventory/modify-gold.ts`     | Done           |
+| Stress recovery tool     | `packages/tools/src/stress/recover-stress.ts`     | Done           |
+| GamePhase.REST           | `packages/types/src/game/state.ts`                | Done           |
+| GamePhase.DIALOGUE       | `packages/types/src/game/state.ts`                | Done           |
+| World pack NPCs          | `packages/worlds/src/schema/world.ts`             | Done           |
+| World pack items         | `packages/worlds/src/schema/world.ts`             | Done           |
+| World pack locations     | `packages/worlds/src/schema/world.ts`             | Done           |
 
 ---
 
@@ -39,11 +39,20 @@ Build dedicated UI stages and agent tools for the three core RPG activities that
 **Goal**: Dedicated shop UI with browse, buy, sell via interrupts
 
 **Tasks**:
+
 - [ ] Add `"shop"` to StageType union in `apps/web/src/components/stage/types.ts`
   ```typescript
-  export type StageType = "welcome" | "narrative" | "dialogue" | "media" | "combat" | "roll" | "shop";
+  export type StageType =
+    | "welcome"
+    | "narrative"
+    | "dialogue"
+    | "media"
+    | "combat"
+    | "roll"
+    | "shop";
   ```
 - [ ] Define `ShopContent` interface:
+
   ```typescript
   export interface ShopContent {
     shopId: string;
@@ -52,7 +61,7 @@ Build dedicated UI stages and agent tools for the three core RPG activities that
     shopkeeperPortrait?: string;
     items: ShopItem[];
     playerGold: number;
-    flavor?: string;  // "A dusty shop filled with curiosities..."
+    flavor?: string; // "A dusty shop filled with curiosities..."
   }
 
   interface ShopItem {
@@ -60,11 +69,12 @@ Build dedicated UI stages and agent tools for the three core RPG activities that
     name: string;
     description: string;
     price: number;
-    quantity?: number;  // -1 for unlimited
+    quantity?: number; // -1 for unlimited
     category: string;
     rarity?: string;
   }
   ```
+
 - [ ] Create `apps/web/src/components/stage/ShopStage.tsx`
   - Split-panel layout: items list (left) + item detail (right)
   - Buy button → CONFIRMATION interrupt → `add_item` + `modify_gold`
@@ -90,6 +100,7 @@ Build dedicated UI stages and agent tools for the three core RPG activities that
 - [ ] Register in MainStage switcher
 
 **Files**:
+
 - `apps/web/src/components/stage/types.ts` (extend)
 - `apps/web/src/components/stage/ShopStage.tsx` (new)
 - `apps/web/src/components/stage/MainStage.tsx` (extend)
@@ -100,8 +111,9 @@ Build dedicated UI stages and agent tools for the three core RPG activities that
 - `packages/tools/src/events/channels.ts` (extend: ITEM_PURCHASED, ITEM_SOLD)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/tools build
+pnpm --filter @mythxengine/tools build
 pnpm build
 ```
 
@@ -112,8 +124,10 @@ pnpm build
 **Goal**: Dedicated rest UI with HP/stress recovery and time advancement
 
 **Tasks**:
+
 - [ ] Add `"rest"` to StageType union
 - [ ] Define `RestContent` interface:
+
   ```typescript
   export interface RestContent {
     restType: "short" | "long" | "camp";
@@ -125,7 +139,7 @@ pnpm build
       hpBefore: { current: number; max: number };
       stressBefore?: { current: number; max: number };
     }>;
-    flavor?: string;  // "The campfire crackles as night falls..."
+    flavor?: string; // "The campfire crackles as night falls..."
   }
 
   export interface RestResult {
@@ -135,6 +149,7 @@ pnpm build
     conditionsCleared: string[];
   }
   ```
+
 - [ ] Create `apps/web/src/components/stage/RestStage.tsx`
   - Display party status with HP/stress bars
   - Animated recovery (bars filling up)
@@ -155,6 +170,7 @@ pnpm build
 - [ ] Add PARTY_RESTED event type
 
 **Files**:
+
 - `apps/web/src/components/stage/types.ts` (extend)
 - `apps/web/src/components/stage/RestStage.tsx` (new)
 - `apps/web/src/components/stage/MainStage.tsx` (extend)
@@ -163,8 +179,9 @@ pnpm build
 - `packages/tools/src/events/channels.ts` (extend: PARTY_RESTED)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/tools test
+pnpm --filter @mythxengine/tools test
 pnpm build
 ```
 
@@ -175,6 +192,7 @@ pnpm build
 **Goal**: Rich NPC dialogue from world pack data with branching responses
 
 **Tasks**:
+
 - [ ] Create `packages/tools/src/dialogue/start-dialogue.ts`
   - Accept: `sessionId`, `npcId`
   - Load NPC from world pack (personality, role, faction, relationships)
@@ -198,13 +216,15 @@ pnpm build
   - After shop → return to dialogue or narrative
 
 **Files**:
+
 - `packages/tools/src/dialogue/start-dialogue.ts` (new)
 - `packages/tools/src/dialogue/advance-dialogue.ts` (new)
 - `packages/tools/src/index.ts` (extend)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/tools build
+pnpm --filter @mythxengine/tools build
 ```
 
 ---
@@ -214,6 +234,7 @@ pnpm --filter @rpg-mcp/tools build
 **Goal**: Agent knows when to use flow tools, comprehensive testing
 
 **Tasks**:
+
 - [ ] Create `packages/prompts/src/raw/deep-agent/engine-flows.md`
   - When to trigger shop flow (player near merchant, expressed interest in buying)
   - When to trigger rest flow (party low HP/stress, end of day, player requests)
@@ -228,6 +249,7 @@ pnpm --filter @rpg-mcp/tools build
 - [ ] Manual playtest: 20-minute session with shop and rest encounters
 
 **Files**:
+
 - `packages/prompts/src/raw/deep-agent/engine-flows.md` (new)
 - `packages/tools/src/shop/__tests__/browse-shop.test.ts` (new)
 - `packages/tools/src/shop/__tests__/buy-item.test.ts` (new)
@@ -235,6 +257,7 @@ pnpm --filter @rpg-mcp/tools build
 - `packages/tools/src/dialogue/__tests__/start-dialogue.test.ts` (new)
 
 **Verification**:
+
 ```bash
 pnpm test
 pnpm build
@@ -245,6 +268,7 @@ pnpm build
 ## Deliverables
 
 ### Code
+
 - [ ] ShopStage component with buy/sell UI
 - [ ] RestStage component with recovery animation
 - [ ] 5 new tools: browse_shop, buy_item, sell_item, take_rest, start_dialogue, advance_dialogue
@@ -252,6 +276,7 @@ pnpm build
 - [ ] Tests passing
 
 ### Documentation
+
 - [ ] CLAUDE.md updated with flow tools
 - [ ] Shop/rest/dialogue flow diagrams
 
@@ -276,6 +301,7 @@ Before marking Phase 4 complete:
 ## Reference
 
 **Existing Code**:
+
 - `packages/tools/src/inventory/` — 9 inventory management tools
 - `packages/tools/src/stress/recover-stress.ts` — Stress recovery
 - `packages/tools/src/time/advance-time.ts` — Time advancement

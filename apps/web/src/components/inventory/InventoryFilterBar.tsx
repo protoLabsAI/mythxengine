@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import type { ItemType } from "@rpg-mcp/types";
+import type { ItemType } from "@mythxengine/types";
 
 /**
  * Filter category configuration

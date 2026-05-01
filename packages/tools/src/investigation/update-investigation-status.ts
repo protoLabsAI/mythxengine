@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import {
-  INVESTIGATION_STATUS,
-  getInvestigations,
-  saveInvestigations,
-} from "./types.js";
+import { defineSharedTool } from "@mythxengine/types";
+import { INVESTIGATION_STATUS, getInvestigations, saveInvestigations } from "./types.js";
 
 /**
  * Input schema for update_investigation_status
@@ -55,7 +51,7 @@ export const updateInvestigationStatusTool = defineSharedTool({
     }
 
     const investigations = getInvestigations(session);
-    const investigation = investigations.find(i => i.id === input.investigationId);
+    const investigation = investigations.find((i) => i.id === input.investigationId);
 
     if (!investigation) {
       throw new Error(`Investigation not found: ${input.investigationId}`);
@@ -76,9 +72,9 @@ export const updateInvestigationStatusTool = defineSharedTool({
       },
       summary: {
         evidenceCollected: investigation.evidence.length,
-        hypothesesTested: investigation.hypotheses.filter(h => h.tests.length > 0).length,
-        keyFactsDiscovered: investigation.truth.keyFacts.filter(fact =>
-          investigation.evidence.some(e =>
+        hypothesesTested: investigation.hypotheses.filter((h) => h.tests.length > 0).length,
+        keyFactsDiscovered: investigation.truth.keyFacts.filter((fact) =>
+          investigation.evidence.some((e) =>
             e.description.toLowerCase().includes(fact.toLowerCase())
           )
         ).length,

@@ -10,7 +10,7 @@ import {
   stateToOutput as combatStateToOutput,
   type CombatResolverInput,
 } from "../subagents/combat-resolver.js";
-import type { SessionState } from "@rpg-mcp/types";
+import type { SessionState } from "@mythxengine/types";
 
 /**
  * Configuration for the RPG Combat Middleware
@@ -46,10 +46,7 @@ export class RPGCombatMiddleware {
   /**
    * Intercept attack tool calls and delegate to combat resolver
    */
-  async beforeToolCall(
-    toolName: string,
-    args: unknown
-  ): Promise<ToolInterceptResult> {
+  async beforeToolCall(toolName: string, args: unknown): Promise<ToolInterceptResult> {
     if (toolName !== "attack") {
       return { intercepted: false };
     }
@@ -119,8 +116,6 @@ export class RPGCombatMiddleware {
 /**
  * Factory function to create RPG combat middleware
  */
-export function createRPGCombatMiddleware(
-  config: RPGCombatMiddlewareConfig
-): RPGCombatMiddleware {
+export function createRPGCombatMiddleware(config: RPGCombatMiddlewareConfig): RPGCombatMiddleware {
   return new RPGCombatMiddleware(config);
 }

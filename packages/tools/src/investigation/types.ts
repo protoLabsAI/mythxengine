@@ -2,19 +2,19 @@
  * Investigation types
  */
 
-import type { GameTime } from "@rpg-mcp/types";
+import type { GameTime } from "@mythxengine/types";
 
 /** Investigation status */
 export const INVESTIGATION_STATUS = ["active", "solved", "cold", "abandoned"] as const;
-export type InvestigationStatus = typeof INVESTIGATION_STATUS[number];
+export type InvestigationStatus = (typeof INVESTIGATION_STATUS)[number];
 
 /** Hypothesis status */
 export const HYPOTHESIS_STATUS = ["active", "confirmed", "refuted", "abandoned"] as const;
-export type HypothesisStatus = typeof HYPOTHESIS_STATUS[number];
+export type HypothesisStatus = (typeof HYPOTHESIS_STATUS)[number];
 
 /** Test result */
 export const TEST_RESULTS = ["untested", "supports", "refutes", "inconclusive"] as const;
-export type TestResult = typeof TEST_RESULTS[number];
+export type TestResult = (typeof TEST_RESULTS)[number];
 
 /**
  * Evidence in an investigation
@@ -106,7 +106,10 @@ export function getInvestigations(session: InvestigationSession): Investigation[
 /**
  * Save investigations to session
  */
-export function saveInvestigations(session: InvestigationSession, investigations: Investigation[]): void {
+export function saveInvestigations(
+  session: InvestigationSession,
+  investigations: Investigation[]
+): void {
   session.worldState.investigations = investigations;
 }
 

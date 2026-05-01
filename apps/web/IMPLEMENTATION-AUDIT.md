@@ -4,60 +4,60 @@
 
 ### Phase 1: PayloadCMS Setup ✅ COMPLETE
 
-| Planned | Implemented | Notes |
-|---------|-------------|-------|
-| `payload.config.ts` | ✅ | MongoDB adapter, 6 collections |
-| `next.config.ts` update | ✅ | Added `withPayload` wrapper |
-| `tsconfig.json` update | ✅ | Added `@payload-config` path |
-| Admin routes `(payload)/admin/` | ✅ | Working with styles |
-| API routes `(payload)/api/` | ✅ | REST endpoints working |
+| Planned                         | Implemented | Notes                          |
+| ------------------------------- | ----------- | ------------------------------ |
+| `payload.config.ts`             | ✅          | MongoDB adapter, 6 collections |
+| `next.config.ts` update         | ✅          | Added `withPayload` wrapper    |
+| `tsconfig.json` update          | ✅          | Added `@payload-config` path   |
+| Admin routes `(payload)/admin/` | ✅          | Working with styles            |
+| API routes `(payload)/api/`     | ✅          | REST endpoints working         |
 
 ### Phase 1B: Event Bus + WebSocket ✅ COMPLETE
 
-| Planned | Implemented | Notes |
-|---------|-------------|-------|
-| `server.ts` custom server | ✅ | WebSocket on `/ws/game/:sessionId` |
-| `eventBus/index.ts` singleton | ✅ | Memory provider, globalThis sharing |
-| `eventBus/types.ts` | ✅ | Channels, EventTypes, BusEvent |
-| `eventBus/providers/memory.ts` | ✅ | Full pub/sub implementation |
-| `useEventBus.ts` hook | ✅ | Auto-reconnect, typed events |
+| Planned                        | Implemented | Notes                               |
+| ------------------------------ | ----------- | ----------------------------------- |
+| `server.ts` custom server      | ✅          | WebSocket on `/ws/game/:sessionId`  |
+| `eventBus/index.ts` singleton  | ✅          | Memory provider, globalThis sharing |
+| `eventBus/types.ts`            | ✅          | Channels, EventTypes, BusEvent      |
+| `eventBus/providers/memory.ts` | ✅          | Full pub/sub implementation         |
+| `useEventBus.ts` hook          | ✅          | Auto-reconnect, typed events        |
 
 ### Phase 2: Collection Schemas ✅ COMPLETE
 
-| Collection | Implemented | Event Bus Hooks |
-|------------|-------------|-----------------|
-| Users | ✅ | N/A |
-| Sessions | ✅ | ✅ `afterChange` → STATE_UPDATE |
-| Characters | ✅ | N/A |
-| Worlds | ✅ | ✅ `afterChange` → WORLDGEN_PROGRESS |
-| Messages | ✅ | N/A |
-| Media | ✅ | N/A |
+| Collection | Implemented | Event Bus Hooks                      |
+| ---------- | ----------- | ------------------------------------ |
+| Users      | ✅          | N/A                                  |
+| Sessions   | ✅          | ✅ `afterChange` → STATE_UPDATE      |
+| Characters | ✅          | N/A                                  |
+| Worlds     | ✅          | ✅ `afterChange` → WORLDGEN_PROGRESS |
+| Messages   | ✅          | N/A                                  |
+| Media      | ✅          | N/A                                  |
 
 ### Phase 3: Tool Execution API ✅ COMPLETE
 
-| Planned | Implemented | Notes |
-|---------|-------------|-------|
-| `/api/tools/execute` route | ✅ | POST executes, GET lists |
-| `payload-tool-context.ts` | ✅ | SessionManager, WorldPackManager, EventBus adapter |
-| Input validation | ✅ | Zod schema validation |
-| Persistence flag | ✅ | `?persist=true/false` |
+| Planned                    | Implemented | Notes                                              |
+| -------------------------- | ----------- | -------------------------------------------------- |
+| `/api/tools/execute` route | ✅          | POST executes, GET lists                           |
+| `payload-tool-context.ts`  | ✅          | SessionManager, WorldPackManager, EventBus adapter |
+| Input validation           | ✅          | Zod schema validation                              |
+| Persistence flag           | ✅          | `?persist=true/false`                              |
 
 ### Phase 4: Agent Integration ✅ COMPLETE
 
-| Planned | Implemented | Notes |
-|---------|-------------|-------|
-| `payload-executor.ts` | ✅ | HTTP wrapper with timeout |
-| `cms-workflow-tools.ts` | ✅ | 6 LangChain tools |
-| Export from tools/index.ts | ✅ | All exports added |
+| Planned                    | Implemented | Notes                     |
+| -------------------------- | ----------- | ------------------------- |
+| `payload-executor.ts`      | ✅          | HTTP wrapper with timeout |
+| `cms-workflow-tools.ts`    | ✅          | 6 LangChain tools         |
+| Export from tools/index.ts | ✅          | All exports added         |
 
 ### Phase 5: Migration Script ✅ COMPLETE
 
-| Planned | Implemented | Notes |
-|---------|-------------|-------|
-| `migrate-json-to-payload.ts` | ✅ | Sessions + Worlds |
-| `--dry-run` flag | ✅ | Preview mode |
-| `--data-dir` flag | ✅ | Custom path |
-| npm scripts | ✅ | `migrate`, `migrate:dry-run` |
+| Planned                      | Implemented | Notes                        |
+| ---------------------------- | ----------- | ---------------------------- |
+| `migrate-json-to-payload.ts` | ✅          | Sessions + Worlds            |
+| `--dry-run` flag             | ✅          | Preview mode                 |
+| `--data-dir` flag            | ✅          | Custom path                  |
+| npm scripts                  | ✅          | `migrate`, `migrate:dry-run` |
 
 ---
 
@@ -65,22 +65,22 @@
 
 These items were noted in the plan as future work after the base infrastructure:
 
-| Item | Status | Notes |
-|------|--------|-------|
+| Item                                           | Status     | Notes                                                 |
+| ---------------------------------------------- | ---------- | ----------------------------------------------------- |
 | Update `world-gen-builder.ts` to use event bus | ⏳ Pending | Replace `copilotkitEmitState` with `eventBus.publish` |
-| Update `/generate` page to use `useEventBus` | ⏳ Pending | Replace CopilotKit state with WebSocket |
-| Create Worlds doc on generation start | ⏳ Pending | Currently created on completion |
+| Update `/generate` page to use `useEventBus`   | ⏳ Pending | Replace CopilotKit state with WebSocket               |
+| Create Worlds doc on generation start          | ⏳ Pending | Currently created on completion                       |
 
 ---
 
 ## Additional Files Created (Not in Original Plan)
 
-| File | Purpose |
-|------|---------|
-| `docker-compose.yml` | MongoDB container |
-| `.env.example` | Environment template |
+| File                    | Purpose                   |
+| ----------------------- | ------------------------- |
+| `docker-compose.yml`    | MongoDB container         |
+| `.env.example`          | Environment template      |
 | `(frontend)/layout.tsx` | Route group for app pages |
-| `QA-CHECKLIST.md` | Testing guide |
+| `QA-CHECKLIST.md`       | Testing guide             |
 
 ---
 
@@ -121,7 +121,7 @@ apps/web/src/app/
     "@payloadcms/richtext-lexical": "^3.74.0",
     "sharp": "^0.34.5",
     "graphql": "^16.12.0",
-    "@rpg-mcp/tools": "workspace:^"
+    "@mythxengine/tools": "workspace:^"
   },
   "devDependencies": {
     "tsx": "^4.7.0",
@@ -136,13 +136,13 @@ apps/web/src/app/
 
 ## Environment Variables Required
 
-| Variable | Required | Default |
-|----------|----------|---------|
-| `MONGODB_URI` | Yes | `mongodb://localhost:27017/rpg-mcp` |
-| `PAYLOAD_SECRET` | Yes | None (must set) |
-| `PORT` | No | `3000` |
-| `HOSTNAME` | No | `localhost` |
-| `REDIS_URL` | No | None (uses memory) |
+| Variable         | Required | Default                             |
+| ---------------- | -------- | ----------------------------------- |
+| `MONGODB_URI`    | Yes      | `mongodb://localhost:27017/rpg-mcp` |
+| `PAYLOAD_SECRET` | Yes      | None (must set)                     |
+| `PORT`           | No       | `3000`                              |
+| `HOSTNAME`       | No       | `localhost`                         |
+| `REDIS_URL`      | No       | None (uses memory)                  |
 
 ---
 

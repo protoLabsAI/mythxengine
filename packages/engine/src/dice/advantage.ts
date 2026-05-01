@@ -8,12 +8,7 @@
  * - Multiple advantages don't stack (still just 1 advantage)
  */
 
-import type {
-  DiceResult,
-  RollAdvantageState,
-  AdvantageInfo,
-  Abilities,
-} from "@rpg-mcp/types";
+import type { DiceResult, RollAdvantageState, AdvantageInfo, Abilities } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { parseDice } from "./parser.js";
 

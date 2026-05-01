@@ -8,8 +8,8 @@
 
 import { readFile, readdir, rm } from "fs/promises";
 import { join } from "path";
-import type { SessionState, ISessionManager } from "@rpg-mcp/types";
-import { createEmptySession } from "@rpg-mcp/types";
+import type { SessionState, ISessionManager } from "@mythxengine/types";
+import { createEmptySession } from "@mythxengine/types";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 

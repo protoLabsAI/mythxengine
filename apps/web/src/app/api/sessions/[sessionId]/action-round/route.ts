@@ -18,7 +18,7 @@ import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { getEventBus, Channels, createEvent, EventTypes } from "@/server/eventBus";
 import { requireSession, requireHost } from "@/lib/session-auth";
 import { getPCPlayers } from "@/lib/session-helpers";
-import type { Player } from "@rpg-mcp/types";
+import type { Player } from "@mythxengine/types";
 import { getCompanionDecision } from "@/lib/ai-companion-agent";
 import type { CompanionDecisionOptions } from "@/lib/ai-companion-agent";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect } from "react";
-import { ThemeProvider, themeRegistry, useTheme } from "@rpg-mcp/mythx-theme";
+import { ThemeProvider, themeRegistry, useTheme } from "@mythxengine/mythx-theme";
 import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { SettingsHotkeyProvider } from "@/components/settings";
 
@@ -69,11 +69,7 @@ function InnerProviders({ children }: { children: ReactNode }) {
  */
 export function SettingsProviders({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider
-      themes={themeRegistry}
-      defaultTheme="shadow-realm"
-      storageKey="mythx-theme"
-    >
+    <ThemeProvider themes={themeRegistry} defaultTheme="shadow-realm" storageKey="mythx-theme">
       <InnerProviders>{children}</InnerProviders>
     </ThemeProvider>
   );

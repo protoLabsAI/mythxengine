@@ -2,7 +2,7 @@
  * High-level RNG interface
  */
 
-import type { RNGState } from "@rpg-mcp/types";
+import type { RNGState } from "@mythxengine/types";
 import { mulberry32 } from "./mulberry32.js";
 
 /**
@@ -33,9 +33,7 @@ export interface RNG {
  */
 export function createRNG(seedOrState: number | RNGState): RNG {
   const state: RNGState =
-    typeof seedOrState === "number"
-      ? { seed: seedOrState, cursor: 0 }
-      : { ...seedOrState };
+    typeof seedOrState === "number" ? { seed: seedOrState, cursor: 0 } : { ...seedOrState };
 
   // Create generator and advance to cursor position
   const generator = mulberry32(state.seed);

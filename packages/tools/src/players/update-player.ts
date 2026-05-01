@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, createDefaultAIPersona, type PlayerAIPersona } from "@rpg-mcp/types";
+import { defineSharedTool, createDefaultAIPersona, type PlayerAIPersona } from "@mythxengine/types";
 import { emitPlayerUpdated } from "../events/emitters.js";
 import { EventTypes } from "../events/channels.js";
 
@@ -16,19 +16,9 @@ export const UpdatePlayerInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   playerId: z.string().describe("Player ID"),
   name: z.string().optional().describe("New display name"),
-  status: z
-    .enum(["active", "inactive", "waiting_for_input"])
-    .optional()
-    .describe("New status"),
-  characterId: z
-    .string()
-    .nullable()
-    .optional()
-    .describe("New character ID (or null to unlink)"),
-  controlType: z
-    .enum(["human", "ai"])
-    .optional()
-    .describe("Switch between human and AI control"),
+  status: z.enum(["active", "inactive", "waiting_for_input"]).optional().describe("New status"),
+  characterId: z.string().nullable().optional().describe("New character ID (or null to unlink)"),
+  controlType: z.enum(["human", "ai"]).optional().describe("Switch between human and AI control"),
   aiPersona: z
     .object({
       playstyle: z
@@ -119,7 +109,9 @@ export const updatePlayerTool = defineSharedTool({
         // Switching AI -> human: clear AI persona, set status to waiting_for_player
         delete player.aiPersona;
         player.status = "waiting_for_input";
-        changes.push(`Control switched from 'ai' to 'human'; aiPersona cleared, status set to 'waiting_for_input'`);
+        changes.push(
+          `Control switched from 'ai' to 'human'; aiPersona cleared, status set to 'waiting_for_input'`
+        );
       } else {
         // Switching human -> AI: set AI persona (from input or defaults)
         if (input.aiPersona) {
@@ -131,7 +123,9 @@ export const updatePlayerTool = defineSharedTool({
         } else {
           player.aiPersona = createDefaultAIPersona();
         }
-        changes.push(`Control switched from '${previousControlType}' to 'ai'; aiPersona initialized`);
+        changes.push(
+          `Control switched from '${previousControlType}' to 'ai'; aiPersona initialized`
+        );
       }
     }
 

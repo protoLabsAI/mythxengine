@@ -1,7 +1,7 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import type { CombatantSnapshot } from "@rpg-mcp/types";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import type { CombatantSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 
 /**

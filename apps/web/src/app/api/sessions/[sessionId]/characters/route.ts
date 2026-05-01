@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, getSessionState, sessionExists, getWorldCompiled } from "@rpg-mcp/storage";
+import { getDb, getSessionState, sessionExists, getWorldCompiled } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";

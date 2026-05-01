@@ -15,14 +15,14 @@ This work establishes the visual foundation for the entire MythxEngine platform,
 
 ### Decisions Made
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Color Scheme | Dark mode forced by default | POC focus - light mode exists but is hidden |
-| System Preference | Ignored | Do not respect `prefers-color-scheme` |
-| Animation Style | `steps()` timing | Authentic retro pixel feel |
-| Grid Alignment | 8px base unit | Pixel-perfect spacing |
-| Font Rendering | No anti-aliasing | Crisp pixel fonts |
-| Storybook Framework | `@storybook/react-vite` | Next.js 15.5.x incompatibility with nextjs-vite |
+| Decision            | Choice                      | Rationale                                       |
+| ------------------- | --------------------------- | ----------------------------------------------- |
+| Color Scheme        | Dark mode forced by default | POC focus - light mode exists but is hidden     |
+| System Preference   | Ignored                     | Do not respect `prefers-color-scheme`           |
+| Animation Style     | `steps()` timing            | Authentic retro pixel feel                      |
+| Grid Alignment      | 8px base unit               | Pixel-perfect spacing                           |
+| Font Rendering      | No anti-aliasing            | Crisp pixel fonts                               |
+| Storybook Framework | `@storybook/react-vite`     | Next.js 15.5.x incompatibility with nextjs-vite |
 
 ### Technical Constraints
 
@@ -35,7 +35,7 @@ This work establishes the visual foundation for the entire MythxEngine platform,
 
 ### Completed
 
-- [x] `@rpg-mcp/mythx-theme` package created with full API
+- [x] `@mythxengine/mythx-theme` package created with full API
 - [x] 5 genre theme presets (kingdom-quest, neon-terminal, alpha-complex, shadow-realm, deep-dungeon)
 - [x] ThemeProvider React context with persistence
 - [x] CSS variable generation system
@@ -89,19 +89,19 @@ packages/mythx-theme/
 
 ## Key Files and Documentation
 
-| File | Purpose |
-|------|---------|
-| `packages/mythx-theme/README.md` | Package API documentation |
-| `packages/mythx-theme/src/config/theme-config.ts` | Core PixelThemeConfig schema |
-| `packages/mythx-theme/src/provider/ThemeProvider.tsx` | React context provider |
-| `packages/mythx-theme/src/registry/presets/` | 5 genre theme presets |
-| `.storybook/main.ts` | Storybook Vite configuration |
-| `.storybook/preview.tsx` | Theme toolbar and decorators |
-| `stories/storybook.css` | Global styles for Storybook |
-| `postcss.config.mjs` | Tailwind v4 PostCSS plugin |
-| `docs/dev/design-system.md` | Architecture and API guide |
-| `docs/dev/theme-tokens.md` | CSS variable reference |
-| `docs/dev/storybook-guide.md` | Storybook development guide |
+| File                                                  | Purpose                      |
+| ----------------------------------------------------- | ---------------------------- |
+| `packages/mythx-theme/README.md`                      | Package API documentation    |
+| `packages/mythx-theme/src/config/theme-config.ts`     | Core PixelThemeConfig schema |
+| `packages/mythx-theme/src/provider/ThemeProvider.tsx` | React context provider       |
+| `packages/mythx-theme/src/registry/presets/`          | 5 genre theme presets        |
+| `.storybook/main.ts`                                  | Storybook Vite configuration |
+| `.storybook/preview.tsx`                              | Theme toolbar and decorators |
+| `stories/storybook.css`                               | Global styles for Storybook  |
+| `postcss.config.mjs`                                  | Tailwind v4 PostCSS plugin   |
+| `docs/dev/design-system.md`                           | Architecture and API guide   |
+| `docs/dev/theme-tokens.md`                            | CSS variable reference       |
+| `docs/dev/storybook-guide.md`                         | Storybook development guide  |
 
 ## Acceptance Criteria
 
@@ -146,13 +146,13 @@ Recommended actions for the next developer:
 
 ```bash
 # Build the theme package
-pnpm --filter @rpg-mcp/mythx-theme build
+pnpm --filter @mythxengine/mythx-theme build
 
 # Run Storybook
 pnpm storybook
 
 # Type check
-pnpm --filter @rpg-mcp/mythx-theme typecheck
+pnpm --filter @mythxengine/mythx-theme typecheck
 ```
 
 ## Related Resources

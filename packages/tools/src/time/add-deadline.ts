@@ -13,7 +13,7 @@ import {
   formatDuration,
   type GameTime,
   type Deadline,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 /**
  * Input schema for add_deadline

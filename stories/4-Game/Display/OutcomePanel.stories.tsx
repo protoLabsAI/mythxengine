@@ -1,11 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState, useEffect } from "react";
-import {
-  OutcomePanel,
-  type OutcomePanelMode,
-} from "@/components/game/OutcomePanel";
+import { OutcomePanel, type OutcomePanelMode } from "@/components/game/OutcomePanel";
 import type { TestOutcome } from "@/components/game/OutcomeDisplay";
-import type { OutcomeType } from "@rpg-mcp/types";
+import type { OutcomeType } from "@mythxengine/types";
 
 /**
  * OutcomePanel displays recent dice roll outcomes.
@@ -109,10 +106,10 @@ const MockOutcomePanel = ({
   let filteredOutcomes: MockOutcome[];
   if (mode === "player" && playerId) {
     // Player mode: filter to only show outcomes for the specified player
-    filteredOutcomes = outcomes.filter(o => o.characterName === playerId).slice(0, maxOutcomes);
+    filteredOutcomes = outcomes.filter((o) => o.characterName === playerId).slice(0, maxOutcomes);
   } else if (mode === "shared") {
     // Shared mode: filter to only show public outcomes
-    filteredOutcomes = outcomes.filter(o => o.isPublic === true).slice(0, maxOutcomes);
+    filteredOutcomes = outcomes.filter((o) => o.isPublic === true).slice(0, maxOutcomes);
   } else {
     // GM mode: show all outcomes
     filteredOutcomes = outcomes.slice(0, maxOutcomes);
@@ -130,9 +127,7 @@ const MockOutcomePanel = ({
         {/* Outcomes list */}
         <div className="flex-1 overflow-y-auto px-3 py-2 space-y-3">
           {filteredOutcomes.length === 0 ? (
-            <div className="text-center py-4 text-gray-500 text-sm">
-              No rolls yet
-            </div>
+            <div className="text-center py-4 text-gray-500 text-sm">No rolls yet</div>
           ) : (
             filteredOutcomes.map((outcome, index) => (
               <div
@@ -141,8 +136,8 @@ const MockOutcomePanel = ({
                   outcome.outcome === "success" || outcome.outcome === "critical_success"
                     ? "border-green-500/30 bg-green-500/5"
                     : outcome.outcome === "partial"
-                    ? "border-amber-500/30 bg-amber-500/5"
-                    : "border-red-500/30 bg-red-500/5"
+                      ? "border-amber-500/30 bg-amber-500/5"
+                      : "border-red-500/30 bg-red-500/5"
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">
@@ -154,27 +149,21 @@ const MockOutcomePanel = ({
                       outcome.outcome === "success"
                         ? "bg-green-500/20 text-green-400"
                         : outcome.outcome === "critical_success"
-                        ? "bg-yellow-500/20 text-yellow-400"
-                        : outcome.outcome === "partial"
-                        ? "bg-amber-500/20 text-amber-400"
-                        : outcome.outcome === "failure"
-                        ? "bg-red-500/20 text-red-400"
-                        : "bg-red-700/20 text-red-500"
+                          ? "bg-yellow-500/20 text-yellow-400"
+                          : outcome.outcome === "partial"
+                            ? "bg-amber-500/20 text-amber-400"
+                            : outcome.outcome === "failure"
+                              ? "bg-red-500/20 text-red-400"
+                              : "bg-red-700/20 text-red-500"
                     }`}
                   >
                     {outcome.outcome.replace("_", " ")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="font-mono text-gray-300">
-                    {outcome.roll.total}
-                  </span>
+                  <span className="font-mono text-gray-300">{outcome.roll.total}</span>
                   <span className="text-gray-500">vs {outcome.difficulty}</span>
-                  <span
-                    className={
-                      outcome.margin >= 0 ? "text-green-400" : "text-red-400"
-                    }
-                  >
+                  <span className={outcome.margin >= 0 ? "text-green-400" : "text-red-400"}>
                     ({outcome.margin >= 0 ? "+" : ""}
                     {outcome.margin})
                   </span>
@@ -206,13 +195,7 @@ export const GMMode: Story = {
  * Player mode - sees only own outcomes
  */
 export const PlayerMode: Story = {
-  render: () => (
-    <MockOutcomePanel
-      mode="player"
-      playerId="Elara"
-      outcomes={mockOutcomes}
-    />
-  ),
+  render: () => <MockOutcomePanel mode="player" playerId="Elara" outcomes={mockOutcomes} />,
 };
 
 /**
@@ -275,10 +258,15 @@ export const LiveUpdates: Story = {
       useEffect(() => {
         const interval = setInterval(() => {
           const newOutcome = mockOutcomes[Math.floor(Math.random() * mockOutcomes.length)];
-          setOutcomes((prev) => [
-            { ...newOutcome, characterName: `${newOutcome.characterName} (${Date.now() % 1000})` },
-            ...prev,
-          ].slice(0, 5));
+          setOutcomes((prev) =>
+            [
+              {
+                ...newOutcome,
+                characterName: `${newOutcome.characterName} (${Date.now() % 1000})`,
+              },
+              ...prev,
+            ].slice(0, 5)
+          );
         }, 3000);
 
         return () => clearInterval(interval);
@@ -308,9 +296,7 @@ export const InSidebarContext: Story = {
       <div className="w-72 bg-gray-900 border-r border-gray-800" />
 
       {/* Main content area */}
-      <div className="flex-1 flex items-center justify-center text-gray-600">
-        Chat area
-      </div>
+      <div className="flex-1 flex items-center justify-center text-gray-600">Chat area</div>
 
       {/* Right sidebar with OutcomePanel */}
       <div className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col">

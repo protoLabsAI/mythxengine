@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import { listWorldsMeta, getWorldCompiled } from "@rpg-mcp/storage";
+import { listWorldsMeta, getWorldCompiled } from "@mythxengine/storage";
 
 interface WorldSummary {
   id: string;

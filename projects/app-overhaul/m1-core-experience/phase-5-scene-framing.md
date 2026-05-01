@@ -16,16 +16,18 @@ Surface the existing scene framing tools in the GM view. The backend tools (`ana
 ## What Already Exists
 
 ### Scene Framing Tools (ALL Complete)
-| Tool | Location | Status |
-|------|----------|--------|
-| `analyze_scene` | `packages/tools/src/scene-framing/analyze-scene.ts` | Done |
-| `suggest_scene_cut` | `packages/tools/src/scene-framing/suggest-scene-cut.ts` | Done |
-| `frame_scene` | `packages/tools/src/scene-framing/frame-scene.ts` | Done |
+
+| Tool                | Location                                                | Status |
+| ------------------- | ------------------------------------------------------- | ------ |
+| `analyze_scene`     | `packages/tools/src/scene-framing/analyze-scene.ts`     | Done   |
+| `suggest_scene_cut` | `packages/tools/src/scene-framing/suggest-scene-cut.ts` | Done   |
+| `frame_scene`       | `packages/tools/src/scene-framing/frame-scene.ts`       | Done   |
 
 ### analyze_scene Output
+
 ```typescript
 interface AnalyzeSceneOutput {
-  sceneType: string;             // "combat" | "investigation" | "conversation" | "travel" | "default"
+  sceneType: string; // "combat" | "investigation" | "conversation" | "travel" | "default"
   pacing: "good" | "dragging" | "rushed";
   analysis: {
     minutesInScene: number;
@@ -33,19 +35,20 @@ interface AnalyzeSceneOutput {
     thresholdNormal: number;
     thresholdLong: number;
   };
-  suggestions: string[];         // Contextual suggestions
-  recommendation: string;        // Summary recommendation
+  suggestions: string[]; // Contextual suggestions
+  recommendation: string; // Summary recommendation
 }
 ```
 
 ### Pacing Thresholds (Built Into Tool)
-| Scene Type | Normal | Long (Dragging) |
-|------------|--------|-----------------|
-| Combat | 20 min | 35 min |
-| Investigation | 15 min | 25 min |
-| Conversation | 10 min | 20 min |
-| Travel | 5 min | 10 min |
-| Default | 15 min | 25 min |
+
+| Scene Type    | Normal | Long (Dragging) |
+| ------------- | ------ | --------------- |
+| Combat        | 20 min | 35 min          |
+| Investigation | 15 min | 25 min          |
+| Conversation  | 10 min | 20 min          |
+| Travel        | 5 min  | 10 min          |
+| Default       | 15 min | 25 min          |
 
 ---
 
@@ -56,6 +59,7 @@ interface AnalyzeSceneOutput {
 **Goal**: Visual panel in GMView showing real-time scene analysis
 
 **Tasks**:
+
 - [ ] Create `apps/web/src/components/game/ScenePacingPanel.tsx`
   - Pacing indicator: green (good) / yellow (rushed) / red (dragging)
   - Scene timer: how long in current scene (real-time)
@@ -79,12 +83,14 @@ interface AnalyzeSceneOutput {
   - Different scene types
 
 **Files**:
+
 - `apps/web/src/components/game/ScenePacingPanel.tsx` (new)
 - `apps/web/src/hooks/use-scene-pacing.ts` (new)
 - `apps/web/src/components/views/GMView.tsx` (extend)
 - `stories/Game/ScenePacingPanel.stories.tsx` (new)
 
 **Verification**:
+
 ```bash
 pnpm build
 pnpm storybook  # Verify story renders
@@ -97,6 +103,7 @@ pnpm storybook  # Verify story renders
 **Goal**: Agent uses scene framing tools automatically in solo mode
 
 **Tasks**:
+
 - [ ] Create `packages/prompts/src/raw/deep-agent/scene-pacing.md`
   - Instructions for automatic pacing in solo mode
   - "Call analyze_scene every 2-3 exchanges to check pacing"
@@ -108,14 +115,16 @@ pnpm storybook  # Verify story renders
 - [ ] Test: verify agent calls analyze_scene periodically during solo play
 
 **Files**:
+
 - `packages/prompts/src/raw/deep-agent/scene-pacing.md` (new)
 - `packages/agents/src/rpg-deep-agent.ts` (extend)
 - `packages/prompts/src/langfuse-executor.ts` (extend)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/prompts build
-pnpm --filter @rpg-mcp/agents build
+pnpm --filter @mythxengine/prompts build
+pnpm --filter @mythxengine/agents build
 ```
 
 ---
@@ -123,6 +132,7 @@ pnpm --filter @rpg-mcp/agents build
 ## Deliverables
 
 ### Code
+
 - [ ] ScenePacingPanel component
 - [ ] useScenePacing hook
 - [ ] GMView integration
@@ -130,6 +140,7 @@ pnpm --filter @rpg-mcp/agents build
 - [ ] Storybook story
 
 ### Documentation
+
 - [ ] Scene pacing usage in CLAUDE.md
 
 ---
@@ -149,6 +160,7 @@ Before marking Phase 5 complete:
 ## Reference
 
 **Existing Code**:
+
 - `packages/tools/src/scene-framing/analyze-scene.ts` — Pacing analysis (complete)
 - `packages/tools/src/scene-framing/suggest-scene-cut.ts` — Cut suggestions (complete)
 - `packages/tools/src/scene-framing/frame-scene.ts` — Scene descriptions (complete)

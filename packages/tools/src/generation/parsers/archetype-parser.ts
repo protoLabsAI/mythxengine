@@ -5,7 +5,7 @@
  * Aligned with world-generator.md prompt format.
  */
 
-import { WorldArchetypeSchema, type WorldArchetype } from "@rpg-mcp/worlds";
+import { WorldArchetypeSchema, type WorldArchetype } from "@mythxengine/worlds";
 import { normalizeRefs } from "../manifest-helpers.js";
 import {
   extractRequiredTag,

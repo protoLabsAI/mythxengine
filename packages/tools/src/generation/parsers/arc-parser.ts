@@ -5,7 +5,7 @@
  * Aligned with world-generator.md prompt format.
  */
 
-import { WorldArcSchema, type WorldArc } from "@rpg-mcp/worlds";
+import { WorldArcSchema, type WorldArc } from "@mythxengine/worlds";
 import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import { extractRequiredTag, extractTag, extractAllTags } from "../xml-parser.js";
 

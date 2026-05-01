@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import {
-  getInvestigations,
-  saveInvestigations,
-  formatGameTime,
-} from "./types.js";
+import { defineSharedTool } from "@mythxengine/types";
+import { getInvestigations, saveInvestigations, formatGameTime } from "./types.js";
 
 /**
  * Input schema for record_null_result
@@ -54,7 +50,7 @@ export const recordNullResultTool = defineSharedTool({
     }
 
     const investigations = getInvestigations(session);
-    const investigation = investigations.find(i => i.id === input.investigationId);
+    const investigation = investigations.find((i) => i.id === input.investigationId);
 
     if (!investigation) {
       throw new Error(`Investigation not found: ${input.investigationId}`);
@@ -78,7 +74,8 @@ export const recordNullResultTool = defineSharedTool({
         timestamp: formatGameTime(session.gameTime),
       },
       totalNullResults: investigation.nullResults.length,
-      principle: "Null results are valuable - they help players eliminate false theories and narrow their focus.",
+      principle:
+        "Null results are valuable - they help players eliminate false theories and narrow their focus.",
     };
   },
 });

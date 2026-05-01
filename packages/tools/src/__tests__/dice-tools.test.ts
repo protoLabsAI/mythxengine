@@ -10,9 +10,9 @@ import type {
   IEventBus,
   SessionState,
   Character,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { rollDiceTool, rollTestTool, rollCustomTestTool } from "../dice/index.js";
-import { getDefaultRulesContext, resetDefaultRulesCache } from "@rpg-mcp/engine";
+import { getDefaultRulesContext, resetDefaultRulesCache } from "@mythxengine/engine";
 
 // Create a proper mock character with full type
 function createMockCharacter(id: string, name: string): Character {
@@ -23,7 +23,13 @@ function createMockCharacter(id: string, name: string): Character {
     hp: { current: 10, max: 10 },
     abilities: { STR: 2, AGI: 1, WIT: 0, CON: 1 },
     skills: [
-      { id: "athletics", name: "athletics", ability: "STR", bonus: 2, description: "Physical prowess" },
+      {
+        id: "athletics",
+        name: "athletics",
+        ability: "STR",
+        bonus: 2,
+        description: "Physical prowess",
+      },
       { id: "stealth", name: "stealth", ability: "AGI", bonus: 1, description: "Sneaking" },
     ],
     specialAbilities: [],
@@ -167,10 +173,7 @@ describe("rollDiceTool", () => {
     const session = createMockSession("test-session");
     sessions.set("test-session", session);
 
-    await rollDiceTool.handler(
-      { expression: "d20", sessionId: "test-session" },
-      ctx
-    );
+    await rollDiceTool.handler({ expression: "d20", sessionId: "test-session" }, ctx);
 
     expect(ctx.eventBus.publish).toHaveBeenCalled();
   });

@@ -7,7 +7,7 @@
  * Falls back to file-based storage if HTTP is unavailable (dev mode).
  */
 
-import type { SessionState } from "@rpg-mcp/types";
+import type { SessionState } from "@mythxengine/types";
 import { sessionManager as fileSessionManager, worldPackManager } from "./storage.js";
 
 // Web server base URL (default: localhost:3000)
@@ -27,7 +27,7 @@ class HTTPSessionManager {
         `${WEB_API_BASE_URL}/api/sessions?where[sessionId][equals]=${sessionId}&limit=1`,
         {
           headers: {
-            "Accept": "application/json",
+            Accept: "application/json",
           },
         }
       );
@@ -53,7 +53,9 @@ class HTTPSessionManager {
       }
 
       console.log(`[HTTPSessionManager] Loaded session ${sessionId} from Payload CMS`);
-      console.log(`[HTTPSessionManager] Characters: ${Object.keys(state.characters || {}).length}, Players: ${Object.keys(state.players || {}).length}`);
+      console.log(
+        `[HTTPSessionManager] Characters: ${Object.keys(state.characters || {}).length}, Players: ${Object.keys(state.players || {}).length}`
+      );
 
       return state;
     } catch (error) {
@@ -96,7 +98,7 @@ class HTTPSessionManager {
         `${WEB_API_BASE_URL}/api/sessions?where[sessionId][equals]=${sessionId}&limit=1`,
         {
           headers: {
-            "Accept": "application/json",
+            Accept: "application/json",
           },
         }
       );
@@ -111,25 +113,22 @@ class HTTPSessionManager {
         // Session doesn't exist in Payload, create it
         console.log(`[HTTPSessionManager] Creating new session in Payload CMS: ${sessionId}`);
 
-        const createResponse = await fetch(
-          `${WEB_API_BASE_URL}/api/sessions`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Accept": "application/json",
-            },
-            body: JSON.stringify({
-              sessionId,
-              name: state.metadata.name || `Session ${sessionId.slice(0, 8)}`,
-              worldPackId: state.worldPackId,
-              status: "active",
-              seq: state.seq || 1,
-              state,
-              gameTime: state.gameTime,
-            }),
-          }
-        );
+        const createResponse = await fetch(`${WEB_API_BASE_URL}/api/sessions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            sessionId,
+            name: state.metadata.name || `Session ${sessionId.slice(0, 8)}`,
+            worldPackId: state.worldPackId,
+            status: "active",
+            seq: state.seq || 1,
+            state,
+            gameTime: state.gameTime,
+          }),
+        });
 
         if (!createResponse.ok) {
           throw new Error(`Failed to create session: HTTP ${createResponse.status}`);
@@ -141,22 +140,19 @@ class HTTPSessionManager {
         const doc = data.docs[0];
         const payloadId = doc.id;
 
-        const updateResponse = await fetch(
-          `${WEB_API_BASE_URL}/api/sessions/${payloadId}`,
-          {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              "Accept": "application/json",
-            },
-            body: JSON.stringify({
-              state,
-              worldPackId: state.worldPackId,
-              gameTime: state.gameTime,
-              seq: (doc.seq || 0) + 1,
-            }),
-          }
-        );
+        const updateResponse = await fetch(`${WEB_API_BASE_URL}/api/sessions/${payloadId}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            state,
+            worldPackId: state.worldPackId,
+            gameTime: state.gameTime,
+            seq: (doc.seq || 0) + 1,
+          }),
+        });
 
         if (!updateResponse.ok) {
           throw new Error(`Failed to update session: HTTP ${updateResponse.status}`);

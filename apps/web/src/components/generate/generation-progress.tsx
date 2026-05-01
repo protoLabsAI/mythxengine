@@ -7,7 +7,7 @@ import {
   PixelStatusBar,
   PixelSpinner,
   PixelIcon,
-} from "@rpg-mcp/mythx-theme/motion";
+} from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import type { GenerationStatus } from "@/types/generation";
 

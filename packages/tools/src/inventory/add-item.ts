@@ -18,7 +18,7 @@ import {
   EquipmentSlotSchema,
   WeaponCategorySchema,
   ArmorCategorySchema,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 import { generateItemId } from "./helpers.js";
 
@@ -129,11 +129,7 @@ export const AddItemInputSchema = z.object({
 
   // Common options
   quantity: z.number().int().positive().optional().default(1).describe("Quantity to add"),
-  autoEquip: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe("Automatically equip if slot is empty"),
+  autoEquip: z.boolean().optional().default(false).describe("Automatically equip if slot is empty"),
 });
 
 export type AddItemInput = z.infer<typeof AddItemInputSchema>;
@@ -228,10 +224,7 @@ export const addItemTool = defineSharedTool({
         if (existing && existing.quantity !== undefined) {
           // Add to existing stack (no new slot needed)
           const previousQuantity = existing.quantity;
-          existing.quantity = Math.min(
-            existing.quantity + input.quantity,
-            existing.maxStack ?? 99
-          );
+          existing.quantity = Math.min(existing.quantity + input.quantity, existing.maxStack ?? 99);
           const actualAdded = existing.quantity - previousQuantity;
 
           // Update inventory weight

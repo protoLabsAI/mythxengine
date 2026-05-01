@@ -11,7 +11,7 @@ import {
   type CharacterInventory,
   createItemizedInventory,
   hasItemizedInventory,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 
 /**
@@ -20,7 +20,13 @@ import { EventTypes, emitInventoryEvent } from "../events/index.js";
 export const UpgradeInventoryInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   characterId: z.string().describe("Character ID to upgrade"),
-  startingGold: z.number().int().nonnegative().optional().default(0).describe("Starting gold amount"),
+  startingGold: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .default(0)
+    .describe("Starting gold amount"),
   maxSlots: z.number().int().positive().optional().default(20).describe("Maximum inventory slots"),
   maxWeight: z.number().positive().optional().default(100).describe("Maximum carry weight"),
   preserveNarrative: z

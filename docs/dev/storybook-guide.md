@@ -17,10 +17,7 @@ Opens at http://localhost:6006
 
 ```typescript
 const config: StorybookConfig = {
-  stories: [
-    "../stories/**/*.mdx",
-    "../stories/**/*.stories.@(js|jsx|mjs|ts|tsx)",
-  ],
+  stories: ["../stories/**/*.mdx", "../stories/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
   addons: [getAbsolutePath("@storybook/addon-docs")],
   framework: getAbsolutePath("@storybook/react-vite"),
   staticDirs: ["../apps/web/public"],
@@ -29,13 +26,15 @@ const config: StorybookConfig = {
 ```
 
 Key points:
+
 - Uses `@storybook/react-vite` (not nextjs-vite due to Next 15.5 incompatibility)
-- Aliases `@rpg-mcp/mythx-theme` to source for hot reload
+- Aliases `@mythxengine/mythx-theme` to source for hot reload
 - React deduped via Vite alias to avoid hooks errors
 
 ### Preview Config (`.storybook/preview.tsx`)
 
 Provides:
+
 - Theme decorator wrapping all stories
 - Theme selector in toolbar
 - Dark background default
@@ -43,6 +42,7 @@ Provides:
 ### Theme Decorator (`withTheme.tsx`)
 
 Wraps stories with `ThemeProvider` and handles:
+
 - Theme switching via Storybook globals
 - CSS variable injection
 - Font loading
@@ -111,14 +111,12 @@ export const Outline: Story = {
 ### Theme-Aware Story
 
 ```tsx
-import { useTheme } from "@rpg-mcp/mythx-theme";
+import { useTheme } from "@mythxengine/mythx-theme";
 
 function ThemedComponent() {
   const { theme, themeId } = useTheme();
   return (
-    <div style={{ color: 'var(--color-primary-500)' }}>
-      Current theme: {theme.displayName}
-    </div>
+    <div style={{ color: "var(--color-primary-500)" }}>Current theme: {theme.displayName}</div>
   );
 }
 
@@ -130,7 +128,7 @@ export const WithTheme: Story = {
 ### All-Themes Comparison
 
 ```tsx
-import { themeRegistry, ThemeProvider } from "@rpg-mcp/mythx-theme";
+import { themeRegistry, ThemeProvider } from "@mythxengine/mythx-theme";
 
 export const AllThemes: Story = {
   render: () => (
@@ -196,6 +194,7 @@ Stories automatically re-render with new theme.
 ### Theme Not Applying
 
 Check that:
+
 1. Story is wrapped by decorator (check `preview.tsx`)
 2. CSS variables exist: `getComputedStyle(document.documentElement)`
 3. No CSS specificity conflicts
@@ -205,14 +204,15 @@ Check that:
 Fonts load from Google Fonts in `storybook.css`:
 
 ```css
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap");
 ```
 
 ### Hot Reload Not Working
 
 If theme changes don't reflect:
+
 1. Check Vite alias in `main.ts`
-2. Rebuild mythx-theme: `pnpm --filter @rpg-mcp/mythx-theme build`
+2. Rebuild mythx-theme: `pnpm --filter @mythxengine/mythx-theme build`
 3. Restart Storybook
 
 ## Testing Checklist
@@ -236,6 +236,6 @@ For each component, verify in Storybook:
 
 ```tsx
 const meta: Meta = {
-  title: "NewCategory/MyComponent",  // Creates sidebar entry
+  title: "NewCategory/MyComponent", // Creates sidebar entry
 };
 ```

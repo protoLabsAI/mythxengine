@@ -33,11 +33,11 @@ WITH M0:
 
 ## Phases
 
-| Phase | File | Duration | Dependencies | Owner |
-|-------|------|----------|--------------|-------|
-| 1 | [phase-1-engine-overhaul.md](./phase-1-engine-overhaul.md) | 1.5 weeks | None | Backend |
-| 2 | [phase-2-type-system.md](./phase-2-type-system.md) | 0.5 weeks | Phase 1 | Backend |
-| 3 | [phase-3-icon-system.md](./phase-3-icon-system.md) | 1 week | None (parallel) | Frontend |
+| Phase | File                                                       | Duration  | Dependencies    | Owner    |
+| ----- | ---------------------------------------------------------- | --------- | --------------- | -------- |
+| 1     | [phase-1-engine-overhaul.md](./phase-1-engine-overhaul.md) | 1.5 weeks | None            | Backend  |
+| 2     | [phase-2-type-system.md](./phase-2-type-system.md)         | 0.5 weeks | Phase 1         | Backend  |
+| 3     | [phase-3-icon-system.md](./phase-3-icon-system.md)         | 1 week    | None (parallel) | Frontend |
 
 **Critical Path**: Phase 1 → Phase 2
 **Parallel**: Phase 3 can run alongside Phase 1-2
@@ -49,10 +49,11 @@ WITH M0:
 M0 is **complete** when:
 
 ### Engine Tests Pass
+
 ```bash
 # All tests green
-pnpm --filter @rpg-mcp/engine test
-pnpm --filter @rpg-mcp/tools test
+pnpm --filter @mythxengine/engine test
+pnpm --filter @mythxengine/tools test
 
 # Type check passes
 pnpm tsgo --noEmit
@@ -62,6 +63,7 @@ pnpm build
 ```
 
 ### Mechanics Verified
+
 - [ ] `roll_test` returns `OutcomeType` (critical_success/success/partial/failure/critical_failure)
 - [ ] `roll_test` includes `suggestedMoves` array based on position
 - [ ] `attack` returns graze damage on partial outcomes
@@ -72,13 +74,15 @@ pnpm build
 - [ ] Clocks auto-tick on partial/failure when `autoTickClockIds` provided
 
 ### Types Complete
-- [ ] `OutcomeType` enum exported from `@rpg-mcp/types`
+
+- [ ] `OutcomeType` enum exported from `@mythxengine/types`
 - [ ] `Position` and `EffectLevel` types defined
 - [ ] `GMMove` type with all move variants
 - [ ] `StressTracker` integrated into Character
 - [ ] All tools have proper input/output schemas
 
 ### Icons Working
+
 - [ ] Zero emoji placeholders in any component
 - [ ] ConditionBadge uses proper icons
 - [ ] ThemeSelector uses proper icons
@@ -86,6 +90,7 @@ pnpm build
 - [ ] Storybook icon gallery renders
 
 ### Backwards Compatibility
+
 - [ ] Existing `success: boolean` field still works
 - [ ] Old sessions load without errors
 - [ ] Migration path tested for legacy data
@@ -95,17 +100,20 @@ pnpm build
 ## Outputs
 
 ### For M1 (Core Experience)
+
 - ✅ Engine mechanics ready for agent integration
 - ✅ Stress tools available for AI party members
 - ✅ Outcome system ready for UI components
 - ✅ Types for all game components
 
 ### For M2 (Multiplayer)
+
 - ✅ Position/Effect ready for GM controls
 - ✅ Stress mechanics ready for multi-player
 - ✅ Icons for all UI states
 
 ### For M3 (Desktop)
+
 - ✅ Stable API for standalone app
 - ✅ No breaking changes needed
 
@@ -113,12 +121,12 @@ pnpm build
 
 ## Risk Mitigation
 
-| Risk | Probability | Impact | Mitigation |
-|------|-------------|--------|------------|
-| Engine overhaul takes 3+ weeks | MEDIUM | HIGH | Break into sub-phases, ship incrementally |
-| Backwards compatibility breaks | LOW | HIGH | Maintain `success` boolean, extensive testing |
-| Icon coverage incomplete | LOW | MEDIUM | Fallback chain handles missing icons |
-| Type errors cascade to apps | MEDIUM | MEDIUM | Fix at source (packages/types), not downstream |
+| Risk                           | Probability | Impact | Mitigation                                     |
+| ------------------------------ | ----------- | ------ | ---------------------------------------------- |
+| Engine overhaul takes 3+ weeks | MEDIUM      | HIGH   | Break into sub-phases, ship incrementally      |
+| Backwards compatibility breaks | LOW         | HIGH   | Maintain `success` boolean, extensive testing  |
+| Icon coverage incomplete       | LOW         | MEDIUM | Fallback chain handles missing icons           |
+| Type errors cascade to apps    | MEDIUM      | MEDIUM | Fix at source (packages/types), not downstream |
 
 ---
 
@@ -127,6 +135,7 @@ pnpm build
 Before marking M0 complete, verify:
 
 ### Engine Verification
+
 ```bash
 # 1. Run full test suite
 pnpm test
@@ -156,9 +165,10 @@ node packages/mcp-server/dist/index.js
 ```
 
 ### UI Verification
+
 ```bash
 # 1. Start web app
-pnpm --filter @rpg-mcp/web dev
+pnpm --filter @mythxengine/web dev
 
 # 2. Navigate to /world/[worldId]/session/[sessionId]
 
@@ -170,6 +180,7 @@ pnpm --filter @rpg-mcp/web dev
 ```
 
 ### Migration Verification
+
 ```bash
 # 1. Load old session without stress field
 # 2. Verify no errors
@@ -184,16 +195,19 @@ pnpm --filter @rpg-mcp/web dev
 Once M0 is complete, notify M1 team:
 
 **Ready to Start**:
+
 - M1 Phase 1 (Agent Stage Control) - can begin immediately
 - M1 Phase 3 (Image Integration) - can begin immediately
 - M1 Phase 6 (Inventory UI) - can begin immediately
 
 **Still Blocked**:
+
 - M1 Phase 2 (Multi-Player Interrupts) - needs Phase 1 agent work first
 
 **Deliverables**:
+
 - [ ] Engine test suite passing
-- [ ] Type definitions published to `@rpg-mcp/types`
+- [ ] Type definitions published to `@mythxengine/types`
 - [ ] Icon system complete
 - [ ] Migration guide for legacy sessions
 - [ ] API documentation updated
@@ -214,6 +228,7 @@ Once M0 is complete, notify M1 team:
 ### Definition of Done
 
 A phase is **done** when:
+
 1. All tests pass
 2. Code reviewed and merged
 3. Documentation updated

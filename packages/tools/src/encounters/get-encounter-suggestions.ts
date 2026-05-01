@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import {
-  getEncounters,
-  getLocations,
-  getMonsters,
-} from "./helpers.js";
+import { defineSharedTool } from "@mythxengine/types";
+import { getEncounters, getLocations, getMonsters } from "./helpers.js";
 
 export const GetEncounterSuggestionsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -73,18 +69,19 @@ export const getEncounterSuggestionsTool = defineSharedTool({
 
     // Filter by location
     if (input.locationId) {
-      const location = locations.find(l => l.id === input.locationId);
+      const location = locations.find((l) => l.id === input.locationId);
       if (location && location.encounters) {
-        filtered = filtered.filter(e => location.encounters.includes(e.id));
+        filtered = filtered.filter((e) => location.encounters.includes(e.id));
       }
     }
 
     // Filter by mood/type match (simple text matching)
     if (input.mood) {
       const moodLower = input.mood.toLowerCase();
-      const moodMatches = filtered.filter(e =>
-        e.description?.toLowerCase().includes(moodLower) ||
-        e.name?.toLowerCase().includes(moodLower)
+      const moodMatches = filtered.filter(
+        (e) =>
+          e.description?.toLowerCase().includes(moodLower) ||
+          e.name?.toLowerCase().includes(moodLower)
       );
       if (moodMatches.length > 0) {
         filtered = moodMatches;
@@ -95,11 +92,11 @@ export const getEncounterSuggestionsTool = defineSharedTool({
     const limited = filtered.slice(0, input.limit);
 
     // Enrich with monster names
-    const suggestions = limited.map(e => {
+    const suggestions = limited.map((e) => {
       const monsterNames: string[] = [];
       if (e.monsters) {
         for (const m of e.monsters) {
-          const monster = monsters.find(mon => mon.id === m.monsterId);
+          const monster = monsters.find((mon) => mon.id === m.monsterId);
           if (monster) {
             monsterNames.push(`${m.count}x ${monster.name}`);
           }

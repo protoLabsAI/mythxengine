@@ -5,7 +5,7 @@
  * Replaces LLM-based GM Researcher with deterministic lookups.
  */
 
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+import type { WorldContentPack } from "@mythxengine/worlds";
 
 /**
  * Escape special regex characters in a string

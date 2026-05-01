@@ -1,5 +1,5 @@
 /**
- * @rpg-mcp/agents
+ * @mythxengine/agents
  *
  * Deep Agents SDK integration for RPG MCP.
  */

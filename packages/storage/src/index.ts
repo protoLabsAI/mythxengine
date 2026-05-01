@@ -1,5 +1,5 @@
 /**
- * @rpg-mcp/storage
+ * @mythxengine/storage
  *
  * Storage layer for MythxEngine.
  * Provides file-based and SQLite-backed managers for sessions, world packs,
