@@ -10,7 +10,7 @@ Crucially, this can mostly be built out of tools that already exist. The bottlen
 
 ## The three-layer state model
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  WorldPack (immutable, shareable)                           │
 │  - The universe definition: archetypes, locations, NPCs,    │
@@ -138,7 +138,7 @@ These don't block Phase 0 but should be answered before Phase 3:
 
 2. **Save-vs-session taxonomy.** Run-end consequences in save (faction state, clue inventory, dead NPCs). In-run scratch in session (HP, conditions, scene memory, current clocks). The line is mostly clear, but combat clocks that _intentionally_ persist across runs are an edge case worth pinning down.
 
-3. **Save mergability.** If two players collaborate on a save, can their deltas merge? Probably not for v1, but the data model shouldn't preclude it.
+3. **Save mergeability.** If two players collaborate on a save, can their deltas merge? Probably not for v1, but the data model shouldn't preclude it.
 
 4. **Pack versioning.** What happens when the base pack ships an update (a typo fix, a new NPC) and existing saves point at the old version? Need a pack-version concept on the save so old saves stay valid.
 
