@@ -121,7 +121,7 @@ apps/web/src/app/
     "@payloadcms/richtext-lexical": "^3.74.0",
     "sharp": "^0.34.5",
     "graphql": "^16.12.0",
-    "@mythxengine/tools": "workspace:^"
+    "@mythxengine/tools": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.7.0",

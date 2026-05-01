@@ -271,7 +271,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
   "mcpServers": {
     "rpg": {
       "command": "node",
-      "args": ["/Users/kj/dev/mythxengine/packages/mcp-server/dist/index.js"]
+      "args": ["/absolute/path/to/mythxengine/packages/mcp-server/dist/index.js"]
     }
   }
 }
@@ -449,7 +449,7 @@ The monorepo enforces a strict dependency hierarchy: `types → engine → tools
 **Why this matters**:
 
 - Engine remains pure, testable, and reusable across different contexts
-- GM guidance logic lives in one place (`@mythxengine/types/src/game/outcome.ts`)
+- GM guidance logic lives in one place (`@mythxengine/types/src/game/gm-moves.ts`)
 - Tools layer provides the contextual support GMs need without polluting core mechanics
 - Violations of this boundary break the dependency graph and should be rejected in code review
 
