@@ -375,9 +375,20 @@ export async function POST(req: Request) {
 
     // Opening shot override: first gameplay message must start with frame_scene.
     // Appended at the END of the system prompt — highest salience position for Claude.
-    // This fires on the very first player message in a gameplay session.
+    //
+    // Gate on `hasCharacters` because detectGamePhase no longer returns
+    // "character-creation" — a session with worldPackId but no PCs now
+    // resolves to "gameplay", and we don't want to skip character creation
+    // by jumping straight to a scene. The character-creation flow inside
+    // gameplay can run before this override fires (next turn).
+    const hasCharacters =
+      sessionSnapshot &&
+      typeof sessionSnapshot.characters === "object" &&
+      sessionSnapshot.characters !== null &&
+      Object.keys(sessionSnapshot.characters as Record<string, unknown>).length > 0;
     if (
       phase === "gameplay" &&
+      hasCharacters &&
       messages.filter((m: { role?: string }) => m.role === "user").length === 1
     ) {
       systemPrompt +=

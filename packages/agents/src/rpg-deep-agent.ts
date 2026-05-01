@@ -57,6 +57,12 @@ export interface RPGDeepAgentConfig {
   phase?: GamePhase;
   /** Session tone for narration adaptation */
   tone?: string | null;
+  /**
+   * Play mode — when "auto", buildSystemPrompt loads the auto-mode rules.
+   * If omitted, falls back to `session.playMode` from storage so auto
+   * sessions on this transport behave the same as on /api/chat.
+   */
+  playMode?: "interactive" | "auto";
 }
 
 export const AgentInputSchema = z.object({
@@ -153,12 +159,21 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
     createAiPlayerSubagent(filterToolsByName(structuredTools, AI_PLAYER_TOOLS)),
   ]);
 
-  // Detect game phase if not provided
+  // Detect game phase + derive playMode from session if not in config.
+  // Session is fetched once and reused so we don't double-hit storage.
   let phase = config.phase;
-  if (!phase) {
-    // Try to load session to detect phase
+  let playMode = config.playMode;
+  if (!phase || !playMode) {
     const session = await config.sessions.get(config.sessionId);
-    phase = detectGamePhase(session, config.worldPackId);
+    if (!phase) phase = detectGamePhase(session, config.worldPackId);
+    if (!playMode) {
+      // Sessions store playMode as "interactive" | "auto"; preserve undefined
+      // so buildSystemPrompt's default-interactive path stays intact.
+      const sessionPlayMode = (session as { playMode?: string } | null)?.playMode;
+      if (sessionPlayMode === "auto" || sessionPlayMode === "interactive") {
+        playMode = sessionPlayMode;
+      }
+    }
   }
 
   // Build system prompt via the canonical shared assembly. Same code path
@@ -172,8 +187,11 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
     worldPackId: config.worldPackId,
     phase,
     tone: config.tone,
+    playMode,
   });
-  console.log(`[createRPGDeepAgent] Game phase: ${phase}, Tone: ${config.tone ?? "none"}`);
+  console.log(
+    `[createRPGDeepAgent] Game phase: ${phase}, Tone: ${config.tone ?? "none"}, PlayMode: ${playMode ?? "interactive"}`
+  );
 
   // Filter tools for coordinator - it should only have delegation-capable tools
   // All RPG mechanics (combat, dice, characters) should be delegated to subagents
