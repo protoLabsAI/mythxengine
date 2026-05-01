@@ -386,11 +386,18 @@ export async function POST(req: Request) {
       typeof sessionSnapshot.characters === "object" &&
       sessionSnapshot.characters !== null &&
       Object.keys(sessionSnapshot.characters as Record<string, unknown>).length > 0;
-    if (
-      phase === "gameplay" &&
-      hasCharacters &&
-      messages.filter((m: { role?: string }) => m.role === "user").length === 1
-    ) {
+    // Count only VISIBLE user turns. The route filters [SYSTEM:*] user
+    // messages out before sending history to the model, so a control
+    // message preceding the first real player turn shouldn't suppress
+    // the opening-shot — the model still sees its first gameplay input.
+    const visibleUserMessageCount = (
+      messages as Array<{ role?: string; parts?: Array<{ type?: string; text?: string }> }>
+    ).filter((msg) => {
+      if (msg.role !== "user") return false;
+      const textPart = msg.parts?.find((p) => p.type === "text");
+      return !textPart?.text?.startsWith("[SYSTEM:");
+    }).length;
+    if (phase === "gameplay" && hasCharacters && visibleUserMessageCount === 1) {
       systemPrompt +=
         "\n\n---\n\n" +
         "## RIGHT NOW: Open the Adventure\n\n" +

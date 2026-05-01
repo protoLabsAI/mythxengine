@@ -90,10 +90,12 @@ export function setProgressPublisher(publisher: ProgressPublisher | null): void;
 
 export type GamePhase = "session-selection" | "world-creation" | "character-creation" | "gameplay";
 
+export type DetectedGamePhase = Exclude<GamePhase, "character-creation">;
+
 export declare function detectGamePhase(
   session: { characters: Record<string, unknown> } | null,
   worldPackId?: string
-): GamePhase;
+): DetectedGamePhase;
 
 export interface BuildSystemPromptOptions {
   sessionId: string;
