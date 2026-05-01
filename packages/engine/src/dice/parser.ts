@@ -9,7 +9,7 @@
  * - "d20+STR" -> 1d20+0 with ability: "STR"
  */
 
-import type { ParsedDice, AbilityName } from "@rpg-mcp/types";
+import type { ParsedDice, AbilityName } from "@mythxengine/types";
 
 const DICE_REGEX = /^(\d*)d(\d+)(?:([+-])(\d+|STR|AGI|WIT|CON))?$/i;
 

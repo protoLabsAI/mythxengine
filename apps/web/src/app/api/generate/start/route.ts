@@ -8,7 +8,7 @@
  * which triggers the WebSocket subscription infrastructure.
  */
 import { NextResponse } from "next/server";
-import { getDb, createWorldStub } from "@rpg-mcp/storage";
+import { getDb, createWorldStub } from "@mythxengine/storage";
 import { z } from "zod";
 
 import { DB_PATH } from "@/lib/data-paths";

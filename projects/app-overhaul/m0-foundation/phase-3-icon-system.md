@@ -14,6 +14,7 @@ Complete the GlyphKit design system by replacing all emoji placeholders with pro
 **Reference**: `projects/web-app-architecture/icon-system.md`
 
 **Current Status** (from web-app-architecture):
+
 - ✅ Batch 0 started
 - ⏳ Icon registry in progress
 - ⏳ Components need migration
@@ -25,17 +26,20 @@ Complete the GlyphKit design system by replacing all emoji placeholders with pro
 ### 1. Install Icon Packages (0.5 days)
 
 **Install pixelarticons**:
+
 ```bash
 pnpm add pixelarticons
 pnpm add -D @types/pixelarticons
 ```
 
 **Install lucide-react** (fallback):
+
 ```bash
 pnpm add lucide-react
 ```
 
 **Verify**:
+
 ```bash
 # Check package.json
 cat apps/web/package.json | grep pixelarticons
@@ -49,6 +53,7 @@ cat apps/web/package.json | grep lucide-react
 **Create icon mapping types**:
 
 **File**: `packages/mythx-theme/src/icons/types.ts`
+
 ```typescript
 /**
  * Semantic icon names used throughout the application.
@@ -135,6 +140,7 @@ export interface IconProps {
 ```
 
 **File**: `packages/mythx-theme/src/icons/registry.ts`
+
 ```typescript
 import type { IconName } from "./types.js";
 
@@ -142,11 +148,14 @@ import type { IconName } from "./types.js";
  * Icon registry mapping semantic names to icon implementations.
  * Supports fallback chain: pixelarticons → lucide → Unicode fallback
  */
-export const ICON_REGISTRY: Record<IconName, {
-  pixelart?: string;  // pixelarticons icon name
-  lucide?: string;    // lucide-react icon name
-  fallback: string;   // Unicode character fallback
-}> = {
+export const ICON_REGISTRY: Record<
+  IconName,
+  {
+    pixelart?: string; // pixelarticons icon name
+    lucide?: string; // lucide-react icon name
+    fallback: string; // Unicode character fallback
+  }
+> = {
   // Actions
   attack: {
     pixelart: "sword",
@@ -193,6 +202,7 @@ export const ICON_REGISTRY: Record<IconName, {
 ### 3. Create Icon Component (1 day)
 
 **File**: `packages/mythx-theme/src/icons/Icon.tsx`
+
 ```typescript
 "use client";
 
@@ -264,6 +274,7 @@ export function Icon({ name, size = 16, className = "", title }: IconProps) {
 **Migrate ConditionBadge**:
 
 **File**: `apps/web/src/components/game/ConditionBadge.tsx`
+
 ```typescript
 // Before
 export function ConditionBadge({ condition }: Props) {
@@ -277,7 +288,7 @@ export function ConditionBadge({ condition }: Props) {
 }
 
 // After
-import { Icon } from "@rpg-mcp/mythx-theme/icons";
+import { Icon } from "@mythxengine/mythx-theme/icons";
 
 export function ConditionBadge({ condition }: Props) {
   return (
@@ -292,6 +303,7 @@ export function ConditionBadge({ condition }: Props) {
 **Migrate ThemeSelector**:
 
 **File**: `apps/web/src/components/theme/ThemeSelector.tsx`
+
 ```typescript
 // Before
 const themes = [
@@ -301,7 +313,7 @@ const themes = [
 ];
 
 // After
-import { Icon } from "@rpg-mcp/mythx-theme/icons";
+import { Icon } from "@mythxengine/mythx-theme/icons";
 
 const themes = [
   { id: "fantasy", name: "Kingdom Quest", icon: "theme-fantasy" },
@@ -314,6 +326,7 @@ const themes = [
 ```
 
 **Other Components to Migrate**:
+
 - [ ] `CharacterCard` - health/stress icons
 - [ ] `InventoryPanel` - item type icons
 - [ ] `OutcomeBadge` - outcome icons
@@ -327,10 +340,11 @@ const themes = [
 **Create icon showcase**:
 
 **File**: `apps/web/src/stories/icons/IconGallery.stories.tsx`
+
 ```typescript
 import type { Meta, StoryObj } from "@storybook/react";
-import { Icon } from "@rpg-mcp/mythx-theme/icons";
-import { ICON_REGISTRY } from "@rpg-mcp/mythx-theme/icons/registry";
+import { Icon } from "@mythxengine/mythx-theme/icons";
+import { ICON_REGISTRY } from "@mythxengine/mythx-theme/icons/registry";
 
 const meta: Meta = {
   title: "Design System/Icons",
@@ -398,6 +412,7 @@ export const Conditions: StoryObj = {
 ### 6. Remove Emoji Placeholders (1 day)
 
 **Search and destroy**:
+
 ```bash
 # Find all emoji usage
 rg "[\p{Emoji}]" apps/web/src/ packages/mythx-theme/src/
@@ -409,11 +424,13 @@ rg "[\p{Emoji}]" apps/web/src/ packages/mythx-theme/src/
 ```
 
 **Replace with Icon component**:
+
 - [ ] Search for emoji patterns
 - [ ] Replace with `<Icon name="..." />`
 - [ ] Update tests to reference icon names, not emojis
 
 **Verification**:
+
 ```bash
 # Should return 0 results (except in stories/docs)
 rg "[\p{Emoji}]" apps/web/src/components/ | wc -l
@@ -424,17 +441,20 @@ rg "[\p{Emoji}]" apps/web/src/components/ | wc -l
 ## Deliverables
 
 ### Code
+
 - [ ] Icon registry with 50+ semantic names
 - [ ] Icon component with fallback chain
 - [ ] All components migrated from emoji
 - [ ] Storybook icon gallery
 
 ### Documentation
+
 - [ ] Icon usage guide in Storybook
 - [ ] TSDoc comments on Icon component
 - [ ] Registry addition instructions
 
 ### Verification
+
 - [ ] Zero emoji placeholders in components
 - [ ] All icons render in Storybook
 - [ ] Fallback chain works when pixelarticons unavailable
@@ -446,18 +466,18 @@ rg "[\p{Emoji}]" apps/web/src/components/ | wc -l
 
 ```bash
 # 1. Build packages
-pnpm --filter @rpg-mcp/mythx-theme build
-pnpm --filter @rpg-mcp/web build
+pnpm --filter @mythxengine/mythx-theme build
+pnpm --filter @mythxengine/web build
 
 # 2. Check for remaining emojis
 rg "[\p{Emoji}]" apps/web/src/components/ | grep -v "stories" | wc -l
 # Should output: 0
 
 # 3. Run Storybook
-pnpm --filter @rpg-mcp/web storybook
+pnpm --filter @mythxengine/web storybook
 
 # 4. Visual regression (if configured)
-pnpm --filter @rpg-mcp/web test-storybook
+pnpm --filter @mythxengine/web test-storybook
 ```
 
 ---
@@ -467,6 +487,7 @@ pnpm --filter @rpg-mcp/web test-storybook
 ### Issue: Pixelarticons CSS not loading
 
 **Fix**:
+
 ```typescript
 // apps/web/src/app/layout.tsx
 import "pixelarticons/css/pixelarticons.css";
@@ -477,6 +498,7 @@ import "pixelarticons/css/pixelarticons.css";
 ### Issue: Icon not rendering
 
 **Debug**:
+
 ```typescript
 console.log("Icon config:", ICON_REGISTRY["attack"]);
 // Should output: { pixelart: "sword", lucide: "Swords", fallback: "⚔️" }

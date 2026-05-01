@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
 import { ItemSlot } from "@/components/inventory/ItemSlot";
-import type { Item } from "@rpg-mcp/types";
+import type { Item } from "@mythxengine/types";
 
 /**
  * Helper to create mock items
@@ -223,7 +223,9 @@ export const InteractiveSelection: Story = {
           ))}
         </div>
         <p className="text-sm text-[var(--foreground-muted)]">
-          {selected !== null ? `Selected: ${items[selected]?.name ?? "Empty slot"}` : "Click to select"}
+          {selected !== null
+            ? `Selected: ${items[selected]?.name ?? "Empty slot"}`
+            : "Click to select"}
         </p>
       </div>
     );

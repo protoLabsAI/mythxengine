@@ -4,12 +4,8 @@
  * Helper functions to load rules context from sessions and world packs.
  */
 
-import type { SessionState } from "@rpg-mcp/types";
-import {
-  type RulesContext,
-  createRulesContext,
-  getDefaultRulesContext,
-} from "@rpg-mcp/engine";
+import type { SessionState } from "@mythxengine/types";
+import { type RulesContext, createRulesContext, getDefaultRulesContext } from "@mythxengine/engine";
 import { worldPackManager } from "./worldpacks.js";
 
 /**

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { generateObject } from "ai";
 import { z } from "zod";
-import { getDb, getWorldCompiled } from "@rpg-mcp/storage";
+import { getDb, getWorldCompiled } from "@mythxengine/storage";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { DB_PATH } from "@/lib/data-paths";
 import { getTelemetryConfig } from "@/lib/langfuse";

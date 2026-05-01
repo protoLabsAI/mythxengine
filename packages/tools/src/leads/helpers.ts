@@ -4,7 +4,7 @@
  * Shared types and utilities for lead tools.
  */
 
-import type { GameTime } from "@rpg-mcp/types";
+import type { GameTime } from "@mythxengine/types";
 
 /**
  * Lead type from generated content

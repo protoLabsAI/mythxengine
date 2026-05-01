@@ -9,11 +9,7 @@
 export { HPBar, HPBarSimple, type HPBarProps } from "./HPBar";
 
 // Dice rolling
-export {
-  DiceDisplay,
-  DiceRollInline,
-  type DiceDisplayProps,
-} from "./DiceDisplay";
+export { DiceDisplay, DiceRollInline, type DiceDisplayProps } from "./DiceDisplay";
 
 // Status conditions
 export {
@@ -32,18 +28,10 @@ export {
 } from "./CharacterCard";
 
 // Combat tracker
-export {
-  CombatStatus,
-  CombatStatusCompact,
-  type CombatStatusProps,
-} from "./CombatStatus";
+export { CombatStatus, CombatStatusCompact, type CombatStatusProps } from "./CombatStatus";
 
 // Time display
-export {
-  TimeTracker,
-  TimeTrackerInline,
-  type TimeTrackerProps,
-} from "./TimeTracker";
+export { TimeTracker, TimeTrackerInline, type TimeTrackerProps } from "./TimeTracker";
 
 // Progress clocks
 export {
@@ -77,8 +65,8 @@ export {
   type PositionEffectBadgeProps,
 } from "./OutcomeBadge";
 
-// Re-export types from @rpg-mcp/types
-export type { OutcomeType, Position, EffectLevel } from "@rpg-mcp/types";
+// Re-export types from @mythxengine/types
+export type { OutcomeType, Position, EffectLevel } from "@mythxengine/types";
 
 // Position/Effect selectors (GM tools)
 export {
@@ -101,8 +89,8 @@ export {
   type GMGuidancePanelProps,
 } from "./GMMovesSuggestion";
 
-// Re-export types from @rpg-mcp/types
-export type { GMMove } from "@rpg-mcp/types";
+// Re-export types from @mythxengine/types
+export type { GMMove } from "@mythxengine/types";
 
 // Full outcome display
 export {
@@ -115,18 +103,10 @@ export {
 } from "./OutcomeDisplay";
 
 // Outcome panel (event-driven display)
-export {
-  OutcomePanel,
-  type OutcomePanelProps,
-  type OutcomePanelMode,
-} from "./OutcomePanel";
+export { OutcomePanel, type OutcomePanelProps, type OutcomePanelMode } from "./OutcomePanel";
 
 // GM tools panel
-export {
-  GMToolsPanel,
-  type GMToolsPanelProps,
-  type GMQuickAction,
-} from "./GMToolsPanel";
+export { GMToolsPanel, type GMToolsPanelProps, type GMQuickAction } from "./GMToolsPanel";
 
 // Control mode selector (AI collaboration)
 export {
@@ -147,11 +127,7 @@ export {
 } from "./AISuggestionsPanel";
 
 // Action input (Solo mode)
-export {
-  ActionInput,
-  type ActionInputProps,
-  type QuickAction,
-} from "./ActionInput";
+export { ActionInput, type ActionInputProps, type QuickAction } from "./ActionInput";
 
 // AI party member card (Solo mode)
 export {
@@ -163,29 +139,16 @@ export {
 } from "./AIPartyMemberCard";
 
 // Situation panel (Solo mode)
-export {
-  SituationPanel,
-  type SituationPanelProps,
-} from "./SituationPanel";
+export { SituationPanel, type SituationPanelProps } from "./SituationPanel";
 
 // Character detail panel (Player view)
-export {
-  CharacterDetailPanel,
-  type CharacterDetailPanelProps,
-} from "./CharacterDetailPanel";
+export { CharacterDetailPanel, type CharacterDetailPanelProps } from "./CharacterDetailPanel";
 
 // Scene pacing panel (GM view)
-export {
-  ScenePacingPanel,
-  type ScenePacingPanelProps,
-} from "./ScenePacingPanel";
+export { ScenePacingPanel, type ScenePacingPanelProps } from "./ScenePacingPanel";
 
 // Scene panel (persistent scene display)
-export {
-  ScenePanel,
-  type ScenePanelProps,
-  type SceneLocation,
-} from "./ScenePanel";
+export { ScenePanel, type ScenePanelProps, type SceneLocation } from "./ScenePanel";
 
 // Character bar (persistent portrait sidebar)
 export {
@@ -198,11 +161,7 @@ export {
 } from "./CharacterBar";
 
 // Turn indicator (multiplayer "your turn" banner)
-export {
-  TurnIndicator,
-  TurnIndicatorCompact,
-  type TurnIndicatorProps,
-} from "./TurnIndicator";
+export { TurnIndicator, TurnIndicatorCompact, type TurnIndicatorProps } from "./TurnIndicator";
 
 // Turn order display (multiplayer turn order panel + bar)
 export {

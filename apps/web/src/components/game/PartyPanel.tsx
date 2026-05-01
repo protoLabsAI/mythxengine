@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { PCControlPanel } from "@/components/multiplayer/PCControlPanel";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot } from "@mythxengine/types";
 
 export interface PartyPanelProps {
   /** All party members (excluding the player) */

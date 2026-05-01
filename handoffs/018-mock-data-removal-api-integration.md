@@ -21,6 +21,7 @@ The frontend was displaying fake data (Dragon's Lair, Station Omega, etc.) inste
 ## Current State
 
 What has been completed:
+
 - [x] Fixed navigation links on home page (PLAY → `/play`, removed SETTINGS)
 - [x] Created `/api/sessions` endpoint for listing sessions
 - [x] Worlds page fetches from `/api/worlds`
@@ -30,6 +31,7 @@ What has been completed:
 - [x] CopilotKit action render returns ReactElement instead of null
 
 What remains:
+
 - [ ] Characters API endpoint (Dashboard shows 0 characters)
 - [ ] Hours played tracking
 - [ ] Session join codes implementation
@@ -39,7 +41,9 @@ What remains:
 ## Technical Approach
 
 ### API Pattern
+
 All pages now follow the same pattern:
+
 ```typescript
 useEffect(() => {
   const fetchData = async () => {
@@ -60,13 +64,17 @@ useEffect(() => {
 ```
 
 ### Sessions API
+
 New endpoint at `/api/sessions/route.ts`:
+
 - Supports `?status=active|paused|completed` filter
 - Returns transformed session data with relative timestamps
 - Queries Payload CMS sessions collection
 
 ### CopilotKit Fix
+
 The render function must return `ReactElement`, not `ReactNode`:
+
 ```typescript
 // Before (caused error)
 return null;
@@ -77,15 +85,15 @@ return <></>;
 
 ## Key Files and Documentation
 
-| File | Purpose |
-|------|---------|
-| `apps/web/src/app/api/sessions/route.ts` | NEW - Sessions list API |
-| `apps/web/src/app/(frontend)/page.tsx` | Fixed menu navigation |
-| `apps/web/src/app/(frontend)/worlds/page.tsx` | Removed MOCK_WORLDS |
-| `apps/web/src/app/(frontend)/play/Client.tsx` | Removed mock sessions |
-| `apps/web/src/app/(frontend)/dashboard/Client.tsx` | Removed all mock data |
-| `apps/web/src/components/world-library/WorldCard.tsx` | Tier fallback fix |
-| `apps/web/src/hooks/use-game-event-actions.tsx` | CopilotKit render fix |
+| File                                                  | Purpose                 |
+| ----------------------------------------------------- | ----------------------- |
+| `apps/web/src/app/api/sessions/route.ts`              | NEW - Sessions list API |
+| `apps/web/src/app/(frontend)/page.tsx`                | Fixed menu navigation   |
+| `apps/web/src/app/(frontend)/worlds/page.tsx`         | Removed MOCK_WORLDS     |
+| `apps/web/src/app/(frontend)/play/Client.tsx`         | Removed mock sessions   |
+| `apps/web/src/app/(frontend)/dashboard/Client.tsx`    | Removed all mock data   |
+| `apps/web/src/components/world-library/WorldCard.tsx` | Tier fallback fix       |
+| `apps/web/src/hooks/use-game-event-actions.tsx`       | CopilotKit render fix   |
 
 ## Acceptance Criteria
 
@@ -95,7 +103,7 @@ return <></>;
 - [x] No more "missing html/body tags" navigation errors
 - [x] WorldCard doesn't crash on unknown tier values
 - [x] CopilotKit actions don't throw "Invalid action configuration"
-- [x] Build passes (`pnpm build --filter @rpg-mcp/web`)
+- [x] Build passes (`pnpm build --filter @mythxengine/web`)
 
 ## Open Questions/Considerations
 
@@ -122,6 +130,7 @@ return <></>;
 ## Code Removed (for reference)
 
 Approximately 230 lines of mock data were removed:
+
 - `MOCK_WORLDS` (8 worlds) - worlds page
 - `MOCK_SESSIONS` (3 active sessions) - play page
 - `MOCK_RECENT_SESSIONS` (2 past sessions) - play page

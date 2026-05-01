@@ -6,8 +6,8 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import { defineSharedTool } from "@rpg-mcp/types";
-import type { WorldRulesConfig } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
+import type { WorldRulesConfig } from "@mythxengine/types";
 import { buildRulesPromptSection, buildMonsterHPGuidelines } from "./rules-prompt.js";
 import { formatMonsterManifest, formatManifestInline } from "./manifest-helpers.js";
 

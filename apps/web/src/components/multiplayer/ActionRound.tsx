@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { typo, pixelSurface } from "@/lib/styles";
 import { useEventBusContext } from "@/contexts/EventBusContext";

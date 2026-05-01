@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
-import type { CharacterInventory, Item, ItemRarity } from "@rpg-mcp/types";
+import type { CharacterInventory, Item, ItemRarity } from "@mythxengine/types";
 import { ItemGrid } from "./ItemGrid";
 import { EquipmentSlotGrid } from "./EquipmentSlotGrid";
 import { ItemCard } from "./ItemCard";

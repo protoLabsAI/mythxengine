@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { DIFFICULTIES } from "./types.js";
 import {
   getEncounters,
@@ -19,7 +19,8 @@ export const ScaleEncounterInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   encounterId: z.string().describe("Encounter ID to scale"),
   targetDifficulty: z.enum(DIFFICULTIES).describe("New target difficulty"),
-  method: z.enum(["add_monsters", "remove_monsters", "adjust_hp", "add_minions"])
+  method: z
+    .enum(["add_monsters", "remove_monsters", "adjust_hp", "add_minions"])
     .default("add_monsters")
     .describe("How to adjust difficulty"),
 });
@@ -58,7 +59,7 @@ export const scaleEncounterTool = defineSharedTool({
     const encounters = getEncounters(session);
     const monsters = getMonsters(session);
 
-    const encounter = encounters.find(e => e.id === input.encounterId);
+    const encounter = encounters.find((e) => e.id === input.encounterId);
     if (!encounter) {
       return {
         encounter: {
@@ -88,7 +89,7 @@ export const scaleEncounterTool = defineSharedTool({
 
     if (encounter.monsters) {
       for (const m of encounter.monsters) {
-        const monster = monsters.find(mon => mon.id === m.monsterId);
+        const monster = monsters.find((mon) => mon.id === m.monsterId);
         if (monster) {
           const threat = getThreatValue(monster) * m.count;
           currentThreat += threat;
@@ -121,7 +122,7 @@ export const scaleEncounterTool = defineSharedTool({
         adjustments.push(`Decrease monster HP by ${Math.abs(percentage)}%`);
       }
     } else if (input.method === "add_minions") {
-      const needed = Math.ceil((targetMid - currentThreat));
+      const needed = Math.ceil(targetMid - currentThreat);
       adjustments.push(`Add ${needed} minion-tier creature(s)`);
     }
 

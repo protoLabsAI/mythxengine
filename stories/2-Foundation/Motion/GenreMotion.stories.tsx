@@ -22,7 +22,7 @@ import {
   torchGlowVariants,
   lootDropVariants,
   treasureGlowVariants,
-} from "@rpg-mcp/mythx-theme/motion";
+} from "@mythxengine/mythx-theme/motion";
 
 /**
  * Genre-specific animation variants for each theme.
@@ -194,9 +194,7 @@ export const SciFi: StoryObj = {
         {/* Terminal scan */}
         <div>
           <div style={{ ...boxStyle, position: "relative", overflow: "hidden" }}>
-            <span style={{ fontSize: "10px", fontFamily: "var(--font-pixel)" }}>
-              DATA_001
-            </span>
+            <span style={{ fontSize: "10px", fontFamily: "var(--font-pixel)" }}>DATA_001</span>
             <motion.div
               style={{
                 position: "absolute",
@@ -296,20 +294,18 @@ export const Paranoia: StoryObj = {
 
           {/* Clearance glow */}
           <div style={{ display: "flex", gap: "8px" }}>
-            {(["infrared", "red", "orange", "yellow", "green", "blue"] as const).map(
-              (level) => (
-                <motion.div
-                  key={level}
-                  style={{
-                    width: "24px",
-                    height: "24px",
-                    border: "2px solid var(--foreground)",
-                  }}
-                  variants={clearanceGlowVariants}
-                  animate={level}
-                />
-              )
-            )}
+            {(["infrared", "red", "orange", "yellow", "green", "blue"] as const).map((level) => (
+              <motion.div
+                key={level}
+                style={{
+                  width: "24px",
+                  height: "24px",
+                  border: "2px solid var(--foreground)",
+                }}
+                variants={clearanceGlowVariants}
+                animate={level}
+              />
+            ))}
           </div>
         </div>
       </div>
@@ -453,9 +449,7 @@ export const Dungeon: StoryObj = {
                     initial="falling"
                     animate="dropped"
                     exit="collected"
-                    onAnimationComplete={() =>
-                      setTimeout(() => setShowLoot(false), 1000)
-                    }
+                    onAnimationComplete={() => setTimeout(() => setShowLoot(false), 1000)}
                   >
                     💰
                   </motion.div>

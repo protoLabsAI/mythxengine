@@ -4,11 +4,12 @@
 
 ## Summary
 
-The apps/web package has type conflicts between framer-motion and @rpg-mcp/mythx-theme motion components, causing typecheck failures. This blocks normal `git push` operations and requires `--no-verify` to bypass pre-push hooks.
+The apps/web package has type conflicts between framer-motion and @mythxengine/mythx-theme motion components, causing typecheck failures. This blocks normal `git push` operations and requires `--no-verify` to bypass pre-push hooks.
 
 ## Reproduction Steps
 
 1. Run typecheck on apps/web:
+
    ```bash
    cd apps/web
    pnpm typecheck
@@ -30,11 +31,13 @@ The errors occur in multiple component files using motion components:
 - `src/components/world-library/WorldFilters.tsx`
 
 Example error:
+
 ```
 Property 'type' does not exist on type 'IntrinsicAttributes & PixelMotionProps'.
 ```
 
 The root cause appears to be version mismatches between:
+
 - `framer-motion@11.18.2` (in apps/web)
 - `motion-dom@12.30.1` (in mythx-theme)
 

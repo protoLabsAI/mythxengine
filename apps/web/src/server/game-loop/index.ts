@@ -21,7 +21,7 @@
  * Runs as a singleton service within the Next.js custom server.
  */
 
-import type { ToolContext } from "@rpg-mcp/types";
+import type { ToolContext } from "@mythxengine/types";
 import { getToolRegistry } from "./registry";
 import { getGameLoopContext } from "./context";
 import { getEventBus, Channels, createEvent } from "../eventBus";

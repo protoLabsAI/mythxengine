@@ -1,5 +1,5 @@
 /**
- * Ambient module declaration for @rpg-mcp/agents
+ * Ambient module declaration for @mythxengine/agents
  *
  * The agents package uses LangChain types that are too complex
  * for full TypeScript declaration generation (causes OOM).
@@ -7,7 +7,7 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-declare module "@rpg-mcp/agents" {
+declare module "@mythxengine/agents" {
   // Re-exported LangChain types
   export const HumanMessage: any;
   export const AIMessage: any;
@@ -76,14 +76,14 @@ declare module "@rpg-mcp/agents" {
   export const WORLD_GEN_COORDINATOR_TOOLS: any;
 }
 
-declare module "@rpg-mcp/agents/config" {
+declare module "@mythxengine/agents/config" {
   export const getModelConfig: any;
   export const ModelConfigSchema: any;
   export type ModelConfig = any;
   export type ModelName = any;
 }
 
-declare module "@rpg-mcp/agents/subagents" {
+declare module "@mythxengine/agents/subagents" {
   export const createResearcherSubagent: any;
   export const createContentGeneratorSubagent: any;
   export const createBookGeneratorSubagent: any;

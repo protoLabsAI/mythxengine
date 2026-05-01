@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Icon } from "@rpg-mcp/mythx-theme";
-import { PixelButton, PixelSpinner } from "@rpg-mcp/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
+import { PixelButton, PixelSpinner } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { SourcebookPage } from "./SourcebookPage";
@@ -114,17 +114,10 @@ function EntityPage({
       </h2>
 
       {/* Description */}
-      {description && (
-        <SourcebookPage.DropCap>{description}</SourcebookPage.DropCap>
-      )}
+      {description && <SourcebookPage.DropCap>{description}</SourcebookPage.DropCap>}
 
       {/* Stat block */}
-      {statEntries.length > 0 && (
-        <SourcebookPage.StatBlock
-          title="Details"
-          entries={statEntries}
-        />
-      )}
+      {statEntries.length > 0 && <SourcebookPage.StatBlock title="Details" entries={statEntries} />}
     </SourcebookPage>
   );
 }
@@ -190,10 +183,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   }, [activeType, fetchEntities]);
 
   // All entity entries (unfiltered) — needed for prev/next navigation
-  const allEntityEntries = useMemo(
-    () => Object.entries(entities),
-    [entities]
-  );
+  const allEntityEntries = useMemo(() => Object.entries(entities), [entities]);
 
   // Filtered entries for TOC list and navigation
   const filteredEntries = useMemo(
@@ -214,7 +204,9 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   const activeTypeInfo = ENTITY_TYPES.find((t) => t.key === activeType);
 
   // Selected entity (use filtered list for navigation, but allow any selected ID)
-  const selectedEntity = selectedId ? (entities[selectedId] as Record<string, unknown> | undefined) : null;
+  const selectedEntity = selectedId
+    ? (entities[selectedId] as Record<string, unknown> | undefined)
+    : null;
 
   const selectedIndex = filteredEntries.findIndex(([id]) => id === selectedId);
 
@@ -345,8 +337,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                         {!loading &&
                           filteredEntries.map(([id, value]) => {
                             const entity = value as Record<string, unknown>;
-                            const name =
-                              (entity.name as string) ?? (entity.id as string) ?? id;
+                            const name = (entity.name as string) ?? (entity.id as string) ?? id;
                             const isSelected = selectedId === id;
                             return (
                               <button
@@ -410,9 +401,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
               disabled={selectedIndex <= 0}
               className={cn(
                 "p-1 rounded-none transition-none",
-                selectedIndex <= 0
-                  ? "opacity-30 cursor-not-allowed"
-                  : "hover:bg-(--primary)/10"
+                selectedIndex <= 0 ? "opacity-30 cursor-not-allowed" : "hover:bg-(--primary)/10"
               )}
             >
               <Icon name="ui-chevron-left" size="xs" className="text-(--foreground-muted)" />
@@ -483,13 +472,19 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
 
           {/* Error */}
           {!loading && error && (
-            <div className={cn(pixelSurface, "rounded-none p-6 text-center border-(--destructive)/30")}>
+            <div
+              className={cn(pixelSurface, "rounded-none p-6 text-center border-(--destructive)/30")}
+            >
               <Icon name="ui-warning" size="md" className="mx-auto mb-2 text-(--destructive)" />
               <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive) mb-2">
                 Failed to Load
               </p>
               <p className="text-[10px] text-(--foreground-muted) mb-3">{error}</p>
-              <PixelButton onClick={handleRefresh} variant="pixel" className="px-3 py-1.5 font-pixel text-[9px]">
+              <PixelButton
+                onClick={handleRefresh}
+                variant="pixel"
+                className="px-3 py-1.5 font-pixel text-[9px]"
+              >
                 Retry
               </PixelButton>
             </div>
@@ -513,7 +508,12 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
 
           {/* Empty state */}
           {!loading && !error && !editingId && !selectedEntity && filteredEntries.length === 0 && (
-            <div className={cn(pixelSurface, "rounded-none p-8 text-center h-full flex flex-col items-center justify-center")}>
+            <div
+              className={cn(
+                pixelSurface,
+                "rounded-none p-8 text-center h-full flex flex-col items-center justify-center"
+              )}
+            >
               <Icon
                 name={activeTypeInfo?.icon ?? "ui-folder"}
                 size="lg"

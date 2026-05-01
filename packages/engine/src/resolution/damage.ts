@@ -2,7 +2,7 @@
  * Damage calculation
  */
 
-import type { Weapon, DiceResult } from "@rpg-mcp/types";
+import type { Weapon, DiceResult } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
 import type { RulesContext } from "../rules/context.js";

@@ -17,7 +17,7 @@ import {
 import { resolveTest } from "../resolution/test.js";
 import { resolveAttack } from "../resolution/combat.js";
 import { createRNG } from "../rng/index.js";
-import type { Character, Weapon } from "@rpg-mcp/types";
+import type { Character, Weapon } from "@mythxengine/types";
 
 // Default critical rolls for tests (arrays of natural rolls that count as crits)
 const defaultCriticalRolls = {

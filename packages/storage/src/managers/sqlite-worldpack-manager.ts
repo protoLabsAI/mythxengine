@@ -6,8 +6,8 @@
  */
 
 import type Database from "better-sqlite3";
-import type { IWorldPackManager } from "@rpg-mcp/types";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+import type { IWorldPackManager } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
 
 export class SqliteWorldPackManager implements IWorldPackManager {
   private cache = new Map<string, WorldContentPack>();

@@ -14,8 +14,8 @@ import {
   type OutcomeType,
   type GMMove,
   getGMMoves,
-} from "@rpg-mcp/types";
-import { createRNG, resolveTest, type RulesContext } from "@rpg-mcp/engine";
+} from "@mythxengine/types";
+import { createRNG, resolveTest, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitTestResolved } from "../events/emitters.js";
 import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
@@ -33,9 +33,7 @@ export const RollTestInputSchema = z.object({
     .describe("Ability to use (optional, defaults to skill's ability or WIT)"),
   difficulty: z
     .union([z.number(), z.enum(["EASY", "STANDARD", "HARD", "EXTREME"])])
-    .describe(
-      "Difficulty (number or level: EASY=8, STANDARD=12, HARD=16, EXTREME=20)"
-    ),
+    .describe("Difficulty (number or level: EASY=8, STANDARD=12, HARD=16, EXTREME=20)"),
   modifiers: z
     .array(
       z.object({
@@ -219,8 +217,7 @@ export const rollTestTool = defineSharedTool({
     }
 
     // Push is available for failure and partial outcomes
-    const pushAvailable =
-      result.outcome === "failure" || result.outcome === "partial";
+    const pushAvailable = result.outcome === "failure" || result.outcome === "partial";
 
     // Auto-tick clocks on partial/failure if specified
     const clocksTicked = autoTickClocks(

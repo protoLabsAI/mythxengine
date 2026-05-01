@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useCallback } from "react";
-import type { Item } from "@rpg-mcp/types";
+import type { Item } from "@mythxengine/types";
 import { NavigableGrid } from "@/components/nav";
 import { ItemSlot, type ItemSlotSize } from "./ItemSlot";
 
@@ -46,57 +46,55 @@ export interface ItemGridProps {
  * />
  * ```
  */
-export const ItemGrid = forwardRef<HTMLDivElement, ItemGridProps>(
-  function ItemGrid(
-    {
-      items,
-      columns = 4,
-      selectedIndex,
-      onSelect,
-      onBack,
-      slotSize = "md",
-      showQuantity = true,
-      enabled = true,
-      className,
+export const ItemGrid = forwardRef<HTMLDivElement, ItemGridProps>(function ItemGrid(
+  {
+    items,
+    columns = 4,
+    selectedIndex,
+    onSelect,
+    onBack,
+    slotSize = "md",
+    showQuantity = true,
+    enabled = true,
+    className,
+  },
+  ref
+) {
+  const handleSelect = useCallback(
+    (item: Item | null, index: number) => {
+      onSelect?.(item, index);
     },
-    ref
-  ) {
-    const handleSelect = useCallback(
-      (item: Item | null, index: number) => {
-        onSelect?.(item, index);
-      },
-      [onSelect]
-    );
+    [onSelect]
+  );
 
-    return (
-      <NavigableGrid
-        ref={ref}
-        items={items}
-        columns={columns}
-        keyExtractor={(_, i) => `slot-${i}`}
-        onSelect={handleSelect}
-        onBack={onBack}
-        enabled={enabled}
-        initialIndex={selectedIndex}
-        gap="sm"
-        cellSize={slotSize === "sm" ? "sm" : slotSize === "lg" ? "lg" : "md"}
-        className={className}
-        emptyMessage="Inventory is empty"
-        renderItem={(item, { isSelected, itemProps, setRef }) => (
-          <ItemSlot
-            ref={setRef as React.Ref<HTMLButtonElement>}
-            item={item}
-            size={slotSize}
-            isSelected={isSelected}
-            showQuantity={showQuantity}
-            tabIndex={itemProps.tabIndex}
-            onClick={itemProps.onClick}
-            onFocus={itemProps.onFocus}
-          />
-        )}
-      />
-    );
-  }
-);
+  return (
+    <NavigableGrid
+      ref={ref}
+      items={items}
+      columns={columns}
+      keyExtractor={(_, i) => `slot-${i}`}
+      onSelect={handleSelect}
+      onBack={onBack}
+      enabled={enabled}
+      initialIndex={selectedIndex}
+      gap="sm"
+      cellSize={slotSize === "sm" ? "sm" : slotSize === "lg" ? "lg" : "md"}
+      className={className}
+      emptyMessage="Inventory is empty"
+      renderItem={(item, { isSelected, itemProps, setRef }) => (
+        <ItemSlot
+          ref={setRef as React.Ref<HTMLButtonElement>}
+          item={item}
+          size={slotSize}
+          isSelected={isSelected}
+          showQuantity={showQuantity}
+          tabIndex={itemProps.tabIndex}
+          onClick={itemProps.onClick}
+          onFocus={itemProps.onFocus}
+        />
+      )}
+    />
+  );
+});
 
 export default ItemGrid;

@@ -1,7 +1,7 @@
 /**
  * AI SDK Tool Adapter
  *
- * Converts @rpg-mcp/tools SharedToolDefinition instances to Vercel AI SDK v6
+ * Converts @mythxengine/tools SharedToolDefinition instances to Vercel AI SDK v6
  * tool() format. Follows the same pattern as the MCP adapter in
  * packages/tools/src/adapters/mcp-adapter.ts.
  *
@@ -11,7 +11,7 @@
 
 import { tool, type ToolSet } from "ai";
 import type { z } from "zod";
-import type { ToolContext } from "@rpg-mcp/types";
+import type { ToolContext } from "@mythxengine/types";
 
 /**
  * Relaxed shared tool interface to avoid TypeScript variance issues
@@ -41,7 +41,7 @@ interface AnySharedTool {
  * - inputSchema from the shared tool's Zod schema (AI SDK v6 accepts Zod directly)
  * - execute that calls the shared tool's handler with the injected context
  *
- * @param tools - Array of shared tool definitions from @rpg-mcp/tools
+ * @param tools - Array of shared tool definitions from @mythxengine/tools
  * @param ctx - The tool context to inject into all handlers
  * @returns ToolSet record of tool name to AI SDK Tool
  */

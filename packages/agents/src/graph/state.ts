@@ -2,7 +2,7 @@
  * RPG Agent State Definition
  *
  * LangGraph state annotation for the RPG deep agent.
- * Imports shared types from @rpg-mcp/types for consistency.
+ * Imports shared types from @mythxengine/types for consistency.
  */
 
 import { Annotation, MessagesAnnotation } from "@langchain/langgraph";
@@ -12,7 +12,7 @@ import type {
   TimeSnapshot,
   GameSnapshot,
   GameEventForSync,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 // Re-export snapshot types for convenience
 export type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, GameSnapshot, GameEventForSync };

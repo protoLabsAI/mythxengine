@@ -10,7 +10,7 @@
 
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import {
   compileImagePrompt,

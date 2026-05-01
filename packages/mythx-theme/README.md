@@ -1,23 +1,24 @@
 # GlyphKit
 
-> `@rpg-mcp/mythx-theme`
+> `@mythxengine/mythx-theme`
 
 16-bit pixel-art design system for MythxEngine TTRPG applications. Provides dark-mode-first, genre-specific themes with authentic retro aesthetics.
 
 ## Installation
 
 ```bash
-pnpm add @rpg-mcp/mythx-theme
+pnpm add @mythxengine/mythx-theme
 ```
 
 Peer dependencies:
+
 - `react` ^18.0.0 || ^19.0.0
 - `react-dom` ^18.0.0 || ^19.0.0
 
 ## Quick Start
 
 ```tsx
-import { ThemeProvider, themeRegistry, useTheme } from "@rpg-mcp/mythx-theme";
+import { ThemeProvider, themeRegistry, useTheme } from "@mythxengine/mythx-theme";
 
 function App() {
   return (
@@ -32,12 +33,8 @@ function YourApp() {
 
   return (
     <div>
-      <h1 style={{ color: 'var(--color-primary-500)' }}>
-        {theme.displayName}
-      </h1>
-      <button onClick={() => setTheme("neon-terminal")}>
-        Switch to Sci-Fi
-      </button>
+      <h1 style={{ color: "var(--color-primary-500)" }}>{theme.displayName}</h1>
+      <button onClick={() => setTheme("neon-terminal")}>Switch to Sci-Fi</button>
     </div>
   );
 }
@@ -45,13 +42,13 @@ function YourApp() {
 
 ## Theme Presets
 
-| ID | Name | Genre | Primary Color | Accent Color |
-|----|------|-------|---------------|--------------|
-| `kingdom-quest` | Kingdom Quest | Fantasy | Purple (#9686ab) | Gold (#d4a72c) |
-| `neon-terminal` | Neon Terminal | Sci-Fi | Cyan (#00d4ff) | Magenta (#ff00ff) |
-| `alpha-complex` | Alpha Complex | Paranoia | Red (#cc0000) | Yellow (#ffcc00) |
-| `shadow-realm` | Shadow Realm | Horror | Crimson (#8b2942) | Sickly Green (#4a8b2a) |
-| `deep-dungeon` | Deep Dungeon | Dungeon | Stone Gray (#4a4a58) | Torchlight (#e07020) |
+| ID              | Name          | Genre    | Primary Color        | Accent Color           |
+| --------------- | ------------- | -------- | -------------------- | ---------------------- |
+| `kingdom-quest` | Kingdom Quest | Fantasy  | Purple (#9686ab)     | Gold (#d4a72c)         |
+| `neon-terminal` | Neon Terminal | Sci-Fi   | Cyan (#00d4ff)       | Magenta (#ff00ff)      |
+| `alpha-complex` | Alpha Complex | Paranoia | Red (#cc0000)        | Yellow (#ffcc00)       |
+| `shadow-realm`  | Shadow Realm  | Horror   | Crimson (#8b2942)    | Sickly Green (#4a8b2a) |
+| `deep-dungeon`  | Deep Dungeon  | Dungeon  | Stone Gray (#4a4a58) | Torchlight (#e07020)   |
 
 ## API Reference
 
@@ -61,10 +58,10 @@ Wraps your application and provides theme context.
 
 ```tsx
 <ThemeProvider
-  themes={themeRegistry}        // Required: theme registry
-  defaultTheme="kingdom-quest"  // Optional: initial theme
-  defaultColorScheme="dark"     // Optional: "dark" | "light"
-  storageKey="mythx-theme"      // Optional: localStorage key
+  themes={themeRegistry} // Required: theme registry
+  defaultTheme="kingdom-quest" // Optional: initial theme
+  defaultColorScheme="dark" // Optional: "dark" | "light"
+  storageKey="mythx-theme" // Optional: localStorage key
 >
   {children}
 </ThemeProvider>
@@ -76,14 +73,14 @@ Hook to access and control the current theme.
 
 ```tsx
 const {
-  theme,        // PixelThemeConfig - current theme config
-  themeId,      // ThemePresetId - current theme ID
-  colorScheme,  // "dark" | "light"
-  setTheme,     // (id: ThemePresetId) => void
+  theme, // PixelThemeConfig - current theme config
+  themeId, // ThemePresetId - current theme ID
+  colorScheme, // "dark" | "light"
+  setTheme, // (id: ThemePresetId) => void
   setColorScheme, // (scheme: ColorScheme) => void
-  transition,   // TransitionVariant
+  transition, // TransitionVariant
   setTransition, // (variant: TransitionVariant) => void
-  isLoaded,     // boolean - true after hydration
+  isLoaded, // boolean - true after hydration
 } = useTheme();
 ```
 
@@ -175,7 +172,7 @@ Effects are automatically applied based on theme configuration.
 ### Extend the Registry
 
 ```tsx
-import { createRegistry, themeRegistry } from "@rpg-mcp/mythx-theme";
+import { createRegistry, themeRegistry } from "@mythxengine/mythx-theme";
 
 const customRegistry = createRegistry({
   "kingdom-quest": {
@@ -198,7 +195,7 @@ const customRegistry = createRegistry({
 Generate stylesheets programmatically:
 
 ```tsx
-import { generateFullStylesheet, generateCSSVariables } from "@rpg-mcp/mythx-theme";
+import { generateFullStylesheet, generateCSSVariables } from "@mythxengine/mythx-theme";
 
 // Full CSS string
 const css = generateFullStylesheet(theme, "dark");
@@ -217,7 +214,7 @@ const vars = generateCSSVariables(theme, "dark");
 
 ## Motion Module
 
-The `@rpg-mcp/mythx-theme/motion` subpackage provides Framer Motion integration with pixel-perfect, retro 16-bit style animations.
+The `@mythxengine/mythx-theme/motion` subpackage provides Framer Motion integration with pixel-perfect, retro 16-bit style animations.
 
 ### Installation
 
@@ -230,7 +227,7 @@ pnpm add framer-motion@^11.0.0
 ### Quick Start
 
 ```tsx
-import { PixelMotion, PixelButton, pixelEasing } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion, PixelButton, pixelEasing } from "@mythxengine/mythx-theme/motion";
 
 // Core wrapper for any element
 <PixelMotion
@@ -252,12 +249,12 @@ import { PixelMotion, PixelButton, pixelEasing } from "@rpg-mcp/mythx-theme/moti
 
 ### Animation Timing
 
-| Preset | Steps | Duration | Use Case |
-|--------|-------|----------|----------|
-| `instant` | 1 | 0ms | Snaps |
-| `retro2` | 2 | 100ms | NES-style |
-| `retro4` | 4 | 200ms | SNES-style (default) |
-| `retro8` | 8 | 400ms | Smoother retro |
+| Preset    | Steps | Duration | Use Case             |
+| --------- | ----- | -------- | -------------------- |
+| `instant` | 1     | 0ms      | Snaps                |
+| `retro2`  | 2     | 100ms    | NES-style            |
+| `retro4`  | 4     | 200ms    | SNES-style (default) |
+| `retro8`  | 8     | 400ms    | Smoother retro       |
 
 ### Components
 
@@ -280,17 +277,18 @@ Each theme has matching animation presets:
 
 ```tsx
 import {
-  chestOpenVariants,    // Fantasy
-  hologramVariants,     // Sci-Fi
-  computerEyeVariants,  // Paranoia
-  bloodDripVariants,    // Horror
-  torchGlowVariants,    // Dungeon
-} from "@rpg-mcp/mythx-theme/motion";
+  chestOpenVariants, // Fantasy
+  hologramVariants, // Sci-Fi
+  computerEyeVariants, // Paranoia
+  bloodDripVariants, // Horror
+  torchGlowVariants, // Dungeon
+} from "@mythxengine/mythx-theme/motion";
 ```
 
 ### Accessibility
 
 All motion components respect `prefers-reduced-motion`:
+
 - Animations skip instantly when reduced motion is preferred
 - Status bars show static fills
 - No strobing or rapid effects
@@ -318,6 +316,7 @@ pnpm storybook
 ```
 
 Stories available:
+
 - Theme Showcase - All 5 themes side-by-side
 - Color Palette - Full color scale visualization
 - Genre Effects - Scanlines, CRT glow, etc.

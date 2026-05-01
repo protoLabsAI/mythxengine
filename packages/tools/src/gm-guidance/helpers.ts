@@ -5,7 +5,7 @@
  * These are extracted from the legacy MCP tool for reusability.
  */
 
-import type { GameTime, SessionState } from "@rpg-mcp/types";
+import type { GameTime, SessionState } from "@mythxengine/types";
 
 /**
  * Interface for situation from generated content (for GM guidance)
@@ -334,10 +334,7 @@ export function generateToneGuidance(session: SessionState): GuidanceResult {
       "Player comfort: Adjust if requested, smoothly and without judgment",
       "Themes reinforce tone: Weave themes into narration",
     ],
-    suggestions: [
-      ...advice.dos.map((d) => `DO: ${d}`),
-      ...advice.donts.map((d) => `DON'T: ${d}`),
-    ],
+    suggestions: [...advice.dos.map((d) => `DO: ${d}`), ...advice.donts.map((d) => `DON'T: ${d}`)],
     tools: [],
     worldContext: themes.length > 0 ? `Active themes: ${themes.join(", ")}` : undefined,
   };

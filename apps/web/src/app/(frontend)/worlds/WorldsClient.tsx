@@ -3,8 +3,8 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { z } from "zod";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import { Icon } from "@rpg-mcp/mythx-theme";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { PixelWindow } from "@/components/fantasy";
 import { GameMenuLayout, PageHeader } from "@/components/layouts";

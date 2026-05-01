@@ -16,7 +16,7 @@ import {
   validateRulesConfig,
   isCriticalSuccess,
   isCriticalFailure,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 /**
  * Rules context for engine functions

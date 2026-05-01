@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { HPBar } from "@/components/game/HPBar";
 import { StressBar } from "@/components/game/StressBar";
 import { cn } from "@/lib/utils";

@@ -213,9 +213,9 @@ function compileAndClean(template: string, variables: Record<string, string | un
 
 - [ ] **Step 2: Verify build**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @rpg-mcp/tools`
+Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @mythxengine/tools`
 
-Note: The templates directory needs to be copied to dist/ during build. Check if tsup or tsc copies non-ts files. If not, the build config may need adjustment — see the `@rpg-mcp/prompts` package's `tsup.config.ts` for how it handles `raw/` markdown files (it copies them in a postbuild script).
+Note: The templates directory needs to be copied to dist/ during build. Check if tsup or tsc copies non-ts files. If not, the build config may need adjustment — see the `@mythxengine/prompts` package's `tsup.config.ts` for how it handles `raw/` markdown files (it copies them in a postbuild script).
 
 - [ ] **Step 3: Commit**
 
@@ -250,7 +250,7 @@ In `packages/types/src/tools/shared.ts`, add to the `ToolContext` interface befo
 
 - [ ] **Step 2: Build types**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @rpg-mcp/types`
+Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @mythxengine/types`
 
 - [ ] **Step 3: Commit**
 
@@ -471,7 +471,7 @@ This ensures callers always pass an explicit negative prompt from the template s
 
 - [ ] **Step 3: Verify full build**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @rpg-mcp/tools`
+Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @mythxengine/tools`
 
 - [ ] **Step 4: Commit**
 
@@ -492,7 +492,7 @@ git commit -m "refactor(imagegen): remove shared DEFAULT_NEGATIVE_PROMPT, requir
 
 Read `packages/tools/tsup.config.ts` (or `package.json` build script) to see how the package is built. Templates are `.md` files — tsup won't copy them by default.
 
-Look at how `@rpg-mcp/prompts` handles its `raw/` directory — it has a postbuild copy step.
+Look at how `@mythxengine/prompts` handles its `raw/` directory — it has a postbuild copy step.
 
 - [ ] **Step 2: Add template copy to build**
 
@@ -503,7 +503,7 @@ Add a postbuild step that copies `src/imagegen/templates/*.md` to `dist/imagegen
 
 - [ ] **Step 3: Verify templates exist in dist/ after build**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @rpg-mcp/tools && ls packages/tools/dist/imagegen/templates/`
+Run: `cd /Users/kj/dev/mythxengine && pnpm build --filter @mythxengine/tools && ls packages/tools/dist/imagegen/templates/`
 
 Expected: All 6 `.md` files present.
 
@@ -528,7 +528,7 @@ Run: `cd /Users/kj/dev/mythxengine && pnpm tsgo --noEmit`
 
 - [ ] **Step 3: Run tests**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @rpg-mcp/tools test && pnpm --filter @rpg-mcp/storage test`
+Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @mythxengine/tools test && pnpm --filter @mythxengine/storage test`
 
 - [ ] **Step 4: Final commit if fixes needed**
 

@@ -6,7 +6,7 @@
  */
 
 import { randomUUID } from "crypto";
-import type { IWorldMediaManager, ISessionMediaManager } from "@rpg-mcp/types";
+import type { IWorldMediaManager, ISessionMediaManager } from "@mythxengine/types";
 
 const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
 

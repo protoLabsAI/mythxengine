@@ -1,8 +1,8 @@
 /**
  * Client-safe act types
  *
- * Mirrors @rpg-mcp/storage Act/ActSummary types for use in client components.
- * Never import from @rpg-mcp/storage in client code — it depends on better-sqlite3.
+ * Mirrors @mythxengine/storage Act/ActSummary types for use in client components.
+ * Never import from @mythxengine/storage in client code — it depends on better-sqlite3.
  */
 
 import type { UIMessage } from "ai";

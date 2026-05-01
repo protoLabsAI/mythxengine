@@ -12,13 +12,13 @@ All components MUST follow the mythx-theme design system, a pixel-art inspired s
 
 ```tsx
 // apps/web/src/app/providers.tsx
-import { ThemeProvider, themeRegistry } from "@rpg-mcp/mythx-theme";
+import { ThemeProvider, themeRegistry } from "@mythxengine/mythx-theme";
 
 export function RootProviders({ children }) {
   return (
     <ThemeProvider
       themes={themeRegistry}
-      defaultTheme="kingdom-quest"  // Fantasy default
+      defaultTheme="kingdom-quest" // Fantasy default
       defaultColorScheme="dark"
     >
       {children}
@@ -31,13 +31,13 @@ export function RootProviders({ children }) {
 
 ## 5 Genre Themes
 
-| Theme | Genre | Border Style | Animation | Special |
-|-------|-------|--------------|-----------|---------|
-| Kingdom Quest | fantasy | ornate (double) | 4-frame | - |
-| Neon Terminal | scifi | tech (cyan glow) | 4-frame fast | scanlines, CRT |
-| Alpha Complex | paranoia | clinical | 2-frame choppy | clearance levels |
-| Shadow Realm | horror | gothic (heavy) | 4-frame slow | vignette |
-| Deep Dungeon | dungeon | stone (textured) | 4-frame | torchlight |
+| Theme         | Genre    | Border Style     | Animation      | Special          |
+| ------------- | -------- | ---------------- | -------------- | ---------------- |
+| Kingdom Quest | fantasy  | ornate (double)  | 4-frame        | -                |
+| Neon Terminal | scifi    | tech (cyan glow) | 4-frame fast   | scanlines, CRT   |
+| Alpha Complex | paranoia | clinical         | 2-frame choppy | clearance levels |
+| Shadow Realm  | horror   | gothic (heavy)   | 4-frame slow   | vignette         |
+| Deep Dungeon  | dungeon  | stone (textured) | 4-frame        | torchlight       |
 
 ---
 
@@ -47,15 +47,15 @@ export function RootProviders({ children }) {
 
 ```tsx
 // Colors
-className="bg-[var(--color-primary-500)] text-[var(--foreground-primary)]"
-className="border-[var(--color-accent-500)]"
+className = "bg-[var(--color-primary-500)] text-[var(--foreground-primary)]";
+className = "border-[var(--color-accent-500)]";
 
 // Typography
-className="font-[var(--font-pixel)]"  // Pixel headers
-className="font-[var(--font-body)]"   // Body text
+className = "font-[var(--font-pixel)]"; // Pixel headers
+className = "font-[var(--font-body)]"; // Body text
 
 // Spacing (8px grid)
-className="p-[calc(var(--grid-unit)*2)]"  // 16px
+className = "p-[calc(var(--grid-unit)*2)]"; // 16px
 ```
 
 ### 2. Pixel-Perfect Rendering
@@ -92,12 +92,12 @@ if (theme.effects?.includes("vignette")) {
 
 ```tsx
 import {
-  computerEyeVariants,  // Paranoia
-  sparkleVariants,       // Fantasy
-  hologramVariants,      // Sci-Fi
-  bloodDripVariants,     // Horror
-  torchGlowVariants,     // Dungeon
-} from "@rpg-mcp/mythx-theme/motion";
+  computerEyeVariants, // Paranoia
+  sparkleVariants, // Fantasy
+  hologramVariants, // Sci-Fi
+  bloodDripVariants, // Horror
+  torchGlowVariants, // Dungeon
+} from "@mythxengine/mythx-theme/motion";
 ```
 
 ---
@@ -170,7 +170,7 @@ import {
 Base animation wrapper with step-based timing:
 
 ```tsx
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 
 // Basic usage
 <PixelMotion
@@ -198,7 +198,7 @@ import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
 ## PixelButton Variants
 
 ```tsx
-import { PixelButton } from "@rpg-mcp/mythx-theme";
+import { PixelButton } from "@mythxengine/mythx-theme";
 
 // Valid variants: "default" | "pixel" | "neon" | "ghost" | "icon"
 <PixelButton variant="pixel">Primary Action</PixelButton>
@@ -297,7 +297,7 @@ const segments = Array.from({ length: 9 }, (_, i) => {
 ### Reduced Motion
 
 ```tsx
-import { useReducedMotion } from "@rpg-mcp/mythx-theme/motion";
+import { useReducedMotion } from "@mythxengine/mythx-theme/motion";
 
 function AnimatedComponent() {
   const shouldReduceMotion = useReducedMotion();
@@ -317,17 +317,18 @@ function AnimatedComponent() {
 
 ```tsx
 // Use theme's focus ring
-className="focus-visible:ring-2 focus-visible:ring-[var(--color-accent-500)] focus-visible:ring-offset-2"
+className =
+  "focus-visible:ring-2 focus-visible:ring-[var(--color-accent-500)] focus-visible:ring-offset-2";
 ```
 
 ---
 
 ## Reference Files
 
-| File | Purpose |
-|------|---------|
-| `packages/mythx-theme/src/motion/core/PixelMotion.tsx` | Base animation wrapper |
-| `packages/mythx-theme/src/motion/core/pixel-easing.ts` | Easing presets (retro2, retro4, retro8) |
-| `packages/mythx-theme/src/motion/components/PixelButton.tsx` | Button variants pattern |
-| `packages/mythx-theme/src/motion/hooks/useReducedMotion.ts` | Accessibility check |
-| `packages/mythx-theme/src/provider/ThemeProvider.tsx` | Theme context |
+| File                                                         | Purpose                                 |
+| ------------------------------------------------------------ | --------------------------------------- |
+| `packages/mythx-theme/src/motion/core/PixelMotion.tsx`       | Base animation wrapper                  |
+| `packages/mythx-theme/src/motion/core/pixel-easing.ts`       | Easing presets (retro2, retro4, retro8) |
+| `packages/mythx-theme/src/motion/components/PixelButton.tsx` | Button variants pattern                 |
+| `packages/mythx-theme/src/motion/hooks/useReducedMotion.ts`  | Accessibility check                     |
+| `packages/mythx-theme/src/provider/ThemeProvider.tsx`        | Theme context                           |

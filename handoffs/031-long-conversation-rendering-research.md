@@ -326,7 +326,7 @@ The full event log can be:
 3. Filtered to produce the `UIMessage[]` for the chat view
 4. Grouped by act/scene for structured narrative display
 
-The game already stores session state as JSON files via `@rpg-mcp/storage`. Extending this to include a full event log alongside the session state file is the next architectural step.
+The game already stores session state as JSON files via `@mythxengine/storage`. Extending this to include a full event log alongside the session state file is the next architectural step.
 
 ### Reconstructing narrative from structured events
 
@@ -382,7 +382,7 @@ The existing implementation — flat `UIMessage[]`, `localStorage`, `content-vis
 ### The next three things that matter (ordered by when they become pressing)
 
 **Soon (as localStorage fills up across sessions):**
-A server-side message store is needed. The game already has SQLite session storage via `@rpg-mcp/storage`. Extending it to store chat message history in the session record is the right move. `localStorage` becomes a local cache, not the store. This unlocks cross-session narrative features.
+A server-side message store is needed. The game already has SQLite session storage via `@mythxengine/storage`. Extending it to store chat message history in the session record is the right move. `localStorage` becomes a local cache, not the store. This unlocks cross-session narrative features.
 
 **Medium-term (as single sessions get longer):**
 Implement the `use-stick-to-bottom` + `MemoizedMarkdown` stack from handoff 030. Then add `useDeferredValue` for initial render. These three changes handle sessions up to ~400–500 messages without virtualization.

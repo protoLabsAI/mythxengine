@@ -5,14 +5,14 @@
  * Used by all generation tools to communicate effective rules to the LLM.
  */
 
-import type { WorldRulesConfig, AbilityDefinition } from "@rpg-mcp/types";
+import type { WorldRulesConfig, AbilityDefinition } from "@mythxengine/types";
 import {
   BASE_ABILITIES,
   BASE_DIFFICULTIES,
   BASE_CRITICALS,
   BASE_DEFENSE,
   BASE_DAMAGE,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 /**
  * Build the rules section for generation prompts.
@@ -85,8 +85,7 @@ function buildAbilitiesSection(rules: WorldRulesConfig): string {
   const abilities = getEffectiveAbilities(rules);
 
   const abilityLines = abilities.map(
-    (a) =>
-      `- **${a.id}** (${a.name}): ${a.description} [${a.minValue} to ${a.maxValue}]`
+    (a) => `- **${a.id}** (${a.name}): ${a.description} [${a.minValue} to ${a.maxValue}]`
   );
 
   return `### Abilities
@@ -171,22 +170,16 @@ function buildMechanicsSection(rules: WorldRulesConfig): string {
   const criticals = mechanics?.criticals ?? BASE_CRITICALS;
   const critSuccessOn = criticals.successOn?.join(", ") ?? "20";
   const critFailOn = criticals.failureOn?.join(", ") ?? "1";
-  const autoSuccess =
-    criticals.autoSuccess !== false ? "auto-success" : "no auto-success";
-  const autoFail =
-    criticals.autoFailure !== false ? "auto-fail" : "no auto-fail";
+  const autoSuccess = criticals.autoSuccess !== false ? "auto-success" : "no auto-success";
+  const autoFail = criticals.autoFailure !== false ? "auto-fail" : "no auto-fail";
   const critMult = criticals.damageMultiplier ?? 2;
-  lines.push(
-    `- Critical Success: Natural ${critSuccessOn} (${autoSuccess}, ${critMult}x damage)`
-  );
+  lines.push(`- Critical Success: Natural ${critSuccessOn} (${autoSuccess}, ${critMult}x damage)`);
   lines.push(`- Critical Failure: Natural ${critFailOn} (${autoFail})`);
 
   // Roll-under (if enabled)
   if (mechanics?.rollUnder?.enabled) {
     const rollUnder = mechanics.rollUnder;
-    lines.push(
-      `- Roll-Under System: Roll ${rollUnder.dice} under ability score to succeed`
-    );
+    lines.push(`- Roll-Under System: Roll ${rollUnder.dice} under ability score to succeed`);
     if (rollUnder.criticalSuccessRange) {
       lines.push(
         `  - Critical Success: Roll ${rollUnder.criticalSuccessRange[0]}-${rollUnder.criticalSuccessRange[1]}`
@@ -206,9 +199,7 @@ function buildMechanicsSection(rules: WorldRulesConfig): string {
   // Build damage formula with proper subtraction for armor
   let damageFormula = damageComponents.join(" + ");
   if (damage.subtractArmor !== false) damageFormula += " - armor";
-  lines.push(
-    `- Damage: ${damageFormula} (minimum ${damage.minimumDamage ?? 0})`
-  );
+  lines.push(`- Damage: ${damageFormula} (minimum ${damage.minimumDamage ?? 0})`);
 
   // Resistance/Vulnerability
   const resMult = mechanics?.resistanceMultiplier ?? 0.5;

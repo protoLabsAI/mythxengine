@@ -13,8 +13,8 @@ import type {
   GetRulesFunction,
   ISessionManager,
   IWorldPackManager,
-} from "@rpg-mcp/types";
-import { nullEventBus } from "@rpg-mcp/types";
+} from "@mythxengine/types";
+import { nullEventBus } from "@mythxengine/types";
 import { FileSessionManager } from "./managers/session-manager.js";
 import { FileWorldPackManager } from "./managers/worldpack-manager.js";
 import { FileGenerationManager } from "./managers/generation-manager.js";

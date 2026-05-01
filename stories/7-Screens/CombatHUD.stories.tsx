@@ -3,7 +3,7 @@ import React from "react";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { HPBar } from "@/components/game/HPBar";
 import { ScreenFrame } from "@/components/layouts/ScreenFrame";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 
 /**
  * Combat HUD Layout Story
@@ -36,10 +36,7 @@ function CombatHUDDemo({ round, currentTurn, party, enemies }: CombatHUDDemoProp
     <div className="flex-1 flex flex-col p-2 bg-[var(--background)]">
       {/* Round indicator */}
       <div className="text-center mb-2">
-        <span
-          className="font-pixel text-[10px]"
-          style={{ color: "var(--foreground-muted)" }}
-        >
+        <span className="font-pixel text-[10px]" style={{ color: "var(--foreground-muted)" }}>
           ROUND {round}
         </span>
       </div>
@@ -79,9 +76,7 @@ function CombatHUDDemo({ round, currentTurn, party, enemies }: CombatHUDDemoProp
                   <span
                     className="font-pixel text-[10px] w-16 truncate"
                     style={{
-                      color: member.isCurrentTurn
-                        ? "var(--accent)"
-                        : "var(--foreground)",
+                      color: member.isCurrentTurn ? "var(--accent)" : "var(--foreground)",
                     }}
                   >
                     {member.name}
@@ -127,10 +122,7 @@ function CombatHUDDemo({ round, currentTurn, party, enemies }: CombatHUDDemoProp
 
       {/* Turn indicator */}
       <div className="mt-2 text-center">
-        <span
-          className="font-pixel text-[10px]"
-          style={{ color: "var(--accent)" }}
-        >
+        <span className="font-pixel text-[10px]" style={{ color: "var(--accent)" }}>
           {currentTurn.toUpperCase()}'S TURN
         </span>
       </div>
@@ -182,9 +174,7 @@ export const BossFight: Story = {
       { id: "2", name: "Mage", hp: 30, maxHp: 60, isCurrentTurn: true },
       { id: "3", name: "Cleric", hp: 25, maxHp: 80 },
     ],
-    enemies: [
-      { id: "e1", name: "Dragon", emoji: "🐉" },
-    ],
+    enemies: [{ id: "e1", name: "Dragon", emoji: "🐉" }],
   },
 };
 
@@ -209,12 +199,8 @@ export const SoloFight: Story = {
   args: {
     round: 1,
     currentTurn: "Lone Wolf",
-    party: [
-      { id: "1", name: "Lone Wolf", hp: 100, maxHp: 100, isCurrentTurn: true },
-    ],
-    enemies: [
-      { id: "e1", name: "Dire Wolf", emoji: "🐺" },
-    ],
+    party: [{ id: "1", name: "Lone Wolf", hp: 100, maxHp: 100, isCurrentTurn: true }],
+    enemies: [{ id: "e1", name: "Dire Wolf", emoji: "🐺" }],
   },
 };
 

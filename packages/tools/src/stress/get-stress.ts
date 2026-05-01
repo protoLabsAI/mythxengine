@@ -5,8 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import { ensureStressTracker } from "@rpg-mcp/engine";
+import { defineSharedTool } from "@mythxengine/types";
+import { ensureStressTracker } from "@mythxengine/engine";
 
 /**
  * Input schema for get_stress
@@ -62,7 +62,7 @@ export const getStressTool = defineSharedTool({
     // At risk if at max stress
     const atRisk = stress.current >= stress.max;
     const traumaObjects = character.trauma ?? [];
-    const traumaNames = traumaObjects.map(t => t.name);
+    const traumaNames = traumaObjects.map((t) => t.name);
 
     // Generate human-readable hint
     let hint: string;

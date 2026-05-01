@@ -9,12 +9,14 @@ A LangGraph developer's guide to the multi-agent system powering fluid tabletop 
 ### The Challenge
 
 Tabletop RPGs require an AI to constantly switch between roles:
+
 - **World Expert**: "What's in the library's restricted section?"
 - **Method Actor**: "Portray the villain in this climactic confrontation"
 - **Game Master**: "Roll for perception. Partial success—you notice something's wrong"
 - **Companion Controller**: "What does Thrak the Barbarian do on his turn?"
 
 A single monolithic agent would either:
+
 1. Be too slow (loaded with all context)
 2. Be too shallow (no specialized expertise)
 3. Hallucinate (making up lore instead of looking it up)
@@ -47,6 +49,7 @@ A single monolithic agent would either:
 ```
 
 Key insight: **Match cognitive load to model capability**.
+
 - **Deterministic lookups → Pure functions (no LLM, ~5ms)**
 - Creative roleplay → Sonnet (nuanced, expressive)
 - Coordination → Sonnet (complex reasoning)
@@ -113,19 +116,19 @@ The phase determines which prompt layer is active and which behaviors are expect
 
 The coordinator has access to all state-changing tools:
 
-| Category | Tools | Purpose |
-|----------|-------|---------|
-| **Session** | `load_session` | Load current session state |
-| **World** | `load_world_summary`, `get_archetype`, `get_location`, `get_npc`, `get_monster`, `get_encounter` | World pack access |
-| **Dice** | `roll_dice`, `roll_test` | All dice mechanics |
-| **Characters** | `get_character`, `create_character`, `update_character`, `list_characters` | Character CRUD |
-| **Time** | `get_time`, `advance_time` | Time tracking |
-| **Notes** | `add_note`, `search_notes` | Session history |
-| **Combat** | `start_combat`, `roll_initiative`, `attack`, `apply_damage`, `add_combat_condition`, `next_turn`, `end_combat`, `get_combat_state` | Full combat |
-| **Turns** | `start_turns`, `get_current_turn`, `advance_turn`, `end_turns`, `submit_player_action`, `submit_ai_player_action` | Multi-player |
-| **Clocks** | `start_situation_clock`, `tick_clock`, `get_active_clocks` | Situation tracking |
-| **Leads** | `reveal_lead` | Clue discovery |
-| **Relationships** | `update_relationship` | NPC attitudes |
+| Category          | Tools                                                                                                                              | Purpose                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **Session**       | `load_session`                                                                                                                     | Load current session state |
+| **World**         | `load_world_summary`, `get_archetype`, `get_location`, `get_npc`, `get_monster`, `get_encounter`                                   | World pack access          |
+| **Dice**          | `roll_dice`, `roll_test`                                                                                                           | All dice mechanics         |
+| **Characters**    | `get_character`, `create_character`, `update_character`, `list_characters`                                                         | Character CRUD             |
+| **Time**          | `get_time`, `advance_time`                                                                                                         | Time tracking              |
+| **Notes**         | `add_note`, `search_notes`                                                                                                         | Session history            |
+| **Combat**        | `start_combat`, `roll_initiative`, `attack`, `apply_damage`, `add_combat_condition`, `next_turn`, `end_combat`, `get_combat_state` | Full combat                |
+| **Turns**         | `start_turns`, `get_current_turn`, `advance_turn`, `end_turns`, `submit_player_action`, `submit_ai_player_action`                  | Multi-player               |
+| **Clocks**        | `start_situation_clock`, `tick_clock`, `get_active_clocks`                                                                         | Situation tracking         |
+| **Leads**         | `reveal_lead`                                                                                                                      | Clue discovery             |
+| **Relationships** | `update_relationship`                                                                                                              | NPC attitudes              |
 
 **Design Note**: The coordinator handles research directly using deterministic lookup tools (`quick_research`, `batch_lookup`). Only creative tasks like method acting (deep-roleplay) and AI companion decisions (ai-player) are delegated to subagents.
 
@@ -133,7 +136,7 @@ The coordinator has access to all state-changing tools:
 
 ## Deterministic Lookup
 
-**Implementation**: Pure functions in `@rpg-mcp/tools/lookup`
+**Implementation**: Pure functions in `@mythxengine/tools/lookup`
 **Purpose**: Fast entity lookups without LLM overhead (~5ms per lookup)
 
 ### When Coordinator Delegates
@@ -156,10 +159,10 @@ The coordinator uses `quick_research` and `batch_lookup` tools for entity lookup
 - **Accurate**: Fuzzy name matching, cross-reference resolution
 - **Access-controlled**: GM vs player access levels for secrets
 
-| Tool | Description |
-|------|-------------|
+| Tool             | Description                                   |
+| ---------------- | --------------------------------------------- |
 | `quick_research` | Fast single-entity lookup with fuzzy matching |
-| `batch_lookup` | Efficient multi-entity lookup in one call |
+| `batch_lookup`   | Efficient multi-entity lookup in one call     |
 
 ---
 
@@ -181,14 +184,14 @@ Coordinator thinking:
 
 ### Deep Roleplay Tools (5 tools)
 
-| Tool | Purpose |
-|------|---------|
-| `load_world_summary` | World context |
-| `get_npc` | Full NPC details, motivations, secrets |
-| `get_location` | Scene setting |
-| `get_situation` | Narrative stakes |
-| `get_relationship` | History with party |
-| `search_notes` | Previous interactions |
+| Tool                 | Purpose                                |
+| -------------------- | -------------------------------------- |
+| `load_world_summary` | World context                          |
+| `get_npc`            | Full NPC details, motivations, secrets |
+| `get_location`       | Scene setting                          |
+| `get_situation`      | Narrative stakes                       |
+| `get_relationship`   | History with party                     |
+| `search_notes`       | Previous interactions                  |
 
 ### The Method Acting Framework
 
@@ -221,6 +224,7 @@ Suggestions for running this moment at the table
 ### Why This Works
 
 Traditional chatbots produce generic "villain dialogue." The PREP framework forces:
+
 - **Specificity**: Concrete details, not vague descriptions
 - **Authenticity**: Character-consistent reactions
 - **Subtext**: The gap between words and meaning
@@ -246,36 +250,36 @@ Coordinator thinking:
 
 ### AI Player Tools (7 tools)
 
-| Tool | Purpose |
-|------|---------|
-| `get_ai_player_context` | Character + situation bundle |
-| `get_character` | Detailed character info |
-| `list_characters` | Party member status |
-| `get_combat_state` | Current combat details |
-| `roll_dice` | (Usually GM does this) |
-| `roll_test` | (Usually GM does this) |
-| `submit_ai_player_action` | Submit decided action |
+| Tool                      | Purpose                      |
+| ------------------------- | ---------------------------- |
+| `get_ai_player_context`   | Character + situation bundle |
+| `get_character`           | Detailed character info      |
+| `list_characters`         | Party member status          |
+| `get_combat_state`        | Current combat details       |
+| `roll_dice`               | (Usually GM does this)       |
+| `roll_test`               | (Usually GM does this)       |
+| `submit_ai_player_action` | Submit decided action        |
 
 ### Playstyle Framework
 
 Each AI companion has a configured playstyle:
 
-| Playstyle | Decision Driver | Risk Tolerance |
-|-----------|-----------------|----------------|
-| **tactical** | "What's the smartest move?" | Optimize, minimize waste |
-| **roleplay** | "What would this person do?" | Character authenticity > optimization |
-| **cautious** | "How do I keep everyone safe?" | Minimize risk, prefer defense |
-| **reckless** | "How do I make this epic?" | Bold moves, dramatic choices |
+| Playstyle    | Decision Driver                | Risk Tolerance                        |
+| ------------ | ------------------------------ | ------------------------------------- |
+| **tactical** | "What's the smartest move?"    | Optimize, minimize waste              |
+| **roleplay** | "What would this person do?"   | Character authenticity > optimization |
+| **cautious** | "How do I keep everyone safe?" | Minimize risk, prefer defense         |
+| **reckless** | "How do I make this epic?"     | Bold moves, dramatic choices          |
 
 ### Talkativeness Scale (0-10)
 
-| Level | Style | Example |
-|-------|-------|---------|
-| 0-2 | Nearly silent | Grunts, nods, single words |
-| 3-4 | Terse | "We go." "Danger ahead." |
-| 5-6 | Normal | Speak when relevant |
-| 7-8 | Chatty | Comments, jokes, observations |
-| 9-10 | Very talkative | Running commentary |
+| Level | Style          | Example                       |
+| ----- | -------------- | ----------------------------- |
+| 0-2   | Nearly silent  | Grunts, nods, single words    |
+| 3-4   | Terse          | "We go." "Danger ahead."      |
+| 5-6   | Normal         | Speak when relevant           |
+| 7-8   | Chatty         | Comments, jokes, observations |
+| 9-10  | Very talkative | Running commentary            |
 
 ### Output Format
 
@@ -283,9 +287,10 @@ Each AI companion has a configured playstyle:
 submit_ai_player_action({
   sessionId,
   playerId,
-  action: "I leap onto the table and launch myself at the ogre with my axe raised high. 'FOR GLORY!'",
-  reasoning: "Reckless playstyle + high talkativeness. Thrak lives for battle."
-})
+  action:
+    "I leap onto the table and launch myself at the ogre with my axe raised high. 'FOR GLORY!'",
+  reasoning: "Reckless playstyle + high talkativeness. Thrak lives for battle.",
+});
 ```
 
 ---
@@ -405,196 +410,209 @@ Combat Active, Thrak's Turn
 ### All 79 Shared Tools by Domain
 
 #### Dice (3)
-| Tool | Description | Events |
-|------|-------------|--------|
-| `roll_dice` | Roll any dice expression (2d6+3, d20, etc.) | DICE_ROLLED |
-| `roll_test` | Skill/ability test with position/effect framing | TEST_RESOLVED |
-| `roll_custom_test` | Test with custom ability/skill values | TEST_RESOLVED |
+
+| Tool               | Description                                     | Events        |
+| ------------------ | ----------------------------------------------- | ------------- |
+| `roll_dice`        | Roll any dice expression (2d6+3, d20, etc.)     | DICE_ROLLED   |
+| `roll_test`        | Skill/ability test with position/effect framing | TEST_RESOLVED |
+| `roll_custom_test` | Test with custom ability/skill values           | TEST_RESOLVED |
 
 #### Stress (4)
-| Tool | Description | Events |
-|------|-------------|--------|
-| `push_roll` | Spend 2 stress for +1d6 bonus after failure | STRESS_CHANGED |
-| `resist_consequence` | Spend 1-3 stress to reduce consequence | STRESS_CHANGED |
-| `flashback` | Spend 2 stress for retroactive preparation | STRESS_CHANGED |
-| `recover_stress` | Recover stress during rest | STRESS_CHANGED |
-| `get_stress` | Get character's current stress state | - |
+
+| Tool                 | Description                                 | Events         |
+| -------------------- | ------------------------------------------- | -------------- |
+| `push_roll`          | Spend 2 stress for +1d6 bonus after failure | STRESS_CHANGED |
+| `resist_consequence` | Spend 1-3 stress to reduce consequence      | STRESS_CHANGED |
+| `flashback`          | Spend 2 stress for retroactive preparation  | STRESS_CHANGED |
+| `recover_stress`     | Recover stress during rest                  | STRESS_CHANGED |
+| `get_stress`         | Get character's current stress state        | -              |
 
 #### Sessions (3)
-| Tool | Description | Events |
-|------|-------------|--------|
-| `create_session` | Create a new game session | - |
-| `list_sessions` | List all available sessions | - |
-| `load_session` | Load session state (characters, combat, time) | - |
+
+| Tool             | Description                                   | Events |
+| ---------------- | --------------------------------------------- | ------ |
+| `create_session` | Create a new game session                     | -      |
+| `list_sessions`  | List all available sessions                   | -      |
+| `load_session`   | Load session state (characters, combat, time) | -      |
 
 #### World Pack (12)
-| Tool | Description |
-|------|-------------|
-| `list_world_packs` | List available world packs |
-| `load_world_summary` | Load compact world summary (~15KB) |
-| `get_archetype` | Get full archetype details |
-| `get_location` | Get full location details |
-| `get_npc` | Get full NPC details (including secrets) |
-| `get_monster` | Get full monster details |
-| `get_item` | Get full item details |
-| `get_encounter` | Get full encounter details |
-| `get_condition` | Get full condition details |
-| `get_situation` | Get full situation details |
-| `get_arc` | Get full arc details |
-| `get_faction` | Get full faction details |
+
+| Tool                 | Description                              |
+| -------------------- | ---------------------------------------- |
+| `list_world_packs`   | List available world packs               |
+| `load_world_summary` | Load compact world summary (~15KB)       |
+| `get_archetype`      | Get full archetype details               |
+| `get_location`       | Get full location details                |
+| `get_npc`            | Get full NPC details (including secrets) |
+| `get_monster`        | Get full monster details                 |
+| `get_item`           | Get full item details                    |
+| `get_encounter`      | Get full encounter details               |
+| `get_condition`      | Get full condition details               |
+| `get_situation`      | Get full situation details               |
+| `get_arc`            | Get full arc details                     |
+| `get_faction`        | Get full faction details                 |
 
 #### Characters (4)
-| Tool | Description | Events |
-|------|-------------|--------|
-| `create_character` | Create a new character | CHARACTER_CREATED |
-| `get_character` | Get character details | - |
+
+| Tool               | Description                        | Events            |
+| ------------------ | ---------------------------------- | ----------------- |
+| `create_character` | Create a new character             | CHARACTER_CREATED |
+| `get_character`    | Get character details              | -                 |
 | `update_character` | Modify HP, conditions, gear, flags | CHARACTER_UPDATED |
-| `list_characters` | List all characters in session | - |
+| `list_characters`  | List all characters in session     | -                 |
 
 #### Time (2)
-| Tool | Description | Events |
-|------|-------------|--------|
-| `get_time` | Get current game time and deadlines | - |
-| `advance_time` | Advance time by minutes | TIME_ADVANCED |
+
+| Tool           | Description                         | Events        |
+| -------------- | ----------------------------------- | ------------- |
+| `get_time`     | Get current game time and deadlines | -             |
+| `advance_time` | Advance time by minutes             | TIME_ADVANCED |
 
 #### Notes (2)
-| Tool | Description |
-|------|-------------|
-| `add_note` | Add timestamped note with tags |
-| `search_notes` | Search notes by keyword/tags |
+
+| Tool           | Description                    |
+| -------------- | ------------------------------ |
+| `add_note`     | Add timestamped note with tags |
+| `search_notes` | Search notes by keyword/tags   |
 
 #### Combat (8)
-| Tool | Description | Events |
-|------|-------------|--------|
-| `start_combat` | Initialize combat with combatants | COMBAT_STARTED |
-| `roll_initiative` | Roll initiative and set turn order | - |
-| `attack` | Perform an attack | DAMAGE_TAKEN |
-| `apply_damage` | Apply damage directly | DAMAGE_TAKEN |
-| `add_combat_condition` | Add condition to combatant | CHARACTER_UPDATED |
-| `next_turn` | Advance to next turn | TURN_ADVANCED |
-| `end_combat` | End combat with outcome | COMBAT_ENDED |
-| `get_combat_state` | Get current combat state | - |
+
+| Tool                   | Description                        | Events            |
+| ---------------------- | ---------------------------------- | ----------------- |
+| `start_combat`         | Initialize combat with combatants  | COMBAT_STARTED    |
+| `roll_initiative`      | Roll initiative and set turn order | -                 |
+| `attack`               | Perform an attack                  | DAMAGE_TAKEN      |
+| `apply_damage`         | Apply damage directly              | DAMAGE_TAKEN      |
+| `add_combat_condition` | Add condition to combatant         | CHARACTER_UPDATED |
+| `next_turn`            | Advance to next turn               | TURN_ADVANCED     |
+| `end_combat`           | End combat with outcome            | COMBAT_ENDED      |
+| `get_combat_state`     | Get current combat state           | -                 |
 
 #### Turns (8)
-| Tool | Description |
-|------|-------------|
-| `start_turns` | Begin turn-based coordination |
-| `get_current_turn` | Get active player info |
-| `advance_turn` | Move to next player |
-| `end_turns` | Return to free-form play |
-| `request_player_input` | Mark human as awaiting input |
-| `submit_player_action` | Record human player's action |
-| `get_ai_player_context` | Get context for AI decision |
-| `submit_ai_player_action` | Record AI player's action |
+
+| Tool                      | Description                   |
+| ------------------------- | ----------------------------- |
+| `start_turns`             | Begin turn-based coordination |
+| `get_current_turn`        | Get active player info        |
+| `advance_turn`            | Move to next player           |
+| `end_turns`               | Return to free-form play      |
+| `request_player_input`    | Mark human as awaiting input  |
+| `submit_player_action`    | Record human player's action  |
+| `get_ai_player_context`   | Get context for AI decision   |
+| `submit_ai_player_action` | Record AI player's action     |
 
 #### Clocks (6)
-| Tool | Description | Events |
-|------|-------------|--------|
-| `start_situation_clock` | Begin tracking situation | CLOCK_STARTED |
-| `tick_clock` | Advance clock by one stage | CLOCK_TICKED |
-| `get_active_clocks` | Query all running clocks | - |
-| `pause_clock` | Suspend a clock | - |
-| `resume_clock` | Resume a paused clock | - |
-| `check_clock_triggers` | Check for triggered effects | - |
+
+| Tool                    | Description                 | Events        |
+| ----------------------- | --------------------------- | ------------- |
+| `start_situation_clock` | Begin tracking situation    | CLOCK_STARTED |
+| `tick_clock`            | Advance clock by one stage  | CLOCK_TICKED  |
+| `get_active_clocks`     | Query all running clocks    | -             |
+| `pause_clock`           | Suspend a clock             | -             |
+| `resume_clock`          | Resume a paused clock       | -             |
+| `check_clock_triggers`  | Check for triggered effects | -             |
 
 #### Leads (5)
-| Tool | Description |
-|------|-------------|
-| `get_available_leads` | Query discoverable leads |
-| `reveal_lead` | Mark lead as discovered |
-| `search_leads` | Find leads by keyword |
-| `get_discovered_leads` | List discovered leads |
-| `suggest_lead_opportunity` | Three Clue Rule support |
+
+| Tool                       | Description              |
+| -------------------------- | ------------------------ |
+| `get_available_leads`      | Query discoverable leads |
+| `reveal_lead`              | Mark lead as discovered  |
+| `search_leads`             | Find leads by keyword    |
+| `get_discovered_leads`     | List discovered leads    |
+| `suggest_lead_opportunity` | Three Clue Rule support  |
 
 #### Relationships (5)
-| Tool | Description |
-|------|-------------|
-| `get_relationship` | Query NPC relationship state |
-| `initialize_relationship` | Set up NPC tracking |
-| `update_relationship` | Record interactions, shift attitude |
-| `list_relationships` | All tracked NPCs |
-| `get_npc_disposition` | Quick attitude check |
+
+| Tool                      | Description                         |
+| ------------------------- | ----------------------------------- |
+| `get_relationship`        | Query NPC relationship state        |
+| `initialize_relationship` | Set up NPC tracking                 |
+| `update_relationship`     | Record interactions, shift attitude |
+| `list_relationships`      | All tracked NPCs                    |
+| `get_npc_disposition`     | Quick attitude check                |
 
 #### Generation (11)
-| Tool | Description |
-|------|-------------|
-| `generate_world_seed` | Create world foundation |
-| `generate_archetypes` | Create playable classes |
-| `generate_monsters` | Create enemies by tier |
-| `generate_items` | Create equipment |
-| `generate_encounters` | Create encounters |
-| `generate_locations` | Create places |
-| `generate_npcs` | Create named characters |
-| `generate_narrative` | Create plot hooks |
-| `generate_situations` | Create Alexandrian situations |
-| `generate_arcs` | Create story arcs |
-| `resume_generation` | Resume interrupted generation |
-| `save_generation_result` | Save LLM-generated content |
-| `assemble_world_pack` | Combine into final pack |
+
+| Tool                     | Description                   |
+| ------------------------ | ----------------------------- |
+| `generate_world_seed`    | Create world foundation       |
+| `generate_archetypes`    | Create playable classes       |
+| `generate_monsters`      | Create enemies by tier        |
+| `generate_items`         | Create equipment              |
+| `generate_encounters`    | Create encounters             |
+| `generate_locations`     | Create places                 |
+| `generate_npcs`          | Create named characters       |
+| `generate_narrative`     | Create plot hooks             |
+| `generate_situations`    | Create Alexandrian situations |
+| `generate_arcs`          | Create story arcs             |
+| `resume_generation`      | Resume interrupted generation |
+| `save_generation_result` | Save LLM-generated content    |
+| `assemble_world_pack`    | Combine into final pack       |
 
 ---
 
 ## Tool Access Matrix
 
-| Tool | Coordinator | GM Researcher | Deep Roleplay | AI Player |
-|------|:-----------:|:-------------:|:-------------:|:---------:|
-| **Session/World** |
-| `load_session` | ✅ | ✅ | - | - |
-| `load_world_summary` | ✅ | ✅ | ✅ | - |
-| `get_archetype` | ✅ | ✅ | - | - |
-| `get_location` | ✅ | ✅ | ✅ | - |
-| `get_npc` | ✅ | ✅ | ✅ | - |
-| `get_monster` | ✅ | ✅ | - | - |
-| `get_situation` | - | ✅ | ✅ | - |
-| `get_arc` | - | ✅ | - | - |
-| `get_item` | - | ✅ | - | - |
-| `get_encounter` | ✅ | ✅ | - | - |
-| `get_condition` | - | ✅ | - | - |
-| `get_faction` | - | ✅ | - | - |
-| **Dice** |
-| `roll_dice` | ✅ | - | - | ✅ |
-| `roll_test` | ✅ | - | - | ✅ |
-| **Characters** |
-| `get_character` | ✅ | ✅ | - | ✅ |
-| `create_character` | ✅ | - | - | - |
-| `update_character` | ✅ | - | - | - |
-| `list_characters` | ✅ | ✅ | - | ✅ |
-| **Time** |
-| `get_time` | ✅ | - | - | - |
-| `advance_time` | ✅ | - | - | - |
-| **Notes** |
-| `add_note` | ✅ | - | - | - |
-| `search_notes` | ✅ | ✅ | ✅ | - |
-| **Combat** |
-| `start_combat` | ✅ | - | - | - |
-| `roll_initiative` | ✅ | - | - | - |
-| `attack` | ✅ | - | - | - |
-| `apply_damage` | ✅ | - | - | - |
-| `add_combat_condition` | ✅ | - | - | - |
-| `next_turn` | ✅ | - | - | - |
-| `end_combat` | ✅ | - | - | - |
-| `get_combat_state` | ✅ | - | - | ✅ |
-| **Turns** |
-| `start_turns` | ✅ | - | - | - |
-| `get_current_turn` | ✅ | - | - | - |
-| `advance_turn` | ✅ | - | - | - |
-| `end_turns` | ✅ | - | - | - |
-| `submit_player_action` | ✅ | - | - | - |
-| `submit_ai_player_action` | ✅ | - | - | ✅ |
-| `get_ai_player_context` | - | - | - | ✅ |
-| **Clocks** |
-| `start_situation_clock` | ✅ | - | - | - |
-| `tick_clock` | ✅ | - | - | - |
-| `get_active_clocks` | ✅ | ✅ | - | - |
-| **Leads** |
-| `reveal_lead` | ✅ | - | - | - |
-| `search_leads` | - | ✅ | - | - |
-| `get_discovered_leads` | - | ✅ | - | - |
-| `get_available_leads` | - | ✅ | - | - |
-| **Relationships** |
-| `get_relationship` | - | ✅ | ✅ | - |
-| `update_relationship` | ✅ | - | - | - |
-| `list_relationships` | - | ✅ | - | - |
+| Tool                      | Coordinator | GM Researcher | Deep Roleplay | AI Player |
+| ------------------------- | :---------: | :-----------: | :-----------: | :-------: |
+| **Session/World**         |
+| `load_session`            |     ✅      |      ✅       |       -       |     -     |
+| `load_world_summary`      |     ✅      |      ✅       |      ✅       |     -     |
+| `get_archetype`           |     ✅      |      ✅       |       -       |     -     |
+| `get_location`            |     ✅      |      ✅       |      ✅       |     -     |
+| `get_npc`                 |     ✅      |      ✅       |      ✅       |     -     |
+| `get_monster`             |     ✅      |      ✅       |       -       |     -     |
+| `get_situation`           |      -      |      ✅       |      ✅       |     -     |
+| `get_arc`                 |      -      |      ✅       |       -       |     -     |
+| `get_item`                |      -      |      ✅       |       -       |     -     |
+| `get_encounter`           |     ✅      |      ✅       |       -       |     -     |
+| `get_condition`           |      -      |      ✅       |       -       |     -     |
+| `get_faction`             |      -      |      ✅       |       -       |     -     |
+| **Dice**                  |
+| `roll_dice`               |     ✅      |       -       |       -       |    ✅     |
+| `roll_test`               |     ✅      |       -       |       -       |    ✅     |
+| **Characters**            |
+| `get_character`           |     ✅      |      ✅       |       -       |    ✅     |
+| `create_character`        |     ✅      |       -       |       -       |     -     |
+| `update_character`        |     ✅      |       -       |       -       |     -     |
+| `list_characters`         |     ✅      |      ✅       |       -       |    ✅     |
+| **Time**                  |
+| `get_time`                |     ✅      |       -       |       -       |     -     |
+| `advance_time`            |     ✅      |       -       |       -       |     -     |
+| **Notes**                 |
+| `add_note`                |     ✅      |       -       |       -       |     -     |
+| `search_notes`            |     ✅      |      ✅       |      ✅       |     -     |
+| **Combat**                |
+| `start_combat`            |     ✅      |       -       |       -       |     -     |
+| `roll_initiative`         |     ✅      |       -       |       -       |     -     |
+| `attack`                  |     ✅      |       -       |       -       |     -     |
+| `apply_damage`            |     ✅      |       -       |       -       |     -     |
+| `add_combat_condition`    |     ✅      |       -       |       -       |     -     |
+| `next_turn`               |     ✅      |       -       |       -       |     -     |
+| `end_combat`              |     ✅      |       -       |       -       |     -     |
+| `get_combat_state`        |     ✅      |       -       |       -       |    ✅     |
+| **Turns**                 |
+| `start_turns`             |     ✅      |       -       |       -       |     -     |
+| `get_current_turn`        |     ✅      |       -       |       -       |     -     |
+| `advance_turn`            |     ✅      |       -       |       -       |     -     |
+| `end_turns`               |     ✅      |       -       |       -       |     -     |
+| `submit_player_action`    |     ✅      |       -       |       -       |     -     |
+| `submit_ai_player_action` |     ✅      |       -       |       -       |    ✅     |
+| `get_ai_player_context`   |      -      |       -       |       -       |    ✅     |
+| **Clocks**                |
+| `start_situation_clock`   |     ✅      |       -       |       -       |     -     |
+| `tick_clock`              |     ✅      |       -       |       -       |     -     |
+| `get_active_clocks`       |     ✅      |      ✅       |       -       |     -     |
+| **Leads**                 |
+| `reveal_lead`             |     ✅      |       -       |       -       |     -     |
+| `search_leads`            |      -      |      ✅       |       -       |     -     |
+| `get_discovered_leads`    |      -      |      ✅       |       -       |     -     |
+| `get_available_leads`     |      -      |      ✅       |       -       |     -     |
+| **Relationships**         |
+| `get_relationship`        |      -      |      ✅       |      ✅       |     -     |
+| `update_relationship`     |     ✅      |       -       |       -       |     -     |
+| `list_relationships`      |      -      |      ✅       |       -       |     -     |
 
 ---
 
@@ -631,19 +649,19 @@ Combat Active, Thrak's Turn
 
 ### Event Types
 
-| Event | Trigger | UI Effect |
-|-------|---------|-----------|
-| `DICE_ROLLED` | `roll_dice`, `roll_test` | Animated dice display |
-| `TEST_RESOLVED` | `roll_test` | Outcome card with position/effect |
-| `CHARACTER_UPDATED` | `update_character` | HP bar, condition badges |
-| `DAMAGE_TAKEN` | `attack`, `apply_damage` | Damage animation, HP change |
-| `STRESS_CHANGED` | `push_roll`, `resist_consequence` | Stress bar update |
-| `COMBAT_STARTED` | `start_combat` | Combat tracker appears |
-| `COMBAT_ENDED` | `end_combat` | Combat tracker closes |
-| `TURN_ADVANCED` | `next_turn` | Turn indicator moves |
-| `TIME_ADVANCED` | `advance_time` | Time display updates |
-| `CLOCK_TICKED` | `tick_clock` | Clock segment fills |
-| `CLOCK_STARTED` | `start_situation_clock` | Clock appears |
+| Event               | Trigger                           | UI Effect                         |
+| ------------------- | --------------------------------- | --------------------------------- |
+| `DICE_ROLLED`       | `roll_dice`, `roll_test`          | Animated dice display             |
+| `TEST_RESOLVED`     | `roll_test`                       | Outcome card with position/effect |
+| `CHARACTER_UPDATED` | `update_character`                | HP bar, condition badges          |
+| `DAMAGE_TAKEN`      | `attack`, `apply_damage`          | Damage animation, HP change       |
+| `STRESS_CHANGED`    | `push_roll`, `resist_consequence` | Stress bar update                 |
+| `COMBAT_STARTED`    | `start_combat`                    | Combat tracker appears            |
+| `COMBAT_ENDED`      | `end_combat`                      | Combat tracker closes             |
+| `TURN_ADVANCED`     | `next_turn`                       | Turn indicator moves              |
+| `TIME_ADVANCED`     | `advance_time`                    | Time display updates              |
+| `CLOCK_TICKED`      | `tick_clock`                      | Clock segment fills               |
+| `CLOCK_STARTED`     | `start_situation_clock`           | Clock appears                     |
 
 ---
 
@@ -722,11 +740,11 @@ Combat Active, Thrak's Turn
 
 ### Model Selection Rationale
 
-| Agent | Model | Reason |
-|-------|-------|--------|
-| Coordinator | Sonnet 4.5 | Complex orchestration, tool chaining |
-| Deep Roleplay | Sonnet 4.5 | Nuanced creative writing |
-| AI Player | Sonnet 4.5 | Complex tactical/roleplay reasoning |
+| Agent         | Model      | Reason                               |
+| ------------- | ---------- | ------------------------------------ |
+| Coordinator   | Sonnet 4.5 | Complex orchestration, tool chaining |
+| Deep Roleplay | Sonnet 4.5 | Nuanced creative writing             |
+| AI Player     | Sonnet 4.5 | Complex tactical/roleplay reasoning  |
 
 ### Cost Optimization
 
@@ -737,12 +755,12 @@ Combat Active, Thrak's Turn
 
 ### Latency Targets
 
-| Operation | Target | Strategy |
-|-----------|--------|----------|
-| Dice roll | <500ms | Direct tool call, no delegation |
+| Operation        | Target    | Strategy                                         |
+| ---------------- | --------- | ------------------------------------------------ |
+| Dice roll        | <500ms    | Direct tool call, no delegation                  |
 | **World lookup** | **<10ms** | **Deterministic `quick_research` (100x faster)** |
-| NPC dialogue | 2-4s | Sonnet deep-roleplay, worth the quality |
-| AI player turn | 1-2s | Sonnet ai-player, context-aware |
+| NPC dialogue     | 2-4s      | Sonnet deep-roleplay, worth the quality          |
+| AI player turn   | 1-2s      | Sonnet ai-player, context-aware                  |
 
 ---
 
@@ -758,7 +776,7 @@ Combat Active, Thrak's Turn
 ### Adding New Tools to Existing Agents
 
 1. Add tool name to appropriate `*_TOOLS` array
-2. Tool must exist in `@rpg-mcp/tools` allSharedTools
+2. Tool must exist in `@mythxengine/tools` allSharedTools
 3. Subagent prompt should document the tool's purpose
 
 ### Custom Playstyles
@@ -780,20 +798,20 @@ playstyles: {
 
 ## File Reference
 
-| File | Purpose |
-|------|---------|
-| `packages/agents/src/rpg-deep-agent.ts` | Coordinator agent factory |
-| `packages/agents/src/subagents/llm-subagents.ts` | Subagent definitions + tool lists |
-| `packages/agents/src/graph/builder.ts` | LangGraph StateGraph construction |
-| `packages/agents/src/graph/state.ts` | CopilotKit state annotation |
-| `packages/agents/src/graph/deterministic-nodes.ts` | **NEW**: Pure function lookup nodes |
-| `packages/tools/src/lookup/` | **NEW**: Deterministic entity lookups |
-| `packages/tools/src/lookup/entity-resolver.ts` | Entity lookup + fuzzy matching |
-| `packages/tools/src/lookup/formatter.ts` | Markdown formatting (GM/player access) |
-| `packages/tools/src/lookup/research-tool.ts` | `quick_research` + `batch_lookup` tools |
-| `packages/prompts/src/raw/deep-agent/system.md` | Base coordinator prompt |
-| `packages/prompts/src/raw/deep-agent/deep-roleplay.md` | Method acting prompt |
-| `packages/prompts/src/raw/deep-agent/ai-player.md` | AI companion prompt |
-| `packages/prompts/src/raw/deep-agent/phase-*.md` | Phase-specific prompts |
-| `packages/prompts/src/raw/deep-agent/tone-guidance.md` | Tone adaptation |
-| `packages/tools/src/` | All shared tool implementations |
+| File                                                   | Purpose                                 |
+| ------------------------------------------------------ | --------------------------------------- |
+| `packages/agents/src/rpg-deep-agent.ts`                | Coordinator agent factory               |
+| `packages/agents/src/subagents/llm-subagents.ts`       | Subagent definitions + tool lists       |
+| `packages/agents/src/graph/builder.ts`                 | LangGraph StateGraph construction       |
+| `packages/agents/src/graph/state.ts`                   | CopilotKit state annotation             |
+| `packages/agents/src/graph/deterministic-nodes.ts`     | **NEW**: Pure function lookup nodes     |
+| `packages/tools/src/lookup/`                           | **NEW**: Deterministic entity lookups   |
+| `packages/tools/src/lookup/entity-resolver.ts`         | Entity lookup + fuzzy matching          |
+| `packages/tools/src/lookup/formatter.ts`               | Markdown formatting (GM/player access)  |
+| `packages/tools/src/lookup/research-tool.ts`           | `quick_research` + `batch_lookup` tools |
+| `packages/prompts/src/raw/deep-agent/system.md`        | Base coordinator prompt                 |
+| `packages/prompts/src/raw/deep-agent/deep-roleplay.md` | Method acting prompt                    |
+| `packages/prompts/src/raw/deep-agent/ai-player.md`     | AI companion prompt                     |
+| `packages/prompts/src/raw/deep-agent/phase-*.md`       | Phase-specific prompts                  |
+| `packages/prompts/src/raw/deep-agent/tone-guidance.md` | Tone adaptation                         |
+| `packages/tools/src/`                                  | All shared tool implementations         |

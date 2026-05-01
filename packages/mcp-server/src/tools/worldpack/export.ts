@@ -7,8 +7,8 @@
 import { z } from "zod";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
-import type { MCPToolEntry } from "@rpg-mcp/types";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+import type { MCPToolEntry } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
 import { sessionManager } from "../../state/manager.js";
 import { worldPackManager } from "../../state/worldpacks.js";
 import { EXPORT_DIR } from "../../config/paths.js";

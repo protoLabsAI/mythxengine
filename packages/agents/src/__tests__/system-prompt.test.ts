@@ -1,7 +1,7 @@
 /**
  * Tests for system-prompt assembly.
  *
- * The full prompt depends on @rpg-mcp/prompts loading templates via
+ * The full prompt depends on @mythxengine/prompts loading templates via
  * Langfuse fallback to local files; those tests live elsewhere. Here we
  * exercise the inline-rendered sections that have no template dep:
  * the priorActs "Previously" block and detectGamePhase.

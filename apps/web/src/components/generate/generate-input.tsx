@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, FormEvent, KeyboardEvent } from "react";
-import { PixelButton, PixelMotion, PixelSpinner } from "@rpg-mcp/mythx-theme/motion";
+import { PixelButton, PixelMotion, PixelSpinner } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 

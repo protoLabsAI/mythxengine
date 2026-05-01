@@ -13,7 +13,7 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, getWorldCompiled } from "@rpg-mcp/storage";
+import { getDb, getWorldCompiled } from "@mythxengine/storage";
 import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";

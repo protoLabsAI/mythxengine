@@ -5,18 +5,12 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type NPCRelationship } from "@rpg-mcp/types";
+import { defineSharedTool, type NPCRelationship } from "@mythxengine/types";
 
 /**
  * Attitude levels
  */
-const ATTITUDES = [
-  "hostile",
-  "unfriendly",
-  "neutral",
-  "friendly",
-  "allied",
-] as const;
+const ATTITUDES = ["hostile", "unfriendly", "neutral", "friendly", "allied"] as const;
 type Attitude = (typeof ATTITUDES)[number];
 
 /**
@@ -31,19 +25,11 @@ export const InitializeRelationshipInputSchema = z.object({
     .optional()
     .default("neutral")
     .describe("Starting attitude (default: neutral)"),
-  knows: z
-    .array(z.string())
-    .optional()
-    .describe("What the NPC knows about the party"),
-  wants: z
-    .array(z.string())
-    .optional()
-    .describe("What the NPC wants from the party"),
+  knows: z.array(z.string()).optional().describe("What the NPC knows about the party"),
+  wants: z.array(z.string()).optional().describe("What the NPC wants from the party"),
 });
 
-export type InitializeRelationshipInput = z.infer<
-  typeof InitializeRelationshipInputSchema
->;
+export type InitializeRelationshipInput = z.infer<typeof InitializeRelationshipInputSchema>;
 
 /**
  * Get relationship summary text

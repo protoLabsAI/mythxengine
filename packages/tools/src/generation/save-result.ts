@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import {
   WorldSeedSchema,
   WorldArchetypeSchema,
@@ -40,7 +40,7 @@ import {
   type ExpandedArchetype,
   type ExpandedNPC,
   type ExpandedMonster,
-} from "@rpg-mcp/worlds";
+} from "@mythxengine/worlds";
 
 import { isXML } from "./xml-parser.js";
 import {

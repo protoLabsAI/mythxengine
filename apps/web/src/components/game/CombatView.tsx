@@ -29,8 +29,8 @@
  */
 
 import { useState } from "react";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import type { CombatSnapshot } from "@rpg-mcp/types";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import type { CombatSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { TurnOrderBar } from "./TurnOrderBar";
 import { CombatantCard } from "./CombatantCard";

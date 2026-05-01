@@ -19,10 +19,10 @@ The server runs at `http://localhost:8123` by default.
 
 ## Registered Agents
 
-| Agent | Graph ID | Purpose |
-|-------|----------|---------|
-| RPG Deep Agent | `rpgAgent` | Main gameplay GM agent with 80+ tools |
-| World Gen Agent | `worldGenAgent` | World generation orchestration |
+| Agent           | Graph ID        | Purpose                               |
+| --------------- | --------------- | ------------------------------------- |
+| RPG Deep Agent  | `rpgAgent`      | Main gameplay GM agent with 80+ tools |
+| World Gen Agent | `worldGenAgent` | World generation orchestration        |
 
 ## Architecture
 
@@ -153,6 +153,7 @@ cd packages/agents && pnpm build
 ### View Logs
 
 Logs appear in the terminal running `pnpm dev`. Key prefixes:
+
 - `[createAgentForSession]` - Agent creation
 - `[initializeNode]` - Session initialization
 - `[rpgAgentNode]` - Message processing
@@ -176,7 +177,7 @@ data/
     └── <pack-id>.world.json    # World packs
 ```
 
-The `sessionManager` and `worldPackManager` in `storage.ts` implement the `ISessionManager` and `IWorldPackManager` interfaces from `@rpg-mcp/types`.
+The `sessionManager` and `worldPackManager` in `storage.ts` implement the `ISessionManager` and `IWorldPackManager` interfaces from `@mythxengine/types`.
 
 ## Troubleshooting
 

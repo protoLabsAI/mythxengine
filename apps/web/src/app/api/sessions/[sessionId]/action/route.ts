@@ -11,7 +11,7 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { allSharedTools } from "@rpg-mcp/tools";
+import { allSharedTools } from "@mythxengine/tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { getEventBus, Channels, createEvent } from "@/server/eventBus";
 
@@ -47,10 +47,7 @@ export async function POST(
     // Find submit_player_action tool
     const tool = allSharedTools.find((t) => t.name === "submit_player_action");
     if (!tool) {
-      return NextResponse.json(
-        { error: "submit_player_action tool not found" },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: "submit_player_action tool not found" }, { status: 500 });
     }
 
     // Create SQLite-backed tool context
@@ -96,8 +93,7 @@ export async function POST(
     return NextResponse.json(
       {
         error: err instanceof Error ? err.message : "Unknown error",
-        stack:
-          process.env.NODE_ENV === "development" ? (err as Error).stack : undefined,
+        stack: process.env.NODE_ENV === "development" ? (err as Error).stack : undefined,
       },
       { status: 500 }
     );

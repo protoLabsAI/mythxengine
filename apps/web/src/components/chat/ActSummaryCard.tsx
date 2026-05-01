@@ -1,8 +1,8 @@
 "use client";
 
 import type { UIMessage } from "ai";
-import { Icon } from "@rpg-mcp/mythx-theme";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import type { ActSummary } from "@/types/acts";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Icon } from "@rpg-mcp/mythx-theme";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 

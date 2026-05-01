@@ -1,11 +1,11 @@
 /**
- * @rpg-mcp/tools
+ * @mythxengine/tools
  *
  * Transport-agnostic shared tools for RPG MCP.
  * Works with both MCP server and LangGraph.
  */
 
-// Re-export shared types from @rpg-mcp/types
+// Re-export shared types from @mythxengine/types
 export type {
   SharedToolDefinition,
   ToolContext,
@@ -16,8 +16,8 @@ export type {
   GetRulesFunction,
   IRulesContext,
   ToolResult,
-} from "@rpg-mcp/types";
-export { defineSharedTool, nullEventBus, toolResult } from "@rpg-mcp/types";
+} from "@mythxengine/types";
+export { defineSharedTool, nullEventBus, toolResult } from "@mythxengine/types";
 
 // Adapters
 export * from "./adapters/index.js";

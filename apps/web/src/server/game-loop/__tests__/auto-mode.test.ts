@@ -30,7 +30,7 @@ vi.mock("@/lib/ai-provider", () => ({
   getAnthropicModel: vi.fn(() => "mock-model"),
 }));
 
-vi.mock("@rpg-mcp/types", () => ({
+vi.mock("@mythxengine/types", () => ({
   // minimal stub — only what auto-mode.ts uses
 }));
 
@@ -72,10 +72,16 @@ vi.mock("@/server/game-loop/context", () => ({
 }));
 
 vi.mock("@/server/game-loop/registry", () => ({
-  getToolRegistry: vi.fn(() => new Map([
-    ["advance_time", { description: "Advance game time", inputSchema: { parse: vi.fn((x) => x) } }],
-    ["frame_scene", { description: "Frame a scene", inputSchema: { parse: vi.fn((x) => x) } }],
-  ])),
+  getToolRegistry: vi.fn(
+    () =>
+      new Map([
+        [
+          "advance_time",
+          { description: "Advance game time", inputSchema: { parse: vi.fn((x) => x) } },
+        ],
+        ["frame_scene", { description: "Frame a scene", inputSchema: { parse: vi.fn((x) => x) } }],
+      ])
+  ),
 }));
 
 // ---------------------------------------------------------------------------

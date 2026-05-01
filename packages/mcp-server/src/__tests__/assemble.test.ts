@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mergeById } from "@rpg-mcp/tools";
+import { mergeById } from "@mythxengine/tools";
 
 interface TestItem {
   id: string;

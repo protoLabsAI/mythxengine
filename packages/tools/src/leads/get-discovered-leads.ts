@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type GameTime } from "@rpg-mcp/types";
+import { defineSharedTool, type GameTime } from "@mythxengine/types";
 
 /**
  * Input schema for get_discovered_leads
@@ -14,9 +14,7 @@ export const GetDiscoveredLeadsInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
 });
 
-export type GetDiscoveredLeadsInput = z.infer<
-  typeof GetDiscoveredLeadsInputSchema
->;
+export type GetDiscoveredLeadsInput = z.infer<typeof GetDiscoveredLeadsInputSchema>;
 
 /**
  * Situation type from generated content

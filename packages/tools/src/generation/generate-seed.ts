@@ -12,8 +12,8 @@ import {
   createEmptyGenerationSession,
   createEmptySession,
   type WorldRulesConfig,
-} from "@rpg-mcp/types";
-import { WorldRulesConfigSchema } from "@rpg-mcp/worlds";
+} from "@mythxengine/types";
+import { WorldRulesConfigSchema } from "@mythxengine/worlds";
 import { buildRulesPromptSection } from "./rules-prompt.js";
 import { tierContentCounts } from "./manifest-helpers.js";
 

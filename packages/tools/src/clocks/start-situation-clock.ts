@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type ActiveClock, type GameTime } from "@rpg-mcp/types";
+import { defineSharedTool, type ActiveClock, type GameTime } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 
@@ -15,15 +15,10 @@ import { emitGMEvent } from "../events/emitters.js";
 export const StartSituationClockInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   situationId: z.string().describe("Situation ID containing the clock"),
-  clockId: z
-    .string()
-    .optional()
-    .describe("Optional clock ID if situation has multiple clocks"),
+  clockId: z.string().optional().describe("Optional clock ID if situation has multiple clocks"),
 });
 
-export type StartSituationClockInput = z.infer<
-  typeof StartSituationClockInputSchema
->;
+export type StartSituationClockInput = z.infer<typeof StartSituationClockInputSchema>;
 
 /**
  * Output type for start_situation_clock
@@ -94,8 +89,7 @@ function getSituation(
   if (!session.generation?.generatedContent?.situations) {
     return null;
   }
-  const situations = session.generation.generatedContent
-    .situations as Situation[];
+  const situations = session.generation.generatedContent.situations as Situation[];
   return situations.find((s) => s.id === situationId) || null;
 }
 
@@ -104,8 +98,7 @@ function getSituation(
  */
 export const startSituationClockTool = defineSharedTool({
   name: "start_situation_clock",
-  description:
-    "Start a situation clock. The clock tracks what happens if PCs don't intervene.",
+  description: "Start a situation clock. The clock tracks what happens if PCs don't intervene.",
   inputSchema: StartSituationClockInputSchema,
   emits: [EventTypes.CLOCK_STARTED],
 
@@ -129,9 +122,7 @@ export const startSituationClockTool = defineSharedTool({
 
     // Check if clock ID matches (if provided)
     if (input.clockId && clock.id !== input.clockId) {
-      throw new Error(
-        `Clock ID mismatch: expected '${input.clockId}', found '${clock.id}'`
-      );
+      throw new Error(`Clock ID mismatch: expected '${input.clockId}', found '${clock.id}'`);
     }
 
     // Initialize activeClocks if needed
@@ -140,9 +131,7 @@ export const startSituationClockTool = defineSharedTool({
     }
 
     // Check if clock is already active
-    const existingClock = session.activeClocks.find(
-      (c) => c.clockId === clock.id
-    );
+    const existingClock = session.activeClocks.find((c) => c.clockId === clock.id);
     if (existingClock) {
       throw new Error(`Clock '${clock.name}' is already active`);
     }

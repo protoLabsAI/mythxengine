@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import {
-  getInvestigations,
-  saveInvestigations,
-  formatGameTime,
-} from "./types.js";
+import { defineSharedTool } from "@mythxengine/types";
+import { getInvestigations, saveInvestigations, formatGameTime } from "./types.js";
 
 /**
  * Input schema for add_evidence
@@ -55,7 +51,7 @@ export const addEvidenceTool = defineSharedTool({
     }
 
     const investigations = getInvestigations(session);
-    const investigation = investigations.find(i => i.id === input.investigationId);
+    const investigation = investigations.find((i) => i.id === input.investigationId);
 
     if (!investigation) {
       throw new Error(`Investigation not found: ${input.investigationId}`);

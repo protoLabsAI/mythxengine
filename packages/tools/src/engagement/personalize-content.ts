@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 /**
  * Input schema for personalize_content
@@ -109,8 +109,7 @@ function analyzeCharacter(character: {
  */
 export const personalizeContentTool = defineSharedTool({
   name: "personalize_content",
-  description:
-    "Connect abstract information to a PC's backstory, making it personally relevant.",
+  description: "Connect abstract information to a PC's backstory, making it personally relevant.",
   inputSchema: PersonalizeContentInputSchema,
 
   handler: async (input, ctx): Promise<PersonalizeContentOutput> => {

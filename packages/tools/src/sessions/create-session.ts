@@ -3,12 +3,14 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, createEmptySession } from "@rpg-mcp/types";
+import { defineSharedTool, createEmptySession } from "@mythxengine/types";
 
 export const CreateSessionInputSchema = z.object({
   sessionId: z.string().describe("Unique session ID"),
   name: z.string().describe("Session name"),
-  worldPackId: z.string().describe("World pack ID (required - every session must belong to a world)"),
+  worldPackId: z
+    .string()
+    .describe("World pack ID (required - every session must belong to a world)"),
   seed: z.number().optional().describe("RNG seed for determinism"),
 });
 

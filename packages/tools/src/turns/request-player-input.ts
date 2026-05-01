@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 
 /**
@@ -15,19 +15,11 @@ export const RequestPlayerInputInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   playerId: z.string().describe("Player ID"),
   prompt: z.string().describe("What we're asking the player to decide"),
-  choices: z
-    .array(z.string())
-    .optional()
-    .describe("Optional preset choices"),
-  context: z
-    .string()
-    .optional()
-    .describe("Additional context (scene, situation)"),
+  choices: z.array(z.string()).optional().describe("Optional preset choices"),
+  context: z.string().optional().describe("Additional context (scene, situation)"),
 });
 
-export type RequestPlayerInputInput = z.infer<
-  typeof RequestPlayerInputInputSchema
->;
+export type RequestPlayerInputInput = z.infer<typeof RequestPlayerInputInputSchema>;
 
 /**
  * Output type for request_player_input

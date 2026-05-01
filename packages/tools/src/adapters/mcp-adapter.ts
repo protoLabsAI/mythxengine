@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import type { MCPToolEntry, SharedToolDefinition, ToolContext } from "@rpg-mcp/types";
+import type { MCPToolEntry, SharedToolDefinition, ToolContext } from "@mythxengine/types";
 import { zodToJsonSchema } from "./zod-to-json.js";
 
 /**
@@ -52,10 +52,7 @@ export function toMCPTool<TInput extends z.ZodTypeAny, TOutput>(
  * @param ctx - The tool context to inject
  * @returns Array of MCPToolEntry for MCP server registration
  */
-export function toMCPTools(
-  tools: readonly AnySharedTool[],
-  ctx: ToolContext
-): MCPToolEntry[] {
+export function toMCPTools(tools: readonly AnySharedTool[], ctx: ToolContext): MCPToolEntry[] {
   return tools.map((t) => ({
     name: t.name,
     description: t.description,

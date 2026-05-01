@@ -6,8 +6,8 @@
  */
 
 import type { RunnableConfig } from "@langchain/core/runnables";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
-import type { IWorldPackManager, ISessionManager } from "@rpg-mcp/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
+import type { IWorldPackManager, ISessionManager } from "@mythxengine/types";
 import { z } from "zod";
 import {
   resolveEntityLookup,
@@ -18,7 +18,7 @@ import {
   type LookupQuery,
   type LookupEntityType,
   type FormatOptions,
-} from "@rpg-mcp/tools";
+} from "@mythxengine/tools";
 
 /**
  * Zod schema for research node state validation
@@ -87,10 +87,7 @@ export interface DeterministicNodeContext {
  * @param query - Research query
  * @returns Research result with formatted markdown
  */
-export function researchWorldPack(
-  pack: WorldContentPack,
-  query: ResearchQuery
-): ResearchResult {
+export function researchWorldPack(pack: WorldContentPack, query: ResearchQuery): ResearchResult {
   // Normalize gmAccess at the top - default to true (GM access)
   const isGm = query.gmAccess ?? true;
 
@@ -309,10 +306,7 @@ export function multiEntityResearch(
 /**
  * Quick monster lookup for combat
  */
-export function lookupMonster(
-  pack: WorldContentPack,
-  monsterId: string
-): ResearchResult {
+export function lookupMonster(pack: WorldContentPack, monsterId: string): ResearchResult {
   return researchWorldPack(pack, {
     query: monsterId,
     typeHint: "monster",
@@ -356,10 +350,7 @@ export function lookupLocation(
 /**
  * Quick situation lookup for plot tracking
  */
-export function lookupSituation(
-  pack: WorldContentPack,
-  situationId: string
-): ResearchResult {
+export function lookupSituation(pack: WorldContentPack, situationId: string): ResearchResult {
   return researchWorldPack(pack, {
     query: situationId,
     typeHint: "situation",
@@ -371,10 +362,7 @@ export function lookupSituation(
 /**
  * Quick archetype lookup for character creation
  */
-export function lookupArchetype(
-  pack: WorldContentPack,
-  archetypeId: string
-): ResearchResult {
+export function lookupArchetype(pack: WorldContentPack, archetypeId: string): ResearchResult {
   return researchWorldPack(pack, {
     query: archetypeId,
     typeHint: "archetype",

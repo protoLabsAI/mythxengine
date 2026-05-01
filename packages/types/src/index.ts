@@ -1,5 +1,5 @@
 /**
- * @rpg-mcp/types
+ * @mythxengine/types
  *
  * Core type definitions for the RPG MCP server
  */

@@ -155,7 +155,7 @@ Full layout restructure:
 The entire app must be pixel-perfect 16-bit GlyphKit styling:
 
 - **PWA update toast** (`apps/web/src/components/ui/sw-update-toast.tsx`) — currently uses inline styles, rounded corners, blue buttons. Needs to be a PixelWindow with theme colors, pixel font, no border-radius.
-- **Create a `PixelToast` component** in `@rpg-mcp/mythx-theme` with Storybook story
+- **Create a `PixelToast` component** in `@mythxengine/mythx-theme` with Storybook story
 - **Audit all components** for non-GlyphKit styling: rounded corners, non-pixel fonts, non-theme colors, smooth animations vs pixel animations
 - **Storybook coverage** — ensure all game UI components have stories
 

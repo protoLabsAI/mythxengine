@@ -9,7 +9,7 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import type { ThemePresetId } from "@rpg-mcp/mythx-theme";
+import type { ThemePresetId } from "@mythxengine/mythx-theme";
 
 // ============================================================================
 // Types
@@ -187,7 +187,7 @@ interface SettingsProviderProps {
  * SettingsProvider - Global settings state management
  *
  * Provides persistent settings with localStorage backup.
- * Designed to work alongside ThemeProvider from @rpg-mcp/mythx-theme.
+ * Designed to work alongside ThemeProvider from @mythxengine/mythx-theme.
  *
  * @example
  * ```tsx
@@ -309,11 +309,7 @@ export function SettingsProvider({
     ]
   );
 
-  return (
-    <SettingsContext.Provider value={value}>
-      {children}
-    </SettingsContext.Provider>
-  );
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 
 // ============================================================================

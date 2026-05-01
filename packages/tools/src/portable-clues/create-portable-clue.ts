@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import {
   SIGNIFICANCE_LEVELS,
   SOURCE_TYPES,
@@ -21,16 +21,22 @@ export const CreatePortableClueInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   information: z.string().describe("What the clue reveals"),
   significance: z.enum(SIGNIFICANCE_LEVELS).describe("How important this clue is"),
-  suggestedSources: z.array(z.object({
-    type: z.enum(SOURCE_TYPES),
-    id: z.string().optional().describe("NPC/location/item ID"),
-    description: z.string().describe("How to deliver via this source"),
-  })).describe("Ways this clue can be discovered"),
-  prerequisites: z.object({
-    requiredFlags: z.array(z.string()).optional(),
-    requiredEvidence: z.array(z.string()).optional(),
-    notBefore: z.object({ day: z.number(), hour: z.number() }).optional(),
-  }).optional(),
+  suggestedSources: z
+    .array(
+      z.object({
+        type: z.enum(SOURCE_TYPES),
+        id: z.string().optional().describe("NPC/location/item ID"),
+        description: z.string().describe("How to deliver via this source"),
+      })
+    )
+    .describe("Ways this clue can be discovered"),
+  prerequisites: z
+    .object({
+      requiredFlags: z.array(z.string()).optional(),
+      requiredEvidence: z.array(z.string()).optional(),
+      notBefore: z.object({ day: z.number(), hour: z.number() }).optional(),
+    })
+    .optional(),
   revealsLeadTo: z.string().optional().describe("Situation ID this clue points to"),
   setsFlags: z.array(z.string()).optional().describe("Flags to set when revealed"),
   gmNotes: z.string().optional().describe("GM-only notes"),
@@ -58,7 +64,8 @@ export interface CreatePortableClueOutput {
  */
 export const createPortableClueTool = defineSharedTool({
   name: "create_portable_clue",
-  description: "Create a revelation that can be discovered through multiple sources. The ultimate flexible clue.",
+  description:
+    "Create a revelation that can be discovered through multiple sources. The ultimate flexible clue.",
   inputSchema: CreatePortableClueInputSchema,
 
   handler: async (input, ctx): Promise<CreatePortableClueOutput> => {

@@ -6,7 +6,11 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, hasItemizedInventory, type CharacterInventory } from "@rpg-mcp/types";
+import {
+  defineSharedTool,
+  hasItemizedInventory,
+  type CharacterInventory,
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 
 export const SellItemInputSchema = z.object({
@@ -66,13 +70,9 @@ export const sellItemTool = defineSharedTool({
     const inventory = character.inventory as CharacterInventory;
 
     // Find the item
-    const itemIndex = inventory.items.findIndex(
-      (i) => i.id === input.inventoryItemId
-    );
+    const itemIndex = inventory.items.findIndex((i) => i.id === input.inventoryItemId);
     if (itemIndex === -1) {
-      throw new Error(
-        `Item not found in ${character.name}'s inventory: ${input.inventoryItemId}`
-      );
+      throw new Error(`Item not found in ${character.name}'s inventory: ${input.inventoryItemId}`);
     }
 
     const item = inventory.items[itemIndex];
@@ -82,9 +82,7 @@ export const sellItemTool = defineSharedTool({
       (slotItemId) => slotItemId === item.id
     );
     if (isEquipped) {
-      throw new Error(
-        `Cannot sell equipped item '${item.name}'. Unequip it first.`
-      );
+      throw new Error(`Cannot sell equipped item '${item.name}'. Unequip it first.`);
     }
 
     // Check quantity for stackable items
@@ -96,8 +94,7 @@ export const sellItemTool = defineSharedTool({
     }
 
     // Calculate sell price (50% of value by default)
-    const pricePerUnit =
-      input.sellPriceOverride ?? Math.max(1, Math.floor((item.value ?? 0) / 2));
+    const pricePerUnit = input.sellPriceOverride ?? Math.max(1, Math.floor((item.value ?? 0) / 2));
     const totalGold = pricePerUnit * input.quantity;
 
     const previousGold = inventory.gold;

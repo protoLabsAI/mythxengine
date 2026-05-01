@@ -14,7 +14,7 @@ import {
   calculateInventoryWeight,
   type Item,
   type EquipmentSlot,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { EQUIPMENT_SLOTS, findEquippedSlotForItem } from "./helpers.js";
 
 /**

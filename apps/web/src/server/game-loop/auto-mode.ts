@@ -14,7 +14,7 @@
 
 import { z } from "zod";
 import { generateObject } from "ai";
-import type { ToolContext } from "@rpg-mcp/types";
+import type { ToolContext } from "@mythxengine/types";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { getGameLoopContext } from "./context";

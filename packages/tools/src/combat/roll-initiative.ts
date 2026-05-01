@@ -5,8 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Character, type Enemy } from "@rpg-mcp/types";
-import { createRNG, rollInitiativeDetailed } from "@rpg-mcp/engine";
+import { defineSharedTool, type Character, type Enemy } from "@mythxengine/types";
+import { createRNG, rollInitiativeDetailed } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 
 /**

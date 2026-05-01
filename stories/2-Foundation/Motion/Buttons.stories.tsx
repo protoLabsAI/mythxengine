@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
+import { PixelButton } from "@mythxengine/mythx-theme/motion";
 
 /**
  * PixelButton provides pre-configured button animations with pixel-perfect press effects.

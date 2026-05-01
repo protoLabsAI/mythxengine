@@ -1,9 +1,9 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import { Icon } from "@rpg-mcp/mythx-theme";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
-import type { OutcomeType, Position, EffectLevel } from "@rpg-mcp/types";
+import type { OutcomeType, Position, EffectLevel } from "@mythxengine/types";
 
 /**
  * Outcome configuration

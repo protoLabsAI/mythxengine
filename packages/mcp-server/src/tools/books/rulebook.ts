@@ -11,7 +11,7 @@
 import { z } from "zod";
 import { writeFile, mkdir, access } from "fs/promises";
 import { join } from "path";
-import type { MCPToolEntry } from "@rpg-mcp/types";
+import type { MCPToolEntry } from "@mythxengine/types";
 import { getRulesDir } from "../../state/worldpacks.js";
 
 // Rules directory (configurable via RPG_MCP_DATA_DIR env var)

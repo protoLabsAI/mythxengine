@@ -120,20 +120,21 @@ This document traces the complete request flow from the user clicking "send" in 
 
 ## Shared Tools (packages/tools)
 
-The `@rpg-mcp/tools` package provides 16 transport-agnostic shared tools:
+The `@mythxengine/tools` package provides 16 transport-agnostic shared tools:
 
-| Domain | Tools | Count |
-|--------|-------|-------|
-| Dice | `roll_dice`, `roll_test`, `roll_custom_test` | 3 |
-| Sessions | `list_sessions`, `create_session`, `load_session` | 3 |
-| World Pack | `list_world_packs`, `load_world_summary` | 2 |
-| Characters | `get_character`, `create_character`, `update_character`, `list_characters` | 4 |
-| Time | `get_time`, `advance_time` | 2 |
-| Notes | `add_note`, `search_notes` | 2 |
+| Domain     | Tools                                                                      | Count |
+| ---------- | -------------------------------------------------------------------------- | ----- |
+| Dice       | `roll_dice`, `roll_test`, `roll_custom_test`                               | 3     |
+| Sessions   | `list_sessions`, `create_session`, `load_session`                          | 3     |
+| World Pack | `list_world_packs`, `load_world_summary`                                   | 2     |
+| Characters | `get_character`, `create_character`, `update_character`, `list_characters` | 4     |
+| Time       | `get_time`, `advance_time`                                                 | 2     |
+| Notes      | `add_note`, `search_notes`                                                 | 2     |
 
 ### Tool Distribution
 
 **COORDINATOR_TOOLS** (12 tools) - The main agent receives:
+
 ```
 load_session, load_world_summary, roll_dice, roll_test,
 get_character, create_character, update_character, list_characters,
@@ -141,11 +142,13 @@ get_time, advance_time, add_note, search_notes
 ```
 
 **GM_RESEARCHER_TOOLS** (5 tools):
+
 ```
 load_world_summary, load_session, list_characters, get_character, search_notes
 ```
 
 **AI_PLAYER_TOOLS** (4 tools):
+
 ```
 roll_dice, roll_test, get_character, list_characters
 ```
@@ -199,6 +202,7 @@ System prompts are composed dynamically based on phase and tone:
 ```
 
 Composition happens in `loadSystemPrompt()`:
+
 ```typescript
 async function loadSystemPrompt(sessionId, worldPackId, phase, tone): Promise<string> {
   let prompt = compileTemplate(baseTemplate, { SESSION_ID, WORLD_PACK_ID });
@@ -395,18 +399,18 @@ If there are multiple CopilotKit providers or contexts, they might conflict.
 
 ## Files Involved
 
-| File | Purpose |
-|------|---------|
-| `apps/web/src/app/providers.tsx` | CopilotKit provider with threadId |
-| `apps/web/src/hooks/use-rpg-agent.ts` | useRpgAgent hook with readable context |
-| `apps/web/src/components/chat-interface.tsx` | Chat UI, uses useRpgAgent |
-| `apps/web/src/app/world/.../page.tsx` | Game page, uses useRpgAgent |
-| `apps/web/src/app/api/copilotkit/route.ts` | API route, LangGraphAgent |
-| `apps/agent/src/agent.ts` | LangGraph graph export |
-| `packages/agents/src/graph/builder.ts` | Graph nodes and routing |
-| `packages/agents/src/graph/state.ts` | State annotation |
-| `packages/agents/src/rpg-deep-agent.ts` | Deep agent factory with phase detection |
-| `packages/agents/src/subagents/llm-subagents.ts` | Subagent definitions and tool lists |
-| `packages/prompts/src/raw/deep-agent/system.md` | Base system prompt (~260 lines) |
-| `packages/prompts/src/raw/deep-agent/phase-*.md` | Phase-specific prompts |
-| `packages/prompts/src/raw/deep-agent/tone-guidance.md` | Tone vocabulary guidance |
+| File                                                   | Purpose                                 |
+| ------------------------------------------------------ | --------------------------------------- |
+| `apps/web/src/app/providers.tsx`                       | CopilotKit provider with threadId       |
+| `apps/web/src/hooks/use-rpg-agent.ts`                  | useRpgAgent hook with readable context  |
+| `apps/web/src/components/chat-interface.tsx`           | Chat UI, uses useRpgAgent               |
+| `apps/web/src/app/world/.../page.tsx`                  | Game page, uses useRpgAgent             |
+| `apps/web/src/app/api/copilotkit/route.ts`             | API route, LangGraphAgent               |
+| `apps/agent/src/agent.ts`                              | LangGraph graph export                  |
+| `packages/agents/src/graph/builder.ts`                 | Graph nodes and routing                 |
+| `packages/agents/src/graph/state.ts`                   | State annotation                        |
+| `packages/agents/src/rpg-deep-agent.ts`                | Deep agent factory with phase detection |
+| `packages/agents/src/subagents/llm-subagents.ts`       | Subagent definitions and tool lists     |
+| `packages/prompts/src/raw/deep-agent/system.md`        | Base system prompt (~260 lines)         |
+| `packages/prompts/src/raw/deep-agent/phase-*.md`       | Phase-specific prompts                  |
+| `packages/prompts/src/raw/deep-agent/tone-guidance.md` | Tone vocabulary guidance                |

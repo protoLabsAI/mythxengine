@@ -1,9 +1,9 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { OutcomeDisplay, type TestOutcome } from "@/components/game/OutcomeDisplay";
 import { cn } from "@/lib/utils";
-import type { OutcomeType, Position, EffectLevel, GMMove } from "@rpg-mcp/types";
+import type { OutcomeType, Position, EffectLevel, GMMove } from "@mythxengine/types";
 
 /**
  * Valid GM move values for type guard

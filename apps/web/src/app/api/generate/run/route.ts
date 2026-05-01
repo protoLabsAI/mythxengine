@@ -9,14 +9,14 @@
  * Progress updates are published to the event bus and SQLite.
  */
 import { NextResponse } from "next/server";
-import { getDb, getWorldMeta, updateWorldGeneration } from "@rpg-mcp/storage";
+import { getDb, getWorldMeta, updateWorldGeneration } from "@mythxengine/storage";
 import { z } from "zod";
 import {
   createWorldGenWorkflow,
   registerProgressPublisher,
   unregisterProgressPublisher,
-} from "@rpg-mcp/agents";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+} from "@mythxengine/agents";
+import type { WorldContentPack } from "@mythxengine/worlds";
 
 import { DB_PATH } from "@/lib/data-paths";
 

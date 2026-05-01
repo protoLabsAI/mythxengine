@@ -17,7 +17,8 @@
 6. Tone-aware narration with vocabulary lists
 
 Additional improvements:
-- Zod schema consolidation (`AgentState` in `@rpg-mcp/types`)
+
+- Zod schema consolidation (`AgentState` in `@mythxengine/types`)
 - CopilotKit predictive state updates for better UX
 - React-markdown rendering for chat messages
 
@@ -27,12 +28,12 @@ All builds and tests pass (216 tests across the monorepo).
 
 The LangGraph agent in `packages/agents` + `apps/agent` was significantly behind the Claude Code plugin in terms of GM quality:
 
-| Aspect | Claude Code Plugin | LangGraph (Before) | LangGraph (After) |
-|--------|-------------------|--------------------|-------------------|
-| System Prompt | 816 lines | ~70 lines | ~260 lines |
-| Available Coordinator Tools | 80+ MCP tools | 4 tools | 12 tools |
-| Phase-Aware Orchestration | Yes | No | Yes |
-| Tone Adaptation | Yes (5 tones) | No | Yes |
+| Aspect                      | Claude Code Plugin | LangGraph (Before) | LangGraph (After) |
+| --------------------------- | ------------------ | ------------------ | ----------------- |
+| System Prompt               | 816 lines          | ~70 lines          | ~260 lines        |
+| Available Coordinator Tools | 80+ MCP tools      | 4 tools            | 12 tools          |
+| Phase-Aware Orchestration   | Yes                | No                 | Yes               |
+| Tone Adaptation             | Yes (5 tones)      | No                 | Yes               |
 
 The plan document lives at: `/Users/kj/.claude/plans/stateful-snuggling-map.md`
 
@@ -59,7 +60,7 @@ The plan document lives at: `/Users/kj/.claude/plans/stateful-snuggling-map.md`
 - [x] Phase 4: Dynamic Context Injection (`buildGameContext` in builder.ts)
 - [x] Phase 5: Status line format (already in system.md Output Format section)
 - [x] Phase 6: Tone-aware narration (tone-guidance.md + vocabulary lists)
-- [x] Zod schema consolidation (AgentState in @rpg-mcp/types)
+- [x] Zod schema consolidation (AgentState in @mythxengine/types)
 - [x] CopilotKit predictive state updates (copilotkitEmitState emissions)
 
 ### Future Work (Lower Priority)
@@ -139,47 +140,48 @@ This ensures the agent always knows current party status without tool calls.
 
 ### New Files Created
 
-| File | Purpose |
-|------|---------|
-| `packages/tools/src/characters/get-character.ts` | Get character by ID |
-| `packages/tools/src/characters/create-character.ts` | Create new character |
-| `packages/tools/src/characters/update-character.ts` | Update HP, conditions, gear |
-| `packages/tools/src/characters/list-characters.ts` | List session characters |
-| `packages/tools/src/characters/index.ts` | Exports characterTools array |
-| `packages/tools/src/time/get-time.ts` | Get game time + deadlines |
-| `packages/tools/src/time/advance-time.ts` | Advance time, check expirations |
-| `packages/tools/src/time/index.ts` | Exports timeTools array |
-| `packages/tools/src/notes/add-note.ts` | Add timestamped note |
-| `packages/tools/src/notes/search-notes.ts` | Search notes by query/tags |
-| `packages/tools/src/notes/index.ts` | Exports notesTools array |
-| `packages/prompts/src/raw/deep-agent/phase-session-selection.md` | Session selection guidance |
-| `packages/prompts/src/raw/deep-agent/phase-gameplay.md` | Gameplay phase guidance |
-| `packages/prompts/src/raw/deep-agent/tone-guidance.md` | Tone vocabulary & style |
+| File                                                             | Purpose                         |
+| ---------------------------------------------------------------- | ------------------------------- |
+| `packages/tools/src/characters/get-character.ts`                 | Get character by ID             |
+| `packages/tools/src/characters/create-character.ts`              | Create new character            |
+| `packages/tools/src/characters/update-character.ts`              | Update HP, conditions, gear     |
+| `packages/tools/src/characters/list-characters.ts`               | List session characters         |
+| `packages/tools/src/characters/index.ts`                         | Exports characterTools array    |
+| `packages/tools/src/time/get-time.ts`                            | Get game time + deadlines       |
+| `packages/tools/src/time/advance-time.ts`                        | Advance time, check expirations |
+| `packages/tools/src/time/index.ts`                               | Exports timeTools array         |
+| `packages/tools/src/notes/add-note.ts`                           | Add timestamped note            |
+| `packages/tools/src/notes/search-notes.ts`                       | Search notes by query/tags      |
+| `packages/tools/src/notes/index.ts`                              | Exports notesTools array        |
+| `packages/prompts/src/raw/deep-agent/phase-session-selection.md` | Session selection guidance      |
+| `packages/prompts/src/raw/deep-agent/phase-gameplay.md`          | Gameplay phase guidance         |
+| `packages/prompts/src/raw/deep-agent/tone-guidance.md`           | Tone vocabulary & style         |
 
 ### Modified Files
 
-| File | Changes |
-|------|---------|
-| `packages/tools/src/index.ts` | Export new tool domains |
-| `packages/agents/src/subagents/llm-subagents.ts` | Expand COORDINATOR_TOOLS (4→12) |
-| `packages/agents/src/rpg-deep-agent.ts` | Add phase detection, prompt composition |
-| `packages/agents/src/index.ts` | Export detectGamePhase, GamePhase |
-| `packages/prompts/src/raw/deep-agent/system.md` | Expand from ~70 to ~260 lines |
-| `packages/prompts/scripts/generate-prompt-types.ts` | Add 3 new prompt entries |
-| `packages/prompts/src/langfuse-executor.ts` | Add FILE_MAP entries |
-| `packages/prompts/src/__tests__/langfuse-executor.test.ts` | Update prompt count (13→16) |
+| File                                                       | Changes                                 |
+| ---------------------------------------------------------- | --------------------------------------- |
+| `packages/tools/src/index.ts`                              | Export new tool domains                 |
+| `packages/agents/src/subagents/llm-subagents.ts`           | Expand COORDINATOR_TOOLS (4→12)         |
+| `packages/agents/src/rpg-deep-agent.ts`                    | Add phase detection, prompt composition |
+| `packages/agents/src/index.ts`                             | Export detectGamePhase, GamePhase       |
+| `packages/prompts/src/raw/deep-agent/system.md`            | Expand from ~70 to ~260 lines           |
+| `packages/prompts/scripts/generate-prompt-types.ts`        | Add 3 new prompt entries                |
+| `packages/prompts/src/langfuse-executor.ts`                | Add FILE_MAP entries                    |
+| `packages/prompts/src/__tests__/langfuse-executor.test.ts` | Update prompt count (13→16)             |
 
 ### Reference Documentation
 
-| File | Purpose |
-|------|---------|
-| `/Users/kj/.claude/plans/stateful-snuggling-map.md` | Full implementation plan |
-| `plugins/world-builder/commands/play.md` | Reference plugin (816 lines of GM wisdom) |
-| `CLAUDE.md` | Project architecture documentation |
+| File                                                | Purpose                                   |
+| --------------------------------------------------- | ----------------------------------------- |
+| `/Users/kj/.claude/plans/stateful-snuggling-map.md` | Full implementation plan                  |
+| `plugins/world-builder/commands/play.md`            | Reference plugin (816 lines of GM wisdom) |
+| `CLAUDE.md`                                         | Project architecture documentation        |
 
 ## Acceptance Criteria
 
 For this phase of work:
+
 - [x] Build passes: `pnpm build` succeeds
 - [x] Tests pass: `pnpm test` shows 181 passing tests
 - [x] Character tools available to coordinator
@@ -190,6 +192,7 @@ For this phase of work:
 - [x] Tone guidance is injected when tone is set
 
 For full parity (future work):
+
 - [ ] Status line appears at end of gameplay responses
 - [ ] Dynamic context shows party HP, time, location
 - [ ] All world pack lookup tools migrated

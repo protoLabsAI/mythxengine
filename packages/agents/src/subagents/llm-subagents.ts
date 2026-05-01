@@ -4,12 +4,12 @@
  * SubAgent objects for the deepagents SDK.
  * Specialized subagents for research, roleplay, and AI companion control.
  *
- * Prompts are loaded from @rpg-mcp/prompts for Langfuse tracking.
+ * Prompts are loaded from @mythxengine/prompts for Langfuse tracking.
  */
 
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import type { SubAgent } from "deepagents";
-import { getRawPrompt, PromptName } from "@rpg-mcp/prompts";
+import { getRawPrompt, PromptName } from "@mythxengine/prompts";
 import { resolveModelString } from "../config/llm-config.js";
 
 /**
@@ -41,7 +41,7 @@ export function filterToolsByName(
 /**
  * Tool Lists for Subagents
  *
- * Available shared tools (from @rpg-mcp/tools):
+ * Available shared tools (from @mythxengine/tools):
  *   - Dice: roll_dice, roll_test, roll_custom_test
  *   - Sessions: list_sessions, create_session, load_session
  *   - World: list_world_packs, load_world_summary
@@ -127,7 +127,7 @@ export const AI_PLAYER_TOOLS = [
  * - Relationships: NPC relationship tracking
  * - Research: Deterministic lookups (quick_research, batch_lookup)
  *
- * NOTE: These must match tools in @rpg-mcp/tools allSharedTools.
+ * NOTE: These must match tools in @mythxengine/tools allSharedTools.
  */
 export const COORDINATOR_TOOLS = [
   // Session: read current state (session ID is provided by context)

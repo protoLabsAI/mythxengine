@@ -4,7 +4,7 @@
  * Pure functions for game time calculations and expiration checks.
  */
 
-import type { GameTime, Deadline } from "@rpg-mcp/types";
+import type { GameTime, Deadline } from "@mythxengine/types";
 
 /**
  * Total minutes in a game day
@@ -75,10 +75,7 @@ export function isEqual(a: GameTime, b: GameTime): boolean {
  * @param currentTime - Current game time
  * @returns true if the deadline has passed
  */
-export function isDeadlineExpired(
-  deadline: Deadline,
-  currentTime: GameTime
-): boolean {
+export function isDeadlineExpired(deadline: Deadline, currentTime: GameTime): boolean {
   return compareGameTime(currentTime, deadline.expiresAt) >= 0;
 }
 
@@ -125,10 +122,7 @@ export interface TimeRemaining {
  * @param targetTime - Target time to reach
  * @returns Time remaining breakdown
  */
-export function getTimeUntil(
-  currentTime: GameTime,
-  targetTime: GameTime
-): TimeRemaining {
+export function getTimeUntil(currentTime: GameTime, targetTime: GameTime): TimeRemaining {
   const currentMinutes = gameTimeToMinutes(currentTime);
   const targetMinutes = gameTimeToMinutes(targetTime);
   const totalMinutes = targetMinutes - currentMinutes;
@@ -164,10 +158,7 @@ export function getTimeUntil(
  * @param currentTime - Current game time
  * @returns Time remaining until deadline
  */
-export function getTimeUntilDeadline(
-  deadline: Deadline,
-  currentTime: GameTime
-): TimeRemaining {
+export function getTimeUntilDeadline(deadline: Deadline, currentTime: GameTime): TimeRemaining {
   return getTimeUntil(currentTime, deadline.expiresAt);
 }
 
@@ -213,10 +204,7 @@ export function addDays(time: GameTime, daysToAdd: number): GameTime {
  * @param currentTime - Current game time
  * @returns Only deadlines that haven't expired
  */
-export function getActiveDeadlines(
-  deadlines: Deadline[],
-  currentTime: GameTime
-): Deadline[] {
+export function getActiveDeadlines(deadlines: Deadline[], currentTime: GameTime): Deadline[] {
   return deadlines.filter((d) => !isDeadlineExpired(d, currentTime));
 }
 
@@ -234,8 +222,7 @@ export function getApproachingDeadlines(
   thresholdMinutes: number = 60
 ): Deadline[] {
   return deadlines.filter(
-    (d) =>
-      d.warnOnApproach && isDeadlineApproaching(d, currentTime, thresholdMinutes)
+    (d) => d.warnOnApproach && isDeadlineApproaching(d, currentTime, thresholdMinutes)
   );
 }
 
@@ -246,9 +233,7 @@ export function getApproachingDeadlines(
  * @returns Sorted copy of deadlines
  */
 export function sortDeadlinesBySoonest(deadlines: Deadline[]): Deadline[] {
-  return [...deadlines].sort((a, b) =>
-    compareGameTime(a.expiresAt, b.expiresAt)
-  );
+  return [...deadlines].sort((a, b) => compareGameTime(a.expiresAt, b.expiresAt));
 }
 
 /**
@@ -285,10 +270,7 @@ export function formatTimeRemaining(remaining: TimeRemaining): string {
  * @param format - Format style
  * @returns Formatted string
  */
-export function formatGameTime(
-  time: GameTime,
-  format: "short" | "long" = "short"
-): string {
+export function formatGameTime(time: GameTime, format: "short" | "long" = "short"): string {
   const hour12 = time.hour % 12 || 12;
   const ampm = time.hour < 12 ? "AM" : "PM";
   const minuteStr = time.minute.toString().padStart(2, "0");

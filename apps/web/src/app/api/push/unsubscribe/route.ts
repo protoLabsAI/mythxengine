@@ -8,7 +8,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { getDb, findPushSubscription, deletePushSubscription } from "@rpg-mcp/storage";
+import { getDb, findPushSubscription, deletePushSubscription } from "@mythxengine/storage";
 import { hashEndpoint } from "@/lib/crypto";
 import { isRateLimited, getRetryAfterSeconds } from "@/lib/rateLimit";
 import { z } from "zod";

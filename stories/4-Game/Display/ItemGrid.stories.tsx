@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState, useCallback } from "react";
 import { ItemGrid } from "@/components/inventory/ItemGrid";
-import type { Item, WeaponItem, ConsumableItem } from "@rpg-mcp/types";
+import type { Item, WeaponItem, ConsumableItem } from "@mythxengine/types";
 
 /**
  * Create sample items for stories
@@ -173,13 +173,15 @@ export const Interactive: Story = {
           {selectedItem ? (
             <div>
               <span className="text-lg mr-2">{selectedItem.icon}</span>
-              <span className="font-pixel text-sm text-[var(--foreground)]">{selectedItem.name}</span>
-              <p className="text-xs text-[var(--foreground-muted)] mt-1">{selectedItem.description}</p>
+              <span className="font-pixel text-sm text-[var(--foreground)]">
+                {selectedItem.name}
+              </span>
+              <p className="text-xs text-[var(--foreground-muted)] mt-1">
+                {selectedItem.description}
+              </p>
             </div>
           ) : (
-            <p className="text-sm text-[var(--foreground-muted)]">
-              Click an item to see details
-            </p>
+            <p className="text-sm text-[var(--foreground-muted)]">Click an item to see details</p>
           )}
         </div>
       </div>
@@ -223,7 +225,8 @@ export const KeyboardNavigation: Story = {
   parameters: {
     docs: {
       description: {
-        story: "Click the grid and use keyboard to navigate. Arrow keys and WASD work for 2D movement.",
+        story:
+          "Click the grid and use keyboard to navigate. Arrow keys and WASD work for 2D movement.",
       },
     },
   },
@@ -237,8 +240,14 @@ export const FullInventoryPanel: Story = {
     const [selectedIndex, setSelectedIndex] = useState<number | undefined>(0);
     const inventory: (Item | null)[] = [
       ...sampleInventory,
-      null, null, null, null, // 16 slots
-      null, null, null, null, // 20 slots
+      null,
+      null,
+      null,
+      null, // 16 slots
+      null,
+      null,
+      null,
+      null, // 20 slots
     ];
 
     return (

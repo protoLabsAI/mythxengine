@@ -2,18 +2,18 @@
  * Lead/Clue Discovery Tools
  *
  * This file bridges shared tools to the MCP server by:
- * 1. Using the shared tool definitions from @rpg-mcp/tools
+ * 1. Using the shared tool definitions from @mythxengine/tools
  * 2. Adapting them to MCPToolEntry format via the MCP adapter
  * 3. Providing the required ToolContext from the MCP server's state
  */
 
-import type { MCPToolEntry, ToolContext } from "@rpg-mcp/types";
+import type { MCPToolEntry, ToolContext } from "@mythxengine/types";
 import {
   leadsTools as sharedLeadsTools,
   toMCPTools,
   createMCPContext,
   type AnySharedTool,
-} from "@rpg-mcp/tools";
+} from "@mythxengine/tools";
 import { sessionManager } from "../state/manager.js";
 import { worldPackManager } from "../state/worldpacks.js";
 import { getRulesForSession } from "../state/rules.js";
@@ -45,9 +45,7 @@ export const leadTools: MCPToolEntry[] = toMCPTools(
 function getToolOrThrow(name: string): MCPToolEntry {
   const tool = leadTools.find((t) => t.name === name);
   if (!tool) {
-    throw new Error(
-      `Missing tool: ${name}. Available: ${leadTools.map((t) => t.name).join(", ")}`
-    );
+    throw new Error(`Missing tool: ${name}. Available: ${leadTools.map((t) => t.name).join(", ")}`);
   }
   return tool;
 }

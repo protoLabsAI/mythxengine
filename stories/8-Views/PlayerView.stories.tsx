@@ -1,18 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import {
-  CharacterCard,
-  CombatStatusCompact,
-  TimeTrackerInline,
-} from "@/components/game";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
-import {
-  mockParty,
-  mockCombat,
-  mockCombatInactive,
-  mockTime,
-  MockChat,
-} from "./_decorators";
+import { CharacterCard, CombatStatusCompact, TimeTrackerInline } from "@/components/game";
+import type { CharacterSnapshot } from "@mythxengine/types";
+import { mockParty, mockCombat, mockCombatInactive, mockTime, MockChat } from "./_decorators";
 import { CharacterDetailPanel } from "./_components";
 
 /**
@@ -124,25 +114,14 @@ const PlayerViewLayout = ({
  * Default player view (exploration)
  */
 export const Default: Story = {
-  render: () => (
-    <PlayerViewLayout
-      character={mockParty[0]}
-      party={mockParty}
-    />
-  ),
+  render: () => <PlayerViewLayout character={mockParty[0]} party={mockParty} />,
 };
 
 /**
  * Player view in combat (not your turn)
  */
 export const InCombat: Story = {
-  render: () => (
-    <PlayerViewLayout
-      character={mockParty[0]}
-      party={mockParty}
-      combat={mockCombat}
-    />
-  ),
+  render: () => <PlayerViewLayout character={mockParty[0]} party={mockParty} combat={mockCombat} />,
 };
 
 /**
@@ -214,10 +193,5 @@ export const CriticalHealth: Story = {
  * Solo player (no party members)
  */
 export const SoloPlayer: Story = {
-  render: () => (
-    <PlayerViewLayout
-      character={mockParty[0]}
-      party={[mockParty[0]]}
-    />
-  ),
+  render: () => <PlayerViewLayout character={mockParty[0]} party={[mockParty[0]]} />,
 };

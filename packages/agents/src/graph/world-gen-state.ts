@@ -19,7 +19,7 @@ import type {
   WorldArc,
   WorldFaction,
   WorldContentPack,
-} from "@rpg-mcp/worlds";
+} from "@mythxengine/worlds";
 
 // ============================================================================
 // Phase Types

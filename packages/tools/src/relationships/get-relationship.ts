@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { type Attitude, getAttitudeSummary, formatGameTime } from "./helpers.js";
 
 /**
@@ -46,8 +46,7 @@ export interface GetRelationshipOutput {
  */
 export const getRelationshipTool = defineSharedTool({
   name: "get_relationship",
-  description:
-    "Get an NPC's current attitude and interaction history with the party.",
+  description: "Get an NPC's current attitude and interaction history with the party.",
   inputSchema: GetRelationshipInputSchema,
 
   handler: async (input, ctx): Promise<GetRelationshipOutput> => {

@@ -6,14 +6,14 @@
  */
 
 import { DynamicStructuredTool } from "@langchain/core/tools";
-import { getRawPrompt, PromptName } from "@rpg-mcp/prompts";
+import { getRawPrompt, PromptName } from "@mythxengine/prompts";
 import type { RPGSubAgent } from "./llm-subagents.js";
 import { resolveModelString } from "../config/llm-config.js";
 
 /**
  * Tool names for the content generator subagent
  *
- * These match the shared tools from @rpg-mcp/tools/generation
+ * These match the shared tools from @mythxengine/tools/generation
  */
 export const CONTENT_GENERATOR_TOOLS = [
   // Content generation tools

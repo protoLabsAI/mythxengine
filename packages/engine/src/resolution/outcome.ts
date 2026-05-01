@@ -2,17 +2,13 @@
  * Outcome determination for three-tier resolution
  */
 
-import type {
-  OutcomeType,
-  OutcomeThresholdsConfig,
-  CriticalsConfig,
-} from "@rpg-mcp/types";
+import type { OutcomeType, OutcomeThresholdsConfig, CriticalsConfig } from "@mythxengine/types";
 import {
   isSuccessful as isSuccessfulType,
   isPartialOrWorse as isPartialOrWorseType,
   outcomeAllowsEffect as outcomeAllowsEffectType,
   outcomeSeverity as outcomeSeverityType,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 // Re-export type utilities for convenience
 export const isSuccessful = isSuccessfulType;

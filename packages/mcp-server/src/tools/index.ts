@@ -2,7 +2,7 @@
  * Tool exports and registry
  */
 
-import type { MCPToolRegistry } from "@rpg-mcp/types";
+import type { MCPToolRegistry } from "@mythxengine/types";
 import { diceTools } from "./dice.js";
 import { characterTools } from "./characters.js";
 import { sessionTools } from "./sessions.js";

@@ -1,7 +1,7 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
-import type { CombatSnapshot, CombatantSnapshot } from "@rpg-mcp/types";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import type { CombatSnapshot, CombatantSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { HPBarSimple } from "./HPBar";
 import { Badge } from "@/components/ui/badge";

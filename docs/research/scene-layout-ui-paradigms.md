@@ -659,7 +659,7 @@ Framer Motion is appropriate.
 
 ```bash
 # If not installed:
-pnpm add framer-motion --filter @rpg-mcp/web
+pnpm add framer-motion --filter @mythxengine/web
 ```
 
 ### The "Fade to Black" SNES Pattern

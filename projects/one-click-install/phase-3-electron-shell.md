@@ -45,7 +45,7 @@ apps/desktop/
 
 ```json
 {
-  "name": "@rpg-mcp/desktop",
+  "name": "@mythxengine/desktop",
   "version": "0.1.0",
   "private": true,
   "main": "dist/main/index.js",
@@ -116,31 +116,31 @@ apps/desktop/
 **File**: `apps/desktop/src/main/index.ts`
 
 ```typescript
-import { app, BrowserWindow, shell } from 'electron';
-import * as path from 'path';
-import isDev from 'electron-is-dev';
-import { startNextServer, stopNextServer } from './server-manager';
-import { initializeDatabase } from './database';
-import { findAvailablePort } from './port-finder';
+import { app, BrowserWindow, shell } from "electron";
+import * as path from "path";
+import isDev from "electron-is-dev";
+import { startNextServer, stopNextServer } from "./server-manager";
+import { initializeDatabase } from "./database";
+import { findAvailablePort } from "./port-finder";
 
 let mainWindow: BrowserWindow | null = null;
 let splashWindow: BrowserWindow | null = null;
 let serverPort: number | null = null;
 
 // Data paths
-const USER_DATA_PATH = app.getPath('userData');
-const DATA_DIR = path.join(USER_DATA_PATH, 'data');
-const DATABASE_PATH = path.join(DATA_DIR, 'rpg-mcp.db');
-const LOGS_PATH = app.getPath('logs');
+const USER_DATA_PATH = app.getPath("userData");
+const DATA_DIR = path.join(USER_DATA_PATH, "data");
+const DATABASE_PATH = path.join(DATA_DIR, "rpg-mcp.db");
+const LOGS_PATH = app.getPath("logs");
 
 // Environment for child processes
 const childEnv = {
   ...process.env,
-  DATABASE_TYPE: 'sqlite',
+  DATABASE_TYPE: "sqlite",
   DATABASE_URL: `file:${DATABASE_PATH}`,
   RPG_MCP_DATA_DIR: DATA_DIR,
-  NEXT_PUBLIC_AGENT_MODE: 'direct',
-  NODE_ENV: 'production',
+  NEXT_PUBLIC_AGENT_MODE: "direct",
+  NODE_ENV: "production",
 };
 
 function createSplashWindow(): BrowserWindow {
@@ -156,7 +156,7 @@ function createSplashWindow(): BrowserWindow {
     },
   });
 
-  splash.loadFile(path.join(__dirname, '../resources/splash.html'));
+  splash.loadFile(path.join(__dirname, "../resources/splash.html"));
   return splash;
 }
 
@@ -168,7 +168,7 @@ function createMainWindow(port: number): BrowserWindow {
     minHeight: 600,
     show: false, // Show after ready
     webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
+      preload: path.join(__dirname, "../preload/index.js"),
       nodeIntegration: false,
       contextIsolation: true,
     },
@@ -177,17 +177,15 @@ function createMainWindow(port: number): BrowserWindow {
   // Open external links in default browser
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
-    return { action: 'deny' };
+    return { action: "deny" };
   });
 
   // Load the app
-  const appUrl = isDev
-    ? `http://localhost:${port}`
-    : `http://localhost:${port}`;
+  const appUrl = isDev ? `http://localhost:${port}` : `http://localhost:${port}`;
 
   win.loadURL(appUrl);
 
-  win.once('ready-to-show', () => {
+  win.once("ready-to-show", () => {
     if (splashWindow) {
       splashWindow.close();
       splashWindow = null;
@@ -196,7 +194,7 @@ function createMainWindow(port: number): BrowserWindow {
     win.focus();
   });
 
-  win.on('closed', () => {
+  win.on("closed", () => {
     mainWindow = null;
   });
 
@@ -204,7 +202,7 @@ function createMainWindow(port: number): BrowserWindow {
 }
 
 async function startup() {
-  console.log('[Electron] Starting RPG MCP Desktop...');
+  console.log("[Electron] Starting RPG MCP Desktop...");
   console.log(`[Electron] User data: ${USER_DATA_PATH}`);
   console.log(`[Electron] Data dir: ${DATA_DIR}`);
 
@@ -225,32 +223,32 @@ async function startup() {
     // Create main window
     mainWindow = createMainWindow(serverPort);
   } catch (error) {
-    console.error('[Electron] Startup failed:', error);
+    console.error("[Electron] Startup failed:", error);
     app.quit();
   }
 }
 
 async function shutdown() {
-  console.log('[Electron] Shutting down...');
+  console.log("[Electron] Shutting down...");
   await stopNextServer();
 }
 
 // App lifecycle
 app.whenReady().then(startup);
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
     app.quit();
   }
 });
 
-app.on('activate', () => {
+app.on("activate", () => {
   if (BrowserWindow.getAllWindows().length === 0 && serverPort) {
     mainWindow = createMainWindow(serverPort);
   }
 });
 
-app.on('before-quit', async (event) => {
+app.on("before-quit", async (event) => {
   event.preventDefault();
   await shutdown();
   app.exit(0);
@@ -262,9 +260,9 @@ app.on('before-quit', async (event) => {
 **File**: `apps/desktop/src/main/server-manager.ts`
 
 ```typescript
-import { spawn, ChildProcess } from 'child_process';
-import * as path from 'path';
-import * as fs from 'fs';
+import { spawn, ChildProcess } from "child_process";
+import * as path from "path";
+import * as fs from "fs";
 
 let serverProcess: ChildProcess | null = null;
 
@@ -273,8 +271,8 @@ const HEALTH_CHECK_TIMEOUT = 30000;
 
 function getServerPath(): string {
   // In packaged app, server is in resources/server
-  const resourcesPath = process.resourcesPath || path.join(__dirname, '../../..');
-  return path.join(resourcesPath, 'server');
+  const resourcesPath = process.resourcesPath || path.join(__dirname, "../../..");
+  return path.join(resourcesPath, "server");
 }
 
 async function waitForServer(port: number): Promise<void> {
@@ -297,12 +295,9 @@ async function waitForServer(port: number): Promise<void> {
   throw new Error(`Server failed to start within ${HEALTH_CHECK_TIMEOUT}ms`);
 }
 
-export async function startNextServer(
-  port: number,
-  env: NodeJS.ProcessEnv
-): Promise<void> {
+export async function startNextServer(port: number, env: NodeJS.ProcessEnv): Promise<void> {
   const serverPath = getServerPath();
-  const serverScript = path.join(serverPath, 'server.js');
+  const serverScript = path.join(serverPath, "server.js");
 
   if (!fs.existsSync(serverScript)) {
     throw new Error(`Server script not found: ${serverScript}`);
@@ -310,29 +305,29 @@ export async function startNextServer(
 
   console.log(`[ServerManager] Starting Next.js server from ${serverPath}`);
 
-  serverProcess = spawn('node', [serverScript], {
+  serverProcess = spawn("node", [serverScript], {
     cwd: serverPath,
     env: {
       ...env,
       PORT: String(port),
-      HOSTNAME: 'localhost',
+      HOSTNAME: "localhost",
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ["ignore", "pipe", "pipe"],
   });
 
-  serverProcess.stdout?.on('data', (data) => {
+  serverProcess.stdout?.on("data", (data) => {
     console.log(`[Next.js] ${data.toString().trim()}`);
   });
 
-  serverProcess.stderr?.on('data', (data) => {
+  serverProcess.stderr?.on("data", (data) => {
     console.error(`[Next.js] ${data.toString().trim()}`);
   });
 
-  serverProcess.on('error', (error) => {
-    console.error('[ServerManager] Process error:', error);
+  serverProcess.on("error", (error) => {
+    console.error("[ServerManager] Process error:", error);
   });
 
-  serverProcess.on('exit', (code, signal) => {
+  serverProcess.on("exit", (code, signal) => {
     console.log(`[ServerManager] Server exited with code ${code}, signal ${signal}`);
     serverProcess = null;
   });
@@ -344,18 +339,18 @@ export async function stopNextServer(): Promise<void> {
   if (!serverProcess) return;
 
   return new Promise((resolve) => {
-    serverProcess!.on('exit', () => {
+    serverProcess!.on("exit", () => {
       serverProcess = null;
       resolve();
     });
 
     // Graceful shutdown
-    serverProcess!.kill('SIGTERM');
+    serverProcess!.kill("SIGTERM");
 
     // Force kill after timeout
     setTimeout(() => {
       if (serverProcess) {
-        serverProcess.kill('SIGKILL');
+        serverProcess.kill("SIGKILL");
         serverProcess = null;
         resolve();
       }
@@ -369,13 +364,10 @@ export async function stopNextServer(): Promise<void> {
 **File**: `apps/desktop/src/main/database.ts`
 
 ```typescript
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from "fs";
+import * as path from "path";
 
-export async function initializeDatabase(
-  dataDir: string,
-  dbPath: string
-): Promise<void> {
+export async function initializeDatabase(dataDir: string, dbPath: string): Promise<void> {
   // Ensure data directory exists
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
@@ -390,7 +382,7 @@ export async function initializeDatabase(
   }
 
   // Create subdirectories for world packs, sessions, etc.
-  const subdirs = ['worlds', 'books', 'rules'];
+  const subdirs = ["worlds", "books", "rules"];
   for (const subdir of subdirs) {
     const subdirPath = path.join(dataDir, subdir);
     if (!fs.existsSync(subdirPath)) {
@@ -405,7 +397,7 @@ export async function initializeDatabase(
 **File**: `apps/desktop/src/main/port-finder.ts`
 
 ```typescript
-import getPort from 'get-port';
+import getPort from "get-port";
 
 export async function findAvailablePort(preferredPort: number): Promise<number> {
   return getPort({ port: [preferredPort, preferredPort + 1, preferredPort + 2] });
@@ -417,13 +409,13 @@ export async function findAvailablePort(preferredPort: number): Promise<number> 
 **File**: `apps/desktop/src/preload/index.ts`
 
 ```typescript
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer } from "electron";
 
 // Expose safe APIs to renderer
-contextBridge.exposeInMainWorld('electronAPI', {
-  getVersion: () => ipcRenderer.invoke('get-version'),
+contextBridge.exposeInMainWorld("electronAPI", {
+  getVersion: () => ipcRenderer.invoke("get-version"),
   getPlatform: () => process.platform,
-  openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
+  openExternal: (url: string) => ipcRenderer.invoke("open-external", url),
 });
 
 // Type declaration for renderer
@@ -445,60 +437,62 @@ declare global {
 ```html
 <!DOCTYPE html>
 <html>
-<head>
-  <meta charset="UTF-8">
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-      color: white;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      -webkit-app-region: drag;
-      border-radius: 12px;
-      overflow: hidden;
-    }
-    .logo {
-      font-size: 48px;
-      margin-bottom: 20px;
-    }
-    .title {
-      font-size: 24px;
-      font-weight: 600;
-      margin-bottom: 30px;
-    }
-    .loader {
-      width: 40px;
-      height: 40px;
-      border: 3px solid rgba(255, 255, 255, 0.1);
-      border-top-color: #e94560;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-    }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-    .status {
-      margin-top: 20px;
-      font-size: 12px;
-      opacity: 0.7;
-    }
-  </style>
-</head>
-<body>
-  <div class="logo">🎲</div>
-  <div class="title">RPG MCP</div>
-  <div class="loader"></div>
-  <div class="status">Starting server...</div>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        color: white;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        -webkit-app-region: drag;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .logo {
+        font-size: 48px;
+        margin-bottom: 20px;
+      }
+      .title {
+        font-size: 24px;
+        font-weight: 600;
+        margin-bottom: 30px;
+      }
+      .loader {
+        width: 40px;
+        height: 40px;
+        border: 3px solid rgba(255, 255, 255, 0.1);
+        border-top-color: #e94560;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .status {
+        margin-top: 20px;
+        font-size: 12px;
+        opacity: 0.7;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="logo">🎲</div>
+    <div class="title">RPG MCP</div>
+    <div class="loader"></div>
+    <div class="status">Starting server...</div>
+  </body>
 </html>
 ```
 
@@ -512,7 +506,7 @@ import { withPayload } from "@payloadcms/next/withPayload";
 
 const nextConfig: NextConfig = {
   // Enable standalone output for Electron bundling
-  output: process.env.ELECTRON_BUILD ? 'standalone' : undefined,
+  output: process.env.ELECTRON_BUILD ? "standalone" : undefined,
   serverExternalPackages: ["@copilotkit/runtime"],
   typescript: {
     ignoreBuildErrors: true,
@@ -527,11 +521,11 @@ export default withPayload(nextConfig);
 **File**: `apps/web/src/app/api/health/route.ts`
 
 ```typescript
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
 
 export async function GET() {
   return NextResponse.json({
-    status: 'ok',
+    status: "ok",
     timestamp: new Date().toISOString(),
   });
 }
@@ -541,13 +535,14 @@ export async function GET() {
 
 The Electron app stores data in platform-appropriate locations:
 
-| Platform | Path |
-|----------|------|
-| macOS | `~/Library/Application Support/RPG MCP/` |
-| Windows | `%APPDATA%/RPG MCP/` |
-| Linux | `~/.config/RPG MCP/` |
+| Platform | Path                                     |
+| -------- | ---------------------------------------- |
+| macOS    | `~/Library/Application Support/RPG MCP/` |
+| Windows  | `%APPDATA%/RPG MCP/`                     |
+| Linux    | `~/.config/RPG MCP/`                     |
 
 Directory structure:
+
 ```
 RPG MCP/
 ├── data/
@@ -581,19 +576,19 @@ pnpm pack  # Creates unpacked app for testing
 
 ## Files to Create
 
-| File | Purpose |
-|------|---------|
-| `apps/desktop/package.json` | Package config |
-| `apps/desktop/tsconfig.main.json` | Main process TS config |
-| `apps/desktop/tsconfig.preload.json` | Preload TS config |
-| `apps/desktop/src/main/index.ts` | Entry point |
-| `apps/desktop/src/main/server-manager.ts` | Next.js management |
-| `apps/desktop/src/main/database.ts` | SQLite setup |
-| `apps/desktop/src/main/port-finder.ts` | Port allocation |
-| `apps/desktop/src/preload/index.ts` | IPC bridge |
-| `apps/desktop/resources/splash.html` | Loading screen |
-| `apps/web/next.config.ts` | Update for standalone |
-| `apps/web/src/app/api/health/route.ts` | Health endpoint |
+| File                                      | Purpose                |
+| ----------------------------------------- | ---------------------- |
+| `apps/desktop/package.json`               | Package config         |
+| `apps/desktop/tsconfig.main.json`         | Main process TS config |
+| `apps/desktop/tsconfig.preload.json`      | Preload TS config      |
+| `apps/desktop/src/main/index.ts`          | Entry point            |
+| `apps/desktop/src/main/server-manager.ts` | Next.js management     |
+| `apps/desktop/src/main/database.ts`       | SQLite setup           |
+| `apps/desktop/src/main/port-finder.ts`    | Port allocation        |
+| `apps/desktop/src/preload/index.ts`       | IPC bridge             |
+| `apps/desktop/resources/splash.html`      | Loading screen         |
+| `apps/web/next.config.ts`                 | Update for standalone  |
+| `apps/web/src/app/api/health/route.ts`    | Health endpoint        |
 
 ## Next Phase
 

@@ -76,6 +76,7 @@ Comprehensive documentation of the RPG MCP web application's user flow, informat
 | ADMIN | `/admin` | Payload CMS (admin only) |
 
 **Key Files**:
+
 - `apps/web/src/app/(frontend)/page.tsx` - Server component
 - `apps/web/src/app/(frontend)/HomeClient.tsx` - Menu logic
 
@@ -106,12 +107,14 @@ Comprehensive documentation of the RPG MCP web application's user flow, informat
 ```
 
 **Sections**:
+
 - **Quick Join**: Enter session code to join existing game
 - **Quick Actions**: Cards linking to Solo, Generate, Worlds
 - **Available Games**: Active multiplayer sessions
 - **Your Sessions**: User's paused sessions
 
 **Key Files**:
+
 - `apps/web/src/app/(frontend)/play/page.tsx`
 - `apps/web/src/app/(frontend)/play/Client.tsx`
 
@@ -122,6 +125,7 @@ Comprehensive documentation of the RPG MCP web application's user flow, informat
 **Layout**: `GameViewport` 4:3 aspect ratio with scanlines
 
 **4-Step Wizard Flow**:
+
 1. **Choose World** - Select from available world packs
 2. **Select Class** - Choose character archetype
 3. **Name Character** - Enter character name
@@ -146,6 +150,7 @@ Comprehensive documentation of the RPG MCP web application's user flow, informat
 **On Submit**: Creates session via API → redirects to `/solo/[sessionId]`
 
 **Key Files**:
+
 - `apps/web/src/app/(frontend)/solo/new/page.tsx`
 - `apps/web/src/app/(frontend)/solo/new/NewSoloClient.tsx`
 - `apps/web/src/components/solo-wizard/` - Wizard step components
@@ -185,6 +190,7 @@ Comprehensive documentation of the RPG MCP web application's user flow, informat
 | Interrupt Overlay | Modal forms (roll tests, combat actions, etc.) |
 
 **Key Files**:
+
 - `apps/web/src/app/(frontend)/solo/[sessionId]/page.tsx`
 - `apps/web/src/app/(frontend)/solo/[sessionId]/Client.tsx`
 - `apps/web/src/components/views/SoloView.tsx`
@@ -216,12 +222,14 @@ Comprehensive documentation of the RPG MCP web application's user flow, informat
 ```
 
 **Flow**:
+
 1. User enters world description or clicks suggestion
 2. API creates pack ID, WebSocket connects for progress
 3. Generation runs through phases (seed, archetypes, monsters, etc.)
 4. On completion → redirects to `/world/[worldId]`
 
 **Key Files**:
+
 - `apps/web/src/app/(frontend)/generate/page.tsx`
 - `apps/web/src/components/generate/` - Input, progress, badges
 
@@ -249,6 +257,7 @@ Comprehensive documentation of the RPG MCP web application's user flow, informat
 ```
 
 **Key Files**:
+
 - `apps/web/src/app/(frontend)/worlds/page.tsx`
 - `apps/web/src/app/(frontend)/worlds/WorldsClient.tsx`
 
@@ -274,10 +283,12 @@ Comprehensive documentation of the RPG MCP web application's user flow, informat
 ```
 
 **Actions**:
+
 - **Start New Session**: Creates UUID → navigates to `/world/[worldId]/session/[sessionId]`
 - **Session List**: Click to resume existing session
 
 **Key Files**:
+
 - `apps/web/src/app/(frontend)/world/[worldId]/page.tsx`
 
 ---
@@ -294,6 +305,7 @@ ViewRouter
 ```
 
 **Key Files**:
+
 - `apps/web/src/app/(frontend)/world/[worldId]/session/[sessionId]/page.tsx`
 - `apps/web/src/app/(frontend)/world/[worldId]/session/[sessionId]/Client.tsx`
 - `apps/web/src/components/views/ViewRouter.tsx`
@@ -302,12 +314,12 @@ ViewRouter
 
 ## View System
 
-| View | Role | Purpose |
-|------|------|---------|
-| `SoloView` | Solo player | Full game interface with AI party support |
-| `GMView` | Game Master | Full control panel, all characters, world controls |
-| `PlayerView` | Individual player | Single character focus, limited controls |
-| `SharedView` | Spectator/TV | Narrative display + party overview |
+| View         | Role              | Purpose                                            |
+| ------------ | ----------------- | -------------------------------------------------- |
+| `SoloView`   | Solo player       | Full game interface with AI party support          |
+| `GMView`     | Game Master       | Full control panel, all characters, world controls |
+| `PlayerView` | Individual player | Single character focus, limited controls           |
+| `SharedView` | Spectator/TV      | Narrative display + party overview                 |
 
 ---
 
@@ -333,33 +345,33 @@ GameSessionLayout (gameplay screens)
 
 ### Layout Components
 
-| Component | Purpose |
-|-----------|---------|
-| `GameMenuLayout` | Menu screens - viewport constraints, frame variants, screen effects |
-| `GameSessionLayout` | Active gameplay - providers, session context |
-| `GameViewport` | Retro CRT-style viewport with aspect ratio (4:3, 16:9) |
-| `SplitLayout` | 3-column game screen (status rail, main, drawer) |
-| `PixelWindow` | Retro-style content containers with title bars |
-| `ScreenFrame` | Visual effects: scanlines, vignette |
+| Component           | Purpose                                                             |
+| ------------------- | ------------------------------------------------------------------- |
+| `GameMenuLayout`    | Menu screens - viewport constraints, frame variants, screen effects |
+| `GameSessionLayout` | Active gameplay - providers, session context                        |
+| `GameViewport`      | Retro CRT-style viewport with aspect ratio (4:3, 16:9)              |
+| `SplitLayout`       | 3-column game screen (status rail, main, drawer)                    |
+| `PixelWindow`       | Retro-style content containers with title bars                      |
+| `ScreenFrame`       | Visual effects: scanlines, vignette                                 |
 
 ---
 
 ## Key Files and Documentation
 
-| File | Purpose |
-|------|---------|
-| `apps/web/src/app/(frontend)/layout.tsx` | Frontend layout with settings providers |
-| `apps/web/src/app/(frontend)/page.tsx` | Landing page (title screen) |
-| `apps/web/src/app/(frontend)/HomeClient.tsx` | Main menu logic |
-| `apps/web/src/app/(frontend)/play/Client.tsx` | Multiplayer lobby |
-| `apps/web/src/app/(frontend)/solo/new/NewSoloClient.tsx` | Solo wizard |
-| `apps/web/src/app/(frontend)/generate/page.tsx` | World generation |
-| `apps/web/src/components/views/SoloView.tsx` | Solo gameplay view |
-| `apps/web/src/components/views/ViewRouter.tsx` | Role-based view selection |
-| `apps/web/src/components/layouts/GameMenuLayout.tsx` | Menu screen layout |
-| `apps/web/src/components/layouts/GameSessionLayout.tsx` | Gameplay layout |
-| `apps/web/src/components/layouts/SplitLayout.tsx` | 3-column layout |
-| `apps/web/src/components/layouts/GameViewport.tsx` | Viewport constraints |
+| File                                                     | Purpose                                 |
+| -------------------------------------------------------- | --------------------------------------- |
+| `apps/web/src/app/(frontend)/layout.tsx`                 | Frontend layout with settings providers |
+| `apps/web/src/app/(frontend)/page.tsx`                   | Landing page (title screen)             |
+| `apps/web/src/app/(frontend)/HomeClient.tsx`             | Main menu logic                         |
+| `apps/web/src/app/(frontend)/play/Client.tsx`            | Multiplayer lobby                       |
+| `apps/web/src/app/(frontend)/solo/new/NewSoloClient.tsx` | Solo wizard                             |
+| `apps/web/src/app/(frontend)/generate/page.tsx`          | World generation                        |
+| `apps/web/src/components/views/SoloView.tsx`             | Solo gameplay view                      |
+| `apps/web/src/components/views/ViewRouter.tsx`           | Role-based view selection               |
+| `apps/web/src/components/layouts/GameMenuLayout.tsx`     | Menu screen layout                      |
+| `apps/web/src/components/layouts/GameSessionLayout.tsx`  | Gameplay layout                         |
+| `apps/web/src/components/layouts/SplitLayout.tsx`        | 3-column layout                         |
+| `apps/web/src/components/layouts/GameViewport.tsx`       | Viewport constraints                    |
 
 ---
 
@@ -367,31 +379,34 @@ GameSessionLayout (gameplay screens)
 
 Component stories are organized in `stories/` directory:
 
-| Category | Components |
-|----------|------------|
+| Category     | Components                                                           |
+| ------------ | -------------------------------------------------------------------- |
 | 2-Foundation | Motion (Buttons, Cards, Cursors), Theme (ColorPalette, GenreEffects) |
-| 3-Primitives | Badge, Button, Card, Icon, Input, Label, Select, etc. |
-| 4-Game | Bars, Controls, Display (CharacterCard, DiceDisplay, etc.), Windows |
-| 5-Forms | CombatActionForm, RollTestForm, SettingsOverlay, etc. |
-| 6-Layouts | GameMenuLayout, GameSessionLayout, SplitLayout |
-| 7-Screens | CombatHUD, DialogueScreen, NarrativeScreen, etc. |
-| 8-Views | GMView, PlayerView, SharedView, SoloView, ViewRouter |
-| 9-Features | Dashboard, PlayHub, SoloWizard, WorldGeneration, WorldLibrary |
+| 3-Primitives | Badge, Button, Card, Icon, Input, Label, Select, etc.                |
+| 4-Game       | Bars, Controls, Display (CharacterCard, DiceDisplay, etc.), Windows  |
+| 5-Forms      | CombatActionForm, RollTestForm, SettingsOverlay, etc.                |
+| 6-Layouts    | GameMenuLayout, GameSessionLayout, SplitLayout                       |
+| 7-Screens    | CombatHUD, DialogueScreen, NarrativeScreen, etc.                     |
+| 8-Views      | GMView, PlayerView, SharedView, SoloView, ViewRouter                 |
+| 9-Features   | Dashboard, PlayHub, SoloWizard, WorldGeneration, WorldLibrary        |
 
 ---
 
 ## Navigation Patterns
 
 ### Primary Navigation
+
 - **Title Screen Menu**: Keyboard-navigable (arrows/W-S), visual cursor
 - **Header Nav**: Links to MENU, STATUS, WORLDS on interior screens
 - **Breadcrumbs**: On world detail pages
 
 ### Transitions
+
 - Menu options specify `transitionStyle`: "scanline", "wipe", "fade"
-- Uses `@rpg-mcp/mythx-theme/motion` for pixel-stepped animations
+- Uses `@mythxengine/mythx-theme/motion` for pixel-stepped animations
 
 ### State Persistence
+
 - Sessions stored in file system (`data/<session-id>.session.json`)
 - World packs in `data/worlds/<pack-id>.world.json`
 - WebSocket for real-time updates during generation and gameplay

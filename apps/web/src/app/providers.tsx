@@ -2,7 +2,7 @@
 
 import { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { GameSnapshot } from "@rpg-mcp/types";
+import type { GameSnapshot } from "@mythxengine/types";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
 import { DialogProvider } from "@/contexts/DialogContext";

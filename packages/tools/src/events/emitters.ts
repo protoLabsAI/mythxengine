@@ -5,7 +5,7 @@
  */
 
 import { randomUUID } from "crypto";
-import type { IEventBus, BusEvent } from "@rpg-mcp/types";
+import type { IEventBus, BusEvent } from "@mythxengine/types";
 import { GameChannels, EventTypes } from "./channels.js";
 
 /**
@@ -283,16 +283,11 @@ export function emitImageGenStarted(
   toolId: string
 ): void {
   const channel = GameChannels.state(sessionId);
-  const event = createEvent(
-    EventTypes.IMAGE_GENERATION_STARTED,
-    channel,
-    payload,
-    {
-      sessionId,
-      sourceType: "tool",
-      sourceId: toolId,
-    }
-  );
+  const event = createEvent(EventTypes.IMAGE_GENERATION_STARTED, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId: toolId,
+  });
   eventBus.publish(channel, event);
 }
 
@@ -322,7 +317,6 @@ export function emitStressChanged(
   });
   eventBus.publish(channel, event);
 }
-
 
 /**
  * Emit a player updated event

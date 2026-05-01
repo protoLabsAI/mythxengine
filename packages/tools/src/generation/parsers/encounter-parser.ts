@@ -12,7 +12,7 @@
  * source.
  */
 
-import { WorldEncounterSchema, type WorldEncounter } from "@rpg-mcp/worlds";
+import { WorldEncounterSchema, type WorldEncounter } from "@mythxengine/worlds";
 import { normalizeRef, normalizeRefs } from "../manifest-helpers.js";
 import {
   extractRequiredTag,

@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import { useGameState } from "@/contexts/GameStateContext";
-import type { CharacterSnapshot, CombatSnapshot, TimeSnapshot, GameSnapshot } from "@rpg-mcp/types";
+import type {
+  CharacterSnapshot,
+  CombatSnapshot,
+  TimeSnapshot,
+  GameSnapshot,
+} from "@mythxengine/types";
 import type { TurnSnapshot } from "@/server/game-loop/turns";
 
 /**

@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, createPlayer, createDefaultAIPersona } from "@rpg-mcp/types";
+import { defineSharedTool, createPlayer, createDefaultAIPersona } from "@mythxengine/types";
 
 /**
  * Input schema for create_player

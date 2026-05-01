@@ -11,7 +11,7 @@
 import { readFile, readdir } from "fs/promises";
 import { join } from "path";
 import { z } from "zod";
-import type { GenerationManifest, ManifestStep } from "@rpg-mcp/types";
+import type { GenerationManifest, ManifestStep } from "@mythxengine/types";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 

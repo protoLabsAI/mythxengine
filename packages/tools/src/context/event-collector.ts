@@ -9,7 +9,7 @@
  * then synced to the frontend via the WebSocket event bus.
  */
 
-import type { IEventBus, BusEvent } from "@rpg-mcp/types";
+import type { IEventBus, BusEvent } from "@mythxengine/types";
 
 /**
  * Extended EventBus that can retrieve collected events

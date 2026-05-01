@@ -1,9 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import {
-  PixelMotion,
-  pixelDurations,
-} from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion, pixelDurations } from "@mythxengine/mythx-theme/motion";
 
 /**
  * PixelMotion is the core wrapper component for pixel-perfect animations.
@@ -212,12 +209,7 @@ export const PixelSnapping: Story = {
 export const DifferentElements: Story = {
   render: () => (
     <div style={{ display: "flex", gap: "24px", alignItems: "center" }}>
-      <PixelMotion
-        as="button"
-        steps="retro4"
-        whileHover={{ scale: 1.05 }}
-        style={baseStyle}
-      >
+      <PixelMotion as="button" steps="retro4" whileHover={{ scale: 1.05 }} style={baseStyle}>
         BUTTON
       </PixelMotion>
 

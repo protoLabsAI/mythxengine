@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
-import { PixelToast } from "@rpg-mcp/mythx-theme";
+import { PixelToast } from "@mythxengine/mythx-theme";
 
 /**
  * PixelToast is a fixed-position toast notification matching the GlyphKit 16-bit aesthetic.

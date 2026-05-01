@@ -6,28 +6,22 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, hasItemizedInventory, type CharacterInventory } from "@rpg-mcp/types";
-
+import {
+  defineSharedTool,
+  hasItemizedInventory,
+  type CharacterInventory,
+} from "@mythxengine/types";
 
 export const BrowseShopInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   characterId: z.string().describe("Character who is shopping"),
-  npcId: z
-    .string()
-    .optional()
-    .describe("NPC ID of the merchant (looked up from world pack)"),
+  npcId: z.string().optional().describe("NPC ID of the merchant (looked up from world pack)"),
   locationId: z
     .string()
     .optional()
     .describe("Location ID to find merchants at (alternative to npcId)"),
-  shopName: z
-    .string()
-    .optional()
-    .describe("Custom shop name (overrides NPC/location name)"),
-  flavor: z
-    .string()
-    .optional()
-    .describe("Flavor text describing the shop atmosphere"),
+  shopName: z.string().optional().describe("Custom shop name (overrides NPC/location name)"),
+  flavor: z.string().optional().describe("Flavor text describing the shop atmosphere"),
 });
 
 export type BrowseShopInput = z.infer<typeof BrowseShopInputSchema>;
@@ -135,17 +129,13 @@ export const browseShopTool = defineSharedTool({
       const rawPack = await ctx.worldPacks.get(session.worldPackId);
       const worldPack = rawPack as ShopWorldPack | null;
       if (worldPack) {
-        const location = (worldPack.locations ?? []).find(
-          (l) => l.id === input.locationId
-        );
+        const location = (worldPack.locations ?? []).find((l) => l.id === input.locationId);
         if (location) {
           shopName = input.shopName ?? `${location.name} Market`;
 
           // Find merchant NPCs at this location
           const merchantNpcs = (worldPack.npcs ?? []).filter(
-            (n) =>
-              n.narrativeRole === "merchant" &&
-              (n.locations ?? []).includes(input.locationId!)
+            (n) => n.narrativeRole === "merchant" && (n.locations ?? []).includes(input.locationId!)
           );
 
           if (merchantNpcs.length > 0) {

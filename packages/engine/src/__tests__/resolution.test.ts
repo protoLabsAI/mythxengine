@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 import { resolveTest } from "../resolution/test.js";
 import { resolveAttack } from "../resolution/combat.js";
 import { createRNG } from "../rng/index.js";
-import type { Character, Enemy, Weapon } from "@rpg-mcp/types";
+import type { Character, Enemy, Weapon } from "@mythxengine/types";
 
 // Test character factory
 function createTestCharacter(overrides: Partial<Character> = {}): Character {

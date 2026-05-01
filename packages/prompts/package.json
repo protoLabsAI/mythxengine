@@ -1,5 +1,5 @@
 {
-  "name": "@rpg-mcp/prompts",
+  "name": "@mythxengine/prompts",
   "version": "0.1.0",
   "description": "RPG MCP agent prompts with Langfuse integration and local markdown fallbacks",
   "type": "module",

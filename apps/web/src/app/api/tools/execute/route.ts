@@ -13,7 +13,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { allSharedTools } from "@rpg-mcp/tools";
+import { allSharedTools } from "@mythxengine/tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 
 // Request body schema

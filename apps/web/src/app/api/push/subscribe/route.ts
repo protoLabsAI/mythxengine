@@ -14,7 +14,7 @@ import {
   findPushSubscription,
   createPushSubscription,
   updatePushSubscriptionAccess,
-} from "@rpg-mcp/storage";
+} from "@mythxengine/storage";
 import { hashEndpoint } from "@/lib/crypto";
 import { isRateLimited, getRetryAfterSeconds } from "@/lib/rateLimit";
 import { z } from "zod";

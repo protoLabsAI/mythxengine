@@ -15,29 +15,38 @@ Auto-generate scene images on location changes and NPC portraits on introduction
 
 ## What Already Exists
 
-| Component | Location | Status |
-|-----------|----------|--------|
-| SDXL image gen service | `services/imagegen/` | Done |
-| WebSocket image pipeline | `apps/web/src/hooks/useImageGen.ts` | Done |
-| MediaStage component | `apps/web/src/components/stage/MediaStage.tsx` | Done |
-| ImageRef type (with prompt/seed) | `packages/worlds/src/schema/world.ts` | Done |
-| EntityImages type | `packages/worlds/src/schema/world.ts` | Done |
-| ImageRole type | `packages/worlds/src/schema/world.ts` | Done |
-| `set_stage("media")` | Phase 1 deliverable | Pending Phase 1 |
-| MediaContent type | `apps/web/src/components/stage/types.ts` | Done |
-| SCENE_ENTERED event | `packages/tools/src/events/channels.ts` | Done |
+| Component                        | Location                                       | Status          |
+| -------------------------------- | ---------------------------------------------- | --------------- |
+| SDXL image gen service           | `services/imagegen/`                           | Done            |
+| WebSocket image pipeline         | `apps/web/src/hooks/useImageGen.ts`            | Done            |
+| MediaStage component             | `apps/web/src/components/stage/MediaStage.tsx` | Done            |
+| ImageRef type (with prompt/seed) | `packages/worlds/src/schema/world.ts`          | Done            |
+| EntityImages type                | `packages/worlds/src/schema/world.ts`          | Done            |
+| ImageRole type                   | `packages/worlds/src/schema/world.ts`          | Done            |
+| `set_stage("media")`             | Phase 1 deliverable                            | Pending Phase 1 |
+| MediaContent type                | `apps/web/src/components/stage/types.ts`       | Done            |
+| SCENE_ENTERED event              | `packages/tools/src/events/channels.ts`        | Done            |
 
 ### Image Schema (Already Defined)
+
 ```typescript
 type ImageRole = "portrait" | "fullBody" | "icon" | "banner" | "scene" | "token";
-type ImageEntityType = "world" | "archetype" | "npc" | "monster" | "location" | "item" | "encounter" | "faction";
+type ImageEntityType =
+  | "world"
+  | "archetype"
+  | "npc"
+  | "monster"
+  | "location"
+  | "item"
+  | "encounter"
+  | "faction";
 
 interface ImageRef {
   mediaId?: string;
   url?: string;
   alt: string;
-  prompt?: string;   // Generation prompt for reproducibility
-  seed?: number;      // RNG seed for reproducibility
+  prompt?: string; // Generation prompt for reproducibility
+  seed?: number; // RNG seed for reproducibility
 }
 
 interface EntityImages {
@@ -59,6 +68,7 @@ interface EntityImages {
 **Goal**: Agent-callable tool to generate scene images on location changes
 
 **Tasks**:
+
 - [ ] Create `packages/tools/src/imagegen/generate-scene-image.ts`
   - Accept: `sessionId`, `locationId` (optional), `prompt` (optional), `style` (optional)
   - If `locationId` provided: look up location from world pack, use its `images.scene.prompt` or generate prompt from location description + world aesthetic
@@ -77,13 +87,15 @@ interface EntityImages {
   ```
 
 **Files**:
+
 - `packages/tools/src/imagegen/generate-scene-image.ts` (new)
 - `packages/tools/src/events/channels.ts` (extend)
 - `packages/tools/src/index.ts` (extend)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/tools build
+pnpm --filter @mythxengine/tools build
 ```
 
 ---
@@ -93,6 +105,7 @@ pnpm --filter @rpg-mcp/tools build
 **Goal**: Generate portraits when NPCs are introduced
 
 **Tasks**:
+
 - [ ] Create `packages/tools/src/imagegen/generate-portrait.ts`
   - Accept: `sessionId`, `npcId`, `style` (optional)
   - Look up NPC from world pack or session state
@@ -110,12 +123,14 @@ pnpm --filter @rpg-mcp/tools build
   - Cache key: `npc:{npcId}:portrait`
 
 **Files**:
+
 - `packages/tools/src/imagegen/generate-portrait.ts` (new)
 - `packages/tools/src/index.ts` (extend)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/tools build
+pnpm --filter @mythxengine/tools build
 ```
 
 ---
@@ -125,6 +140,7 @@ pnpm --filter @rpg-mcp/tools build
 **Goal**: Automatically generate scene images when the player moves to a new location
 
 **Tasks**:
+
 - [ ] Add location change detection in agent prompt
   - When agent narrates entering a new location → call `generate_scene_image`
   - Instruction: "When the party arrives at a new location, generate a scene image FIRST, then narrate"
@@ -139,14 +155,16 @@ pnpm --filter @rpg-mcp/tools build
   - Never block narrative on image generation
 
 **Files**:
+
 - `packages/prompts/src/raw/deep-agent/image-generation.md` (new)
 - `packages/prompts/src/langfuse-executor.ts` (extend)
 - `packages/agents/src/rpg-deep-agent.ts` (extend)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/prompts build
-pnpm --filter @rpg-mcp/agents build
+pnpm --filter @mythxengine/prompts build
+pnpm --filter @mythxengine/agents build
 ```
 
 ---
@@ -156,6 +174,7 @@ pnpm --filter @rpg-mcp/agents build
 **Goal**: Verify end-to-end image generation flow
 
 **Tasks**:
+
 - [ ] Unit test: `generate_scene_image` tool with mocked SDXL service
 - [ ] Unit test: `generate_portrait` tool with mocked SDXL service
 - [ ] Unit test: Style prompt generation from world aesthetic
@@ -166,10 +185,12 @@ pnpm --filter @rpg-mcp/agents build
   - Verify graceful fallback when imagegen service is down
 
 **Files**:
+
 - `packages/tools/src/imagegen/__tests__/generate-scene-image.test.ts` (new)
 - `packages/tools/src/imagegen/__tests__/generate-portrait.test.ts` (new)
 
 **Verification**:
+
 ```bash
 pnpm test
 pnpm build
@@ -180,6 +201,7 @@ pnpm build
 ## Deliverables
 
 ### Code
+
 - [ ] `generate_scene_image` shared tool
 - [ ] `generate_portrait` shared tool
 - [ ] Image generation agent prompt
@@ -188,6 +210,7 @@ pnpm build
 - [ ] Tests passing
 
 ### Documentation
+
 - [ ] CLAUDE.md updated with image generation tools
 - [ ] World pack image prompt best practices
 
@@ -195,11 +218,11 @@ pnpm build
 
 ## Risk Mitigation
 
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| Image generation too slow (>10s) | MEDIUM | Show placeholder, don't block narration |
-| SDXL service unavailable | LOW | Graceful skip, log warning |
-| Poor image quality from auto-prompts | LOW | Iterate on style presets, allow manual prompts |
+| Risk                                 | Impact | Mitigation                                     |
+| ------------------------------------ | ------ | ---------------------------------------------- |
+| Image generation too slow (>10s)     | MEDIUM | Show placeholder, don't block narration        |
+| SDXL service unavailable             | LOW    | Graceful skip, log warning                     |
+| Poor image quality from auto-prompts | LOW    | Iterate on style presets, allow manual prompts |
 
 ---
 
@@ -220,6 +243,7 @@ Before marking Phase 3 complete:
 ## Reference
 
 **Existing Code**:
+
 - `services/imagegen/` — SDXL Docker service
 - `apps/web/src/hooks/useImageGen.ts` — WebSocket image gen hook
 - `apps/web/src/components/stage/MediaStage.tsx` — Media display component

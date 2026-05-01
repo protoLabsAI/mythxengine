@@ -1,11 +1,11 @@
 /**
- * Minimal type declarations for @rpg-mcp/agents
+ * Minimal type declarations for @mythxengine/agents
  *
  * Full type generation causes OOM due to LangChain types.
  * This file exports only the types needed by consumers.
  */
 
-import type { WorldContentPack, WorldSeed } from "@rpg-mcp/worlds";
+import type { WorldContentPack, WorldSeed } from "@mythxengine/worlds";
 
 // ============================================================================
 // World Generation Types
@@ -83,9 +83,9 @@ export function setProgressPublisher(publisher: ProgressPublisher | null): void;
 // System Prompt Assembly
 //
 // Re-exported from system-prompt.ts via index.ts. Declared here for the
-// `@rpg-mcp/agents` (default) entry's manual types (the package skips
+// `@mythxengine/agents` (default) entry's manual types (the package skips
 // tsup-generated dts to dodge LangChain OOM). For consumers importing from
-// the `@rpg-mcp/agents/system-prompt` subpath, see system-prompt.d.ts.
+// the `@mythxengine/agents/system-prompt` subpath, see system-prompt.d.ts.
 // ============================================================================
 
 export type GamePhase = "session-selection" | "world-creation" | "character-creation" | "gameplay";

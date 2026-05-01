@@ -12,12 +12,14 @@ Implemented CopilotKit frontend actions for structured game event rendering, Gly
 ## Background/Context
 
 ### Problem Statement
+
 - Tool results were filtered from chat via `isToolResult()` but not rendered nicely
 - Frontend actions were limited to only `showSuggestions` and `confirmAction`
 - GameStateContext only did HTTP fetch, didn't subscribe to real-time events
 - MCP uses `nullEventBus` (no-op); LangGraph agents run in separate deployment
 
 ### Solution Approach
+
 1. Create CopilotKit frontend actions for rich tool result rendering
 2. Add `pendingEvents` to agent state for event synchronization
 3. Implement event consumer hooks for agent state → GameStateContext
@@ -26,6 +28,7 @@ Implemented CopilotKit frontend actions for structured game event rendering, Gly
 ## Current State
 
 ### Completed
+
 - [x] GlyphKit UI audit for main pages (landing, generate, session)
 - [x] Created 6 game event card components (DiceRoll, TestOutcome, AttackResult, CharacterUpdate, StressChange, ClockTick)
 - [x] Created `useGameEventActions` hook registering 6 CopilotKit frontend actions
@@ -38,6 +41,7 @@ Implemented CopilotKit frontend actions for structured game event rendering, Gly
 - [x] Build passes
 
 ### Remaining
+
 - [ ] Agent-side: Tools need to populate `pendingEvents` in state
 - [ ] Agent-side: Agent needs to call frontend actions after tool execution
 - [ ] WebSocket server needs to emit events from tools
@@ -48,6 +52,7 @@ Implemented CopilotKit frontend actions for structured game event rendering, Gly
 ### Event Flow Architecture
 
 **Primary Path: CopilotKit Agent State Sync**
+
 ```
 Agent → Tool → pendingEvents in state → CopilotKit sync → useAgentEventConsumer → GameStateContext
                                                                                        ↓
@@ -57,6 +62,7 @@ Agent → Frontend Action → CopilotKit render → Game Event Card in Chat
 ```
 
 **Fallback Path: WebSocket EventBus (for server-side events)**
+
 ```
 Server → EventBus → WebSocket → useGameStateSync → GameStateContext
 ```
@@ -64,46 +70,53 @@ Server → EventBus → WebSocket → useGameStateSync → GameStateContext
 ### Event Architecture Decision
 
 **Primary: `useCoAgent` (CopilotKit agent state sync)**
+
 - Used for all events originating from LangGraph agent execution
 - Events flow through `pendingEvents` array in agent state
 - Processed by `useAgentEventConsumer` hook
 - Provides guaranteed delivery as part of agent state machine
 
 **Fallback: `useGameStateSync` (WebSocket EventBus)**
+
 - Used for server-initiated events not triggered by agent
 - Examples: External API updates, admin broadcasts, time-based triggers
 - Provides real-time updates independent of agent activity
 
 **Deduplication Strategy:**
 The `useAgentEventConsumer` hook tracks processed events using a composite key:
+
 ```typescript
 const eventKey = `${event.type}-${event.timestamp}-${index}`;
 ```
 
 This includes:
+
 - Event type (e.g., "DICE_ROLLED")
 - Timestamp (ISO string)
 - Array index (for ordering within same timestamp)
 
 For additional robustness, consider adding:
+
 - Stable event IDs generated server-side
 - Source tags ("agent" vs "websocket") to prevent cross-path duplicates
 
 ### Frontend Actions
+
 The agent can call these actions to render rich UI components:
 
-| Action | Component | Purpose |
-|--------|-----------|---------|
-| `showDiceRoll` | DiceRollCard | Animated dice display |
-| `showTestOutcome` | TestOutcomeCard | Test result with position/effect |
-| `showAttackResult` | AttackResultCard | Attack with damage and HP bar |
-| `showCharacterUpdate` | CharacterUpdateCard | HP/condition changes |
-| `showStressChange` | StressChangeCard | Stress bar updates |
-| `showClockTick` | ClockTickCard | Clock progression |
+| Action                | Component           | Purpose                          |
+| --------------------- | ------------------- | -------------------------------- |
+| `showDiceRoll`        | DiceRollCard        | Animated dice display            |
+| `showTestOutcome`     | TestOutcomeCard     | Test result with position/effect |
+| `showAttackResult`    | AttackResultCard    | Attack with damage and HP bar    |
+| `showCharacterUpdate` | CharacterUpdateCard | HP/condition changes             |
+| `showStressChange`    | StressChangeCard    | Stress bar updates               |
+| `showClockTick`       | ClockTickCard       | Clock progression                |
 
 ### Validated Action Pattern
 
 All frontend actions now use a centralized `useValidatedAction` wrapper that:
+
 1. Generates CopilotKit parameters from Zod schema
 2. Validates args at runtime before rendering
 3. Provides type-safe render function with validated data
@@ -119,6 +132,7 @@ useValidatedAction({
 ```
 
 ### Agent State Changes
+
 ```typescript
 // packages/types/src/snapshots.ts - Discriminated union for type safety
 export const GameEventForSyncSchema = z.union([
@@ -146,17 +160,17 @@ pendingEvents: Annotation<GameEventForSync[]>({
 
 ## Key Files and Documentation
 
-| File | Purpose |
-|------|---------|
-| `apps/web/src/components/game-events/` | 6 game event card components |
-| `apps/web/src/hooks/use-game-event-actions.tsx` | CopilotKit action registration with Zod validation |
-| `apps/web/src/hooks/use-agent-event-consumer.ts` | Agent state → GameStateContext bridge (primary) |
-| `apps/web/src/hooks/use-game-state-sync.ts` | WebSocket → GameStateContext bridge (fallback) |
-| `apps/web/src/contexts/GameStateContext.tsx` | Game state reducer with HP/stress update actions |
-| `packages/types/src/snapshots.ts` | GameEventForSync discriminated union, AgentState |
-| `packages/agents/src/graph/state.ts` | RPGAgentStateAnnotation with pendingEvents reset |
-| `packages/prompts/src/raw/deep-agent/system.md` | Agent instructions for frontend actions |
-| `packages/tools/src/events/channels.ts` | Event types (36+ types) |
+| File                                             | Purpose                                            |
+| ------------------------------------------------ | -------------------------------------------------- |
+| `apps/web/src/components/game-events/`           | 6 game event card components                       |
+| `apps/web/src/hooks/use-game-event-actions.tsx`  | CopilotKit action registration with Zod validation |
+| `apps/web/src/hooks/use-agent-event-consumer.ts` | Agent state → GameStateContext bridge (primary)    |
+| `apps/web/src/hooks/use-game-state-sync.ts`      | WebSocket → GameStateContext bridge (fallback)     |
+| `apps/web/src/contexts/GameStateContext.tsx`     | Game state reducer with HP/stress update actions   |
+| `packages/types/src/snapshots.ts`                | GameEventForSync discriminated union, AgentState   |
+| `packages/agents/src/graph/state.ts`             | RPGAgentStateAnnotation with pendingEvents reset   |
+| `packages/prompts/src/raw/deep-agent/system.md`  | Agent instructions for frontend actions            |
+| `packages/tools/src/events/channels.ts`          | Event types (36+ types)                            |
 
 ## Acceptance Criteria
 
@@ -184,16 +198,18 @@ pendingEvents: Annotation<GameEventForSync[]>({
 ## Next Steps
 
 1. **Update tool handlers** to add events to `pendingEvents` in agent state:
+
    ```typescript
    // In tool handler after execution
    state.pendingEvents.push({
      type: "DICE_ROLLED",
      timestamp: new Date().toISOString(),
-     payload: { expression, rolls, total }
+     payload: { expression, rolls, total },
    });
    ```
 
 2. **Agent prompt behavior** - ensure agent calls frontend actions:
+
    ```
    After calling roll_dice, call showDiceRoll action with the results
    ```
@@ -212,14 +228,16 @@ pendingEvents: Annotation<GameEventForSync[]>({
 
 **TODO: Create GitHub issue to track this**
 
-**Issue:** The `PixelMotion` component from `@rpg-mcp/mythx-theme/motion` doesn't properly accept the `type` prop when rendering as a button element.
+**Issue:** The `PixelMotion` component from `@mythxengine/mythx-theme/motion` doesn't properly accept the `type` prop when rendering as a button element.
 
 **Affected Components:**
+
 - `DashboardTabs.tsx` - Uses `<PixelMotion as="button" type="button" ...>`
 - `JoinCodeInput.tsx` - Uses `<PixelMotion as="button" type="submit" ...>`
 - `WorldFilters.tsx` - Uses `<PixelMotion as="button" type="button" ...>`
 
 **Proposed Solutions:**
+
 1. Update `PixelMotion` type definitions for polymorphic component pattern
 2. Add explicit type overloads for common `as` values (button, a, div)
 3. Use a wrapper component that forwards button props

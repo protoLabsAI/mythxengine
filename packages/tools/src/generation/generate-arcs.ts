@@ -7,7 +7,7 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { formatManifestInline, getRecommendedCount, type WorldTier } from "./manifest-helpers.js";
 
 export const GenerateArcsInputSchema = z.object({

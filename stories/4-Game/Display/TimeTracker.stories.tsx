@@ -1,10 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState, useEffect } from "react";
-import {
-  TimeTracker,
-  TimeTrackerInline,
-} from "@/components/game/TimeTracker";
-import type { TimeSnapshot } from "@rpg-mcp/types";
+import { TimeTracker, TimeTrackerInline } from "@/components/game/TimeTracker";
+import type { TimeSnapshot } from "@mythxengine/types";
 
 /**
  * TimeTracker displays game time with day/night indication.
@@ -195,25 +192,29 @@ export const InteractiveTime: Story = {
         <TimeTracker time={time} variant="detailed" />
 
         <div className="flex gap-2">
-          <button type="button"
+          <button
+            type="button"
             onClick={() => advanceTime(30)}
             className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
           >
             +30 min
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => advanceTime(60)}
             className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
           >
             +1 hour
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => advanceTime(360)}
             className="px-3 py-1 text-xs bg-purple-600 text-white rounded hover:bg-purple-700"
           >
             +6 hours
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => setTime({ day: 1, hour: 8, minute: 0 })}
             className="px-3 py-1 text-xs bg-gray-600 text-white rounded hover:bg-gray-700"
           >
@@ -221,9 +222,7 @@ export const InteractiveTime: Story = {
           </button>
         </div>
 
-        <div className="text-xs text-gray-500">
-          Click buttons to advance time and see animation
-        </div>
+        <div className="text-xs text-gray-500">Click buttons to advance time and see animation</div>
       </div>
     );
   },
@@ -266,20 +265,17 @@ export const AutoAdvancing: Story = {
       <div className="space-y-4">
         <TimeTracker time={time} variant="detailed" />
 
-        <button type="button"
+        <button
+          type="button"
           onClick={() => setRunning(!running)}
           className={`px-4 py-2 text-sm rounded ${
-            running
-              ? "bg-red-600 hover:bg-red-700"
-              : "bg-green-600 hover:bg-green-700"
+            running ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"
           } text-white`}
         >
           {running ? "Stop" : "Start"} Time
         </button>
 
-        <div className="text-xs text-gray-500">
-          Watch time advance through different periods
-        </div>
+        <div className="text-xs text-gray-500">Watch time advance through different periods</div>
       </div>
     );
   },
@@ -301,12 +297,12 @@ export const Inline: Story = {
   render: () => (
     <div className="space-y-4">
       <p className="text-sm text-gray-300">
-        The party sets out at <TimeTrackerInline time={createTime(3, 8, 0)} /> to
-        begin their journey.
+        The party sets out at <TimeTrackerInline time={createTime(3, 8, 0)} /> to begin their
+        journey.
       </p>
       <p className="text-sm text-gray-300">
-        They arrive at the tavern at <TimeTrackerInline time={createTime(3, 20, 30)} />,
-        exhausted from the road.
+        They arrive at the tavern at <TimeTrackerInline time={createTime(3, 20, 30)} />, exhausted
+        from the road.
       </p>
       <p className="text-sm text-gray-300">
         The ritual must be completed by <TimeTrackerInline time={createTime(5, 0, 0)} />.
@@ -322,14 +318,10 @@ export const SessionHeader: Story = {
   render: () => (
     <div className="p-4 bg-gray-800 rounded-lg w-80">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-medium text-gray-200">
-          The Haunted Manor
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200">The Haunted Manor</h3>
         <TimeTracker time={createTime(1, 22, 45)} variant="compact" />
       </div>
-      <p className="text-xs text-gray-400">
-        Session 3 - Investigation continues...
-      </p>
+      <p className="text-xs text-gray-400">Session 3 - Investigation continues...</p>
     </div>
   ),
 };
@@ -349,9 +341,7 @@ export const GMTimePanel: Story = {
 
     return (
       <div className="p-4 bg-gray-800 rounded-lg w-72">
-        <h3 className="text-sm font-medium text-gray-200 mb-3">
-          Time Tracker
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200 mb-3">Time Tracker</h3>
 
         <TimeTracker time={currentTime} variant="default" />
 
@@ -359,10 +349,7 @@ export const GMTimePanel: Story = {
           <div className="text-xs text-gray-500 uppercase mb-2">Deadlines</div>
           <div className="space-y-2">
             {deadlines.map((deadline, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between text-xs"
-              >
+              <div key={i} className="flex items-center justify-between text-xs">
                 <span className="text-gray-400">{deadline.name}</span>
                 <TimeTrackerInline time={deadline.time} />
               </div>
@@ -399,17 +386,10 @@ export const DayNightCycle: Story = {
 
     return (
       <div className="p-4 bg-gray-800 rounded-lg">
-        <h3 className="text-sm font-medium text-gray-200 mb-4">
-          24-Hour Cycle
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200 mb-4">24-Hour Cycle</h3>
         <div className="grid grid-cols-4 gap-3">
           {times.map((time, i) => (
-            <TimeTracker
-              key={i}
-              time={time}
-              variant="compact"
-              animate={false}
-            />
+            <TimeTracker key={i} time={time} variant="compact" animate={false} />
           ))}
         </div>
       </div>

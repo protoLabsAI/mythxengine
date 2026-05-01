@@ -5,8 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import { createRNG, rollDice } from "@rpg-mcp/engine";
+import { defineSharedTool } from "@mythxengine/types";
+import { createRNG, rollDice } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitDiceRolled } from "../events/emitters.js";
 
@@ -14,9 +14,7 @@ import { emitDiceRolled } from "../events/emitters.js";
  * Input schema for roll_dice
  */
 export const RollDiceInputSchema = z.object({
-  expression: z
-    .string()
-    .describe("Dice expression like '2d6+3', 'd20', '1d8-1'"),
+  expression: z.string().describe("Dice expression like '2d6+3', 'd20', '1d8-1'"),
   sessionId: z
     .string()
     .optional()

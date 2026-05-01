@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Character, type Enemy } from "@rpg-mcp/types";
+import { defineSharedTool, type Character, type Enemy } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { getCombatant } from "./helpers.js";
@@ -15,9 +15,7 @@ import { getCombatant } from "./helpers.js";
  */
 export const EndCombatInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  outcome: z
-    .enum(["victory", "defeat", "fled"])
-    .describe("Combat outcome"),
+  outcome: z.enum(["victory", "defeat", "fled"]).describe("Combat outcome"),
 });
 
 export type EndCombatInput = z.infer<typeof EndCombatInputSchema>;

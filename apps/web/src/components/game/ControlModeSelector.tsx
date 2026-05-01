@@ -8,7 +8,7 @@
  */
 
 import { cn } from "@/lib/utils";
-import { Icon } from "@rpg-mcp/mythx-theme";
+import { Icon } from "@mythxengine/mythx-theme";
 
 /**
  * Control mode types

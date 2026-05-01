@@ -13,7 +13,7 @@ import type {
   IWorldPackManager,
   IEventBus,
   GetRulesFunction,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 /**
  * Configuration for creating a LangGraph context
@@ -37,9 +37,7 @@ export interface LangGraphContextConfig {
  * @param config - The context configuration
  * @returns ToolContext configured for LangGraph
  */
-export function createLangGraphContext(
-  config: LangGraphContextConfig
-): ToolContext {
+export function createLangGraphContext(config: LangGraphContextConfig): ToolContext {
   return {
     sessions: config.sessions,
     worldPacks: config.worldPacks,
@@ -71,10 +69,7 @@ export function createLangGraphContextFactory(
  */
 export function createInMemoryEventBus(): IEventBus {
   const subscribers = new Map<string, Set<(event: unknown) => void>>();
-  const patternSubscribers = new Map<
-    string,
-    Set<(channel: string, event: unknown) => void>
-  >();
+  const patternSubscribers = new Map<string, Set<(channel: string, event: unknown) => void>>();
 
   return {
     publish<T>(channel: string, event: T): void {
@@ -104,10 +99,7 @@ export function createInMemoryEventBus(): IEventBus {
       }
     },
 
-    subscribe<T>(
-      channel: string,
-      handler: (event: T) => void
-    ): () => void {
+    subscribe<T>(channel: string, handler: (event: T) => void): () => void {
       if (!subscribers.has(channel)) {
         subscribers.set(channel, new Set());
       }
@@ -122,10 +114,7 @@ export function createInMemoryEventBus(): IEventBus {
       };
     },
 
-    psubscribe<T>(
-      pattern: string,
-      handler: (channel: string, event: T) => void
-    ): () => void {
+    psubscribe<T>(pattern: string, handler: (channel: string, event: T) => void): () => void {
       if (!patternSubscribers.has(pattern)) {
         patternSubscribers.set(pattern, new Set());
       }
@@ -167,11 +156,7 @@ function matchPattern(pattern: string, channel: string): boolean {
       // Try to match the next pattern part against remaining channel parts
       const nextPattern = patternParts[pi + 1];
       while (ci < channelParts.length) {
-        if (
-          nextPattern === "*" ||
-          nextPattern === channelParts[ci] ||
-          nextPattern === "**"
-        ) {
+        if (nextPattern === "*" || nextPattern === channelParts[ci] || nextPattern === "**") {
           break;
         }
         ci++;

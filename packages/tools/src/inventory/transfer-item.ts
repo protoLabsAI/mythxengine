@@ -11,7 +11,7 @@ import {
   hasInventorySpace,
   type CharacterInventory,
   type Item,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 import { findEquippedSlotForItem, generateItemId } from "./helpers.js";
 

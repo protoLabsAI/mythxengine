@@ -2,15 +2,15 @@
  * Portable Clues types
  */
 
-import type { GameTime } from "@rpg-mcp/types";
+import type { GameTime } from "@mythxengine/types";
 
 /** Clue significance levels */
 export const SIGNIFICANCE_LEVELS = ["minor", "moderate", "major", "critical"] as const;
-export type SignificanceLevel = typeof SIGNIFICANCE_LEVELS[number];
+export type SignificanceLevel = (typeof SIGNIFICANCE_LEVELS)[number];
 
 /** Source types */
 export const SOURCE_TYPES = ["npc", "location", "document", "observation", "item"] as const;
-export type SourceType = typeof SOURCE_TYPES[number];
+export type SourceType = (typeof SOURCE_TYPES)[number];
 
 /**
  * Suggested source for a clue
@@ -107,7 +107,7 @@ export function checkPrerequisites(
 
   // Check required evidence
   if (clue.prerequisites.requiredEvidence) {
-    const allEvidence = investigations.flatMap(i => i.evidence.map(e => e.id));
+    const allEvidence = investigations.flatMap((i) => i.evidence.map((e) => e.id));
     for (const evidenceId of clue.prerequisites.requiredEvidence) {
       if (!allEvidence.includes(evidenceId)) {
         return { available: false, reason: `Missing evidence: ${evidenceId}` };

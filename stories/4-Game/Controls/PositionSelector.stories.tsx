@@ -5,7 +5,7 @@ import {
   EffectSelector,
   PositionEffectSelector,
 } from "@/components/game/PositionSelector";
-import type { Position, EffectLevel } from "@rpg-mcp/types";
+import type { Position, EffectLevel } from "@mythxengine/types";
 
 /**
  * PositionSelector allows GM to set position (risk level) before a roll.
@@ -54,11 +54,7 @@ export const Default: Story = {
 
     return (
       <div className="w-72">
-        <PositionSelector
-          value={position}
-          onChange={setPosition}
-          showDescriptions
-        />
+        <PositionSelector value={position} onChange={setPosition} showDescriptions />
       </div>
     );
   },
@@ -87,20 +83,12 @@ export const Variants: Story = {
 
         <div>
           <div className="text-xs text-gray-400 mb-2">Compact (Inline)</div>
-          <PositionSelector
-            value={position}
-            onChange={setPosition}
-            variant="compact"
-          />
+          <PositionSelector value={position} onChange={setPosition} variant="compact" />
         </div>
 
         <div>
           <div className="text-xs text-gray-400 mb-2">Buttons</div>
-          <PositionSelector
-            value={position}
-            onChange={setPosition}
-            variant="buttons"
-          />
+          <PositionSelector value={position} onChange={setPosition} variant="buttons" />
         </div>
       </div>
     );
@@ -117,11 +105,7 @@ export const ControlledPosition: Story = {
     return (
       <div className="w-72">
         <div className="text-xs text-gray-400 mb-2">Controlled - Safe Approach</div>
-        <PositionSelector
-          value={position}
-          onChange={setPosition}
-          showDescriptions
-        />
+        <PositionSelector value={position} onChange={setPosition} showDescriptions />
       </div>
     );
   },
@@ -137,11 +121,7 @@ export const RiskyPosition: Story = {
     return (
       <div className="w-72">
         <div className="text-xs text-gray-400 mb-2">Risky - Standard Stakes</div>
-        <PositionSelector
-          value={position}
-          onChange={setPosition}
-          showDescriptions
-        />
+        <PositionSelector value={position} onChange={setPosition} showDescriptions />
       </div>
     );
   },
@@ -157,11 +137,7 @@ export const DesperatePosition: Story = {
     return (
       <div className="w-72">
         <div className="text-xs text-gray-400 mb-2">Desperate - High Stakes</div>
-        <PositionSelector
-          value={position}
-          onChange={setPosition}
-          showDescriptions
-        />
+        <PositionSelector value={position} onChange={setPosition} showDescriptions />
       </div>
     );
   },
@@ -174,16 +150,9 @@ export const Disabled: Story = {
   render: () => (
     <div className="space-y-4">
       <div className="w-72">
-        <PositionSelector
-          value="risky"
-          onChange={() => {}}
-          disabled
-          showDescriptions
-        />
+        <PositionSelector value="risky" onChange={() => {}} disabled showDescriptions />
       </div>
-      <div className="text-xs text-gray-500">
-        Disabled during roll resolution
-      </div>
+      <div className="text-xs text-gray-500">Disabled during roll resolution</div>
     </div>
   ),
 };
@@ -202,30 +171,18 @@ export const EffectSelectorStory: EffectStory = {
         <div>
           <div className="text-xs text-gray-400 mb-2">Default (Cards)</div>
           <div className="w-72">
-            <EffectSelector
-              value={effect}
-              onChange={setEffect}
-              showDescriptions
-            />
+            <EffectSelector value={effect} onChange={setEffect} showDescriptions />
           </div>
         </div>
 
         <div>
           <div className="text-xs text-gray-400 mb-2">Compact</div>
-          <EffectSelector
-            value={effect}
-            onChange={setEffect}
-            variant="compact"
-          />
+          <EffectSelector value={effect} onChange={setEffect} variant="compact" />
         </div>
 
         <div>
           <div className="text-xs text-gray-400 mb-2">Buttons</div>
-          <EffectSelector
-            value={effect}
-            onChange={setEffect}
-            variant="buttons"
-          />
+          <EffectSelector value={effect} onChange={setEffect} variant="buttons" />
         </div>
       </div>
     );
@@ -285,9 +242,7 @@ export const RollSetupPanel: CombinedStory = {
 
     return (
       <div className="p-4 bg-gray-800 rounded-lg w-80">
-        <h3 className="text-sm font-medium text-gray-200 mb-4">
-          Roll Setup
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200 mb-4">Roll Setup</h3>
 
         <div className="mb-4">
           <div className="text-xs text-gray-500 mb-1">Skill</div>
@@ -306,7 +261,10 @@ export const RollSetupPanel: CombinedStory = {
           onEffectChange={setEffect}
         />
 
-        <button type="button" className="w-full mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+        <button
+          type="button"
+          className="w-full mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+        >
           Roll d20 + 5
         </button>
       </div>
@@ -332,11 +290,7 @@ export const QuickSelection: Story = {
       <div className="p-4 bg-gray-800 rounded-lg">
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-300">Position:</span>
-          <PositionSelector
-            value={position}
-            onChange={setPosition}
-            variant="buttons"
-          />
+          <PositionSelector value={position} onChange={setPosition} variant="buttons" />
         </div>
       </div>
     );
@@ -358,21 +312,13 @@ export const WithContext: Story = {
 
     return (
       <div className="p-4 bg-gray-800 rounded-lg w-80">
-        <h3 className="text-sm font-medium text-gray-200 mb-3">
-          Sneaking Past Guards
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200 mb-3">Sneaking Past Guards</h3>
 
-        <PositionSelector
-          value={position}
-          onChange={setPosition}
-          showDescriptions
-        />
+        <PositionSelector value={position} onChange={setPosition} showDescriptions />
 
         <div className="mt-4 p-3 bg-gray-900/50 rounded">
           <div className="text-xs text-gray-500 mb-1">Current Context</div>
-          <p className="text-sm text-gray-300">
-            {contextExamples[position]}
-          </p>
+          <p className="text-sm text-gray-300">{contextExamples[position]}</p>
         </div>
       </div>
     );
@@ -404,9 +350,7 @@ export const CombinationsGrid: Story = {
 
     return (
       <div className="p-4 bg-gray-800 rounded-lg">
-        <h3 className="text-sm font-medium text-gray-200 mb-4">
-          Position × Effect Matrix
-        </h3>
+        <h3 className="text-sm font-medium text-gray-200 mb-4">Position × Effect Matrix</h3>
 
         <div className="grid grid-cols-4 gap-2 text-xs">
           <div />

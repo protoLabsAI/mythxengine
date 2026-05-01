@@ -12,7 +12,7 @@ import type {
   DamageModification,
   OutcomeType,
   Position,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import { calculateDamage } from "./damage.js";
@@ -58,16 +58,11 @@ function isCharacter(combatant: Character | Enemy): combatant is Character {
 /**
  * Get skill bonus for combat
  */
-function getCombatSkillBonus(
-  combatant: Character | Enemy,
-  skillName?: string
-): number {
+function getCombatSkillBonus(combatant: Character | Enemy, skillName?: string): number {
   if (!skillName) return 0;
   if (!isCharacter(combatant)) return 0; // Enemies don't have skills
 
-  const skill = combatant.skills.find(
-    (s) => s.name.toLowerCase() === skillName.toLowerCase()
-  );
+  const skill = combatant.skills.find((s) => s.name.toLowerCase() === skillName.toLowerCase());
   return skill?.bonus ?? 0;
 }
 
@@ -89,9 +84,10 @@ function getAttackConditionMod(combatant: Character | Enemy): number {
 /**
  * Get advantage/disadvantage sources from attacker conditions
  */
-function getAttackAdvantage(
-  attacker: Character | Enemy
-): { advantageSources: string[]; disadvantageSources: string[] } {
+function getAttackAdvantage(attacker: Character | Enemy): {
+  advantageSources: string[];
+  disadvantageSources: string[];
+} {
   const advantageSources: string[] = [];
   const disadvantageSources: string[] = [];
 
@@ -245,20 +241,14 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   const conditionAdvantage = getAttackAdvantage(attacker);
 
   // Combine explicit and condition-based advantage sources
-  const allAdvantageSources = [
-    ...advantageSources,
-    ...conditionAdvantage.advantageSources,
-  ];
+  const allAdvantageSources = [...advantageSources, ...conditionAdvantage.advantageSources];
   const allDisadvantageSources = [
     ...disadvantageSources,
     ...conditionAdvantage.disadvantageSources,
   ];
 
   // Calculate net advantage state
-  const advantageState = calculateNetAdvantage(
-    allAdvantageSources,
-    allDisadvantageSources
-  );
+  const advantageState = calculateNetAdvantage(allAdvantageSources, allDisadvantageSources);
 
   // Roll attack with advantage/disadvantage
   const attackRoll = rollWithAdvantage("d20", rng, advantageState);

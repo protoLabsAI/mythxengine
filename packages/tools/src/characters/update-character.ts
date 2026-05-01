@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Condition, type Trauma } from "@rpg-mcp/types";
+import { defineSharedTool, type Condition, type Trauma } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCharacterUpdated, emitTraumaGained } from "../events/emitters.js";
 

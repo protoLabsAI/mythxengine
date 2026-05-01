@@ -13,7 +13,7 @@ import {
   FLASHBACK_COST,
 } from "../resolution/stress.js";
 import { createRNG } from "../rng/index.js";
-import type { Character } from "@rpg-mcp/types";
+import type { Character } from "@mythxengine/types";
 
 // Test character factory
 function createTestCharacter(overrides: Partial<Character> = {}): Character {

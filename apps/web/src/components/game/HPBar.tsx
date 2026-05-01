@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelHealthBar } from "@rpg-mcp/mythx-theme/motion";
+import { PixelHealthBar } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 
 /**

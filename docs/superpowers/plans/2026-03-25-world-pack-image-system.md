@@ -6,7 +6,7 @@
 
 **Architecture:** WorldMediaManager stores images on disk at `data/worlds/<packId>/media/`. Shared imagegen tools check the cache before generating. The Node-side handler routes saves to world or session media based on the presence of entityId+worldPackId in the payload. A new `generate_world_images` tool pre-bakes archetype portraits during world creation.
 
-**Tech Stack:** TypeScript, @rpg-mcp/storage (FileMediaManager pattern), @rpg-mcp/tools (defineSharedTool), Next.js API routes, pixelgen HTTP API
+**Tech Stack:** TypeScript, @mythxengine/storage (FileMediaManager pattern), @mythxengine/tools (defineSharedTool), Next.js API routes, pixelgen HTTP API
 
 **Spec:** `docs/superpowers/specs/2026-03-25-world-pack-image-system-design.md`
 
@@ -228,7 +228,7 @@ Expected: ALL PASS
 
 - [ ] **Step 6: Build storage package**
 
-Run: `pnpm --filter @rpg-mcp/storage build`
+Run: `pnpm --filter @mythxengine/storage build`
 Expected: Clean build
 
 - [ ] **Step 7: Commit**
@@ -394,7 +394,7 @@ This one is fine — no "vibrant colors". No change needed.
 
 - [ ] **Step 5: Build and type check**
 
-Run: `pnpm --filter @rpg-mcp/tools build && npx tsc --noEmit -p apps/web/tsconfig.json`
+Run: `pnpm --filter @mythxengine/tools build && npx tsc --noEmit -p apps/web/tsconfig.json`
 Expected: Clean build
 
 - [ ] **Step 6: Commit**
@@ -464,7 +464,7 @@ In `apps/web/src/lib/sqlite-tool-context.ts`:
 Add import:
 
 ```typescript
-import { WorldMediaManager } from "@rpg-mcp/storage";
+import { WorldMediaManager } from "@mythxengine/storage";
 import { DATA_DIR } from "./data-paths";
 ```
 
@@ -497,7 +497,7 @@ export function createSqliteToolContext(options?: { getRules?: GetRulesFunction 
 
 - [ ] **Step 3: Build types package and type check web**
 
-Run: `pnpm --filter @rpg-mcp/types build && pnpm --filter @rpg-mcp/tools build && npx tsc --noEmit -p apps/web/tsconfig.json`
+Run: `pnpm --filter @mythxengine/types build && pnpm --filter @mythxengine/tools build && npx tsc --noEmit -p apps/web/tsconfig.json`
 Expected: Clean build
 
 - [ ] **Step 4: Commit**
@@ -585,7 +585,7 @@ Same pattern. Check `WorldMediaManager` for entityType="item" + itemId. Return c
 
 - [ ] **Step 4: Build and type check**
 
-Run: `pnpm --filter @rpg-mcp/tools build && npx tsc --noEmit -p apps/web/tsconfig.json`
+Run: `pnpm --filter @mythxengine/tools build && npx tsc --noEmit -p apps/web/tsconfig.json`
 Expected: Clean build
 
 - [ ] **Step 5: Commit**
@@ -610,7 +610,7 @@ Update the Node imagegen handler to save to world pack media when entityId+world
 At the top of `handler.ts`:
 
 ```typescript
-import { FileMediaManager, WorldMediaManager } from "@rpg-mcp/storage";
+import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
 // ...
 const mediaManager = new FileMediaManager(DATA_DIR);
 const worldMediaManager = new WorldMediaManager(DATA_DIR);
@@ -675,7 +675,7 @@ Create the pre-bake tool that generates archetype portraits during world creatio
 
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { DEFAULT_NEGATIVE_PROMPT, RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 
 const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
@@ -841,7 +841,7 @@ In `apps/web/src/lib/active-tools.ts`, add `"generate_world_images"` to the `"wo
 
 - [ ] **Step 4: Build and type check**
 
-Run: `pnpm --filter @rpg-mcp/tools build && npx tsc --noEmit -p apps/web/tsconfig.json`
+Run: `pnpm --filter @mythxengine/tools build && npx tsc --noEmit -p apps/web/tsconfig.json`
 Expected: Clean build
 
 - [ ] **Step 5: Commit**
@@ -871,7 +871,7 @@ Expected: All tests pass including new WorldMediaManager tests
 
 - [ ] **Step 3: Run tools type check**
 
-Run: `pnpm --filter @rpg-mcp/tools typecheck`
+Run: `pnpm --filter @mythxengine/tools typecheck`
 Expected: Clean
 
 - [ ] **Step 4: Run web type check**

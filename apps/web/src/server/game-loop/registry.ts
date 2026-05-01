@@ -5,7 +5,7 @@
  * Built once at startup from allSharedTools.
  */
 
-import { allSharedTools } from "@rpg-mcp/tools";
+import { allSharedTools } from "@mythxengine/tools";
 
 /**
  * A shared tool with erased generic types for registry storage.

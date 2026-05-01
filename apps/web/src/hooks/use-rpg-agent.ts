@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useGameChat, type UseGameChatReturn } from "./use-game-chat";
 
 // Re-export for convenience
-export type { AgentState as RPGAgentState } from "@rpg-mcp/types";
+export type { AgentState as RPGAgentState } from "@mythxengine/types";
 
 /**
  * Return type for useRpgAgent hook

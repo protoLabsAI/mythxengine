@@ -4,8 +4,8 @@
  * POST /api/chat
  *
  * Vercel AI SDK v6
- * streamText()-based route. Uses the same shared tools from @rpg-mcp/tools
- * and the same system prompt assembly from @rpg-mcp/prompts.
+ * streamText()-based route. Uses the same shared tools from @mythxengine/tools
+ * and the same system prompt assembly from @mythxengine/prompts.
  *
  * Request body:
  * - messages: AI SDK UIMessage array (from useChat's DefaultChatTransport)
@@ -25,7 +25,7 @@
  */
 
 import { streamText, stepCountIs, convertToModelMessages } from "ai";
-import { allSharedTools } from "@rpg-mcp/tools";
+import { allSharedTools } from "@mythxengine/tools";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
@@ -35,7 +35,7 @@ import {
   buildSystemPromptParts,
   detectGamePhase,
   type GamePhase,
-} from "@rpg-mcp/agents/system-prompt";
+} from "@mythxengine/agents/system-prompt";
 import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
 

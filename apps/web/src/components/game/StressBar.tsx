@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -175,12 +175,7 @@ export interface StressControlProps extends Omit<StressBarProps, "onClick"> {
   onChange?: (newValue: number) => void;
 }
 
-export function StressControl({
-  current,
-  max = 9,
-  onChange,
-  ...props
-}: StressControlProps) {
+export function StressControl({ current, max = 9, onChange, ...props }: StressControlProps) {
   const handleClick = (index: number) => {
     if (!onChange) return;
     // Click on filled segment removes it, click on empty adds up to it

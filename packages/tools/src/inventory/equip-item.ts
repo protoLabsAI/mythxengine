@@ -13,7 +13,7 @@ import {
   type CharacterInventory,
   type EquipmentSlot,
   EquipmentSlotSchema,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 
 /**
@@ -90,9 +90,7 @@ export const equipItemTool = defineSharedTool({
 
     // Validate slot is appropriate for item type
     if (!isValidSlotForItem(item, input.slot)) {
-      throw new Error(
-        `Cannot equip ${item.type} '${item.name}' to ${input.slot} slot`
-      );
+      throw new Error(`Cannot equip ${item.type} '${item.name}' to ${input.slot} slot`);
     }
 
     // Check for two-handed weapons
@@ -106,7 +104,9 @@ export const equipItemTool = defineSharedTool({
       // Two-handed weapons need both mainHand and offHand clear
       if (input.slot === "mainHand" && inventory.equipped.offHand) {
         if (!input.unequipExisting) {
-          throw new Error("Two-handed weapon requires empty off-hand. Set unequipExisting=true or unequip off-hand first.");
+          throw new Error(
+            "Two-handed weapon requires empty off-hand. Set unequipExisting=true or unequip off-hand first."
+          );
         }
         // Will unequip off-hand below
       }
@@ -152,7 +152,12 @@ export const equipItemTool = defineSharedTool({
     }
 
     // Handle two-handed: also unequip off-hand if equipping to main hand
-    if (item.type === "weapon" && "twoHanded" in item && item.twoHanded && input.slot === "mainHand") {
+    if (
+      item.type === "weapon" &&
+      "twoHanded" in item &&
+      item.twoHanded &&
+      input.slot === "mainHand"
+    ) {
       const offHandItemId = inventory.equipped.offHand;
       if (offHandItemId) {
         const offHandItem = getInventoryItem(inventory, offHandItemId);

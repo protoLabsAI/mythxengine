@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot } from "@mythxengine/types";
 
 /**
  * Agent state payload received via WebSocket events.
  *
- * Matches the AgentState type from @rpg-mcp/types but the payload
+ * Matches the AgentState type from @mythxengine/types but the payload
  * comes over the wire as a generic object.
  */
 export interface AgentStatePayload {

@@ -3,14 +3,11 @@
  *
  * Creates a ToolContext for the game loop service using:
  * - SQLite-backed session and world pack managers (shared singleton)
- * - EventBus adapter bridging @rpg-mcp/types IEventBus to our EventBusProvider
+ * - EventBus adapter bridging @mythxengine/types IEventBus to our EventBusProvider
  */
 
-import type { ToolContext, IEventBus, BusEvent, GetRulesFunction } from "@rpg-mcp/types";
-import {
-  getSessionManager,
-  getWorldPackManager,
-} from "../../lib/sqlite-tool-context";
+import type { ToolContext, IEventBus, BusEvent, GetRulesFunction } from "@mythxengine/types";
+import { getSessionManager, getWorldPackManager } from "../../lib/sqlite-tool-context";
 import { getEventBus } from "../eventBus";
 
 /**

@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type GameTime } from "@rpg-mcp/types";
+import { defineSharedTool, type GameTime } from "@mythxengine/types";
 import { type Lead, getSituations, getAllLeads } from "./helpers.js";
 
 /**
@@ -21,9 +21,7 @@ export const GetAvailableLeadsInputSchema = z.object({
     .describe("Filter by prominence level"),
 });
 
-export type GetAvailableLeadsInput = z.infer<
-  typeof GetAvailableLeadsInputSchema
->;
+export type GetAvailableLeadsInput = z.infer<typeof GetAvailableLeadsInputSchema>;
 
 /**
  * Output type for get_available_leads
@@ -89,10 +87,7 @@ function checkPrerequisites(
     const { after, before } = lead.prerequisites.timeWindow;
 
     if (after) {
-      if (
-        gameTime.day < after.day ||
-        (gameTime.day === after.day && gameTime.hour < after.hour)
-      ) {
+      if (gameTime.day < after.day || (gameTime.day === after.day && gameTime.hour < after.hour)) {
         return {
           available: false,
           reason: `Not yet available (after Day ${after.day}, ${after.hour}:00)`,
@@ -152,11 +147,7 @@ export const getAvailableLeadsTool = defineSharedTool({
       }
 
       // Check prerequisites
-      const prereqCheck = checkPrerequisites(
-        lead,
-        session.flags,
-        session.gameTime
-      );
+      const prereqCheck = checkPrerequisites(lead, session.flags, session.gameTime);
       if (!prereqCheck.available) {
         return false;
       }
@@ -169,8 +160,7 @@ export const getAvailableLeadsTool = defineSharedTool({
       // Filter by location - simplified single conditional
       if (
         input.locationId &&
-        (lead.discovery.method !== "location" ||
-          lead.discovery.sourceId !== input.locationId)
+        (lead.discovery.method !== "location" || lead.discovery.sourceId !== input.locationId)
       ) {
         return false;
       }
@@ -178,8 +168,7 @@ export const getAvailableLeadsTool = defineSharedTool({
       // Filter by NPC - simplified single conditional
       if (
         input.npcId &&
-        (lead.discovery.method !== "npc" ||
-          lead.discovery.sourceId !== input.npcId)
+        (lead.discovery.method !== "npc" || lead.discovery.sourceId !== input.npcId)
       ) {
         return false;
       }

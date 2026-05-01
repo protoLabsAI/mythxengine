@@ -11,7 +11,7 @@ import { createMCPServer, startMCPServer } from "./server.js";
 import { createToolRegistry } from "./tools/index.js";
 import { createResourceHandler } from "./resources/index.js";
 
-const SERVER_NAME = "rpg-mcp";
+const SERVER_NAME = "mythxengine";
 const SERVER_VERSION = "0.1.0";
 
 async function main() {

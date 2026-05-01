@@ -16,39 +16,43 @@ Wire the existing interrupt UI system and turn-based tools to support all interr
 ## What Already Exists
 
 ### Interrupt Frontend (Complete)
-| Component | Location | Status |
-|-----------|----------|--------|
-| InterruptOverlay | `apps/web/src/components/interrupts/InterruptOverlay.tsx` | Done |
-| InterruptRouter | `apps/web/src/components/interrupts/InterruptRouter.tsx` | Done |
-| InterruptContext | `apps/web/src/contexts/InterruptContext.tsx` | Done |
-| 9 interrupt forms | `apps/web/src/components/interrupts/forms/` | Done |
-| EventBus integration | INTERRUPT_REQUEST/RESPONSE/TIMEOUT/CANCEL | Done |
+
+| Component            | Location                                                  | Status |
+| -------------------- | --------------------------------------------------------- | ------ |
+| InterruptOverlay     | `apps/web/src/components/interrupts/InterruptOverlay.tsx` | Done   |
+| InterruptRouter      | `apps/web/src/components/interrupts/InterruptRouter.tsx`  | Done   |
+| InterruptContext     | `apps/web/src/contexts/InterruptContext.tsx`              | Done   |
+| 9 interrupt forms    | `apps/web/src/components/interrupts/forms/`               | Done   |
+| EventBus integration | INTERRUPT_REQUEST/RESPONSE/TIMEOUT/CANCEL                 | Done   |
 
 ### InterruptTypes Already Defined
+
 - `PROPOSE_ACTION`, `CHOOSE_COMBAT_ACTION`, `ROLL_TEST`
 - `CONFIRMATION`, `SELECTION`, `FREE_TEXT`
 - `PUSH_ROLL`, `RESIST_CONSEQUENCE`, `SET_POSITION_EFFECT`
 
 ### Turn Tools (Complete)
-| Tool | Location | Status |
-|------|----------|--------|
-| `start_turns` | `packages/tools/src/turns/start-turns.ts` | Done |
-| `advance_turn` | `packages/tools/src/turns/advance-turn.ts` | Done |
-| `end_turns` | `packages/tools/src/turns/end-turns.ts` | Done |
-| `get_current_turn` | `packages/tools/src/turns/get-current-turn.ts` | Done |
-| `request_player_input` | `packages/tools/src/turns/request-player-input.ts` | Done |
-| `get_ai_player_context` | `packages/tools/src/turns/get-ai-player-context.ts` | Done |
-| `submit_ai_player_action` | `packages/tools/src/turns/submit-ai-player-action.ts` | Done |
-| `submit_player_action` | `packages/tools/src/turns/submit-player-action.ts` | Done |
+
+| Tool                      | Location                                              | Status |
+| ------------------------- | ----------------------------------------------------- | ------ |
+| `start_turns`             | `packages/tools/src/turns/start-turns.ts`             | Done   |
+| `advance_turn`            | `packages/tools/src/turns/advance-turn.ts`            | Done   |
+| `end_turns`               | `packages/tools/src/turns/end-turns.ts`               | Done   |
+| `get_current_turn`        | `packages/tools/src/turns/get-current-turn.ts`        | Done   |
+| `request_player_input`    | `packages/tools/src/turns/request-player-input.ts`    | Done   |
+| `get_ai_player_context`   | `packages/tools/src/turns/get-ai-player-context.ts`   | Done   |
+| `submit_ai_player_action` | `packages/tools/src/turns/submit-ai-player-action.ts` | Done   |
+| `submit_player_action`    | `packages/tools/src/turns/submit-player-action.ts`    | Done   |
 
 ### AI Control Modes (Complete)
-| Component | Location | Status |
-|-----------|----------|--------|
-| ControlModeSelector | `apps/web/src/components/game/ControlModeSelector.tsx` | Done |
-| AISuggestionsPanel | `apps/web/src/components/game/AISuggestionsPanel.tsx` | Done |
-| useAISuggestions hook | `apps/web/src/hooks/use-ai-suggestions.ts` | Done |
-| useParticipantContext | `apps/web/src/hooks/use-participant-context.ts` | Done |
-| assist-mode prompt | `packages/prompts/src/raw/deep-agent/assist-mode.md` | Done |
+
+| Component             | Location                                               | Status |
+| --------------------- | ------------------------------------------------------ | ------ |
+| ControlModeSelector   | `apps/web/src/components/game/ControlModeSelector.tsx` | Done   |
+| AISuggestionsPanel    | `apps/web/src/components/game/AISuggestionsPanel.tsx`  | Done   |
+| useAISuggestions hook | `apps/web/src/hooks/use-ai-suggestions.ts`             | Done   |
+| useParticipantContext | `apps/web/src/hooks/use-participant-context.ts`        | Done   |
+| assist-mode prompt    | `packages/prompts/src/raw/deep-agent/assist-mode.md`   | Done   |
 
 ---
 
@@ -59,6 +63,7 @@ Wire the existing interrupt UI system and turn-based tools to support all interr
 **Goal**: Define interrupt routing patterns and create coordinator logic in the agent
 
 **Tasks**:
+
 - [ ] Create `packages/agents/src/interrupt-coordinator.ts`
   - Define `InterruptPattern` type: `SINGLE_PLAYER | ALL_SIMULTANEOUS | ALL_SEQUENTIAL`
   - `coordinateInterrupt(pattern, participants, interrupt)` function
@@ -69,25 +74,27 @@ Wire the existing interrupt UI system and turn-based tools to support all interr
 - [ ] Create interrupt pattern config per interrupt type:
   ```typescript
   const INTERRUPT_PATTERNS: Record<InterruptType, InterruptPattern> = {
-    PROPOSE_ACTION: "SINGLE_PLAYER",       // One player decides their action
+    PROPOSE_ACTION: "SINGLE_PLAYER", // One player decides their action
     CHOOSE_COMBAT_ACTION: "SINGLE_PLAYER", // Current combatant only
-    ROLL_TEST: "SINGLE_PLAYER",            // Character being tested
-    CONFIRMATION: "SINGLE_PLAYER",         // Who needs to confirm
-    SELECTION: "SINGLE_PLAYER",            // Who needs to select
-    FREE_TEXT: "SINGLE_PLAYER",            // Who provides input
-    PUSH_ROLL: "SINGLE_PLAYER",            // Character pushing
-    RESIST_CONSEQUENCE: "SINGLE_PLAYER",   // Character resisting
+    ROLL_TEST: "SINGLE_PLAYER", // Character being tested
+    CONFIRMATION: "SINGLE_PLAYER", // Who needs to confirm
+    SELECTION: "SINGLE_PLAYER", // Who needs to select
+    FREE_TEXT: "SINGLE_PLAYER", // Who provides input
+    PUSH_ROLL: "SINGLE_PLAYER", // Character pushing
+    RESIST_CONSEQUENCE: "SINGLE_PLAYER", // Character resisting
     SET_POSITION_EFFECT: "ALL_SIMULTANEOUS", // GM + player negotiate
   };
   ```
 - [ ] Add timeout configuration: default 30s for human, 5s for AI
 
 **Files**:
+
 - `packages/agents/src/interrupt-coordinator.ts` (new)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/agents build
+pnpm --filter @mythxengine/agents build
 ```
 
 ---
@@ -97,6 +104,7 @@ pnpm --filter @rpg-mcp/agents build
 **Goal**: AI party members auto-respond to interrupts in solo mode
 
 **Tasks**:
+
 - [ ] Extend `packages/agents/src/ai-player-subagent.ts` (or create if not exists)
   - Accept interrupt context (type, prompt, choices, character state)
   - Use AI persona traits (`playstyle`, `talkativeness`, `personalityNotes`) to inform response
@@ -117,14 +125,16 @@ pnpm --filter @rpg-mcp/agents build
   - Add small delay (0.5-2s) for natural feel (don't instant-respond)
 
 **Files**:
+
 - `packages/agents/src/ai-player-subagent.ts` (extend/create)
 - `packages/prompts/src/raw/deep-agent/ai-player-response.md` (new)
 - `packages/agents/src/rpg-deep-agent.ts` (wire subagent)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/agents test
-pnpm --filter @rpg-mcp/agents build
+pnpm --filter @mythxengine/agents test
+pnpm --filter @mythxengine/agents build
 ```
 
 ---
@@ -134,15 +144,21 @@ pnpm --filter @rpg-mcp/agents build
 **Goal**: Graceful handling when players don't respond
 
 **Tasks**:
+
 - [ ] Add default response generation per interrupt type:
   ```typescript
   function getDefaultResponse(type: InterruptType, context: InterruptContext): InterruptResponse {
     switch (type) {
-      case "CHOOSE_COMBAT_ACTION": return { action: "defend" };
-      case "PROPOSE_ACTION": return { action: "wait and observe" };
-      case "PUSH_ROLL": return { push: false };
-      case "RESIST_CONSEQUENCE": return { resist: false };
-      case "CONFIRMATION": return { confirmed: false };
+      case "CHOOSE_COMBAT_ACTION":
+        return { action: "defend" };
+      case "PROPOSE_ACTION":
+        return { action: "wait and observe" };
+      case "PUSH_ROLL":
+        return { push: false };
+      case "RESIST_CONSEQUENCE":
+        return { resist: false };
+      case "CONFIRMATION":
+        return { confirmed: false };
       // etc.
     }
   }
@@ -155,12 +171,14 @@ pnpm --filter @rpg-mcp/agents build
   - Wire timeout event → coordinator → default response
 
 **Files**:
+
 - `packages/agents/src/interrupt-coordinator.ts` (extend)
 - `packages/agents/src/defaults.ts` (new)
 
 **Verification**:
+
 ```bash
-pnpm --filter @rpg-mcp/agents test
+pnpm --filter @mythxengine/agents test
 ```
 
 ---
@@ -170,6 +188,7 @@ pnpm --filter @rpg-mcp/agents test
 **Goal**: End-to-end solo mode with AI party responding to interrupts
 
 **Tasks**:
+
 - [ ] Integration test: solo combat round
   - Agent starts combat → interrupts fire for each party member
   - Human player gets UI interrupt → responds
@@ -185,11 +204,13 @@ pnpm --filter @rpg-mcp/agents test
 - [ ] Update `CLAUDE.md` with interrupt patterns documentation
 
 **Files**:
+
 - `packages/agents/src/__tests__/interrupt-coordinator.test.ts` (new)
 - `packages/agents/src/__tests__/ai-player-subagent.test.ts` (new)
 - `CLAUDE.md` (update)
 
 **Verification**:
+
 ```bash
 pnpm test
 pnpm build
@@ -200,16 +221,19 @@ pnpm build
 ## Deliverables
 
 ### Code
+
 - [ ] InterruptCoordinator with 3 pattern types
 - [ ] AI player subagent auto-response
 - [ ] Default/timeout response handling
 - [ ] Tests passing
 
 ### Documentation
+
 - [ ] Interrupt pattern documentation in CLAUDE.md
 - [ ] AI player behavior guide
 
 ### Verification Artifacts
+
 - [ ] Unit tests for coordinator and subagent
 - [ ] Manual playtest: solo combat works end-to-end
 - [ ] Build succeeds
@@ -219,11 +243,11 @@ pnpm build
 
 ## Risk Mitigation
 
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| AI player latency >5s | HIGH | Use Haiku model for AI player subagent |
-| AI responses feel robotic | MEDIUM | Persona-driven prompts, small delays |
-| Interrupt race conditions | MEDIUM | Sequential coordinator with locks |
+| Risk                      | Impact | Mitigation                             |
+| ------------------------- | ------ | -------------------------------------- |
+| AI player latency >5s     | HIGH   | Use Haiku model for AI player subagent |
+| AI responses feel robotic | MEDIUM | Persona-driven prompts, small delays   |
+| Interrupt race conditions | MEDIUM | Sequential coordinator with locks      |
 
 ---
 
@@ -245,6 +269,7 @@ Before marking Phase 2 complete:
 ## Reference
 
 **Existing Code**:
+
 - `apps/web/src/contexts/InterruptContext.tsx` — Frontend interrupt state
 - `apps/web/src/components/interrupts/` — All interrupt form components
 - `packages/tools/src/turns/` — 8 turn management tools

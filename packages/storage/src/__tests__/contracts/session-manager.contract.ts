@@ -5,7 +5,7 @@
  * Pass a factory function to run against any implementation.
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import type { ISessionManager } from "@rpg-mcp/types";
+import type { ISessionManager } from "@mythxengine/types";
 import { createTestSession, createComplexSession } from "../fixtures.js";
 
 export interface SessionManagerFactory {

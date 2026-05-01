@@ -5,25 +5,27 @@ Design patterns and architectural decisions used in this MCP server.
 ## Package Dependency Graph
 
 ```
-@rpg-mcp/types          Zero external deps (only zod for schemas)
+@mythxengine/types          Zero external deps (only zod for schemas)
      ↑
-@rpg-mcp/engine         Pure logic, depends only on types
+@mythxengine/engine         Pure logic, depends only on types
      ↑
-@rpg-mcp/tools          Transport-agnostic tools with adapters
+@mythxengine/tools          Transport-agnostic tools with adapters
      ↑
      ├─────────────────────────────────────────────────┐
      │                                                 │
-@rpg-mcp/mcp-server     I/O: MCP protocol, files   @rpg-mcp/agents    LangGraph agents
+@mythxengine/mcp-server     I/O: MCP protocol, files   @mythxengine/agents    LangGraph agents
                                                        ↑
-                                                   @rpg-mcp/prompts    Langfuse-tracked prompts
+                                                   @mythxengine/prompts    Langfuse-tracked prompts
 ```
 
 Additional packages:
-- `@rpg-mcp/worlds` - World pack schemas (depends on types)
-- `@rpg-mcp/prompts` - System prompts with Langfuse integration (standalone)
-- `@rpg-mcp/agents` - LangGraph deep agents (depends on tools, prompts)
+
+- `@mythxengine/worlds` - World pack schemas (depends on types)
+- `@mythxengine/prompts` - System prompts with Langfuse integration (standalone)
+- `@mythxengine/agents` - LangGraph deep agents (depends on tools, prompts)
 
 This layering ensures:
+
 - Types are reusable everywhere
 - Engine is fully testable without mocks
 - Tools work with MCP, LangGraph, or any future transport
@@ -38,21 +40,21 @@ The engine package contains **pure functions** with no I/O:
 ```typescript
 // Good: Pure function, all deps passed in
 function rollInitiative(combatants: Combatant[], rng: RNG): string[] {
-  const results = combatants.map(c => ({
+  const results = combatants.map((c) => ({
     id: c.id,
-    roll: rollDice("d20", rng).total + c.abilities.AGI
+    roll: rollDice("d20", rng).total + c.abilities.AGI,
   }));
-  return results.sort((a, b) => b.roll - a.roll).map(r => r.id);
+  return results.sort((a, b) => b.roll - a.roll).map((r) => r.id);
 }
 
 // Bad: Side effects, hard to test
 function rollInitiative(combatants: Combatant[]): string[] {
-  const results = combatants.map(c => ({
+  const results = combatants.map((c) => ({
     id: c.id,
-    roll: Math.floor(Math.random() * 20) + 1 + c.abilities.AGI  // Non-deterministic!
+    roll: Math.floor(Math.random() * 20) + 1 + c.abilities.AGI, // Non-deterministic!
   }));
-  fs.writeFileSync('log.txt', JSON.stringify(results));  // Side effect!
-  return results.sort((a, b) => b.roll - a.roll).map(r => r.id);
+  fs.writeFileSync("log.txt", JSON.stringify(results)); // Side effect!
+  return results.sort((a, b) => b.roll - a.roll).map((r) => r.id);
 }
 ```
 
@@ -71,9 +73,9 @@ All randomness flows through a seeded RNG:
 
 ```typescript
 interface RNG {
-  random(): number;           // 0 to 1
+  random(): number; // 0 to 1
   integer(min: number, max: number): number;
-  getState(): number;         // For persistence
+  getState(): number; // For persistence
 }
 
 // Create from seed
@@ -96,11 +98,11 @@ await saveSession(session);
 
 ```typescript
 function mulberry32(seed: number): () => number {
-  return function() {
-    let t = seed += 0x6D2B79F5;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  return function () {
+    let t = (seed += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 ```
@@ -109,12 +111,12 @@ function mulberry32(seed: number): () => number {
 
 ## Shared Tool Pattern
 
-Tools are defined once in `@rpg-mcp/tools` and adapted for different transports:
+Tools are defined once in `@mythxengine/tools` and adapted for different transports:
 
 ```typescript
 // packages/tools/src/dice/roll-dice.ts
 import { z } from "zod";
-import type { SharedToolDefinition, ToolContext } from "@rpg-mcp/types";
+import type { SharedToolDefinition, ToolContext } from "@mythxengine/types";
 
 export const RollDiceInputSchema = z.object({
   expression: z.string().describe("Dice expression like '2d6+3'"),
@@ -124,13 +126,11 @@ export const RollDiceInputSchema = z.object({
 export const rollDiceTool: SharedToolDefinition<typeof RollDiceInputSchema, RollDiceOutput> = {
   name: "roll_dice",
   description: "Roll dice using standard notation",
-  inputSchema: RollDiceInputSchema,  // Zod is single source of truth
-  emits: ["DICE_ROLLED"],             // Optional: events emitted
+  inputSchema: RollDiceInputSchema, // Zod is single source of truth
+  emits: ["DICE_ROLLED"], // Optional: events emitted
   handler: async (input, ctx) => {
     // ctx provides storage and event bus
-    const session = input.sessionId
-      ? await ctx.sessions.get(input.sessionId)
-      : null;
+    const session = input.sessionId ? await ctx.sessions.get(input.sessionId) : null;
     // ... implementation
     return { expression: input.expression, total: 7 };
   },
@@ -143,14 +143,15 @@ Tools receive a context that abstracts storage and events:
 
 ```typescript
 interface ToolContext {
-  sessions: ISessionManager;      // Session CRUD
-  worldPacks: IWorldPackManager;  // World pack CRUD
-  getRules: GetRulesFunction;     // Rules context loader
-  eventBus: IEventBus;            // Event emission (optional)
+  sessions: ISessionManager; // Session CRUD
+  worldPacks: IWorldPackManager; // World pack CRUD
+  getRules: GetRulesFunction; // Rules context loader
+  eventBus: IEventBus; // Event emission (optional)
 }
 ```
 
 This enables:
+
 - **MCP Server**: File storage + nullEventBus (no-op)
 - **LangGraph**: Memory/PayloadCMS + real EventBus
 - **Testing**: Mock storage + spy EventBus
@@ -158,12 +159,14 @@ This enables:
 ### Transport Adapters
 
 **MCP Adapter** (`toMCPTools`):
+
 ```typescript
 // Converts Zod → JSON Schema, injects context
 const mcpTools = toMCPTools(diceTools, createMCPContext());
 ```
 
 **LangGraph Adapter** (`toLangGraphTools`):
+
 ```typescript
 // Wraps as LangChain StructuredTool with event emission
 const lgTools = toLangGraphTools(diceTools, () => langGraphContext);
@@ -285,9 +288,9 @@ Every MCP tool follows a consistent structure:
 
 ```typescript
 interface MCPToolEntry {
-  name: string;                              // Unique identifier
-  description: string;                       // Shown to AI
-  inputSchema: Record<string, unknown>;      // JSON Schema
+  name: string; // Unique identifier
+  description: string; // Shown to AI
+  inputSchema: Record<string, unknown>; // JSON Schema
   handler: (args: unknown) => Promise<unknown>;
 }
 ```
@@ -325,11 +328,11 @@ interface SessionState {
     createdAt: string;
     updatedAt: string;
   };
-  rng: number;                              // RNG state for determinism
-  characters: Record<string, Character>;    // By ID
-  enemies: Record<string, Enemy>;           // By ID
-  combat: CombatState | null;               // Active combat
-  notes: Note[];                            // Session log
+  rng: number; // RNG state for determinism
+  characters: Record<string, Character>; // By ID
+  enemies: Record<string, Enemy>; // By ID
+  combat: CombatState | null; // Active combat
+  notes: Note[]; // Session log
 }
 ```
 
@@ -337,7 +340,7 @@ interface SessionState {
 
 ```typescript
 // Array: O(n) lookup, splice for delete
-const char = characters.find(c => c.id === id);
+const char = characters.find((c) => c.id === id);
 characters.splice(characters.indexOf(char), 1);
 
 // Record: O(1) lookup, delete
@@ -357,6 +360,7 @@ data/
 ```
 
 Benefits:
+
 - Easy backup/restore per session
 - No database required
 - Human-readable for debugging
@@ -383,7 +387,7 @@ handler: async (args: unknown) => {
   }
 
   // Proceed with valid data...
-}
+};
 ```
 
 The server factory catches errors and formats them:
@@ -480,9 +484,9 @@ State tracking:
 interface CombatState {
   active: boolean;
   round: number;
-  turnOrder: string[];      // Combatant IDs in initiative order
-  turnIndex: number;        // Current position in turnOrder
-  currentTurnId: string;    // ID of current combatant
+  turnOrder: string[]; // Combatant IDs in initiative order
+  turnIndex: number; // Current position in turnOrder
+  currentTurnId: string; // ID of current combatant
 }
 ```
 
@@ -509,12 +513,12 @@ Processing at round end:
 
 ```typescript
 function processConditions(combatant: Combatant): void {
-  combatant.conditions = combatant.conditions.filter(condition => {
+  combatant.conditions = combatant.conditions.filter((condition) => {
     if (typeof condition.duration === "number") {
       condition.duration--;
       return condition.duration > 0;
     }
-    return true;  // permanent or until_rest
+    return true; // permanent or until_rest
   });
 }
 ```
@@ -580,6 +584,7 @@ packages/tools/src/
 ```
 
 Each shared tool exports:
+
 1. Input schema (Zod)
 2. Tool definition (`SharedToolDefinition`)
 3. Domain index re-exports all tools as array
@@ -604,12 +609,12 @@ packages/mcp-server/src/tools/
 ├── index.ts              # Registry factory, exports all tools
 │
 │   MIGRATED (use shared tools via adapter):
-├── dice.ts               # → @rpg-mcp/tools/dice
-├── sessions.ts           # → @rpg-mcp/tools/sessions
-├── worldpack.ts          # → @rpg-mcp/tools/worldpack
-├── characters.ts         # → @rpg-mcp/tools/characters
-├── time.ts               # → @rpg-mcp/tools/time
-├── notes.ts              # → @rpg-mcp/tools/notes
+├── dice.ts               # → @mythxengine/tools/dice
+├── sessions.ts           # → @mythxengine/tools/sessions
+├── worldpack.ts          # → @mythxengine/tools/worldpack
+├── characters.ts         # → @mythxengine/tools/characters
+├── time.ts               # → @mythxengine/tools/time
+├── notes.ts              # → @mythxengine/tools/notes
 │
 │   LEGACY (not yet migrated, define JSON Schema manually):
 ├── combat.ts
@@ -633,7 +638,7 @@ Migrated tools use the adapter pattern:
 
 ```typescript
 // packages/mcp-server/src/tools/dice.ts
-import { diceTools as sharedDiceTools, toMCPTools, createMCPContext } from "@rpg-mcp/tools";
+import { diceTools as sharedDiceTools, toMCPTools, createMCPContext } from "@mythxengine/tools";
 
 export const diceTools: MCPToolEntry[] = toMCPTools(
   sharedDiceTools,
@@ -657,8 +662,8 @@ export const startCombatTool: MCPToolEntry = {
 
 ```typescript
 // packages/mcp-server/src/tools/index.ts
-import { diceTools } from "./dice.js";       // Migrated (shared)
-import { characterTools } from "./characters.js";  // Legacy
+import { diceTools } from "./dice.js"; // Migrated (shared)
+import { characterTools } from "./characters.js"; // Legacy
 
 export function createToolRegistry(): MCPToolRegistry {
   const registry = new Map();
@@ -727,7 +732,7 @@ describe("MCP Integration", () => {
 
   it("lists tools", async () => {
     const tools = await client.listTools();
-    expect(tools.tools.map(t => t.name)).toContain("roll_dice");
+    expect(tools.tools.map((t) => t.name)).toContain("roll_dice");
   });
 });
 ```
@@ -736,7 +741,7 @@ describe("MCP Integration", () => {
 
 ## LangGraph Agent Pattern
 
-The `@rpg-mcp/agents` package provides a LangGraph-based deep agent for web frontends.
+The `@mythxengine/agents` package provides a LangGraph-based deep agent for web frontends.
 
 ### Agent Architecture
 
@@ -811,9 +816,9 @@ async function loadSystemPrompt(sessionId, worldPackId, phase, tone): Promise<st
 
 ```typescript
 const workflow = new StateGraph(RPGAgentStateAnnotation)
-  .addNode("initialize", initializeNode)   // Load session, detect phase
-  .addNode("rpg_agent", rpgAgentNode)       // Invoke deep agent
-  .addNode("wait_for_input", waitNode)      // Human-in-the-loop
+  .addNode("initialize", initializeNode) // Load session, detect phase
+  .addNode("rpg_agent", rpgAgentNode) // Invoke deep agent
+  .addNode("wait_for_input", waitNode) // Human-in-the-loop
 
   .addConditionalEdges(START, routeFromStart)
   .addEdge("initialize", "rpg_agent")
@@ -826,13 +831,21 @@ Subagents receive filtered tool subsets:
 
 ```typescript
 const COORDINATOR_TOOLS = [
-  "load_session", "load_world_summary",
-  "roll_dice", "roll_test",
-  "get_character", "create_character", "update_character", "list_characters",
-  "get_time", "advance_time",
-  "add_note", "search_notes",
+  "load_session",
+  "load_world_summary",
+  "roll_dice",
+  "roll_test",
+  "get_character",
+  "create_character",
+  "update_character",
+  "list_characters",
+  "get_time",
+  "advance_time",
+  "add_note",
+  "search_notes",
   // Deterministic research (no LLM calls, ~5ms per lookup)
-  "quick_research", "batch_lookup",
+  "quick_research",
+  "batch_lookup",
 ] as const;
 
 // Filter shared tools by name

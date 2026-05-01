@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Character, type GameTime } from "@rpg-mcp/types";
+import { defineSharedTool, type Character, type GameTime } from "@mythxengine/types";
 
 /**
  * Input schema for get_ai_player_context
@@ -16,9 +16,7 @@ export const GetAIPlayerContextInputSchema = z.object({
   playerId: z.string().describe("AI player ID"),
 });
 
-export type GetAIPlayerContextInput = z.infer<
-  typeof GetAIPlayerContextInputSchema
->;
+export type GetAIPlayerContextInput = z.infer<typeof GetAIPlayerContextInputSchema>;
 
 /**
  * Output type for get_ai_player_context

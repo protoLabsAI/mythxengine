@@ -1,10 +1,10 @@
 "use client";
 
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { HPBar } from "@/components/game/HPBar";
 import { OutcomeBadge } from "@/components/game/OutcomeBadge";
 import { cn } from "@/lib/utils";
-import type { OutcomeType } from "@rpg-mcp/types";
+import type { OutcomeType } from "@mythxengine/types";
 
 /**
  * Props for AttackResultCard component

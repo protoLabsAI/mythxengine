@@ -7,7 +7,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { createStorageRoot } from "../storage-root.js";
 import { createTestSession, createTestWorldPack } from "./fixtures.js";
-import type { GetRulesFunction } from "@rpg-mcp/types";
+import type { GetRulesFunction } from "@mythxengine/types";
 
 describe("createStorageRoot", () => {
   let tempDir: string;

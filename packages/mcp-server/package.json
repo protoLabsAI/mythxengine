@@ -1,9 +1,9 @@
 {
-  "name": "@rpg-mcp/mcp-server",
+  "name": "@mythxengine/mcp-server",
   "version": "0.1.0",
   "type": "module",
   "bin": {
-    "rpg-mcp": "./dist/index.js"
+    "mythxengine": "./dist/index.js"
   },
   "exports": {
     ".": {
@@ -33,11 +33,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
-    "@rpg-mcp/engine": "workspace:*",
-    "@rpg-mcp/storage": "workspace:*",
-    "@rpg-mcp/tools": "workspace:*",
-    "@rpg-mcp/types": "workspace:*",
-    "@rpg-mcp/worlds": "workspace:*",
+    "@mythxengine/engine": "workspace:*",
+    "@mythxengine/storage": "workspace:*",
+    "@mythxengine/tools": "workspace:*",
+    "@mythxengine/types": "workspace:*",
+    "@mythxengine/worlds": "workspace:*",
     "lodash-es": "^4.17.21",
     "zod": "^3.24.0"
   },

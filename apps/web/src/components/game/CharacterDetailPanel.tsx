@@ -1,6 +1,6 @@
 "use client";
 
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 import { HPBar } from "./HPBar";
@@ -53,21 +53,9 @@ export function CharacterDetailPanel({
   const isCompact = variant === "compact";
 
   return (
-    <div
-      className={cn(
-        "rounded-none",
-        pixelSurface,
-        isCompact ? "p-3" : "p-4",
-        className
-      )}
-    >
+    <div className={cn("rounded-none", pixelSurface, isCompact ? "p-3" : "p-4", className)}>
       {/* Header */}
-      <div
-        className={cn(
-          "flex items-center justify-between",
-          isCompact ? "mb-2" : "mb-3"
-        )}
-      >
+      <div className={cn("flex items-center justify-between", isCompact ? "mb-2" : "mb-3")}>
         <h2
           className={cn(
             "font-medium text-[var(--foreground)]",
@@ -85,31 +73,22 @@ export function CharacterDetailPanel({
 
       {/* HP */}
       <div className={isCompact ? "mb-2" : "mb-3"}>
-        <div className="text-xs text-[var(--foreground-muted)] mb-1">
-          Health
-        </div>
+        <div className="text-xs text-[var(--foreground-muted)] mb-1">Health</div>
         <HPBar current={character.hp} max={character.maxHp} />
       </div>
 
       {/* Stress (own character only) */}
       {showStress && character.stress && (
         <div className={isCompact ? "mb-2" : "mb-3"}>
-          <div className="text-xs text-[var(--foreground-muted)] mb-1">
-            Stress
-          </div>
-          <StressBarCompact
-            current={character.stress.current}
-            max={character.stress.max}
-          />
+          <div className="text-xs text-[var(--foreground-muted)] mb-1">Stress</div>
+          <StressBarCompact current={character.stress.current} max={character.stress.max} />
         </div>
       )}
 
       {/* Conditions */}
       {character.conditions.length > 0 && (
         <div>
-          <div className="text-xs text-[var(--foreground-muted)] mb-1">
-            Conditions
-          </div>
+          <div className="text-xs text-[var(--foreground-muted)] mb-1">Conditions</div>
           <ConditionList conditions={character.conditions} />
         </div>
       )}

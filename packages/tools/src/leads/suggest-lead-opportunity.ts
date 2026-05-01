@@ -6,21 +6,17 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type GameTime } from "@rpg-mcp/types";
+import { defineSharedTool, type GameTime } from "@mythxengine/types";
 
 /**
  * Input schema for suggest_lead_opportunity
  */
 export const SuggestLeadOpportunityInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  targetSituationId: z
-    .string()
-    .describe("Situation ID to find leads for"),
+  targetSituationId: z.string().describe("Situation ID to find leads for"),
 });
 
-export type SuggestLeadOpportunityInput = z.infer<
-  typeof SuggestLeadOpportunityInputSchema
->;
+export type SuggestLeadOpportunityInput = z.infer<typeof SuggestLeadOpportunityInputSchema>;
 
 /**
  * Lead type from generated content
@@ -139,10 +135,7 @@ function checkPrerequisites(
     const { after, before } = lead.prerequisites.timeWindow;
 
     if (after) {
-      if (
-        gameTime.day < after.day ||
-        (gameTime.day === after.day && gameTime.hour < after.hour)
-      ) {
+      if (gameTime.day < after.day || (gameTime.day === after.day && gameTime.hour < after.hour)) {
         return {
           available: false,
           reason: `Not yet available (after Day ${after.day}, ${after.hour}:00)`,
@@ -182,9 +175,7 @@ export const suggestLeadOpportunityTool = defineSharedTool({
     }
 
     const situations = getSituations(session);
-    const targetSituation = situations.find(
-      (s) => s.id === input.targetSituationId
-    );
+    const targetSituation = situations.find((s) => s.id === input.targetSituationId);
 
     if (!targetSituation) {
       throw new Error(`Situation not found: ${input.targetSituationId}`);
@@ -204,20 +195,12 @@ export const suggestLeadOpportunityTool = defineSharedTool({
       for (const lead of situation.outgoingLeads || []) {
         if (lead.targetSituationId === input.targetSituationId) {
           const isDiscovered = discoveredIds.includes(lead.id);
-          const prereqCheck = checkPrerequisites(
-            lead,
-            session.flags,
-            session.gameTime
-          );
+          const prereqCheck = checkPrerequisites(lead, session.flags, session.gameTime);
 
           leadsToTarget.push({
             lead,
             sourceSituation: situation,
-            status: isDiscovered
-              ? "discovered"
-              : prereqCheck.available
-                ? "available"
-                : "blocked",
+            status: isDiscovered ? "discovered" : prereqCheck.available ? "available" : "blocked",
             blockReason: prereqCheck.reason,
           });
         }
@@ -225,50 +208,33 @@ export const suggestLeadOpportunityTool = defineSharedTool({
     }
 
     // Also include direct discovery methods
-    const directDiscovery = targetSituation.entryPoints.directDiscovery.map(
-      (d) => ({
-        method: d.method,
-        description: d.description,
-        locationId: d.locationId,
-        npcId: d.npcId,
-      })
-    );
+    const directDiscovery = targetSituation.entryPoints.directDiscovery.map((d) => ({
+      method: d.method,
+      description: d.description,
+      locationId: d.locationId,
+      npcId: d.npcId,
+    }));
 
     // Calculate Three Clue Rule status
     const availableEntryPoints =
-      leadsToTarget.filter((l) => l.status === "available").length +
-      directDiscovery.length;
+      leadsToTarget.filter((l) => l.status === "available").length + directDiscovery.length;
     const threeClueStatus =
-      availableEntryPoints >= 3
-        ? "satisfied"
-        : availableEntryPoints >= 2
-          ? "adequate"
-          : "at_risk";
+      availableEntryPoints >= 3 ? "satisfied" : availableEntryPoints >= 2 ? "adequate" : "at_risk";
 
     // Generate suggestions
     const suggestions: string[] = [];
 
     // Suggest available leads
-    const availableLeads = leadsToTarget.filter(
-      (l) => l.status === "available"
-    );
+    const availableLeads = leadsToTarget.filter((l) => l.status === "available");
     for (const { lead, sourceSituation } of availableLeads.slice(0, 3)) {
       if (lead.discovery.method === "npc") {
-        suggestions.push(
-          `NPC can mention: "${lead.information}" (from ${sourceSituation.name})`
-        );
+        suggestions.push(`NPC can mention: "${lead.information}" (from ${sourceSituation.name})`);
       } else if (lead.discovery.method === "location") {
-        suggestions.push(
-          `At location, players can find: ${lead.discovery.description}`
-        );
+        suggestions.push(`At location, players can find: ${lead.discovery.description}`);
       } else if (lead.discovery.method === "observation") {
-        suggestions.push(
-          `Players might notice: ${lead.discovery.description}`
-        );
+        suggestions.push(`Players might notice: ${lead.discovery.description}`);
       } else {
-        suggestions.push(
-          `Via ${lead.discovery.method}: ${lead.discovery.description}`
-        );
+        suggestions.push(`Via ${lead.discovery.method}: ${lead.discovery.description}`);
       }
     }
 
@@ -293,17 +259,15 @@ export const suggestLeadOpportunityTool = defineSharedTool({
               ? "Two entry points available - consider adding another"
               : "At risk - players may get stuck without more leads",
       },
-      leads: leadsToTarget.map(
-        ({ lead, sourceSituation, status, blockReason }) => ({
-          id: lead.id,
-          fromSituation: sourceSituation.name,
-          prominence: lead.prominence,
-          discoveryMethod: lead.discovery.method,
-          discoveryDescription: lead.discovery.description,
-          status,
-          blockReason,
-        })
-      ),
+      leads: leadsToTarget.map(({ lead, sourceSituation, status, blockReason }) => ({
+        id: lead.id,
+        fromSituation: sourceSituation.name,
+        prominence: lead.prominence,
+        discoveryMethod: lead.discovery.method,
+        discoveryDescription: lead.discovery.description,
+        status,
+        blockReason,
+      })),
       directDiscovery,
       suggestions,
     };

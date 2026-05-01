@@ -6,7 +6,7 @@ import {
   PixelLoadingDots,
   PixelSpinner,
   type CursorVariantPreset,
-} from "@rpg-mcp/mythx-theme/motion";
+} from "@mythxengine/mythx-theme/motion";
 
 /**
  * PixelIcon and related components provide animated cursors, indicators, and loading states.
@@ -49,11 +49,7 @@ const containerStyle: React.CSSProperties = {
 export const Interactive: Story = {
   render: (args) => (
     <div style={containerStyle}>
-      <PixelIcon
-        animation={args.animation}
-        intensity={args.intensity}
-        active={args.active}
-      >
+      <PixelIcon animation={args.animation} intensity={args.intensity} active={args.active}>
         <span>★</span>
       </PixelIcon>
     </div>

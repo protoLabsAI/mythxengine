@@ -1,15 +1,15 @@
 /**
  * Session state persistence
  *
- * Delegates to @rpg-mcp/storage SQLite manager for session management.
+ * Delegates to @mythxengine/storage SQLite manager for session management.
  */
 
-import type { SessionState, ISessionManager } from "@rpg-mcp/types";
-import { getDb, SqliteSessionManager } from "@rpg-mcp/storage";
+import type { SessionState, ISessionManager } from "@mythxengine/types";
+import { getDb, SqliteSessionManager } from "@mythxengine/storage";
 import { DB_PATH } from "../config/paths.js";
 
 // ============================================================================
-// Session Manager (SQLite-backed via @rpg-mcp/storage)
+// Session Manager (SQLite-backed via @mythxengine/storage)
 // ============================================================================
 
 const _sqliteSessionManager = new SqliteSessionManager(getDb(DB_PATH));

@@ -432,7 +432,7 @@ const result = streamText({
     rollDice: {
       inputSchema: z.object({ expression: z.string() }),
       execute: async ({ expression }) => {
-        return rollDiceExpression(expression); // Pure function from @rpg-mcp/engine
+        return rollDiceExpression(expression); // Pure function from @mythxengine/engine
       },
     },
     updateCharacter: {
@@ -716,7 +716,7 @@ This is non-trivial — you'd need to bridge LangGraph's event format to AI SDK'
 
 **Option B: Port the RPG agent to AI SDK (recommended)**
 
-Move the agent loop into the Next.js API route using `streamText` + `stopWhen`. The RPG MCP tools are already in `@rpg-mcp/tools` — they can be called directly as `execute` functions without running a separate MCP server. This:
+Move the agent loop into the Next.js API route using `streamText` + `stopWhen`. The RPG MCP tools are already in `@mythxengine/tools` — they can be called directly as `execute` functions without running a separate MCP server. This:
 
 - Eliminates the external LangGraph deployment
 - Simplifies Electron packaging (no Python/LangGraph)
@@ -740,8 +740,8 @@ Migrate the UI to AI SDK's `useChat` with a thin proxy API route that still dele
 import { streamText, convertToModelMessages, UIMessage, stepCountIs } from "ai";
 import { anthropic } from "@ai-sdk/anthropic";
 import { z } from "zod";
-// Import RPG tools directly from @rpg-mcp/tools
-import { rollDice, rollTest, startCombat /* etc */ } from "@rpg-mcp/tools";
+// Import RPG tools directly from @mythxengine/tools
+import { rollDice, rollTest, startCombat /* etc */ } from "@mythxengine/tools";
 
 export async function POST(req: Request) {
   const {
@@ -1044,7 +1044,7 @@ The `ai` package and `@ai-sdk/react` package use synchronized versioning. `ai@6.
 
 **Phase 2 — Agent migration**
 
-- Define all 116 RPG tools in the AI SDK `streamText` tools object, wiring to `@rpg-mcp/tools`
+- Define all 116 RPG tools in the AI SDK `streamText` tools object, wiring to `@mythxengine/tools`
 - Port the GM system prompt from the LangGraph agent
 - Replace the proxy with a full `streamText` agent loop
 - Test: all game mechanics work through the AI SDK agent

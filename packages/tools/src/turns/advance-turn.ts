@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 /**
  * Input schema for advance_turn
@@ -63,8 +63,7 @@ export const advanceTurnTool = defineSharedTool({
     }
 
     // Advance to next player
-    session.turns.turnIndex =
-      (session.turns.turnIndex + 1) % session.turns.turnOrder.length;
+    session.turns.turnIndex = (session.turns.turnIndex + 1) % session.turns.turnOrder.length;
 
     // Check if we've completed a round
     const newRound = session.turns.turnIndex === 0;
@@ -72,8 +71,7 @@ export const advanceTurnTool = defineSharedTool({
       session.turns.round++;
     }
 
-    session.turns.currentPlayerId =
-      session.turns.turnOrder[session.turns.turnIndex];
+    session.turns.currentPlayerId = session.turns.turnOrder[session.turns.turnIndex];
     session.turns.waitingForHumanInput = false;
 
     const newPlayer = players[session.turns.currentPlayerId];
@@ -85,9 +83,7 @@ export const advanceTurnTool = defineSharedTool({
       );
     }
 
-    let character:
-      | { id: string; name: string; hp: { current: number; max: number } }
-      | undefined;
+    let character: { id: string; name: string; hp: { current: number; max: number } } | undefined;
     if (newPlayer.characterId && session.characters[newPlayer.characterId]) {
       const c = session.characters[newPlayer.characterId];
       character = {

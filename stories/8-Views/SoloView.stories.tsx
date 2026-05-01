@@ -1,13 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot } from "@mythxengine/types";
 import { PixelWindow } from "@/components/fantasy";
 import { SidebarHeader, ScrollArea } from "@/components/ui";
-import {
-  CharacterCard,
-  TimeTrackerInline,
-  ClockDisplay,
-} from "@/components/game";
+import { CharacterCard, TimeTrackerInline, ClockDisplay } from "@/components/game";
 import type { AIPartyMember } from "@/components/game/AIPartyMemberCard";
 import {
   mockParty,
@@ -91,18 +87,10 @@ const AIPartyCard = ({
     } rounded-none`}
   >
     <div className="flex items-center justify-between mb-1">
-      <span className="font-pixel text-[10px] text-[var(--foreground)]">
-        {member.name}
-      </span>
-      {isCurrentTurn && (
-        <span className="text-[8px] font-pixel text-[var(--warning)]">
-          TURN
-        </span>
-      )}
+      <span className="font-pixel text-[10px] text-[var(--foreground)]">{member.name}</span>
+      {isCurrentTurn && <span className="text-[8px] font-pixel text-[var(--warning)]">TURN</span>}
     </div>
-    <div className="text-[8px] text-[var(--foreground-muted)]">
-      {member.archetype}
-    </div>
+    <div className="text-[8px] text-[var(--foreground-muted)]">{member.archetype}</div>
     {/* HP bar */}
     <div className="mt-1 h-1 bg-[var(--surface)] rounded-none overflow-hidden">
       <div
@@ -126,15 +114,9 @@ const SituationPanel = ({
   clocks?: Clock[];
 }) => (
   <div className="space-y-2">
-    {location && (
-      <div className="text-[10px] font-pixel text-[var(--primary)]">
-        {location}
-      </div>
-    )}
+    {location && <div className="text-[10px] font-pixel text-[var(--primary)]">{location}</div>}
     {sceneSummary && (
-      <p className="text-[10px] text-[var(--foreground-secondary)]">
-        {sceneSummary}
-      </p>
+      <p className="text-[10px] text-[var(--foreground-secondary)]">{sceneSummary}</p>
     )}
     {clocks && clocks.length > 0 && (
       <div className="flex flex-wrap gap-2 mt-2">
@@ -144,9 +126,7 @@ const SituationPanel = ({
       </div>
     )}
     {!sceneSummary && !clocks?.length && (
-      <p className="text-[10px] text-[var(--foreground-muted)] italic">
-        Begin your adventure...
-      </p>
+      <p className="text-[10px] text-[var(--foreground-muted)] italic">Begin your adventure...</p>
     )}
   </div>
 );
@@ -220,11 +200,7 @@ const SoloViewLayout = ({
 
           {/* Situation Panel */}
           <PixelWindow title="SITUATION" variant="simple">
-            <SituationPanel
-              sceneSummary={sceneSummary}
-              location={location}
-              clocks={clocks}
-            />
+            <SituationPanel sceneSummary={sceneSummary} location={location} clocks={clocks} />
           </PixelWindow>
         </ScrollArea>
       </aside>
@@ -241,11 +217,7 @@ const SoloViewLayout = ({
           <div className="flex gap-2">
             <input
               type="text"
-              placeholder={
-                isMyTurn
-                  ? "It's your turn! What do you do?"
-                  : "What do you do?"
-              }
+              placeholder={isMyTurn ? "It's your turn! What do you do?" : "What do you do?"}
               disabled={loading}
               className="flex-1 px-3 py-2 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none font-pixel text-xs text-[var(--foreground)] placeholder-[var(--foreground-muted)]"
             />
@@ -309,9 +281,7 @@ export const YourTurn: Story = {
         stress: { current: 4, max: 9 },
       }}
       combat={mockCombat}
-      clocks={[
-        createClock("c1", "Ritual Countdown", 8, 7, "countdown"),
-      ]}
+      clocks={[createClock("c1", "Ritual Countdown", 8, 7, "countdown")]}
       sceneSummary="The orc warlord raises his axe. Your party looks to you for leadership."
       location="Darkwood Forest - Clearing"
     />
@@ -331,9 +301,7 @@ export const HighStress: Story = {
         conditions: ["bleeding", "frightened"],
       }}
       combat={mockCombat}
-      clocks={[
-        createClock("c1", "Ritual Complete!", 8, 8, "countdown"),
-      ]}
+      clocks={[createClock("c1", "Ritual Complete!", 8, 8, "countdown")]}
       sceneSummary="The ritual is complete! Dark energy swirls around the shaman. You're badly wounded and your nerves are frayed."
       location="Darkwood Forest - Clearing"
     />

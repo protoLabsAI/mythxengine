@@ -5,23 +5,16 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 /**
  * Input schema for suggest_scene_cut
  */
 export const SuggestSceneCutInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  currentLocation: z
-    .string()
-    .describe("Where the scene is taking place"),
-  partyIntention: z
-    .string()
-    .describe("What the party is trying to do"),
-  includeInterruptions: z
-    .boolean()
-    .default(true)
-    .describe("Whether to suggest interruptions"),
+  currentLocation: z.string().describe("Where the scene is taking place"),
+  partyIntention: z.string().describe("What the party is trying to do"),
+  includeInterruptions: z.boolean().default(true).describe("Whether to suggest interruptions"),
 });
 
 export type SuggestSceneCutInput = z.infer<typeof SuggestSceneCutInputSchema>;
@@ -71,13 +64,11 @@ export const suggestSceneCutTool = defineSharedTool({
     ) {
       // Travel intention - cut to arrival
       const destination =
-        input.partyIntention
-          .replace(/.*(?:travel|go|head) (?:to|toward) /i, "")
-          .trim() || "destination";
+        input.partyIntention.replace(/.*(?:travel|go|head) (?:to|toward) /i, "").trim() ||
+        "destination";
       cutTo = `Arrival at ${destination}`;
       transition = `After an uneventful journey, you arrive at ${destination}...`;
-      meaningfulChoice =
-        "How do you approach? What's the first thing you do?";
+      meaningfulChoice = "How do you approach? What's the first thing you do?";
     } else if (
       intentionLower.includes("rest") ||
       intentionLower.includes("sleep") ||
@@ -95,8 +86,7 @@ export const suggestSceneCutTool = defineSharedTool({
       // Waiting intention - cut to the event or confirm nothing happens
       cutTo = "Result of the watch";
       transition = "Time passes. Eventually...";
-      meaningfulChoice =
-        "Something approaches / Nothing happens - what's your next move?";
+      meaningfulChoice = "Something approaches / Nothing happens - what's your next move?";
     } else if (
       intentionLower.includes("search") ||
       intentionLower.includes("look for") ||
@@ -105,14 +95,12 @@ export const suggestSceneCutTool = defineSharedTool({
       // Search intention - cut to finding or exhausting options
       cutTo = "Search complete";
       transition = "After thorough searching...";
-      meaningfulChoice =
-        "You find [X] / You've searched everywhere. What now?";
+      meaningfulChoice = "You find [X] / You've searched everywhere. What now?";
     } else {
       // Generic intention - identify the obstacle or outcome
       cutTo = "Next obstacle or decision point";
       transition = "Moving forward...";
-      meaningfulChoice =
-        "You encounter [obstacle/choice]. How do you proceed?";
+      meaningfulChoice = "You encounter [obstacle/choice]. How do you proceed?";
     }
 
     // Generate interruption options if requested
@@ -160,8 +148,7 @@ export const suggestSceneCutTool = defineSharedTool({
         transition,
         meaningfulChoice,
       },
-      interruptions:
-        input.includeInterruptions ? interruptions : undefined,
+      interruptions: input.includeInterruptions ? interruptions : undefined,
       availableHooks: leadHooks.length > 0 ? leadHooks : undefined,
       tip: "The best cuts skip empty time while landing on moments where player choice matters.",
     };

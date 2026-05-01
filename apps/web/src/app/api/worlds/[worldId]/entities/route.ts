@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, getWorldCompiled } from "@rpg-mcp/storage";
+import { getDb, getWorldCompiled } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
 

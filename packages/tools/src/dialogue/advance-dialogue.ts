@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 
@@ -16,10 +16,7 @@ export const AdvanceDialogueInputSchema = z.object({
   npcName: z.string().describe("NPC display name"),
   text: z.string().describe("NPC's next dialogue line"),
   portrait: z.string().optional().describe("Portrait URL or emoji (optional override)"),
-  responses: z
-    .array(z.string())
-    .optional()
-    .describe("New response choices for the player"),
+  responses: z.array(z.string()).optional().describe("New response choices for the player"),
   endDialogue: z
     .boolean()
     .optional()

@@ -17,8 +17,8 @@ import type {
   IWorldPackManager,
   IEventBus,
   GetRulesFunction,
-} from "@rpg-mcp/types";
-import { allSharedTools, createLangGraphContext } from "@rpg-mcp/tools";
+} from "@mythxengine/types";
+import { allSharedTools, createLangGraphContext } from "@mythxengine/tools";
 import {
   buildSystemPrompt,
   detectGamePhase,
@@ -174,7 +174,7 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
   // Convert shared tools to DynamicStructuredTool instances
   const structuredTools = toStructuredTools(allSharedTools, () => toolContext);
 
-  // Create subagents with filtered tools (async to load prompts from @rpg-mcp/prompts)
+  // Create subagents with filtered tools (async to load prompts from @mythxengine/prompts)
   // Note: GM Researcher is replaced by deterministic quick_research/batch_lookup tools
   const subagents: RPGSubAgent[] = await Promise.all([
     createDeepRoleplaySubagent(filterToolsByName(structuredTools, DEEP_ROLEPLAY_TOOLS)),

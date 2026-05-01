@@ -5,7 +5,11 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, hasItemizedInventory, type CharacterInventory } from "@rpg-mcp/types";
+import {
+  defineSharedTool,
+  hasItemizedInventory,
+  type CharacterInventory,
+} from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 
 /**

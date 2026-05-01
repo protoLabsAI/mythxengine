@@ -6,22 +6,30 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import type { MCPToolEntry } from "@rpg-mcp/types";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+import type { MCPToolEntry } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
 import { worldPackManager, saveWorldPack } from "../../state/worldpacks.js";
 
 const StartAugmentationInput = z.object({
   packId: z.string().describe("World pack ID to augment"),
-  request: z.object({
-    monsters: z.number().optional().describe("Number of monsters to add"),
-    items: z.number().optional().describe("Number of items to add"),
-    npcs: z.number().optional().describe("Number of NPCs to add"),
-    locations: z.number().optional().describe("Number of locations to add"),
-    encounters: z.number().optional().describe("Number of encounters to add"),
-    archetypes: z.number().optional().describe("Number of archetypes to add"),
-  }).describe("Content counts to generate"),
-  theme: z.string().optional().describe("Theme or focus for new content (e.g., 'ice-themed enemies', 'merchant guild')"),
-  locationContext: z.string().optional().describe("If adding to a specific location, its ID or description"),
+  request: z
+    .object({
+      monsters: z.number().optional().describe("Number of monsters to add"),
+      items: z.number().optional().describe("Number of items to add"),
+      npcs: z.number().optional().describe("Number of NPCs to add"),
+      locations: z.number().optional().describe("Number of locations to add"),
+      encounters: z.number().optional().describe("Number of encounters to add"),
+      archetypes: z.number().optional().describe("Number of archetypes to add"),
+    })
+    .describe("Content counts to generate"),
+  theme: z
+    .string()
+    .optional()
+    .describe("Theme or focus for new content (e.g., 'ice-themed enemies', 'merchant guild')"),
+  locationContext: z
+    .string()
+    .optional()
+    .describe("If adding to a specific location, its ID or description"),
 });
 
 /**
@@ -29,7 +37,8 @@ const StartAugmentationInput = z.object({
  */
 export const startAugmentationTool: MCPToolEntry = {
   name: "start_augmentation",
-  description: "Start adding new content to an existing world pack. Returns generation prompts for the requested content types.",
+  description:
+    "Start adding new content to an existing world pack. Returns generation prompts for the requested content types.",
   inputSchema: {
     type: "object",
     properties: {
@@ -47,7 +56,10 @@ export const startAugmentationTool: MCPToolEntry = {
         },
       },
       theme: { type: "string", description: "Theme or focus for new content" },
-      locationContext: { type: "string", description: "Location ID or description for contextual content" },
+      locationContext: {
+        type: "string",
+        description: "Location ID or description for contextual content",
+      },
     },
     required: ["packId", "request"],
   },
@@ -82,7 +94,12 @@ export const startAugmentationTool: MCPToolEntry = {
       prompts.push({
         type: "monsters",
         count: input.request.monsters,
-        prompt: buildMonsterPrompt(worldContext, existingContent, input.request.monsters, themeClause + locationClause),
+        prompt: buildMonsterPrompt(
+          worldContext,
+          existingContent,
+          input.request.monsters,
+          themeClause + locationClause
+        ),
       });
     }
 
@@ -90,7 +107,12 @@ export const startAugmentationTool: MCPToolEntry = {
       prompts.push({
         type: "items",
         count: input.request.items,
-        prompt: buildItemPrompt(worldContext, existingContent, input.request.items, themeClause + locationClause),
+        prompt: buildItemPrompt(
+          worldContext,
+          existingContent,
+          input.request.items,
+          themeClause + locationClause
+        ),
       });
     }
 
@@ -98,7 +120,12 @@ export const startAugmentationTool: MCPToolEntry = {
       prompts.push({
         type: "npcs",
         count: input.request.npcs,
-        prompt: buildNPCPrompt(worldContext, existingContent, input.request.npcs, themeClause + locationClause),
+        prompt: buildNPCPrompt(
+          worldContext,
+          existingContent,
+          input.request.npcs,
+          themeClause + locationClause
+        ),
       });
     }
 
@@ -106,7 +133,12 @@ export const startAugmentationTool: MCPToolEntry = {
       prompts.push({
         type: "locations",
         count: input.request.locations,
-        prompt: buildLocationPrompt(worldContext, existingContent, input.request.locations, themeClause),
+        prompt: buildLocationPrompt(
+          worldContext,
+          existingContent,
+          input.request.locations,
+          themeClause
+        ),
       });
     }
 
@@ -114,7 +146,12 @@ export const startAugmentationTool: MCPToolEntry = {
       prompts.push({
         type: "encounters",
         count: input.request.encounters,
-        prompt: buildEncounterPrompt(worldContext, existingContent, input.request.encounters, themeClause + locationClause),
+        prompt: buildEncounterPrompt(
+          worldContext,
+          existingContent,
+          input.request.encounters,
+          themeClause + locationClause
+        ),
       });
     }
 
@@ -122,7 +159,12 @@ export const startAugmentationTool: MCPToolEntry = {
       prompts.push({
         type: "archetypes",
         count: input.request.archetypes,
-        prompt: buildArchetypePrompt(worldContext, existingContent, input.request.archetypes, themeClause),
+        prompt: buildArchetypePrompt(
+          worldContext,
+          existingContent,
+          input.request.archetypes,
+          themeClause
+        ),
       });
     }
 
@@ -147,15 +189,22 @@ const ContentIdSchema = z.object({ id: z.string().min(1) }).passthrough();
 
 const MergeAugmentationInput = z.object({
   packId: z.string().describe("World pack ID to merge into"),
-  content: z.object({
-    monsters: z.array(ContentIdSchema).optional(),
-    items: z.array(ContentIdSchema).optional(),
-    npcs: z.array(ContentIdSchema.extend({ locations: z.array(z.string()).optional() })).optional(),
-    locations: z.array(ContentIdSchema).optional(),
-    encounters: z.array(ContentIdSchema.extend({ locationId: z.string().optional() })).optional(),
-    archetypes: z.array(ContentIdSchema).optional(),
-  }).describe("New content to merge"),
-  autoLink: z.boolean().optional().describe("Auto-link NPCs to locations, monsters to encounters (default: true)"),
+  content: z
+    .object({
+      monsters: z.array(ContentIdSchema).optional(),
+      items: z.array(ContentIdSchema).optional(),
+      npcs: z
+        .array(ContentIdSchema.extend({ locations: z.array(z.string()).optional() }))
+        .optional(),
+      locations: z.array(ContentIdSchema).optional(),
+      encounters: z.array(ContentIdSchema.extend({ locationId: z.string().optional() })).optional(),
+      archetypes: z.array(ContentIdSchema).optional(),
+    })
+    .describe("New content to merge"),
+  autoLink: z
+    .boolean()
+    .optional()
+    .describe("Auto-link NPCs to locations, monsters to encounters (default: true)"),
 });
 
 /**
@@ -202,7 +251,8 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.monsters?.length) {
       for (const monster of input.content.monsters) {
         if (monster.id && !worldPack.monsters[monster.id]) {
-          worldPack.monsters[monster.id] = monster as unknown as (typeof worldPack.monsters)[string];
+          worldPack.monsters[monster.id] =
+            monster as unknown as (typeof worldPack.monsters)[string];
           added.monsters = (added.monsters || 0) + 1;
         }
       }
@@ -244,7 +294,8 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.locations?.length) {
       for (const location of input.content.locations) {
         if (location.id && !worldPack.locations[location.id]) {
-          worldPack.locations[location.id] = location as unknown as (typeof worldPack.locations)[string];
+          worldPack.locations[location.id] =
+            location as unknown as (typeof worldPack.locations)[string];
           added.locations = (added.locations || 0) + 1;
         }
       }
@@ -253,7 +304,8 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.encounters?.length) {
       for (const encounter of input.content.encounters) {
         if (encounter.id && !worldPack.encounters[encounter.id]) {
-          worldPack.encounters[encounter.id] = encounter as unknown as (typeof worldPack.encounters)[string];
+          worldPack.encounters[encounter.id] =
+            encounter as unknown as (typeof worldPack.encounters)[string];
           added.encounters = (added.encounters || 0) + 1;
 
           // Auto-link: add encounter to location if specified
@@ -273,7 +325,8 @@ export const mergeAugmentationTool: MCPToolEntry = {
     if (input.content.archetypes?.length) {
       for (const archetype of input.content.archetypes) {
         if (archetype.id && !worldPack.archetypes[archetype.id]) {
-          worldPack.archetypes[archetype.id] = archetype as unknown as (typeof worldPack.archetypes)[string];
+          worldPack.archetypes[archetype.id] =
+            archetype as unknown as (typeof worldPack.archetypes)[string];
           added.archetypes = (added.archetypes || 0) + 1;
         }
       }
@@ -319,10 +372,18 @@ Supernatural: ${pack.meta.settings.supernaturalPresence}`;
 }
 
 function summarizeExistingContent(pack: WorldContentPack): string {
-  const monsters = Object.values(pack.monsters).slice(0, 5).map(m => `${m.name} (${m.threat})`);
-  const npcs = Object.values(pack.npcs).slice(0, 5).map(n => n.name);
-  const locations = Object.values(pack.locations).slice(0, 5).map(l => `${l.name} (${l.type})`);
-  const items = Object.values(pack.items).slice(0, 5).map(i => `${i.name} (${i.kind})`);
+  const monsters = Object.values(pack.monsters)
+    .slice(0, 5)
+    .map((m) => `${m.name} (${m.threat})`);
+  const npcs = Object.values(pack.npcs)
+    .slice(0, 5)
+    .map((n) => n.name);
+  const locations = Object.values(pack.locations)
+    .slice(0, 5)
+    .map((l) => `${l.name} (${l.type})`);
+  const items = Object.values(pack.items)
+    .slice(0, 5)
+    .map((i) => `${i.name} (${i.kind})`);
 
   return `Existing Content (samples):
 - Monsters: ${monsters.join(", ")}${Object.keys(pack.monsters).length > 5 ? ` (+${Object.keys(pack.monsters).length - 5} more)` : ""}
@@ -471,7 +532,12 @@ Generate ${count} NEW locations. Output JSON:
   };
 }
 
-function buildEncounterPrompt(worldContext: string, existing: string, count: number, extra: string) {
+function buildEncounterPrompt(
+  worldContext: string,
+  existing: string,
+  count: number,
+  extra: string
+) {
   return {
     system: `You are adding encounters to an existing RPG world pack. Create combat, social, and event encounters that fit the world's tone.
 
@@ -515,7 +581,12 @@ For events, use "event" object with triggers and consequences.`,
   };
 }
 
-function buildArchetypePrompt(worldContext: string, existing: string, count: number, extra: string) {
+function buildArchetypePrompt(
+  worldContext: string,
+  existing: string,
+  count: number,
+  extra: string
+) {
   return {
     system: `You are adding playable archetypes to an existing RPG world pack. Create character classes that fit the world and offer distinct playstyles.
 

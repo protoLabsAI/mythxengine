@@ -5,8 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import { recoverStress as engineRecover, ensureStressTracker } from "@rpg-mcp/engine";
+import { defineSharedTool } from "@mythxengine/types";
+import { recoverStress as engineRecover, ensureStressTracker } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged } from "../events/emitters.js";
 
@@ -16,9 +16,7 @@ import { emitStressChanged } from "../events/emitters.js";
 export const RecoverStressInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   characterId: z.string().describe("Character recovering stress"),
-  restType: z
-    .enum(["short", "long"])
-    .describe("Type of rest (short=2 stress, long=all stress)"),
+  restType: z.enum(["short", "long"]).describe("Type of rest (short=2 stress, long=all stress)"),
   bonuses: z
     .number()
     .optional()

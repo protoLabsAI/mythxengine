@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getSharedDb, getSessionManager } from "@/lib/sqlite-tool-context";
 import { getEventBus, createEvent, Channels } from "@/server/eventBus";
 import { issueSessionToken, setSessionCookie } from "@/lib/session-token";
-import type { SessionState } from "@rpg-mcp/types";
+import type { SessionState } from "@mythxengine/types";
 
 // Request body schema for join
 const JoinSessionSchema = z.object({

@@ -1,10 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
-import {
-  PixelDialog,
-  PixelAlert,
-  type DialogVariantPreset,
-} from "@rpg-mcp/mythx-theme/motion";
+import { PixelDialog, PixelAlert, type DialogVariantPreset } from "@mythxengine/mythx-theme/motion";
 
 /**
  * PixelDialog provides modal/dialog components with animated entry and exit.
@@ -18,15 +14,7 @@ const meta: Meta<typeof PixelDialog> = {
   argTypes: {
     variant: {
       control: { type: "select" },
-      options: [
-        "slideTop",
-        "slideBottom",
-        "slideLeft",
-        "slideRight",
-        "scale",
-        "scaleY",
-        "fade",
-      ],
+      options: ["slideTop", "slideBottom", "slideLeft", "slideRight", "scale", "scaleY", "fade"],
       description: "Animation variant preset",
     },
     showOverlay: {
@@ -146,9 +134,7 @@ export const AllVariants: Story = {
             variant={variant}
             style={dialogStyle}
           >
-            <h2 style={{ marginBottom: "16px", fontSize: "14px" }}>
-              {variant.toUpperCase()}
-            </h2>
+            <h2 style={{ marginBottom: "16px", fontSize: "14px" }}>{variant.toUpperCase()}</h2>
             <p style={{ marginBottom: "24px", fontSize: "11px" }}>
               This dialog uses the "{variant}" animation variant.
             </p>
@@ -334,13 +320,9 @@ export const ShopDrawer: Story = {
                   cursor: "pointer",
                 }}
               >
-                <span style={{ fontSize: "20px", marginRight: "12px" }}>
-                  {item.emoji}
-                </span>
+                <span style={{ fontSize: "20px", marginRight: "12px" }}>{item.emoji}</span>
                 <span style={{ flex: 1, fontSize: "11px" }}>{item.name}</span>
-                <span style={{ fontSize: "10px", color: "var(--warning)" }}>
-                  {item.price}G
-                </span>
+                <span style={{ fontSize: "10px", color: "var(--warning)" }}>{item.price}G</span>
               </div>
             ))}
           </div>

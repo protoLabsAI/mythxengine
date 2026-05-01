@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { PixelWindow } from "@/components/fantasy";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import type { ShopContent, ShopItemDisplay, PlayerInventoryItem } from "./types";
 
@@ -24,16 +24,20 @@ const RARITY_COLORS: Record<string, string> = {
 
 type ShopTab = "buy" | "sell";
 
-export function ShopStage({
-  content,
-  onBuy,
-  onSell,
-  onLeave,
-  className,
-}: ShopStageProps) {
-  const { shopName, shopkeeperName, shopkeeperPortrait, items, playerGold, flavor, playerInventory } = content;
+export function ShopStage({ content, onBuy, onSell, onLeave, className }: ShopStageProps) {
+  const {
+    shopName,
+    shopkeeperName,
+    shopkeeperPortrait,
+    items,
+    playerGold,
+    flavor,
+    playerInventory,
+  } = content;
   const [selectedItem, setSelectedItem] = useState<ShopItemDisplay | null>(null);
-  const [selectedInventoryItem, setSelectedInventoryItem] = useState<PlayerInventoryItem | null>(null);
+  const [selectedInventoryItem, setSelectedInventoryItem] = useState<PlayerInventoryItem | null>(
+    null
+  );
   const [tab, setTab] = useState<ShopTab>("buy");
   const hasSellTab = playerInventory && playerInventory.length > 0;
 
@@ -68,8 +72,8 @@ export function ShopStage({
       >
         <PixelWindow variant="simple">
           <div className="flex items-center gap-3 p-2">
-            {shopkeeperPortrait && (
-              shopkeeperPortrait.startsWith("http") ? (
+            {shopkeeperPortrait &&
+              (shopkeeperPortrait.startsWith("http") ? (
                 <img
                   src={shopkeeperPortrait}
                   alt={shopkeeperName ?? "Shopkeeper"}
@@ -78,8 +82,7 @@ export function ShopStage({
                 />
               ) : (
                 <span className="text-3xl">{shopkeeperPortrait}</span>
-              )
-            )}
+              ))}
             <div>
               <div className="font-pixel text-[12px]" style={{ color: "var(--accent)" }}>
                 {shopName}
@@ -260,10 +263,7 @@ function BuyPanel({
                 {selectedItem.category}
                 {selectedItem.rarity !== "common" && ` / ${selectedItem.rarity}`}
               </div>
-              <div
-                className="font-pixel text-[8px] flex-1"
-                style={{ color: "var(--foreground)" }}
-              >
+              <div className="font-pixel text-[8px] flex-1" style={{ color: "var(--foreground)" }}>
                 {selectedItem.description}
               </div>
               <PixelMotion
@@ -278,9 +278,7 @@ function BuyPanel({
                     : "bg-[var(--surface)] cursor-not-allowed opacity-50"
                 )}
                 style={{ color: "var(--background)" }}
-                onClick={() =>
-                  playerGold >= selectedItem.price && onBuy(selectedItem)
-                }
+                onClick={() => playerGold >= selectedItem.price && onBuy(selectedItem)}
                 disabled={playerGold < selectedItem.price}
               >
                 Buy ({selectedItem.price}g)
@@ -346,9 +344,7 @@ function SellPanel({
                   {item.name}
                   {item.quantity > 1 && ` x${item.quantity}`}
                 </span>
-                <span style={{ color: "var(--accent)" }}>
-                  {item.sellPrice}g
-                </span>
+                <span style={{ color: "var(--accent)" }}>{item.sellPrice}g</span>
               </PixelMotion>
             ))}
             {equippedItems.map((item) => (
@@ -358,13 +354,18 @@ function SellPanel({
               >
                 <span style={{ color: RARITY_COLORS[item.rarity] ?? "var(--foreground)" }}>
                   {item.name}
-                  <span className="ml-1 text-[7px]" style={{ color: "var(--muted)" }}>[E]</span>
+                  <span className="ml-1 text-[7px]" style={{ color: "var(--muted)" }}>
+                    [E]
+                  </span>
                 </span>
                 <span style={{ color: "var(--muted)" }}>equipped</span>
               </div>
             ))}
             {inventory.length === 0 && (
-              <div className="p-4 text-center font-pixel text-[9px]" style={{ color: "var(--muted)" }}>
+              <div
+                className="p-4 text-center font-pixel text-[9px]"
+                style={{ color: "var(--muted)" }}
+              >
                 No items to sell
               </div>
             )}
@@ -393,10 +394,7 @@ function SellPanel({
                 {selectedItem.category}
                 {selectedItem.rarity !== "common" && ` / ${selectedItem.rarity}`}
               </div>
-              <div
-                className="font-pixel text-[8px] flex-1"
-                style={{ color: "var(--foreground)" }}
-              >
+              <div className="font-pixel text-[8px] flex-1" style={{ color: "var(--foreground)" }}>
                 {selectedItem.description}
               </div>
               <PixelMotion

@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 /**
  * Input schema for get_current_turn
@@ -79,16 +79,15 @@ export const getCurrentTurnTool = defineSharedTool({
       ? players[session.turns.currentPlayerId]
       : null;
 
-    let character: {
-      id: string;
-      name: string;
-      hp: { current: number; max: number };
-      conditions: string[];
-    } | undefined = undefined;
-    if (
-      currentPlayer?.characterId &&
-      session.characters[currentPlayer.characterId]
-    ) {
+    let character:
+      | {
+          id: string;
+          name: string;
+          hp: { current: number; max: number };
+          conditions: string[];
+        }
+      | undefined = undefined;
+    if (currentPlayer?.characterId && session.characters[currentPlayer.characterId]) {
       const c = session.characters[currentPlayer.characterId];
       character = {
         id: c.id,

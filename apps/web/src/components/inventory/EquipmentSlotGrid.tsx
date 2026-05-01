@@ -2,7 +2,7 @@
 
 import { forwardRef, useState, useCallback, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
-import type { Item, EquipmentSlot, EquipmentLoadout } from "@rpg-mcp/types";
+import type { Item, EquipmentSlot, EquipmentLoadout } from "@mythxengine/types";
 import { useKeyboardNav } from "@/hooks";
 import { ItemSlot, type ItemSlotSize } from "./ItemSlot";
 

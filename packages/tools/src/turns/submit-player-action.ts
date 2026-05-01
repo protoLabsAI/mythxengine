@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 
 /**
@@ -17,9 +17,7 @@ export const SubmitPlayerActionInputSchema = z.object({
   action: z.string().describe("The action the player chose"),
 });
 
-export type SubmitPlayerActionInput = z.infer<
-  typeof SubmitPlayerActionInputSchema
->;
+export type SubmitPlayerActionInput = z.infer<typeof SubmitPlayerActionInputSchema>;
 
 /**
  * Output type for submit_player_action

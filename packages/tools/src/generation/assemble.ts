@@ -6,8 +6,8 @@
 
 import { z } from "zod";
 import { merge } from "lodash-es";
-import { defineSharedTool } from "@rpg-mcp/types";
-import type { WorldRulesConfig } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
+import type { WorldRulesConfig } from "@mythxengine/types";
 import type {
   WorldContentPack,
   WorldMeta,
@@ -22,8 +22,8 @@ import type {
   NarrativeGuidance,
   WorldSituation,
   WorldArc,
-} from "@rpg-mcp/worlds";
-import { connectionId } from "@rpg-mcp/worlds";
+} from "@mythxengine/worlds";
+import { connectionId } from "@mythxengine/worlds";
 
 export const AssembleWorldPackInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),

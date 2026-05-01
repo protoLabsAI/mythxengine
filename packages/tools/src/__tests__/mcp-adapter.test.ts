@@ -10,8 +10,13 @@ import type {
   ISessionManager,
   IWorldPackManager,
   IEventBus,
-} from "@rpg-mcp/types";
-import { toMCPTool, toMCPTools, createMCPRegistry, type AnySharedTool } from "../adapters/mcp-adapter.js";
+} from "@mythxengine/types";
+import {
+  toMCPTool,
+  toMCPTools,
+  createMCPRegistry,
+  type AnySharedTool,
+} from "../adapters/mcp-adapter.js";
 
 // Mock implementations
 const mockSessionManager: ISessionManager = {
@@ -103,10 +108,7 @@ describe("toMCPTool", () => {
     const mcpTool = toMCPTool(sharedTool, mockContext);
     await mcpTool.handler({ name: "test" });
 
-    expect(handlerSpy).toHaveBeenCalledWith(
-      { name: "test" },
-      mockContext
-    );
+    expect(handlerSpy).toHaveBeenCalledWith({ name: "test" }, mockContext);
   });
 
   it("converts JSON schema correctly", () => {

@@ -71,7 +71,7 @@ export interface GenerationManifest {
 
 /**
  * World generation session state (minimal interface)
- * Full implementation in @rpg-mcp/worlds package
+ * Full implementation in @mythxengine/worlds package
  */
 export interface WorldGenerationSession {
   /** World seed (null until seeding complete) */

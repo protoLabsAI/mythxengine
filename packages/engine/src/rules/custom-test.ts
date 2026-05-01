@@ -10,8 +10,8 @@ import type {
   TableEntry,
   Effect,
   CustomTestResult,
-} from "@rpg-mcp/types";
-import { parseFormula } from "@rpg-mcp/types";
+} from "@mythxengine/types";
+import { parseFormula } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
 import type { RulesContext } from "./context.js";
@@ -133,9 +133,7 @@ function rollOnTable(
   }
 
   // Find matching entry
-  const entry = table.entries.find(
-    (e) => roll >= e.range[0] && roll <= e.range[1]
-  );
+  const entry = table.entries.find((e) => roll >= e.range[0] && roll <= e.range[1]);
 
   if (!entry) {
     return undefined;
@@ -173,15 +171,7 @@ export function resolveCustomTest(options: CustomTestOptions): CustomTestResult 
   const isCritical = isCritSuccess || isCritFail;
 
   // Determine success
-  const success = determineSuccess(
-    test,
-    natural,
-    total,
-    target,
-    isCritSuccess,
-    isCritFail,
-    ctx
-  );
+  const success = determineSuccess(test, natural, total, target, isCritSuccess, isCritFail, ctx);
 
   // Get the outcome
   const outcome = getOutcome(test, success, isCritical);

@@ -1,9 +1,9 @@
 "use client";
 
-import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
+import { PixelButton } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
-import type { Position, EffectLevel } from "@rpg-mcp/types";
+import type { Position, EffectLevel } from "@mythxengine/types";
 
 /**
  * Position configuration with descriptions

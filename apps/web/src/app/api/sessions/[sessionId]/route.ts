@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, getSessionState, getSessionMeta } from "@rpg-mcp/storage";
+import { getDb, getSessionState, getSessionMeta } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
 

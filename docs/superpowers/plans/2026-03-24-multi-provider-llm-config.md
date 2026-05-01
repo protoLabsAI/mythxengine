@@ -199,7 +199,7 @@ describe("LLMConfigSchema", () => {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @rpg-mcp/agents test -- --run llm-config`
+Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @mythxengine/agents test -- --run llm-config`
 Expected: FAIL — `llm-config-schema.js` does not exist
 
 - [ ] **Step 3: Implement the config schema and loader**
@@ -362,7 +362,7 @@ export function resolveModelString(role: string): string {
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @rpg-mcp/agents test -- --run llm-config`
+Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @mythxengine/agents test -- --run llm-config`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -451,7 +451,7 @@ it("should respect role override from config", () => {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @rpg-mcp/agents test -- --run llm-config`
+Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @mythxengine/agents test -- --run llm-config`
 Expected: FAIL — `getModelForRole` still always returns `ChatAnthropic`
 
 - [ ] **Step 3: Update `getModelForRole()` implementation**
@@ -640,7 +640,7 @@ it("should use creative category for scene-framer", () => {
 
 - [ ] **Step 5: Run tests**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @rpg-mcp/agents test -- --run llm-config`
+Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @mythxengine/agents test -- --run llm-config`
 Expected: PASS
 
 - [ ] **Step 6: Commit**
@@ -779,7 +779,7 @@ expect(subagent.model).toMatch(/^(anthropic|openai):/);
 
 - [ ] **Step 7: Run all agent tests**
 
-Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @rpg-mcp/agents test -- --run`
+Run: `cd /Users/kj/dev/mythxengine && pnpm --filter @mythxengine/agents test -- --run`
 Expected: PASS
 
 - [ ] **Step 8: Commit**
@@ -826,12 +826,12 @@ import {
   resolveTierConfig,
   FALLBACK_TIERS,
   type TierConfig,
-} from "@rpg-mcp/agents/config";
+} from "@mythxengine/agents/config";
 
 /** Default model for gameplay chat */
 const DEFAULT_MODEL = "claude-sonnet-4-6";
 
-// Role-to-tier mapping is handled by resolveTierConfig from @rpg-mcp/agents/config.
+// Role-to-tier mapping is handled by resolveTierConfig from @mythxengine/agents/config.
 // No local duplication needed.
 
 /**

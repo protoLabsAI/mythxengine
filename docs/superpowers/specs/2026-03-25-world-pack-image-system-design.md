@@ -18,7 +18,7 @@ Three tiers of image generation, each with different storage and lifecycle:
 
 ### 1. WorldMediaManager
 
-New storage class in `@rpg-mcp/storage`, mirrors `FileMediaManager` but scoped to world packs. File-based (not SQLite) — images are binary blobs that belong on disk alongside the world pack data, consistent with `FileMediaManager` for sessions.
+New storage class in `@mythxengine/storage`, mirrors `FileMediaManager` but scoped to world packs. File-based (not SQLite) — images are binary blobs that belong on disk alongside the world pack data, consistent with `FileMediaManager` for sessions.
 
 **Storage layout:**
 

@@ -7,7 +7,7 @@
 
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import type { z } from "zod";
-import type { SharedToolDefinition, ToolContext } from "@rpg-mcp/types";
+import type { SharedToolDefinition, ToolContext } from "@mythxengine/types";
 
 /**
  * Convert a shared tool to a LangChain DynamicStructuredTool
@@ -52,7 +52,6 @@ export function toStructuredTools(
   getContext: () => ToolContext
 ): DynamicStructuredTool[] {
   return tools.map((t) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return new DynamicStructuredTool({
       name: t.name,
       description: t.description,
@@ -62,7 +61,10 @@ export function toStructuredTools(
       func: async (input: Record<string, unknown>): Promise<string> => {
         const ctx = getContext();
         // Schema validates input at runtime, handler receives validated data
-        const result = await (t.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>)(input, ctx);
+        const result = await (t.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>)(
+          input,
+          ctx
+        );
         return typeof result === "string" ? result : JSON.stringify(result);
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

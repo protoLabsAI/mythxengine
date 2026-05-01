@@ -4,8 +4,8 @@
  * Used by roll_test and attack to automatically tick clocks on partial/failure outcomes.
  */
 
-import type { SessionState, IEventBus, OutcomeType } from "@rpg-mcp/types";
-import { outcomeShouldTickClock } from "@rpg-mcp/engine";
+import type { SessionState, IEventBus, OutcomeType } from "@mythxengine/types";
+import { outcomeShouldTickClock } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 
@@ -62,9 +62,7 @@ export function autoTickClocks(
   const results: ClockTickResult[] = [];
 
   for (const clockId of clockIds) {
-    const clockIndex = session.activeClocks.findIndex(
-      (c) => c.clockId === clockId
-    );
+    const clockIndex = session.activeClocks.findIndex((c) => c.clockId === clockId);
     if (clockIndex === -1) {
       // Clock not found, skip silently
       continue;
@@ -98,9 +96,7 @@ export function autoTickClocks(
       }
 
       if (consequences.removeFlags) {
-        session.flags = session.flags.filter(
-          (f) => !consequences.removeFlags!.includes(f)
-        );
+        session.flags = session.flags.filter((f) => !consequences.removeFlags!.includes(f));
       }
 
       // Remove clock from active list
@@ -155,9 +151,7 @@ export function autoTickClocks(
       }
 
       if (consequences.removeFlags) {
-        session.flags = session.flags.filter(
-          (f) => !consequences.removeFlags!.includes(f)
-        );
+        session.flags = session.flags.filter((f) => !consequences.removeFlags!.includes(f));
       }
 
       // Emit tick event

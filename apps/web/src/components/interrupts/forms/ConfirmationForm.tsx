@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
+import { PixelButton } from "@mythxengine/mythx-theme/motion";
 import type { InterruptFormProps } from "../types";
 
 /**

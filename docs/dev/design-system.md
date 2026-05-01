@@ -1,6 +1,6 @@
 # GlyphKit Design System
 
-> Package: `@rpg-mcp/mythx-theme`
+> Package: `@mythxengine/mythx-theme`
 
 Developer documentation for the 16-bit pixel-art theming system.
 
@@ -40,11 +40,11 @@ The central type that defines a complete theme:
 
 ```typescript
 interface PixelThemeConfig {
-  name: string;           // "kingdom-quest"
-  displayName: string;    // "Kingdom Quest"
-  genre: Genre;           // "fantasy" | "scifi" | "paranoia" | "horror" | "dungeon"
+  name: string; // "kingdom-quest"
+  displayName: string; // "Kingdom Quest"
+  genre: Genre; // "fantasy" | "scifi" | "paranoia" | "horror" | "dungeon"
   colors: {
-    dark: ColorSchemeColors;   // Required
+    dark: ColorSchemeColors; // Required
     light?: ColorSchemeColors; // Optional
   };
   pixel: PixelConfig;
@@ -60,16 +60,17 @@ Colors use a 50-950 shade scale (like Tailwind):
 
 ```typescript
 interface ColorScale {
-  50?: string;   // Lightest
+  50?: string; // Lightest
   100?: string;
   // ...
-  500: string;   // Primary shade (required)
+  500: string; // Primary shade (required)
   // ...
-  950?: string;  // Darkest
+  950?: string; // Darkest
 }
 ```
 
 Genre palettes are defined in `color-scales.ts`:
+
 - `fantasyColors` - Purple/gold
 - `scifiColors` - Cyan/magenta
 - `paranoiaColors` - Red/yellow
@@ -80,18 +81,18 @@ Genre palettes are defined in `color-scales.ts`:
 
 ```typescript
 interface PixelConfig {
-  gridUnit: 8 | 16;              // Base spacing unit
+  gridUnit: 8 | 16; // Base spacing unit
   borderWidth: {
-    thin: number;   // 1
+    thin: number; // 1
     medium: number; // 2
-    thick: number;  // 4
+    thick: number; // 4
   };
   shadows: {
-    inset?: string;  // Pressed button effect
+    inset?: string; // Pressed button effect
     raised?: string; // Elevated element
-    glow?: string;   // Highlight/focus
+    glow?: string; // Highlight/focus
   };
-  effects: PixelEffect[];  // ["scanlines", "crt-glow", etc.]
+  effects: PixelEffect[]; // ["scanlines", "crt-glow", etc.]
   borderStyle: BorderStyle; // "ornate" | "tech" | "clinical" | etc.
 }
 ```
@@ -100,12 +101,12 @@ interface PixelConfig {
 
 Visual effects applied via CSS classes:
 
-| Effect | CSS Class | Description |
-|--------|-----------|-------------|
+| Effect      | CSS Class           | Description          |
+| ----------- | ------------------- | -------------------- |
 | `scanlines` | `.effect-scanlines` | CRT horizontal lines |
-| `crt-glow` | `.effect-crt` | Glowing text shadow |
-| `vignette` | `.effect-vignette` | Dark edges |
-| `glitch` | `.effect-glitch` | Jittery movement |
+| `crt-glow`  | `.effect-crt`       | Glowing text shadow  |
+| `vignette`  | `.effect-vignette`  | Dark edges           |
+| `glitch`    | `.effect-glitch`    | Jittery movement     |
 
 Effects are automatically applied to `:root` based on theme config.
 
@@ -155,7 +156,7 @@ Effects are automatically applied to `:root` based on theme config.
 export const myColors: GenreColorPalette = {
   primary: {
     50: "#f0f0ff",
-    500: "#5555ff",  // Required
+    500: "#5555ff", // Required
     900: "#101040",
   },
   accent: { 500: "#ffaa00" },
@@ -251,14 +252,14 @@ export const ThemePresetIdSchema = z.enum([
 
 ### Available Transitions
 
-| Variant | Description | Duration | Steps |
-|---------|-------------|----------|-------|
-| `none` | No animation | 0ms | - |
-| `scanline` | Horizontal sweep | 200ms | 4 |
-| `flash` | Bright flash | 150ms | 2 |
-| `wipe-left` | Slide from right | 200ms | 4 |
-| `pixelate` | Blur/scale | 300ms | 4 |
-| `glitch` | Screen tear | 200ms | 5 |
+| Variant     | Description      | Duration | Steps |
+| ----------- | ---------------- | -------- | ----- |
+| `none`      | No animation     | 0ms      | -     |
+| `scanline`  | Horizontal sweep | 200ms    | 4     |
+| `flash`     | Bright flash     | 150ms    | 2     |
+| `wipe-left` | Slide from right | 200ms    | 4     |
+| `pixelate`  | Blur/scale       | 300ms    | 4     |
+| `glitch`    | Screen tear      | 200ms    | 5     |
 
 ### Using Transitions
 
@@ -268,9 +269,7 @@ const { setTransition } = useTheme();
 setTransition("glitch");
 
 // Via CSS classes
-<div className="transition-pixel-scanline-in">
-  Content
-</div>
+<div className="transition-pixel-scanline-in">Content</div>;
 ```
 
 ### Keyframe CSS
@@ -278,11 +277,21 @@ setTransition("glitch");
 ```css
 /* All transitions use steps() for retro feel */
 @keyframes scanline-in {
-  0%   { clip-path: polygon(0 0, 100% 0, 100% 0%, 0 0%); }
-  25%  { clip-path: polygon(0 0, 100% 0, 100% 25%, 0 25%); }
-  50%  { clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%); }
-  75%  { clip-path: polygon(0 0, 100% 0, 100% 75%, 0 75%); }
-  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+  0% {
+    clip-path: polygon(0 0, 100% 0, 100% 0%, 0 0%);
+  }
+  25% {
+    clip-path: polygon(0 0, 100% 0, 100% 25%, 0 25%);
+  }
+  50% {
+    clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%);
+  }
+  75% {
+    clip-path: polygon(0 0, 100% 0, 100% 75%, 0 75%);
+  }
+  100% {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
 }
 ```
 
@@ -291,6 +300,7 @@ setTransition("glitch");
 ### Theme Decorator
 
 The Storybook decorator (`withTheme.tsx`) provides:
+
 - Theme context wrapping
 - Theme selector in toolbar
 - CSS variable injection
@@ -322,9 +332,7 @@ export const Default: Story = {
 
 export const AllThemes: Story = {
   render: () => (
-    <div className="theme-showcase">
-      {/* Component renders in each theme via decorator */}
-    </div>
+    <div className="theme-showcase">{/* Component renders in each theme via decorator */}</div>
   ),
 };
 ```
@@ -386,21 +394,21 @@ animation: my-anim 200ms ease-in-out;
 
 ```javascript
 // In browser console
-getComputedStyle(document.documentElement).getPropertyValue('--color-primary-500');
+getComputedStyle(document.documentElement).getPropertyValue("--color-primary-500");
 ```
 
 ### Check Active Theme
 
 ```javascript
-document.documentElement.dataset.theme;  // "kingdom-quest"
-document.documentElement.dataset.genre;  // "fantasy"
+document.documentElement.dataset.theme; // "kingdom-quest"
+document.documentElement.dataset.genre; // "fantasy"
 ```
 
 ### Force Theme
 
 ```javascript
 // For testing
-document.documentElement.setAttribute('data-theme', 'neon-terminal');
+document.documentElement.setAttribute("data-theme", "neon-terminal");
 ```
 
 ## Performance

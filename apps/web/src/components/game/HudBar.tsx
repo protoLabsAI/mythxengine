@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
-import type { CharacterSnapshot, TimeSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot, TimeSnapshot } from "@mythxengine/types";
 
 export interface HudBarProps {
   character?: CharacterSnapshot;

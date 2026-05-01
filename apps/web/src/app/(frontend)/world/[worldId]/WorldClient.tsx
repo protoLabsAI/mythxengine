@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { PixelButton } from "@rpg-mcp/mythx-theme/motion";
-import { Icon } from "@rpg-mcp/mythx-theme";
+import { PixelButton } from "@mythxengine/mythx-theme/motion";
+import { Icon } from "@mythxengine/mythx-theme";
 import { GameMenuLayout } from "@/components/layouts";
 import { WorldBrowser } from "@/components/world-browser/WorldBrowser";
 import { pixelSurface, typo } from "@/lib/styles";

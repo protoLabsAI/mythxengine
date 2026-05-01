@@ -6,8 +6,8 @@
 
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import { defineSharedTool } from "@rpg-mcp/types";
-import type { WorldRulesConfig } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
+import type { WorldRulesConfig } from "@mythxengine/types";
 import { buildRulesPromptSection } from "./rules-prompt.js";
 import {
   formatMonsterManifest,
@@ -74,7 +74,7 @@ const WorldSeedForEncountersSchema = z.object({
   npcSeeds: z.array(z.object({ id: z.string().optional(), name: z.string(), concept: z.string() })),
   // Passthrough for rules — already validated when saved to session.
   // Using z.unknown() instead of WorldRulesConfigSchema to avoid type mismatch
-  // between @rpg-mcp/worlds schema output and @rpg-mcp/types WorldRulesConfig.
+  // between @mythxengine/worlds schema output and @mythxengine/types WorldRulesConfig.
   rules: z
     .unknown()
     .optional()

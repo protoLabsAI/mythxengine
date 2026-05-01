@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import {
-  type Investigation,
-  getInvestigations,
-  saveInvestigations,
-} from "./types.js";
+import { defineSharedTool } from "@mythxengine/types";
+import { type Investigation, getInvestigations, saveInvestigations } from "./types.js";
 
 /**
  * Input schema for start_investigation
@@ -18,13 +14,15 @@ import {
 export const StartInvestigationInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   name: z.string().describe("Investigation name"),
-  truth: z.object({
-    summary: z.string().describe("What actually happened (GM-only)"),
-    perpetrator: z.string().optional().describe("Who did it"),
-    motive: z.string().optional().describe("Why they did it"),
-    method: z.string().optional().describe("How they did it"),
-    keyFacts: z.array(z.string()).describe("Key facts players should discover"),
-  }).describe("The truth of the mystery (GM-only, used for hypothesis testing)"),
+  truth: z
+    .object({
+      summary: z.string().describe("What actually happened (GM-only)"),
+      perpetrator: z.string().optional().describe("Who did it"),
+      motive: z.string().optional().describe("Why they did it"),
+      method: z.string().optional().describe("How they did it"),
+      keyFacts: z.array(z.string()).describe("Key facts players should discover"),
+    })
+    .describe("The truth of the mystery (GM-only, used for hypothesis testing)"),
   situationIds: z.array(z.string()).optional().describe("Related situation IDs"),
   openQuestions: z.array(z.string()).optional().describe("Initial questions to answer"),
 });
@@ -66,7 +64,7 @@ export const startInvestigationTool = defineSharedTool({
     const id = `investigation:${input.name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`;
 
     // Check for duplicate
-    if (investigations.some(i => i.name === input.name)) {
+    if (investigations.some((i) => i.name === input.name)) {
       throw new Error(`Investigation '${input.name}' already exists`);
     }
 

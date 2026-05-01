@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 
 /**
  * Input schema for mystify_content
@@ -62,9 +62,7 @@ export const mystifyContentTool = defineSharedTool({
 
     // Parse the revelation into semantic components
     const revelation = input.fullRevelation;
-    const sentences = revelation
-      .split(/[.!?]+/)
-      .filter((s) => s.trim().length > 0);
+    const sentences = revelation.split(/[.!?]+/).filter((s) => s.trim().length > 0);
 
     // Generate fragments based on count
     const fragments: Array<{
@@ -74,10 +72,7 @@ export const mystifyContentTool = defineSharedTool({
     }> = [];
 
     // Strategy: Each fragment reveals some truth but obscures others
-    const numFragments = Math.min(
-      input.fragmentCount,
-      Math.max(2, sentences.length)
-    );
+    const numFragments = Math.min(input.fragmentCount, Math.max(2, sentences.length));
 
     // Define fragment patterns
     const fragmentPatterns: FragmentPattern[] = [
@@ -117,8 +112,7 @@ export const mystifyContentTool = defineSharedTool({
     const selectedPatterns = fragmentPatterns.slice(0, numFragments);
 
     for (let i = 0; i < numFragments; i++) {
-      const patternInfo =
-        selectedPatterns[i] || fragmentPatterns[i % fragmentPatterns.length];
+      const patternInfo = selectedPatterns[i] || fragmentPatterns[i % fragmentPatterns.length];
 
       fragments.push({
         fragment: `[Fragment ${i + 1}: ${patternInfo.pattern}] - Partial truth about "${revelation.substring(0, 50)}..."`,
@@ -141,9 +135,7 @@ export const mystifyContentTool = defineSharedTool({
     const suggestedOrder = Array.from({ length: numFragments }, (_, i) => i);
     // Put "WHO" or "WHY" last for maximum reveal impact
     const lastIndex = fragments.findIndex(
-      (f) =>
-        f.whatItReveals.includes("identity") ||
-        f.whatItReveals.includes("motivation")
+      (f) => f.whatItReveals.includes("identity") || f.whatItReveals.includes("motivation")
     );
     if (lastIndex !== -1 && lastIndex !== numFragments - 1) {
       suggestedOrder.splice(suggestedOrder.indexOf(lastIndex), 1);
@@ -163,8 +155,7 @@ export const mystifyContentTool = defineSharedTool({
       suggestedOrder,
       dramaTip:
         "Reveal identity or motivation last for maximum impact. Let players piece it together themselves.",
-      threeClueTip:
-        "For each critical fragment, create at least 3 ways it can be discovered.",
+      threeClueTip: "For each critical fragment, create at least 3 ways it can be discovered.",
     };
   },
 });

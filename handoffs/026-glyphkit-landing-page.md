@@ -97,10 +97,7 @@ Every push to `main` that touches `site/` auto-deploys.
 **After deploy**, update the og:image meta tag to the absolute URL:
 
 ```html
-<meta
-  property="og:image"
-  content="https://mythxengine.protolabs.studio/og-image.png"
-/>
+<meta property="og:image" content="https://mythxengine.protolabs.studio/og-image.png" />
 ```
 
 ### Optional: Content Updates
@@ -131,5 +128,5 @@ npx serve site/
 ## Architecture Notes
 
 - **No build step**: Intentional. This is a marketing/showcase page, not part of the app. Keeping it as a single HTML file with CDN deps means zero maintenance burden.
-- **Inline CSS tokens**: The CSS variables duplicate what's in `@rpg-mcp/mythx-theme`. This is intentional — the landing page should not depend on the package build pipeline. If theme tokens change upstream, the landing page CSS should be manually synced.
+- **Inline CSS tokens**: The CSS variables duplicate what's in `@mythxengine/mythx-theme`. This is intentional — the landing page should not depend on the package build pipeline. If theme tokens change upstream, the landing page CSS should be manually synced.
 - **Tailwind CDN**: Used for utility classes only (flexbox, grid, spacing). All custom styling is in the inline `<style>` block. Could be removed if desired — it just saves some boilerplate.

@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import {
-  Icon,
-  getAllIconIds,
-  getIconsByCategory,
-  type IconSize,
-} from "@rpg-mcp/mythx-theme";
+import { Icon, getAllIconIds, getIconsByCategory, type IconSize } from "@mythxengine/mythx-theme";
 
 /**
  * Icon component from GlyphKit - renders icons from the icon registry
@@ -58,10 +53,7 @@ export const UIIcons: Story = {
     const uiIcons = getIconsByCategory("ui");
     return (
       <div className="p-4" style={{ background: "var(--surface)" }}>
-        <h3
-          className="font-pixel text-sm mb-4"
-          style={{ color: "var(--foreground)" }}
-        >
+        <h3 className="font-pixel text-sm mb-4" style={{ color: "var(--foreground)" }}>
           UI Icons ({uiIcons.length})
         </h3>
         <div className="grid grid-cols-6 gap-4">
@@ -100,10 +92,7 @@ export const ConditionIcons: Story = {
     const conditionIcons = getIconsByCategory("condition");
     return (
       <div className="p-4" style={{ background: "var(--surface)" }}>
-        <h3
-          className="font-pixel text-sm mb-4"
-          style={{ color: "var(--foreground)" }}
-        >
+        <h3 className="font-pixel text-sm mb-4" style={{ color: "var(--foreground)" }}>
           Condition Icons ({conditionIcons.length})
         </h3>
         <div className="grid grid-cols-8 gap-3">
@@ -142,10 +131,7 @@ export const GenreIcons: Story = {
     const genres = ["fantasy", "scifi", "paranoia", "horror", "dungeon"];
     return (
       <div className="p-4" style={{ background: "var(--surface)" }}>
-        <h3
-          className="font-pixel text-sm mb-4"
-          style={{ color: "var(--foreground)" }}
-        >
+        <h3 className="font-pixel text-sm mb-4" style={{ color: "var(--foreground)" }}>
           Genre Icons
         </h3>
         <div className="flex gap-6">
@@ -187,10 +173,7 @@ export const Sizes: Story = {
 
     return (
       <div className="p-4" style={{ background: "var(--surface)" }}>
-        <h3
-          className="font-pixel text-sm mb-4"
-          style={{ color: "var(--foreground)" }}
-        >
+        <h3 className="font-pixel text-sm mb-4" style={{ color: "var(--foreground)" }}>
           Icon Sizes
         </h3>
         <div className="flex items-end gap-6">
@@ -204,10 +187,7 @@ export const Sizes: Story = {
               }}
             >
               <Icon name="ui-star" size={size} />
-              <span
-                className="text-[10px] font-pixel"
-                style={{ color: "var(--foreground-muted)" }}
-              >
+              <span className="text-[10px] font-pixel" style={{ color: "var(--foreground-muted)" }}>
                 {size} ({sizeLabels[size]})
               </span>
             </div>
@@ -225,10 +205,7 @@ export const Animations: Story = {
 
     return (
       <div className="p-4" style={{ background: "var(--surface)" }}>
-        <h3
-          className="font-pixel text-sm mb-4"
-          style={{ color: "var(--foreground)" }}
-        >
+        <h3 className="font-pixel text-sm mb-4" style={{ color: "var(--foreground)" }}>
           Animation Variants
         </h3>
         <div className="flex gap-6">
@@ -242,10 +219,7 @@ export const Animations: Story = {
               }}
             >
               <Icon name="ui-star" size="lg" animation={anim} />
-              <span
-                className="text-[10px] font-pixel"
-                style={{ color: "var(--foreground-muted)" }}
-              >
+              <span className="text-[10px] font-pixel" style={{ color: "var(--foreground-muted)" }}>
                 {anim}
               </span>
             </div>
@@ -261,24 +235,15 @@ export const SVGvsEmoji: Story = {
   render: () => {
     return (
       <div className="p-4" style={{ background: "var(--surface)" }}>
-        <h3
-          className="font-pixel text-sm mb-4"
-          style={{ color: "var(--foreground)" }}
-        >
+        <h3 className="font-pixel text-sm mb-4" style={{ color: "var(--foreground)" }}>
           SVG Icons vs Emoji Fallbacks
         </h3>
-        <p
-          className="text-xs mb-4"
-          style={{ color: "var(--foreground-muted)" }}
-        >
+        <p className="text-xs mb-4" style={{ color: "var(--foreground-muted)" }}>
           UI icons use pixel-perfect SVG. Condition/genre icons currently use emoji fallbacks.
         </p>
         <div className="flex gap-8">
           <div className="p-4" style={{ border: "2px solid var(--success)" }}>
-            <h4
-              className="font-pixel text-xs mb-3"
-              style={{ color: "var(--success)" }}
-            >
+            <h4 className="font-pixel text-xs mb-3" style={{ color: "var(--success)" }}>
               SVG (Pixelarticons)
             </h4>
             <div className="flex gap-3">
@@ -289,10 +254,7 @@ export const SVGvsEmoji: Story = {
             </div>
           </div>
           <div className="p-4" style={{ border: "2px solid var(--warning)" }}>
-            <h4
-              className="font-pixel text-xs mb-3"
-              style={{ color: "var(--warning)" }}
-            >
+            <h4 className="font-pixel text-xs mb-3" style={{ color: "var(--warning)" }}>
               Emoji Fallback
             </h4>
             <div className="flex gap-3">
@@ -313,44 +275,26 @@ export const Colors: Story = {
   render: () => {
     return (
       <div className="p-4" style={{ background: "var(--surface)" }}>
-        <h3
-          className="font-pixel text-sm mb-4"
-          style={{ color: "var(--foreground)" }}
-        >
+        <h3 className="font-pixel text-sm mb-4" style={{ color: "var(--foreground)" }}>
           Icons Inherit Color
         </h3>
-        <p
-          className="text-xs mb-4"
-          style={{ color: "var(--foreground-muted)" }}
-        >
+        <p className="text-xs mb-4" style={{ color: "var(--foreground-muted)" }}>
           SVG icons use <code>currentColor</code> - they inherit text color from parent.
         </p>
         <div className="flex gap-6">
-          <div
-            className="p-4 flex items-center gap-2"
-            style={{ color: "var(--success)" }}
-          >
+          <div className="p-4 flex items-center gap-2" style={{ color: "var(--success)" }}>
             <Icon name="ui-check" size="md" />
             <span className="font-pixel text-xs">Success</span>
           </div>
-          <div
-            className="p-4 flex items-center gap-2"
-            style={{ color: "var(--error)" }}
-          >
+          <div className="p-4 flex items-center gap-2" style={{ color: "var(--error)" }}>
             <Icon name="ui-close" size="md" />
             <span className="font-pixel text-xs">Error</span>
           </div>
-          <div
-            className="p-4 flex items-center gap-2"
-            style={{ color: "var(--warning)" }}
-          >
+          <div className="p-4 flex items-center gap-2" style={{ color: "var(--warning)" }}>
             <Icon name="ui-warning" size="md" />
             <span className="font-pixel text-xs">Warning</span>
           </div>
-          <div
-            className="p-4 flex items-center gap-2"
-            style={{ color: "var(--info)" }}
-          >
+          <div className="p-4 flex items-center gap-2" style={{ color: "var(--info)" }}>
             <Icon name="ui-info" size="md" />
             <span className="font-pixel text-xs">Info</span>
           </div>
@@ -365,42 +309,27 @@ export const Fallback: Story = {
   render: () => {
     return (
       <div className="p-4" style={{ background: "var(--surface)" }}>
-        <h3
-          className="font-pixel text-sm mb-4"
-          style={{ color: "var(--foreground)" }}
-        >
+        <h3 className="font-pixel text-sm mb-4" style={{ color: "var(--foreground)" }}>
           Fallback Behavior
         </h3>
         <div className="flex gap-8">
           <div className="p-4" style={{ border: "2px solid var(--foreground-muted)" }}>
-            <h4
-              className="font-pixel text-xs mb-3"
-              style={{ color: "var(--foreground-muted)" }}
-            >
+            <h4 className="font-pixel text-xs mb-3" style={{ color: "var(--foreground-muted)" }}>
               fallback="emoji" (default)
             </h4>
             <Icon name="unknown-icon" size="lg" fallback="emoji" />
-            <p
-              className="text-xs mt-2"
-              style={{ color: "var(--foreground-muted)" }}
-            >
+            <p className="text-xs mt-2" style={{ color: "var(--foreground-muted)" }}>
               Shows "?" for unknown icons
             </p>
           </div>
           <div className="p-4" style={{ border: "2px solid var(--foreground-muted)" }}>
-            <h4
-              className="font-pixel text-xs mb-3"
-              style={{ color: "var(--foreground-muted)" }}
-            >
+            <h4 className="font-pixel text-xs mb-3" style={{ color: "var(--foreground-muted)" }}>
               fallback="none"
             </h4>
             <div className="w-12 h-12 flex items-center justify-center border border-dashed">
               <Icon name="unknown-icon" size="lg" fallback="none" />
             </div>
-            <p
-              className="text-xs mt-2"
-              style={{ color: "var(--foreground-muted)" }}
-            >
+            <p className="text-xs mt-2" style={{ color: "var(--foreground-muted)" }}>
               Renders nothing
             </p>
           </div>

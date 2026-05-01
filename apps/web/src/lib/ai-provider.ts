@@ -14,7 +14,7 @@ import { join } from "path";
 import { homedir } from "os";
 
 // Import config resolution from agents package
-import { resolveTierConfig } from "@rpg-mcp/agents/config";
+import { resolveTierConfig } from "@mythxengine/agents/config";
 
 /** Default model for gameplay chat */
 const DEFAULT_MODEL = "claude-sonnet-4-6";

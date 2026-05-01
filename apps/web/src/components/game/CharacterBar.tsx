@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceInteractive, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";

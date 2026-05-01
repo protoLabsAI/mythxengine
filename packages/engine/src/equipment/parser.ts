@@ -4,7 +4,7 @@
  * Pure functions for parsing weapon and armor strings into structured objects.
  */
 
-import type { AbilityName, Weapon } from "@rpg-mcp/types";
+import type { AbilityName, Weapon } from "@mythxengine/types";
 
 /**
  * Parsed armor result

@@ -4,11 +4,8 @@
  * Parses XML output for narrative guidance into NarrativeGuidance schema.
  */
 
-import { NarrativeGuidanceSchema, type NarrativeGuidance } from "@rpg-mcp/worlds";
-import {
-  extractRequiredTag,
-  extractAllTags,
-} from "../xml-parser.js";
+import { NarrativeGuidanceSchema, type NarrativeGuidance } from "@mythxengine/worlds";
+import { extractRequiredTag, extractAllTags } from "../xml-parser.js";
 
 /**
  * Parse narrative guidance from XML output.
@@ -39,14 +36,8 @@ export function parseNarrativeXML(output: string): NarrativeGuidance {
   const narrativeBlock = extractRequiredTag(output, "narrative");
 
   const narrative: NarrativeGuidance = {
-    openingScenes: extractAllTags(
-      extractRequiredTag(narrativeBlock, "opening_scenes"),
-      "scene"
-    ),
-    plotHooks: extractAllTags(
-      extractRequiredTag(narrativeBlock, "plot_hooks"),
-      "hook"
-    ),
+    openingScenes: extractAllTags(extractRequiredTag(narrativeBlock, "opening_scenes"), "scene"),
+    plotHooks: extractAllTags(extractRequiredTag(narrativeBlock, "plot_hooks"), "hook"),
     commonConflicts: extractAllTags(
       extractRequiredTag(narrativeBlock, "common_conflicts"),
       "conflict"

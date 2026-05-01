@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-The migration is **strongly validated**. The approach is sound, the technology is stable and production-proven (shipping in the Ava project at `ai@6.0.90`), and the patterns map cleanly to MythxEngine's needs. The current CopilotKit architecture has accumulated real pain: a mandatory external LangGraph deployment, CopilotKit acting as an unnecessary proxy layer, fragile `copilotkitEmitState` calls threaded through graph nodes, and a typecheck skip on the entire `@rpg-mcp/agents` package due to LangChain OOM. The migration eliminates all of this.
+The migration is **strongly validated**. The approach is sound, the technology is stable and production-proven (shipping in the Ava project at `ai@6.0.90`), and the patterns map cleanly to MythxEngine's needs. The current CopilotKit architecture has accumulated real pain: a mandatory external LangGraph deployment, CopilotKit acting as an unnecessary proxy layer, fragile `copilotkitEmitState` calls threaded through graph nodes, and a typecheck skip on the entire `@mythxengine/agents` package due to LangChain OOM. The migration eliminates all of this.
 
 The highest-risk item is the `renderAndWaitForResponse` → client-side tool (`addToolOutput`) mapping for interactive actions. This is a real API difference, not a 1:1 rename — but the docs confirm it is fully capable and the resulting code is actually simpler. The second-highest risk is message persistence: CopilotKit managed thread state opaquely; AI SDK requires explicit persistence. This is more work but gives you full control.
 
@@ -133,7 +133,7 @@ This is strictly better than LangGraph's approach, which passed all tools to eve
 
 **Token cost for 116 tools without `activeTools`:** Each tool definition consumes roughly 100–300 tokens in the LLM's context (description + schema). 116 tools × 200 tokens average ≈ 23,200 tokens per request if unfiltered. With `activeTools` selecting 30 relevant tools, this drops to ~6,000 tokens — a significant saving on every turn.
 
-**TypeScript compile performance with 116 tools:** The `tools` parameter in `streamText` is typed as `Record<string, Tool>`. Declaring 116 tools as a plain object does not cause TypeScript to explode in the same way that 116 LangChain `DynamicStructuredTool` generics did. The existing `@rpg-mcp/agents` package had to skip typechecking entirely due to LangChain OOM. A new `toAISDKTools()` adapter returning `Record<string, Tool>` will typecheck cleanly.
+**TypeScript compile performance with 116 tools:** The `tools` parameter in `streamText` is typed as `Record<string, Tool>`. Declaring 116 tools as a plain object does not cause TypeScript to explode in the same way that 116 LangChain `DynamicStructuredTool` generics did. The existing `@mythxengine/agents` package had to skip typechecking entirely due to LangChain OOM. A new `toAISDKTools()` adapter returning `Record<string, Tool>` will typecheck cleanly.
 
 ### Subagents Without LangGraph
 
@@ -606,8 +606,8 @@ The AI SDK exports test utilities in `ai/test` for exactly this purpose.
 
 **Severity:** Low
 **Likelihood:** Certain
-**Detail:** `RPGAgentState`, `GameSnapshot`, `CharacterSnapshot`, `CombatSnapshot`, `TimeSnapshot` are currently defined in `packages/agents/src/graph/state.ts` and re-exported from `@rpg-mcp/types`. The types themselves are already in `@rpg-mcp/types` — the `state.ts` file just re-exports them with some CopilotKit scaffolding.
-**Mitigation:** The types are already in `@rpg-mcp/types/src/snapshots.ts`. Delete `packages/agents/`, update imports that reference `@rpg-mcp/agents` to use `@rpg-mcp/types` directly.
+**Detail:** `RPGAgentState`, `GameSnapshot`, `CharacterSnapshot`, `CombatSnapshot`, `TimeSnapshot` are currently defined in `packages/agents/src/graph/state.ts` and re-exported from `@mythxengine/types`. The types themselves are already in `@mythxengine/types` — the `state.ts` file just re-exports them with some CopilotKit scaffolding.
+**Mitigation:** The types are already in `@mythxengine/types/src/snapshots.ts`. Delete `packages/agents/`, update imports that reference `@mythxengine/agents` to use `@mythxengine/types` directly.
 
 ### Risk 7: LangGraph `MemorySaver` → no equivalent in AI SDK
 

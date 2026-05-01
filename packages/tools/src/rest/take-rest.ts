@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 
@@ -18,10 +18,7 @@ export const TakeRestInputSchema = z.object({
       "Type of rest: short (1h, 25% HP, 1 stress), long (8h, 50% HP, 2 stress), camp (12h, full recovery)"
     ),
   location: z.string().optional().describe("Where the party is resting"),
-  flavor: z
-    .string()
-    .optional()
-    .describe("Flavor text for the rest scene"),
+  flavor: z.string().optional().describe("Flavor text for the rest scene"),
 });
 
 export type TakeRestInput = z.infer<typeof TakeRestInputSchema>;

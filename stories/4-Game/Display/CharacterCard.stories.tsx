@@ -1,10 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import type { CharacterSnapshot } from "@rpg-mcp/types";
+import type { CharacterSnapshot } from "@mythxengine/types";
 import React, { useState } from "react";
-import {
-  CharacterCard,
-  CharacterCardList,
-} from "@/components/game/CharacterCard";
+import { CharacterCard, CharacterCardList } from "@/components/game/CharacterCard";
 import { createCharacter } from "../../8-Views/_decorators";
 
 /**
@@ -177,9 +174,7 @@ export const Clickable: Story = {
           isSelected={selected === character.id}
           onClick={() => setSelected(selected === character.id ? null : character.id)}
         />
-        <div className="text-xs text-gray-400">
-          {selected ? "Selected!" : "Click to select"}
-        </div>
+        <div className="text-xs text-gray-400">{selected ? "Selected!" : "Click to select"}</div>
       </div>
     );
   },
@@ -250,10 +245,7 @@ export const CharacterListDefault: Story = {
 
     return (
       <div className="w-72">
-        <CharacterCardList
-          characters={characters}
-          currentTurnId="2"
-        />
+        <CharacterCardList characters={characters} currentTurnId="2" />
       </div>
     );
   },
@@ -309,18 +301,13 @@ export const CombatTracker: Story = {
       <div className="p-4 bg-gray-800 rounded-lg w-80">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-medium text-gray-200">Initiative Order</h3>
-          <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded">
-            Round 1
-          </span>
+          <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded">Round 1</span>
         </div>
 
-        <CharacterCardList
-          characters={characters}
-          currentTurnId={currentTurn}
-          variant="compact"
-        />
+        <CharacterCardList characters={characters} currentTurnId={currentTurn} variant="compact" />
 
-        <button type="button"
+        <button
+          type="button"
           onClick={nextTurn}
           className="w-full mt-3 px-3 py-2 text-sm bg-amber-600 text-white rounded hover:bg-amber-700"
         >

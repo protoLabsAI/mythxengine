@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { PixelButton, PixelCard, usePixelAnimation } from '@rpg-mcp/mythx-theme/motion';
+ * import { PixelButton, PixelCard, usePixelAnimation } from '@mythxengine/mythx-theme/motion';
  *
  * function GameUI() {
  *   return (
@@ -53,10 +53,7 @@ export {
 } from "./core/PixelMotion.js";
 
 // Hooks
-export {
-  useReducedMotion,
-  getReducedMotionPreference,
-} from "./hooks/useReducedMotion.js";
+export { useReducedMotion, getReducedMotionPreference } from "./hooks/useReducedMotion.js";
 
 export {
   usePixelAnimation,

@@ -4,18 +4,12 @@
  * Shared utilities for relationship tools.
  */
 
-import type { GameTime } from "@rpg-mcp/types";
+import type { GameTime } from "@mythxengine/types";
 
 /**
  * Attitude levels
  */
-export const ATTITUDES = [
-  "hostile",
-  "unfriendly",
-  "neutral",
-  "friendly",
-  "allied",
-] as const;
+export const ATTITUDES = ["hostile", "unfriendly", "neutral", "friendly", "allied"] as const;
 
 export type Attitude = (typeof ATTITUDES)[number];
 

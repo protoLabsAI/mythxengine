@@ -7,8 +7,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
-import type { CompanionState } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
+import type { CompanionState } from "@mythxengine/types";
 
 /**
  * Input schema for update_companion_state

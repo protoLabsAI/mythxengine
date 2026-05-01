@@ -5,6 +5,7 @@ Pixel icon system for the MythxEngine design system, replacing emoji with proper
 ## Overview
 
 Replace emoji-based icons throughout the application with a unified icon system using:
+
 - **Pixelarticons** (MIT) - SVG icons for UI chrome (24px grid, `currentColor`)
 - **CC0 PNG packs** - Fantasy items/conditions (16px grid, sprite sheets)
 
@@ -39,13 +40,13 @@ Replace emoji-based icons throughout the application with a unified icon system 
 
 ## Icon Sources (License-Safe for White-Label)
 
-| Source | Use Case | Format | License |
-|--------|----------|--------|---------|
-| **Pixelarticons** | UI chrome (close, arrows, settings) | SVG 24×24 | MIT |
-| **Kenney Game Icons** | Generic UI affordances | PNG + SVG | CC0 |
-| **RandallCurtis 16-Bit RPG** | Fantasy items (inventory) | PNG 16×16 + scales | CC0 |
-| **Kettoman RPG Essentials** | Starter items (weapons, potions) | PNG 16×16 | CC0 |
-| **OGA Shade packs** | Weapons, assorted items | PNG 16×16 | CC0 |
+| Source                       | Use Case                            | Format             | License |
+| ---------------------------- | ----------------------------------- | ------------------ | ------- |
+| **Pixelarticons**            | UI chrome (close, arrows, settings) | SVG 24×24          | MIT     |
+| **Kenney Game Icons**        | Generic UI affordances              | PNG + SVG          | CC0     |
+| **RandallCurtis 16-Bit RPG** | Fantasy items (inventory)           | PNG 16×16 + scales | CC0     |
+| **Kettoman RPG Essentials**  | Starter items (weapons, potions)    | PNG 16×16          | CC0     |
+| **OGA Shade packs**          | Weapons, assorted items             | PNG 16×16          | CC0     |
 
 **NOT bundled** (no redistribution): CraftPix, Pixeltier, mochamiruku, Kazzter
 
@@ -119,13 +120,13 @@ interface IconProps {
 
 ## Size Scale (Integer Multiples)
 
-| Size | Pixels | CSS | Use Case |
-|------|--------|-----|----------|
-| xs | 16px | `w-4 h-4` | Inline text, badges |
-| sm | 24px | `w-6 h-6` | Default UI chrome |
-| md | 32px | `w-8 h-8` | Buttons, cards |
-| lg | 48px | `w-12 h-12` | Featured items |
-| xl | 64px | `w-16 h-16` | Portraits, hero |
+| Size | Pixels | CSS         | Use Case            |
+| ---- | ------ | ----------- | ------------------- |
+| xs   | 16px   | `w-4 h-4`   | Inline text, badges |
+| sm   | 24px   | `w-6 h-6`   | Default UI chrome   |
+| md   | 32px   | `w-8 h-8`   | Buttons, cards      |
+| lg   | 48px   | `w-12 h-12` | Featured items      |
+| xl   | 64px   | `w-16 h-16` | Portraits, hero     |
 
 All sizes are integer multiples of 8px (grid unit) for pixel-perfect rendering.
 
@@ -138,6 +139,7 @@ All sizes are integer multiples of 8px (grid unit) for pixel-perfect rendering.
 **File:** `apps/web/src/components/game/ConditionBadge.tsx`
 
 **Current:** Uses emoji strings in `CONDITION_STYLES`
+
 ```typescript
 const CONDITION_STYLES = {
   poisoned: { color: "bg-green-700", icon: "💀" },
@@ -145,6 +147,7 @@ const CONDITION_STYLES = {
 ```
 
 **After:** Uses Icon component with registry lookup
+
 ```typescript
 const CONDITION_STYLES = {
   poisoned: { color: "bg-green-700", iconName: "condition-poisoned" },
@@ -159,6 +162,7 @@ const CONDITION_STYLES = {
 **File:** `packages/mythx-theme/src/components/ThemeSelector.tsx`
 
 **Current:** Uses emoji strings in `genreIcons`
+
 ```typescript
 const genreIcons: Record<string, string> = {
   fantasy: "⚔️",
@@ -168,6 +172,7 @@ const genreIcons: Record<string, string> = {
 ```
 
 **After:** Uses Icon component
+
 ```typescript
 <Icon name={`genre-${theme.genre}`} size="sm" />
 ```
@@ -175,6 +180,7 @@ const genreIcons: Record<string, string> = {
 ### DialogueBox (Future)
 
 Support icon names for portraits:
+
 ```typescript
 portrait={portrait.startsWith("icon:")
   ? <Icon name={portrait.slice(5)} size="xl" />
@@ -239,8 +245,9 @@ stories/
 ## Installation Steps
 
 1. Install Pixelarticons package:
+
    ```bash
-   pnpm add pixelarticons -w --filter @rpg-mcp/mythx-theme
+   pnpm add pixelarticons -w --filter @mythxengine/mythx-theme
    ```
 
 2. Download CC0 assets to `packages/mythx-theme/src/assets/icons/`
@@ -282,6 +289,7 @@ The Icon component should accept children for custom content, maintaining compat
 ### Animation Integration
 
 Reuse existing PixelIcon animation variants from `cursor.ts`:
+
 - `blink`, `bob`, `pulse`, `spin`, `arrow`, `loadingDot`, `attention`, `wiggle`
 
 The new Icon component wraps PixelMotion when animation is specified.

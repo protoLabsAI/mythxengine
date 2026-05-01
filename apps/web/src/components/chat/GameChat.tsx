@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useEffect, useCallback, useState } from "react";
-import { PixelMotion } from "@rpg-mcp/mythx-theme/motion";
+import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
@@ -181,7 +181,7 @@ export function GameChat({
   const effectiveDisabled = inputDisabled || turnDisabled;
   const effectivePlaceholder = inputDisabled
     ? "Awaiting response..."
-    : turnPlaceholder ?? placeholder;
+    : (turnPlaceholder ?? placeholder);
 
   // Auto-scroll to bottom on new messages
   const scrollToBottom = useCallback(() => {
@@ -278,10 +278,7 @@ export function GameChat({
       {/* Turn indicator — shown above input when turns are active */}
       {turnSnapshot?.active && (
         <div className="flex-shrink-0 px-2 pt-2">
-          <TurnIndicator
-            turnSnapshot={turnSnapshot}
-            localPlayerId={localPlayerId}
-          />
+          <TurnIndicator turnSnapshot={turnSnapshot} localPlayerId={localPlayerId} />
         </div>
       )}
 

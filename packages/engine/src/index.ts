@@ -1,5 +1,5 @@
 /**
- * @rpg-mcp/engine
+ * @mythxengine/engine
  *
  * Pure game engine with deterministic mechanics
  */

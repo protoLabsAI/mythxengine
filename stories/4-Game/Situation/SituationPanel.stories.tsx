@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { SituationPanel } from "@/components/game/SituationPanel";
 import { createCombatant, createClock, type Clock } from "../../8-Views/_decorators";
-import type { CombatSnapshot } from "@rpg-mcp/types";
+import type { CombatSnapshot } from "@mythxengine/types";
 
 const mockCombat: CombatSnapshot = {
   active: true,

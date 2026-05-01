@@ -5,11 +5,7 @@
  */
 
 import { z } from "zod";
-import {
-  defineSharedTool,
-  gameTimeToMinutes,
-  formatDuration,
-} from "@rpg-mcp/types";
+import { defineSharedTool, gameTimeToMinutes, formatDuration } from "@mythxengine/types";
 import { formatGameTime } from "./helpers.js";
 
 /**
@@ -67,8 +63,7 @@ export const getActiveClocksTool = defineSharedTool({
     const clocks = session.activeClocks.map((clock) => {
       const currentStageDef = clock.stages[clock.currentStage];
       const minutesSinceStart =
-        gameTimeToMinutes(session.gameTime) -
-        gameTimeToMinutes(clock.startedAt);
+        gameTimeToMinutes(session.gameTime) - gameTimeToMinutes(clock.startedAt);
 
       return {
         id: clock.clockId,

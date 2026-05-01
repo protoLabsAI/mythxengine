@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@rpg-mcp/types";
+import { defineSharedTool } from "@mythxengine/types";
 import {
   getInvestigations,
   formatGameTime,
@@ -63,7 +63,8 @@ export interface GetInvestigationStatusOutput {
  */
 export const getInvestigationStatusTool = defineSharedTool({
   name: "get_investigation_status",
-  description: "Get the current state of an investigation including evidence, hypotheses, and progress.",
+  description:
+    "Get the current state of an investigation including evidence, hypotheses, and progress.",
   inputSchema: GetInvestigationStatusInputSchema,
 
   handler: async (input, ctx): Promise<GetInvestigationStatusOutput> => {
@@ -73,18 +74,19 @@ export const getInvestigationStatusTool = defineSharedTool({
     }
 
     const investigations = getInvestigations(session);
-    const investigation = investigations.find(i => i.id === input.investigationId);
+    const investigation = investigations.find((i) => i.id === input.investigationId);
 
     if (!investigation) {
       throw new Error(`Investigation not found: ${input.investigationId}`);
     }
 
     // Calculate progress (how many key facts have been discovered)
-    const keyFactsDiscovered = investigation.truth.keyFacts.filter(fact => {
+    const keyFactsDiscovered = investigation.truth.keyFacts.filter((fact) => {
       const factLower = fact.toLowerCase();
-      return investigation.evidence.some(e =>
-        e.description.toLowerCase().includes(factLower) ||
-        factLower.includes(e.description.toLowerCase())
+      return investigation.evidence.some(
+        (e) =>
+          e.description.toLowerCase().includes(factLower) ||
+          factLower.includes(e.description.toLowerCase())
       );
     });
 
@@ -97,19 +99,19 @@ export const getInvestigationStatusTool = defineSharedTool({
         keyFactsTotal: investigation.truth.keyFacts.length,
         keyFactsHinted: keyFactsDiscovered.length,
         evidenceCount: investigation.evidence.length,
-        hypothesesActive: investigation.hypotheses.filter(h => h.status === "active").length,
-        hypothesesRefuted: investigation.hypotheses.filter(h => h.status === "refuted").length,
+        hypothesesActive: investigation.hypotheses.filter((h) => h.status === "active").length,
+        hypothesesRefuted: investigation.hypotheses.filter((h) => h.status === "refuted").length,
         nullResultsCount: investigation.nullResults.length,
       },
 
-      evidence: investigation.evidence.map(e => ({
+      evidence: investigation.evidence.map((e) => ({
         id: e.id,
         description: e.description,
         source: e.source,
         discoveredAt: formatGameTime(e.discoveredAt),
       })),
 
-      hypotheses: investigation.hypotheses.map(h => ({
+      hypotheses: investigation.hypotheses.map((h) => ({
         id: h.id,
         statement: h.statement,
         status: h.status,
@@ -121,7 +123,7 @@ export const getInvestigationStatusTool = defineSharedTool({
       // GM-only section
       gmInfo: {
         truth: investigation.truth,
-        redHerrings: investigation.evidence.filter(e => e.isRedHerring).length,
+        redHerrings: investigation.evidence.filter((e) => e.isRedHerring).length,
         nullResults: investigation.nullResults,
       },
     };

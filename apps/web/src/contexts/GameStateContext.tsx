@@ -1,19 +1,12 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useReducer,
-  useCallback,
-  useEffect,
-  ReactNode,
-} from "react";
+import { createContext, useContext, useReducer, useCallback, useEffect, ReactNode } from "react";
 import type {
   GameSnapshot,
   CharacterSnapshot,
   CombatSnapshot,
   TimeSnapshot,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 // ============================================================================
 // Types
@@ -143,7 +136,10 @@ type GameStateAction =
   | { type: "UPDATE_CHARACTERS"; payload: CharacterSnapshot[] }
   | { type: "UPDATE_CHARACTER"; payload: CharacterSnapshot }
   | { type: "UPDATE_CHARACTER_HP"; payload: { characterId: string; hp: number } }
-  | { type: "UPDATE_CHARACTER_STRESS"; payload: { characterId: string; stress: number; maxStress: number } }
+  | {
+      type: "UPDATE_CHARACTER_STRESS";
+      payload: { characterId: string; stress: number; maxStress: number };
+    }
   | { type: "UPDATE_COMBAT"; payload: CombatSnapshot | null }
   | { type: "UPDATE_TIME"; payload: TimeSnapshot }
   | { type: "SET_CLOCKS"; payload: Clock[] }
@@ -312,18 +308,14 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
     case "UPDATE_CHARACTER":
       return {
         ...state,
-        characters: state.characters.map((c) =>
-          c.id === action.payload.id ? action.payload : c
-        ),
+        characters: state.characters.map((c) => (c.id === action.payload.id ? action.payload : c)),
       };
 
     case "UPDATE_CHARACTER_HP":
       return {
         ...state,
         characters: state.characters.map((c) =>
-          c.id === action.payload.characterId
-            ? { ...c, hp: action.payload.hp }
-            : c
+          c.id === action.payload.characterId ? { ...c, hp: action.payload.hp } : c
         ),
       };
 
@@ -355,9 +347,7 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
     case "UPDATE_CLOCK":
       return {
         ...state,
-        clocks: state.clocks.map((c) =>
-          c.id === action.payload.id ? action.payload : c
-        ),
+        clocks: state.clocks.map((c) => (c.id === action.payload.id ? action.payload : c)),
       };
 
     case "SET_PARTICIPANTS":
@@ -380,9 +370,7 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
     case "REMOVE_PARTICIPANT":
       return {
         ...state,
-        participants: state.participants.filter(
-          (p) => p.participantId !== action.payload
-        ),
+        participants: state.participants.filter((p) => p.participantId !== action.payload),
       };
 
     case "SET_PLAY_MODE":
@@ -429,25 +417,21 @@ export function GameStateProvider({
   role = "shared",
   actorId,
 }: GameStateProviderProps) {
-  const [state, dispatch] = useReducer(
-    gameStateReducer,
-    sessionId,
-    (sid) => {
-      const initial = createInitialState(sid);
-      if (initialSnapshot) {
-        return {
-          ...initial,
-          worldPackId: initialSnapshot.worldPackId,
-          characters: initialSnapshot.characters,
-          combat: initialSnapshot.combat,
-          time: initialSnapshot.time,
-          lastUpdated: initialSnapshot.lastUpdated,
-        };
-      }
-      // No initial snapshot - start with isLoading: true since we'll auto-fetch
-      return { ...initial, isLoading: true };
+  const [state, dispatch] = useReducer(gameStateReducer, sessionId, (sid) => {
+    const initial = createInitialState(sid);
+    if (initialSnapshot) {
+      return {
+        ...initial,
+        worldPackId: initialSnapshot.worldPackId,
+        characters: initialSnapshot.characters,
+        combat: initialSnapshot.combat,
+        time: initialSnapshot.time,
+        lastUpdated: initialSnapshot.lastUpdated,
+      };
     }
-  );
+    // No initial snapshot - start with isLoading: true since we'll auto-fetch
+    return { ...initial, isLoading: true };
+  });
 
   /**
    * Fetch fresh state from the server with role-based filtering
@@ -560,32 +544,23 @@ export function GameStateProvider({
   /**
    * Set the play mode for the session
    */
-  const setPlayMode = useCallback(
-    (mode: PlayMode) => {
-      dispatch({ type: "SET_PLAY_MODE", payload: mode });
-    },
-    []
-  );
+  const setPlayMode = useCallback((mode: PlayMode) => {
+    dispatch({ type: "SET_PLAY_MODE", payload: mode });
+  }, []);
 
   /**
    * Set the current scene image (used by game loop mode)
    */
-  const setSceneImage = useCallback(
-    (image: SceneImageState | null) => {
-      dispatch({ type: "SET_SCENE_IMAGE", payload: image });
-    },
-    []
-  );
+  const setSceneImage = useCallback((image: SceneImageState | null) => {
+    dispatch({ type: "SET_SCENE_IMAGE", payload: image });
+  }, []);
 
   /**
    * Set the current character portrait (used by game loop mode)
    */
-  const setPortrait = useCallback(
-    (portrait: CharacterPortraitState | null) => {
-      dispatch({ type: "SET_PORTRAIT", payload: portrait });
-    },
-    []
-  );
+  const setPortrait = useCallback((portrait: CharacterPortraitState | null) => {
+    dispatch({ type: "SET_PORTRAIT", payload: portrait });
+  }, []);
 
   // Compute visibility-filtered state for consumers
   const visibleState = getVisibleState(state, role, actorId);
@@ -610,11 +585,7 @@ export function GameStateProvider({
     canSeeGMState: role === "gm",
   };
 
-  return (
-    <GameStateContext.Provider value={value}>
-      {children}
-    </GameStateContext.Provider>
-  );
+  return <GameStateContext.Provider value={value}>{children}</GameStateContext.Provider>;
 }
 
 // ============================================================================

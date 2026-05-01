@@ -68,4 +68,6 @@ apps/web/media/
 .beads/sem/
 .beads/.git
 .claude/worktrees/
+.claude/scheduled_tasks.lock
+.claude/scheduled_tasks/
 **/src-tauri/target/

@@ -3,7 +3,7 @@
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
-import { PixelCard } from "@rpg-mcp/mythx-theme/motion";
+import { PixelCard } from "@mythxengine/mythx-theme/motion";
 import type {
   Item,
   ItemRarity,
@@ -11,7 +11,7 @@ import type {
   ArmorItem,
   ConsumableItem,
   ItemStatModifier,
-} from "@rpg-mcp/types";
+} from "@mythxengine/types";
 
 /**
  * Rarity color mapping

@@ -124,7 +124,7 @@ After each player's action is resolved, call `advance_turn`. The result tells yo
 
 - [ ] **Step 2: Build prompts package**
 
-Run: `pnpm --filter @rpg-mcp/prompts build`
+Run: `pnpm --filter @mythxengine/prompts build`
 
 Expected: Build success, raw prompts copied to dist.
 
@@ -177,7 +177,7 @@ Use the `task` tool to delegate to specialized subagents:
 
 - [ ] **Step 3: Build prompts package**
 
-Run: `pnpm --filter @rpg-mcp/prompts build`
+Run: `pnpm --filter @mythxengine/prompts build`
 
 - [ ] **Step 4: Commit**
 

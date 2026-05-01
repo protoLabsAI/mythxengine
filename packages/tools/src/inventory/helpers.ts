@@ -4,7 +4,7 @@
  * Common utility functions used across inventory tools.
  */
 
-import type { CharacterInventory, EquipmentSlot } from "@rpg-mcp/types";
+import type { CharacterInventory, EquipmentSlot } from "@mythxengine/types";
 
 /**
  * All equipment slots in canonical order
@@ -58,8 +58,6 @@ export function findStackableMatch(
   // Look for an existing item with the same templateId or id
   const matchId = item.templateId ?? item.id;
   return inventory.items.find(
-    (existing) =>
-      existing.stackable &&
-      (existing.templateId === matchId || existing.id === matchId)
+    (existing) => existing.stackable && (existing.templateId === matchId || existing.id === matchId)
   );
 }

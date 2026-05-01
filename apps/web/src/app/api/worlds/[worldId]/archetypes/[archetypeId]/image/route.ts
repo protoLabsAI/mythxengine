@@ -8,7 +8,7 @@
 
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, getWorldCompiled, WorldMediaManager } from "@rpg-mcp/storage";
+import { getDb, getWorldCompiled, WorldMediaManager } from "@mythxengine/storage";
 import { DB_PATH, DATA_DIR } from "@/lib/data-paths";
 
 const DEFAULT_NEGATIVE_PROMPT =
