@@ -167,10 +167,13 @@ export function parseNPCsXML(output: string): WorldNPC[] {
     const secretsBlock = extractTag(block, "secrets");
     const secrets = secretsBlock ? extractAllTags(secretsBlock, "secret") : undefined;
 
-    // Parse motivation triad. Prefer the structured form
-    // (<motivation><want><fear><lie>); fall back to the flat
-    // <motivation>X</motivation> form, populating want with the flat
-    // string and leaving fear/lie empty so the validator can flag.
+    // Parse motivation. Prefer the structured triad form
+    // (<motivation><want><fear><lie>); fall back to a flat string when
+    // no triad tags are present. The schema accepts `string | { want,
+    // fear, lie }` precisely so legacy consumers (gm-guidance/helpers
+    // etc.) that interpolate motivation directly continue to render —
+    // auto-wrapping flat strings into an object here would surface as
+    // `[object Object]` until every consumer migrates.
     const motivationBlock = extractTag(block, "motivation") ?? "";
     const wantTag = extractTag(motivationBlock, "want");
     const fearTag = extractTag(motivationBlock, "fear");
@@ -178,7 +181,7 @@ export function parseNPCsXML(output: string): WorldNPC[] {
     const motivation =
       wantTag !== undefined || fearTag !== undefined || lieTag !== undefined
         ? { want: wantTag ?? "", fear: fearTag ?? "", lie: lieTag ?? "" }
-        : { want: motivationBlock.trim(), fear: "", lie: "" };
+        : motivationBlock.trim();
 
     const npc: WorldNPC = {
       id: extractRequiredTag(block, "id"),

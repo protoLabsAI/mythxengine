@@ -87,9 +87,12 @@ export function parseLocationsXML(output: string): WorldLocation[] {
     const connectionElems = connectionsBlock ? extractAllTags(connectionsBlock, "connection") : [];
     const connections: WorldLocation["connections"] = connectionElems.map((el) => {
       const toTag = extractTag(el, "to");
-      if (toTag) {
-        // Structured form. travel is required by the prompt; surface
-        // empty as visible rather than fabricating filler.
+      // Detect the structured form by tag presence, not truthiness:
+      // an empty `<to></to>` returns "" and would otherwise fall through
+      // to the flat-string branch, which would try to normalize the
+      // entire XML fragment as a location ID — turning a recoverable
+      // validation problem into a malformed cross-reference.
+      if (toTag !== undefined) {
         return {
           to: normalizeRef(toTag, "location"),
           travel: extractTag(el, "travel") ?? "",

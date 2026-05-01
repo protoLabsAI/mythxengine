@@ -527,12 +527,14 @@ function validateWorldPack(pack: WorldContentPack): ValidationIssue[] {
     const features = loc.features ?? [];
     if (features.length === 0) continue;
     const verbCount = features.filter((f) => verbPattern.test(f.trim())).length;
-    if (verbCount === 0) {
+    // Match the prompt's "at least half" rule. Heuristic regex
+    // under-counts (won't match "Perform a rite", "Inspect the cell"),
+    // so this is best understood as a soft floor, not a hard contract.
+    if (verbCount < features.length / 2) {
       issues.push({
         type: "warning",
         path: `locations.${id}.features`,
-        message:
-          "Location features read as nouns only — phrase at least half as actionable verbs (what can players DO here?).",
+        message: `Location features read as mostly nouns (${verbCount}/${features.length} verb-phrased) — phrase at least half as actionable verbs (what can players DO here?).`,
       });
     }
   }

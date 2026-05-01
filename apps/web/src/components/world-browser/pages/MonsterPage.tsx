@@ -305,8 +305,10 @@ export function MonsterPage({ entity, onFieldChange }: MonsterPageProps) {
         </div>
       )}
 
-      {/* First action — what the monster does at T=0 */}
-      {firstAction && (
+      {/* First action — what the monster does at T=0. Render the editor
+          even when empty IF an onFieldChange handler is wired, so users
+          can fix the exact case the validator flags. */}
+      {(firstAction || onFieldChange) && (
         <div className="mt-4">
           <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Opening Beat

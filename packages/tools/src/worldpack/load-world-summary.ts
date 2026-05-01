@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@rpg-mcp/types";
+import { connectionId } from "@rpg-mcp/worlds";
 
 export const LoadWorldSummaryInputSchema = z.object({
   packId: z.string().describe("Pack ID to load"),
@@ -41,7 +42,9 @@ interface WorldPackLike {
       id: string;
       name: string;
       type: string;
-      connections: Array<string | { to: string }>;
+      connections: Array<
+        string | { to: string; travel: string; observation?: string; risk?: string }
+      >;
     }
   >;
   npcs: Record<
@@ -103,7 +106,7 @@ function generateWorldSummary(pack: WorldPackLike): string {
   lines.push("| ID | Name | Type | Connects To |");
   lines.push("|----|------|------|-------------|");
   for (const loc of locations) {
-    const connectionIds = loc.connections.map((c) => (typeof c === "string" ? c : c.to));
+    const connectionIds = loc.connections.map(connectionId);
     const connections = connectionIds.length > 0 ? connectionIds.join(", ") : "-";
     lines.push(`| ${loc.id} | ${loc.name} | ${loc.type} | ${connections} |`);
   }
