@@ -343,38 +343,24 @@ function renderDisplayTool(
         />
       );
 
+    // The three image tools differ only in their imageType literal —
+    // share the rendering. The output?.imageUrl fallback is preserved
+    // for tools whose execute() returns the URL rather than echoing args.
     case "showSceneImage":
-      return (
-        <ImageCard
-          imageUrl={(args.imageUrl ?? output?.imageUrl) as string}
-          caption={(args.caption ?? output?.caption) as string | undefined}
-          entityName={(args.entityName ?? output?.entityName) as string | undefined}
-          imageType="scene"
-          status={status}
-        />
-      );
-
     case "showPortrait":
+    case "showItemArt": {
+      const imageType =
+        toolName === "showSceneImage" ? "scene" : toolName === "showPortrait" ? "portrait" : "item";
       return (
         <ImageCard
           imageUrl={(args.imageUrl ?? output?.imageUrl) as string}
           caption={(args.caption ?? output?.caption) as string | undefined}
           entityName={(args.entityName ?? output?.entityName) as string | undefined}
-          imageType="portrait"
+          imageType={imageType}
           status={status}
         />
       );
-
-    case "showItemArt":
-      return (
-        <ImageCard
-          imageUrl={(args.imageUrl ?? output?.imageUrl) as string}
-          caption={(args.caption ?? output?.caption) as string | undefined}
-          entityName={(args.entityName ?? output?.entityName) as string | undefined}
-          imageType="item"
-          status={status}
-        />
-      );
+    }
 
     case "revealPrivateInfo":
       return (
@@ -853,7 +839,12 @@ function PartyActionsToolPart({
       .catch((err) => {
         setRoundError(err instanceof Error ? err.message : "Failed to start action round");
       });
-  }, [sessionId, state, args.prompt, args.options, args.allowFreeText, args.timeoutSeconds]);
+    // `args.playerPrompts` rather than the older `args.options` —
+    // requestPartyActions schema (client-tools.ts) doesn't expose
+    // `options`. The previous dep was a copy-paste leftover; the value
+    // was always undefined so the effect didn't actually misbehave, but
+    // it papered over real schema drift.
+  }, [sessionId, state, args.prompt, args.playerPrompts, args.allowFreeText, args.timeoutSeconds]);
 
   // If already complete, show summary
   if (isToolComplete(state)) {
