@@ -335,14 +335,44 @@ export async function POST(req: Request) {
       }
     }
 
-    // Get current act message count for scene transition nudge
+    // Get current act message count for scene transition nudge,
+    // and the most recent closed-act summaries for the "Previously" block.
+    // The chat history visible to the model is just the active act, so
+    // without these summaries the model loses narrative memory at every
+    // act break.
     let actMessageCount: number | undefined;
+    let priorActs: Array<{
+      actNumber: number;
+      title?: string;
+      summary?: string;
+      keyEvents?: string[];
+      summaryStatus: "none" | "pending" | "complete" | "failed";
+    }> = [];
     try {
       const actManager = getActManager();
-      const activeAct = await actManager.getActiveAct(sessionId);
+      const [activeAct, allSummaries] = await Promise.all([
+        actManager.getActiveAct(sessionId),
+        actManager.getActSummaries(sessionId),
+      ]);
       actMessageCount = activeAct?.messageCount;
+      // Recent closed acts only, oldest-to-newest, capped at 5.
+      // Sort explicitly by actNumber rather than relying on storage-layer
+      // ordering — keeps the slice correct even if ActManager's query
+      // ordering changes.
+      priorActs = allSummaries
+        .filter((a) => a.status === "closed")
+        .sort((a, b) => b.actNumber - a.actNumber)
+        .slice(0, 5)
+        .reverse()
+        .map((a) => ({
+          actNumber: a.actNumber,
+          title: a.title,
+          summary: a.summary,
+          keyEvents: a.keyEvents,
+          summaryStatus: a.summaryStatus,
+        }));
     } catch {
-      // Act system not initialized — no nudge
+      // Act system not initialized — no nudge, no priors
     }
 
     // Extract pacing state from session snapshot
@@ -371,6 +401,7 @@ export async function POST(req: Request) {
       aiCompanions,
       companionStates,
       pacingState,
+      priorActs,
     });
 
     // Opening shot override: first gameplay message must start with frame_scene.
