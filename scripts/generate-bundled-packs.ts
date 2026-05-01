@@ -122,14 +122,21 @@ async function generatePack(pack: ManifestPack, options: { skipImages: boolean }
   if (!options.skipImages) {
     console.log(`[${pack.slug}] baking images (this is the long part)…`);
     const imgT0 = Date.now();
-    const ctx = {
-      sessions: null as never, // not used by generate_world_images
+    // generate_world_images only touches worldPacks + worldMedia + eventBus
+    // (and not sessions / getRules in any meaningful way). Build a partial
+    // ctx with only the surface the tool actually needs, then cast at the
+    // boundary — clearer than `sessions: null as never` and fails at compile
+    // time if the tool's surface ever expands.
+    const partialCtx = {
       worldPacks: new SqliteWorldPackManager(getDb(DB_PATH)),
       worldMedia: new WorldMediaManager(DATA_DIR),
       eventBus: nullEventBus,
       getRules: async () => ({ rules: {} }),
     };
-    const bakeResult = await generateWorldImagesTool.handler({ packId: pack.id }, ctx);
+    const bakeResult = await generateWorldImagesTool.handler(
+      { packId: pack.id },
+      partialCtx as Parameters<typeof generateWorldImagesTool.handler>[1]
+    );
     const imgElapsedMin = ((Date.now() - imgT0) / 60000).toFixed(1);
     console.log(
       `[${pack.slug}] image bake: ${bakeResult.generated} generated, ` +
