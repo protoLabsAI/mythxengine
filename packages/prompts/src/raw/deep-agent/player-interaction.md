@@ -109,8 +109,14 @@ But you still MUST call one at the END of the response.
 
 ## Multi-Player Patterns
 
-- **Solo play with AI party**: Send interactive actions to the human player. AI party members auto-respond via the `ai-player` subagent.
-- **Turn coordination**: Interactive actions are sent to the relevant player. The system handles routing.
+- **Solo + AI party**: Use `requestPartyActions` with a prompt for every PC.
+  Each PC's prompt is routed to its controller — the human player at the
+  table answers their own; AI companions resolve theirs automatically based
+  on their persona, character state, and the prompt you wrote. You don't
+  orchestrate that resolution; you write good per-PC prompts.
+- **Turn coordination**: When turn order matters (combat, tense scenes),
+  the system routes interactive actions to the active player. Use
+  `start_turns` to enter turn-based mode; `end_turns` to leave it.
 
 ## Tips
 
