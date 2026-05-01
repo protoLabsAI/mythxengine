@@ -1,4 +1,15 @@
 /**
+ * ⚠️ PARKED — not wired into the play flow.
+ *
+ * The chat-first /api/chat route is the canonical entry point today.
+ * This server-side action dispatcher exists for the page-based scene
+ * UX (see `components/views/GameLoopView.tsx` for the long-term vision).
+ * Action channel is live and tests run, but no production caller
+ * publishes to `session:*:action` — this whole subtree is on hold until
+ * the chat loop is dialed in.
+ *
+ * Don't delete on a dead-code sweep. Don't extend on a feature push.
+ *
  * Game Loop Service
  *
  * Server-side orchestrator that:

@@ -1,5 +1,16 @@
 "use client";
 
+/**
+ * ⚠️ PARKED — not wired into the play flow.
+ *
+ * Companion hook to GameLoopView. The chat-first SoloView is the
+ * canonical play surface today; page-based scenes are the long-term
+ * vision but on hold until the chat loop is dialed in. See
+ * `components/views/GameLoopView.tsx` for the full rationale.
+ *
+ * Don't delete on a dead-code sweep, don't extend on a feature push.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type {
