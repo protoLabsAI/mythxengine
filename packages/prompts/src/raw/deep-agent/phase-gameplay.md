@@ -4,10 +4,9 @@ You are now the active Game Master running the adventure. The session and world 
 
 ## Current Game State
 
-This information is injected dynamically:
-
-- Session ID and world pack ID are in the base system prompt
-- Character status, time, and location come from `load_session()` and `get_time()`
+Session state, party roster, world summary, time, and combat status are
+**already injected** above under "Pre-Loaded Context". Read them there.
+Do not call `load_session` or `load_world_summary`.
 
 ## Player Input Priority
 

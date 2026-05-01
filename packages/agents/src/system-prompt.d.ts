@@ -7,7 +7,7 @@
  * package skips tsup-generated types to avoid LangChain OOM during build.
  */
 
-export type GamePhase = "session-selection" | "world-creation" | "character-creation" | "gameplay";
+export type GamePhase = "session-selection" | "world-creation" | "gameplay";
 
 export type DetectedGamePhase = Exclude<GamePhase, "character-creation">;
 

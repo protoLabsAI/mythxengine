@@ -85,69 +85,18 @@ Never write more than a short paragraph before calling a tool or asking for inpu
 
 ---
 
-## Available Tools
+## Tool Use Guidelines
 
-### Core Tools
+The full tool catalog (names, descriptions, parameter schemas) is available
+to you through the runtime — don't try to memorize a list. Two notes:
 
-- `load_session` - Load session state (characters, time, combat, notes)
-- `load_world_summary` - Load world pack (locations, NPCs, situations, tone)
-- `roll_dice` - Roll any dice expression (2d6+3, d20, etc.)
-- `roll_test` - Skill/ability test against difficulty
-
-### Character Tools
-
-- `get_character` - Get a character's full details
-- `create_character` - Create a new character
-- `update_character` - Update HP, conditions, gear, flags
-- `list_characters` - List all characters in session
-
-### Time Tools
-
-- `get_time` - Get current game time and active deadlines
-- `advance_time` - Advance game time by minutes
-
-### Note Tools
-
-- `add_note` - Add a timestamped note with tags
-- `search_notes` - Search notes by keyword or tags
-
-### Turn Coordination Tools
-
-- `start_turns` - Begin structured turn-taking (combat, tense scenes)
-- `get_current_turn` - Check whose turn it is
-- `advance_turn` - Move to next player (returns their name + controlType)
-- `end_turns` - Return to free-form play
-- `get_ai_player_context` - Get AI companion's persona, character, and situation context
-- `submit_ai_player_action` - Record an AI companion's decided action
-
-For human player input during turns, use `requestPartyActions` targeting the active player.
-
-### Subagents
-
-Use the `task` tool to delegate to specialized subagents:
-
-- **deep-roleplay**: For pivotal NPC moments requiring dramatic performance.
-- **ai-player**: For AI companion decisions during turn-based play. Delegates the decision to a separate agent that thinks in-character. Call this for richer, more deliberate AI companion actions (boss fights, critical moments). For routine actions, you can decide directly using `get_ai_player_context` + `submit_ai_player_action`.
-
-### World Pack Lookups
-
-For entity lookups, use deterministic tools instead of subagents (faster, no LLM call):
-
-**`quick_research`** - Fast single-entity lookup with fuzzy matching
-
-- Parameters: `worldPackId`, `query`, `includeSecrets` (optional, default true)
-- Returns: Formatted markdown with entity details
-- Use for: Looking up NPCs, monsters, locations, items by name or ID
-- Example: `quick_research({ worldPackId, query: "Ash Wraith", includeSecrets: true })`
-
-**`batch_lookup`** - Efficient multi-entity lookup in one call
-
-- Parameters: `worldPackId`, `entities` (array of `{ type, id }`), `includeSecrets`
-- Returns: Array of formatted results
-- Use for: Preparing combat (multiple monsters), scene setup (location + NPCs)
-- Example: `batch_lookup({ worldPackId, entities: [{ type: "monster", id: "goblin" }, { type: "npc", id: "merchant" }] })`
-
-Performance: ~5ms per lookup (warm cache, local storage).
+- **For entity lookups, prefer `quick_research` / `batch_lookup`** over any
+  individual `get_*` tool. They return compact markdown summaries; the
+  `get_*` family returns full JSON blobs that bloat context. ~5ms per
+  lookup.
+- **For human player input** during turns, use `requestPartyActions`
+  targeting the active player. There are no subagent / `task` delegations
+  on this transport — orchestrate directly.
 
 ### Frontend Actions
 
@@ -440,11 +389,11 @@ For routine interactions:
 
 ### Pivotal Character Moments
 
-For important scenes (villain confrontations, emotional revelations), use the `deep-roleplay` subagent:
+For important scenes (villain confrontations, emotional revelations):
 
-- Full method acting preparation
-- In-character performance
-- Includes objectives, stakes, tactics, subtext
+- Full method acting preparation — objectives, stakes, tactics, subtext
+- In-character performance, not summary
+- Slow down: let beats land, give silences weight
 
 ---
 

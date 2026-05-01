@@ -15,8 +15,7 @@
  *      runtime load_session / load_world_summary tool calls
  *   3. Phase prompt (session-selection, gameplay, etc.)
  *   4. Scene pacing (gameplay only)
- *   5. Action rendering + player interaction + engine flows
- *      (gameplay + character-creation)
+ *   5. Action rendering + player interaction + engine flows (gameplay)
  *   6. Companion intelligence (gameplay only)
  *   7. Auto-mode rules (gameplay + playMode === "auto")
  *   8. Tone guidance (when tone provided)
@@ -35,13 +34,13 @@ import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
 // ============================================================================
 
 /**
- * Game phases for prompt injection. `character-creation` is retained in the
- * type union for backwards compat with consumers that pass it explicitly,
- * but `detectGamePhase` no longer returns it — character creation runs
- * silently inside the gameplay phase via tool calls instead of a separate
- * phase boundary.
+ * Game phases for prompt injection. Character creation runs silently
+ * inside the gameplay phase via tool calls — there's no separate phase
+ * boundary. (A `character-creation` phase existed historically but
+ * `detectGamePhase` never returned it and no caller passed it; it was
+ * dead code.)
  */
-export type GamePhase = "session-selection" | "world-creation" | "character-creation" | "gameplay";
+export type GamePhase = "session-selection" | "world-creation" | "gameplay";
 
 /**
  * The subset of `GamePhase` that `detectGamePhase` can actually return.
@@ -325,16 +324,15 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
   if (phase) {
     const phasePrompt = await loadPhasePrompt(phase);
     if (phasePrompt) systemPrompt += "\n\n---\n\n" + phasePrompt;
-
-    // 4. Scene pacing (gameplay only)
-    if (phase === "gameplay") {
-      const scenePacingPrompt = await getRawPrompt("RPG MCP Scene Pacing");
-      systemPrompt += "\n\n---\n\n" + scenePacingPrompt;
-    }
   }
 
-  // 5. Action rendering + player interaction + engine flows
-  if (phase === "gameplay" || phase === "character-creation") {
+  // Scene pacing template intentionally not loaded — its only behavioral
+  // hook (analyze_scene / suggest_scene_cut tools) is excluded from the
+  // active toolset by design. The valid frame_scene rule it contained is
+  // already covered by system.md + phase-gameplay.md + action-rendering.md.
+
+  // 4. Action rendering + player interaction + engine flows
+  if (phase === "gameplay") {
     const actionRenderingPrompt = await getRawPrompt("RPG MCP Action Rendering");
     systemPrompt += "\n\n---\n\n" + actionRenderingPrompt;
 
@@ -363,17 +361,18 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
     if (toneGuidance) systemPrompt += "\n\n---\n\n" + toneGuidance;
   }
 
-  // 9. Image generation (gameplay only)
+  // 8. Image generation (gameplay only)
   if (phase === "gameplay") {
     const imageGenPrompt = await getRawPrompt("RPG MCP Image Generation");
     systemPrompt += "\n\n---\n\n" + imageGenPrompt;
   }
 
-  // 10. Assist mode (always)
-  const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
-  systemPrompt += "\n\n---\n\n" + assistModePrompt;
+  // Assist mode template intentionally not loaded — its only behavioral
+  // hook (startGeneratingSuggestions / showSuggestions tools) is not
+  // implemented on this transport. Was costing ~3.8 KB of misdirection
+  // every turn telling the model about a feature that doesn't exist.
 
-  // 11. Party roster + requestPartyActions guidance.
+  // 9. Party roster + requestPartyActions guidance.
   // The GM sees ALL PCs identically — no human/AI distinction.
   // The game loop handles the response mechanism transparently.
   const allPlayers = [

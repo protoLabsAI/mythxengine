@@ -41,6 +41,12 @@ const CORE_TOOLS = [
   "batch_lookup",
   // GM guidance
   "get_gm_guidance",
+  // Director state-tracking — pair with the inline PC internal-state and
+  // narrative pacing sections that buildSystemPrompt injects. The system
+  // prompt instructs the model to call these after meaningful beats; if
+  // they're missing from the active set the instructions are dead text.
+  "update_companion_state",
+  "update_pacing_state",
 ] as const;
 
 /**

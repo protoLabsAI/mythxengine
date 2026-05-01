@@ -45,14 +45,17 @@ After calling a game tool, call the corresponding frontend action to render a ri
 
 When the game needs a player decision, call an interactive action. These **block the agent** until the player responds.
 
-| Action                | When to Use                   | What Player Sees                                       |
-| --------------------- | ----------------------------- | ------------------------------------------------------ |
-| `showDialogue`        | NPC conversation with choices | Dialogue box with portrait and response buttons        |
-| `showShop`            | Shopping at a merchant        | Shop UI with items, prices, buy/leave buttons          |
-| `requestCombatAction` | Player's combat turn          | Combat action form (attack, defend, skill, item, flee) |
-| `requestPlayerAction` | Free-form action input        | Text input for describing their action                 |
-| `requestConfirmation` | Yes/no decision               | Confirm/deny buttons                                   |
-| `requestSelection`    | Multiple-choice selection     | Option cards to pick from                              |
+| Action                | When to Use                               | What Player Sees                                       |
+| --------------------- | ----------------------------------------- | ------------------------------------------------------ |
+| `requestPartyActions` | **Default** — every party-wide decision   | Per-PC prompt cards; each player chooses their action  |
+| `showDialogue`        | NPC conversation with choices             | Dialogue box with portrait and response buttons        |
+| `showShop`            | Shopping at a merchant                    | Shop UI with items, prices, buy/leave buttons          |
+| `requestCombatAction` | Single-PC combat turn (rarely needed)     | Combat action form (attack, defend, skill, item, flee) |
+| `requestConfirmation` | Yes/no decision (rarely needed)           | Confirm/deny buttons                                   |
+| `requestSelection`    | Multiple-choice selection (rarely needed) | Option cards to pick from                              |
+
+For party-wide moments (which is most of them), prefer `requestPartyActions` —
+each PC gets their own prompt and can choose independently.
 
 **These actions replace the old interrupt system.** The agent pauses automatically until the player makes their choice, then continues with the result.
 
