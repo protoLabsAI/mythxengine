@@ -114,7 +114,11 @@ export function parseNPCsXML(output: string): WorldNPC[] {
     // so the prompt requirement is enforced through visibility, not
     // patched over silently.
     const dialogueHintsBlock = extractTag(block, "dialogue_hints");
-    const dialogueHints = dialogueHintsBlock ? extractAllTags(dialogueHintsBlock, "hint") : [];
+    const dialogueHints = dialogueHintsBlock
+      ? extractAllTags(dialogueHintsBlock, "hint")
+          .map((h) => h.trim())
+          .filter((h) => h.length > 0)
+      : [];
 
     // Parse locations - try both location (singular) and locations
     const locationsBlock = extractTag(block, "locations");
@@ -144,12 +148,14 @@ export function parseNPCsXML(output: string): WorldNPC[] {
           if (rawId && description) {
             // Normalize bare slugs ("thug") to npc-prefixed IDs ("npc:thug")
             // to keep relationship keys consistent with the rest of the
-            // ID graph. Downstream lookup code expects "npc:" prefix.
-            // Reject the bare "npc:" sentinel that normalizeRef produces
-            // for inputs that are missing or post-trim empty — truthy
-            // but not a valid cross-reference target.
+            // ID graph. Downstream lookup code expects the "npc:" prefix
+            // because this map is documented as NPC-to-NPC ties; reject
+            // anything that isn't a real npc:* ID, including the bare
+            // "npc:" sentinel that normalizeRef returns for empty input
+            // and stray cross-domain IDs like "location:foo" that the
+            // model might emit by mistake.
             const id = normalizeRef(rawId, "npc");
-            if (id && id !== "npc:") acc[id] = description;
+            if (id?.startsWith("npc:") && id !== "npc:") acc[id] = description;
           }
           return acc;
         },
