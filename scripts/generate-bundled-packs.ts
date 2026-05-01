@@ -11,26 +11,36 @@
  * LangGraph world-gen workflow once per selected pack, writes the result
  * to packs/<slug>.world.json, and stamps manifest.generatedAt on success.
  *
- * Requires ANTHROPIC_API_KEY (loaded from apps/web/.env).
+ * Routing: the workflow uses getModelForRole, which reads llm-config.json
+ * to resolve roles → tiers → providers. We point RPG_LLM_CONFIG at the
+ * same file the web app uses (apps/web/llm-config.json), which routes
+ * the world-generator role to protolabs/fast (creative tier) and the
+ * orchestrator to protolabs/smart. Auth is OPENAI_API_KEY, also from
+ * apps/web/.env.
  */
 
 import { readFile, writeFile, mkdir } from "fs/promises";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
-import { createWorldGenWorkflow } from "@rpg-mcp/agents";
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const REPO_ROOT = join(__dirname, "..");
 
-// Load env from apps/web/.env (where ANTHROPIC_API_KEY is configured).
+// MUST be set before importing @rpg-mcp/agents — the llm-config loader
+// caches its result on first read.
+process.env.RPG_LLM_CONFIG ??= join(REPO_ROOT, "apps/web/llm-config.json");
+
+// Load env from apps/web/.env (where OPENAI_API_KEY = the protolabs key).
 // Uses Node 21.7+ built-in (no dotenv dep needed).
 try {
   process.loadEnvFile(join(REPO_ROOT, "apps/web/.env"));
 } catch {
   // File may not exist locally; main() will error clearly if API key is unset.
 }
+
+// Imported AFTER env setup so the llm-config loader sees RPG_LLM_CONFIG.
+const { createWorldGenWorkflow } = await import("@rpg-mcp/agents");
 
 const BUNDLE_DIR = join(REPO_ROOT, "packages/mcp-server/bundled-packs");
 const MANIFEST_PATH = join(BUNDLE_DIR, "manifest.json");
@@ -69,6 +79,10 @@ async function generatePack(pack: ManifestPack): Promise<void> {
   const seedRaw = await readFile(seedPath, "utf-8");
   const campaignSeed = extractSeedBody(seedRaw);
 
+  // The assembleWorldPackNode auto-prepends `world:`; strip our manifest's
+  // `world:` prefix so the resulting meta.id matches the manifest exactly.
+  const workflowPackId = pack.id.replace(/^world:/, "");
+
   console.log(`[${pack.slug}] running workflow (tier=${pack.tier}, id=${pack.id})`);
   const t0 = Date.now();
   const workflow = createWorldGenWorkflow();
@@ -77,12 +91,12 @@ async function generatePack(pack: ManifestPack): Promise<void> {
       input: {
         campaignSeed,
         tier: pack.tier,
-        packId: pack.id,
+        packId: workflowPackId,
       },
     },
     {
       configurable: {
-        thread_id: pack.id,
+        thread_id: workflowPackId,
       },
     }
   );
@@ -101,8 +115,11 @@ async function generatePack(pack: ManifestPack): Promise<void> {
 }
 
 async function main() {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    console.error("ANTHROPIC_API_KEY not set. Add it to apps/web/.env.");
+  if (!process.env.OPENAI_API_KEY) {
+    console.error(
+      "OPENAI_API_KEY not set — required for protolabs (it's the openai-compatible auth header). " +
+        "Add it to apps/web/.env."
+    );
     process.exit(1);
   }
 

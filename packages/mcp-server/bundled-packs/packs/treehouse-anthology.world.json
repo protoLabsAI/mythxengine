@@ -1,0 +1,2758 @@
+{
+  "meta": {
+    "id": "world:bundled-treehouse-anthology",
+    "name": "Amber Crescent",
+    "tagline": "The cul-de-sac is pristine. The storm drain is hungry. Bring your own punchline.",
+    "version": "1.0.0",
+    "aesthetic": {
+      "visualStyle": "Saturated yellow filter over split-level homes, chain-link fences, and VCR static. Architecture leans slightly askew; shadows stretch longer than they should. The sky is perpetually late afternoon orange.",
+      "tone": "Tonal whiplash between lighthearted holiday special warmth and creeping, surreal folk horror. Laughter echoes too loudly; silence feels heavy.",
+      "themes": [
+        "Family loyalty as the only immutable magic",
+        "Cartoon physics colliding with visceral stakes",
+        "What families owe each other versus what they refuse to pay",
+        "Bureaucratic dread disguised as suburban normalcy"
+      ],
+      "inspirations": [
+        "Treehouse of Horror segments meets Edward Hopper paintings",
+        "90s Saturday morning cartoons filtered through Junji Ito folklore"
+      ]
+    },
+    "settings": {
+      "lethality": "medium",
+      "magicLevel": "common",
+      "technologyLevel": "modern",
+      "supernaturalPresence": "pervasive"
+    },
+    "contentCounts": {
+      "archetypes": 3,
+      "items": 20,
+      "monsters": 12,
+      "encounters": 12,
+      "conditions": 0,
+      "locations": 6,
+      "npcs": 10,
+      "factions": 3
+    }
+  },
+  "archetypes": {
+    "archetype:the-anchor-parent": {
+      "id": "archetype:the-anchor-parent",
+      "name": "The Anchor Parent",
+      "tagline": "Grounds the party using dad/mom logic, practical fixes, and unshakeable protectiveness; bends reality through sheer domestic authority.",
+      "description": "As a reaction when an ally within 30 feet takes damage, The Anchor Parent can force the attacker to make a CON save or be pushed back 15 feet and lose their next action, as if reality itself is being scolded for bad behavior. This ability recharges after a short rest or once per combat.",
+      "starting": {
+        "abilities": {
+          "STR": 3,
+          "AGI": 3,
+          "WIT": 3,
+          "CON": 3
+        },
+        "hp": 12,
+        "maxHp": 12
+      },
+      "startingItems": ["item:tupperware-of-holding", "item:jell-o-mold-shield"],
+      "features": [
+        {
+          "id": "feature:the-anchor-parent-special",
+          "name": "Domestic Authority",
+          "description": "As a reaction when an ally within 30 feet takes damage, The Anchor Parent can force the attacker to make a CON save or be pushed back 15 feet and lose their next action, as if reality itself is being scolded for bad behavior. This ability recharges after a short rest or once per combat."
+        }
+      ],
+      "playstyle": "defender",
+      "background": "You are currently looking for your missing child, who was taken by the storm drains. You have a deep, burning resentment toward bureaucracy and forms that don't match exactly.",
+      "flavor": "\"I didn't raise you to run from a little bit of hellfire. Pick up your toys.\" Or in the underworld: \"This is MY house now, and you're on my lawn.\""
+    },
+    "archetype:the-kid-scout": {
+      "id": "archetype:the-kid-scout",
+      "name": "The Kid Scout",
+      "tagline": "Uses child-sized perspective and playground rules to navigate danger; treats threats like games until they aren't.",
+      "description": "When moving more than 10 feet before attacking, The Kid Scout gains +2d6 damage on their first attack of the turn. If they fall from a height greater than 10 feet, they take no damage but can bounce up to 10 feet vertically as a bonus action.",
+      "starting": {
+        "abilities": {
+          "STR": 3,
+          "AGI": 3,
+          "WIT": 3,
+          "CON": 3
+        },
+        "hp": 8,
+        "maxHp": 8
+      },
+      "startingItems": ["item:candy-cane-cleaver", "item:pogo-stick-of-bouncing"],
+      "features": [
+        {
+          "id": "feature:the-kid-scout-special",
+          "name": "Playground Physics",
+          "description": "When moving more than 10 feet before attacking, The Kid Scout gains +2d6 damage on their first attack of the turn. If they fall from a height greater than 10 feet, they take no damage but can bounce up to 10 feet vertically as a bonus action."
+        }
+      ],
+      "playstyle": "striker",
+      "background": "You know every secret hiding spot in Amber Crescent because you built them. You are terrified of the dark, but you act braver because the older kids look at you.",
+      "flavor": "\"If I touch it, I'm it! ...Wait, does 'it' mean dead?\""
+    },
+    "archetype:the-eccentric-relative": {
+      "id": "archetype:the-eccentric-relative",
+      "name": "The Eccentric Relative",
+      "tagline": "Brings weird 90s gadgets, half-remembered occult knowledge, and chaotic energy; survives by being unpredictable.",
+      "description": "Once per long rest, The Eccentric Relative can rewind time by 6 seconds for themselves or one willing creature within 30 feet. All actions taken during those 6 seconds are undone, and the target must roll initiative again.",
+      "starting": {
+        "abilities": {
+          "STR": 3,
+          "AGI": 3,
+          "WIT": 3,
+          "CON": 3
+        },
+        "hp": 8,
+        "maxHp": 8
+      },
+      "startingItems": [],
+      "features": [
+        {
+          "id": "feature:the-eccentric-relative-special",
+          "name": "Static Interference",
+          "description": "Once per long rest, The Eccentric Relative can rewind time by 6 seconds for themselves or one willing creature within 30 feet. All actions taken during those 6 seconds are undone, and the target must roll initiative again."
+        }
+      ],
+      "playstyle": "controller",
+      "background": "You wear a fanny pack full of items that serve no apparent purpose, except one. You are convinced that the HOA is secretly run by demons.",
+      "flavor": "\"My uncle used to say that if the sky turns purple, you check the fuse box. Who am I to argue with Uncle Jerry?\""
+    }
+  },
+  "items": {
+    "item:duct-tape-gauntlets": {
+      "id": "item:duct-tape-gauntlets",
+      "name": "Duct-Tape Gauntlets",
+      "kind": "armor",
+      "description": "Silver-gray woven fabric fused tightly to the forearms and hands, smelling faintly of fresh garage floors and stubbornness. The tape shimmers with a cheap adhesive sheen under the yellow streetlights. Grants advantage on checks to climb or hold onto objects. As a bonus action, you can stick yourself to a surface or creature, pinning them to the ground until they break free (CON save). Once stuck, you cannot move without breaking the bond.",
+      "flavor": "\"Sticks to anything, even the regrets you've been carrying since third grade.\"",
+      "tags": ["suburban", "cartoon", "utility"],
+      "slots": 1,
+      "armor": {
+        "damageReduction": 1
+      }
+    },
+    "item:walkman-of-warding": {
+      "id": "item:walkman-of-warding",
+      "name": "Walkman of Warding",
+      "kind": "special",
+      "description": "A beige plastic cassette player cracked down the spine, wired headphones emitting a low hum that tastes like static. The volume knob is oversized and clicks with audible finality. When played, creates a 360-degree ward against fiends and ghosts for one scene. Creatures within must pass WIT save or be unable to cross the boundary. Requires a cassette tape; each track lasts 10 minutes before burning out.",
+      "flavor": "\"Put in the mixtape, keep the shadows out. Side B is where the good luck lives.\"",
+      "tags": ["tech", "warding", "audio"],
+      "slots": 1
+    },
+    "item:tupperware-of-holding": {
+      "id": "item:tupperware-of-holding",
+      "name": "Tupperware of Holding",
+      "kind": "special",
+      "description": "Square translucent plastic container with a red locking rim. The lid refuses to click shut if you're hiding something important, rattling softly when shaken. Stores up to 10 cubic feet of items regardless of internal dimensions. To retrieve an item, you must know its general location within the container. If the lid pops open during combat, all stored items scatter (AGI check to catch).",
+      "flavor": "\"The lid pops if you lie about what's inside. And nobody lies to Grandma's containers.\"",
+      "tags": ["storage", "domestic", "cartoon"],
+      "slots": 1
+    },
+    "item:geiger-counter-of-guilt": {
+      "id": "item:geiger-counter-of-guilt",
+      "name": "Geiger Counter of Guilt",
+      "kind": "special",
+      "description": "Orange rubberized shell with a dangling clip. The needle jitters erratically, clicking faster when near hidden debts, unspoken apologies, or people lying about family obligations. Reveals hidden debts and lies regarding familial bonds. When pointed at a creature, indicates if they owe a debt or are concealing a truth about their family. Clicks accelerate as proximity to a major secret increases.",
+      "flavor": "\"It doesn't measure radiation; it measures how much your mother disappointed you.\"",
+      "tags": ["divination", "debt", "family"],
+      "slots": 1
+    },
+    "item:candy-cane-cleaver": {
+      "id": "item:candy-cane-cleaver",
+      "name": "Candy Cane Cleaver",
+      "kind": "weapon",
+      "description": "Red-and-white striped fiberglass shaft ending in a serrated white blade. Drips with strawberry glaze that hardens instantly on contact with air. The curve forms a perfect hook. 1d8 slashing damage. On a hit, target takes 1d4 sticky damage and must make STR save or have movement halved as glaze binds their limbs. Deals double damage to constructs made of sugar or wax.",
+      "flavor": "\"Strawberry swirl core. Cuts through bone like warm fudge, then leaves a sweet aftertaste of pain.\"",
+      "tags": ["weapon", "halloween", "visceral"],
+      "slots": 1,
+      "weapon": {
+        "damage": "1d6",
+        "ability": "STR"
+      }
+    },
+    "item:trapper-keeper-tome": {
+      "id": "item:trapper-keeper-tome",
+      "name": "Trapper Keeper Tome",
+      "kind": "special",
+      "description": "Faux-leather binder with glittery tabs and a holographic cover image of a dragon. Interior pages rearrange themselves when you blink, holding spell scrolls and contract drafts. Stores up to 3 activated abilities or spells. Activating a stored ability requires a pop-up maneuver (bonus action) that grants temporary HP equal to the ability's level. If damaged, the tome bleeds ink.",
+      "flavor": "\"Pop up the dragon, sign the contract in blood. The tabs are color-coded by sin.\"",
+      "tags": ["magic", "contract", "tech"],
+      "slots": 1
+    },
+    "item:jell-o-mold-shield": {
+      "id": "item:jell-o-mold-shield",
+      "name": "Jell-O Mold Shield",
+      "kind": "armor",
+      "description": "Amber gelatin molded into a perfect oval shield shape, wobbling hypnotically when struck. Held aloft by a thin layer of invisible force that keeps it from dripping everywhere. Blocks incoming damage equal to 1d6 plus CON modifier. As a reaction, the wearer can dissolve the shield into liquid to dodge an attack, gaining advantage on AC for the next round before reforming. Vulnerable to fire and heat sources.",
+      "flavor": "\"Wiggle-waggle defense. Don't let it get too hot, or you'll be standing in a puddle of failure.\"",
+      "tags": ["cartoon", "defense", "absurd"],
+      "slots": 1,
+      "armor": {
+        "damageReduction": 1
+      }
+    },
+    "item:remote-control-of-reality": {
+      "id": "item:remote-control-of-reality",
+      "name": "Remote Control of Reality",
+      "kind": "special",
+      "description": "Black rectangular brick with glowing red LEDs and mismatched buttons. The 'Power' button is missing, making every interaction unpredictable. Stickers of smiley faces peel off slowly. Each button press alters reality: Mute silences all sound in range; Pause freezes one creature for 1 round; Channel swaps positions with a random creature; Volume Up amplifies the next attack by 1d6. Each use drains a battery; running out causes a random effect roll.",
+      "flavor": "\"Press 'Volume Up' and the screaming gets louder. Press 'Mute' and the demon forgets your name.\"",
+      "tags": ["reality", "chaos", "tech"],
+      "slots": 1
+    },
+    "item:stationary-stapler-of-binding": {
+      "id": "item:stationary-stapler-of-binding",
+      "name": "Stationary Stapler of Binding",
+      "kind": "weapon",
+      "description": "Heavy metal office stapler with a chrome arm that extends unnaturally. Fires jagged staples infused with binding runes, each accompanied by a loud CLACK that echoes like a gavel. 1d4 piercing damage. On hit, target is stapled to the nearest surface or pinned in place (STR save to break free). While pinned, target suffers disadvantage on AGI checks. Stapler must be reloaded with magical staples once per day.",
+      "flavor": "\"One stapling. You're part of the team now, whether you signed the waiver or not.\"",
+      "tags": ["weapon", "bureaucracy", "binding"],
+      "slots": 1,
+      "weapon": {
+        "damage": "1d6",
+        "ability": "STR"
+      }
+    },
+    "item:polaroid-camera-of-truth": {
+      "id": "item:polaroid-camera-of-truth",
+      "name": "Polaroid Camera of Truth",
+      "kind": "special",
+      "description": "White plastic body with a purple flash housing. Film ejects warm and pulsing slightly, developing images that reveal hidden truths rather than mere appearances. When a photo is taken of a creature or object, the image reveals its true nature, disguise, or hidden weakness. Developing the photo requires a moment of silence; the image persists for 1 hour. Can also capture and temporarily imprison a spirit on film.",
+      "flavor": "\"Develops in three seconds. The photo never lies, even if the person does.\"",
+      "tags": ["investigation", "truth", "tech"],
+      "slots": 1
+    },
+    "item:slap-bracelet-of-speed": {
+      "id": "item:slap-bracelet-of-speed",
+      "name": "Slap Bracelet of Speed",
+      "kind": "special",
+      "description": "Multi-colored vinyl strips that snap onto the wrist with a satisfying crack echoing like a gunshot. The bracelet vibrates with kinetic energy, eager to be unleashed. As a bonus action, slap the bracelet to gain double movement speed for 1 round. At the end of the round, the bracelet unwinds, imposing disadvantage on your next AGI check as it tangles around your leg.",
+      "flavor": "\"Slap it on, slap it off, run like hell before Mom sees. It tastes like cherry soda and panic.\"",
+      "tags": ["speed", "cartoon", "toy"],
+      "slots": 1
+    },
+    "item:bagel-of-sustenance": {
+      "id": "item:bagel-of-sustenance",
+      "name": "Bagel of Sustenance",
+      "kind": "consumable",
+      "description": "Toasted sesame bagel wrapped in wax paper, steam rising even though it's room temperature. The crust is perfectly golden, and the center hole seems to swirl gently when stared at. Restores full Hit Points and removes all exhaustion levels when consumed. Grants advantage on WIT saves for the next hour as the eater feels a profound sense of being fed and cared for.",
+      "flavor": "\"Smoked salmon cream cheese fills the void in your soul. Eat quickly; it tastes better when you're hungry.\"",
+      "tags": ["food", "healing", "comfort"],
+      "slots": 1,
+      "consumable": {
+        "uses": 1,
+        "effect": "use",
+        "effectDescription": "Restores full Hit Points and removes all exhaustion levels when consumed. Grants advantage on WIT saves for the next hour as the eater feels a profound sense of being fed and cared for."
+      }
+    },
+    "item:garden-hose-hydra": {
+      "id": "item:garden-hose-hydra",
+      "name": "Garden Hose Hydra",
+      "kind": "special",
+      "description": "Green corrugated tubing with a brass nozzle, moving independently like a snake. Knots itself around ankles and sprays lukewarm water that smells faintly of pennies and old grass. Can entangle one creature per round (AGI save to break free). When squeezed, sprays water in a cone dealing 1d4 bludgeoning damage. If cut, two smaller hoses emerge, each retaining half the original capabilities.",
+      "flavor": "\"Knots itself around ankles. Sprays lukewarm water that smells like pennies and forgotten promises.\"",
+      "tags": ["utility", "cartoon", "annoyance"],
+      "slots": 1
+    },
+    "item:keychain-flashlight-of-revelation": {
+      "id": "item:keychain-flashlight-of-revelation",
+      "name": "Keychain Flashlight of Revelation",
+      "kind": "special",
+      "description": "Tiny aluminum cylinder on a split ring, beam is pale blue and casts no shadow. The bulb burns cold, illuminating not just darkness but the spaces between things. Highlights weak points on armored creatures (advantage on attacks against them) and reveals invisible or illusory objects within 30 feet. Battery life is infinite, but the light flickers when lies are spoken nearby.",
+      "flavor": "\"Bulb burns cold. Shines on the thing you're afraid to see, even if you didn't know you were looking.\"",
+      "tags": ["light", "revelation", "tech"],
+      "slots": 1
+    },
+    "item:pogo-stick-of-bouncing": {
+      "id": "item:pogo-stick-of-bouncing",
+      "name": "Pogo Stick of Bouncing",
+      "kind": "special",
+      "description": "Neon orange handle and spring, bouncing on its own when you let go. The footrests are shaped like cartoon shoes, and the spring hums with optimistic energy. Allows the user to jump twice their normal distance and ignore difficult terrain while mounted. Landing from a pogo jump deals 1d6 bounce damage to adjacent enemies. Cannot be used underwater.",
+      "flavor": "\"Spring-loaded optimism. Bounces over fences, barriers, and bad decisions with a cheerful boing.\"",
+      "tags": ["movement", "cartoon", "toy"],
+      "slots": 1
+    },
+    "item:vhs-cassette-of-echoes": {
+      "id": "item:vhs-cassette-of-echoes",
+      "name": "VHS Cassette of Echoes",
+      "kind": "misc",
+      "description": "Grey plastic shell labeled 'Dinner - Do Not Delete' in fading Sharpie. Tape hisses with whispered conversations and plays back moments from the past when inserted into a VCR. Records the last 1 minute of events in a location. Playback allows the viewer to observe the recorded time as a ghostly overlay. Can also trap a speaking creature's voice, allowing it to be replayed once to confuse others.",
+      "flavor": "\"Rewind and play. The ghost on the tape knows your middle name, and it's not happy about it.\"",
+      "tags": ["memory", "tech", "supernatural"],
+      "slots": 1
+    },
+    "item:rubber-chicken-of-distraction": {
+      "id": "item:rubber-chicken-of-distraction",
+      "name": "Rubber Chicken of Distraction",
+      "kind": "special",
+      "description": "Bright yellow chicken with googly eyes that seem to follow you. Squeaking produces a resonant frequency that irritates demon ears and breaks concentrations effortlessly. When squeaked, forces all creatures within 20 feet to make WIT save or become distracted, granting advantage on the next attack against them. Works particularly well on serious or bureaucratic monsters.",
+      "flavor": "\"Squeak squeak. The demon stops mid-monologue to look at it, confused by the sheer audacity.\"",
+      "tags": ["distraction", "cartoon", "toy"],
+      "slots": 1
+    },
+    "item:lemonade-stand-ledger": {
+      "id": "item:lemonade-stand-ledger",
+      "name": "Lemonade Stand Ledger",
+      "kind": "misc",
+      "description": "Cardboard notebook with crayon drawings and handwritten IOUs in blood-red marker. The math adds up magically, ensuring you always get paid what's owed, even if it takes forever. Tracks debts with supernatural precision. When a debt is due, the holder can enforce payment automatically (gold, favor, or memory). Refusing payment causes lemons to multiply in the debtor's pockets until they settle up.",
+      "flavor": "\"Signed in crayon. If you don't pay, the lemons multiply in your pockets. Uncle Gary still owes five dollars.\"",
+      "tags": ["debt", "economy", "suburban"],
+      "slots": 1
+    },
+    "item:night-light-of-comfort": {
+      "id": "item:night-light-of-comfort",
+      "name": "Night Light of Comfort",
+      "kind": "special",
+      "description": "Plastic star projecting rotating constellations of familiar shapes. Warm glow smells like baby powder and safety, creating an aura that calms restless spirits and frightened children. Projects a 15-foot radius aura where creatures take half damage from fear effects and gain advantage on saves against nightmares. Demons and ghosts find the cozy vibe painful, suffering disadvantage on attacks within the light.",
+      "flavor": "\"Shapes shifting clouds. The monsters hate the cozy vibes because it reminds them of home.\"",
+      "tags": ["comfort", "warding", "family"],
+      "slots": 1
+    },
+    "item:penny-jar-of-petty-debt": {
+      "id": "item:penny-jar-of-petty-debt",
+      "name": "Penny Jar of Petty Debt",
+      "kind": "misc",
+      "description": "Glass jar filled with tarnished copper coins that clink with the sound of arguments. Each penny represents a broken promise or minor slight, and they warm up when someone lies about owing you. Contains 100 pennies, each worth 1gp but cursed. Spending a penny imposes a minor curse on the spender (disadvantage on next social check). Collecting all pennies allows the holder to call in one major debt from any creditor in the underworld.",
+      "flavor": "\"Count them all. Every penny is a promise broken by Uncle Gary, and the interest compounds.\"",
+      "tags": ["currency", "debt", "cursed"],
+      "slots": 1
+    }
+  },
+  "monsters": {
+    "monster:sprinkler-specters": {
+      "id": "monster:sprinkler-specters",
+      "name": "Sprinkler Specters",
+      "description": "A rusted oscillating sprinkler head mounted on a skeletal frame of PVC pipe and garden hose. Its eyes are two glowing blue LEDs, and its mouth is the spray nozzle.",
+      "hp": 2,
+      "armor": 0,
+      "abilities": {
+        "STR": 0,
+        "AGI": 3,
+        "WIT": 1,
+        "CON": 1
+      },
+      "threat": "minion",
+      "attacks": [
+        {
+          "name": "Irrigation Blast",
+          "ability": "AGI",
+          "damage": "1d4",
+          "flavor": "A high-pressure jet of muddy water hits the target, smelling faintly of old pennies and wet dog."
+        }
+      ],
+      "specialAbilities": [
+        "Drowned Lullaby: While within 10 feet, targets must succeed on a CON save or be distracted, gaining disadvantage on their next action as they hear their own childhood memories playing over the noise."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They prefer to stay at range, spraying water to blind or slip enemies. They target the smallest family member first, trying to drag them into the storm drains nearby."
+      },
+      "firstAction": "One Sprinkler Specter begins rotating rapidly, aiming its nozzle at the party while playing a loud, disorienting lullaby.",
+      "lore": "Spirits trapped in the irrigation system of Amber Crescent. They feed on the moisture of fear and the sound of weeping children. They sleep when it rains naturally.",
+      "encounterText": "The lawn shudders as three metal heads pop up from the grass with a wet *clack*. They rotate in unison, locking onto the family, and emit a distorted, warbling tune that sounds like \"Twinkle Twinkle Little Star\" played backward.",
+      "deathText": ""
+    },
+    "monster:mailbox-maws": {
+      "id": "monster:mailbox-maws",
+      "name": "Mailbox Maws",
+      "description": "A standard blue USPS mailbox, but the bottom half has split open to reveal rows of jagged, metallic teeth. It sits on a post that twitches like a leg.",
+      "hp": 6,
+      "armor": 0,
+      "abilities": {
+        "STR": 2,
+        "AGI": 1,
+        "WIT": 2,
+        "CON": 3
+      },
+      "threat": "standard",
+      "attacks": [
+        {
+          "name": "Snapping Shut",
+          "ability": "STR",
+          "damage": "1d8",
+          "flavor": "The metal jaws clamp down with the force of a hydraulic press, crushing bone and mail alike."
+        }
+      ],
+      "specialAbilities": [
+        "Swallow Whole: If an attack hits, the Maw can attempt to swallow a Small creature or object. The target is restrained and takes damage each turn unless freed."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They remain stationary until an item is dropped or a character moves too close. Then they snap forward, attempting to swallow limbs or items whole."
+      },
+      "firstAction": "A Mailbox Maw slowly rises from behind a hedge, its flap opening and closing rhythmically, waiting for a mistake.",
+      "lore": "Bureaucratic entities that consume promises and letters left unread. They hoard shiny objects and lost keys. They hate being ignored.",
+      "encounterText": "A familiar red flag drops on a mailbox across the street. As you watch, the entire box unhinges with a screech of tearing metal, revealing a dark, toothy maw that snaps shut on a dropped glove.",
+      "deathText": ""
+    },
+    "monster:gutter-gremlins": {
+      "id": "monster:gutter-gremlins",
+      "name": "Gutter Gremlins",
+      "description": "Small, hunched creatures made of wet brown leaves, bottle caps, and tangled hair. Their eyes are shards of green glass.",
+      "hp": 2,
+      "armor": 0,
+      "abilities": {
+        "STR": 0,
+        "AGI": 3,
+        "WIT": 1,
+        "CON": 1
+      },
+      "threat": "minion",
+      "attacks": [
+        {
+          "name": "Chew and Tug",
+          "ability": "AGI",
+          "damage": "1d4",
+          "flavor": "Sharp teeth gnaw at ankles, leaving stinging bites and frayed fabric."
+        }
+      ],
+      "specialAbilities": [
+        "Shoelace Snare: On a hit, the target must make an AGI save or become prone as their shoes come undone or their pants fall down."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They swarm, attacking multiple targets simultaneously. They prioritize cutting ropes, shoelaces, and zippers to cause tripping or exposure."
+      },
+      "firstAction": "A swarm of Gutter Gremlins scuttles out from under a parked minivan, targeting the party's footwear.",
+      "lore": "Scavengers of the suburban gutter. They collect small, valuable things (keys, coins, buttons) and trade them for attention. They fear fire and brooms.",
+      "encounterText": "A pile of autumn leaves suddenly stands up, shaking off raindrops. Three more join it, chittering softly as they scuttle toward your feet, chewing on shoelaces.",
+      "deathText": ""
+    },
+    "monster:paperwork-phantoms": {
+      "id": "monster:paperwork-phantoms",
+      "name": "Paperwork Phantoms",
+      "description": "Tall, translucent figures composed of stacked A4 paper. Chains of stapled documents trail behind them, clinking softly. Their faces are blurred by motion lines.",
+      "hp": 5,
+      "armor": 0,
+      "abilities": {
+        "STR": 1,
+        "AGI": 1,
+        "WIT": 3,
+        "CON": 2
+      },
+      "threat": "standard",
+      "attacks": [
+        {
+          "name": "Staple Barrage",
+          "ability": "WIT",
+          "damage": "1d6",
+          "flavor": "A handful of heavy-duty staples fly through the air, pinning clothing to skin with precise accuracy."
+        }
+      ],
+      "specialAbilities": [
+        "Bureaucratic Stasis: As a reaction, the Phantom can force a target to fill out a mental form. The target must pass a WIT save or lose their next action due to confusion over minor details."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They move slowly but cannot be easily bypassed. They use their chains to entangle targets and bury them in paperwork."
+      },
+      "firstAction": "A Paperwork Phantom drifts into the center of the room, unfurling a long chain of forms that blocks the exit.",
+      "lore": "Clerks of the Underworld Debt Department. They wander the halls of Hell filing appeals that are never read. They are slow but relentless.",
+      "encounterText": "The air grows dry and smells of toner. A figure drifts through a wall, its body rustling loudly. It holds up a finger, pointing at a form only it can see.",
+      "deathText": ""
+    },
+    "monster:hedgehog-hounds": {
+      "id": "monster:hedgehog-hounds",
+      "name": "Hedgehog Hounds",
+      "description": "Large canines with bark-like armor plates covering their backs. Their fur is coarse and gray, and their eyes glow with predatory intelligence. They bark in perfect harmony.",
+      "hp": 10,
+      "armor": 0,
+      "abilities": {
+        "STR": 3,
+        "AGI": 2,
+        "WIT": 1,
+        "CON": 3
+      },
+      "threat": "elite",
+      "attacks": [
+        {
+          "name": "Bark Bite",
+          "ability": "STR",
+          "damage": "2d6",
+          "flavor": "Jaws clad in wood-like plating crush down, snapping with the sound of breaking branches."
+        }
+      ],
+      "specialAbilities": [
+        "Harmonic Howl: When all Hounds attack the same target, the psychic resonance of their synchronized barks deals extra emotional damage and causes panic."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They flank targets, using pack tactics to isolate the weakest link. They coordinate attacks, doubling damage if two hit the same target."
+      },
+      "firstAction": "Two Hedgehog Hounds charge from the left, while two circle around the right, cutting off retreat routes.",
+      "lore": "Pets of the Underworld Accountants. They hunt by scent and loyalty, not hunger. They guard the perimeter of the debt offices.",
+      "encounterText": "From the shadows of a manicured hedge, four pairs of yellow eyes appear. The barks that follow are not chaotic; they are a synchronized chord that vibrates in your chest.",
+      "deathText": ""
+    },
+    "monster:the-red-tape-wraith": {
+      "id": "monster:the-red-tape-wraith",
+      "name": "The Red Tape Wraith",
+      "description": "A towering entity bound in miles of thick, adhesive red ribbon. Its face is a void where a name tag should be. It floats slightly above the ground, trailing endless rolls of paperwork.",
+      "hp": 20,
+      "armor": 0,
+      "abilities": {
+        "STR": 3,
+        "AGI": 2,
+        "WIT": 3,
+        "CON": 3
+      },
+      "threat": "boss",
+      "attacks": [
+        {
+          "name": "Adhesive Bind",
+          "ability": "WIT",
+          "damage": "2d8",
+          "flavor": "Ribbons slam into the target, sticking fast and pulling them off balance with surprising strength."
+        }
+      ],
+      "specialAbilities": [
+        "Zoning Law: The Wraith designates an area as \"Restricted.\" Any creature entering this area without proper identification (or a successful WIT check) takes damage and is slowed."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "It restricts movement by creating zones of tangled tape. It targets those who break rules or act impulsively."
+      },
+      "firstAction": "The Wraith unspools a ribbon that wraps around the party's ankles, pulling them together into a tight cluster.",
+      "lore": "The Zoning Enforcer of the Suburban Underworld. It enforces the rules of the land with literal binding power. It cannot be killed, only appeased or tricked.",
+      "encounterText": "The hallway stretches infinitely. Ribbons shoot out from the walls, ceiling, and floor, weaving together to form a massive, hovering shape. A voice echoes, sounding like a stamp hitting paper: \"FORM 27B/6 REQUIRED.\"",
+      "deathText": ""
+    },
+    "monster:porcelain-doll-twins": {
+      "id": "monster:porcelain-doll-twins",
+      "name": "Porcelain Doll Twins",
+      "description": "Two identical figures, cracked and painted with faded smiles. Their joints click audibly when they move. They wear tattered Victorian dresses.",
+      "hp": 5,
+      "armor": 0,
+      "abilities": {
+        "STR": 1,
+        "AGI": 3,
+        "WIT": 2,
+        "CON": 2
+      },
+      "threat": "standard",
+      "attacks": [
+        {
+          "name": "Mimic Strike",
+          "ability": "AGI",
+          "damage": "1d6",
+          "flavor": "A small, hard fist punches the air with surprising velocity, cracking against the target's nose."
+        }
+      ],
+      "specialAbilities": [
+        "Perfect Reflection: When a player makes an attack roll, the Twins can choose to replicate that exact action against another player on their next turn."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They mirror the players' movements. If a player attacks, the twin attacks back. They strike when the player's attention is diverted."
+      },
+      "firstAction": "One Twin stands still, while the other creeps closer, copying the stance of the nearest player.",
+      "lore": "Manifestations of parental expectation. They mimic and punish failure. They are drawn to families with unresolved conflicts.",
+      "encounterText": "In the corner of a nursery, two dolls sit facing the wall. As you approach, they turn their heads in unison, following you with unblinking glass eyes. One raises a hand, mimicking your pose.",
+      "deathText": ""
+    },
+    "monster:lawnmower-leviathan": {
+      "id": "monster:lawnmower-leviathan",
+      "name": "Lawnmower Leviathan",
+      "description": "A riding mower grown to the size of a horse. Its blades spin with a deafening shriek, and its engine puffs black smoke. It has no driver, just a seat that pulses like a heart.",
+      "hp": 12,
+      "armor": 0,
+      "abilities": {
+        "STR": 3,
+        "AGI": 1,
+        "WIT": 0,
+        "CON": 3
+      },
+      "threat": "elite",
+      "attacks": [
+        {
+          "name": "Blade Spin",
+          "ability": "STR",
+          "damage": "2d6",
+          "flavor": "A spinning blade slices through the air, shearing through clothes and flesh with metallic precision."
+        }
+      ],
+      "specialAbilities": [
+        "Relentless Pursuit: Once per round, if the Leviathan does not kill a target, it can immediately move again to chase them, ignoring difficult terrain."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "It charges in straight lines, using its mass to knock over smaller foes. It turns slowly but relentlessly."
+      },
+      "firstAction": "The Leviathan revs its engine, spinning its blades to full speed, and begins a slow, terrifying charge toward the party.",
+      "lore": "The guardian of the cul-de-sac. It roams the streets endlessly, cutting down anything that doesn't fit the pattern. It fears sharp objects and silence.",
+      "encounterText": "The asphalt rumbles. A massive machine crests the hill, its single headlight blinding. The sound of grinding metal drowns out all conversation as it charges straight for the group.",
+      "deathText": ""
+    },
+    "monster:static-stalkers": {
+      "id": "monster:static-stalkers",
+      "name": "Static Stalkers",
+      "description": "Fuzzy, gray shapes that look like bad TV reception given form. They phase in and out of visibility, leaving behind cold spots and the smell of ozone.",
+      "hp": 2,
+      "armor": 0,
+      "abilities": {
+        "STR": 0,
+        "AGI": 2,
+        "WIT": 2,
+        "CON": 1
+      },
+      "threat": "minion",
+      "attacks": [
+        {
+          "name": "Signal Scramble",
+          "ability": "WIT",
+          "damage": "1d4",
+          "flavor": "A wave of static washes over the target, disrupting their senses and causing temporary blindness."
+        }
+      ],
+      "specialAbilities": [
+        "Phase Shift: The Stalker can move through solid objects once per turn, allowing it to bypass cover."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They phase through walls to ambush. They target sources of light or sound, trying to create darkness or silence."
+      },
+      "firstAction": "A Static Stalker phases through the wall next to the speaker, causing the radio to burst into white noise.",
+      "lore": "Residual energy from broken electronics and forgotten memories. They haunt places where people gather and talk. They are attracted to sound.",
+      "encounterText": "The lights flicker. For a second, you see a tall, blurry figure standing behind the refrigerator. When the light stabilizes, it's gone, but the air is freezing.",
+      "deathText": ""
+    },
+    "monster:coupon-crows": {
+      "id": "monster:coupon-crows",
+      "name": "Coupon Crows",
+      "description": "Black crows with feathers clipped into discount sticker shapes. Their beaks are sharp and golden, and their eyes gleam with greed.",
+      "hp": 2,
+      "armor": 0,
+      "abilities": {
+        "STR": 0,
+        "AGI": 3,
+        "WIT": 1,
+        "CON": 1
+      },
+      "threat": "minion",
+      "attacks": [
+        {
+          "name": "Beak Peck",
+          "ability": "AGI",
+          "damage": "1d4",
+          "flavor": "A sharp beak strikes the eye or nose, causing tears and distraction."
+        }
+      ],
+      "specialAbilities": [
+        "Snatch and Fly: On a hit, the Crow can attempt to steal a small item. If successful, it flies away, forcing the player to retrieve it later."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They swoop down to grab items or distract players. They avoid direct combat, preferring hit-and-run tactics."
+      },
+      "firstAction": "A Coupon Crow dives at the nearest player, attempting to snatch their wallet or candy bowl.",
+      "lore": "Collectors of value. They will steal anything shiny or valuable. They can be bribed with cheap, colorful trinkets.",
+      "encounterText": "A flock of crows descends from the power lines, not with a caw, but with the sound of crumpling paper. They dive-bomb, snatching at shiny buttons and watches.",
+      "deathText": ""
+    },
+    "monster:the-balloon-animal-butcher": {
+      "id": "monster:the-balloon-animal-butcher",
+      "name": "The Balloon Animal Butcher",
+      "description": "A tall, thin figure in a striped shirt, with a balloon animal twisted into the shape of a sword. Its face is a smooth, featureless oval.",
+      "hp": 6,
+      "armor": 0,
+      "abilities": {
+        "STR": 2,
+        "AGI": 2,
+        "WIT": 2,
+        "CON": 2
+      },
+      "threat": "standard",
+      "attacks": [
+        {
+          "name": "Balloon Thrust",
+          "ability": "STR",
+          "damage": "1d8",
+          "flavor": "A inflated balloon pierces the skin, releasing a burst of air and a high-pitched squeal."
+        }
+      ],
+      "specialAbilities": [
+        "Deflate: When reduced to half HP, the Butcher shrinks in size, becoming harder to hit but dealing less damage."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "He uses his balloon weapons to keep distance. He tries to trap players in corners or pits."
+      },
+      "firstAction": "The Butcher twists his balloon sword, pointing it at the party, and gestures for them to play a game.",
+      "lore": "A performer who took his job too seriously. He traps victims in games they can't win. He fears deflation.",
+      "encounterText": "A circus calliope plays faintly. A figure emerges from behind a tree, twisting a long pink balloon into a menacing spear. It smiles, but the smile doesn't reach its eyes.",
+      "deathText": ""
+    },
+    "monster:foundation-fiends": {
+      "id": "monster:foundation-fiends",
+      "name": "Foundation Fiends",
+      "description": "Creatures of poured concrete and rebar. They emerge from cracks in the ground, their bodies rough and gray. They anchor themselves firmly to the earth.",
+      "hp": 8,
+      "armor": 0,
+      "abilities": {
+        "STR": 3,
+        "AGI": 0,
+        "WIT": 1,
+        "CON": 3
+      },
+      "threat": "standard",
+      "attacks": [
+        {
+          "name": "Concrete Crush",
+          "ability": "STR",
+          "damage": "1d8",
+          "flavor": "A heavy, gray fist slams into the target, feeling like being hit by a falling brick."
+        }
+      ],
+      "specialAbilities": [
+        "Anchored: The Fiend cannot be moved or knocked back unless it chooses to release its anchor."
+      ],
+      "morale": {
+        "threshold": 6,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "They grapple heavily, trying to pin players to the ground. They use their anchors to resist being pushed or pulled."
+      },
+      "firstAction": "A Foundation Fiend bursts from the pavement, wrapping its arms around a player's legs.",
+      "lore": "Guardians of the foundation. They protect the structural integrity of the underworld. They are slow but incredibly durable.",
+      "encounterText": "The ground beneath your feet softens. Suddenly, hands made of wet cement burst forth, grabbing ankles and dragging you down. Rebar spikes protrude from the soil.",
+      "deathText": ""
+    }
+  },
+  "encounters": {
+    "encounter:the-driveway-duel": {
+      "id": "encounter:the-driveway-duel",
+      "name": "The Driveway Duel",
+      "type": "combat",
+      "description": "A lawn-maintenance nightmare awakens as the family approaches the storm drain. The manicured grass parts to reveal mechanical terrors that blend 1990s suburban appliances with visceral hunger.",
+      "text": "The asphalt of the cul-de-sac ripples like a disturbed pond. From the flowerbeds, the earth groans and splits. A massive lawnmower engine tears free from the soil, its blade spinning with the sound of a thousand screaming children. Behind it, sprinkler heads pop up, spraying not water, but boiling caramelized sugar that sizzles against the pavement. The path to the drain is blocked by machinery and malice.",
+      "gmGuidance": "Run this as a fight with environmental hazards. The boiling sugar acts as difficult terrain and causes stickiness (AGI checks to move freely). If players use cartoon logic effectively (e.g., dropping an anvil from nowhere, running between legs), grant advantage or auto-success on ridiculous actions.",
+      "outcomes": [
+        "Defeat the horrors; the drain grate swings open silently, revealing a dark throat below.",
+        "Victory comes at a cost: the Lawnmower Leviathan latches onto a player, requiring a CON save to shake off or risk losing a limb to the blades."
+      ],
+      "combat": {
+        "monsters": [
+          {
+            "monsterId": "monster:lawnmower-leviathan",
+            "count": 1
+          },
+          {
+            "monsterId": "monster:sprinkler-specters",
+            "count": 3
+          }
+        ],
+        "surprise": "enemies"
+      }
+    },
+    "encounter:hoa-meeting-hostilities": {
+      "id": "encounter:hoa-meeting-hostilities",
+      "name": "HOA Meeting Hostilities",
+      "type": "social",
+      "description": "The family must negotiate with the neighborhood overlords who control access to the underworld. Mr. Henderson demands tribute in the form of abstract concepts rather than currency.",
+      "text": "Mr. Henderson stands behind a folding table draped in red velvet, set up directly in the middle of the street. He holds a clipboard made of cured human skin. Beside him, Mrs. Gable meticulously snips the hedges with shears that look suspiciously like bone. 'Form 27-B/6,' Henderson intones, his voice sounding like crinkling cellophane. 'You wish to descend? The HOA requires a tribute of unspooled secrets. One childhood fear, properly documented, or the permit remains denied.'",
+      "gmGuidance": "Henderson is looking for drama. He wants the family to squirm. Offer opportunities for players to leverage their bond (e.g., showing genuine love disarms his bureaucratic coldness) or pay with items/memories. If they refuse, the HOA can place a 'Lien on Souls' that complicates future deals.",
+      "outcomes": [
+        "Negotiate successfully: Henderson stamps the form with a blood seal, granting safe passage but warning that 'All debts come due before dawn.'",
+        "Poor negotiation: They get permission, but the HOA assigns a 'Code Enforcement Demon' to follow them, reducing loot and healing by half until the demon is evicted."
+      ],
+      "social": {
+        "npcIds": ["npc:mr-henderson", "npc:mrs-gable"],
+        "initialAttitude": "unfriendly",
+        "negotiable": true
+      }
+    },
+    "encounter:descent-through-the-grate": {
+      "id": "encounter:descent-through-the-grate",
+      "name": "Descent Through the Grate",
+      "type": "event",
+      "description": "The party must navigate the treacherous interior of the storm drain system, dealing with collapsing infrastructure, alien biology, and physics that don't quite obey the rules.",
+      "text": "The grate groans open, revealing a shaft lined with bricks that pulse like slow hearts. Water drips upward here, defying gravity in lazy globules. The air smells of wet copper and old pennies. Far below, a yellow light pulses rhythmically, like a heartbeat visible through skin.",
+      "gmGuidance": "Focus on sensory oddities. Gravity shifts periodically. Players must choose how to proceed carefully. Failures should lead to complications like attracting attention, losing equipment, or minor injuries that don't stop progress but change the situation.",
+      "outcomes": [
+        "Successful descent: The party reaches the Subbasement Supermarket level with their gear intact and momentum building.",
+        "Complicated descent: The party arrives but loses one consumable item or takes a minor mark, having been battered by the chaotic plumbing."
+      ],
+      "event": {
+        "choices": [
+          {
+            "text": "Dangle by the rusted chain-link fence and shimmy down the brickwork, watching for shifting shadows.",
+            "test": {
+              "ability": "AGI",
+              "difficulty": 12
+            },
+            "successOutcome": "You navigate the slick bricks with grace, avoiding the protruding rebar that tries to snag your clothes.",
+            "failureOutcome": "Your grip slips; you drop a hard four feet, landing awkwardly. You take 1 damage, but the noise alerts a nearby creature to your presence."
+          },
+          {
+            "text": "Leap across the gap where the pipe narrows, trusting cartoon momentum to carry you.",
+            "test": {
+              "ability": "STR",
+              "difficulty": 10
+            },
+            "successOutcome": "You soar through the air, grabbing the opposite ledge just as a burst of steam erupts where you stood.",
+            "failureOutcome": "You make it across but smash face-first into the wall. You are stunned for one round, but you discover a hidden alcove with a small cache of candy."
+          },
+          {
+            "text": "Follow the stream of upward-flowing water, riding the current like a log flume ride gone wrong.",
+            "test": {
+              "ability": "CON",
+              "difficulty": 14
+            },
+            "successOutcome": "The current carries you smoothly past the hazardous zones, depositing you gently on a dry platform.",
+            "failureOutcome": "The water turns acidic mid-stream. You are deposited safely but your costume is ruined and you take 1d4 acid damage as the sludge burns."
+          }
+        ]
+      }
+    },
+    "encounter:candy-bowl-barter": {
+      "id": "encounter:candy-bowl-barter",
+      "name": "Candy Bowl Barter",
+      "type": "social",
+      "description": "Street demons patrol the lower levels, trading information for sweets and stories. They value emotions packaged as confections.",
+      "text": "A group of ghoulish figures lounges around a cauldron bubbling with melted chocolate. Their eyes swirl like peppermint candies. One steps forward, licking a finger the size of a sausage. 'We know where the little one went,' it croaks. 'But we don't work for free. Stories taste spicy. Memories taste sweet. What do you bring to the bowl?' The demon gestures to a pile of glowing wrappers.",
+      "gmGuidance": "Dot Marrow knows the lay of the land but plays hardball. She wants the family to reveal something personal. Allow players to trade items (candy), roll WIT to tell a compelling story, or offer a promise of future favors. If they haggle well, she might give a bonus clue about the Red Tape Wraith.",
+      "outcomes": [
+        "Fair trade: The demons provide a map fragment and warn that 'The accounting department doesn't like interruptions.'",
+        "Unfavorable deal: They give directions but claim a lien on the storyteller's next laugh, causing comic relief to feel forced or hollow for a while."
+      ],
+      "social": {
+        "npcIds": ["npc:dot-marrow"],
+        "initialAttitude": "neutral",
+        "negotiable": true
+      }
+    },
+    "encounter:the-rec-room-riddle": {
+      "id": "encounter:the-rec-room-riddle",
+      "name": "The Rec Room Riddle",
+      "type": "event",
+      "description": "A surreal recreation room exists in a pocket dimension within the labyrinth. The furniture must be arranged to align with celestial patterns visible through a grease-stained skylight.",
+      "text": "The room smells of stale popcorn and ozone. A pool table floats three inches off the ground. Above, the skylight shows a star chart that slowly rotates, etched in neon green grease. The furniture—a recliner, two armchairs, a coffee table—is scattered randomly. As you watch, the recliner winks at you. A note taped to the TV reads: 'Align the seats to the stars, or the show never starts.'",
+      "gmGuidance": "This is a spatial puzzle. Players must rotate and move furniture to match the star chart. Allow creative solutions. If a player uses a tool or magic to manipulate objects, describe it with cartoon flair. Success reveals a hidden door behind the TV.",
+      "outcomes": [
+        "Riddle solved: The TV screen flickers to life, displaying a live feed of Mia trapped in a cage of receipts. A panel slides open behind the television.",
+        "Partial success: The alignment is close enough to open the door, but the static on the TV causes hallucinations for the next hour, making it hard to distinguish friend from foe."
+      ],
+      "event": {
+        "choices": [
+          {
+            "text": "Drag the floating pool table into position, using its weight to anchor the alignment.",
+            "test": {
+              "ability": "STR",
+              "difficulty": 11
+            },
+            "successOutcome": "The heavy table groans into place, locking the celestial geometry. The room hums with approval.",
+            "failureOutcome": "You shove too hard; the table crashes through the floor, revealing a slide down to a lower level, skipping this puzzle but leaving you stranded without the TV clue."
+          },
+          {
+            "text": "Observe the star chart closely and ask Uncle Felix for help calculating the angles.",
+            "test": {
+              "ability": "WIT",
+              "difficulty": 13
+            },
+            "successOutcome": "Felix mutters calculations, pointing out the offset. You adjust the chairs precisely, satisfying the ancient mechanism.",
+            "failureOutcome": "Felix gets distracted by a moth and gives bad advice. You misalign the chairs; the TV screams a low frequency, giving everyone disadvantage on their next check due to ear-ringing."
+          },
+          {
+            "text": "Tell the room a joke loud enough to shake the dust from the rafters, forcing it to react.",
+            "test": {
+              "ability": "CON",
+              "difficulty": 10
+            },
+            "successOutcome": "The room laughs, the furniture rearranging itself instantly in amusement. The door pops open.",
+            "failureOutcome": "The joke falls flat. The furniture stiffens and locks into place, but not the right way. You now have to perform a physical task to unlock them."
+          }
+        ]
+      }
+    },
+    "encounter:sidewalk-skirmish": {
+      "id": "encounter:sidewalk-skirmish",
+      "name": "Sidewalk Skirmish",
+      "type": "combat",
+      "description": "Bureaucratic entities ambush the family on a stretch of sidewalk that seems to stretch endlessly. Paperwork and postal hazards combine to impede movement.",
+      "text": "The sidewalk tiles begin to rattle. Metal mailboxes along the curb burst open, their jaws unhinging to reveal rows of jagged metal teeth. From the sky, sheets of paper flutter down, coalescing into translucent phantoms holding rubber stamps. 'PENDING REVIEW!' they shriek, stamping the air wherever they see motion.",
+      "gmGuidance": "The Paperwork Phantoms impose 'Red Tape' effects: if hit, players must spend an action to untangle themselves or suffer movement penalties. Mailbox Maws are fragile but dangerous up close. Emphasize the annoyance factor mixed with real threat.",
+      "outcomes": [
+        "Skirmish won: The phantoms dissolve into confetti, and the mailbox maws deflate. A keycard lies atop the largest mailbox.",
+        "Pyrrhic victory: The family fights off the enemies but the constant stamping has filed down their resolve; they arrive at the next location with reduced morale, taking a penalty to social rolls."
+      ],
+      "combat": {
+        "monsters": [
+          {
+            "monsterId": "monster:paperwork-phantoms",
+            "count": 4
+          },
+          {
+            "monsterId": "monster:mailbox-maws",
+            "count": 2
+          }
+        ],
+        "surprise": "none"
+      }
+    },
+    "encounter:basement-bargaining": {
+      "id": "encounter:basement-bargaining",
+      "name": "Basement Bargaining",
+      "type": "social",
+      "description": "A shadowy creditor offers a shortcut through the labyrinth in exchange for a favor that will come due later.",
+      "text": "In a corner of the labyrinth where the walls breathe, Silas Vane sits in a pool of absolute darkness. He wears a suit that seems woven from spiderwebs and shadows. He counts coins that bleed when he touches them. 'I can see why you're here,' he purrs. 'The little one owes a debt to the Balloon Animal Butcher. I can erase that debt for you. All I need is... a signature. And perhaps the right to visit you in your dreams for one week after you return.'",
+      "gmGuidance": "Silas is tempting but tricky. The deal sounds good but has consequences. If accepted, the debt is cleared, but Silas gains influence over the family. If refused, he might offer a different, harder path. Highlight the allure of the easy way out versus the price of convenience.",
+      "outcomes": [
+        "Deal struck: Silas erases the debt instantly. The family gains a temporary buff against fear effects, but Silas marks them with a shadow sigil.",
+        "Deal rejected: Silas shrugs and vanishes. The family must find another way, likely facing a tougher challenge ahead, but retains full autonomy."
+      ],
+      "social": {
+        "npcIds": ["npc:silas-vane"],
+        "initialAttitude": "friendly",
+        "negotiable": true
+      }
+    },
+    "encounter:fence-line-feud": {
+      "id": "encounter:fence-line-feud",
+      "name": "Fence Line Feud",
+      "type": "combat",
+      "description": "Territorial hedgehog hounds claim the alleyway, defending their patch of brambles with vicious precision.",
+      "text": "The wrought-iron fence rattles as six creatures scramble over it. They look like dachshunds crossed with porcupines, their quills tipped with sharpened staples and thumbtacks. They bark in a harmony that sounds like dial-up internet connecting. They circle the family, eyes gleaming with suburban aggression.",
+      "gmGuidance": "The hounds are fast and swarm targets. Their quills cause piercing damage and may require medical attention (first aid check) to remove. Players can use food or toys to distract them if they run out of combat resources.",
+      "outcomes": [
+        "Feud resolved: The alpha hound submits, wagging its tail. It allows passage and follows the family for a short distance, nipping at heels of pursuers.",
+        "Feud escalated: The family defeats the pack but triggers a neighbor alarm; a sleeping Foundation Fiend begins to stir deeper underground, adding pressure to the clock."
+      ],
+      "combat": {
+        "monsters": [
+          {
+            "monsterId": "monster:hedgehog-hounds",
+            "count": 6
+          }
+        ],
+        "surprise": "enemies"
+      }
+    },
+    "encounter:cul-de-sac-chase": {
+      "id": "encounter:cul-de-sac-chase",
+      "name": "Cul-de-Sac Chase",
+      "type": "event",
+      "description": "The family finds themselves in a looping street that resets unless they break the pattern of suburban normalcy.",
+      "text": "The street stretches out, identical houses on both sides. Every twelve seconds, a red sedan drives past, driven by a faceless figure waving cheerfully. The family notices that after passing the third hydrant, the view loops back to the start. The rhythm is hypnotic. Something is wrong with the geometry.",
+      "gmGuidance": "This is a race against the reset. Players must identify the anomaly or break the pattern. Options include destroying a prop, acting unpredictably, or using knowledge of the town's history. Time pressure is key.",
+      "outcomes": [
+        "Pattern broken: The street shatters like glass, revealing a shortcut to the HOA Vault.",
+        "Loop persists: The family runs in circles until exhausted. They reach the destination but arrive tired, suffering fatigue until they rest or consume a stimulant."
+      ],
+      "event": {
+        "choices": [
+          {
+            "text": "Throw a handful of candy corn at the red sedan to disrupt its route.",
+            "test": {
+              "ability": "AGI",
+              "difficulty": 10
+            },
+            "successOutcome": "The car swerves, crashing into a mailbox. The loop breaks, and the street folds in on itself.",
+            "failureOutcome": "The candy corn bounces harmlessly off the windshield. The car speeds up, and the loop tightens, forcing a reroll with increased difficulty."
+          },
+          {
+            "text": "Run backwards while reciting the names of every pet you've ever had.",
+            "test": {
+              "ability": "WIT",
+              "difficulty": 12
+            },
+            "successOutcome": "The universe gets confused by the contradictory data and stutters, freezing the loop momentarily.",
+            "failureOutcome": "You trip over your own feet. The confusion registers as stupidity, and the loop treats you like background scenery, pushing you back to the start."
+          },
+          {
+            "text": "Kick the fire hydrant to create a geyser that alters the local environment.",
+            "test": {
+              "ability": "STR",
+              "difficulty": 11
+            },
+            "successOutcome": "Water blasts forth, flooding the street. The red sedan floats away, and the loop dissolves in the flood.",
+            "failureOutcome": "The hydrant sprays you directly in the face. You are soaked and slippery, gaining disadvantage on your next movement check, but the water does weaken the loop slightly."
+          }
+        ]
+      }
+    },
+    "encounter:attic-archive-hunt": {
+      "id": "encounter:attic-archive-hunt",
+      "name": "Attic Archive Hunt",
+      "type": "event",
+      "description": "Searching the dusty rafters of the HOA Vault reveals the original neighborhood deed, which holds the key to commanding local entities.",
+      "text": "The attic is a maze of cardboard boxes labeled with cryptic dates. Dust motes dance in the beam of a flashlight, forming fleeting faces. At the center, a trunk sits on a pedestal. Inside lie scrolls of parchment, some still warm. The original deed is written in crayon, signed by a figure with too many fingers.",
+      "gmGuidance": "Players search for specific documents. Finding the deed grants authority over the HOA and local monsters. Encourage investigation skills. Hidden among the boxes are personal items of the Pendleton family, hinting at past connections to the town.",
+      "outcomes": [
+        "Archive secured: The family finds the deed. They can now issue commands to HOA-affiliated entities, forcing compliance for a short duration.",
+        "Partial discovery: They find the deed but also uncover a photo of Arthur Pendelton standing next to a demon in 1994. This reveals a secret lineage, changing how Silas Vane views them."
+      ],
+      "event": {
+        "choices": [
+          {
+            "text": "Sort through the boxes methodically, checking labels and seals.",
+            "test": {
+              "ability": "WIT",
+              "difficulty": 13
+            },
+            "successOutcome": "Your organization pays off. You locate the deed quickly and notice a hidden compartment containing a vintage game cartridge.",
+            "failureOutcome": "You pull a box that collapses, burying you in old newspapers. You waste time digging out, but the commotion attracts Coupon Crows outside."
+          },
+          {
+            "text": "Use a magnet to scan for metal clasps or hidden compartments.",
+            "test": {
+              "ability": "AGI",
+              "difficulty": 11
+            },
+            "successOutcome": "The magnet reacts strongly to the pedestal. You pry it open and retrieve the deed without disturbing the surrounding chaos.",
+            "failureOutcome": "The magnet sticks to a loose nail, jerking your hand. You drop the flashlight, rolling it into a dark corner where something scuttles away."
+          },
+          {
+            "text": "Breathe deeply and let instinct guide you to what feels important.",
+            "test": {
+              "ability": "CON",
+              "difficulty": 14
+            },
+            "successOutcome": "The dust coats your lungs, but your gut tells you exactly where to dig. You emerge with the deed and a strange sense of clarity.",
+            "failureOutcome": "You inhale a cloud of spores. You sneeze violently, blowing the deed out of your hands and into a hole in the floorboards, where it must be retrieved manually."
+          }
+        ]
+      }
+    },
+    "encounter:garage-gate-guard": {
+      "id": "encounter:garage-gate-guard",
+      "name": "Garage Gate Guard",
+      "type": "social",
+      "description": "A silent tollkeeper stands before the final gate. Payment is expected, but not in the usual currency.",
+      "text": "A garage door looms overhead, painted a cheerful yellow that is slightly too bright. Standing before it is a figure in a security guard uniform, face obscured by a visor. It holds out a gloved hand, palm up. It makes no sound. It waits. The air around it feels heavy, like the moment before a balloon pops.",
+      "gmGuidance": "The Tollkeeper communicates through gestures and reactions. Players must offer something meaningful. Items, memories, or even a performance can serve as payment. If they offer money, the Tollkeeper drops it disdainfully. The correct payment often relates to the family's bond or a sacrifice of pride.",
+      "outcomes": [
+        "Gate opened: The Tollkeeper nods once and steps aside. The garage door rises, revealing the deepest level of Hell.",
+        "Gate delayed: The Tollkeeper accepts the offering but adds a condition: 'One of you must walk backward for the rest of the journey.' A quirky debuff applies."
+      ],
+      "social": {
+        "npcIds": ["npc:the-tollkeeper"],
+        "initialAttitude": "neutral",
+        "negotiable": true
+      }
+    },
+    "encounter:streetlight-showdown": {
+      "id": "encounter:streetlight-showdown",
+      "name": "Streetlight Showdown",
+      "type": "combat",
+      "description": "Under buzzing sodium lamps, shadows detach from the ground and attack independently, turning the environment against the family.",
+      "text": "The sodium lights buzz with an angry frequency, casting long, distorted shadows. Suddenly, your own shadow peels off the asphalt and draws a knife made of darkness. Around you, other shadows rise—some familiar, some monstrous. The porcelain doll twins step out from behind a lamppost, their joints clicking as they join the fray.",
+      "gmGuidance": "Shadows can grapple and blind. Static Stalkers arc lightning between each other. Players can use light sources to repel shadows or strike the source lamps to disable enemies. Emphasize the surreal nature of fighting your own silhouette.",
+      "outcomes": [
+        "Showdown ended: The shadows collapse back into place. The dolls bow mockingly and retreat into a crack in the sidewalk.",
+        "Showdown won with twist: The family defeats the shadows, but one shadow refuses to return to its owner. It wanders off, potentially causing trouble or stealing something important later."
+      ],
+      "combat": {
+        "monsters": [
+          {
+            "monsterId": "monster:static-stalkers",
+            "count": 2
+          },
+          {
+            "monsterId": "monster:porcelain-doll-twins",
+            "count": 2
+          }
+        ],
+        "surprise": "party"
+      }
+    }
+  },
+  "conditions": {},
+  "locations": {
+    "location:the-perpetual-lawn": {
+      "id": "location:the-perpetual-lawn",
+      "name": "The Perpetual Lawn",
+      "description": "A cul-de-sac of impossible symmetry where the grass blades stand at attention, vibrating with a low C-sharp hum. The pavement is seamless white, and the sky hangs low in a shade of sickly yellow. Everything is pristine, but the cleanliness feels aggressive, as if the neighborhood is holding its breath.",
+      "type": "settlement",
+      "atmosphere": "The scent of ozone and freshly cut chlorophyll mixes with the faint sweetness of rot. Laughter echoes from nearby houses, but the mouths don't move. Stepping on the grass produces a soft musical chime, and staring at the hedges too long makes them seem to lean closer.",
+      "features": [
+        "Step lightly across the center circle to avoid triggering the lawn's harmonic resonance, which can scramble balance.",
+        "Tug the pulsating ivy on the gazebo to reveal a hidden stash of vintage comic books trapped in the roots.",
+        "Inspect the perfectly spherical pumpkin patch where the vines beat like slow hearts.",
+        "Bargain with the garden gnome that blinks to learn the current debt status of your street.",
+        "Hazard: Lawnmower Spirits: Invisible entities that roam at night; their passing leaves razor-cut lines in clothing and skin.",
+        "Hazard: Disorienting Hum: Prolonged exposure causes players to forget why they entered the area, resetting short-term goals."
+      ],
+      "connections": [
+        {
+          "to": "location:storm-drain-alpha",
+          "travel": "A short walk across the humming turf to the nearest curb, where reality frays around a rusted grate.",
+          "observation": "The grass turns darker and wetter near the drain, and the chime becomes a discordant groan.",
+          "risk": "None"
+        },
+        {
+          "to": "location:the-hoa-vault",
+          "travel": "Ascend the front steps of the central colonial house, where the door handle is shaped like a judging eye.",
+          "observation": "The wallpaper inside pulses slowly, matching the rhythm of the lawn's hum.",
+          "risk": "The stairs may try to negotiate a toll for your firstborn's spelling ability."
+        }
+      ],
+      "encounters": [],
+      "npcs": [],
+      "secrets": [
+        "The lawn is fed by something below; the soil warms significantly during the day and cools rapidly when the streetlights flicker.",
+        "Mrs. Gable keeps a ledger of every footfall on her property, using it to calculate the exact moment she can claim a new resident's soul."
+      ]
+    },
+    "location:storm-drain-alpha": {
+      "id": "location:storm-drain-alpha",
+      "name": "Storm Drain Alpha",
+      "description": "A cast-iron mouth set into the curb, weeping viscous fluid that smells of burnt sugar and old pennies. The grate is bent outward, as if pushed from below. Rungs descend into darkness, slick with a substance that feels like oil but tastes like saltwater taffy.",
+      "type": "dungeon",
+      "atmosphere": "Dripping echoes amplify every sound, making whispers boom like shouts. Cold drafts blow upward, carrying whispers of names that haven't been spoken in decades. The light from above warps and stretches as it hits the water.",
+      "features": [
+        "Claw through the rusted bars to test the structural integrity before committing your full body to the descent.",
+        "Whisper your true name to the dripping echo to prove you aren't a tax auditor and avoid immediate hostility.",
+        "Scrape the black sludge from the wall to reveal a child's drawing of a family hiding in a candy box.",
+        "Pull the lever marked 'Emergency Overflow' to flood the lower levels, potentially washing away pursuers or blocking exits.",
+        "Hazard: Suction Vortex: Strong downward currents can drag unanchored characters deeper without warning.",
+        "Hazard: Memory Leeches: Small crustaceans that attach to boots and steal random skills until removed."
+      ],
+      "connections": [
+        {
+          "to": "location:the-perpetual-lawn",
+          "travel": "Climb the warm rungs back to the surface, fighting the suction of the downward draft.",
+          "observation": "The water level has risen since last checked, submerging the second rung completely.",
+          "risk": "A school of electric eels with human teeth may snap at ankles during ascent."
+        },
+        {
+          "to": "location:the-ledger-labyrinth",
+          "travel": "Drop into the throat of the drain and slide down a chute of compressed paperwork and mud.",
+          "observation": "The walls transition from brick to corrugated metal stamped with bureaucratic seals.",
+          "risk": "The slide may deposit you in a pile of rejected loan applications, causing suffocation risk."
+        }
+      ],
+      "encounters": [],
+      "npcs": [],
+      "secrets": [
+        "The grate was forced open recently by something large and desperate, leaving claw marks that still drip warm blood.",
+        "The Tollkeeper demands payment not in coins, but in a moment of genuine joy; refusing causes the drain to scream."
+      ]
+    },
+    "location:the-ledger-labyrinth": {
+      "id": "location:the-ledger-labyrinth",
+      "name": "The Ledger Labyrinth",
+      "description": "An endless hub of concrete corridors stacked floor-to-ceiling with filing cabinets, manila folders, and roll-top desks. The architecture is brutalist yet absurd, with doors opening into ceilings. Sound dampens quickly, replaced by the constant scratch of pens and the thud of stamps.",
+      "type": "dungeon",
+      "atmosphere": "The air is dry and tastes of toner dust. Fluorescent tubes buzz overhead, casting long, jittery shadows. Every corner seems to hold a figure hunched over paperwork, ignoring visitors unless directly addressed. The layout shifts subtly when no one is looking.",
+      "features": [
+        "Slide down the chute of rejected applications to reach the lower administrative wing quickly.",
+        "Punch the vending machine of doom to retrieve a contract clause that grants temporary immunity to minor infractions.",
+        "Decode the margin notes scrawled in blood ink on the partition walls to find the secret passageway.",
+        "Barter with the Stamp-Warden by offering a lie worth telling in exchange for a clear path.",
+        "Hazard: Paper Cuts of Oblivion: Shallow wounds that erase a random memory from the victim's mind.",
+        "Hazard: Auditor's Gaze: Staring at a player for more than three rounds forces a CON save or the player loses their turn as they're audited."
+      ],
+      "connections": [
+        {
+          "to": "location:storm-drain-alpha",
+          "travel": "Climb the service elevator shaft lined with expired insurance policies to return to the drain.",
+          "observation": "The elevator dings with a sound like a breaking bone.",
+          "risk": "The elevator may stop between floors, requiring a WIT check to force the doors open."
+        },
+        {
+          "to": "location:subbasement-supermarket",
+          "travel": "Follow the scent of stale popcorn through the 'Groceries' aisle of filing cabinets.",
+          "observation": "The cabinets begin to resemble shelf units, and receipts flutter like confetti.",
+          "risk": "None"
+        },
+        {
+          "to": "location:the-hoa-vault",
+          "travel": "Descend the spiral staircase carved from a giant spool of red tape.",
+          "observation": "The steps are sticky and leave prints that vanish after a few seconds.",
+          "risk": "None"
+        }
+      ],
+      "encounters": [],
+      "npcs": [],
+      "secrets": [
+        "The labyrinth rearranges itself based on the collective unpaid debts of the neighborhood; paying off a debt opens shortcuts.",
+        "Silas Vane is not the master of the labyrinth; he is merely the most efficient prisoner, kept busy stamping papers to keep his own soul from being foreclosed."
+      ]
+    },
+    "location:subbasement-supermarket": {
+      "id": "location:subbasement-supermarket",
+      "name": "Subbasement Supermarket",
+      "description": "A sprawling supply hub where demons trade mundane goods for memories. Aisles stretch into infinity, filled with floating products and price tags that change when you blink. The ceiling is a grid of flickering fluorescent lights communicating in Morse code.",
+      "type": "building",
+      "atmosphere": "The smell of rotisserie chicken mixes with formaldehyde. Muzak plays backwards, creating a sense of unease. Shopping carts with legs skitter along the edges of aisles, hoarding items. The lighting casts everything in a sterile, hospital-grade glow.",
+      "features": [
+        "Haggle with the Cart-Spawn for a memory-jar full of childhood summers to use as currency.",
+        "Follow the Morse-code flicker of the 'SALE' sign to discover the discount aisle of horrors.",
+        "Hide in the freezer aisle where time freezes momentarily, allowing escape or planning.",
+        "Scan the barcode on a cursed cereal box to trigger a localized event or purchase.",
+        "Hazard: Infinite Aisles: Players who lose focus may wander in circles for hours, aging slightly or losing supplies.",
+        "Hazard: Price Tag Moths: Swarms that eat possessions and replace them with equivalent-value trash."
+      ],
+      "connections": [
+        {
+          "to": "location:the-ledger-labyrinth",
+          "travel": "Exit through the loading dock gates marked 'Employees Only' and climb the freight elevator.",
+          "observation": "The elevator mirrors show reflections wearing different costumes than the passengers.",
+          "risk": "None"
+        },
+        {
+          "to": "location:candy-corn-canopy",
+          "travel": "Ride the conveyor belt of treats upward into the sugary heights of the canopy.",
+          "observation": "The products become larger and more colorful as you ascend, eventually turning into geological formations.",
+          "risk": "The belt may accelerate unexpectedly, throwing players off balance."
+        }
+      ],
+      "encounters": [],
+      "npcs": [],
+      "secrets": [
+        "The candy bowl at the top of the hierarchy is actually a collection jar for the souls of trick-or-treaters.",
+        "Dot Marrow trades in regrets; she can sell back a mistake, but the price is always someone else's happiness."
+      ]
+    },
+    "location:the-hoa-vault": {
+      "id": "location:the-hoa-vault",
+      "name": "The HOA Vault",
+      "description": "A windowless bureaucratic archive storing property deeds and soul contracts. Rows of steel drawers extend to the ceiling, each labeled with a surname and a date. The air is thick with the smell of toner, old dust, and authority.",
+      "type": "building",
+      "atmosphere": "Sterile and silent, broken only by the ticking of a grandfather clock that runs backward. The lighting is harsh and unforgiving. Red tape physically blocks pathways, and signs with excessive legalese dot every surface. Gravity feels heavier here, pressing down on lies.",
+      "features": [
+        "Search the microfilm reels for the Pendleton property clause to find the exit mechanism.",
+        "Confront the clerk behind the plexiglass barrier to demand a review of the family's soul lien.",
+        "Jury-rig a bypass on the pneumatic tube system to send a distress signal to the surface.",
+        "Sign your name in blood on the dotted line of a blank contract to gain temporary access to restricted archives.",
+        "Hazard: Red Tape Bindings: Strands of tape that lash out and restrain players, reducing movement speed.",
+        "Hazard: Time Audit: Random intervals where all players must freeze and remain silent, or suffer penalty."
+      ],
+      "connections": [
+        {
+          "to": "location:the-perpetual-lawn",
+          "travel": "Ascend the pneumatic tube network to shoot back up to the surface mailbox.",
+          "observation": "The tube rattles violently, suggesting something heavy is coming down.",
+          "risk": "Players may be deposited into a pile of incoming mail, risking injury."
+        },
+        {
+          "to": "location:the-ledger-labyrinth",
+          "travel": "Walk through the processing center where documents are shredded and reincarnated as filing cabinets.",
+          "observation": "The shredder guillotine chops in time with the heartbeat of the building.",
+          "risk": "None"
+        }
+      ],
+      "encounters": [],
+      "npcs": [],
+      "secrets": [
+        "The HOA President is a demon bound by the neighborhood charter; violating a rule gives the family leverage over him.",
+        "Mr. Henderson has been keeping a secret drawer containing the original land deed, which reveals the town was built on a gateway to Hell."
+      ]
+    },
+    "location:candy-corn-canopy": {
+      "id": "location:candy-corn-canopy",
+      "name": "Candy Corn Canopy",
+      "description": "An upper underworld layer where floating islands of sod and tree roots drift among mountains of candy corn. Gravity shifts depending on belief and emotion. The sky is a swirl of orange, yellow, and white, with a sun that resembles a glowing jack-o'-lantern.",
+      "type": "wilderness",
+      "atmosphere": "Sickly sweet smell of artificial flavoring. Crunching sounds echo as the landscape shifts. Colors are oversaturated, and shadows stretch unnaturally long. Laughter rings out, but it feels manic and desperate. Cartoon physics manifest unpredictably.",
+      "features": [
+        "Leap across floating taffy bridges while resisting the urge to eat the ground beneath you.",
+        "Anchor yourself to a giant lollipop stalk using your fear as ballast to stabilize against gravity shifts.",
+        "Feed a piece of your own costume to the candy corn to gain temporary invulnerability to comedic hazards.",
+        "Defy gravity by laughing loudly; the louder the laugh, the higher you float.",
+        "Hazard: Sugar Rush Glitches: Sudden bursts of cartoon physics can launch players or deform objects randomly.",
+        "Hazard: Shadow Detachment: Shadows may peel off and attack, trying to swap places with their owners."
+      ],
+      "connections": [
+        {
+          "to": "location:subbasement-supermarket",
+          "travel": "Slide down the taffy waterfall back to the supermarket ceiling.",
+          "observation": "The taffy stretches endlessly, threatening to pull players back up.",
+          "risk": "Stickiness can immobilize players until they make a STR check to break free."
+        },
+        {
+          "to": "location:the-ledger-labyrinth",
+          "travel": "Jump across floating gumdrop platforms to reach the central spire connecting to the labyrinth.",
+          "observation": "The gumdrops squeak and bounce erratically.",
+          "risk": "Platforms may collapse if the jumper doubts their weight."
+        }
+      ],
+      "encounters": [],
+      "npcs": [],
+      "secrets": [
+        "The child is being held in the Centerpiece, guarded by manifestations of the family's collective guilt.",
+        "Gravity responds to emotional bonds; holding hands stabilizes footing and allows access to otherwise unreachable areas."
+      ]
+    }
+  },
+  "npcs": {
+    "npc:arthur-pendelton": {
+      "id": "npc:arthur-pendelton",
+      "name": "Arthur Pendelton",
+      "description": "A man whose flannel shirt is perpetually tucked into cargo shorts, with a heavy leather belt that jingles with an arsenal of screwdrivers, duct tape rolls, and zip-ties. He has the posture of a man holding up a collapsing ceiling.",
+      "personality": "Relentlessly optimistic but prone to frantic tinkering when stressed. He speaks in \"fix-it\" metaphors and treats supernatural entities like broken appliances that just need the right torque. His voice cracks when he lies about being okay.",
+      "motivation": {
+        "want": "To find Mia and bring her home before dinner so the neighbors don't notice she's gone.",
+        "fear": "That his optimism is actually denial, and he's missing the real danger until it's too late.",
+        "lie": "If he can just explain the problem logically enough, or fix it with enough effort, it will behave."
+      },
+      "attitude": "neutral",
+      "dialogueHints": [
+        "\"I've got a wrench for this. Or a wrench-sized concept.\"",
+        "\"Don't touch that! It's grounded... mostly.\""
+      ],
+      "narrativeRole": "quest_giver",
+      "locations": ["location:the-perpetual-lawn"],
+      "relationships": {
+        "npc:beatrice-pendelton": "Their marriage is the anchor; Beatrice provides the emotional drive, Arthur provides the logistical means. They cover each other's blind spots perfectly.",
+        "npc:mrs-gable": "Mrs. Gable warns him not to trust the HOA; Arthur tries to fix her window blinds as a gesture of goodwill."
+      },
+      "secrets": [
+        "He knows exactly what the \"storm drains\" are because he installed the main sewer line in '98, and he remembers the day the pressure changed."
+      ]
+    },
+    "npc:beatrice-pendelton": {
+      "id": "npc:beatrice-pendelton",
+      "name": "Beatrice Pendelton",
+      "description": "A mother who looks like she stepped out of a catalog, except her eyes are wide, unblinking, and vibrating with suppressed rage. She wears a cardigan that seems to stretch when she gets angry.",
+      "personality": "Polite to a fault until provoked, at which point she becomes a force of nature. She uses domestic threats (\"Do you want me to call your mother?\") as actual weapons. Her movements are fluid, almost rubber-hose animated when she fights.",
+      "motivation": {
+        "want": "To tear apart Hell brick by brick if necessary to retrieve her daughter.",
+        "fear": "Being perceived as weak or losing control of the situation.",
+        "lie": "She can keep everyone safe if she just stays calm and follows the rules."
+      },
+      "attitude": "neutral",
+      "dialogueHints": [
+        "\"You're standing on my lawn. You have three seconds to move or be mowed.\"",
+        "\"Mia likes strawberry milk. If you give her apple juice, I will end you.\""
+      ],
+      "narrativeRole": "background",
+      "locations": ["location:the-perpetual-lawn"],
+      "relationships": {
+        "npc:arthur-pendelton": "She trusts his hands more than his words; she is the hammer, he is the handle.",
+        "npc:mrs-gable": "Mrs. Gable once saw Beatrice hit a demon with a rolling pin through a closed door; Beatrice doesn't mind being watched."
+      },
+      "secrets": [
+        "Her protective fury isn't just emotional; it physically hardens her skin against non-magical damage when her heart rate spikes."
+      ]
+    },
+    "npc:leo-pendelton": {
+      "id": "npc:leo-pendelton",
+      "name": "Leo Pendelton",
+      "description": "A teenager wearing oversized headphones around his neck and a hoodie covered in obscure band logos. He holds a smartphone that occasionally glitches into static when near magic.",
+      "personality": "Cynical, observant, and constantly narrating his life like a sarcastic podcast. He references pop culture to deconstruct horror, making the terrifying seem mundane. He hides his fear behind irony.",
+      "motivation": {
+        "want": "To prove that the weird stuff is logical, and to survive long enough to film the whole thing.",
+        "fear": "That the world is actually random and meaningless, and his sarcasm won't save him.",
+        "lie": "Understanding the pattern makes it less scary."
+      },
+      "attitude": "neutral",
+      "dialogueHints": [
+        "\"This isn't a monster, it's a metaphor for student debt with teeth.\"",
+        "\"My battery is at 4%, which feels symbolic given we're in hell.\""
+      ],
+      "narrativeRole": "background",
+      "locations": ["location:the-ledger-labyrinth"],
+      "relationships": {
+        "npc:mia-pendelton": "He was annoyed she took his favorite charger, but he'd burn the world down to get it back (and her).",
+        "npc:dot-marrow": "Dot trades him digital secrets for physical snacks; they speak a hybrid language of slang and demon-gibberish."
+      },
+      "secrets": [
+        "He recorded the moment Mia vanished on video, and the footage shows something standing behind her that wasn't there before."
+      ]
+    },
+    "npc:mia-pendelton": {
+      "id": "npc:mia-pendelton",
+      "name": "Mia Pendelton",
+      "description": "An eight-year-old girl in a frilly dress, clutching a sticker book stained with ectoplasm. Her eyes are slightly too large for her face, reflecting light like a cat's.",
+      "personality": "Silent, humming backwards nursery rhymes. She doesn't cry; she observes. She is currently being held captive but seems oddly comfortable, as if waiting for a playdate.",
+      "motivation": {
+        "want": "To finish her sticker book and make sure everyone gets along.",
+        "fear": "That her family will forget her if she takes too long to come back.",
+        "lie": "Being quiet keeps the monsters from noticing her."
+      },
+      "attitude": "neutral",
+      "dialogueHints": [
+        "(Humming \"Twinkle Twinkle\" in reverse)",
+        "\"The man in the suit says I owe him a laugh.\""
+      ],
+      "narrativeRole": "background",
+      "locations": ["location:the-ledger-labyrinth"],
+      "relationships": {
+        "npc:silas-vane": "Silas claims custody of her laughter as collateral for her safety.",
+        "npc:the-tollkeeper": "She paid her toll with a memory of her first bike ride, leaving her unable to remember how to balance."
+      },
+      "secrets": [
+        "She is immune to bureaucratic magic because children under ten are legally exempt from most contracts in the mortal realm."
+      ]
+    },
+    "npc:mrs-gable": {
+      "id": "npc:mrs-gable",
+      "name": "Mrs. Gable",
+      "description": "An elderly woman with milky white eyes and a headscarf tied tight. She sits on her porch rocking chair, always facing the street, even when no one is there.",
+      "personality": "Voice raspy like dry leaves. She speaks in riddles and neighborhood gossip mixed with ancient truths. She sees everything through the slats of her Venetian blinds, which never quite align.",
+      "motivation": {
+        "want": "To maintain the peace of the cul-de-sac, whatever the cost.",
+        "fear": "The HOA changing the rules again.",
+        "lie": "Tradition protects us better than magic."
+      },
+      "attitude": "neutral",
+      "dialogueHints": [
+        "\"The grass grows greenest where the blood is thinnest, dear.\"",
+        "\"Don't look directly at the drain. It gets shy.\""
+      ],
+      "narrativeRole": "information",
+      "locations": ["location:the-perpetual-lawn"],
+      "relationships": {
+        "npc:mr-henderson": "She hates him because he enforces rules she didn't agree to; he tolerates her because she knows where the old bones are buried.",
+        "npc:uncle-felix": "Uncle Felix plays her old jazz records; she considers him a stray dog she feeds."
+      },
+      "secrets": [
+        "She was the first to sign the original neighborhood pact with the Underworld accountants thirty years ago."
+      ]
+    },
+    "npc:mr-henderson": {
+      "id": "npc:mr-henderson",
+      "name": "Mr. Henderson",
+      "description": "A man in a beige suit that fits a little too well, holding a clipboard like a shield. His smile is fixed, showing too many teeth, all perfectly aligned.",
+      "personality": "Polite, bureaucratic, and utterly devoid of warmth. He speaks in passive voice and cites bylaws during existential crises. He views people as assets or liabilities.",
+      "motivation": {
+        "want": "To ensure the quarterly collection of souls is met without disrupting property values.",
+        "fear": "Inefficiency and unruly behavior.",
+        "lie": "Order is more important than humanity."
+      },
+      "attitude": "hostile",
+      "dialogueHints": [
+        "\"Your emotional distress is noted, but it falls outside the scope of your homeowner's insurance.\"",
+        "\"Please form a single file line for your damnation.\""
+      ],
+      "narrativeRole": "antagonist",
+      "locations": ["location:the-hoa-vault"],
+      "relationships": {
+        "npc:silas-vane": "Henderson manages the local branch; Silas is the auditor. They have a tense, competitive relationship over who owns thePendletons' debt.",
+        "npc:arthur-pendelton": "Henderson finds Arthur's improvisational methods \"unorthodox\" and annoyingly effective."
+      },
+      "secrets": [
+        "He is not a demon, but a mid-tier manager promoted from the mortal plane for his exceptional ability to ignore feelings."
+      ]
+    },
+    "npc:silas-vane": {
+      "id": "npc:silas-vane",
+      "name": "Silas Vane",
+      "description": "A gaunt figure in a three-piece suit woven from yellowed receipt paper. His tie is a barcode. When he moves, you hear the sound of cash registers clicking.",
+      "personality": "Speaks in interest rates, compound percentages, and transaction fees. He is charming but calculating, viewing every interaction as a negotiation. He loves candy corn.",
+      "motivation": {
+        "want": "To acquire Mia's unique magical signature to balance the ledger.",
+        "fear": "Becoming insolvent in the cosmic economy.",
+        "lie": "Everything has a price, and I am the only honest appraiser."
+      },
+      "attitude": "neutral",
+      "dialogueHints": [
+        "\"Your courage is valuable, but your regret is liquid.\"",
+        "\"I'll take your firstborn's laughter as a down payment.\""
+      ],
+      "narrativeRole": "merchant",
+      "locations": ["location:subbasement-supermarket"],
+      "relationships": {
+        "npc:mia-pendelton": "He holds her contract; he wants to trade her, not eat her.",
+        "npc:dot-marrow": "Dot steals small change from his pockets; he lets her because it amuses him."
+      },
+      "secrets": [
+        "He can rewrite minor past events if the price is paid in memories, but he always cheats on the exchange rate."
+      ]
+    },
+    "npc:dot-marrow": {
+      "id": "npc:dot-marrow",
+      "name": "Dot Marrow",
+      "description": "A small, glitchy-looking child with skin like cracked pavement and eyes made of polished buttons. She wears a diaper made of newspaper and carries a stick of gum.",
+      "personality": "Energetic, fast-talking, and opportunistic. She moves in jerks, like a stop-motion character. She speaks quickly and often interrupts herself with giggles.",
+      "motivation": {
+        "want": "To collect enough gummy worms to buy her freedom from the drain system.",
+        "fear": "Being swept away by the next flood.",
+        "lie": "If I stay useful, they won't flush me."
+      },
+      "attitude": "friendly",
+      "dialogueHints": [
+        "\"Psst! Hey! You got any sour patch kids? I know a shortcut!\"",
+        "\"The walls bleed here. Not ketchup. Worse.\""
+      ],
+      "narrativeRole": "ally",
+      "locations": ["location:storm-drain-alpha"],
+      "relationships": {
+        "npc:leo-pendelton": "She finds Leo's phone fascinating and licks it to test its conductivity.",
+        "npc:the-tollkeeper": "The Tollkeeper tolerates her because she cleans up the messes he misses."
+      },
+      "secrets": [
+        "She was born from a piece of gum stuck to a demon's shoe decades ago; she has no true name, only aliases."
+      ]
+    },
+    "npc:uncle-felix": {
+      "id": "npc:uncle-felix",
+      "name": "Uncle Felix",
+      "description": "A disheveled man in a trench coat, carrying a boombox that emits a low hum. He smells like stale beer and ozone. He has a scar shaped like a musical note on his forehead.",
+      "personality": "Laid-back, drifting, and surprisingly wise. He uses music to manipulate reality, playing warding chants on his boombox. He acts like he doesn't care, but he's always watching.",
+      "motivation": {
+        "want": "To find his own lost brother, rumored to be trapped in the Ledger Labyrinth.",
+        "fear": "Running out of battery power for his boombox.",
+        "lie": "Detachment is the best armor."
+      },
+      "attitude": "neutral",
+      "dialogueHints": [
+        "\"Check it out. The bass drop melts faces. Literally.\"",
+        "\"I used to know your dad. Before he learned to worry.\""
+      ],
+      "narrativeRole": "background",
+      "locations": ["location:candy-corn-canopy"],
+      "relationships": {
+        "npc:arthur-pendelton": "They were friends in college; Arthur chose stability, Felix chose the road. They respect each other but find each other's choices exhausting.",
+        "npc:mrs-gable": "She watches him leave town; he waves back, knowing she won't let him go far."
+      },
+      "secrets": [
+        "His boombox doesn't just play music; it plays the frequency of the veil between worlds, allowing him to phase through solid objects briefly."
+      ]
+    },
+    "npc:the-tollkeeper": {
+      "id": "npc:the-tollkeeper",
+      "name": "The Tollkeeper",
+      "description": "A tall, faceless figure wrapped in wet burlap, holding a bucket that drips black water. Its hands are long, spindly fingers made of rusted keys.",
+      "personality": "Silent except for the clinking of coins and the shuffling of feet. It demands exact payment, not in money, but in childhood memories or sentimental objects.",
+      "motivation": {
+        "want": "To collect the toll for passage into the Underworld.",
+        "fear": "Being denied entry to the surface.",
+        "lie": "Memory is currency, and inflation is rising."
+      },
+      "attitude": "neutral",
+      "dialogueHints": ["(Clacking of keys)", "\"No refunds. No exchanges. Memories are final.\""],
+      "narrativeRole": "obstacle",
+      "locations": ["location:storm-drain-alpha"],
+      "relationships": {
+        "npc:mia-pendelton": "Took her memory of balancing on a bike; she now wobbles when she walks.",
+        "npc:dot-marrow": "Allows Dot passage freely because she brings him shiny trash."
+      },
+      "secrets": [
+        "If you give it a memory it recognizes as fake, it will spit it back out and demand double."
+      ]
+    }
+  },
+  "factions": {
+    "faction:the-ledger--quill-syndicate": {
+      "id": "faction:the-ledger--quill-syndicate",
+      "name": "The Ledger & Quill Syndicate",
+      "description": "A faceless bureaucracy of demons who view Hell not as a pit of fire, but as a vast, infinite accounting firm. They believe the universe is held together by debt; without balance, reality collapses into chaotic entropy. To them, souls are just assets in a volatile market.",
+      "goals": [
+        "Acquire absolute ownership of the Pendelton family's generational \"luck\" asset to stabilize their own ledger.",
+        "Enforce the \"First Claim\" on all trick-or-treaters entering their territory before they can be returned to the surface.",
+        "Convert the chaotic magic of the underworld into standardized, taxable commodities."
+      ],
+      "resources": [
+        "Infinite stacks of parchment that rewrite themselves with every broken promise.",
+        "Quills dipped in liquid shadow that can bind a soul to a contract with a single signature.",
+        "An army of clerks who move silently and strike with blinding speed when audits are due."
+      ],
+      "territory": ["location:the-ledger-labyrinth"],
+      "keyMembers": ["npc:silas-vane", "npc:mr-henderson"],
+      "relationships": {
+        "faction:the-cul-de-sac-covenant": {
+          "attitude": "unfriendly",
+          "reason": "The Covenant hides too many off-book assets (supernatural bloodlines) in their HOA ledgers, threatening the Syndicate's ability to audit them fully."
+        },
+        "faction:the-midnight-market-collectives": {
+          "attitude": "hostile",
+          "reason": "The Collectives operate outside of formal contracts, trading in informal favors and emotional debts that the Syndicate cannot easily quantify or collect."
+        }
+      },
+      "hooks": [
+        "A contract signed by the kidnapped child contains a clause that only applies if she is found by her father within three nights.",
+        "Silas Vane offers to return the child if the family agrees to pay interest on their marriage vows—calculated daily since 1994.",
+        "The storm drains are clogged with unpaid IOUs, creating a physical barrier that must be bargained through."
+      ],
+      "secrets": [
+        "The \"Hell\" beneath the suburb was originally purchased by the first HOA president as a tax write-off; the Syndicate owns the land deed, not just the souls."
+      ]
+    },
+    "faction:the-cul-de-sac-covenant": {
+      "id": "faction:the-cul-de-sac-covenant",
+      "name": "The Cul-de-Sac Covenant",
+      "description": "The old families of Amber Crescent, bound by ironclad HOA rules and ancient pacts. They maintain the illusion of suburban perfection above ground to keep the horrors below grounded. They are polite, passive-aggressive, and terrifyingly organized. Their magic is the power of collective denial and zoning laws.",
+      "goals": [
+        "Maintain the \"Surface Seal\"—keep the entrance to Hell closed until the next Halloween cycle, regardless of casualties.",
+        "Ensure the Pendelton family does not expose the town's secret by making too much noise during the rescue.",
+        "Preserve the property values of the afterlife by keeping the underworld tidy and orderly."
+      ],
+      "resources": [
+        "Zoning spells that can turn a monster into a lawn ornament if it violates the aesthetic code.",
+        "Generational knowledge of which storm drains lead where.",
+        "A network of neighbors who will ignore anything as long as it stays behind the white picket fence."
+      ],
+      "territory": ["location:the-perpetual-lawn", "location:the-hoa-vault"],
+      "keyMembers": ["npc:mrs-gable", "npc:arthur-pendelton", "npc:beatrice-pendelton"],
+      "relationships": {
+        "faction:the-ledger--quill-syndicate": {
+          "attitude": "unfriendly",
+          "reason": "The Syndicate wants to audit the Covenant’s hidden magical assets, while the Covenant views the Syndicate as bureaucratic invaders."
+        },
+        "faction:the-midnight-market-collectives": {
+          "attitude": "neutral",
+          "reason": "The Collectives provide necessary contraband (candy, potions) that the strict Covenant members need but won't admit to wanting."
+        }
+      },
+      "hooks": [
+        "Mrs. Gable offers a shortcut through the underworld if the family agrees to let her prune their memories of the experience afterward.",
+        "The Covenant has placed a \"No Soliciting\" ward on the house; the family must sneak out or bribe a neighbor to open the gate.",
+        "A neighbor watches from a window, taking notes on the family's behavior to determine if they should be evicted from the neighborhood (killed)."
+      ],
+      "secrets": [
+        "The current HOA President is actually the original demon landlord, disguised as a retired schoolteacher, waiting for his lease to expire."
+      ]
+    },
+    "faction:the-midnight-market-collectives": {
+      "id": "faction:the-midnight-market-collectives",
+      "name": "The Midnight Market Collectives",
+      "description": "A loose alliance of street traders, minor demons, and bargain-bin monsters who operate in the shadows of the suburb. They deal in memories, candy, shortcuts, and weird trinkets. They are chaotic, opportunistic, and follow the rule of \"caveat emptor.\" They represent the fun, dangerous side of Halloween.",
+      "goals": [
+        "Monopolize the trade of \"fun\" by hoarding all the good candy and turning the bad candy into currency.",
+        "Free the trapped spirits in the storm drains by paying off their individual debts with cheap tricks.",
+        "Create a new economy based on laughter and fear, rather than cold hard cash."
+      ],
+      "resources": [
+        "Carts pulled by ghost horses that appear only in fog.",
+        "Vials of bottled nostalgia that can heal wounds or induce confusion.",
+        "A network of tunnels under the lawns that connect every basement in the subdivision."
+      ],
+      "territory": [
+        "location:candy-corn-canopy",
+        "location:storm-drain-alpha",
+        "location:subbasement-supermarket"
+      ],
+      "keyMembers": ["npc:dot-marrow", "npc:uncle-felix", "npc:the-tollkeeper"],
+      "relationships": {
+        "faction:the-ledger--quill-syndicate": {
+          "attitude": "hostile",
+          "reason": "The Syndicate taxes everything; the Collectives thrive on untaxed barter and informal deals."
+        },
+        "faction:the-cul-de-sac-covenant": {
+          "attitude": "neutral",
+          "reason": "The Collectives sell the Covenant members' guilty pleasures (junk food, gossip) under the table."
+        }
+      },
+      "hooks": [
+        "Dot Marrow has the kidnapped child’s favorite toy, but wants a memory of the father’s childhood fear in exchange.",
+        "The Collectives know where the child is being held, but they’ll only tell if the family wins a game of carnival strength against Uncle Felix."
+      ],
+      "secrets": [
+        "The \"Candy Corn Canopy\" is actually a living entity that eats the regrets of those who pass beneath it, growing stronger with every disappointed child."
+      ]
+    }
+  },
+  "situations": {
+    "situation:the-missing-child-clock": {
+      "id": "situation:the-missing-child-clock",
+      "name": "The Missing Child Clock",
+      "description": "Mia Pendelton is trapped in the Underworld's \"Playground of Lost Things,\" a surreal zone where time dilates based on emotional resonance. As her parents and uncle descend, she begins to lose memories of her specific identity (her name, her favorite color, her bond with Leo) which physically manifest as erasure from the world above. If the clock runs out, she becomes a permanent fixture of the Underworld—a faceless sprite in the storm drains.",
+      "status": "active",
+      "stakes": {
+        "risks": [
+          "Mia Pendelton is trapped in the Underworld's \"Playground of Lost Things,\" a surreal zone where time dilates based on emotional resonance. As her parents and uncle descend, she begins to lose memories of her specific identity (her name, her favorite color, her bond with Leo) which physically manifest as erasure from the world above. If the clock runs out, she becomes a permanent fixture of the Underworld—a faceless sprite in the storm drains."
+        ],
+        "opportunities": ["Success will advance the story"],
+        "ifIgnored": "The situation will escalate"
+      },
+      "actors": [
+        {
+          "entityId": "npc:mia-pendelton",
+          "agenda": "To remember who she is before she forgets herself completely.",
+          "leverage": "She holds the key to the specific debt owed by the Pendeltons; her memories are currency.",
+          "defaultAction": {
+            "now": "She is playing a game of hide-and-seek with shadow-children, but her laughter sounds like static.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "Her physical form dissolves into pure cartoon logic—she becomes a two-dimensional drawing that can only be seen in reflections."
+          },
+          "isPrimaryAntagonist": false
+        },
+        {
+          "entityId": "npc:leo-pendelton",
+          "agenda": "To find his sister and prove he isn't just the \"little brother\" anymore.",
+          "leverage": "He possesses the innocence required to navigate the playground without being judged by the accountants.",
+          "defaultAction": {
+            "now": "He is aggressively searching for clues, leaving footprints that glow faintly.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "He tries to bargain with a low-level demon using his own future memories as collateral."
+          },
+          "isPrimaryAntagonist": false
+        }
+      ],
+      "locations": {
+        "primary": ["location:storm-drain-alpha"],
+        "related": ["location:candy-corn-canopy"]
+      },
+      "clock": {
+        "id": "clock:eroding-memory",
+        "name": "The Fading Name",
+        "doom": "Mia becomes a permanent resident of Amber Crescent’s sewers, a legend told to trick-or-treaters.",
+        "pauseCondition": "The family successfully retrieves a tangible object Mia left behind in the real world (e.g., her stuffed animal, a school photo).",
+        "stages": [
+          {
+            "id": "stage:1",
+            "name": "Foggy Edges",
+            "description": "Mia forgets small details (what day it is, what cereal they eat).",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Leo mentions Mia asked him what 'Tuesday' was yesterday."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:2",
+            "name": "Blank Slate",
+            "description": "Mia forgets her immediate family members.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Arcade machines play Mia's childhood laughter backwards."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:3",
+            "name": "Erased",
+            "description": "Mia forgets her own name and existence.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Photos of Mia fade to white; neighbors say they've never had a daughter."
+            },
+            "reversible": false
+          }
+        ],
+        "currentStage": null,
+        "startedAt": null,
+        "paused": false
+      },
+      "outgoingLeads": [
+        {
+          "id": "lead:static-laughter",
+          "information": "Mia's laughter has changed pitch; it matches the frequency of the whispers coming from the storm drains.",
+          "targetSituationId": "situation:the-storm-drain-breach",
+          "discovery": {
+            "method": "observation",
+            "sourceId": "npc:mia-pendelton",
+            "description": "Players hear Mia's voice echoing from the drain while she is still visible above ground."
+          },
+          "prominence": "obvious"
+        },
+        {
+          "id": "lead:photo-fade",
+          "information": "The more time passes, the less recognizable Mia becomes in photographs, suggesting her identity is tied to perception.",
+          "targetSituationId": "situation:the-family-ledger-imbalance",
+          "discovery": {
+            "method": "item",
+            "sourceId": "item:polaroid-album",
+            "description": "Inspecting the family album reveals faces blurring over recent dates."
+          },
+          "prominence": "available"
+        },
+        {
+          "id": "lead:playground-rules",
+          "information": "The rules of the Underworld are based on childhood games; breaking them causes pain, but bending them offers shortcuts.",
+          "targetSituationId": "situation:the-costume-malfunction",
+          "discovery": {
+            "method": "location",
+            "sourceId": "location:storm-drain-alpha",
+            "description": "Reading the graffiti inside the first tunnel reveals symbols matching the costume pieces."
+          },
+          "prominence": "hidden"
+        }
+      ],
+      "entryPoints": {
+        "incomingLeadIds": [],
+        "directDiscovery": [],
+        "minimumLeadsTarget": 3
+      },
+      "complications": [],
+      "outcomes": {
+        "victory": {
+          "description": "The The Missing Child Clock is resolved successfully",
+          "consequences": ["The party achieves their goal"]
+        },
+        "failure": {
+          "description": "The The Missing Child Clock ends in failure",
+          "consequences": ["The situation escalates or becomes worse"]
+        }
+      },
+      "gmGuidance": {
+        "themes": [
+          "Mia Pendelton is trapped in the Underworld's \"Playground of Lost Things,\" a surreal zone where time dilates based on emotional resonance. As her parents and uncle descend, she begins to lose memories of her specific identity (her name, her favorite color, her bond with Leo) which physically manifest as erasure from the world above. If the clock runs out, she becomes a permanent fixture of the Underworld—a faceless sprite in the storm drains."
+        ],
+        "toneNotes": "Play according to the situation",
+        "anticipatedApproaches": [
+          {
+            "approach": "Direct approach",
+            "response": "The situation responds naturally"
+          }
+        ]
+      },
+      "tags": []
+    },
+    "situation:the-neighborhood-pact-fracture": {
+      "id": "situation:the-neighborhood-pact-fracture",
+      "name": "The Neighborhood Pact Fracture",
+      "description": "The Homeowners Association's magical binding that keeps the suburb \"perfect\" is failing. Houses are subtly shifting positions, lawns are growing teeth, and neighbors are forgetting each other's names. This chaos provides cover for the family's descent but threatens to expose the Underworld to the general public.",
+      "status": "active",
+      "stakes": {
+        "risks": [
+          "The Homeowners Association's magical binding that keeps the suburb \"perfect\" is failing. Houses are subtly shifting positions, lawns are growing teeth, and neighbors are forgetting each other's names. This chaos provides cover for the family's descent but threatens to expose the Underworld to the general public."
+        ],
+        "opportunities": ["Success will advance the story"],
+        "ifIgnored": "The situation will escalate"
+      },
+      "actors": [
+        {
+          "entityId": "npc:mrs-gable",
+          "agenda": "To maintain the status quo at any cost, even if it means sacrificing individual neighbors.",
+          "leverage": "She controls the HOA fines and the magical wards that keep the streets clean.",
+          "defaultAction": {
+            "now": "She is measuring the height of every blade of grass with a ruler made of bone.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "She seals off the cul-de-sac entrance, trapping everyone inside including the demons."
+          },
+          "isPrimaryAntagonist": true
+        },
+        {
+          "entityId": "npc:mr-henderson",
+          "agenda": "To find out why his wife no longer remembers their anniversary.",
+          "leverage": "He knows the history of the land before the subdivision was built.",
+          "defaultAction": {
+            "now": "He is wandering the streets at night, looking for landmarks that have moved.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "He joins a group of amnesiac neighbors who start digging up the front yard."
+          },
+          "isPrimaryAntagonist": false
+        }
+      ],
+      "locations": {
+        "primary": ["location:the-perpetual-lawn"],
+        "related": ["location:the-hoa-vault"]
+      },
+      "clock": {
+        "id": "clock:suburban-collapse",
+        "name": "The Great Unraveling",
+        "doom": "The houses merge into a single monolithic structure, swallowing the street.",
+        "pauseCondition": "The family presents evidence of the Underworld's influence to Mrs. Gable, proving the fracturing is supernatural, not just neglect.",
+        "stages": [
+          {
+            "id": "stage:1",
+            "name": "Slight Drift",
+            "description": "Mailboxes are slightly crooked; mail goes to the wrong house.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Leo receives a letter addressed to himself from three years in the future."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:2",
+            "name": "Identity Loss",
+            "description": "Neighbors forget each other's names; doors lead to different rooms.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "A major supernatural event occurs (e.g., the breach)."
+            },
+            "consequences": {
+              "narrative": "Mrs. Henderson calls the Pendeltons \"strangers\" despite living next door for ten years."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:3",
+            "name": "Total Amnesia",
+            "description": "The entire neighborhood acts as a hive mind focused on aesthetics.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "The sky turns a flat shade of beige; no stars are visible."
+            },
+            "reversible": false
+          }
+        ],
+        "currentStage": null,
+        "startedAt": null,
+        "paused": false
+      },
+      "outgoingLeads": [
+        {
+          "id": "lead:crooked-mailbox",
+          "information": "The mailbox marks the exact spot where the veil between worlds is thinnest.",
+          "targetSituationId": "situation:the-storm-drain-breach",
+          "discovery": {
+            "method": "location",
+            "sourceId": "location:the-perpetual-lawn",
+            "description": "Noticing the mailbox leans toward the storm drain."
+          },
+          "prominence": "obvious"
+        },
+        {
+          "id": "lead:hoa-bylaws",
+          "information": "Section 4, Paragraph B allows for \"External Structural Adjustments\" during celestial events.",
+          "targetSituationId": "situation:the-debt-audit-approaches",
+          "discovery": {
+            "method": "document",
+            "sourceId": "npc:mrs-gable",
+            "description": "Reading the fine print of the latest HOA newsletter."
+          },
+          "prominence": "available"
+        },
+        {
+          "id": "lead:shifting-houses",
+          "information": "The houses are moving to align with ley lines, creating a trap for the family.",
+          "targetSituationId": "situation:the-family-ledger-imbalance",
+          "discovery": {
+            "method": "observation",
+            "sourceId": "npc:mr-henderson",
+            "description": "Mr. Henderson points out that his porch is now facing the wrong way."
+          },
+          "prominence": "hidden"
+        }
+      ],
+      "entryPoints": {
+        "incomingLeadIds": [],
+        "directDiscovery": [],
+        "minimumLeadsTarget": 3
+      },
+      "complications": [],
+      "outcomes": {
+        "victory": {
+          "description": "The The Neighborhood Pact Fracture is resolved successfully",
+          "consequences": ["The party achieves their goal"]
+        },
+        "failure": {
+          "description": "The The Neighborhood Pact Fracture ends in failure",
+          "consequences": ["The situation escalates or becomes worse"]
+        }
+      },
+      "gmGuidance": {
+        "themes": [
+          "The Homeowners Association's magical binding that keeps the suburb \"perfect\" is failing. Houses are subtly shifting positions, lawns are growing teeth, and neighbors are forgetting each other's names. This chaos provides cover for the family's descent but threatens to expose the Underworld to the general public."
+        ],
+        "toneNotes": "Play according to the situation",
+        "anticipatedApproaches": [
+          {
+            "approach": "Direct approach",
+            "response": "The situation responds naturally"
+          }
+        ]
+      },
+      "tags": []
+    },
+    "situation:the-debt-audit-approaches": {
+      "id": "situation:the-debt-audit-approaches",
+      "name": "The Debt Audit Approaches",
+      "description": "Syndicate Auditors from the Underworld Accounting Firm arrive to calculate the Pendeltons' outstanding emotional debts. These aren't just financial; they include unspoken apologies, stolen moments, and broken promises. The family must negotiate these debts using items and memories from their candy bowl.",
+      "status": "active",
+      "stakes": {
+        "risks": [
+          "Syndicate Auditors from the Underworld Accounting Firm arrive to calculate the Pendeltons' outstanding emotional debts. These aren't just financial; they include unspoken apologies, stolen moments, and broken promises. The family must negotiate these debts using items and memories from their candy bowl."
+        ],
+        "opportunities": ["Success will advance the story"],
+        "ifIgnored": "The situation will escalate"
+      },
+      "actors": [
+        {
+          "entityId": "npc:silas-vane",
+          "agenda": "To collect the Pendeltons' debt in full, preferably in blood or firstborns.",
+          "leverage": "He knows exactly what the family regrets most.",
+          "defaultAction": {
+            "now": "He is sitting in the living room, filling out forms with a pen that bleeds ink.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "He takes Arthur's ability to speak honestly."
+          },
+          "isPrimaryAntagonist": true
+        },
+        {
+          "entityId": "npc:arthur-pendelton",
+          "agenda": "To protect his family by paying whatever price is necessary.",
+          "leverage": "He is willing to sacrifice himself, which confuses the Auditors.",
+          "defaultAction": {
+            "now": "He is frantically searching the house for valuable items to offer.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "He offers his memory of meeting Beatrice, effectively erasing their romance."
+          },
+          "isPrimaryAntagonist": false
+        }
+      ],
+      "locations": {
+        "primary": ["location:the-ledger-labyrinth"],
+        "related": ["location:subbasement-supermarket"]
+      },
+      "clock": {
+        "id": "clock:audit-progress",
+        "name": "The Balance Sheet",
+        "doom": "The Auditors declare the debt default and take Mia permanently.",
+        "pauseCondition": "The family pays a significant portion of the debt using a high-value memory or item.",
+        "stages": [
+          {
+            "id": "stage:1",
+            "name": "Preliminary Review",
+            "description": "The Auditors list minor infractions (unused coupons, forgotten birthdays).",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Arthur feels a nagging sense of guilt about things he didn't do wrong."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:2",
+            "name": "Deep Dive",
+            "description": "The Auditors uncover deep regrets (the affair, the lost job, the lie).",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "Players fail a social check during negotiation."
+            },
+            "consequences": {
+              "narrative": "Beatrice hears her mother's voice criticizing her parenting in the walls."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:3",
+            "name": "Stage",
+            "description": "The debt is called due; payment is demanded immediately.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "The shadows in the room lengthen and begin to drag objects away."
+            },
+            "reversible": false
+          }
+        ],
+        "currentStage": null,
+        "startedAt": null,
+        "paused": false
+      },
+      "outgoingLeads": [
+        {
+          "id": "lead:debt-list",
+          "information": "The specific debts listed correspond to locations in the Underworld.",
+          "targetSituationId": "situation:the-family-ledger-imbalance",
+          "discovery": {
+            "method": "document",
+            "sourceId": "npc:silas-vane",
+            "description": "Reading the ledger Silas brings with him."
+          },
+          "prominence": "obvious"
+        },
+        {
+          "id": "lead:candy-values",
+          "information": "Certain candies hold more emotional weight than others, acting as better currency.",
+          "targetSituationId": "situation:the-costume-malfunction",
+          "discovery": {
+            "method": "item",
+            "sourceId": "item:generic-candy-bar",
+            "description": "Tasting a candy and feeling a sudden surge of emotion."
+          },
+          "prominence": "available"
+        },
+        {
+          "id": "lead:auditor-weakness",
+          "information": "The Auditors cannot leave until the debt is settled, making them vulnerable to traps.",
+          "targetSituationId": "situation:the-storm-drain-breach",
+          "discovery": {
+            "method": "npc",
+            "sourceId": "npc:silas-vane",
+            "description": "Silas complains about the draft from the storm drain while working."
+          },
+          "prominence": "hidden"
+        }
+      ],
+      "entryPoints": {
+        "incomingLeadIds": [],
+        "directDiscovery": [],
+        "minimumLeadsTarget": 3
+      },
+      "complications": [],
+      "outcomes": {
+        "victory": {
+          "description": "The The Debt Audit Approaches is resolved successfully",
+          "consequences": ["The party achieves their goal"]
+        },
+        "failure": {
+          "description": "The The Debt Audit Approaches ends in failure",
+          "consequences": ["The situation escalates or becomes worse"]
+        }
+      },
+      "gmGuidance": {
+        "themes": [
+          "Syndicate Auditors from the Underworld Accounting Firm arrive to calculate the Pendeltons' outstanding emotional debts. These aren't just financial; they include unspoken apologies, stolen moments, and broken promises. The family must negotiate these debts using items and memories from their candy bowl."
+        ],
+        "toneNotes": "Play according to the situation",
+        "anticipatedApproaches": [
+          {
+            "approach": "Direct approach",
+            "response": "The situation responds naturally"
+          }
+        ]
+      },
+      "tags": []
+    },
+    "situation:the-costume-malfunction": {
+      "id": "situation:the-costume-malfunction",
+      "name": "The Costume Malfunction",
+      "description": "The costumes the family wears to disguise themselves in the Underworld are made of \"story fabric.\" They are beginning to merge with the wearers, granting abilities but altering their appearances and personalities. The more they use the powers, the less human they become.",
+      "status": "active",
+      "stakes": {
+        "risks": [
+          "The costumes the family wears to disguise themselves in the Underworld are made of \"story fabric.\" They are beginning to merge with the wearers, granting abilities but altering their appearances and personalities. The more they use the powers, the less human they become."
+        ],
+        "opportunities": ["Success will advance the story"],
+        "ifIgnored": "The situation will escalate"
+      },
+      "actors": [
+        {
+          "entityId": "npc:beatrice-pendelton",
+          "agenda": "To use the costume's power to protect her children, even if it changes her.",
+          "leverage": "She is the most adaptable to the physical changes.",
+          "defaultAction": {
+            "now": "She is practicing her new claws on the drywall.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "She loses her voice and communicates only through growls."
+          },
+          "isPrimaryAntagonist": false
+        },
+        {
+          "entityId": "npc:uncle-felix",
+          "agenda": "To find a way to reverse the transformation using science or magic.",
+          "leverage": "He has a background in obscure folklore and biology.",
+          "defaultAction": {
+            "now": "He is examining his reflection, trying to peel off a patch of skin.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "He becomes intangible and invisible, unable to interact with the physical world."
+          },
+          "isPrimaryAntagonist": false
+        }
+      ],
+      "locations": {
+        "primary": ["location:subbasement-supermarket"],
+        "related": ["location:candy-corn-canopy"]
+      },
+      "clock": {
+        "id": "clock:costume-merge",
+        "name": "The Permanent Look",
+        "doom": "The family becomes a circus act in the Underworld, forever trapped in their costumes.",
+        "pauseCondition": "They remove the costume piece entirely, reverting to normal but losing the associated power.",
+        "stages": [
+          {
+            "id": "stage:1",
+            "name": "Itchy Skin",
+            "description": "Minor physical changes (color shift, extra joint).",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Leo's eyes turn solid black for an hour."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:2",
+            "name": "Structural Change",
+            "description": "Significant anatomical changes (wings, tail, gills).",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "Surviving a combat encounter."
+            },
+            "consequences": {
+              "narrative": "Arthur's jaw unhinges when he speaks."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:3",
+            "name": "Stage",
+            "description": "The character is now a monster of the Underworld.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Beatrice is mistaken for a demon by other demons."
+            },
+            "reversible": false
+          }
+        ],
+        "currentStage": null,
+        "startedAt": null,
+        "paused": false
+      },
+      "outgoingLeads": [
+        {
+          "id": "lead:skin-shift",
+          "information": "The costume material is similar to the substance flooding the lawns.",
+          "targetSituationId": "situation:the-storm-drain-breach",
+          "discovery": {
+            "method": "observation",
+            "sourceId": "npc:beatrice-pendelton",
+            "description": "Comparing the texture of the costume to the black water."
+          },
+          "prominence": "available"
+        },
+        {
+          "id": "lead:power-source",
+          "information": "The powers come from the candy bowl; eating the candy fuels the transformation.",
+          "targetSituationId": "situation:the-debt-audit-approaches",
+          "discovery": {
+            "method": "item",
+            "sourceId": "item:generic-candy-bar",
+            "description": "Realizing hunger correlates with power levels."
+          },
+          "prominence": "hidden"
+        },
+        {
+          "id": "lead:family-bond",
+          "information": "When the family stands together, the transformations stabilize.",
+          "targetSituationId": "situation:the-family-ledger-imbalance",
+          "discovery": {
+            "method": "consequence",
+            "sourceId": "npc:uncle-felix",
+            "description": "Felix stops phasing when he holds Leo's hand."
+          },
+          "prominence": "obvious"
+        }
+      ],
+      "entryPoints": {
+        "incomingLeadIds": [],
+        "directDiscovery": [],
+        "minimumLeadsTarget": 3
+      },
+      "complications": [],
+      "outcomes": {
+        "victory": {
+          "description": "The The Costume Malfunction is resolved successfully",
+          "consequences": ["The party achieves their goal"]
+        },
+        "failure": {
+          "description": "The The Costume Malfunction ends in failure",
+          "consequences": ["The situation escalates or becomes worse"]
+        }
+      },
+      "gmGuidance": {
+        "themes": [
+          "The costumes the family wears to disguise themselves in the Underworld are made of \"story fabric.\" They are beginning to merge with the wearers, granting abilities but altering their appearances and personalities. The more they use the powers, the less human they become."
+        ],
+        "toneNotes": "Play according to the situation",
+        "anticipatedApproaches": [
+          {
+            "approach": "Direct approach",
+            "response": "The situation responds naturally"
+          }
+        ]
+      },
+      "tags": []
+    },
+    "situation:the-storm-drain-breach": {
+      "id": "situation:the-storm-drain-breach",
+      "name": "The Storm Drain Breach",
+      "description": "The primary exit point to the Underworld, Storm Drain Alpha, is overflowing with black ichor and whispering voices. Entities are pushing upward, causing the ground to buckle. The family must navigate this chaotic zone to enter the Labyrinth, but the breach is widening, threatening to collapse the street.",
+      "status": "active",
+      "stakes": {
+        "risks": [
+          "The primary exit point to the Underworld, Storm Drain Alpha, is overflowing with black ichor and whispering voices. Entities are pushing upward, causing the ground to buckle. The family must navigate this chaotic zone to enter the Labyrinth, but the breach is widening, threatening to collapse the street."
+        ],
+        "opportunities": ["Success will advance the story"],
+        "ifIgnored": "The situation will escalate"
+      },
+      "actors": [
+        {
+          "entityId": "npc:the-tollkeeper",
+          "agenda": "To ensure the toll is paid before anyone enters or exits.",
+          "leverage": "He controls the flow of traffic between the surface and the Underworld.",
+          "defaultAction": {
+            "now": "He is counting coins in a jar that screams when filled.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "He lets a demon through without checking, causing chaos."
+          },
+          "isPrimaryAntagonist": false
+        },
+        {
+          "entityId": "npc:dot-marrow",
+          "agenda": "To escape the Underworld before the breach closes forever.",
+          "leverage": "She knows the secret passages through the drainage system.",
+          "defaultAction": {
+            "now": "She is barricading the drain with trash cans.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "She gets stuck in the grate and needs rescuing."
+          },
+          "isPrimaryAntagonist": false
+        }
+      ],
+      "locations": {
+        "primary": ["location:storm-drain-alpha"],
+        "related": ["location:the-perpetual-lawn"]
+      },
+      "clock": {
+        "id": "clock:breach-widen",
+        "name": "The Rising Tide",
+        "doom": "The street floods completely, and the family is swept into the deepest part of the Underworld.",
+        "pauseCondition": "They clear the blockage or pay the Tollkeeper to hold the gate open.",
+        "stages": [
+          {
+            "id": "stage:1",
+            "name": "Dripping",
+            "description": "Black water seeps through cracks in the pavement.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "The smell of ozone and rotting flowers fills the air."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:2",
+            "name": "Stage",
+            "description": "Ankle-deep water covers the lawn; voices get louder.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "A monster attacks from the drain."
+            },
+            "consequences": {
+              "narrative": "Children's toys float to the surface, bobbing ominously."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:3",
+            "name": "Stage",
+            "description": "Knee-deep water; the drain grates burst outward.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "The streetlights flicker and die."
+            },
+            "reversible": false
+          }
+        ],
+        "currentStage": null,
+        "startedAt": null,
+        "paused": false
+      },
+      "outgoingLeads": [
+        {
+          "id": "lead:drain-whispers",
+          "information": "The whispers contain fragments of the family's past mistakes.",
+          "targetSituationId": "situation:the-family-ledger-imbalance",
+          "discovery": {
+            "method": "observation",
+            "sourceId": "location:storm-drain-alpha",
+            "description": "Listening closely to the water."
+          },
+          "prominence": "hidden"
+        },
+        {
+          "id": "lead:toll-records",
+          "information": "The Tollkeeper has a record of who has entered the Underworld recently.",
+          "targetSituationId": "situation:the-missing-child-clock",
+          "discovery": {
+            "method": "npc",
+            "sourceId": "npc:the-tollkeeper",
+            "description": "Asking the Tollkeeper for a receipt."
+          },
+          "prominence": "available"
+        },
+        {
+          "id": "lead:monster-entry",
+          "information": "The monsters are coming from the same direction as the black water.",
+          "targetSituationId": "situation:the-neighborhood-pact-fracture",
+          "discovery": {
+            "method": "investigation",
+            "sourceId": "monster:sludge-hound",
+            "description": "Defeating a sludge hound and seeing it dissolve into water."
+          },
+          "prominence": "obvious"
+        }
+      ],
+      "entryPoints": {
+        "incomingLeadIds": [],
+        "directDiscovery": [],
+        "minimumLeadsTarget": 3
+      },
+      "complications": [],
+      "outcomes": {
+        "victory": {
+          "description": "The The Storm Drain Breach is resolved successfully",
+          "consequences": ["The party achieves their goal"]
+        },
+        "failure": {
+          "description": "The The Storm Drain Breach ends in failure",
+          "consequences": ["The situation escalates or becomes worse"]
+        }
+      },
+      "gmGuidance": {
+        "themes": [
+          "The primary exit point to the Underworld, Storm Drain Alpha, is overflowing with black ichor and whispering voices. Entities are pushing upward, causing the ground to buckle. The family must navigate this chaotic zone to enter the Labyrinth, but the breach is widening, threatening to collapse the street."
+        ],
+        "toneNotes": "Play according to the situation",
+        "anticipatedApproaches": [
+          {
+            "approach": "Direct approach",
+            "response": "The situation responds naturally"
+          }
+        ]
+      },
+      "tags": []
+    },
+    "situation:the-family-ledger-imbalance": {
+      "id": "situation:the-family-ledger-imbalance",
+      "name": "The Family Ledger Imbalance",
+      "description": "Unspoken resentments within the Pendelton family manifest as tangible receipts floating in the air. These receipts represent emotional debts (e.g., \"Forgiveness for missing graduation\"). Resolving them strengthens the family's bond and grants bonuses, but ignoring them weakens their defenses against the Underworld.",
+      "status": "active",
+      "stakes": {
+        "risks": [
+          "Unspoken resentments within the Pendelton family manifest as tangible receipts floating in the air. These receipts represent emotional debts (e.g., \"Forgiveness for missing graduation\"). Resolving them strengthens the family's bond and grants bonuses, but ignoring them weakens their defenses against the Underworld."
+        ],
+        "opportunities": ["Success will advance the story"],
+        "ifIgnored": "The situation will escalate"
+      },
+      "actors": [
+        {
+          "entityId": "npc:leo-pendelton",
+          "agenda": "To be heard and valued by his parents.",
+          "leverage": "His resentment is the strongest because he is the youngest.",
+          "defaultAction": {
+            "now": "He is writing angry notes and sticking them to everything.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "He runs away into the Underworld alone."
+          },
+          "isPrimaryAntagonist": false
+        },
+        {
+          "entityId": "npc:arthur-pendelton",
+          "agenda": "To fix everything by providing financially.",
+          "leverage": "He controls the resources needed to resolve some debts.",
+          "defaultAction": {
+            "now": "He is buying gifts to appease his family.",
+            "ifIgnored1Step": "",
+            "ifIgnored2Steps": "He works so hard he stops coming home."
+          },
+          "isPrimaryAntagonist": false
+        }
+      ],
+      "locations": {
+        "primary": ["location:the-ledger-labyrinth"],
+        "related": ["location:subbasement-supermarket"]
+      },
+      "clock": {
+        "id": "clock:emotional-bankruptcy",
+        "name": "The Breaking Point",
+        "doom": "The family splits apart, each member fighting their own battle alone.",
+        "pauseCondition": "The family has a heartfelt conversation and resolves one major resentment.",
+        "stages": [
+          {
+            "id": "stage:1",
+            "name": "Stage",
+            "description": "Receipts appear but are ignored.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Arthur finds a receipt for \"Apology for Yelling\" on his pillow."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:2",
+            "name": "Stage",
+            "description": "Receipts start attacking the owners.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "A major argument occurs."
+            },
+            "consequences": {
+              "narrative": "A receipt for \"Lies\" stabs Beatrice in the arm."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:3",
+            "name": "Stage",
+            "description": "The family bonds snap; they can no longer share damage or healing.",
+            "trigger": {
+              "type": "time",
+              "minutesFromStart": 60
+            },
+            "consequences": {
+              "narrative": "Leo cries alone, and his tears turn to ink."
+            },
+            "reversible": false
+          }
+        ],
+        "currentStage": null,
+        "startedAt": null,
+        "paused": false
+      },
+      "outgoingLeads": [
+        {
+          "id": "lead:receipt-trail",
+          "information": "The receipts lead to the source of the resentment, often hidden in plain sight.",
+          "targetSituationId": "situation:the-debt-audit-approaches",
+          "discovery": {
+            "method": "item",
+            "sourceId": "item:floating-receipt",
+            "description": "Picking up a receipt and reading the text."
+          },
+          "prominence": "obvious"
+        },
+        {
+          "id": "lead:bond-strength",
+          "information": "The stronger the family bond, the harder it is for the Underworld to manipulate them.",
+          "targetSituationId": "situation:the-costume-malfunction",
+          "discovery": {
+            "method": "consequence",
+            "sourceId": "npc:leo-pendelton",
+            "description": "Noticing that when the family hugs, the costume changes slow down."
+          },
+          "prominence": "hidden"
+        },
+        {
+          "id": "lead:resentment-location",
+          "information": "The location of the deepest resentment is marked by a specific symbol in the Labyrinth.",
+          "targetSituationId": "situation:the-missing-child-clock",
+          "discovery": {
+            "method": "location",
+            "sourceId": "location:the-ledger-labyrinth",
+            "description": "Finding a wall covered in scribbled grievances."
+          },
+          "prominence": "available"
+        }
+      ],
+      "entryPoints": {
+        "incomingLeadIds": [],
+        "directDiscovery": [],
+        "minimumLeadsTarget": 3
+      },
+      "complications": [],
+      "outcomes": {
+        "victory": {
+          "description": "The The Family Ledger Imbalance is resolved successfully",
+          "consequences": ["The party achieves their goal"]
+        },
+        "failure": {
+          "description": "The The Family Ledger Imbalance ends in failure",
+          "consequences": ["The situation escalates or becomes worse"]
+        }
+      },
+      "gmGuidance": {
+        "themes": [
+          "Unspoken resentments within the Pendelton family manifest as tangible receipts floating in the air. These receipts represent emotional debts (e.g., \"Forgiveness for missing graduation\"). Resolving them strengthens the family's bond and grants bonuses, but ignoring them weakens their defenses against the Underworld."
+        ],
+        "toneNotes": "Play according to the situation",
+        "anticipatedApproaches": [
+          {
+            "approach": "Direct approach",
+            "response": "The situation responds naturally"
+          }
+        ]
+      },
+      "tags": []
+    }
+  },
+  "arcs": {
+    "arc:descent-into-deal-making": {
+      "id": "arc:descent-into-deal-making",
+      "name": "Descent into Deal-Making",
+      "description": "Bureaucratic Dread and the Cost of Descent",
+      "tension": {
+        "centralConflict": "Bureaucratic Dread and the Cost of Descent",
+        "source": "Story events",
+        "opposingForces": [
+          {
+            "name": "Protagonists",
+            "goal": "Achieve their goals"
+          },
+          {
+            "name": "Antagonists",
+            "goal": "Oppose the protagonists"
+          }
+        ]
+      },
+      "situationIds": [
+        "situation:the-storm-drain-breach",
+        "situation:the-costume-malfunction",
+        "situation:the-family-ledger-imbalance",
+        "situation:the-missing-child-clock",
+        "situation:the-debt-audit-approaches"
+      ],
+      "structure": {
+        "type": "funnel",
+        "climax": "situation:the-debt-audit-approaches",
+        "suggestedOrder": [
+          "situation:the-storm-drain-breach",
+          "situation:the-costume-malfunction",
+          "situation:the-family-ledger-imbalance",
+          "situation:the-missing-child-clock",
+          "situation:the-debt-audit-approaches"
+        ]
+      },
+      "resolution": {
+        "patterns": [
+          {
+            "name": "Resolution",
+            "description": "The arc reaches its conclusion",
+            "triggerConditions": ["Arc goals achieved"]
+          }
+        ],
+        "worldChanges": ["World state changes based on outcome"]
+      },
+      "themes": ["Bureaucratic Dread and the Cost of Descent"],
+      "gmGuidance": {
+        "introduction": "Introduce the arc through its entry situations",
+        "pacing": "Let players drive the investigation",
+        "keyNpcs": [],
+        "atmosphere": "Bureaucratic Dread and the Cost of Descent"
+      },
+      "status": "active"
+    },
+    "arc:reclaiming-the-roots": {
+      "id": "arc:reclaiming-the-roots",
+      "name": "Reclaiming the Roots",
+      "description": "Suburban Gothic Secrets and Ancestral Debt",
+      "tension": {
+        "centralConflict": "Suburban Gothic Secrets and Ancestral Debt",
+        "source": "Story events",
+        "opposingForces": [
+          {
+            "name": "Protagonists",
+            "goal": "Achieve their goals"
+          },
+          {
+            "name": "Antagonists",
+            "goal": "Oppose the protagonists"
+          }
+        ]
+      },
+      "situationIds": [
+        "situation:the-neighborhood-pact-fracture",
+        "situation:the-family-ledger-imbalance",
+        "situation:the-missing-child-clock"
+      ],
+      "structure": {
+        "type": "layer_cake",
+        "climax": "situation:the-family-ledger-imbalance",
+        "suggestedOrder": [
+          "situation:the-neighborhood-pact-fracture",
+          "situation:the-family-ledger-imbalance",
+          "situation:the-missing-child-clock"
+        ]
+      },
+      "resolution": {
+        "patterns": [
+          {
+            "name": "Resolution",
+            "description": "The arc reaches its conclusion",
+            "triggerConditions": ["Arc goals achieved"]
+          }
+        ],
+        "worldChanges": ["World state changes based on outcome"]
+      },
+      "themes": ["Suburban Gothic Secrets and Ancestral Debt"],
+      "gmGuidance": {
+        "introduction": "Introduce the arc through its entry situations",
+        "pacing": "Let players drive the investigation",
+        "keyNpcs": [],
+        "atmosphere": "Suburban Gothic Secrets and Ancestral Debt"
+      },
+      "status": "active"
+    }
+  },
+  "narrativeGuidance": {
+    "openingScenes": [
+      "The cul-de-sac is too quiet. The streetlights hum with a frequency that makes teeth ache, and the fog rolling off the manicured lawns smells like burnt sugar and copper. Inside the house, the TV flickers between static and a cheerful holiday jingle played backward, while the empty spot on the couch where the youngest child sat moments ago still holds the faint, warm indentation of their weight.",
+      "Beneath the storm drain cover, the iron grating has been pried open from below. A thin, translucent ribbon of yellow light spills out onto the wet asphalt, accompanied by the sound of distant, muffled organ music. The air around the drain is cold enough to see breath, but the breath forms shapes—tiny, screaming faces that dissolve before they hit the ground.",
+      "The candy bowl is half-full, but the wrappers are all wrong. Instead of foil and paper, they are made of thin, stretched skin, and inside each wrapper is not candy, but a small, pulsing tooth. As the family gathers, the remaining candies begin to vibrate in unison, pointing toward the basement floorboards which are starting to sweat black sludge."
+    ],
+    "plotHooks": [
+      "A neighbor knocks on the door at exactly 3:00 AM, holding a perfectly wrapped gift box that contains the kidnapped child’s favorite toy—but the toy is weeping real tears and begging to be returned to its owner.",
+      "The family discovers that their own \"debt\" to the neighborhood association isn't financial; it's measured in memories, and the accountants in Hell have come to collect the principal balance now that the collateral (the child) has left the premises.",
+      "Cartoon physics begin to leak into reality: gravity reverses for three seconds every hour, or objects become two-dimensional when looked at directly, forcing the family to navigate the underworld using logic that defies normal cause-and-effect.",
+      "An old receipt found in the lost-and-found bin of the local supermarket reveals that the family purchased a \"Lifetime Warranty\" on their happiness, which is now being voided due to \"excessive joy,\" triggering the descent."
+    ],
+    "commonConflicts": [
+      "Bureaucratic Obstruction: The family must fill out forms in triplicate to gain passage through a demon gate, but the pen only writes if you bleed on the page, and the inkwell is filled with your own childhood fears.",
+      "Tonal Whiplash Combat: A fight starts as a slapstick chase (enemies slip on banana peels, hammers fall from the sky), but suddenly the stakes raise—a broken limb stays broken, and the laughter stops being funny.</conf conflict>\n    <conflict>Deal-Making Paradoxes: Every bargain offered by the underworld accountants is technically true but contextually disastrous, requiring the family to use literal interpretation or familial loopholes to escape the contract."
+    ],
+    "resolutionPatterns": [
+      "The Sacrifice of Comfort: One family member willingly gives up something precious (a memory, a talent, or their safety) not because it was demanded, but because it was freely given, breaking the transactional logic of Hell.",
+      "The Logic Break: The family uses absurd cartoon logic to confuse the rigid accounting systems of the underworld, causing a bureaucratic meltdown that allows them to walk out the front door while the demons argue over who gets credit for the error.",
+      "The Unpaid Debt: The family realizes that the true debt wasn't owed to the demons, but to themselves—for neglecting each other—and by paying that emotional debt, the supernatural leverage the demons held over them dissolves instantly."
+    ]
+  }
+}
