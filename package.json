@@ -16,10 +16,12 @@
     "build-storybook": "storybook build",
     "test-storybook": "vitest --project=storybook",
     "format": "prettier --write \"**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}\" --ignore-path .prettierignore",
-    "format:check": "prettier --check \"**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}\" --ignore-path .prettierignore"
+    "format:check": "prettier --check \"**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}\" --ignore-path .prettierignore",
+    "bundle:gen": "tsx scripts/generate-bundled-packs.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
+    "@rpg-mcp/agents": "workspace:*",
     "@langchain/langgraph-cli": "^1.0.4",
     "@storybook/addon-a11y": "^10.2.3",
     "@storybook/addon-docs": "^10.2.3",

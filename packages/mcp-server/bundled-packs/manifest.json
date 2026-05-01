@@ -1,0 +1,47 @@
+{
+  "$schema": "./manifest.schema.json",
+  "version": "0.1.0",
+  "generatedAt": null,
+  "packs": [
+    {
+      "id": "world:bundled-port-miriam",
+      "slug": "port-miriam",
+      "name": "Port Miriam, City of Wet Ashes",
+      "tagline": "Everyone in this city is guilty of something — the only question is whether you get paid to find out what.",
+      "tone": "Mystery / Noir",
+      "tier": "medium",
+      "seedFile": "seeds/port-miriam.seed.md",
+      "packFile": "packs/port-miriam.world.json"
+    },
+    {
+      "id": "world:bundled-aethelgard",
+      "slug": "aethelgard",
+      "name": "The Ashen Sovereignty of Aethelgard",
+      "tagline": "Where the last High Elf stands against the dragon's eternal hunger.",
+      "tone": "Dark Fantasy",
+      "tier": "medium",
+      "seedFile": "seeds/aethelgard.seed.md",
+      "packFile": "packs/aethelgard.world.json"
+    },
+    {
+      "id": "world:bundled-threshold-deep",
+      "slug": "threshold-deep",
+      "name": "Threshold Deep",
+      "tagline": "At the edge of charted space, the signal was always coming. We just stopped listening for it.",
+      "tone": "Sci-Fi Horror",
+      "tier": "medium",
+      "seedFile": "seeds/threshold-deep.seed.md",
+      "packFile": "packs/threshold-deep.world.json"
+    },
+    {
+      "id": "world:bundled-treehouse-anthology",
+      "slug": "treehouse-anthology",
+      "name": "Treehouse Anthology — A Suburban Halloween",
+      "tagline": "The cul-de-sac is too clean and the candy bowl is empty. Hell is one storm drain down.",
+      "tone": "Suburban Gothic / Comedic Horror",
+      "tier": "medium",
+      "seedFile": "seeds/treehouse-anthology.seed.md",
+      "packFile": "packs/treehouse-anthology.world.json"
+    }
+  ]
+}
