@@ -69,6 +69,15 @@ export interface BuildSystemPromptOptions {
   }>;
 }
 
+export interface SystemPromptParts {
+  staticPart: string;
+  dynamicPart: string;
+}
+
+export declare function buildSystemPromptParts(
+  options: BuildSystemPromptOptions
+): Promise<SystemPromptParts>;
+
 export declare function buildSystemPrompt(options: BuildSystemPromptOptions): Promise<string>;
 
 export type WorldGenTier = "small" | "medium" | "large";
