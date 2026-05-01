@@ -31,7 +31,11 @@ import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
 import { createSqliteToolContext, getActManager } from "@/lib/sqlite-tool-context";
-import { buildSystemPrompt, detectGamePhase, type GamePhase } from "@rpg-mcp/agents/system-prompt";
+import {
+  buildSystemPromptParts,
+  detectGamePhase,
+  type GamePhase,
+} from "@rpg-mcp/agents/system-prompt";
 import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
@@ -58,6 +62,87 @@ function selectToolPhase(
     return "combat";
   }
   return "exploration";
+}
+
+/**
+ * World summary cache, keyed by worldPackId.
+ *
+ * World packs are immutable mid-session (they're regenerated only by the
+ * world-gen workflow producing a new pack with a new ID). The route was
+ * rebuilding the same markdown blob from the full pack on every chat
+ * turn — fully redundant work and the most expensive single fetch in the
+ * pre-loaded-context block. Memoize.
+ *
+ * Edits to a saved pack would invalidate this; if that becomes a real
+ * editing surface, add a bust hook on save_world_pack.
+ */
+const _worldSummaryCache = new Map<string, string>();
+
+async function getWorldSummary(
+  worldPackId: string,
+  toolContext: ReturnType<typeof createSqliteToolContext>
+): Promise<string | null> {
+  const cached = _worldSummaryCache.get(worldPackId);
+  if (cached !== undefined) return cached;
+
+  const pack = await toolContext.worldPacks.get(worldPackId);
+  if (!pack) return null;
+
+  const p = pack as {
+    meta?: {
+      name?: string;
+      tagline?: string;
+      aesthetic?: { tone?: string; themes?: string[] };
+      settings?: { magicLevel?: string; lethality?: string };
+    };
+    locations?: Record<string, { name?: string }>;
+    npcs?: Record<string, { name?: string }>;
+    narrativeGuidance?: { plotHooks?: string[]; openingScenes?: string[] };
+    situations?: Record<string, { name?: string; status?: string }>;
+  };
+
+  const lines: string[] = [];
+  if (p.meta) {
+    lines.push(`**${p.meta.name}** — *${p.meta.tagline}*`);
+    if (p.meta.aesthetic) {
+      lines.push(
+        `Tone: ${p.meta.aesthetic.tone} | Themes: ${p.meta.aesthetic.themes?.join(", ") ?? "none"}`
+      );
+    }
+    if (p.meta.settings) {
+      lines.push(`Magic: ${p.meta.settings.magicLevel} | Lethality: ${p.meta.settings.lethality}`);
+    }
+  }
+  if (p.locations) {
+    lines.push(
+      `\n**Locations:** ${Object.values(p.locations)
+        .map((l) => l.name)
+        .join(", ")}`
+    );
+  }
+  if (p.npcs) {
+    lines.push(
+      `**NPCs:** ${Object.values(p.npcs)
+        .map((n) => n.name)
+        .join(", ")}`
+    );
+  }
+  if (p.situations) {
+    const active = Object.values(p.situations).filter((s) => s.status !== "resolved");
+    if (active.length > 0) {
+      lines.push(`**Situations:** ${active.map((s) => s.name).join(", ")}`);
+    }
+  }
+  if (p.narrativeGuidance?.openingScenes?.length) {
+    lines.push(`\n**Opening Scenes:** ${p.narrativeGuidance.openingScenes.join("; ")}`);
+  }
+  if (p.narrativeGuidance?.plotHooks?.length) {
+    lines.push(`**Plot Hooks:** ${p.narrativeGuidance.plotHooks.join("; ")}`);
+  }
+
+  const summary = lines.join("\n");
+  _worldSummaryCache.set(worldPackId, summary);
+  return summary;
 }
 
 export async function POST(req: Request) {
@@ -154,63 +239,7 @@ export async function POST(req: Request) {
 
       if (worldPackId) {
         try {
-          // Load full pack and generate summary inline (same as load_world_summary tool)
-          const pack = await toolContext.worldPacks.get(worldPackId);
-          if (pack) {
-            const p = pack as {
-              meta?: {
-                name?: string;
-                tagline?: string;
-                aesthetic?: { tone?: string; themes?: string[] };
-                settings?: { magicLevel?: string; lethality?: string };
-              };
-              locations?: Record<string, { name?: string }>;
-              npcs?: Record<string, { name?: string }>;
-              narrativeGuidance?: { plotHooks?: string[]; openingScenes?: string[] };
-              situations?: Record<string, { name?: string; status?: string }>;
-            };
-            const lines: string[] = [];
-            if (p.meta) {
-              lines.push(`**${p.meta.name}** — *${p.meta.tagline}*`);
-              if (p.meta.aesthetic) {
-                lines.push(
-                  `Tone: ${p.meta.aesthetic.tone} | Themes: ${p.meta.aesthetic.themes?.join(", ") ?? "none"}`
-                );
-              }
-              if (p.meta.settings) {
-                lines.push(
-                  `Magic: ${p.meta.settings.magicLevel} | Lethality: ${p.meta.settings.lethality}`
-                );
-              }
-            }
-            if (p.locations) {
-              lines.push(
-                `\n**Locations:** ${Object.values(p.locations)
-                  .map((l) => l.name)
-                  .join(", ")}`
-              );
-            }
-            if (p.npcs) {
-              lines.push(
-                `**NPCs:** ${Object.values(p.npcs)
-                  .map((n) => n.name)
-                  .join(", ")}`
-              );
-            }
-            if (p.situations) {
-              const active = Object.values(p.situations).filter((s) => s.status !== "resolved");
-              if (active.length > 0) {
-                lines.push(`**Situations:** ${active.map((s) => s.name).join(", ")}`);
-              }
-            }
-            if (p.narrativeGuidance?.openingScenes?.length) {
-              lines.push(`\n**Opening Scenes:** ${p.narrativeGuidance.openingScenes.join("; ")}`);
-            }
-            if (p.narrativeGuidance?.plotHooks?.length) {
-              lines.push(`**Plot Hooks:** ${p.narrativeGuidance.plotHooks.join("; ")}`);
-            }
-            worldSummaryMarkdown = lines.join("\n");
-          }
+          worldSummaryMarkdown = await getWorldSummary(worldPackId, toolContext);
         } catch {
           // Fall back to agent loading via tools
         }
@@ -387,8 +416,10 @@ export async function POST(req: Request) {
         | undefined
         | null) ?? null;
 
-    // Build the system prompt
-    let systemPrompt = await buildSystemPrompt({
+    // Build the system prompt as two halves so the static slab can be
+    // pinned for Anthropic prompt caching (the dynamic tail changes
+    // every turn so it sits after the cache breakpoint).
+    const { staticPart, dynamicPart } = await buildSystemPromptParts({
       sessionId,
       worldPackId,
       phase,
@@ -405,22 +436,25 @@ export async function POST(req: Request) {
     });
 
     // Opening shot override: first gameplay message must start with frame_scene.
-    // Appended at the END of the system prompt — highest salience position for Claude.
+    // Goes in the dynamic tail since it depends on the user-message count
+    // (only appears for turn 1, then disappears) — highest salience and
+    // doesn't poison the cached static slab.
     //
     // Gate on `hasCharacters` because detectGamePhase no longer returns
     // "character-creation" — a session with worldPackId but no PCs now
     // resolves to "gameplay", and we don't want to skip character creation
     // by jumping straight to a scene. The character-creation flow inside
     // gameplay can run before this override fires (next turn).
+    //
+    // Count only VISIBLE user turns. The route filters [SYSTEM:*] user
+    // messages out before sending history to the model, so a control
+    // message preceding the first real player turn shouldn't suppress
+    // the opening-shot — the model still sees its first gameplay input.
     const hasCharacters =
       sessionSnapshot &&
       typeof sessionSnapshot.characters === "object" &&
       sessionSnapshot.characters !== null &&
       Object.keys(sessionSnapshot.characters as Record<string, unknown>).length > 0;
-    // Count only VISIBLE user turns. The route filters [SYSTEM:*] user
-    // messages out before sending history to the model, so a control
-    // message preceding the first real player turn shouldn't suppress
-    // the opening-shot — the model still sees its first gameplay input.
     const visibleUserMessageCount = (
       messages as Array<{ role?: string; parts?: Array<{ type?: string; text?: string }> }>
     ).filter((msg) => {
@@ -428,9 +462,10 @@ export async function POST(req: Request) {
       const textPart = msg.parts?.find((p) => p.type === "text");
       return !textPart?.text?.startsWith("[SYSTEM:");
     }).length;
+    let dynamicTail = dynamicPart;
     if (phase === "gameplay" && hasCharacters && visibleUserMessageCount === 1) {
-      systemPrompt +=
-        "\n\n---\n\n" +
+      if (dynamicTail) dynamicTail += "\n\n---\n\n";
+      dynamicTail +=
         "## RIGHT NOW: Open the Adventure\n\n" +
         "The player just said START. Your very next output is a `frame_scene` tool call — not text, not narration, not explanation. Just the tool call.\n\n" +
         "After `frame_scene` completes: write 2-3 sentences of atmosphere, then call `requestPartyActions`.\n\n" +
@@ -539,10 +574,36 @@ export async function POST(req: Request) {
       // EventBus not available — non-fatal
     }
 
+    // System prompt as two messages: the cached static slab + the
+    // uncached dynamic tail. cache_control on the static one tells
+    // Anthropic to cache that prefix (5-min TTL by default); subsequent
+    // turns within the window pay ~10% of the input tokens for the
+    // cached portion. Worth ~15K tokens per turn at gameplay sizes.
+    const systemMessages = dynamicTail
+      ? [
+          {
+            role: "system" as const,
+            content: staticPart,
+            providerOptions: {
+              anthropic: { cacheControl: { type: "ephemeral" as const } },
+            },
+          },
+          { role: "system" as const, content: dynamicTail },
+        ]
+      : [
+          {
+            role: "system" as const,
+            content: staticPart,
+            providerOptions: {
+              anthropic: { cacheControl: { type: "ephemeral" as const } },
+            },
+          },
+        ];
+
     // Stream the response
     const result = streamText({
       model,
-      system: systemPrompt,
+      system: systemMessages,
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(50),

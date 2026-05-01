@@ -34,10 +34,12 @@ export * from "./graph/index.js";
 // apps/web /api/chat (streamText) and apps/agent (createAgent)
 export {
   buildSystemPrompt,
+  buildSystemPromptParts,
   buildWorldGenSystemPrompt,
   detectGamePhase,
   type GamePhase,
   type BuildSystemPromptOptions,
+  type SystemPromptParts,
 } from "./system-prompt.js";
 
 // Main agent factory
