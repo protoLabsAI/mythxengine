@@ -1,4 +1,4 @@
-# RPG MCP Server
+# MythxEngine MCP Server
 
 A Model Context Protocol server for tabletop RPG game mechanics. Provides tools for dice rolling, character management, combat tracking, world generation, session persistence, and runtime GM support.
 
@@ -29,7 +29,7 @@ node packages/mcp-server/dist/index.js
 ### Monorepo Structure
 
 ```
-rpg-mcp/
+mythxengine/
 ├── apps/
 │   ├── web/             # Next.js 15 web app — player-facing UI, PWA-enabled
 │   └── agent/           # LangGraph agent server — AI GM orchestration
@@ -271,7 +271,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
   "mcpServers": {
     "rpg": {
       "command": "node",
-      "args": ["/Users/kj/dev/rpg-mcp/packages/mcp-server/dist/index.js"]
+      "args": ["/Users/kj/dev/mythxengine/packages/mcp-server/dist/index.js"]
     }
   }
 }

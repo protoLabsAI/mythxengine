@@ -1,17 +1,19 @@
-# RPG MCP Roadmap
+# MythxEngine Roadmap
 
 ## In Progress
 
-*No active work items*
+_No active work items_
 
 ---
 
 ## Backlog
 
 ### Enhanced Dice System
+
 Extend dice parser to support advanced rolling mechanics.
 
 **Features to add:**
+
 - Exploding dice (`d6!` - reroll and add on max)
 - Keep highest/lowest (`4d6kh3` - roll 4, keep highest 3)
 - Drop lowest (`4d6dl1` - roll 4, drop lowest 1)
@@ -20,6 +22,7 @@ Extend dice parser to support advanced rolling mechanics.
 - Compound exploding (`d6!!` - explode but don't add, replace)
 
 **Use cases:**
+
 - Mothership: `d10!` for exploding damage
 - D&D ability scores: `4d6dl1`
 - Savage Worlds: exploding dice
@@ -30,11 +33,13 @@ Extend dice parser to support advanced rolling mechanics.
 ---
 
 ### Roll-Under System Support
+
 Full support for percentile/d100 roll-under systems.
 
 **Current state:** Basic support in RulesContext (d100 dice, roll-under detection)
 
 **Remaining work:**
+
 - Update MCP `roll_test` tool to handle roll-under
 - Degrees of success/failure calculation
 - Pushed rolls (reroll with consequences)
@@ -44,9 +49,11 @@ Full support for percentile/d100 roll-under systems.
 ---
 
 ### Custom Effect Types
+
 Allow world packs to define new effect types beyond the base 14.
 
 **Current effects:**
+
 - MODIFY_ABILITY, MODIFY_SKILL, MODIFY_HP, MODIFY_DEFENSE
 - GRANT_ADVANTAGE, GRANT_DISADVANTAGE
 - RESISTANCE, VULNERABILITY
@@ -55,6 +62,7 @@ Allow world packs to define new effect types beyond the base 14.
 - NARRATIVE, SET_FLAG
 
 **Potential additions:**
+
 - TRIGGER_CUSTOM_TEST (auto-trigger panic check, etc.)
 - MODIFY_RESOURCE (for custom resources like Stress)
 - TRANSFORM (polymorph, shapechange)
@@ -64,9 +72,11 @@ Allow world packs to define new effect types beyond the base 14.
 ---
 
 ### Faction System
+
 Track faction relationships and reputation.
 
 **Features:**
+
 - Faction definitions in world pack
 - PC reputation per faction
 - Faction-to-faction relationships
@@ -77,9 +87,11 @@ Track faction relationships and reputation.
 ---
 
 ### Inventory & Encumbrance
+
 Proper item tracking with weight/slot limits.
 
 **Features:**
+
 - Container support (backpack, belt pouch)
 - Weight-based or slot-based encumbrance
 - Quick-access slots
@@ -92,15 +104,18 @@ Proper item tracking with weight/slot limits.
 ## Completed
 
 ### Character Equipment Support (2025-01-29)
+
 Allow characters to be created with weapons and manage equipment during gameplay.
 
 **Changes:**
+
 - `create_character` now accepts `weapons`, `armor`, and `gear` parameters
 - `update_character` now supports `addWeapon`, `removeWeapon`, and `setArmor`
 - Weapons should be in format `"Name (damage)"` e.g. `"Plasma Cutter (d8)"`
 - The `attack` tool parses this format to extract damage dice
 
 **Example:**
+
 ```json
 {
   "weapons": ["Plasma Cutter (d8)", "Vibro-knife (d6)"],
@@ -112,32 +127,36 @@ Allow characters to be created with weapons and manage equipment during gameplay
 ---
 
 ### Extensible Rules System (2025-01-29)
+
 Allow world packs to customize game mechanics for genre-specific systems (Mothership, Call of Cthulhu, etc.).
 
-| Phase | Description |
-|-------|-------------|
-| Phase 1 | Schema & Types - Define rules configuration types |
+| Phase   | Description                                                 |
+| ------- | ----------------------------------------------------------- |
+| Phase 1 | Schema & Types - Define rules configuration types           |
 | Phase 2 | Engine Parameterization - Update engine to use RulesContext |
 | Phase 3 | MCP Integration - Load rules from world pack, pass to tools |
-| Phase 4 | Generation Integration - Include rules in LLM prompts |
+| Phase 4 | Generation Integration - Include rules in LLM prompts       |
 
 **Spike Document:** `docs/spikes/extensible-rules-spike.md`
 
 **New MCP Tool:** `roll_custom_test` - Perform custom tests like panic checks, sanity rolls
 
 #### Phase 1: Extensible Rules Schema
+
 - Created `packages/types/src/rules/` with all configuration types
 - AbilitiesConfig, DifficultiesConfig, MechanicsConfig, CustomTestDefinition
 - Zod validation in `packages/worlds/src/schema/rules.ts`
 - Added optional `rules` to WorldContentPack schema
 
 #### Phase 2: Engine Parameterization
+
 - Created RulesContext in `packages/engine/src/rules/context.ts`
 - Created `resolveCustomTest()` for panic rolls, sanity checks
 - Updated `resolveTest()`, `resolveAttack()`, `calculateDamage()` to use rules context
 - All changes backwards compatible (rules optional, defaults to base)
 
 #### Phase 3: MCP Integration
+
 - Added `worldPackId` field to `SessionState` for tracking active world pack
 - Created `getRulesForSession()` helper in `packages/mcp-server/src/state/rules.ts`
 - Updated `roll_test` tool to pass rules context to engine
@@ -145,6 +164,7 @@ Allow world packs to customize game mechanics for genre-specific systems (Mother
 - Added new `roll_custom_test` tool for genre-specific tests (panic, sanity, etc.)
 
 #### Phase 4: Generation Integration
+
 - Created `buildRulesPromptSection()` in `packages/mcp-server/src/tools/generation/rules-prompt.ts`
 - Added `rulesConfig` input parameter to `generate_world_seed` tool
 - Updated mechanical generation tools to read rules from world seed and inject into LLM prompts:
@@ -161,7 +181,7 @@ Allow world packs to customize game mechanics for genre-specific systems (Mother
 
 ## Ideas Parking Lot
 
-*Unvetted ideas for future consideration*
+_Unvetted ideas for future consideration_
 
 - **Voice integration** - Text-to-speech for GM narration
 - **Map generation** - Procedural dungeon/hex maps

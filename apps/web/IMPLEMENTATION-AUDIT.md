@@ -136,13 +136,13 @@ apps/web/src/app/
 
 ## Environment Variables Required
 
-| Variable         | Required | Default                             |
-| ---------------- | -------- | ----------------------------------- |
-| `MONGODB_URI`    | Yes      | `mongodb://localhost:27017/rpg-mcp` |
-| `PAYLOAD_SECRET` | Yes      | None (must set)                     |
-| `PORT`           | No       | `3000`                              |
-| `HOSTNAME`       | No       | `localhost`                         |
-| `REDIS_URL`      | No       | None (uses memory)                  |
+| Variable         | Required | Default                                 |
+| ---------------- | -------- | --------------------------------------- |
+| `MONGODB_URI`    | Yes      | `mongodb://localhost:27017/mythxengine` |
+| `PAYLOAD_SECRET` | Yes      | None (must set)                         |
+| `PORT`           | No       | `3000`                                  |
+| `HOSTNAME`       | No       | `localhost`                             |
+| `REDIS_URL`      | No       | None (uses memory)                      |
 
 ---
 

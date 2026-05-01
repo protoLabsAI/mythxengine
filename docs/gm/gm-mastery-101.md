@@ -110,8 +110,8 @@ In Fate Core, the compel procedure provides a formalized way to introduce compli
 17
 This is essentially "failing forward / complication injection" turned into an explicit negotiation mechanic.
 
-RPG MCP's implementation: Five-tier outcomes with position-aware GM move suggestions
-The RPG MCP system implements a FitD-inspired resolution framework that formalizes Alexandrian principles into automated GM support. This architecture provides immediate, contextual guidance for meaningful failure and complication design.
+MythxEngine's implementation: Five-tier outcomes with position-aware GM move suggestions
+The MythxEngine system implements a FitD-inspired resolution framework that formalizes Alexandrian principles into automated GM support. This architecture provides immediate, contextual guidance for meaningful failure and complication design.
 
 Five-tier outcome system
 Every `roll_test` and `attack` resolves to one of five outcomes based on the roll margin (total vs target):
