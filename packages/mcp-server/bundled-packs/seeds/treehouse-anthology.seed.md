@@ -9,4 +9,4 @@ A Halloween anthology in a yellow-tinged suburban town where the cul-de-sacs are
 
 Themes: surreal-comedic dread, suburban gothic, family loyalty as the only real magic, cartoon physics meeting folk horror, holiday-special tonal whiplash, what families owe each other and what they refuse to.
 
-Magic: pervasive but absurd. Lethality: variable — cartoon-soft when it's funny, real when it's not. Tech: 1990s American suburbia. Tone: Treehouse-of-Horror anthology — surreal, comedic, eerie, with heart. Original characters and town; no trademarked names.
+Magic: pervasive but absurd. Lethality: medium — cartoon-soft when it's funny, real when it's not. Tech: 1990s American suburbia. Tone: Treehouse-of-Horror anthology — surreal, comedic, eerie, with heart. Original characters and town; no trademarked names.
