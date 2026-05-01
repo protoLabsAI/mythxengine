@@ -261,14 +261,28 @@ is no longer supported.
   <entity_id>npc:involved-id</entity_id>
   <agenda>What this actor wants from the situation</agenda>
   <leverage>What power, knowledge, or position they bring</leverage>
-  <!-- defaultAction with timeline (Apocalypse World "if no one stops it" doctrine).
-       Each step is what this actor does next IF the players continue not engaging
-       with this thread. Required so the situation has motion regardless of party
-       focus. -->
+  <!-- defaultAction is a TIMELINE OF THREE BEATS, not a single action.
+       All three tags below are REQUIRED. The point is to give the GM a
+       cascade so the situation has visible motion across multiple
+       sessions — the actor doesn't freeze waiting for the players. Each
+       step must be a different concrete event, not a rephrasing of the
+       prior step:
+
+         <now>             — what they're doing right now, this scene
+         <if_ignored_1_step> — what they do NEXT (a session later, after one
+                              missed engagement) — must visibly escalate
+         <if_ignored_2_steps>— what they do AFTER THAT (two sessions later)
+                              — the situation has compounded, stakes higher
+
+       Example for a corrupt watch captain:
+         now: "Demands a 'donation' from the merchant guild"
+         if_ignored_1_step: "Has a rival merchant arrested on fabricated charges"
+         if_ignored_2_steps: "Burns a warehouse to send a message — fatalities possible"
+  -->
   <default_action>
-    <now>Their next-round move — concrete, observable, ready to play</now>
-    <if_ignored_1_step>Escalation if PCs don't engage this turn</if_ignored_1_step>
-    <if_ignored_2_steps>Further escalation if PCs continue to ignore them</if_ignored_2_steps>
+    <now>What this actor is doing in the current scene — concrete, observable, ready to play</now>
+    <if_ignored_1_step>What they do NEXT if PCs miss this scene — a different, escalated event (REQUIRED)</if_ignored_1_step>
+    <if_ignored_2_steps>What they do AFTER THAT if still ignored — further escalation, stakes compound (REQUIRED)</if_ignored_2_steps>
   </default_action>
   <is_primary_antagonist>true|false</is_primary_antagonist>
 </actor>
