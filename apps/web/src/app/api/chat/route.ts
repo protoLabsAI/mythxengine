@@ -356,9 +356,12 @@ export async function POST(req: Request) {
       ]);
       actMessageCount = activeAct?.messageCount;
       // Recent closed acts only, oldest-to-newest, capped at 5.
-      // ActManager returns rows newest-to-oldest by act_number desc.
+      // Sort explicitly by actNumber rather than relying on storage-layer
+      // ordering — keeps the slice correct even if ActManager's query
+      // ordering changes.
       priorActs = allSummaries
         .filter((a) => a.status === "closed")
+        .sort((a, b) => b.actNumber - a.actNumber)
         .slice(0, 5)
         .reverse()
         .map((a) => ({
