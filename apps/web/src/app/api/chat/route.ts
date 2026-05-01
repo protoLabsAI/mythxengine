@@ -31,7 +31,7 @@ import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
 import { createSqliteToolContext, getActManager } from "@/lib/sqlite-tool-context";
-import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt";
+import { buildSystemPrompt, detectGamePhase, type GamePhase } from "@rpg-mcp/agents/system-prompt";
 import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
 

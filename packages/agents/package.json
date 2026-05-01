@@ -20,6 +20,11 @@
       "types": "./dist/types.d.ts",
       "import": "./dist/subagents/index.js",
       "default": "./dist/subagents/index.js"
+    },
+    "./system-prompt": {
+      "types": "./dist/system-prompt.d.ts",
+      "import": "./dist/system-prompt.js",
+      "default": "./dist/system-prompt.js"
     }
   },
   "files": [

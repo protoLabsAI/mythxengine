@@ -19,7 +19,7 @@ import type {
   GetRulesFunction,
 } from "@rpg-mcp/types";
 import { allSharedTools, createLangGraphContext } from "@rpg-mcp/tools";
-import { getRawPrompt, compileTemplate, PromptName } from "@rpg-mcp/prompts";
+import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt.js";
 import { toStructuredTools } from "./tools/adapter.js";
 import { resolveModelString } from "./config/llm-config.js";
 import { createLangfuseHandler } from "./langfuse.js";
@@ -99,160 +99,11 @@ export interface RPGDeepAgent {
   readonly toolContext: ToolContext;
 }
 
-// ============================================================================
-// Game Phase Detection
-// ============================================================================
-
-/**
- * Game phases for prompt injection
- */
-export type GamePhase = "session-selection" | "world-creation" | "character-creation" | "gameplay";
-
-/**
- * Detect the current game phase from session state
- */
-export function detectGamePhase(
-  session: { characters: Record<string, unknown> } | null,
-  worldPackId?: string
-): GamePhase {
-  if (!session) {
-    return "session-selection";
-  }
-
-  if (!worldPackId) {
-    return "world-creation";
-  }
-
-  const characterCount = Object.keys(session.characters).length;
-  if (characterCount === 0) {
-    return "character-creation";
-  }
-
-  return "gameplay";
-}
-
-// ============================================================================
-// System Prompt Loading
-// ============================================================================
-
-/**
- * Load phase-specific prompt content
- */
-async function loadPhasePrompt(phase: GamePhase): Promise<string | null> {
-  switch (phase) {
-    case "session-selection":
-      return getRawPrompt(PromptName.PhaseSessionSelection);
-    case "gameplay":
-      return getRawPrompt(PromptName.PhaseGameplay);
-    default:
-      // No phase-specific prompt for world-creation or character-creation
-      // These phases use the base system prompt
-      return null;
-  }
-}
-
-/**
- * Load tone guidance prompt if a tone is specified
- */
-async function loadToneGuidance(tone: string | null): Promise<string | null> {
-  if (!tone) return null;
-
-  const toneTemplate = await getRawPrompt(PromptName.ToneGuidance);
-
-  // Map tone names to template variables
-  const toneMap: Record<string, string> = {
-    dark: "TONE_DARK",
-    "dark / gritty": "TONE_DARK",
-    heroic: "TONE_HEROIC",
-    "heroic / adventure": "TONE_HEROIC",
-    comedy: "TONE_COMEDY",
-    "comedy / lighthearted": "TONE_COMEDY",
-    mystery: "TONE_MYSTERY",
-    "mystery / noir": "TONE_MYSTERY",
-    horror: "TONE_HORROR",
-  };
-
-  const toneLower = tone.toLowerCase();
-  const toneVar = toneMap[toneLower] ?? "TONE_HEROIC";
-
-  // Build variables for template
-  const variables: Record<string, string | boolean> = {
-    TONE: tone,
-    TONE_DARK: toneVar === "TONE_DARK",
-    TONE_HEROIC: toneVar === "TONE_HEROIC",
-    TONE_COMEDY: toneVar === "TONE_COMEDY",
-    TONE_MYSTERY: toneVar === "TONE_MYSTERY",
-    TONE_HORROR: toneVar === "TONE_HORROR",
-  };
-
-  return compileTemplate(toneTemplate, variables);
-}
-
-/**
- * Load and compile the system prompt from @rpg-mcp/prompts
- * Composes: base system + phase prompt + tone guidance + assist mode (if applicable)
- */
-async function loadSystemPrompt(
-  sessionId: string,
-  worldPackId?: string,
-  phase?: GamePhase,
-  tone?: string | null
-): Promise<string> {
-  // Load base system prompt
-  const baseTemplate = await getRawPrompt(PromptName.DeepAgentSystem);
-  let systemPrompt = compileTemplate(baseTemplate, {
-    SESSION_ID: sessionId,
-    WORLD_PACK_ID: worldPackId ?? "none",
-  });
-
-  // Add phase-specific prompt
-  if (phase) {
-    const phasePrompt = await loadPhasePrompt(phase);
-    if (phasePrompt) {
-      systemPrompt += "\n\n---\n\n" + phasePrompt;
-    }
-
-    // Add scene pacing instructions during gameplay
-    if (phase === "gameplay") {
-      const scenePacingPrompt = await getRawPrompt("RPG MCP Scene Pacing");
-      systemPrompt += "\n\n---\n\n" + scenePacingPrompt;
-    }
-  }
-
-  // Add action rendering and player interaction guidelines for all interactive phases
-  // Action rendering explains the three output channels (chat, display actions, interactive actions)
-  // Player interaction details the interactive frontend actions that block until player responds
-  if (phase === "gameplay" || phase === "character-creation") {
-    const actionRenderingPrompt = await getRawPrompt("RPG MCP Action Rendering");
-    systemPrompt += "\n\n---\n\n" + actionRenderingPrompt;
-
-    const playerInteractionPrompt = await getRawPrompt("RPG MCP Player Interaction");
-    systemPrompt += "\n\n---\n\n" + playerInteractionPrompt;
-
-    const engineFlowsPrompt = await getRawPrompt("RPG MCP Engine Flows");
-    systemPrompt += "\n\n---\n\n" + engineFlowsPrompt;
-  }
-
-  // Add tone guidance
-  if (tone) {
-    const toneGuidance = await loadToneGuidance(tone);
-    if (toneGuidance) {
-      systemPrompt += "\n\n---\n\n" + toneGuidance;
-    }
-  }
-
-  // Add image generation guidelines during gameplay
-  if (phase === "gameplay") {
-    const imageGenPrompt = await getRawPrompt("RPG MCP Image Generation");
-    systemPrompt += "\n\n---\n\n" + imageGenPrompt;
-  }
-
-  // Always add assist mode instructions (enables AI collaboration)
-  const assistModePrompt = await getRawPrompt(PromptName.AssistMode);
-  systemPrompt += "\n\n---\n\n" + assistModePrompt;
-
-  return systemPrompt;
-}
+// Game phase detection and system prompt assembly live in ./system-prompt.js,
+// the canonical leaf module shared with apps/web /api/chat. See that file
+// for the single source of truth — both surfaces compose the same prompt.
+// `GamePhase` and `detectGamePhase` are re-imported above and re-exported below.
+export { detectGamePhase, type GamePhase } from "./system-prompt.js";
 
 // ============================================================================
 // Agent Factory
@@ -310,13 +161,18 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
     phase = detectGamePhase(session, config.worldPackId);
   }
 
-  // Load system prompt from @rpg-mcp/prompts (with Langfuse tracking and phase/tone injection)
-  const systemPrompt = await loadSystemPrompt(
-    config.sessionId,
-    config.worldPackId,
+  // Build system prompt via the canonical shared assembly. Same code path
+  // as apps/web /api/chat — keeps gameplay behavior identical across
+  // surfaces. Optional rich-context fields (sessionSnapshot, companion
+  // states, pacing, party roster) are not provided here because the
+  // standalone agent server doesn't have a session lobby pre-loading
+  // them; if those become useful, pass them through config.
+  const systemPrompt = await buildSystemPrompt({
+    sessionId: config.sessionId,
+    worldPackId: config.worldPackId,
     phase,
-    config.tone
-  );
+    tone: config.tone,
+  });
   console.log(`[createRPGDeepAgent] Game phase: ${phase}, Tone: ${config.tone ?? "none"}`);
 
   // Filter tools for coordinator - it should only have delegation-capable tools

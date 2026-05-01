@@ -23,7 +23,7 @@ import { getAnthropicModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
-import { buildWorldGenSystemPrompt } from "../system-prompt";
+import { buildWorldGenSystemPrompt } from "@rpg-mcp/agents/system-prompt";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
 export async function POST(req: Request) {

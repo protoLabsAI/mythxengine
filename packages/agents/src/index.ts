@@ -30,11 +30,19 @@ export {
 // Graph builder and state types
 export * from "./graph/index.js";
 
+// System prompt assembly — single source of truth shared between
+// apps/web /api/chat (streamText) and apps/agent (createAgent)
+export {
+  buildSystemPrompt,
+  buildWorldGenSystemPrompt,
+  detectGamePhase,
+  type GamePhase,
+  type BuildSystemPromptOptions,
+} from "./system-prompt.js";
+
 // Main agent factory
 export {
   createRPGDeepAgent,
-  detectGamePhase,
-  type GamePhase,
   type RPGDeepAgentConfig,
   type AgentInput,
   type RPGDeepAgent,
