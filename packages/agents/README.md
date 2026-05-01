@@ -24,7 +24,10 @@ The flow:
 START
   ↓
 generateSeed                                  (single LLM call, produces
-                                               canonical IDs for all 9 domains)
+                                               canonical IDs for all 9 entity
+                                               domains; narrative is a parallel
+                                               wave-1 worker that produces
+                                               guidance, not entities)
   ↓
 [7 wave-1 workers in parallel]
   generateArchetypes
@@ -60,10 +63,15 @@ the items generator producing `item:rifle-pulse`) and cross-references
 would silently dangle.
 
 The seed prompt asks the LLM to produce **names + concepts** for every
-entity across all 9 domains:
+entity across all 9 entity domains:
 
-- archetypes, items, monsters, encounters, locations, npcs (wave 1)
-- situations, arcs, factions (wave 2)
+- archetypes, items, monsters, encounters, locations, npcs (wave 1, 6 domains)
+- situations, arcs, factions (wave 2, 3 domains)
+
+A 7th wave-1 worker, `generateNarrative`, runs in parallel with the
+entity workers but produces narrative guidance (themes, tone notes,
+GM hooks) rather than entities — that's why the diagram shows 10
+parallel workers but the seed only allocates IDs for 9 domains.
 
 The seed parser then **deterministically slugifies** each name into a
 canonical ID (`<domain>:<slug>`). The resulting `WorldSeed` is the
@@ -121,7 +129,7 @@ Now wrapped in `runSeedWithFeedback`:
 ### 3. Seed retry on count shortage (PR #247)
 
 After a successful parse, `checkSeedShortages` validates that all 9
-domains met `target - 1` (off-by-one tolerance). Shortages re-prompt
+entity domains met `target - 1` (off-by-one tolerance). Shortages re-prompt
 with explicit feedback: "monster_seeds: got 5, need 8". Excesses pass
 through unchanged.
 
@@ -175,7 +183,7 @@ entity list + the `WorldSeed` and returns the patched list.
 
 ## Adding a new domain
 
-If you add a 10th domain (e.g. `vehicles`), the touch points are:
+If you add a 10th entity domain (e.g. `vehicles`), the touch points are:
 
 1. **Schema** (`packages/worlds/src/schema/world.ts`): add
    `WorldVehicleSchema`, then `vehicles: z.record(WorldVehicleSchema)`
