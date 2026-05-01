@@ -94,8 +94,11 @@ export async function POST(req: Request) {
     let session: Awaited<ReturnType<typeof toolContext.sessions.get>> | null = null;
     try {
       session = await toolContext.sessions.get(sessionId);
-    } catch {
+    } catch (error) {
       // Session may not exist yet — phase detection handles null.
+      // Keep observability for unexpected storage failures so a real
+      // SQLite error doesn't quietly degrade to a null-session fallback.
+      console.warn(`[Chat:phase] session load failed for ${sessionId}`, error);
     }
 
     // Detect game phase (auto-detect from session state or use override)
@@ -119,8 +122,20 @@ export async function POST(req: Request) {
     const allAITools = toAISDKTools(allSharedTools, toolContext);
 
     // Select phase-appropriate tool subset.
-    // Auto-detects combat from session.combat.active; explicit body override wins.
-    const toolPhase: ToolPhase = toolPhaseOverride || selectToolPhase(phase, session);
+    // Auto-detects combat from session.combat.active; explicit body override
+    // wins but is validated against the union — req.json() returns unknown,
+    // so trusting any truthy value would let bad input bypass phase filtering.
+    const VALID_TOOL_PHASES: ReadonlySet<ToolPhase> = new Set([
+      "exploration",
+      "combat",
+      "dialogue",
+      "world-gen",
+    ]);
+    const requestedToolPhase: ToolPhase | undefined =
+      typeof toolPhaseOverride === "string" && VALID_TOOL_PHASES.has(toolPhaseOverride as ToolPhase)
+        ? (toolPhaseOverride as ToolPhase)
+        : undefined;
+    const toolPhase: ToolPhase = requestedToolPhase ?? selectToolPhase(phase, session);
     const activeTools = getActiveTools(allAITools, toolPhase);
 
     // Merge in client-side interactive tools (no execute = stream pauses)
