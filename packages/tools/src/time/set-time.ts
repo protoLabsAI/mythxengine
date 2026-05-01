@@ -56,6 +56,14 @@ export const setTimeTool = defineSharedTool({
   inputSchema: SetTimeInputSchema,
 
   handler: async (input, ctx): Promise<SetTimeOutput> => {
+    if (input.day === undefined && input.hour === undefined && input.minute === undefined) {
+      throw new Error(
+        "set_time requires at least one of day, hour, or minute. " +
+          "Pass them as flat top-level params (e.g. { sessionId, day, hour, minute }), " +
+          "not nested under a `time` object."
+      );
+    }
+
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
