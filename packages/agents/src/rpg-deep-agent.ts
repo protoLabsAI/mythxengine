@@ -19,7 +19,12 @@ import type {
   GetRulesFunction,
 } from "@rpg-mcp/types";
 import { allSharedTools, createLangGraphContext } from "@rpg-mcp/tools";
-import { buildSystemPrompt, detectGamePhase, type GamePhase } from "./system-prompt.js";
+import {
+  buildSystemPrompt,
+  detectGamePhase,
+  type BuildSystemPromptOptions,
+  type GamePhase,
+} from "./system-prompt.js";
 import { toStructuredTools } from "./tools/adapter.js";
 import { resolveModelString } from "./config/llm-config.js";
 import { createLangfuseHandler } from "./langfuse.js";
@@ -42,9 +47,26 @@ export const RPGDeepAgentConfigSchema = z.object({
   worldPackId: z.string().optional(),
   orchestratorModel: z.string().optional(),
   threadId: z.string().optional(),
+  playMode: z.enum(["interactive", "auto"]).optional(),
 });
 
-export interface RPGDeepAgentConfig {
+/**
+ * Subset of `BuildSystemPromptOptions` that callers can forward through this
+ * factory. Defined inline so we don't widen the public surface to anything
+ * the shared builder might add in the future without an explicit decision.
+ */
+type SharedPromptForwardedFields = Pick<
+  BuildSystemPromptOptions,
+  | "sessionSnapshot"
+  | "worldSummary"
+  | "actMessageCount"
+  | "humanPlayers"
+  | "aiCompanions"
+  | "companionStates"
+  | "pacingState"
+>;
+
+export interface RPGDeepAgentConfig extends SharedPromptForwardedFields {
   sessionId: string;
   worldPackId?: string;
   sessions: ISessionManager;
@@ -178,16 +200,22 @@ export async function createRPGDeepAgent(config: RPGDeepAgentConfig): Promise<RP
 
   // Build system prompt via the canonical shared assembly. Same code path
   // as apps/web /api/chat — keeps gameplay behavior identical across
-  // surfaces. Optional rich-context fields (sessionSnapshot, companion
-  // states, pacing, party roster) are not provided here because the
-  // standalone agent server doesn't have a session lobby pre-loading
-  // them; if those become useful, pass them through config.
+  // surfaces. Optional rich-context fields are forwarded from config so
+  // a caller wiring up a session lobby on this transport can pass them
+  // through and get the full prompt parity that /api/chat already has.
   const systemPrompt = await buildSystemPrompt({
     sessionId: config.sessionId,
     worldPackId: config.worldPackId,
     phase,
     tone: config.tone,
     playMode,
+    sessionSnapshot: config.sessionSnapshot,
+    worldSummary: config.worldSummary,
+    actMessageCount: config.actMessageCount,
+    humanPlayers: config.humanPlayers,
+    aiCompanions: config.aiCompanions,
+    companionStates: config.companionStates,
+    pacingState: config.pacingState,
   });
   console.log(
     `[createRPGDeepAgent] Game phase: ${phase}, Tone: ${config.tone ?? "none"}, PlayMode: ${playMode ?? "interactive"}`

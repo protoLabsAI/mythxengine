@@ -62,8 +62,10 @@ export interface BuildSystemPromptOptions {
 
 export declare function buildSystemPrompt(options: BuildSystemPromptOptions): Promise<string>;
 
+export type WorldGenTier = "small" | "medium" | "large";
+
 export declare function buildWorldGenSystemPrompt(
   sessionId: string,
   campaignSeed: string,
-  tier: string
+  tier: WorldGenTier
 ): Promise<string>;

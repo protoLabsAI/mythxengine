@@ -146,5 +146,5 @@ export declare function buildSystemPrompt(options: BuildSystemPromptOptions): Pr
 export declare function buildWorldGenSystemPrompt(
   sessionId: string,
   campaignSeed: string,
-  tier: string
+  tier: WorldGenWorkflowInput["tier"]
 ): Promise<string>;

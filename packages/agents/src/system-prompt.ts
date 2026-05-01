@@ -467,10 +467,12 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions): Prom
  * Uses the World Gen Coordinator prompt template, compiled with
  * session, seed, and tier variables.
  */
+export type WorldGenTier = "small" | "medium" | "large";
+
 export async function buildWorldGenSystemPrompt(
   sessionId: string,
   campaignSeed: string,
-  tier: string
+  tier: WorldGenTier
 ): Promise<string> {
   const template = await getRawPrompt(PromptName.WorldGenCoordinator);
   return compileTemplate(template, {
