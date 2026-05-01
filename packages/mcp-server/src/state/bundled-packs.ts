@@ -26,7 +26,7 @@ import { existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
-import type { WorldContentPack } from "@rpg-mcp/worlds";
+import type { WorldContentPack } from "@mythxengine/worlds";
 
 import { worldPackManager } from "./worldpacks.js";
 

@@ -25,7 +25,7 @@ try {
 // Point llm-config resolution at the same config the web app uses.
 process.env.RPG_LLM_CONFIG = join(REPO_ROOT, "apps/web/llm-config.json");
 
-import { getModelForRole, resolveTierConfig } from "@rpg-mcp/agents/config";
+import { getModelForRole, resolveTierConfig } from "@mythxengine/agents/config";
 
 const INVOKE_TIMEOUT_MS = 30_000;
 

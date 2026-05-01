@@ -27,7 +27,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const REPO_ROOT = join(__dirname, "..");
 
-// MUST be set before importing @rpg-mcp/agents — the llm-config loader
+// MUST be set before importing @mythxengine/agents — the llm-config loader
 // caches its result on first read.
 process.env.RPG_LLM_CONFIG ??= join(REPO_ROOT, "apps/web/llm-config.json");
 
@@ -40,7 +40,7 @@ try {
 }
 
 // Imported AFTER env setup so the llm-config loader sees RPG_LLM_CONFIG.
-const { createWorldGenWorkflow } = await import("@rpg-mcp/agents");
+const { createWorldGenWorkflow } = await import("@mythxengine/agents");
 
 const BUNDLE_DIR = join(REPO_ROOT, "packages/mcp-server/bundled-packs");
 const MANIFEST_PATH = join(BUNDLE_DIR, "manifest.json");
