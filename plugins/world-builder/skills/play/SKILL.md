@@ -457,10 +457,10 @@ mcp__rpg__create_player({
 // ... same pattern as companion 1
 
 // Set game time
-mcp__rpg__set_time({ sessionId, time: { day: 1, hour: 8, minute: 0 } })
+mcp__rpg__set_time({ sessionId, day: 1, hour: 8, minute: 0 })
 
 // Record session tone
-mcp__rpg__add_note({ sessionId, text: "Session tone: <tone>", tags: ["tone", "meta"] })
+mcp__rpg__add_note({ sessionId, content: "Session tone: <tone>", tags: ["tone", "meta"] })
 ```
 
 ### Step 5: Describe Starting Situation
