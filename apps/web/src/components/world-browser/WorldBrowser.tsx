@@ -235,6 +235,15 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     }
   }, [worldId]);
 
+  // Ref-mirror of allEntitiesWorldId so fetchEntities can read the
+  // current hydration state without taking it as a dep — adding it to
+  // deps would re-create fetchEntities on hydration and cascade through
+  // the activeType useEffect, re-fetching + clobbering selection.
+  const allEntitiesWorldIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    allEntitiesWorldIdRef.current = allEntitiesWorldId;
+  }, [allEntitiesWorldId]);
+
   const fetchEntities = useCallback(
     async (type: EntityType) => {
       setLoading(true);
@@ -246,7 +255,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           throw new Error((data as Record<string, string>).error ?? `Failed to load ${type}`);
         }
         const data = await res.json();
-        setEntities((data.entities as Record<string, unknown>) ?? {});
+        const bucket = (data.entities as Record<string, unknown>) ?? {};
+        setEntities(bucket);
+        // Mirror the freshly-fetched bucket into the cross-type cache so
+        // the save → handleRefresh → fetchEntities path keeps global
+        // search results current after a rename or content edit. Skipped
+        // when the cache is hydrated for a different world (lazy refetch
+        // will repopulate on next toggle-on).
+        if (allEntitiesWorldIdRef.current === worldId) {
+          setAllEntities((prev) => ({ ...prev, [type]: bucket }));
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load entities");
         setEntities({});
@@ -329,11 +347,17 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     }
   }, [globalSearch, worldId, allEntitiesWorldId, globalLoading, fetchAllTypes]);
 
+  // True only once fetchAllTypes succeeded for THIS worldId. Gates the
+  // global-results render so a worldId switch (or a partial prefetch
+  // that left allEntitiesWorldId null) doesn't briefly surface stale
+  // matches from the previous world.
+  const globalSearchReady = allEntitiesWorldId === worldId;
+
   // Global search results grouped by entity type. Mirror the matchesQuery
   // walk over every bucket; an empty query short-circuits to nothing so
   // we don't render the whole world as "results".
   const globalResults = useMemo(() => {
-    if (!globalSearch || !search)
+    if (!globalSearch || !search || !globalSearchReady)
       return [] as { type: EntityType; id: string; entity: Record<string, unknown> }[];
     const q = search.toLowerCase();
     const out: { type: EntityType; id: string; entity: Record<string, unknown> }[] = [];
@@ -346,7 +370,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
       }
     }
     return out;
-  }, [globalSearch, search, allEntities, matchesQuery]);
+  }, [globalSearch, search, globalSearchReady, allEntities, matchesQuery]);
 
   const activeTypeInfo = ENTITY_TYPES.find((t) => t.key === activeType);
 
@@ -600,12 +624,12 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                       <span className="ml-2 opacity-60 tabular-nums">({globalResults.length})</span>
                     )}
                   </div>
-                  {globalLoading && (
+                  {(globalLoading || !globalSearchReady) && (
                     <div className="flex justify-center py-3">
                       <PixelSpinner className="w-4 h-4 text-(--primary)" />
                     </div>
                   )}
-                  {!globalLoading && globalResults.length === 0 && (
+                  {!globalLoading && globalSearchReady && globalResults.length === 0 && (
                     <p className="px-3 py-2 font-pixel text-[8px] text-(--foreground-muted)/60 italic">
                       No matches across any type
                     </p>
