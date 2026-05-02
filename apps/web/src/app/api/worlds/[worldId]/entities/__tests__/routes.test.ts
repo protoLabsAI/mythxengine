@@ -462,3 +462,146 @@ describe("POST /api/worlds/[worldId]/entities/create", () => {
     expect(res.status).toBe(201);
   });
 });
+
+// ─── Optimistic concurrency (audit #19) ─────────────────────────────────────
+
+describe("Optimistic concurrency on entity routes", () => {
+  function getPackVersion(): number {
+    const row = db
+      .prepare("SELECT compiled_version FROM world_packs WHERE id = ?")
+      .get(WORLD_ID) as { compiled_version: number };
+    return row.compiled_version;
+  }
+
+  it("GET response carries the pack's compiled_version as an ETag header", async () => {
+    const { GET } = await import("../[entityId]/route");
+    const res = await GET(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("ETag")).toMatch(/^"\d+"$/);
+  });
+
+  it("PATCH increments compiled_version on success", async () => {
+    const before = getPackVersion();
+    const { PATCH } = await import("../[entityId]/route");
+    const res = await PATCH(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`, {
+        method: "PATCH",
+        body: JSON.stringify({ playstyle: "Tanky." }),
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(200);
+    expect(getPackVersion()).toBe(before + 1);
+    expect(res.headers.get("ETag")).toBe(`"${before + 1}"`);
+  });
+
+  it("PATCH with matching If-Match succeeds", async () => {
+    const version = getPackVersion();
+    const { PATCH } = await import("../[entityId]/route");
+    const res = await PATCH(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`, {
+        method: "PATCH",
+        headers: { "If-Match": `"${version}"` },
+        body: JSON.stringify({ playstyle: "Cleave master." }),
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(200);
+    expect(getPackVersion()).toBe(version + 1);
+  });
+
+  it("PATCH with stale If-Match returns 412 with current version + entity unchanged", async () => {
+    // Simulate a concurrent write between the client's read and write:
+    // client read at version 0, someone else patched to version 1, then
+    // client tries to PATCH with If-Match: 0 → 412.
+    const startVersion = getPackVersion();
+    db.prepare("UPDATE world_packs SET compiled_version = compiled_version + 1 WHERE id = ?").run(
+      WORLD_ID
+    );
+
+    const { PATCH } = await import("../[entityId]/route");
+    const res = await PATCH(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`, {
+        method: "PATCH",
+        headers: { "If-Match": `"${startVersion}"` },
+        body: JSON.stringify({ playstyle: "Stale." }),
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(412);
+    const body = await res.json();
+    expect(body.expected).toBe(startVersion);
+    expect(body.current).toBe(startVersion + 1);
+    expect(res.headers.get("ETag")).toBe(`"${startVersion + 1}"`);
+
+    // Stored entity unchanged.
+    const stored = readEntity<{ playstyle: string }>("archetypes", "warrior");
+    expect(stored?.playstyle).toBe("Frontline melee.");
+  });
+
+  it("PATCH refuses with 409 when world status is 'generating'", async () => {
+    db.prepare("UPDATE world_packs SET status = 'generating' WHERE id = ?").run(WORLD_ID);
+    const { PATCH } = await import("../[entityId]/route");
+    const res = await PATCH(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`, {
+        method: "PATCH",
+        body: JSON.stringify({ playstyle: "x" }),
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.status).toBe("generating");
+  });
+
+  it("DELETE refuses with 409 when status is 'generating'", async () => {
+    db.prepare("UPDATE world_packs SET status = 'generating' WHERE id = ?").run(WORLD_ID);
+    const { DELETE } = await import("../[entityId]/route");
+    const res = await DELETE(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`, {
+        method: "DELETE",
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(409);
+  });
+
+  it("DELETE with stale If-Match returns 412", async () => {
+    const startVersion = getPackVersion();
+    db.prepare("UPDATE world_packs SET compiled_version = compiled_version + 1 WHERE id = ?").run(
+      WORLD_ID
+    );
+
+    const { DELETE } = await import("../[entityId]/route");
+    const res = await DELETE(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`, {
+        method: "DELETE",
+        headers: { "If-Match": `"${startVersion}"` },
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(412);
+
+    // Entity still exists.
+    expect(readEntity("archetypes", "warrior")).toBeDefined();
+  });
+
+  it("PATCH without If-Match still succeeds (backwards compatible)", async () => {
+    // Clients that don't yet capture ETags should keep working — the
+    // version still increments, but no precondition check fires.
+    const before = getPackVersion();
+    const { PATCH } = await import("../[entityId]/route");
+    const res = await PATCH(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`, {
+        method: "PATCH",
+        body: JSON.stringify({ playstyle: "Compatible." }),
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(200);
+    expect(getPackVersion()).toBe(before + 1);
+  });
+});
