@@ -51,7 +51,7 @@
 
 ## LLM config flow today
 
-```
+```text
 loadLLMConfig(configPath?)
   ├─ explicit configPath param (overwrites cache)
   ├─ $RPG_LLM_CONFIG env
@@ -89,7 +89,7 @@ resolveTierConfig(role, category, configPath?)
 
 **API-key chain** (`packages/agents/src/config/llm-config.ts:161-188`):
 
-```
+```text
 For openai-compatible:
   OPENAI_API_KEY = RPG_LLM_API_KEY_<ROLE>
                 || RPG_LLM_API_KEY_<CATEGORY>
@@ -219,7 +219,7 @@ I'd lean **B** for a self-hosted product — encrypt at rest with a machine-deri
 
 **Create:**
 
-```
+```text
 apps/web/src/components/llm-setup-wizard/
   index.ts
   types.ts                  # reducer + state-machine
@@ -238,7 +238,7 @@ packages/agents/src/config/llm-config-io.ts         # writeLLMConfig, validateLL
 
 **Modify:**
 
-```
+```text
 apps/web/src/components/settings/tabs/AIConfigTab.tsx   # replace stub
 apps/web/src/contexts/SettingsContext.tsx              # add LLM config slice
 apps/web/src/app/(frontend)/page.tsx                   # config-error banner
@@ -308,7 +308,7 @@ The detector is small (~100 lines), batches the availability check into a single
 
 The 4-step provider-first wizard becomes a **detect-first** wizard:
 
-```
+```text
 Step 1: Detection
   ├─ Run AcpDetector — list all CLI agents found on PATH
   ├─ If ≥1 found: present them as cards ("Claude Code", "Qwen Code", ...)
@@ -333,7 +333,7 @@ Most users go Step 1 → done. Power users / users without a CLI installed go th
 
 **New components/code** beyond the original audit:
 
-```
+```text
 apps/desktop/src/keychain.ts                  (Tauri keyring wrapper)
 apps/desktop/src/acp/                         (ports of AionUi's detector + adapter)
   AcpDetector.ts
