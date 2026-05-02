@@ -4,14 +4,15 @@ Guides for MythxEngine — the AI-powered tabletop RPG engine.
 
 ## Contents
 
-| Document                                                                   | Description                                                                                                      |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [Quick Start](./quick-start.md)                                            | Get a minimal server running in 10 minutes                                                                       |
-| [Building MCP Servers](./building-mcp-servers.md)                          | Comprehensive guide to MCP server development                                                                    |
-| [Architecture Patterns](./architecture-patterns.md)                        | Design patterns used in this project                                                                             |
-| [Meta-Progression Roadmap](./meta-progression-roadmap.md)                  | Concept-stage roadmap for cross-run persistence: pack/save/session three-layer model, four-pillar retention loop |
-| [PWA Installability](./pwa/installability.md)                              | Service worker, manifest, and install prompt details                                                             |
-| [Agent Systems Best Practices](./research/agent-systems-best-practices.md) | LangGraph/AI agent design research                                                                               |
+| Document | Description |
+|----------|-------------|
+| [Quick Start](./quick-start.md) | Get a minimal server running in 10 minutes |
+| [Building MCP Servers](./building-mcp-servers.md) | Comprehensive guide to MCP server development |
+| [Architecture Patterns](./architecture-patterns.md) | Design patterns used in this project |
+| [Meta-Progression Roadmap](./meta-progression-roadmap.md) | Concept-stage roadmap for cross-run persistence: pack/save/session three-layer model, four-pillar retention loop |
+| [Dynamic Components + Imagegen Audit](./dynamic-components-audit.md) | Pre-integration audit: chat tool-result rendering, imagegen pipeline, 10-item punch list ordered by leverage |
+| [PWA Installability](./pwa/installability.md) | Service worker, manifest, and install prompt details |
+| [Agent Systems Best Practices](./research/agent-systems-best-practices.md) | LangGraph/AI agent design research |
 
 ## Overview
 
