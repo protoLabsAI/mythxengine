@@ -1,6 +1,67 @@
 import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import { listWorldsMeta, getWorldCompiled } from "@mythxengine/storage";
+import {
+  listWorldsMeta,
+  getWorldCompiled,
+  createWorldStub,
+  updateWorldGeneration,
+  worldExists,
+} from "@mythxengine/storage";
+import { slugify } from "@/lib/world-entities";
+
+const VALID_TIERS = ["small", "medium", "large"] as const;
+type Tier = (typeof VALID_TIERS)[number];
+
+/**
+ * Minimal compiled JSON for a brand-new world. Empty buckets for every
+ * entity type the WorldBrowser knows about — without these the browser's
+ * `compiled[type] ?? {}` fallbacks work, but creating the keys upfront
+ * makes the on-disk shape inspectable and matches what generation
+ * pipelines emit. `meta.contentCounts` starts at zero across the board.
+ */
+function emptyCompiled(opts: { id: string; name: string; tagline: string; tier: Tier }): string {
+  return JSON.stringify({
+    meta: {
+      id: opts.id,
+      name: opts.name,
+      tagline: opts.tagline,
+      version: "0.1.0",
+      aesthetic: { visualStyle: "", tone: "", themes: [], inspirations: [] },
+      settings: {
+        lethality: "medium",
+        magicLevel: "rare",
+        technologyLevel: "medieval",
+        supernaturalPresence: "subtle",
+      },
+      contentCounts: {
+        archetypes: 0,
+        items: 0,
+        monsters: 0,
+        encounters: 0,
+        conditions: 0,
+        locations: 0,
+        npcs: 0,
+        factions: 0,
+      },
+    },
+    archetypes: {},
+    items: {},
+    monsters: {},
+    encounters: {},
+    conditions: {},
+    locations: {},
+    npcs: {},
+    factions: {},
+    situations: {},
+    arcs: {},
+    narrativeGuidance: {
+      openingScenes: [],
+      plotHooks: [],
+      commonConflicts: [],
+      resolutionPatterns: [],
+    },
+  });
+}
 
 interface WorldSummary {
   id: string;
@@ -86,5 +147,86 @@ export async function GET() {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[/api/worlds] Failed:", message);
     return NextResponse.json({ worlds: [], error: "Failed to list worlds" }, { status: 500 });
+  }
+}
+
+/**
+ * POST /api/worlds
+ *
+ * Create a new (empty) world pack from a minimal seed. The id is server-
+ * derived from the slugified name (`-2`, `-3` collision suffixes), never
+ * accepted from the caller — keeps pack ids consistent with how the
+ * generation pipeline names them and prevents id-spoofing.
+ *
+ * Body: `{ name: string, tagline?: string, tier?: "small" | "medium" | "large" }`
+ *
+ * The new pack ships with empty entity buckets so the world-browser UI
+ * can render it immediately; users fill it in via the entity CRUD routes
+ * or the generation pipeline.
+ *
+ * Status defaults to "draft". Use the existing /import or generation
+ * routes for non-empty creation.
+ */
+export async function POST(request: Request) {
+  let body: { name?: unknown; tagline?: unknown; tier?: unknown };
+  try {
+    const parsed = await request.json();
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Body must be a JSON object" }, { status: 400 });
+    }
+    body = parsed as typeof body;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  if (typeof body.name !== "string" || body.name.trim().length === 0) {
+    return NextResponse.json(
+      { error: "`name` is required and must be non-empty" },
+      { status: 400 }
+    );
+  }
+
+  const tier = (body.tier as string | undefined) ?? "medium";
+  if (!VALID_TIERS.includes(tier as Tier)) {
+    return NextResponse.json(
+      { error: `\`tier\` must be one of: ${VALID_TIERS.join(", ")}` },
+      { status: 400 }
+    );
+  }
+
+  const tagline = typeof body.tagline === "string" ? body.tagline : "";
+  const name = body.name.trim();
+
+  try {
+    const db = getSharedDb();
+
+    // Resolve a unique slug-id. Fall back to a name-based suffix if the
+    // base slug exists; if slugification yields nothing usable (eg. the
+    // name is pure emoji), reject — pack ids ship in URLs and storage
+    // paths and need to be readable.
+    const baseId = slugify(name);
+    if (!baseId) {
+      return NextResponse.json(
+        { error: "`name` must contain at least one alphanumeric character" },
+        { status: 400 }
+      );
+    }
+    let id = baseId;
+    let n = 2;
+    while (worldExists(db, id)) {
+      id = `${baseId}-${n}`;
+      n += 1;
+    }
+
+    createWorldStub(db, id, name, { tier, status: "draft", tagline });
+    updateWorldGeneration(db, id, {
+      status: "draft",
+      compiled: emptyCompiled({ id, name, tagline, tier: tier as Tier }),
+    });
+
+    return NextResponse.json({ id, name, tagline, tier, status: "draft" }, { status: 201 });
+  } catch (err) {
+    console.error("[/api/worlds] POST failed:", err);
+    return NextResponse.json({ error: "Failed to create world" }, { status: 500 });
   }
 }

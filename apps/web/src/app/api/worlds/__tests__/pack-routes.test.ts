@@ -1,0 +1,329 @@
+/**
+ * Integration tests for the world-pack-level CRUD routes.
+ *
+ * Same pattern as the entity routes test: per-test in-memory SQLite,
+ * dynamic-imports the route handlers after stubbing the env vars they
+ * read at module-init.
+ *
+ * Coverage:
+ *   - POST /api/worlds — create empty pack from a name; slug-id derived
+ *     server-side; collision auto-suffix; rejects empty name; rejects
+ *     unsluggable name; rejects bad tier
+ *   - DELETE /api/worlds/[worldId] — 404 when missing; 409 when sessions
+ *     reference the pack; ?cascade=true deletes pack + sessions; deletes
+ *     unreferenced packs cleanly
+ *   - POST /api/worlds/[worldId]/duplicate — copies compiled JSON under
+ *     a new id; rewrites meta.id/name/tagline; default name appends
+ *     "(copy)"; collision auto-suffix; original untouched
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import Database from "better-sqlite3";
+import { mkdtempSync, rmSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+
+let tmpDir: string;
+let dbPath: string;
+let db: Database.Database;
+
+beforeEach(async () => {
+  tmpDir = mkdtempSync(join(tmpdir(), "mythx-pack-route-test-"));
+  dbPath = join(tmpDir, "test.db");
+
+  vi.stubEnv("MYTHX_DB_PATH", dbPath);
+  vi.stubEnv("RPG_MCP_DATA_DIR", tmpDir);
+  vi.resetModules();
+
+  const { getDb } = await import("@mythxengine/storage");
+  db = getDb(dbPath);
+});
+
+afterEach(async () => {
+  const { closeSqliteConnections } = await import("@mythxengine/storage");
+  closeSqliteConnections();
+  rmSync(tmpDir, { recursive: true, force: true });
+  vi.unstubAllEnvs();
+});
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+
+function makeRequest(url: string, init?: RequestInit): Request {
+  return new Request(url, init);
+}
+
+function makeParams<T extends Record<string, string>>(values: T): { params: Promise<T> } {
+  return { params: Promise.resolve(values) };
+}
+
+function seedWorld(id: string, name: string, compiled: Record<string, unknown> = {}) {
+  const fullCompiled = {
+    meta: { id, name, tagline: `${name} tagline`, version: "0.1.0" },
+    archetypes: {},
+    locations: {},
+    npcs: {},
+    monsters: {},
+    items: {},
+    encounters: {},
+    conditions: {},
+    factions: {},
+    situations: {},
+    arcs: {},
+    ...compiled,
+  };
+  db.prepare(
+    `INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, name, `${name} tagline`, "medium", "draft", JSON.stringify(fullCompiled), "now", "now");
+}
+
+function seedSession(sessionId: string, worldPackId: string) {
+  db.prepare(
+    `INSERT INTO sessions (id, name, world_pack_id, state, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(sessionId, `Session ${sessionId}`, worldPackId, "{}", "now", "now");
+}
+
+function readPackRow(packId: string) {
+  return db.prepare("SELECT * FROM world_packs WHERE id = ?").get(packId) as
+    | { id: string; name: string; compiled: string; status: string }
+    | undefined;
+}
+
+// ─── POST /api/worlds ──────────────────────────────────────────────────────
+
+describe("POST /api/worlds (create empty pack)", () => {
+  it("creates a pack with a server-derived slug id", async () => {
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "Captain's Ledger" }),
+      })
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.id).toBe("captain-s-ledger");
+    expect(body.name).toBe("Captain's Ledger");
+
+    const row = readPackRow(body.id);
+    expect(row).toBeDefined();
+    expect(row?.status).toBe("draft");
+
+    // Compiled JSON has empty entity buckets, ready for the world-browser.
+    const compiled = JSON.parse(row!.compiled);
+    expect(compiled.meta.id).toBe(body.id);
+    expect(compiled.archetypes).toEqual({});
+    expect(compiled.locations).toEqual({});
+  });
+
+  it("auto-suffixes when the slug collides", async () => {
+    seedWorld("the-old-watch", "The Old Watch");
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "The Old Watch" }),
+      })
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.id).toBe("the-old-watch-2");
+  });
+
+  it("rejects an empty name", async () => {
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "   " }),
+      })
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("rejects a name with no alphanumerics (un-sluggable)", async () => {
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "★★★" }),
+      })
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("rejects an invalid tier", async () => {
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "World", tier: "huge" }),
+      })
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("rejects a non-object body", async () => {
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify(["not", "an", "object"]),
+      })
+    );
+    expect(res.status).toBe(400);
+  });
+});
+
+// ─── DELETE /api/worlds/[worldId] ──────────────────────────────────────────
+
+describe("DELETE /api/worlds/[worldId]", () => {
+  it("returns 404 when the world does not exist", async () => {
+    const { DELETE } = await import("../[worldId]/route");
+    const res = await DELETE(
+      makeRequest("http://t/api/worlds/nope", { method: "DELETE" }),
+      makeParams({ worldId: "nope" })
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("deletes an unreferenced pack", async () => {
+    seedWorld("alpha", "Alpha");
+    const { DELETE } = await import("../[worldId]/route");
+    const res = await DELETE(
+      makeRequest("http://t/api/worlds/alpha", { method: "DELETE" }),
+      makeParams({ worldId: "alpha" })
+    );
+    expect(res.status).toBe(200);
+    expect(readPackRow("alpha")).toBeUndefined();
+  });
+
+  it("refuses (409) when sessions reference the pack", async () => {
+    seedWorld("alpha", "Alpha");
+    seedSession("sess-1", "alpha");
+    seedSession("sess-2", "alpha");
+
+    const { DELETE } = await import("../[worldId]/route");
+    const res = await DELETE(
+      makeRequest("http://t/api/worlds/alpha", { method: "DELETE" }),
+      makeParams({ worldId: "alpha" })
+    );
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.sessions).toHaveLength(2);
+    expect(body.sessions.map((s: { id: string }) => s.id).sort()).toEqual(["sess-1", "sess-2"]);
+
+    // Pack still exists — refusal, not partial.
+    expect(readPackRow("alpha")).toBeDefined();
+  });
+
+  it("?cascade=true deletes the pack and its sessions", async () => {
+    seedWorld("alpha", "Alpha");
+    seedSession("sess-1", "alpha");
+    seedSession("sess-2", "alpha");
+
+    const { DELETE } = await import("../[worldId]/route");
+    const res = await DELETE(
+      makeRequest("http://t/api/worlds/alpha?cascade=true", { method: "DELETE" }),
+      makeParams({ worldId: "alpha" })
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.cascaded).toBe(true);
+    expect(body.sessionsDeleted).toBe(2);
+
+    expect(readPackRow("alpha")).toBeUndefined();
+    const remainingSessions = db
+      .prepare("SELECT id FROM sessions WHERE world_pack_id = ?")
+      .all("alpha");
+    expect(remainingSessions).toEqual([]);
+  });
+});
+
+// ─── POST /api/worlds/[worldId]/duplicate ──────────────────────────────────
+
+describe("POST /api/worlds/[worldId]/duplicate", () => {
+  it("returns 404 when the source world does not exist", async () => {
+    const { POST } = await import("../[worldId]/duplicate/route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds/nope/duplicate", { method: "POST" }),
+      makeParams({ worldId: "nope" })
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("duplicates with a default name '<original> (copy)'", async () => {
+    seedWorld("alpha", "Alpha", { archetypes: { warrior: { id: "warrior", name: "Warrior" } } });
+
+    const { POST } = await import("../[worldId]/duplicate/route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds/alpha/duplicate", {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+      makeParams({ worldId: "alpha" })
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.name).toBe("Alpha (copy)");
+    expect(body.id).toBe("alpha-copy");
+    expect(body.sourceId).toBe("alpha");
+
+    // Compiled JSON copied + meta rewritten to point at new pack.
+    const newRow = readPackRow(body.id);
+    const newCompiled = JSON.parse(newRow!.compiled);
+    expect(newCompiled.meta.id).toBe("alpha-copy");
+    expect(newCompiled.meta.name).toBe("Alpha (copy)");
+    expect(newCompiled.archetypes.warrior.name).toBe("Warrior");
+
+    // Original pack unchanged.
+    const origCompiled = JSON.parse(readPackRow("alpha")!.compiled);
+    expect(origCompiled.meta.id).toBe("alpha");
+    expect(origCompiled.meta.name).toBe("Alpha");
+  });
+
+  it("uses caller-supplied name when provided", async () => {
+    seedWorld("alpha", "Alpha");
+    const { POST } = await import("../[worldId]/duplicate/route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds/alpha/duplicate", {
+        method: "POST",
+        body: JSON.stringify({ name: "Alpha Prime" }),
+      }),
+      makeParams({ worldId: "alpha" })
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.id).toBe("alpha-prime");
+    expect(body.name).toBe("Alpha Prime");
+  });
+
+  it("auto-suffixes the new id on collision", async () => {
+    seedWorld("alpha", "Alpha");
+    seedWorld("alpha-copy", "Pre-existing");
+
+    const { POST } = await import("../[worldId]/duplicate/route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds/alpha/duplicate", { method: "POST" }),
+      makeParams({ worldId: "alpha" })
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.id).toBe("alpha-copy-2");
+  });
+
+  it("accepts an empty body (no JSON parsing needed)", async () => {
+    seedWorld("alpha", "Alpha");
+    const { POST } = await import("../[worldId]/duplicate/route");
+    // Build a request with content-length: 0
+    const req = new Request("http://t/api/worlds/alpha/duplicate", {
+      method: "POST",
+      headers: { "content-length": "0" },
+    });
+    const res = await POST(req, makeParams({ worldId: "alpha" }));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.name).toBe("Alpha (copy)");
+  });
+});
