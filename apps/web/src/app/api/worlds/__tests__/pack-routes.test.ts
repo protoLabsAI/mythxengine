@@ -164,6 +164,24 @@ describe("POST /api/worlds (create empty pack)", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns Zod-style field-level issues on validation failure", async () => {
+    // The body is parsed via CreateWorldBodySchema; failures should
+    // surface a structured `issues` array so clients can highlight the
+    // offending field rather than guessing from a single error string.
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "", tier: "huge" }),
+      })
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(Array.isArray(body.issues)).toBe(true);
+    const paths = body.issues.map((i: { path: string }) => i.path);
+    expect(paths).toContain("name");
+  });
+
   it("rejects a non-object body", async () => {
     const { POST } = await import("../route");
     const res = await POST(
@@ -331,6 +349,35 @@ describe("POST /api/worlds/[worldId]/duplicate", () => {
     const body = await res.json();
     expect(body.id).toBe("alpha-prime");
     expect(body.name).toBe("Alpha Prime");
+  });
+
+  it("refuses (409) when the source pack has malformed meta", async () => {
+    // sourceCompiled.meta must be a plain object — not a string, array,
+    // or null — otherwise the meta-rewrite would corrupt the duplicate.
+    // 409 (not 500) so the caller sees this as "source pack unfit to
+    // fork", not a server bug.
+    db.prepare(
+      `INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      "broken",
+      "Broken",
+      "x",
+      "medium",
+      "draft",
+      JSON.stringify({ meta: "not an object" }),
+      "now",
+      "now"
+    );
+
+    const { POST } = await import("../[worldId]/duplicate/route");
+    const res = await POST(
+      makeRequest("http://t/api/worlds/broken/duplicate", { method: "POST" }),
+      makeParams({ worldId: "broken" })
+    );
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.error).toMatch(/malformed meta/i);
   });
 
   it("auto-suffixes the new id on collision", async () => {

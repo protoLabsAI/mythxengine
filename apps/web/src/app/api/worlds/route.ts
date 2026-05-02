@@ -1,10 +1,24 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
 import { listWorldsMeta, getWorldCompiled, worldExists } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
 
 const VALID_TIERS = ["small", "medium", "large"] as const;
 type Tier = (typeof VALID_TIERS)[number];
+
+/**
+ * Body schema for POST /api/worlds. Centralized so the same validation
+ * fires on bad name (empty), bad tier (out-of-enum), and unknown fields.
+ * `name` is trimmed and required non-empty; `tagline` defaults to ""
+ * so the route handler doesn't deal with undefined; `tier` defaults to
+ * "medium" matching the storage stub.
+ */
+const CreateWorldBodySchema = z.object({
+  name: z.string().trim().min(1, "name is required and must be non-empty"),
+  tagline: z.string().default(""),
+  tier: z.enum(VALID_TIERS).default("medium"),
+});
 
 /**
  * Minimal compiled JSON for a brand-new world. Empty buckets for every
@@ -162,34 +176,33 @@ export async function GET() {
  * routes for non-empty creation.
  */
 export async function POST(request: Request) {
-  let body: { name?: unknown; tagline?: unknown; tier?: unknown };
+  let raw: unknown;
   try {
-    const parsed = await request.json();
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return NextResponse.json({ error: "Body must be a JSON object" }, { status: 400 });
-    }
-    body = parsed as typeof body;
+    raw = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  if (typeof body.name !== "string" || body.name.trim().length === 0) {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return NextResponse.json({ error: "Body must be a JSON object" }, { status: 400 });
+  }
+
+  const parsed = CreateWorldBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    // Surface the first issue's message — Zod's full issue list is
+    // available under `issues` for callers who want field-level detail.
     return NextResponse.json(
-      { error: "`name` is required and must be non-empty" },
+      {
+        error: parsed.error.issues[0]?.message ?? "Invalid request body",
+        issues: parsed.error.issues.map((i) => ({
+          path: i.path.join("."),
+          message: i.message,
+        })),
+      },
       { status: 400 }
     );
   }
-
-  const tier = (body.tier as string | undefined) ?? "medium";
-  if (!VALID_TIERS.includes(tier as Tier)) {
-    return NextResponse.json(
-      { error: `\`tier\` must be one of: ${VALID_TIERS.join(", ")}` },
-      { status: 400 }
-    );
-  }
-
-  const tagline = typeof body.tagline === "string" ? body.tagline : "";
-  const name = body.name.trim();
+  const { name, tagline, tier } = parsed.data;
 
   try {
     const db = getSharedDb();

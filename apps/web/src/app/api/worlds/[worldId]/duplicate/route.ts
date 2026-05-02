@@ -73,6 +73,24 @@ export async function POST(request: Request, { params }: RouteParams) {
       );
     }
 
+    // Sanity-check the source's `meta` block. We don't require a fully-
+    // valid WorldMetaSchema (the generation pipeline produces
+    // intermediate states with missing fields), but we DO require meta
+    // to be an object — otherwise the meta-rewrite below would corrupt
+    // the duplicate. Surface as 409 so the caller knows the source pack
+    // is unfit to fork without forcing a 500.
+    if (
+      sourceCompiled.meta !== undefined &&
+      (typeof sourceCompiled.meta !== "object" ||
+        sourceCompiled.meta === null ||
+        Array.isArray(sourceCompiled.meta))
+    ) {
+      return NextResponse.json(
+        { error: `World '${worldId}' has malformed meta — cannot duplicate` },
+        { status: 409 }
+      );
+    }
+
     const newName =
       typeof body.name === "string" && body.name.trim().length > 0
         ? body.name.trim()
