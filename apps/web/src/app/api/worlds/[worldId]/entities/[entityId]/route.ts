@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { getDb, getWorldCompiled, updateWorldGeneration } from "@mythxengine/storage";
+import {
+  getDb,
+  getWorldCompiled,
+  getWorldVersionInfo,
+  updateWorldGeneration,
+  updateWorldGenerationIfVersion,
+} from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
 import {
@@ -13,9 +19,12 @@ type RouteParams = { params: Promise<{ worldId: string; entityId: string }> };
 
 /**
  * GET /api/worlds/[worldId]/entities/[entityId]?type=archetypes
- * Fetch a single entity by ID. (Image hydration is handled by the list
- * route; single-entity fetches are used by editors that already have
- * media URLs from the list response.)
+ *
+ * Fetch a single entity by ID. Response includes an `ETag` header
+ * carrying the world pack's `compiled_version`; clients capture it and
+ * send it back as `If-Match` on PATCH/DELETE so concurrent writes
+ * (eg. from the generation pipeline) are detected and rejected with
+ * 412 Precondition Failed instead of silently overwriting edits.
  */
 export async function GET(request: Request, { params }: RouteParams) {
   const { worldId, entityId } = await params;
@@ -51,11 +60,28 @@ export async function GET(request: Request, { params }: RouteParams) {
       );
     }
 
-    return NextResponse.json(entity);
+    const versionInfo = getWorldVersionInfo(db, worldId);
+    const headers: Record<string, string> = {};
+    if (versionInfo) {
+      headers.ETag = `"${versionInfo.version}"`;
+    }
+    return NextResponse.json(entity, { headers });
   } catch (err) {
     console.error(`[/api/worlds/${worldId}/entities/${entityId}] GET Error:`, err);
     return NextResponse.json({ error: "Failed to fetch entity" }, { status: 500 });
   }
+}
+
+/**
+ * Parse a strong ETag from an `If-Match` header into a numeric version.
+ * Accepts both `"42"` (RFC 7232 strong) and bare `42` (lenient — clients
+ * that don't quote). Returns null if absent or unparseable.
+ */
+function parseIfMatchVersion(headerValue: string | null): number | null {
+  if (!headerValue) return null;
+  const trimmed = headerValue.trim().replace(/^W\//, "").replace(/^"|"$/g, "");
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 /**
@@ -96,9 +122,17 @@ function deepMerge(
  *    entity's self-reference.
  * 2. The merged result is validated against the entity schema. Writes
  *    that would produce an invalid entity are rejected with a 400 and
- *    field-level errors (unless the *existing* entity was already
- *    invalid, in which case we tolerate the patch since it's not making
- *    things worse — protects in-flight schema migrations).
+ *    field-level errors. (Greenfield — no legacy tolerance.)
+ * 3. Optimistic concurrency: if `If-Match` is supplied, the version is
+ *    checked against the pack's `compiled_version` at write time. A
+ *    mismatch returns 412 Precondition Failed with the current version,
+ *    so a UI can re-fetch and offer a merge instead of silently
+ *    overwriting concurrent edits (eg. from the generation pipeline).
+ *    Without `If-Match`, writes proceed unconditionally — keeps
+ *    backwards compatibility with clients not yet sending the header.
+ * 4. Status gate: when the world's status is "generating", PATCH
+ *    returns 409 immediately — generation will overwrite the compiled
+ *    blob at the end and the user's edit would be lost.
  */
 export async function PATCH(request: Request, { params }: RouteParams) {
   const { worldId, entityId } = await params;
@@ -108,6 +142,8 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   if (!isEntityType(type)) {
     return NextResponse.json(invalidTypeError(type), { status: 400 });
   }
+
+  const ifMatch = parseIfMatchVersion(request.headers.get("If-Match"));
 
   let body: Record<string, unknown>;
   try {
@@ -126,8 +162,23 @@ export async function PATCH(request: Request, { params }: RouteParams) {
 
   try {
     const db = getDb(DB_PATH);
-    const compiledJson = getWorldCompiled(db, worldId);
 
+    // Status + version probe — single-row read. Cheap.
+    const versionInfo = getWorldVersionInfo(db, worldId);
+    if (!versionInfo) {
+      return NextResponse.json({ error: "World not found" }, { status: 404 });
+    }
+    if (versionInfo.status === "generating") {
+      return NextResponse.json(
+        {
+          error: "World is currently being generated — edits would be overwritten",
+          status: versionInfo.status,
+        },
+        { status: 409 }
+      );
+    }
+
+    const compiledJson = getWorldCompiled(db, worldId);
     if (!compiledJson) {
       return NextResponse.json({ error: "World not found" }, { status: 404 });
     }
@@ -173,9 +224,38 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     entities[entityId] = merged;
     compiled[type] = entities;
 
-    updateWorldGeneration(db, worldId, { compiled: JSON.stringify(compiled) });
+    // If the client supplied If-Match, do a conditional update; on
+    // mismatch return 412 with the current version so they can refetch
+    // and retry. Without If-Match, fall back to unconditional update
+    // (with version still incrementing) — keeps the route compatible
+    // with clients that don't yet capture ETags.
+    if (ifMatch !== null) {
+      const ok = updateWorldGenerationIfVersion(db, worldId, ifMatch, {
+        compiled: JSON.stringify(compiled),
+      });
+      if (!ok) {
+        const fresh = getWorldVersionInfo(db, worldId);
+        return NextResponse.json(
+          {
+            error: "Version mismatch — pack changed since you read it",
+            expected: ifMatch,
+            current: fresh?.version ?? null,
+            hint: "Re-fetch the entity, re-apply your changes, and retry with the new ETag.",
+          },
+          {
+            status: 412,
+            headers: fresh ? { ETag: `"${fresh.version}"` } : {},
+          }
+        );
+      }
+    } else {
+      updateWorldGeneration(db, worldId, { compiled: JSON.stringify(compiled) });
+    }
 
-    return NextResponse.json(merged);
+    const fresh = getWorldVersionInfo(db, worldId);
+    return NextResponse.json(merged, {
+      headers: fresh ? { ETag: `"${fresh.version}"` } : {},
+    });
   } catch (err) {
     console.error(`[/api/worlds/${worldId}/entities/${entityId}] PATCH Error:`, err);
     return NextResponse.json({ error: "Failed to update entity" }, { status: 500 });
@@ -208,10 +288,29 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     return NextResponse.json(invalidTypeError(type), { status: 400 });
   }
 
+  const ifMatch = parseIfMatchVersion(request.headers.get("If-Match"));
+
   try {
     const db = getDb(DB_PATH);
-    const compiledJson = getWorldCompiled(db, worldId);
 
+    // Status + version probe — same gate as PATCH so deletes during
+    // generation can't be silently overwritten when the workflow stamps
+    // its final compiled blob.
+    const versionInfo = getWorldVersionInfo(db, worldId);
+    if (!versionInfo) {
+      return NextResponse.json({ error: "World not found" }, { status: 404 });
+    }
+    if (versionInfo.status === "generating") {
+      return NextResponse.json(
+        {
+          error: "World is currently being generated — deletes would be overwritten",
+          status: versionInfo.status,
+        },
+        { status: 409 }
+      );
+    }
+
+    const compiledJson = getWorldCompiled(db, worldId);
     if (!compiledJson) {
       return NextResponse.json({ error: "World not found" }, { status: 404 });
     }
@@ -249,9 +348,33 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     delete entities[entityId];
     compiled[type] = entities;
 
-    updateWorldGeneration(db, worldId, { compiled: JSON.stringify(compiled) });
+    if (ifMatch !== null) {
+      const ok = updateWorldGenerationIfVersion(db, worldId, ifMatch, {
+        compiled: JSON.stringify(compiled),
+      });
+      if (!ok) {
+        const fresh = getWorldVersionInfo(db, worldId);
+        return NextResponse.json(
+          {
+            error: "Version mismatch — pack changed since you read it",
+            expected: ifMatch,
+            current: fresh?.version ?? null,
+          },
+          {
+            status: 412,
+            headers: fresh ? { ETag: `"${fresh.version}"` } : {},
+          }
+        );
+      }
+    } else {
+      updateWorldGeneration(db, worldId, { compiled: JSON.stringify(compiled) });
+    }
 
-    return NextResponse.json({ ok: true, forced: force });
+    const fresh = getWorldVersionInfo(db, worldId);
+    return NextResponse.json(
+      { ok: true, forced: force },
+      { headers: fresh ? { ETag: `"${fresh.version}"` } : {} }
+    );
   } catch (err) {
     console.error(`[/api/worlds/${worldId}/entities/${entityId}] DELETE Error:`, err);
     return NextResponse.json({ error: "Failed to delete entity" }, { status: 500 });

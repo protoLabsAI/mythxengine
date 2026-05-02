@@ -20,7 +20,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_world_pack_id ON sessions(world_pack_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_updated_at ON sessions(updated_at);
 
--- World Packs: generated world content
+-- World Packs: generated world content.
+-- compiled_version: monotonically incremented on every compiled-blob
+-- write. Drives optimistic concurrency on entity CRUD: clients capture
+-- the version when they read, send it back as If-Match on PATCH/DELETE,
+-- and a mismatch returns 412 Precondition Failed instead of silently
+-- overwriting concurrent edits (eg. from the generation pipeline).
 CREATE TABLE IF NOT EXISTS world_packs (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -28,6 +33,7 @@ CREATE TABLE IF NOT EXISTS world_packs (
   tier TEXT DEFAULT 'medium',
   status TEXT NOT NULL DEFAULT 'draft',
   compiled TEXT,
+  compiled_version INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -81,9 +87,38 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_acts_one_active ON acts(session_id) WHERE 
 `;
 
 /**
+ * Idempotent migrations applied after the base schema. Each entry is
+ * an ALTER (or other change) that may have been added after the table
+ * was first created. We catch "duplicate column" / "already exists"
+ * errors so re-running on a current DB is a no-op.
+ *
+ * SQLite has no `ADD COLUMN IF NOT EXISTS`, so this catch-and-swallow
+ * pattern is the standard workaround.
+ */
+const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
+  {
+    description: "world_packs.compiled_version (audit #19 — optimistic concurrency)",
+    sql: "ALTER TABLE world_packs ADD COLUMN compiled_version INTEGER NOT NULL DEFAULT 0",
+  },
+];
+
+/**
  * Initialize all tables and indexes.
  * Safe to call multiple times (uses IF NOT EXISTS).
  */
 export function initializeSchema(db: Database.Database): void {
   db.exec(SCHEMA_SQL);
+  for (const m of MIGRATIONS) {
+    try {
+      db.exec(m.sql);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      // SQLite throws "duplicate column name" on ADD COLUMN when the
+      // column already exists. Anything else is a real failure and
+      // should propagate so deploys catch it.
+      if (!/duplicate column|already exists/i.test(msg)) {
+        throw err;
+      }
+    }
+  }
 }
