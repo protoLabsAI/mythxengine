@@ -16,9 +16,11 @@ import {
   registerProgressPublisher,
   unregisterProgressPublisher,
 } from "@mythxengine/agents";
+import { generateWorldImagesTool } from "@mythxengine/tools";
 import type { WorldContentPack } from "@mythxengine/worlds";
 
 import { DB_PATH } from "@/lib/data-paths";
+import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 
 // Request body validation schema
 const RunRequestSchema = z.object({
@@ -207,19 +209,49 @@ async function runWorldGeneration(
         status: "generating", // Keep as generating so user can retry
       });
     } else if (result.worldPack) {
-      // Success - save the world pack
+      // Workflow text content done — persist before image bake so the bake
+      // tool can read the pack via ctx.worldPacks.get(packId).
       console.log(`[generate/run] Workflow completed for ${packId}`);
       const worldPack = result.worldPack as WorldContentPack;
 
       updateWorldsDoc(packId, {
         name: worldPack.meta.name,
         tagline: worldPack.meta.tagline,
-        generationPhase: "complete",
-        generationProgress: 100,
+        generationPhase: "imagebake",
+        generationProgress: 90,
         status: "draft",
         compiled: worldPack,
       });
+      await publishProgress(packId, "imagebake", 90, "Generating images for world entities...");
 
+      // Image bake — generates portraits/scenes/icons/banners for every entity.
+      // Best-effort: a bake failure does NOT block world delivery — text content
+      // still ships; the world-browser falls back to placeholder rendering.
+      try {
+        const ctx = createSqliteToolContext();
+        const bakeResult = await generateWorldImagesTool.handler(
+          {
+            packId,
+            entityTypes: ["archetype", "npc", "monster", "location", "item", "faction"],
+          },
+          ctx
+        );
+        console.log(
+          `[generate/run] Image bake done for ${packId}: ` +
+            `${bakeResult.generated} generated, ${bakeResult.cached} cached, ` +
+            `${bakeResult.failed} failed`
+        );
+      } catch (err) {
+        console.warn(
+          `[generate/run] Image bake failed for ${packId} (continuing without images):`,
+          err instanceof Error ? err.message : err
+        );
+      }
+
+      updateWorldsDoc(packId, {
+        generationPhase: "complete",
+        generationProgress: 100,
+      });
       await publishProgress(packId, "complete", 100, "World generation complete!", {
         name: worldPack.meta.name,
         contentCounts: worldPack.meta.contentCounts,
