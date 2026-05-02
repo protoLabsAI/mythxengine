@@ -1,5 +1,19 @@
 /**
- * Next.js Instrumentation — registers Langfuse OTel span processor
+ * Next.js Instrumentation — registers Langfuse OTel span processor.
+ *
+ * The default `LangfuseSpanProcessor` filter (`isDefaultExportSpan`)
+ * silently drops spans unless they (a) come from the `langfuse-sdk`
+ * tracer, (b) carry a `gen_ai.*` attribute, or (c) come from a known
+ * LLM instrumentation scope (`ai`, `langsmith`, `openinference`,
+ * `opentelemetry.instrumentation.anthropic`, …). Our world-gen
+ * telemetry uses tracer name `@mythxengine/agents/world-gen`, which
+ * matches none of those — so we install a custom `shouldExportSpan`
+ * that whitelists our tracer scope in addition to the defaults.
+ *
+ * Without this, the parent `world-gen:run` span never reaches Langfuse
+ * and the LangChain-auto-instrumented `ChatOpenAI` children end up
+ * under a ghost-parent reference. Trace appears nameless, sessionId
+ * is null. Found while smoke-testing PR #273.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
@@ -15,6 +29,35 @@ export async function register() {
           publicKey,
           secretKey,
           baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
+          shouldExportSpan: ({ otelSpan }) => {
+            const scope = otelSpan.instrumentationScope?.name ?? "";
+            const attrs = otelSpan.attributes ?? {};
+
+            // Whitelist our own tracer scopes (world-gen telemetry,
+            // future agent telemetry under @mythxengine/*).
+            if (scope.startsWith("@mythxengine/")) return true;
+
+            // Anything explicitly marked as a Langfuse observation
+            // (langfuse.observation.type set on the span) is in.
+            if (attrs["langfuse.observation.type"] != null) return true;
+
+            // Default Langfuse filters: gen_ai semconv + known LLM
+            // instrumentation scopes (langsmith, openinference, etc.).
+            if (Object.keys(attrs).some((k) => k.startsWith("gen_ai."))) return true;
+            const knownScopes = [
+              "langfuse-sdk",
+              "agent_framework",
+              "ai",
+              "haystack",
+              "langsmith",
+              "litellm",
+              "openinference",
+              "opentelemetry.instrumentation.anthropic",
+              "strands-agents",
+              "vllm",
+            ];
+            return knownScopes.some((p) => scope === p || scope.startsWith(`${p}.`));
+          },
         });
 
         const provider = new NodeTracerProvider({

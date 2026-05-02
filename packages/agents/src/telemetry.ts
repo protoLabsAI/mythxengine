@@ -10,17 +10,36 @@
  *
  * Why OTel directly instead of `@langfuse/langchain` callback handlers:
  * - Single source of truth for trace structure. Per-node LangChain
- *   handlers emit independent traces (10 siblings per run). OTel
+ *   handlers emit independent traces (11 siblings per run). OTel
  *   context propagation auto-nests child spans under a parent.
  * - Pattern matches `~/dev/protocli/packages/core/src/telemetry/turnSpanContext.ts`
  *   — the protocli turn-span model. Proven over there.
  * - Langfuse renders gen_ai semconv attributes natively, so the
  *   per-LLM-call data still surfaces in the UI without LangChain.
+ *
+ * IMPORTANT — Langfuse span filtering:
+ * `LangfuseSpanProcessor` drops spans by default unless they (a) come
+ * from the `langfuse-sdk` tracer, (b) carry any `gen_ai.*` attribute,
+ * or (c) come from a known LLM instrumentation scope. Our tracer name
+ * `@mythxengine/agents/world-gen` matches none of those, so every
+ * span we emit MUST set the `langfuse.observation.type` attribute
+ * (which the host's `shouldExportSpan` filter at
+ * `apps/web/src/instrumentation.ts` recognizes as "we want this").
+ * Without it the parent span is silently dropped and the LLM children
+ * end up under a ghost-parent reference, which causes Langfuse to
+ * synthesize a nameless trace with `sessionId: null`.
  */
 
 import { trace, SpanStatusCode, type Attributes, type Span } from "@opentelemetry/api";
 
 const tracer = trace.getTracer("@mythxengine/agents/world-gen", "0.1.0");
+
+// Langfuse OTel attribute keys (mirror of `LangfuseOtelSpanAttributes`
+// from `@langfuse/core`). Inlined to avoid a new dep on `@langfuse/core`
+// from `@mythxengine/agents`.
+const LF_OBSERVATION_TYPE = "langfuse.observation.type";
+const LF_TRACE_NAME = "langfuse.trace.name";
+const LF_TRACE_SESSION_ID_COMPAT = "langfuse.session.id";
 
 /** Common metadata shape for phase + LLM spans. */
 export interface SpanMetadata {
@@ -45,7 +64,9 @@ export async function withWorldGenSpan<T>(
     "world-gen:run",
     {
       attributes: {
-        "langfuse.session.id": packId,
+        [LF_OBSERVATION_TYPE]: "span",
+        [LF_TRACE_NAME]: `world-gen ${packId}`,
+        [LF_TRACE_SESSION_ID_COMPAT]: packId,
         "world.pack_id": packId,
         ...attrs,
       },
@@ -82,6 +103,11 @@ export async function withLLMSpan<T>(
     spanName,
     {
       attributes: {
+        // "generation" tells Langfuse to render this as an LLM call observation
+        // (so token usage + cost columns light up). The downstream LangChain
+        // auto-instrumented `ChatOpenAI` span nests under this and provides
+        // the prompt/response payload.
+        [LF_OBSERVATION_TYPE]: "generation",
         "world.phase": metadata.phase,
         ...(metadata.tier != null && { "world.tier": metadata.tier }),
         ...(metadata.attempt != null && { "world.attempt": metadata.attempt }),
@@ -158,6 +184,7 @@ export async function withImageBakeSpan<T>(
     "world-gen:imagebake",
     {
       attributes: {
+        [LF_OBSERVATION_TYPE]: "span",
         "world.phase": "imagebake",
         "world.pack_id": packId,
       },
