@@ -4,6 +4,8 @@
 > **Branch:** `docs/onboarding-llm-config-audit`
 > **Purpose:** Map the current LLM-config + first-run experience and propose a setup wizard + settings UI to replace the env-var-and-edit-a-json-file workflow.
 
+> **Update (KJ inputs):** the deliverable is an Electron-bundled desktop app (`apps/desktop/`, dual Tauri + Electron build artifacts present). And we want to support **ACP** (Agent Client Protocol) detection of installed CLI agents — modeled after `~/dev/AionUi`'s pattern. Both reshape the wizard substantially. New "Desktop bundle constraints" + "ACP detection" sections appended below; all earlier sections still apply with the constraints noted.
+
 ## Executive summary
 
 - **Settings UI scaffolding exists and works**: `SettingsOverlay` + tabs for Display, Audio, AI Config, Session. Persists to localStorage under `rpg-mcp-settings`. **But**: the `AIConfigTab` is a UI stub — hardcoded model dropdowns (`gpt-4`, `claude-3`, etc), no binding to the real `llm-config.json` resolution chain.
@@ -254,3 +256,116 @@ packages/agents/src/config/llm-config-schema.ts        # export resetConfigCache
 **Phase 3 (later, when ready to harden):** items 8–10. Encryption, per-role overrides, import/export.
 
 The Phase 1 work is the highest leverage by a wide margin — it's what makes the product installable by anyone other than us.
+
+## Update: desktop bundle constraints
+
+`apps/desktop/` builds via Tauri (`tauri dev`/`tauri build` in `package.json`) but `dist-electron/` artifacts are also present — the project may be transitioning Electron → Tauri. Either way, the bundled-desktop posture changes the original audit's recommendations meaningfully:
+
+| Concern                               | Web context                                 | Desktop bundle context                                                                                                                                                                                        |
+| ------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where does saved config live?         | `<DATA_DIR>/llm-config.json` (`./data/...`) | OS app-data dir — `~/Library/Application Support/MythxEngine/` (macOS), `%APPDATA%/MythxEngine/` (Windows), `~/.config/MythxEngine/` (Linux). Tauri: `app_config_dir()`. Electron: `app.getPath('userData')`. |
+| Where do API keys go?                 | `.env` (with copy-paste from the wizard)    | **OS keychain.** Tauri: `tauri-plugin-keyring` / `tauri-plugin-stronghold`. Electron: `keytar`. Plain-text `.env` editing isn't a desktop UX.                                                                 |
+| How does the app know it's first-run? | localStorage flag + cwd config check        | "Does the OS app-data config dir contain an `llm-config.json`?" — clean signal because the dir is empty on first install.                                                                                     |
+| Hot-reload vs restart?                | `resetConfigCache()` works                  | Same — config is read by the same agents code path; no restart needed.                                                                                                                                        |
+| `.env` bundle path?                   | dev only                                    | Bundled `.env` is **read-only** inside the asar/binary. We must NEVER prompt the user to edit a bundled file. All config writes must go to user-space.                                                        |
+
+**Implication for the wizard's "where does the API key go?" question (open from the original audit):**
+
+- Web/dev: the recommendation was option A (write `.env`).
+- Desktop bundle: option A is wrong. **API key must go in the OS keychain.** Reading it from there at runtime via `process.env.OPENAI_API_KEY` is what `getModelForRole` already expects — so the wiring is: keychain → env injection on app start (Tauri command or Electron `process.env.OPENAI_API_KEY = await keytar.getPassword(...)`).
+
+**Implication for the "where does saved config live?":**
+
+- Set `RPG_MCP_DATA_DIR` to the OS app-data dir at app startup. The existing `loadLLMConfig` search order (`RPG_LLM_CONFIG` → `RPG_MCP_DATA_DIR/llm-config.json` → `./llm-config.json`) then finds it correctly. **No code changes needed in `packages/agents/`.**
+
+---
+
+## Update: ACP (Agent Client Protocol) — bigger UX win than provider-config
+
+KJ flagged that we should detect installed CLI agents the way `~/dev/AionUi` does. Surveyed it. Their architecture is the right primitive for us too.
+
+### What ACP gives us
+
+The Agent Client Protocol is a JSON-RPC-over-stdio protocol that lets a host app (us) talk to local CLI agents (Claude Code, Qwen Code, Codex, Goose, Cursor, etc.) as subprocesses. The user's existing CLI auth carries over — **no API key prompt needed for users who already have a CLI agent installed.**
+
+**This is the killer first-run UX.** A user who already has Claude Code authenticated on their machine boots MythxEngine, the wizard detects `claude` on their PATH, asks "Want to use Claude Code (already authenticated)?" — they click yes, never see an API-key field.
+
+### How AionUi does it
+
+Direct refs:
+
+| File                                                             | What it does                                                                                                                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/dev/AionUi/src/process/agent/acp/AcpDetector.ts`              | Batch-checks `command -v <cli>` (POSIX) / `where` (Windows) for known CLI agents. Returns the set of detected ones.                                                             |
+| `~/dev/AionUi/src/common/types/acpTypes.ts` (`ACP_BACKENDS_ALL`) | Catalog of supported backends: `claude` (Claude Code), `qwen` (Qwen Code), `codex` (OpenAI codex bridge), `goose` (Block's Goose), `cursor` (Cursor's `agent`). Easy to extend. |
+| `~/dev/AionUi/src/process/agent/acp/AcpAdapter.ts`               | The runtime that talks to a detected CLI via the protocol.                                                                                                                      |
+| `~/dev/AionUi/src/process/acp/runtime/AcpRuntime.ts`             | Session lifecycle, message routing, tool calls.                                                                                                                                 |
+| dep: `@agentclientprotocol/sdk@^0.18.2`                          | Official ACP SDK from Zed.                                                                                                                                                      |
+
+The detector is small (~100 lines), batches the availability check into a single shell invocation on POSIX, has a Windows fallback to `where` + PowerShell. Worth porting nearly as-is.
+
+### Reshape the wizard
+
+The 4-step provider-first wizard becomes a **detect-first** wizard:
+
+```
+Step 1: Detection
+  ├─ Run AcpDetector — list all CLI agents found on PATH
+  ├─ If ≥1 found: present them as cards ("Claude Code", "Qwen Code", ...)
+  │     User picks one → DONE, skip steps 2-4
+  └─ If 0 found OR user chooses "I'll provide an API key instead":
+        proceed to Step 2
+
+Step 2: Provider Selection (only if no ACP CLI used)
+  Anthropic / OpenAI / OpenAI-compatible / Custom
+
+Step 3: API Key Input + Test
+  Same as before. Persists to OS keychain (desktop) or .env (web/dev).
+
+Step 4: Tier Mapping (only if non-trivial — collapse to "use defaults")
+
+Step 5: Review + Save
+```
+
+Most users go Step 1 → done. Power users / users without a CLI installed go through 2-5.
+
+### Implementation impact
+
+**New components/code** beyond the original audit:
+
+```
+apps/desktop/src/keychain.ts                  (Tauri or Electron wrapper)
+apps/desktop/src/acp/                         (ports of AionUi's detector + adapter)
+  AcpDetector.ts
+  AcpAdapter.ts
+  acpTypes.ts                                 (ACP_BACKENDS catalog)
+packages/agents/src/runtime/acp-runtime.ts    (route agent calls to ACP CLI subprocess instead of LangChain)
+apps/web/src/components/llm-setup-wizard/
+  DetectStep.tsx                              (NEW — the new step 1)
+  +1 dep: @agentclientprotocol/sdk
+```
+
+**Routing implication:** `getModelForRole(role)` currently returns a `BaseChatModel` (LangChain). For ACP, the role gets dispatched to a subprocess instead. Cleanest: introduce a `getAgentForRole(role)` that returns either a LangChain model OR an ACP runtime handle, and the orchestrator code paths branch on the type. Or: write a LangChain-compatible adapter for ACP so the existing tool-call infra "just works." AionUi went the runtime-handle route; the adapter approach is more invasive but lets us keep a single code path.
+
+**Don't have to commit to one OR the other** — the LLM-config story (provider + API key) and the ACP story (detected CLI) can live alongside each other. The wizard offers ACP as the preferred path; the `llm-config.json` resolution chain stays as the fallback.
+
+### Updated punch list
+
+Phase 0 (precursor): **port AionUi's `AcpDetector` to `apps/desktop/src/acp/`** and surface the detection results to a test page. Validates the primitive in our context before building UI on top. **S–M (3-4h)**
+
+Phase 1 (revised):
+
+1. **Detect step in the wizard.** Mounts the ported `AcpDetector`, lists found CLIs, lets user pick. **S (1-2h)**
+2. **ACP runtime adapter.** Either the runtime-handle route or the LangChain-compatible adapter. **M–L (4-8h)** depending on approach.
+3. **Provider/API-key fallback path.** Same as the original Phase 1 but starts from the wizard's "I'll provide a key instead" branch, with API key going to OS keychain (Tauri/Electron plugin), not `.env`. **S–M (3-4h)**
+4. **First-run gate** — middleware redirect when (no `llm-config.json` AND no detected ACP CLI AND no env keys). **S (1h)**
+
+Phase 2 (settings tab) and Phase 3 (encryption etc.) are unchanged from the original audit.
+
+### Recommended decision sequence
+
+1. **Confirm the desktop target.** Is the active target Tauri or Electron? Both build artifacts exist; the package.json scripts use Tauri. If we're committed to Tauri, the keychain + app-data-dir wiring uses Tauri plugins. If transitioning back to Electron, it's `keytar` + `app.getPath('userData')`. Either way the audit's design holds, but the implementation specifics diverge.
+2. **Pick the ACP integration shape.** Runtime-handle (cleaner, matches AionUi, but more code paths in the orchestrator) vs. LangChain-compatible adapter (single code path, adapter complexity). My read: runtime-handle is the right call — the abstractions are fundamentally different (a subprocess with its own tool surface vs. a model API). Forcing them into the same shape papers over real differences.
+3. **Confirm the LLM-config story stays as the fallback.** Yes — users without a CLI agent still need the provider+key path. The two coexist. Wizard prefers ACP, falls back to provider config when ACP isn't available or the user opts out.
+
+Once those three decisions are made, Phase 0 (port the detector) becomes the natural first PR.
