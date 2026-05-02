@@ -19,12 +19,12 @@ M2 enables Jackbox-style couch multiplayer where players use phones as controlle
 
 ## Phases
 
-| Phase | File | Duration | Sequential Dependency |
-|-------|------|----------|----------------------|
-| 1 | [phase-1-phone-view.md](./phase-1-phone-view.md) | 2 weeks | M1 complete |
-| 2 | [phase-2-dual-screen-sync.md](./phase-2-dual-screen-sync.md) | 1 week | Phase 1 |
-| 3 | [phase-3-qr-code-sharing.md](./phase-3-qr-code-sharing.md) | 1 week | Phase 2 |
-| 4 | [phase-4-chat-system.md](./phase-4-chat-system.md) | 1 week | Phase 2 (optional) |
+| Phase | File                                                         | Duration | Sequential Dependency |
+| ----- | ------------------------------------------------------------ | -------- | --------------------- |
+| 1     | [phase-1-phone-view.md](./phase-1-phone-view.md)             | 2 weeks  | M1 complete           |
+| 2     | [phase-2-dual-screen-sync.md](./phase-2-dual-screen-sync.md) | 1 week   | Phase 1               |
+| 3     | [phase-3-qr-code-sharing.md](./phase-3-qr-code-sharing.md)   | 1 week   | Phase 2               |
+| 4     | [phase-4-chat-system.md](./phase-4-chat-system.md)           | 1 week   | Phase 2 (optional)    |
 
 **Critical Path**: Phase 1 → Phase 2 → Phase 3 (Phase 4 is optional)
 
@@ -45,24 +45,28 @@ Can't test chat without multiple devices connected
 ## Key Features
 
 ### Phone View (Phase 1)
+
 - Mobile-optimized player interface
 - Touch-friendly action buttons
 - Swipe navigation
 - Portrait orientation
 
 ### Dual-Screen Sync (Phase 2)
+
 - WebSocket real-time updates
 - Shared view on TV
 - Player views on phones
 - State consistency across devices
 
 ### QR Code Sharing (Phase 3)
+
 - Session QR code generation
 - Local network discovery
 - Auth token security
 - "Add Player" flow
 
 ### Chat System (Phase 4)
+
 - Party channel (all players)
 - GM channel (announcements)
 - Whisper channel (private)
@@ -95,4 +99,4 @@ M2 provides these foundations for M3 (Desktop):
 
 ---
 
-**Next Milestone**: [M3: Desktop Distribution](../m3-desktop/README.md)
+**Next Milestone**: M3 desktop was retired — desktop now ships via Tauri (PR #214)

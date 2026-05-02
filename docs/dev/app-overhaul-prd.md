@@ -174,7 +174,7 @@ Hosted:
 
 ### Licensing & Membership Tiers
 
-Reference: `projects/one-click-install/phase-5-licensing.md`
+Licensing details TBD
 
 **License Provider**: Keygen.sh ($49-299/mo)
 
@@ -1068,13 +1068,13 @@ Goals:
 
 Tasks:
   □ Complete apps/desktop setup
-  □ SQLite migration (ref: one-click-install phase 1)
+  □ SQLite migration (already completed)
   □ In-process agent invocation (ref: phase 2)
   □ Tauri build pipeline (ref: phase 3-4)
   □ Licensing integration (ref: phase 5)
 
 Files:
-  - apps/desktop/ (per one-click-install project)
+  - apps/desktop/ (Tauri v2 wrapper, PR #214)
 
 
 PHASE 10: Polish + Mini-Games
@@ -1095,12 +1095,12 @@ Tasks:
 
 ### Open Questions
 
-| Question             | Options               | Decision                       |
-| -------------------- | --------------------- | ------------------------------ |
-| Save system          | Auto-save vs manual   | TBD                            |
-| Session persistence  | File-based vs SQLite  | SQLite (per one-click-install) |
-| Offline support      | Required for desktop  | Yes, via Tauri                 |
-| AI model for players | Same as GM vs smaller | Smaller (haiku) for speed      |
+| Question             | Options               | Decision                           |
+| -------------------- | --------------------- | ---------------------------------- |
+| Save system          | Auto-save vs manual   | TBD                                |
+| Session persistence  | File-based vs SQLite  | SQLite (migration already shipped) |
+| Offline support      | Required for desktop  | Yes, via Tauri                     |
+| AI model for players | Same as GM vs smaller | Smaller (haiku) for speed          |
 
 ### Dependencies
 
@@ -1364,13 +1364,12 @@ Tasks:
 
 ### Reference Files
 
-| File                                                  | Purpose                   |
-| ----------------------------------------------------- | ------------------------- |
-| `docs/dev/langgraph/rpgagent-flow.md`                 | Agent architecture        |
-| `handoffs/021-glyphkit-completion-audit.md`           | Design system status      |
-| `handoffs/024-app-layout-information-architecture.md` | Current layout docs       |
-| `projects/one-click-install/README.md`                | Desktop distribution plan |
-| `projects/unified-inventory-system.md`                | Inventory implementation  |
+| File                                                  | Purpose                  |
+| ----------------------------------------------------- | ------------------------ |
+| `docs/dev/langgraph/rpgagent-flow.md`                 | Agent architecture       |
+| `handoffs/021-glyphkit-completion-audit.md`           | Design system status     |
+| `handoffs/024-app-layout-information-architecture.md` | Current layout docs      |
+| `projects/unified-inventory-system.md`                | Inventory implementation |
 
 ### Existing Assets
 

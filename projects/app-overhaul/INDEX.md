@@ -16,12 +16,12 @@ This project consolidates **7 scattered planning documents** into a single sourc
 
 ### 📋 Master Planning Docs (Read These First)
 
-| File | Purpose | Audience |
-|------|---------|----------|
-| **[README.md](./README.md)** | Master roadmap, dependency graph, 5 milestones | Everyone - START HERE |
-| **[GETTING-STARTED.md](./GETTING-STARTED.md)** | New contributor guide, how to use this structure | New team members |
-| **[WORKSTREAMS.md](./WORKSTREAMS.md)** | Parallel work coordination, team assignments | PM, Team Leads |
-| **INDEX.md** | This file - project inventory | Reference |
+| File                                           | Purpose                                          | Audience              |
+| ---------------------------------------------- | ------------------------------------------------ | --------------------- |
+| **[README.md](./README.md)**                   | Master roadmap, dependency graph, 5 milestones   | Everyone - START HERE |
+| **[GETTING-STARTED.md](./GETTING-STARTED.md)** | New contributor guide, how to use this structure | New team members      |
+| **[WORKSTREAMS.md](./WORKSTREAMS.md)**         | Parallel work coordination, team assignments     | PM, Team Leads        |
+| **INDEX.md**                                   | This file - project inventory                    | Reference             |
 
 ---
 
@@ -30,6 +30,7 @@ This project consolidates **7 scattered planning documents** into a single sourc
 Each milestone has a README and phase files:
 
 #### M0: Foundation (CRITICAL - BLOCKS EVERYTHING)
+
 - **[m0-foundation/README.md](./m0-foundation/README.md)** - Overview, success criteria
 - [phase-1-engine-overhaul.md](./m0-foundation/phase-1-engine-overhaul.md) - FitD mechanics (1.5 weeks)
 - [phase-2-type-system.md](./m0-foundation/phase-2-type-system.md) - TypeScript types (0.5 weeks)
@@ -41,13 +42,14 @@ Each milestone has a README and phase files:
 ---
 
 #### M1: Core Experience
+
 - **[m1-core-experience/README.md](./m1-core-experience/README.md)** - Solo mode overview
-- [phase-1-agent-stage-control.md](./m1-core-experience/phase-1-agent-stage-control.md) - *(Stub - needs creation)*
-- [phase-2-multiplayer-interrupts.md](./m1-core-experience/phase-2-multiplayer-interrupts.md) - *(Stub - needs creation)*
-- [phase-3-image-integration.md](./m1-core-experience/phase-3-image-integration.md) - *(Stub - needs creation)*
-- [phase-4-engine-flows.md](./m1-core-experience/phase-4-engine-flows.md) - *(Stub - needs creation)*
-- [phase-5-scene-framing.md](./m1-core-experience/phase-5-scene-framing.md) - *(Stub - needs creation)*
-- [phase-6-inventory-ui.md](./m1-core-experience/phase-6-inventory-ui.md) - *(Stub - needs creation)*
+- [phase-1-agent-stage-control.md](./m1-core-experience/phase-1-agent-stage-control.md) - _(Stub - needs creation)_
+- [phase-2-multiplayer-interrupts.md](./m1-core-experience/phase-2-multiplayer-interrupts.md) - _(Stub - needs creation)_
+- [phase-3-image-integration.md](./m1-core-experience/phase-3-image-integration.md) - _(Stub - needs creation)_
+- [phase-4-engine-flows.md](./m1-core-experience/phase-4-engine-flows.md) - _(Stub - needs creation)_
+- [phase-5-scene-framing.md](./m1-core-experience/phase-5-scene-framing.md) - _(Stub - needs creation)_
+- [phase-6-inventory-ui.md](./m1-core-experience/phase-6-inventory-ui.md) - _(Stub - needs creation)_
 
 **Duration**: 4-6 weeks
 **Status**: ⏳ Pending M0 completion
@@ -55,11 +57,12 @@ Each milestone has a README and phase files:
 ---
 
 #### M2: Multiplayer
+
 - **[m2-multiplayer/README.md](./m2-multiplayer/README.md)** - Jackbox-style overview
-- [phase-1-phone-view.md](./m2-multiplayer/phase-1-phone-view.md) - *(Stub - needs creation)*
-- [phase-2-dual-screen-sync.md](./m2-multiplayer/phase-2-dual-screen-sync.md) - *(Stub - needs creation)*
-- [phase-3-qr-code-sharing.md](./m2-multiplayer/phase-3-qr-code-sharing.md) - *(Stub - needs creation)*
-- [phase-4-chat-system.md](./m2-multiplayer/phase-4-chat-system.md) - *(Stub - needs creation)*
+- [phase-1-phone-view.md](./m2-multiplayer/phase-1-phone-view.md) - _(Stub - needs creation)_
+- [phase-2-dual-screen-sync.md](./m2-multiplayer/phase-2-dual-screen-sync.md) - _(Stub - needs creation)_
+- [phase-3-qr-code-sharing.md](./m2-multiplayer/phase-3-qr-code-sharing.md) - _(Stub - needs creation)_
+- [phase-4-chat-system.md](./m2-multiplayer/phase-4-chat-system.md) - _(Stub - needs creation)_
 
 **Duration**: 3-4 weeks
 **Status**: ⏳ Pending M1 completion
@@ -67,12 +70,8 @@ Each milestone has a README and phase files:
 ---
 
 #### M3: Desktop Distribution
-- **[m3-desktop/README.md](./m3-desktop/README.md)** - Electron app overview
-- [phase-1-sqlite-migration.md](./m3-desktop/phase-1-sqlite-migration.md) - *(Stub - reference `projects/one-click-install/phase-1`)*
-- [phase-2-in-process-agents.md](./m3-desktop/phase-2-in-process-agents.md) - *(Stub - reference `projects/one-click-install/phase-2`)*
-- [phase-3-electron-shell.md](./m3-desktop/phase-3-electron-shell.md) - *(Stub - reference `projects/one-click-install/phase-3`)*
-- [phase-4-build-pipeline.md](./m3-desktop/phase-4-build-pipeline.md) - *(Stub - reference `projects/one-click-install/phase-4`)*
-- [phase-5-licensing.md](./m3-desktop/phase-5-licensing.md) - *(Stub - reference `projects/one-click-install/phase-5`)*
+
+- [phase-5-licensing.md](./m3-desktop/phase-5-licensing.md) - _(Stub - reference `projects/one-click-install/phase-5`)_
 
 **Duration**: 3-4 weeks
 **Status**: ⏳ Pending M1+M2 completion
@@ -80,11 +79,12 @@ Each milestone has a README and phase files:
 ---
 
 #### M4: Polish & Launch
+
 - **[m4-polish/README.md](./m4-polish/README.md)** - Launch overview
-- [phase-1-demo-experience.md](./m4-polish/phase-1-demo-experience.md) - *(Stub - needs creation)*
-- [phase-2-marketing-pages.md](./m4-polish/phase-2-marketing-pages.md) - *(Stub - needs creation)*
-- [phase-3-content-creation.md](./m4-polish/phase-3-content-creation.md) - *(Stub - needs creation)*
-- [phase-4-launch-prep.md](./m4-polish/phase-4-launch-prep.md) - *(Stub - needs creation)*
+- [phase-1-demo-experience.md](./m4-polish/phase-1-demo-experience.md) - _(Stub - needs creation)_
+- [phase-2-marketing-pages.md](./m4-polish/phase-2-marketing-pages.md) - _(Stub - needs creation)_
+- [phase-3-content-creation.md](./m4-polish/phase-3-content-creation.md) - _(Stub - needs creation)_
+- [phase-4-launch-prep.md](./m4-polish/phase-4-launch-prep.md) - _(Stub - needs creation)_
 
 **Duration**: 2-3 weeks
 **Status**: ⏳ Pending M3 completion
@@ -94,17 +94,20 @@ Each milestone has a README and phase files:
 ## Project Metrics
 
 ### Total Files Created
+
 - **11 markdown files** across 4 milestone directories
 - **3 detailed phase files** (M0 Phases 1-3)
 - **5 milestone READMEs**
 - **3 master planning docs**
 
 ### Estimated Timeline
+
 - **Solo Developer**: 21-25 weeks (~5-6 months)
 - **Team of 3**: 21-23 weeks (~5.5 months)
 - **Team of 5+**: 16-18 weeks (~4 months)
 
 ### Coverage
+
 - ✅ **M0 fully detailed** - ready to start implementation
 - ⏳ **M1-M4 outlined** - phase stubs need expansion
 - ✅ **Dependencies mapped** - critical path clear
@@ -116,18 +119,19 @@ Each milestone has a README and phase files:
 
 This structure **replaces** the following scattered documents:
 
-| Old Location | Status | Action |
-|--------------|--------|--------|
-| `docs/dev/app-overhaul-prd.md` | Vision doc | ✅ Merged into milestones |
-| `projects/engine-overhaul/` | Detailed plan | ✅ Became M0 Phase 1 |
-| `projects/web-app-architecture/` | In progress | ✅ Referenced in M1 |
-| `projects/frontend-ui-patterns/` | Partial | ⚠️ Mark as superseded |
-| `projects/unified-inventory-system.md` | Backend done | ✅ Became M1 Phase 6 |
-| `projects/one-click-install/` | Designed | ✅ Referenced in M3 |
-| `projects/loot-reveal-system/` | Design only | ⏳ Deferred to M4 or post-launch |
-| `projects/ia-screens-plan.md` | Reference | ✅ Merged into M1-M2 |
+| Old Location                           | Status        | Action                           |
+| -------------------------------------- | ------------- | -------------------------------- |
+| `docs/dev/app-overhaul-prd.md`         | Vision doc    | ✅ Merged into milestones        |
+| `projects/engine-overhaul/`            | Detailed plan | ✅ Became M0 Phase 1             |
+| `projects/web-app-architecture/`       | In progress   | ✅ Referenced in M1              |
+| `projects/frontend-ui-patterns/`       | Partial       | ⚠️ Mark as superseded            |
+| `projects/unified-inventory-system.md` | Backend done  | ✅ Became M1 Phase 6             |
+| `projects/one-click-install/`          | Designed      | ✅ Referenced in M3              |
+| `projects/loot-reveal-system/`         | Design only   | ⏳ Deferred to M4 or post-launch |
+| `projects/ia-screens-plan.md`          | Reference     | ✅ Merged into M1-M2             |
 
 **Action Items**:
+
 - [ ] Add "SUPERSEDED - See `projects/app-overhaul/`" notice to old project READMEs
 - [ ] Update links in `CLAUDE.md` to point to new structure
 - [ ] Archive old projects (move to `projects/archive/`?)
@@ -137,18 +141,21 @@ This structure **replaces** the following scattered documents:
 ## Next Steps
 
 ### Immediate (This Week)
+
 1. **Review this structure** with team
 2. **Expand M1-M4 phase stubs** into full specifications (copy M0 phase format)
 3. **Assign owners** to milestones/phases
 4. **Start M0 Phase 1** (Engine Overhaul) - CRITICAL PATH
 
 ### Short-Term (This Month)
+
 1. **Complete M0** (2-3 weeks)
 2. **Begin M1 Phase 1** (Agent Stage Control)
 3. **Weekly status updates** to master README
 4. **Playtest M0 outputs** before moving to M1
 
 ### Long-Term (This Quarter)
+
 1. **Complete M1** (Solo mode playable)
 2. **Begin M2** (Multiplayer)
 3. **Plan M3** (Desktop packaging)
@@ -160,7 +167,7 @@ This structure **replaces** the following scattered documents:
 
 When creating detailed phase files for M1-M4, follow this template (from M0):
 
-```markdown
+````markdown
 # MX Phase Y: Title
 
 **Duration**: X weeks
@@ -169,34 +176,44 @@ When creating detailed phase files for M1-M4, follow this template (from M0):
 **Parallel Work**: What can run simultaneously
 
 ## Overview
+
 [2-3 paragraphs explaining the phase]
 
 ## Sub-Phases (if applicable)
+
 [Break into smaller chunks with durations]
 
 ## Tasks
+
 - [ ] Specific, actionable checklist items
 - [ ] With file paths and concrete deliverables
 - [ ] Organized by sub-phase
 
 ## Deliverables
+
 [What artifacts this phase produces]
 
 ## Verification Commands
+
 ```bash
 # How to verify completion
 pnpm test
 pnpm build
 ```
+````
 
 ## Common Issues & Fixes
+
 [Anticipated problems with solutions]
 
 ## Handoff Checklist
+
 [What to do before marking complete]
 
 ## Reference
+
 [External docs, source material]
+
 ```
 
 **Example**: See `m0-foundation/phase-1-engine-overhaul.md` for reference.
@@ -206,6 +223,7 @@ pnpm build
 ## Dependency Visualization
 
 ```
+
              M0 (Foundation)
                    │
         ┌──────────┼──────────┐
@@ -235,6 +253,7 @@ pnpm build
                    M1 COMPLETE ✅
                           │
                    [M2 → M3 → M4]
+
 ```
 
 **Critical Path** (red line):
@@ -283,3 +302,4 @@ The app overhaul is **complete** when:
 
 **Last Updated**: 2026-02-04
 **Next Review**: After M0 completion
+```
