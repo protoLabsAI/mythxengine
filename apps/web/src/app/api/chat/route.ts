@@ -36,6 +36,7 @@ import {
   detectGamePhase,
   type GamePhase,
 } from "@mythxengine/agents/system-prompt";
+import { startChatTurnSpan, endChatTurnSpan } from "@mythxengine/agents";
 import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
@@ -600,107 +601,141 @@ export async function POST(req: Request) {
           },
         ];
 
-    // Stream the response
-    const result = streamText({
-      model,
-      system: systemMessages,
-      messages: modelMessages,
-      tools,
-      stopWhen: stepCountIs(50),
-      ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
-      onChunk: ({ chunk }) => {
-        // Broadcast stream chunks to all connected clients (joiners render in real-time)
-        try {
-          const eventBus = getEventBus();
-          const ts = Date.now();
-          const rand = Math.random().toString(36).slice(2, 6);
-
-          if (chunk.type === "text-delta") {
-            eventBus.publish(chatChannel, {
-              id: `token-${ts}-${rand}`,
-              type: "CHAT_STREAM_DELTA",
-              channel: chatChannel,
-              timestamp: ts,
-              source: { type: "server" },
-              sessionId,
-              payload: { delta: chunk.text },
-            });
-          } else if (chunk.type === "tool-call") {
-            eventBus.publish(chatChannel, {
-              id: `tool-call-${ts}-${rand}`,
-              type: "CHAT_STREAM_TOOL_CALL",
-              channel: chatChannel,
-              timestamp: ts,
-              source: { type: "server" },
-              sessionId,
-              payload: {
-                toolCallId: chunk.toolCallId,
-                toolName: chunk.toolName,
-                args: chunk.input,
-              },
-            });
-          } else if (chunk.type === "tool-result") {
-            eventBus.publish(chatChannel, {
-              id: `tool-result-${ts}-${rand}`,
-              type: "CHAT_STREAM_TOOL_RESULT",
-              channel: chatChannel,
-              timestamp: ts,
-              source: { type: "server" },
-              sessionId,
-              payload: {
-                toolCallId: chunk.toolCallId,
-                toolName: chunk.toolName,
-                args: chunk.input,
-                result: chunk.output,
-              },
-            });
-          }
-        } catch {
-          // EventBus not available — non-fatal
-        }
-      },
-      onStepFinish: ({ toolCalls, finishReason }) => {
-        console.log(
-          `[Chat:step] session=${sessionId} tools=${toolCalls?.length ?? 0} finish=${finishReason}`
-        );
-        try {
-          const eventBus = getEventBus();
-          eventBus.publish(chatChannel, {
-            id: `step-done-${Date.now()}`,
-            type: "CHAT_STREAM_STEP_DONE",
-            channel: chatChannel,
-            timestamp: Date.now(),
-            source: { type: "server" },
-            sessionId,
-            payload: {},
-          });
-        } catch {
-          // non-fatal
-        }
-      },
-      onFinish: ({ steps, finishReason }) => {
-        const toolNames = steps.flatMap(
-          (s) => s.toolCalls?.map((t: { toolName: string }) => t.toolName) ?? []
-        );
-        console.log(
-          `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} tools=[${toolNames.join(",")}]`
-        );
-        try {
-          const eventBus = getEventBus();
-          eventBus.publish(chatChannel, {
-            id: `stream-complete-${Date.now()}`,
-            type: "CHAT_STREAM_COMPLETE",
-            channel: chatChannel,
-            timestamp: Date.now(),
-            source: { type: "server" },
-            sessionId,
-            payload: {},
-          });
-        } catch {
-          // non-fatal
-        }
-      },
+    // Open a parent OTel span for this chat turn. The AI SDK's
+    // experimental_telemetry creates its own `ai.streamText` span and
+    // child spans for each LLM call + tool call — those nest under our
+    // parent via OTel context propagation. The parent carries
+    // langfuse.trace.name + the session ID so Langfuse renders a named,
+    // session-grouped trace instead of an anonymous one.
+    //
+    // Manual end: the span MUST be closed in onFinish (success) or in
+    // the catch (route-level failure). Closing it before streamText
+    // returns the response would orphan the AI SDK's child spans.
+    const turnSpan = startChatTurnSpan(sessionId, {
+      "chat.phase": phase,
+      ...(worldPackId ? { "chat.world_pack_id": worldPackId } : {}),
+      ...(tone ? { "chat.tone": String(tone) } : {}),
     });
+
+    // Stream the response inside the span's active context so AI SDK
+    // spans nest under the parent.
+    const result = turnSpan.runInContext(() =>
+      streamText({
+        model,
+        system: systemMessages,
+        messages: modelMessages,
+        tools,
+        stopWhen: stepCountIs(50),
+        ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
+        onChunk: ({ chunk }) => {
+          // Broadcast stream chunks to all connected clients (joiners render in real-time)
+          try {
+            const eventBus = getEventBus();
+            const ts = Date.now();
+            const rand = Math.random().toString(36).slice(2, 6);
+
+            if (chunk.type === "text-delta") {
+              eventBus.publish(chatChannel, {
+                id: `token-${ts}-${rand}`,
+                type: "CHAT_STREAM_DELTA",
+                channel: chatChannel,
+                timestamp: ts,
+                source: { type: "server" },
+                sessionId,
+                payload: { delta: chunk.text },
+              });
+            } else if (chunk.type === "tool-call") {
+              eventBus.publish(chatChannel, {
+                id: `tool-call-${ts}-${rand}`,
+                type: "CHAT_STREAM_TOOL_CALL",
+                channel: chatChannel,
+                timestamp: ts,
+                source: { type: "server" },
+                sessionId,
+                payload: {
+                  toolCallId: chunk.toolCallId,
+                  toolName: chunk.toolName,
+                  args: chunk.input,
+                },
+              });
+            } else if (chunk.type === "tool-result") {
+              eventBus.publish(chatChannel, {
+                id: `tool-result-${ts}-${rand}`,
+                type: "CHAT_STREAM_TOOL_RESULT",
+                channel: chatChannel,
+                timestamp: ts,
+                source: { type: "server" },
+                sessionId,
+                payload: {
+                  toolCallId: chunk.toolCallId,
+                  toolName: chunk.toolName,
+                  args: chunk.input,
+                  result: chunk.output,
+                },
+              });
+            }
+          } catch {
+            // EventBus not available — non-fatal
+          }
+        },
+        onStepFinish: ({ toolCalls, finishReason }) => {
+          console.log(
+            `[Chat:step] session=${sessionId} tools=${toolCalls?.length ?? 0} finish=${finishReason}`
+          );
+          try {
+            const eventBus = getEventBus();
+            eventBus.publish(chatChannel, {
+              id: `step-done-${Date.now()}`,
+              type: "CHAT_STREAM_STEP_DONE",
+              channel: chatChannel,
+              timestamp: Date.now(),
+              source: { type: "server" },
+              sessionId,
+              payload: {},
+            });
+          } catch {
+            // non-fatal
+          }
+        },
+        onFinish: ({ steps, finishReason }) => {
+          const toolNames = steps.flatMap(
+            (s) => s.toolCalls?.map((t: { toolName: string }) => t.toolName) ?? []
+          );
+          console.log(
+            `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} tools=[${toolNames.join(",")}]`
+          );
+          // Close the chat-turn parent OTel span. Children (AI SDK spans)
+          // have already ended by this point — closing the parent now lets
+          // the Langfuse processor flush the complete trace tree.
+          turnSpan.span.setAttributes({
+            "chat.steps": steps.length,
+            "chat.finish_reason": String(finishReason ?? "unknown"),
+            "chat.tools_used": toolNames.join(",") || "(none)",
+          });
+          endChatTurnSpan(turnSpan.span, "ok");
+          try {
+            const eventBus = getEventBus();
+            eventBus.publish(chatChannel, {
+              id: `stream-complete-${Date.now()}`,
+              type: "CHAT_STREAM_COMPLETE",
+              channel: chatChannel,
+              timestamp: Date.now(),
+              source: { type: "server" },
+              sessionId,
+              payload: {},
+            });
+          } catch {
+            // non-fatal
+          }
+        },
+        onError: ({ error: streamError }) => {
+          // streamText errors (e.g. provider 500s) — close the span as
+          // failed so the trace shows red in Langfuse instead of stuck-open.
+          console.error("[/api/chat] streamText error:", streamError);
+          endChatTurnSpan(turnSpan.span, streamError);
+        },
+      })
+    );
 
     return result.toUIMessageStreamResponse();
   } catch (error) {

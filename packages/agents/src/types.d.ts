@@ -187,3 +187,13 @@ export declare function withImageBakeSpan<T>(
   packId: string,
   fn: (span: Span) => Promise<T>
 ): Promise<T>;
+
+export declare function startChatTurnSpan(
+  sessionId: string,
+  attrs: Attributes
+): {
+  span: Span;
+  runInContext: <T>(fn: () => T) => T;
+};
+
+export declare function endChatTurnSpan(span: Span, result: "ok" | unknown): void;
