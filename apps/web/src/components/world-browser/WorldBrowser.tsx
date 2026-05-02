@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Icon } from "@mythxengine/mythx-theme";
 import { PixelButton, PixelSpinner } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { EntityEditor } from "./EntityEditor";
+import { useWorldManifest, type ManifestLookup } from "./useWorldManifest";
 import {
   ArchetypePage,
   LocationPage,
@@ -41,21 +42,31 @@ export interface WorldBrowserProps {
  * types (archetype, location, npc, monster, item, encounter) have hand-
  * crafted pages; the remaining 4 use GenericPage until specialized
  * versions land (audit task #9).
+ *
+ * `lookup` and `onNavigate` are forwarded so pages that render
+ * cross-entity references (LocationPage's encounters/connections,
+ * NPCPage's relationships/locations) can produce clickable links via
+ * the EntityLink component. Pages that don't yet wire those props just
+ * ignore them.
  */
 function EntityPage({
   entity,
   entityType,
+  lookup,
+  onNavigate,
 }: {
   entity: Record<string, unknown>;
   entityType: EntityType;
+  lookup?: ManifestLookup["lookup"];
+  onNavigate?: (target: { type: EntityType; id: string }) => void;
 }) {
   switch (entityType) {
     case "archetypes":
       return <ArchetypePage entity={entity} />;
     case "locations":
-      return <LocationPage entity={entity} />;
+      return <LocationPage entity={entity} lookup={lookup} onNavigate={onNavigate} />;
     case "npcs":
-      return <NPCPage entity={entity} />;
+      return <NPCPage entity={entity} lookup={lookup} onNavigate={onNavigate} />;
     case "monsters":
       return <MonsterPage entity={entity} />;
     case "items":
@@ -139,6 +150,43 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     setPendingNavigation(null);
   }, []);
 
+  // World-wide id index for cross-entity link resolution. Loaded once
+  // per world; refresh after any CRUD mutation that adds/removes entities
+  // so freshly-created entities become linkable immediately.
+  const { lookup: manifestLookup, refresh: refreshManifest } = useWorldManifest(worldId);
+
+  // Pending cross-entity navigation. When EntityLink fires onNavigate to
+  // a different type, we set activeType — but the useEffect that watches
+  // activeType resets selectedId to null and re-fetches the new bucket.
+  // Setting selectedId synchronously gets overwritten. Instead we stash
+  // the target in a ref and let the useEffect apply it after the bucket
+  // change settles.
+  const pendingNavigationRef = useRef<{ type: EntityType; id: string } | null>(null);
+
+  // Cross-entity navigation: jump to a referenced entity in another type
+  // bucket. Resets editor + delete state — the user is leaving the
+  // current entity, so any in-flight UI on it should clear.
+  const handleNavigateRef = useCallback(
+    (target: { type: EntityType; id: string }) => {
+      if (target.type === activeType) {
+        // Same bucket — direct selection, no useEffect race.
+        setSelectedId(target.id);
+        setEditingId(null);
+        setPendingDeleteId(null);
+        setDeleteBlockedRefs(null);
+        return;
+      }
+      // Cross-bucket — record intent so the activeType useEffect can
+      // restore the selection after it resets state.
+      pendingNavigationRef.current = target;
+      setActiveType(target.type);
+      setEditingId(null);
+      setPendingDeleteId(null);
+      setDeleteBlockedRefs(null);
+    },
+    [activeType]
+  );
+
   const fetchEntities = useCallback(
     async (type: EntityType) => {
       setLoading(true);
@@ -162,7 +210,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   );
 
   useEffect(() => {
-    setSelectedId(null);
+    // If handleNavigateRef just triggered a cross-bucket jump, restore
+    // the target id INSTEAD of clearing — otherwise the user clicks a
+    // link, the bucket flips, and they land on nothing.
+    const pending = pendingNavigationRef.current;
+    if (pending && pending.type === activeType) {
+      setSelectedId(pending.id);
+      pendingNavigationRef.current = null;
+    } else {
+      setSelectedId(null);
+    }
     setEditingId(null);
     setSearch("");
     setActionError(null);
@@ -260,12 +317,15 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
       setEntities((prev) => ({ ...prev, [newId]: created }));
       setSelectedId(newId);
       setEditingId(newId);
+      // New entity exists — invalidate the manifest so cross-entity
+      // links can resolve to it from other pages.
+      void refreshManifest();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Create failed");
     } finally {
       setActionPending(false);
     }
-  }, [worldId, activeType, actionPending]);
+  }, [worldId, activeType, actionPending, refreshManifest]);
 
   /**
    * Confirm-then-delete. First click arms `pendingDeleteId`; second click
@@ -319,13 +379,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
         setDeleteBlockedRefs(null);
         setEditingId(null);
         setSelectedId(nextId);
+        // Entity is gone — invalidate the manifest so any link to it
+        // from another page now degrades to plain text.
+        void refreshManifest();
       } catch (err) {
         setActionError(err instanceof Error ? err.message : "Delete failed");
       } finally {
         setActionPending(false);
       }
     },
-    [worldId, activeType, filteredEntries, actionPending]
+    [worldId, activeType, filteredEntries, actionPending, refreshManifest]
   );
 
   const handleDeleteConfirm = useCallback(() => {
@@ -714,7 +777,12 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
 
           {/* Sourcebook page */}
           {!loading && !error && !editingId && selectedEntity && (
-            <EntityPage entity={selectedEntity} entityType={activeType} />
+            <EntityPage
+              entity={selectedEntity}
+              entityType={activeType}
+              lookup={manifestLookup}
+              onNavigate={handleNavigateRef}
+            />
           )}
 
           {/* Empty state */}
