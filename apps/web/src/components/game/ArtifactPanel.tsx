@@ -5,16 +5,27 @@
  *
  * Shows:
  * - Character portrait (latest showPortrait tool call, or from GameStateContext)
- * - Scene image (latest showSceneImage tool call, or from GameStateContext)
+ * - Scene image (pack-bundled location image when worldPackId + currentLocationId
+ *   are set; falls back to currentSceneImage / message-derived showSceneImage)
  * - Recent dice roll visualizations (last 3)
  * - Expandable inventory change list (last 5)
  * - Mini-map placeholder
  *
  * Wrapped in a PixelWindow frame for consistent pixel-art styling.
  *
- * Two data modes:
- * - Default (messages prop): scans UIMessage[] for tool calls (chat mode)
- * - gameStateMode: reads currentSceneImage/currentPortrait from GameStateContext
+ * Scene image precedence (highest first):
+ * 1. Pack-bundled location image — looked up from the world pack via the
+ *    party's currentLocationId. Persistent across messages — answers
+ *    "where are we" with a stable image.
+ * 2. currentSceneImage from GameStateContext (gameStateMode only) — set
+ *    by the game loop or the showSceneImage tool. Only used when the
+ *    location lookup yields nothing.
+ * 3. Message-derived scene image (default mode) — last resort, scanned
+ *    from the UIMessage[] tool-call stream.
+ *
+ * The split here mirrors the project's scene image strategy: location
+ * images are pack-bundled and persistent; on-demand narrative scenes
+ * stay inline in chat as ImageCards rather than taking over this panel.
  */
 
 import React, { useState } from "react";
@@ -25,6 +36,7 @@ import { DiceRollCard } from "@/components/game-events/DiceRollCard";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useArtifactState } from "@/hooks/useArtifactState";
 import { useGameState } from "@/contexts/GameStateContext";
+import { useLocationScene } from "@/hooks/useLocationScene";
 import { cn } from "@/lib/utils";
 
 export interface ArtifactPanelProps {
@@ -88,7 +100,12 @@ function ScenePlaceholder() {
   return (
     <div
       className="w-full border-2 border-dashed border-[var(--foreground-muted)]/30 flex items-center justify-center"
-      style={{ background: "var(--surface-elevated)", minHeight: 100, maxHeight: 160, aspectRatio: "16/9" }}
+      style={{
+        background: "var(--surface-elevated)",
+        minHeight: 100,
+        maxHeight: 160,
+        aspectRatio: "16/9",
+      }}
     >
       <div className="text-center">
         <div className="text-2xl mb-1">🏔</div>
@@ -102,13 +119,7 @@ function ScenePlaceholder() {
 
 // ─── Section Header ───────────────────────────────────────────────────────────
 
-function SectionHeader({
-  label,
-  action,
-}: {
-  label: string;
-  action?: React.ReactNode;
-}) {
+function SectionHeader({ label, action }: { label: string; action?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between mb-1">
       <span
@@ -185,36 +196,64 @@ function InventorySection({
  * In gameStateMode: reads portrait/scene from GameStateContext directly.
  * Dice rolls and inventory changes always come from messages (when provided).
  */
-export function ArtifactPanel({ messages = [], gameStateMode = false, className }: ArtifactPanelProps) {
+export function ArtifactPanel({
+  messages = [],
+  gameStateMode = false,
+  className,
+}: ArtifactPanelProps) {
   const { state } = useGameState();
 
   // Always run useArtifactState (Rules of Hooks — can't call conditionally).
   // When no messages are provided (game loop mode), this returns empty state.
-  const { portrait: msgPortrait, sceneImage: msgSceneImage, recentDiceRolls, recentInventoryChanges } =
-    useArtifactState(messages);
+  const {
+    portrait: msgPortrait,
+    sceneImage: msgSceneImage,
+    recentDiceRolls,
+    recentInventoryChanges,
+  } = useArtifactState(messages);
+
+  // Pack-bundled location scene — the persistent "where you are" image.
+  // The hook is no-op when either id is null, so safe to call always.
+  const { scene: packScene } = useLocationScene(state.worldPackId, state.currentLocationId);
 
   // In gameStateMode, use context images; otherwise use message-derived images
   const portrait = gameStateMode
-    ? (state.currentPortrait
-        ? { imageUrl: state.currentPortrait.imageUrl, caption: state.currentPortrait.caption, entityName: state.currentPortrait.entityName, imageType: "portrait" as const }
-        : null)
+    ? state.currentPortrait
+      ? {
+          imageUrl: state.currentPortrait.imageUrl,
+          caption: state.currentPortrait.caption,
+          entityName: state.currentPortrait.entityName,
+          imageType: "portrait" as const,
+        }
+      : null
     : msgPortrait;
 
-  const sceneImage = gameStateMode
-    ? (state.currentSceneImage
-        ? { imageUrl: state.currentSceneImage.imageUrl, caption: state.currentSceneImage.caption, entityName: state.currentSceneImage.entityName, imageType: "scene" as const }
-        : null)
-    : msgSceneImage;
+  // Scene image precedence: pack-bundled location → context → message stream.
+  // Pack-bundled wins because it's persistent and authored — the in-message
+  // override only applies when the world hasn't told us where we are yet.
+  const sceneImage = packScene.imageUrl
+    ? {
+        imageUrl: packScene.imageUrl,
+        caption: packScene.description ?? undefined,
+        entityName: packScene.name ?? undefined,
+        imageType: "scene" as const,
+      }
+    : gameStateMode
+      ? state.currentSceneImage
+        ? {
+            imageUrl: state.currentSceneImage.imageUrl,
+            caption: state.currentSceneImage.caption,
+            entityName: state.currentSceneImage.entityName,
+            imageType: "scene" as const,
+          }
+        : null
+      : msgSceneImage;
 
   const hasAnyContent =
     portrait || sceneImage || recentDiceRolls.length > 0 || recentInventoryChanges.length > 0;
 
   return (
-    <PixelWindow
-      title="Artifacts"
-      fillContent
-      className={cn("h-full", className)}
-    >
+    <PixelWindow title="Artifacts" fillContent className={cn("h-full", className)}>
       {/* Inner flex-col wrapper for proper layout within PixelWindow fillContent */}
       <div className="flex flex-col h-full min-h-0">
         <ScrollArea variant="pixel" className="flex-1 min-h-0">

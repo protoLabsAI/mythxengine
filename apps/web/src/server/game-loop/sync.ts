@@ -34,6 +34,7 @@ interface RawPlayer {
 
 interface RawSessionState {
   worldPackId?: string;
+  currentLocationId?: string;
   characters?: Record<string, RawCharacter>;
   enemies?: Record<string, RawCharacter>;
   players?: Record<string, RawPlayer>;
@@ -119,6 +120,7 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
     const snapshot: GameSnapshot = {
       sessionId: meta.id,
       worldPackId: meta.world_pack_id ?? state.worldPackId ?? null,
+      currentLocationId: state.currentLocationId ?? null,
       characters,
       combat,
       time: {

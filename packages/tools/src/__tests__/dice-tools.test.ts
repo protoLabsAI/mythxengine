@@ -74,6 +74,7 @@ function createMockSession(id: string): SessionState {
     worldState: {},
     gameTime: { day: 1, hour: 8, minute: 0 },
     deadlines: [],
+    currentLocationId: null,
   };
 }
 
