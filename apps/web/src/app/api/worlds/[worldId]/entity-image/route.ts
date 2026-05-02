@@ -1,0 +1,70 @@
+import { NextResponse } from "next/server";
+import { getDb } from "@mythxengine/storage";
+import { DB_PATH } from "@/lib/data-paths";
+import { getWorldMediaManager } from "@/lib/sqlite-tool-context";
+import { isEntityType, invalidTypeError } from "@/lib/world-entities";
+import {
+  generateEntityImage,
+  isImageGeneratableType,
+  EntityImageGenError,
+} from "@/lib/entity-image-gen";
+
+/**
+ * POST /api/worlds/[worldId]/entity-image?type=npcs&entityId=captain-ravens
+ *
+ * Generate (or regenerate) an image for any image-bearing world-pack
+ * entity. Replaces same-role images on the entity (so re-running for
+ * an NPC's portrait swaps in the new portrait without touching its
+ * token); other-role images survive.
+ *
+ * Image-bearing types: archetypes, npcs, monsters, locations, items,
+ * factions. Other types (encounters, conditions, situations, arcs)
+ * return 400 — they have no canonical art role.
+ *
+ * Returns `{ imageUrl, seed, prompt, role }` on success.
+ *
+ * Note: the legacy `/archetypes/[id]/image` endpoint is preserved as a
+ * thin wrapper around this helper for the character-creation flow.
+ */
+export async function POST(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
+  const { worldId } = await params;
+  const { searchParams } = new URL(request.url);
+  const type = searchParams.get("type");
+  const entityId = searchParams.get("entityId");
+
+  if (!isEntityType(type)) {
+    return NextResponse.json(invalidTypeError(type), { status: 400 });
+  }
+  if (!isImageGeneratableType(type)) {
+    return NextResponse.json(
+      {
+        error: `Image generation is not supported for entity type '${type}'`,
+        supported: ["archetypes", "npcs", "monsters", "locations", "items", "factions"],
+      },
+      { status: 400 }
+    );
+  }
+  if (!entityId || typeof entityId !== "string") {
+    return NextResponse.json({ error: "`entityId` query param is required" }, { status: 400 });
+  }
+
+  try {
+    const result = await generateEntityImage({
+      worldId,
+      entityType: type,
+      entityId,
+      db: getDb(DB_PATH),
+      worldMedia: getWorldMediaManager(),
+    });
+    return NextResponse.json(result);
+  } catch (err) {
+    if (err instanceof EntityImageGenError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error(`[entity-image] Failed for ${type}/${entityId}:`, err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Generation failed" },
+      { status: 500 }
+    );
+  }
+}

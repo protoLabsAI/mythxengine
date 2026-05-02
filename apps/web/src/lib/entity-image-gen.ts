@@ -1,0 +1,298 @@
+/**
+ * Shared image-generation helper for world-pack entities.
+ *
+ * Wraps the pixelgen call + WorldMediaManager save pattern that was
+ * previously inlined only in the archetype-image route. Each supported
+ * entity type has a config record (role, dimensions, prompt template)
+ * so adding a new type means adding one line to ENTITY_IMAGE_CONFIG —
+ * not duplicating the whole route handler.
+ *
+ * Usage:
+ *   const result = await generateEntityImage({
+ *     worldId, entityType: "monster", entityId: "wraith",
+ *     db, worldMedia,
+ *   });
+ *   // result is { imageUrl, seed, prompt } on success, or throws.
+ */
+
+import { randomUUID } from "crypto";
+import type Database from "better-sqlite3";
+import type { WorldMediaManager } from "@mythxengine/storage";
+import { getWorldCompiled } from "@mythxengine/storage";
+import { singularOf, type EntityType } from "./world-entities";
+
+const DEFAULT_NEGATIVE_PROMPT =
+  "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
+const BASE_STYLE = "16-bit pixel art, retro RPG style";
+const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
+
+/**
+ * Per-entity-type image config. Centralized here so the route handler
+ * is type-agnostic — adding a new image-bearing entity type means
+ * adding a row, not writing a route.
+ *
+ * `width`/`height` defaults match Pixelgen's optimal latent grid. Items
+ * are square low-res for icon UX; banners are wide; portraits are
+ * square mid-res. Monsters use the same shape as portraits but emphasize
+ * full-creature framing in the prompt.
+ *
+ * `promptSuffix` is appended after the entity's name + first appearance
+ * sentence; it nudges Pixelgen toward the right composition for the role.
+ */
+interface EntityImageConfig {
+  role: "portrait" | "scene" | "icon" | "banner";
+  width: number;
+  height: number;
+  promptSuffix: string;
+}
+
+const ENTITY_IMAGE_CONFIG: Partial<Record<EntityType, EntityImageConfig>> = {
+  archetypes: {
+    role: "portrait",
+    width: 768,
+    height: 768,
+    promptSuffix: "bust shot, detailed face, fantasy character",
+  },
+  npcs: {
+    role: "portrait",
+    width: 768,
+    height: 768,
+    promptSuffix: "bust shot, detailed face, in-character",
+  },
+  monsters: {
+    role: "portrait",
+    width: 768,
+    height: 768,
+    promptSuffix: "creature illustration, full body, menacing",
+  },
+  locations: {
+    role: "scene",
+    width: 1024,
+    height: 640,
+    promptSuffix: "environmental scene, wide composition, atmospheric",
+  },
+  items: {
+    role: "icon",
+    width: 512,
+    height: 512,
+    promptSuffix: "item icon, isolated on plain dark background, top-down or 3/4 view",
+  },
+  factions: {
+    role: "banner",
+    width: 1024,
+    height: 512,
+    promptSuffix: "heraldic banner, faction emblem, symbolic",
+  },
+};
+
+export function isImageGeneratableType(type: EntityType): boolean {
+  return type in ENTITY_IMAGE_CONFIG;
+}
+
+export interface GenerateEntityImageInput {
+  worldId: string;
+  entityType: EntityType;
+  entityId: string;
+  db: Database.Database;
+  worldMedia: WorldMediaManager;
+  /** Pixelgen request timeout in ms. Defaults to 30s. */
+  timeoutMs?: number;
+}
+
+export interface GenerateEntityImageResult {
+  imageUrl: string;
+  seed: number;
+  prompt: string;
+  role: EntityImageConfig["role"];
+}
+
+export class EntityImageGenError extends Error {
+  constructor(
+    message: string,
+    public status: number
+  ) {
+    super(message);
+    this.name = "EntityImageGenError";
+  }
+}
+
+/**
+ * Generate an image for a single entity. Throws EntityImageGenError on
+ * any expected failure (404 entity not found, 502 pixelgen down, 400
+ * unsupported type) so the route handler can map directly to a response
+ * status. Other errors propagate as 500s.
+ */
+export async function generateEntityImage(
+  input: GenerateEntityImageInput
+): Promise<GenerateEntityImageResult> {
+  const { worldId, entityType, entityId, db, worldMedia, timeoutMs = 30_000 } = input;
+
+  const config = ENTITY_IMAGE_CONFIG[entityType];
+  if (!config) {
+    throw new EntityImageGenError(
+      `Image generation is not supported for entity type '${entityType}'`,
+      400
+    );
+  }
+
+  const compiledJson = getWorldCompiled(db, worldId);
+  if (!compiledJson) {
+    throw new EntityImageGenError("World not found", 404);
+  }
+
+  const compiled = JSON.parse(compiledJson) as {
+    meta?: { aesthetic?: { visualStyle?: string } };
+    [k: string]: unknown;
+  };
+
+  const bucket = compiled[entityType] as Record<string, EntityRecord> | undefined;
+  const entity = bucket?.[entityId];
+  if (!entity) {
+    throw new EntityImageGenError(`Entity '${entityId}' not found in ${entityType}`, 404);
+  }
+
+  const prompt = buildPrompt(compiled.meta?.aesthetic?.visualStyle, entity, config);
+
+  // Call pixelgen with a hard timeout — generation is fast (lightning
+  // mode, 4 steps) but pixelgen restarts can leave the connection
+  // hanging. 30s default is generous; per-request override available.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  try {
+    response = await fetch(`${PIXELGEN_URL}/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt,
+        negative_prompt: DEFAULT_NEGATIVE_PROMPT,
+        width: config.width,
+        height: config.height,
+        steps: 4,
+        cfg_scale: 1.5,
+        quality: "lightning",
+        pixel_cleanup: true,
+        upscale_factor: 4,
+      }),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new EntityImageGenError(`pixelgen error: ${text || response.status}`, 502);
+  }
+
+  const seed = parseInt(response.headers.get("X-Seed") || "0", 10);
+  const imageBuffer = Buffer.from(await response.arrayBuffer());
+  const mediaId = randomUUID();
+  const singular = singularOf(entityType);
+  // Filename includes the role so the same entity can carry multiple
+  // role-tagged images later (eg. portrait + token for an NPC) without
+  // overwriting. Truncate the entity-id slice so even very long ids
+  // produce a sensible filename length.
+  const filename = `${singular}_${entityId.slice(0, 16)}_${config.role}_${seed}.png`;
+
+  // Replace any existing image of the same role for this entity.
+  // Different-role images (eg. an NPC's portrait vs. token) survive.
+  try {
+    const existing = await worldMedia.listByEntity(worldId, singular, entityId);
+    for (const old of existing) {
+      if (old.role === config.role) {
+        await worldMedia.delete(worldId, old.id);
+      }
+    }
+  } catch {
+    // Non-fatal — worst case the new entry coexists with a stale one
+    // that hydration will dedupe by role.
+  }
+
+  await worldMedia.save(
+    worldId,
+    {
+      id: mediaId,
+      filename,
+      mimeType: "image/png",
+      // singularOf() returns the bare singular noun for any of the 10
+      // entity types; the media manifest only allows the 6 image-bearing
+      // singulars. We've already gated on isImageGeneratableType above,
+      // so this cast is safe — every key in ENTITY_IMAGE_CONFIG
+      // singularizes to a valid ImageEntityType.
+      entityType: singular as "archetype" | "npc" | "monster" | "location" | "item" | "faction",
+      entityId,
+      role: config.role,
+      sizeBytes: imageBuffer.length,
+      createdAt: new Date().toISOString(),
+    },
+    imageBuffer
+  );
+
+  return {
+    imageUrl: `/api/media/world/${worldId}/${filename}`,
+    seed,
+    prompt,
+    role: config.role,
+  };
+}
+
+// ─── prompt building ───────────────────────────────────────────────────────
+
+interface EntityRecord {
+  name?: string;
+  description?: string;
+  visualDescription?: string;
+}
+
+/**
+ * Build the pixelgen prompt for an entity. Style prefix comes from the
+ * world's aesthetic.visualStyle; the entity contributes its name and
+ * the first sentence of its visualDescription (preferred) or description.
+ * The role-specific suffix from ENTITY_IMAGE_CONFIG nails the composition.
+ */
+export function buildPrompt(
+  worldVisualStyle: string | undefined,
+  entity: EntityRecord,
+  config: EntityImageConfig
+): string {
+  const stylePrefix = worldVisualStyle ? `${BASE_STYLE}, ${worldVisualStyle}` : BASE_STYLE;
+  const appearance = entity.visualDescription || entity.description || "";
+  const firstSentence = appearance.split(/[.!?]/)[0].trim();
+  const subjectLabel = describeSubject(config.role, entity.name ?? "subject");
+
+  return [
+    `${stylePrefix} ${roleNoun(config.role)}`,
+    subjectLabel,
+    firstSentence,
+    config.promptSuffix,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function roleNoun(role: EntityImageConfig["role"]): string {
+  switch (role) {
+    case "portrait":
+      return "portrait";
+    case "scene":
+      return "scene";
+    case "icon":
+      return "icon";
+    case "banner":
+      return "banner";
+  }
+}
+
+function describeSubject(role: EntityImageConfig["role"], name: string): string {
+  switch (role) {
+    case "portrait":
+      return `portrait of ${name}`;
+    case "scene":
+      return `scene of ${name}`;
+    case "icon":
+      return `icon of ${name}`;
+    case "banner":
+      return `banner for ${name}`;
+  }
+}
