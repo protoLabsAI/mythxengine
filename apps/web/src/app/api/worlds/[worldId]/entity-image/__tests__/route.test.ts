@@ -203,20 +203,58 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     expect(body.prompt).toContain("scene of Harbor District");
   });
 
-  it("re-generation replaces the same-role image (no accumulation)", async () => {
+  it("re-generation replaces the same-role image (with distinct seeds → distinct filenames)", async () => {
+    // Use distinct seeds for the two runs so the filenames differ. If
+    // the delete-old-same-role step is broken, the second file will
+    // accumulate alongside the first; the assertion catches that.
+    let callCount = 0;
+    const FAKE_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        callCount += 1;
+        const seed = callCount === 1 ? "11111" : "22222";
+        return new Response(FAKE_PNG, {
+          status: 200,
+          headers: { "X-Seed": seed, "Content-Type": "image/png" },
+        });
+      })
+    );
+
     const { POST } = await import("../route");
     const url = `http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=captain-ravens`;
 
     await POST(makeRequest(url, { method: "POST" }), makeParams({ worldId: WORLD_ID }));
     await POST(makeRequest(url, { method: "POST" }), makeParams({ worldId: WORLD_ID }));
 
-    // Both runs use the same mocked seed (12345), so the filename is
-    // identical and the second save overwrites. With distinct seeds we'd
-    // see exactly 1 file regardless because the helper deletes the prior
-    // same-role entries before saving the new one.
     const portraits = listMediaFiles(WORLD_ID).filter((f) =>
       f.startsWith("npc_captain-ravens_portrait_")
     );
     expect(portraits.length).toBe(1);
+    // The surviving file is the second one (seed=22222), not the first.
+    expect(portraits[0]).toContain("_22222.png");
+  });
+
+  it("returns 502 when pixelgen fetch rejects (network/abort)", async () => {
+    // Override the global fetch mock to reject. Wrapped in EntityImageGenError
+    // by the helper so the route can map directly to a 502.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("ECONNREFUSED");
+      })
+    );
+
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest(
+        `http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=captain-ravens`,
+        { method: "POST" }
+      ),
+      makeParams({ worldId: WORLD_ID })
+    );
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body.error).toContain("pixelgen request failed");
   });
 });

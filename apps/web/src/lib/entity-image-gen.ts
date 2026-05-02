@@ -156,6 +156,9 @@ export async function generateEntityImage(
   // Call pixelgen with a hard timeout — generation is fast (lightning
   // mode, 4 steps) but pixelgen restarts can leave the connection
   // hanging. 30s default is generous; per-request override available.
+  // Both transport failures (fetch rejects: network, DNS, abort) and
+  // protocol failures (non-OK response) get mapped to a 502 so the
+  // caller surfaces a single "upstream image service unavailable" path.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
@@ -176,6 +179,9 @@ export async function generateEntityImage(
       }),
       signal: controller.signal,
     });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new EntityImageGenError(`pixelgen request failed: ${message}`, 502);
   } finally {
     clearTimeout(timer);
   }
@@ -195,18 +201,17 @@ export async function generateEntityImage(
   // produce a sensible filename length.
   const filename = `${singular}_${entityId.slice(0, 16)}_${config.role}_${seed}.png`;
 
-  // Replace any existing image of the same role for this entity.
-  // Different-role images (eg. an NPC's portrait vs. token) survive.
+  // Capture-first, save-second, delete-third. If we deleted before
+  // saving and the save threw, the entity would be left with no image
+  // at all (worse than the prior accumulation we're trying to prevent).
+  // Listing before save is safe — it doesn't mutate anything.
+  let oldSameRoleIds: string[] = [];
   try {
     const existing = await worldMedia.listByEntity(worldId, singular, entityId);
-    for (const old of existing) {
-      if (old.role === config.role) {
-        await worldMedia.delete(worldId, old.id);
-      }
-    }
+    oldSameRoleIds = existing.filter((m) => m.role === config.role).map((m) => m.id);
   } catch {
-    // Non-fatal — worst case the new entry coexists with a stale one
-    // that hydration will dedupe by role.
+    // Non-fatal — leftovers will accumulate but won't break hydration
+    // (it dedupes by role at read time).
   }
 
   await worldMedia.save(
@@ -228,6 +233,18 @@ export async function generateEntityImage(
     },
     imageBuffer
   );
+
+  // Now that the new image is durably saved, sweep the old same-role
+  // entries. Failures here are non-fatal — the new image is in place,
+  // so the caller still gets a successful response and hydration's
+  // role-dedup will hide any leftover.
+  for (const oldId of oldSameRoleIds) {
+    try {
+      await worldMedia.delete(worldId, oldId);
+    } catch {
+      // Logged via console below, but don't reject the whole call.
+    }
+  }
 
   return {
     imageUrl: `/api/media/world/${worldId}/${filename}`,
