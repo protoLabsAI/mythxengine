@@ -103,18 +103,24 @@ export async function POST(request: Request, { params }: RouteParams) {
         n += 1;
       }
 
-      // Rewrite meta to point at the new pack so the compiled blob's
-      // self-reference matches the storage key. `meta` may be missing on
-      // partially-generated packs — only mutate what's there.
+      // Build a shallow clone with a rewritten meta so the new pack's
+      // compiled blob is self-consistent without mutating the source's
+      // in-memory parsed object. The retry loop runs `tryDuplicate`
+      // multiple times on UNIQUE conflicts; mutating sourceCompiled
+      // in-place would smear meta updates from earlier attempts onto
+      // later ones (and into the source pack's manager cache).
+      const clonedCompiled: Record<string, unknown> = { ...sourceCompiled };
       if (
         sourceCompiled.meta &&
         typeof sourceCompiled.meta === "object" &&
         !Array.isArray(sourceCompiled.meta)
       ) {
-        const meta = sourceCompiled.meta as Record<string, unknown>;
-        meta.id = candidate;
-        meta.name = newName;
-        meta.tagline = newTagline;
+        clonedCompiled.meta = {
+          ...(sourceCompiled.meta as Record<string, unknown>),
+          id: candidate,
+          name: newName,
+          tagline: newTagline,
+        };
       }
 
       const now = new Date().toISOString();
@@ -124,7 +130,7 @@ export async function POST(request: Request, { params }: RouteParams) {
         newTagline,
         sourceMeta.tier,
         "draft",
-        JSON.stringify(sourceCompiled),
+        JSON.stringify(clonedCompiled),
         now,
         now
       );
