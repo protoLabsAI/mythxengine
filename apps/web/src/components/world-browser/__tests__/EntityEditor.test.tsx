@@ -83,8 +83,20 @@ describe("EntityEditor — null field type selector (#5)", () => {
     fireEvent.change(numInput, { target: { value: "42" } });
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    // EntityEditor fires an extra GET to /api/worlds/<id>/schema/<type>
+    // for schema-aware widget hints (PR #293). Filter for the PATCH
+    // call rather than indexing calls[0] — the schema fetch order
+    // isn't stable.
+    await waitFor(() => {
+      const patchCall = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit | undefined)?.method === "PATCH"
+      );
+      expect(patchCall).toBeDefined();
+    });
+    const patchCall = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === "PATCH"
+    );
+    const init = patchCall![1] as RequestInit;
     const body = JSON.parse(init.body as string);
     // Crucially: hp is the number 42, not the string "42".
     expect(body.hp).toBe(42);

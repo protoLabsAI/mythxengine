@@ -55,23 +55,35 @@ const EMPTY_SCHEMA: EntitySchema = { properties: {}, required: [] };
 // propagating into UI widget choices. We accept loose inner shape
 // (`passthrough`) because JSON Schema itself is open-ended; the
 // fields we explicitly read are the ones we constrain.
-const FieldSchemaShape = z
-  .object({
-    type: z.union([z.string(), z.array(z.string())]).optional(),
-    enum: z.array(z.unknown()).optional(),
-    description: z.string().optional(),
-    minimum: z.number().optional(),
-    maximum: z.number().optional(),
-    minLength: z.number().optional(),
-    maxLength: z.number().optional(),
-    format: z.string().optional(),
-    required: z.boolean().optional(),
-  })
-  .passthrough();
+//
+// Recursive via z.lazy() — `items` carries the same FieldSchema
+// shape (array-of-array, array-of-object descriptors), so the
+// validator must descend into it rather than passing it through
+// unchecked.
+const FieldSchemaShape: z.ZodType<FieldSchema> = z.lazy(() =>
+  z
+    .object({
+      type: z.union([z.string(), z.array(z.string())]).optional(),
+      enum: z.array(z.unknown()).optional(),
+      description: z.string().optional(),
+      minimum: z.number().optional(),
+      maximum: z.number().optional(),
+      minLength: z.number().optional(),
+      maxLength: z.number().optional(),
+      format: z.string().optional(),
+      required: z.boolean().optional(),
+      items: FieldSchemaShape.optional(),
+    })
+    .passthrough()
+);
 
 const SchemaResponseSchema = z
   .object({
     entityType: z.string().optional(),
+    // `schema` is required — the route always returns it. Marking it
+    // optional would let a malformed payload silently fall back to
+    // EMPTY_SCHEMA in flattenSchema instead of throwing here, which
+    // defeats the whole point of validating at this boundary.
     schema: z
       .object({
         type: z.string().optional(),
@@ -89,8 +101,7 @@ const SchemaResponseSchema = z
           .optional(),
         $ref: z.string().optional(),
       })
-      .passthrough()
-      .optional(),
+      .passthrough(),
   })
   .passthrough();
 
