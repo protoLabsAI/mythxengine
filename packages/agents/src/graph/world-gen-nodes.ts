@@ -38,7 +38,7 @@ import {
   type WorldArc,
 } from "@mythxengine/worlds";
 import { getRawPrompt, compileTemplate, PromptName } from "@mythxengine/prompts";
-import { getModelForRole } from "../config/llm-config.js";
+import { getModelForRole, getModelInfoForRole } from "../config/llm-config.js";
 import {
   type WorldGenState,
   type WorkerContext,
@@ -117,8 +117,21 @@ async function publishProgress(
 // LLM Configuration
 // ============================================================================
 
-function getModel(): BaseChatModel {
-  return getModelForRole("world-generator", { maxTokens: 16000 });
+// All world-gen LLM calls share the same role config. Resolve at call
+// time (not module load) so a runtime `resetConfigCache()` swap in
+// llm-config.json shows up immediately — keeps the Langfuse span
+// metadata (`gen_ai.request.model` / `gen_ai.system`) in sync with the
+// LangChain client's actual model.
+const WORLD_GEN_MODEL_OPTS = { maxTokens: 16000 } as const;
+
+function getModelAndInfo(): {
+  model: BaseChatModel;
+  modelName: string;
+  provider: "openai" | "anthropic";
+} {
+  const model = getModelForRole("world-generator", WORLD_GEN_MODEL_OPTS);
+  const { modelName, provider } = getModelInfoForRole("world-generator", WORLD_GEN_MODEL_OPTS);
+  return { model, modelName, provider };
 }
 
 // ============================================================================
@@ -737,13 +750,13 @@ async function runSeedWithFeedback(opts: {
     // not be turned into "fix your XML" feedback for the next attempt.
     let content: string;
     try {
-      const model = getModel();
+      const { model, modelName, provider } = getModelAndInfo();
       content = await withLLMSpan(
         "world-gen:seed",
         { phase: "seed", tier: opts.tier, attempt },
         async (span) => {
           const response = await model.invoke([{ role: "user", content: promptForAttempt }]);
-          recordLLMUsage(span, response);
+          recordLLMUsage(span, response, modelName, provider);
           return typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
@@ -909,13 +922,13 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
 
     const archetypes = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan(
           "world-gen:archetypes",
           { phase: "archetypes", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(span, response, modelName, provider);
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -994,13 +1007,13 @@ Output ONLY valid XML in the <monsters> format shown above.`;
 
     const monsters = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan(
           "world-gen:monsters",
           { phase: "monsters", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(span, response, modelName, provider);
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1073,10 +1086,10 @@ Output ONLY valid XML in the <items> format shown above.`;
 
     const items = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan("world-gen:items", { phase: "items", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-          recordLLMUsage(span, response);
+          recordLLMUsage(span, response, modelName, provider);
           const content =
             typeof response.content === "string"
               ? response.content
@@ -1158,13 +1171,13 @@ Output ONLY valid XML in the <encounters> format shown above.`;
 
     const encounters = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan(
           "world-gen:encounters",
           { phase: "encounters", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(span, response, modelName, provider);
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1242,13 +1255,13 @@ Output ONLY valid XML in the <locations> format shown above.`;
 
     const locations = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan(
           "world-gen:locations",
           { phase: "locations", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(span, response, modelName, provider);
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1327,10 +1340,10 @@ Output ONLY valid XML in the <npcs> format shown above.`;
 
     const npcs = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan("world-gen:npcs", { phase: "npcs", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-          recordLLMUsage(span, response);
+          recordLLMUsage(span, response, modelName, provider);
           const content =
             typeof response.content === "string"
               ? response.content
@@ -1413,13 +1426,13 @@ Output ONLY valid XML:
   </resolution_patterns>
 </narrative>`;
 
-    const model = getModel();
+    const { model, modelName, provider } = getModelAndInfo();
     const narrative = await withLLMSpan(
       "world-gen:narrative",
       { phase: "narrative", tier },
       async (span) => {
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-        recordLLMUsage(span, response);
+        recordLLMUsage(span, response, modelName, provider);
         const content =
           typeof response.content === "string"
             ? response.content
@@ -1563,13 +1576,13 @@ Output ONLY valid XML in the <situations> format shown above.`;
 
     const situations = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan(
           "world-gen:situations",
           { phase: "situations", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(span, response, modelName, provider);
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1661,10 +1674,10 @@ Output ONLY valid XML in the <arcs> format shown above.`;
 
     const arcs = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan("world-gen:arcs", { phase: "arcs", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-          recordLLMUsage(span, response);
+          recordLLMUsage(span, response, modelName, provider);
           const content =
             typeof response.content === "string"
               ? response.content
@@ -1765,13 +1778,13 @@ Output ONLY valid XML in the <factions> format shown above.`;
 
     const factions = await generateWithMinCount(
       async () => {
-        const model = getModel();
+        const { model, modelName, provider } = getModelAndInfo();
         return withLLMSpan(
           "world-gen:factions",
           { phase: "factions", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(span, response, modelName, provider);
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1894,11 +1907,13 @@ export async function assembleWorldPackNode(
     // Validate with Zod
     const validated = WorldContentPackSchema.parse(worldPack);
 
-    await publishProgress(packId, "complete", 100, "World generation complete!", {
-      name: meta.name,
-      contentCounts: meta.contentCounts,
-    });
-
+    // Do NOT publish a terminal "complete" event from inside the
+    // workflow — the host (apps/web/src/app/api/generate/run/route.ts)
+    // still has post-workflow work to do (image bake) before the run
+    // is actually complete. Publishing "complete 100%" here causes
+    // subscribers to see progress jump 85 → 100 → 90 → 100 (workflow
+    // says done, then host says imagebake 90%, then host says done).
+    // Stop at "assembly" so the host owns the terminal phase.
     return {
       worldPack: validated,
       phase: "complete",

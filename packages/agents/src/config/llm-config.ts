@@ -133,21 +133,31 @@ export type ModelOptions = z.infer<typeof ModelOptionsSchema>;
  * const customModel = getModelForRole("ai-player", { modelId: "claude-opus-4-20250514" });
  * ```
  */
-export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): BaseChatModel {
-  // Validate options if provided
+/**
+ * Internal — resolve everything both getModelForRole + getModelInfoForRole
+ * need. Keeping a single resolver guarantees the LangChain client and the
+ * Langfuse span metadata always agree on modelName + provider, even if
+ * llm-config.json is reloaded mid-process via resetConfigCache.
+ */
+function resolveRoleModelConfig(role: RPGAgentRole, options?: ModelOptions) {
   const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
-
   const roleConfig = RPG_ROLE_DEFAULTS[role];
-
-  // Get tier config via schema resolution (respects llm-config.json)
   const tierConfig = resolveTierConfig(role, roleConfig.category);
-
-  // Resolve model ID using shared resolution logic
   const modelName = resolveModelId(
     role,
     roleConfig.category,
     tierConfig,
     validatedOptions?.modelId
+  );
+  const provider: "openai" | "anthropic" =
+    tierConfig.provider === "openai-compatible" ? "openai" : "anthropic";
+  return { roleConfig, tierConfig, validatedOptions, modelName, provider };
+}
+
+export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): BaseChatModel {
+  const { roleConfig, tierConfig, validatedOptions, modelName } = resolveRoleModelConfig(
+    role,
+    options
   );
 
   // Merge temperature: options > tier config > role default
@@ -209,6 +219,23 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
  */
 export function getRoleConfig(role: RPGAgentRole): RoleConfig {
   return RPG_ROLE_DEFAULTS[role];
+}
+
+/**
+ * Resolve the model name + provider for a role without instantiating
+ * a LangChain client. Use this when you need the metadata (e.g. to set
+ * `gen_ai.request.model` on a Langfuse span) but the actual model
+ * instance is created elsewhere via `getModelForRole`.
+ *
+ * Returns `provider` as the OTel `gen_ai.system` value
+ * ("openai" for openai-compatible, "anthropic" otherwise).
+ */
+export function getModelInfoForRole(
+  role: RPGAgentRole,
+  options?: ModelOptions
+): { modelName: string; provider: "openai" | "anthropic" } {
+  const { modelName, provider } = resolveRoleModelConfig(role, options);
+  return { modelName, provider };
 }
 
 /**
