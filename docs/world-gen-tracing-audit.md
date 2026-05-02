@@ -8,7 +8,7 @@
 
 - **UI flow and script flow share the workflow core.** Both `apps/web/src/app/(frontend)/generate/GeneratePageClient.tsx` and `scripts/generate-bundled-packs.ts` call `createWorldGenWorkflow().invoke(...)` with the same input shape (`campaignSeed`, `tier`, `packId`). Same StateGraph, same 11 nodes, same parallel waves, same assembly.
 - **The real divergence is image bake.** Script bakes images via `generateWorldImagesTool.handler()` after the workflow completes (`scripts/generate-bundled-packs.ts:122-138`). UI does **not** — `/api/generate/run` returns as soon as `assembleWorldPack` writes the pack to SQLite. Every world the UI generates is text-only.
-- **Langfuse coverage is partial.** 10 phase-named spans are emitted (`world-gen:seed`, `:archetypes`, `:monsters`, `:items`, `:encounters`, `:locations`, `:npcs`, `:narrative`, `:situations`, `:arcs`, `:factions`). All use `sessionId = packId` so they group by world. **They are not nested under a parent trace** — siblings, not a tree. Total run duration / cost requires aggregating by sessionId after the fact.
+- **Langfuse coverage is partial.** 11 phase-named spans are emitted (`world-gen:seed`, `:archetypes`, `:monsters`, `:items`, `:encounters`, `:locations`, `:npcs`, `:narrative`, `:situations`, `:arcs`, `:factions`). All use `sessionId = packId` so they group by world. **They are not nested under a parent trace** — siblings, not a tree. Total run duration / cost requires aggregating by sessionId after the fact.
 - **Image bake is untraced.** `generateWorldImagesTool` calls `pixelgen` over HTTP and writes to `WorldMediaManager`. No langfuse handler is wired in. Per-pack: ~50 image generations completely dark.
 - **Retries are spans without context.** Seed generation does up to 3 attempts (`world-gen-nodes.ts:741` with `metadata: { attempt }`) but each retry creates a separate sibling span with no parent linking them to "this was the 2nd attempt of run X."
 - **The Langfuse OTel processor is registered separately** at `apps/web/src/instrumentation.ts:1-30` via `@langfuse/otel`. The LangChain callbacks (per-node) and the OTel processor (process-level) coexist. Both export to the same Langfuse project; figure-out-overlap is a separate cleanup.
@@ -180,7 +180,7 @@ To close this gap: lift the image-bake invocation from the script into `runWorld
 
 ### Call sites (in `world-gen-nodes.ts`)
 
-10 nodes wrap their LLM call in a langfuse handler. Each uses:
+11 LLM-call nodes wrap their model.invoke in a langfuse handler. Each uses:
 
 - `name: "world-gen:<phase>"`
 - `sessionId: packId`
@@ -216,7 +216,7 @@ Ordered by leverage. S/M/L scope.
 
 ### 1. No parent trace per world build (M)
 
-The 10 phase spans are siblings. There's no single trace that says "world build X took 3.7 minutes total, used N tokens, cost $Y."
+The 11 phase spans are siblings. There's no single trace that says "world build X took 3.7 minutes total, used N tokens, cost $Y."
 
 **Fix:** wrap `runWorldGeneration` in `apps/web/src/app/api/generate/run/route.ts` (and the script's `generatePack`) in a top-level langfuse trace using either `langfuse.trace()` directly or an OTel root span. Pass a `traceId` through to each child handler so they nest. With `@langfuse/langchain`'s callback handler, this is `parent: trace` or use a shared `traceId` across handler invocations.
 
