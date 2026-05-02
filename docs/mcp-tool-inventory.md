@@ -9,17 +9,17 @@
 | Metric                                               | Count                                    |
 | ---------------------------------------------------- | ---------------------------------------- |
 | Tools claimed in CLAUDE.md                           | 116                                      |
-| Shared tools defined in `@mythxengine/tools`         | **132**                                  |
+| Shared tools defined in `@mythxengine/tools`         | **141**                                  |
 | Shared tools actually registered via `toMCPTools`    | **111**                                  |
-| Legacy MCP-server tools registered directly          | **15**                                   |
-| **Total live MCP tools (registered + callable)**     | **126**                                  |
-| Orphan shared tools (defined but **not** registered) | **31**                                   |
+| Legacy MCP-server tools registered directly          | **27**                                   |
+| **Total live MCP tools (registered + callable)**     | **138**                                  |
+| Orphan shared tools (defined but **not** registered) | **30**                                   |
 | Tools claimed in CLAUDE.md but not actually live     | **2** (`quick_research`, `batch_lookup`) |
 | Live tools missing from CLAUDE.md                    | **12**                                   |
 
-**Drift:** CLAUDE.md is structurally close (claims 116, reality 126 — only +10 net) but its categorization is wrong in places, and 2 of its claimed tools don't exist live.
+**Drift:** CLAUDE.md is structurally close (claims 116, reality 138 — +22 net) but its categorization is wrong in places, and 2 of its claimed tools don't exist live.
 
-The bigger story is the **31 orphan shared tools** — content fully implemented in `@mythxengine/tools` but never wired into the MCP server. Some of these (inventory, shop, rest) are likely intentional WIP for the upcoming web app; others (the entire `entity-lookup.ts` shadow) are silently dead code shadowed by a legacy module.
+The bigger story is the **30 orphan shared tools** — content fully implemented in `@mythxengine/tools` but never wired into the MCP server. Some of these (inventory, shop, rest) are likely intentional WIP for the upcoming web app; others (the entire `entity-lookup.ts` shadow) are silently dead code shadowed by a legacy module.
 
 ---
 
@@ -134,7 +134,7 @@ The bigger story is the **31 orphan shared tools** — content fully implemented
 | `resume_generation`      | tools/generation/resume.ts              |                  |
 | `batch_generate`         | tools/generation/batch-generate.ts      | **undocumented** |
 
-### World pack (12 ✓ but with shadowing — see Pre-publish flags)
+### World pack (16 ✓ but with shadowing — see Pre-publish flags)
 
 | Tool                  | Source                                 | Notes                   |
 | --------------------- | -------------------------------------- | ----------------------- |
@@ -311,7 +311,7 @@ Issues to address (or knowingly defer) before tagging the npm publish.
 ### Should-fix-before-publish
 
 3. **Add the 12 missing tools to CLAUDE.md** (or whichever doc becomes the public README): `roll_custom_test`, `get_stress`, `set_play_mode`, `update_pacing_state`, `update_companion_state`, `generate_conditions`, `generate_factions`, `batch_generate`, plus the 5 book tools (`generate_rulebook`, `save_rulebook_result`, `generate_world_books`, `save_book_result`, `generate_appendices`). Public users discovering tools via MCP `list_tools` will see them; docs should not lag.
-4. **Update CLAUDE.md tool count from 116 → actual count.** Whatever the final number is after addressing #1 (likely 124–126).
+4. **Update CLAUDE.md tool count from 116 → actual count.** Whatever the final number is after addressing #1 (likely 136–138).
 
 ### Defer-but-document
 
@@ -322,7 +322,7 @@ Issues to address (or knowingly defer) before tagging the npm publish.
 
 ### Architectural cleanups (post-publish)
 
-7. **Migrate the 15 legacy MCP-server tools to shared format.** Expansion (4), augmentation (2), worldpack management (6), books (5). The shared format is the documented "Recommended" path in CLAUDE.md but the legacy ones predate it. Not blocking publish; worth a tracking issue.
+7. **Migrate the 27 legacy MCP-server tools to shared format.** Expansion (4), augmentation (2), worldpack management (6), books (5). The shared format is the documented "Recommended" path in CLAUDE.md but the legacy ones predate it. Not blocking publish; worth a tracking issue.
 8. **Resolve the entity-lookup shadowing definitively.** The shared `entity-lookup.ts` and the legacy `lookup.ts` implement the same 10 tools. Pick one source of truth. Probably keep the legacy one (it works, is registered, and uses the same `worldPackManager` the rest of mcp-server uses) and delete the shared shadow.
 
 ---
@@ -332,11 +332,11 @@ Issues to address (or knowingly defer) before tagging the npm publish.
 | Registration                            | Count | Where defined                                   |
 | --------------------------------------- | ----- | ----------------------------------------------- |
 | **shared, registered via `toMCPTools`** | 111   | `packages/tools/src/<category>/*.ts`            |
-| **legacy MCP-server-direct**            | 15    | `packages/mcp-server/src/tools/<category>/*.ts` |
-| **shared, orphan (defined unused)**     | 31    | `packages/tools/src/<category>/*.ts`            |
+| **legacy MCP-server-direct**            | 27    | `packages/mcp-server/src/tools/<category>/*.ts` |
+| **shared, orphan (defined unused)**     | 30    | `packages/tools/src/<category>/*.ts`            |
 | **claimed-but-not-implemented**         | 0     | (none)                                          |
 
-Live MCP surface: **126 tools**. Total surface (live + orphan): **157**.
+Live MCP surface: **138 tools**. Total surface (live + orphan): **168**.
 
 ---
 
@@ -344,7 +344,7 @@ Live MCP surface: **126 tools**. Total surface (live + orphan): **157**.
 
 Findings verified by:
 
-- `grep -rn "defineSharedTool" packages/tools/src` → 132 shared definitions
+- `grep -rn "defineSharedTool" packages/tools/src` → 141 shared definitions
 - `grep -rn "lookupTools\|expansionTools\|...etc" packages/mcp-server/src/tools/index.ts` → registry assembly traced
 - Cross-referenced each shared-tool name against the MCP registry's actual `toMCPTools` calls
 - Counted live tools by category against CLAUDE.md's claimed counts
