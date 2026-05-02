@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getDb } from "@mythxengine/storage";
 import { DB_PATH } from "@/lib/data-paths";
 import { getWorldMediaManager } from "@/lib/sqlite-tool-context";
@@ -9,6 +10,15 @@ import {
   EntityImageGenError,
   SUPPORTED_ENTITY_IMAGE_TYPES,
 } from "@/lib/entity-image-gen";
+
+// Single Zod schema for the public query boundary so error shapes stay
+// consistent with the rest of the routes (validateEntity etc.) and we
+// don't drift between hand-rolled string checks. Type validation is
+// split out so we can return a richer payload (`supported: [...]`) for
+// the unsupported-type case below.
+const QuerySchema = z.object({
+  entityId: z.string().min(1, "`entityId` query param is required"),
+});
 
 /**
  * POST /api/worlds/[worldId]/entity-image?type=npcs&entityId=captain-ravens
@@ -30,12 +40,14 @@ import {
 export async function POST(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
   const { worldId } = await params;
   const { searchParams } = new URL(request.url);
-  const type = searchParams.get("type");
-  const entityId = searchParams.get("entityId");
+  const rawType = searchParams.get("type");
 
-  if (!isEntityType(type)) {
-    return NextResponse.json(invalidTypeError(type), { status: 400 });
+  // Type is checked first so the unsupported-type response can carry the
+  // SUPPORTED_ENTITY_IMAGE_TYPES list — Zod's flat error wouldn't.
+  if (!isEntityType(rawType)) {
+    return NextResponse.json(invalidTypeError(rawType), { status: 400 });
   }
+  const type = rawType;
   if (!isImageGeneratableType(type)) {
     return NextResponse.json(
       {
@@ -47,15 +59,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
       { status: 400 }
     );
   }
-  if (!entityId || typeof entityId !== "string") {
-    return NextResponse.json({ error: "`entityId` query param is required" }, { status: 400 });
+
+  const queryParsed = QuerySchema.safeParse({ entityId: searchParams.get("entityId") });
+  if (!queryParsed.success) {
+    return NextResponse.json(
+      { error: queryParsed.error.issues[0]?.message ?? "Invalid query" },
+      { status: 400 }
+    );
   }
 
   try {
     const result = await generateEntityImage({
       worldId,
       entityType: type,
-      entityId,
+      entityId: queryParsed.data.entityId,
       db: getDb(DB_PATH),
       worldMedia: getWorldMediaManager(),
     });
@@ -69,7 +86,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     }
     // Unexpected error — log full details for ops, return a generic
     // message so we don't leak stack traces or internal paths to clients.
-    console.error(`[entity-image] Failed for ${type}/${entityId}:`, err);
+    console.error(`[entity-image] Failed for ${type}/${queryParsed.data.entityId}:`, err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -16,10 +16,35 @@
  */
 
 import { randomUUID } from "crypto";
+import { z } from "zod";
 import type Database from "better-sqlite3";
 import type { WorldMediaManager } from "@mythxengine/storage";
 import { getWorldCompiled } from "@mythxengine/storage";
 import { singularOf, type EntityType } from "./world-entities";
+
+// Minimal shape for what buildPrompt reads off the entity. The compiled
+// pack JSON is large and varies per type; we only need the few string
+// fields here, so validate just those instead of the whole pack. Anything
+// extra is preserved as unknown — strict() would needlessly reject pack
+// shapes that carry bonus fields per type.
+const EntityForPromptSchema = z
+  .object({
+    name: z.string().optional(),
+    description: z.string().optional(),
+    visualDescription: z.string().optional(),
+  })
+  .passthrough();
+
+const CompiledPackShapeSchema = z
+  .object({
+    meta: z
+      .object({
+        aesthetic: z.object({ visualStyle: z.string().optional() }).passthrough().optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .catchall(z.unknown());
 
 const DEFAULT_NEGATIVE_PROMPT =
   "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
@@ -183,20 +208,31 @@ export async function generateEntityImage(
     throw new EntityImageGenError("World not found", 404, "WORLD_NOT_FOUND");
   }
 
-  const compiled = JSON.parse(compiledJson) as {
-    meta?: { aesthetic?: { visualStyle?: string } };
-    [k: string]: unknown;
-  };
+  // Validate the slice we actually read instead of casting raw JSON. A
+  // malformed pack (eg. partial generation, manual edit gone wrong) used
+  // to hit string ops in buildPrompt and surface as a 500. Now invalid
+  // shape → 404 ENTITY_NOT_FOUND with a precise message, which is the
+  // closest semantic match (we can't render the entity for image-gen).
+  const compiledParsed = CompiledPackShapeSchema.safeParse(JSON.parse(compiledJson));
+  if (!compiledParsed.success) {
+    throw new EntityImageGenError("World pack data is malformed", 500, "WORLD_NOT_FOUND");
+  }
+  const compiled = compiledParsed.data;
 
-  const bucket = compiled[entityType] as Record<string, EntityRecord> | undefined;
-  const entity = bucket?.[entityId];
-  if (!entity) {
+  const rawBucket = compiled[entityType];
+  const rawEntity =
+    rawBucket && typeof rawBucket === "object"
+      ? (rawBucket as Record<string, unknown>)[entityId]
+      : undefined;
+  const entityParsed = EntityForPromptSchema.safeParse(rawEntity);
+  if (!entityParsed.success) {
     throw new EntityImageGenError(
       `Entity '${entityId}' not found in ${entityType}`,
       404,
       "ENTITY_NOT_FOUND"
     );
   }
+  const entity = entityParsed.data;
 
   const prompt = buildPrompt(compiled.meta?.aesthetic?.visualStyle, entity, config);
 
