@@ -56,7 +56,6 @@ const STRUCTURE_LABELS: Record<string, string> = {
 
 export interface ArcPageProps {
   entity: Record<string, unknown>;
-  onFieldChange?: (field: string, value: unknown) => void;
 }
 
 /**

@@ -24,7 +24,6 @@
     "@emotion/is-prop-valid": "^1.4.0",
     "@langfuse/otel": "^5",
     "@langfuse/tracing": "^5",
-    "@opentelemetry/sdk-trace-node": "^2",
     "@mythxengine/agents": "workspace:*",
     "@mythxengine/mcp-server": "workspace:*",
     "@mythxengine/mythx-theme": "workspace:*",
@@ -33,6 +32,7 @@
     "@mythxengine/tools": "workspace:*",
     "@mythxengine/types": "workspace:*",
     "@mythxengine/worlds": "workspace:*",
+    "@opentelemetry/sdk-trace-node": "^2",
     "@tanstack/react-virtual": "^3.13.23",
     "@uidotdev/usehooks": "^2.4.1",
     "ai": "^6.0.116",
@@ -54,6 +54,7 @@
     "web-push": "^3.6.7",
     "ws": "^8.19.0",
     "zod": "^3.24.4",
+    "zod-to-json-schema": "^3.23.0",
     "zustand": "^5.0.12"
   },
   "devDependencies": {

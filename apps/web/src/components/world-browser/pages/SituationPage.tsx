@@ -57,7 +57,6 @@ const STATUS_COLORS: Record<string, string> = {
 
 export interface SituationPageProps {
   entity: Record<string, unknown>;
-  onFieldChange?: (field: string, value: unknown) => void;
 }
 
 /**
