@@ -1,0 +1,145 @@
+/**
+ * Component tests for CreateWorldDialog.
+ *
+ * Covers:
+ *   - Dialog renders only when open
+ *   - Submit POSTs to /api/worlds with the form values
+ *   - onCreated callback fires with the server-assigned id
+ *   - Server errors surface in the dialog (eg. unsluggable name)
+ *   - Esc/cancel close the dialog (when not busy)
+ *
+ * @vitest-environment jsdom
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { CreateWorldDialog } from "../CreateWorldDialog";
+
+interface FetchCall {
+  url: string;
+  method: string;
+  body: unknown;
+}
+
+function setupFetch(handler: (call: FetchCall) => Response | Promise<Response>) {
+  const calls: FetchCall[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const u = typeof url === "string" ? url : url.toString();
+      const method = init?.method ?? "GET";
+      let body: unknown = undefined;
+      if (init?.body && typeof init.body === "string") {
+        try {
+          body = JSON.parse(init.body);
+        } catch {
+          body = init.body;
+        }
+      }
+      calls.push({ url: u, method, body });
+      return handler({ url: u, method, body });
+    })
+  );
+  return { calls };
+}
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+beforeEach(() => {
+  if (typeof window !== "undefined" && !window.matchMedia) {
+    window.matchMedia = (() =>
+      ({
+        matches: false,
+        media: "",
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
+  }
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("CreateWorldDialog", () => {
+  it("renders nothing when open is false", () => {
+    render(<CreateWorldDialog open={false} onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("renders the form fields when open", () => {
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByLabelText(/name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/tagline/i)).toBeInTheDocument();
+  });
+
+  it("POSTs to /api/worlds with the form values and calls onCreated", async () => {
+    const onCreated = vi.fn();
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "POST" && url === "/api/worlds") {
+        return jsonResponse({ id: "the-ravensbridge-chronicles" }, 201);
+      }
+      return jsonResponse({});
+    });
+
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={onCreated} />);
+
+    fireEvent.change(screen.getByLabelText(/name/i), {
+      target: { value: "The Ravensbridge Chronicles" },
+    });
+    fireEvent.change(screen.getByLabelText(/tagline/i), {
+      target: { value: "Salt and steel" },
+    });
+    // Pick "Small" tier
+    fireEvent.click(screen.getByRole("button", { name: /small/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /create world/i }));
+
+    await waitFor(() => {
+      expect(calls.length).toBe(1);
+      expect(calls[0].url).toBe("/api/worlds");
+      expect(calls[0].method).toBe("POST");
+      expect(calls[0].body).toEqual({
+        name: "The Ravensbridge Chronicles",
+        tagline: "Salt and steel",
+        tier: "small",
+      });
+    });
+    expect(onCreated).toHaveBeenCalledWith("the-ravensbridge-chronicles");
+  });
+
+  it("surfaces server error messages in the dialog", async () => {
+    setupFetch(() => jsonResponse({ error: "name must contain at least one alphanumeric" }, 400));
+
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/name/i), { target: { value: "★★★" } });
+    fireEvent.click(screen.getByRole("button", { name: /create world/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/alphanumeric/i);
+    });
+  });
+
+  it("Cancel closes the dialog without firing the API", async () => {
+    const onClose = vi.fn();
+    const { calls } = setupFetch(() => jsonResponse({}));
+
+    render(<CreateWorldDialog open={true} onClose={onClose} onCreated={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(calls.length).toBe(0);
+  });
+});

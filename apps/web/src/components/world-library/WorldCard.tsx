@@ -36,6 +36,13 @@ export interface WorldCardProps {
   tags?: string[];
   /** Click handler - attached to Link for keyboard accessibility */
   onClick?: () => void;
+  /**
+   * Optional action buttons (eg. Duplicate / Delete overflow menu)
+   * rendered absolutely in the card's top-right. The slot is responsible
+   * for preventing event bubbling to the wrapping Link — otherwise
+   * clicks on action buttons would also navigate to /world/[id].
+   */
+  actions?: React.ReactNode;
   /** Additional CSS classes */
   className?: string;
 }
@@ -95,6 +102,7 @@ export function WorldCard({
   isOwned = false,
   tags = [],
   onClick,
+  actions,
   className,
 }: WorldCardProps) {
   // Fallback to community tier if tier value is not recognized
@@ -102,7 +110,7 @@ export function WorldCard({
   const genreIconId = getGenreIconId(genre);
 
   return (
-    <Link href={`/world/${id}`} className="block group" onClick={onClick}>
+    <Link href={`/world/${id}`} className="block group relative" onClick={onClick}>
       <PixelMotion
         steps={4}
         duration="fast"
@@ -117,6 +125,11 @@ export function WorldCard({
           className
         )}
       >
+        {/* Action overlay (Duplicate / Delete menu, etc.). The slot
+            handler is responsible for stopPropagation so clicks don't
+            navigate via the wrapping Link. */}
+        {actions && <div className="absolute top-2 right-2 z-10">{actions}</div>}
+
         {/* Header */}
         <div className="flex items-start gap-3 mb-3">
           {/* Genre icon */}
