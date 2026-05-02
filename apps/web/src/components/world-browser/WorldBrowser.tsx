@@ -13,6 +13,10 @@ import {
   MonsterPage,
   ItemPage,
   EncounterPage,
+  ConditionPage,
+  FactionPage,
+  SituationPage,
+  ArcPage,
   GenericPage,
 } from "./pages";
 
@@ -62,6 +66,14 @@ function EntityPage({
       return <ItemPage entity={entity} />;
     case "encounters":
       return <EncounterPage entity={entity} />;
+    case "conditions":
+      return <ConditionPage entity={entity} />;
+    case "factions":
+      return <FactionPage entity={entity} />;
+    case "situations":
+      return <SituationPage entity={entity} />;
+    case "arcs":
+      return <ArcPage entity={entity} />;
     default:
       return <GenericPage entity={entity} entityType={entityType} />;
   }
