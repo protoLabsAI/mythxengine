@@ -199,6 +199,63 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     [activeType]
   );
 
+  // ─── Global search across all entity types ────────────────────────────────
+  // Toggle is off by default — preserves per-chapter search behavior.
+  const [globalSearch, setGlobalSearch] = useState(false);
+  // All-types entity cache for global search. Lazy-loaded on first
+  // toggle-on for THIS world. The hydration key (worldId) prevents a
+  // partial fetch from being mistaken for "hydrated" and a stale cache
+  // from leaking across worldId changes.
+  const [allEntities, setAllEntities] = useState<Record<EntityType, Record<string, unknown>>>(
+    {} as Record<EntityType, Record<string, unknown>>
+  );
+  const [globalLoading, setGlobalLoading] = useState(false);
+  const [allEntitiesWorldId, setAllEntitiesWorldId] = useState<string | null>(null);
+
+  // Fetch every type's bucket in parallel. Sub-second on a typical pack;
+  // server-side batched endpoint can come later if needed. Only marks
+  // the cache "hydrated" when ALL buckets fetched cleanly, so a partial
+  // failure leaves room for retry.
+  const fetchAllTypes = useCallback(async () => {
+    setGlobalLoading(true);
+    let allOk = true;
+    try {
+      const results = await Promise.all(
+        ENTITY_TYPES.map(async (info) => {
+          try {
+            const res = await fetch(`/api/worlds/${worldId}/entities?type=${info.key}`);
+            if (!res.ok) {
+              allOk = false;
+              return [info.key, {}] as const;
+            }
+            const data = await res.json();
+            return [info.key, (data.entities as Record<string, unknown>) ?? {}] as const;
+          } catch {
+            allOk = false;
+            return [info.key, {}] as const;
+          }
+        })
+      );
+      const next = {} as Record<EntityType, Record<string, unknown>>;
+      for (const [key, entities] of results) {
+        next[key] = entities;
+      }
+      setAllEntities(next);
+      setAllEntitiesWorldId(allOk ? worldId : null);
+    } finally {
+      setGlobalLoading(false);
+    }
+  }, [worldId]);
+
+  // Ref-mirror of allEntitiesWorldId so fetchEntities can read the
+  // current hydration state without taking it as a dep — adding it to
+  // deps would re-create fetchEntities on hydration and cascade through
+  // the activeType useEffect, re-fetching + clobbering selection.
+  const allEntitiesWorldIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    allEntitiesWorldIdRef.current = allEntitiesWorldId;
+  }, [allEntitiesWorldId]);
+
   const fetchEntities = useCallback(
     async (type: EntityType) => {
       setLoading(true);
@@ -210,7 +267,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           throw new Error((data as Record<string, string>).error ?? `Failed to load ${type}`);
         }
         const data = await res.json();
-        setEntities((data.entities as Record<string, unknown>) ?? {});
+        const bucket = (data.entities as Record<string, unknown>) ?? {};
+        setEntities(bucket);
+        // Mirror the freshly-fetched bucket into the cross-type cache so
+        // the save → handleRefresh → fetchEntities path keeps global
+        // search results current after a rename or content edit. Skipped
+        // when the cache is hydrated for a different world (lazy refetch
+        // will repopulate on next toggle-on).
+        if (allEntitiesWorldIdRef.current === worldId) {
+          setAllEntities((prev) => ({ ...prev, [type]: bucket }));
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load entities");
         setEntities({});
@@ -255,21 +321,68 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   // All entity entries (unfiltered) — needed for prev/next navigation
   const allEntityEntries = useMemo(() => Object.entries(entities), [entities]);
 
-  // Filtered entries for TOC list and navigation
+  // Deep recursive walk — global search needs to match across nested
+  // fields (locations.connections, npcs.disposition.toward, etc.) that
+  // a shallow Object.values would miss. Capped depth (8) to avoid
+  // pathological cycles in malformed data; lowercases the query once.
+  const matchesQuery = useCallback((value: unknown, q: string, depth = 0): boolean => {
+    if (depth > 8 || value == null) return false;
+    if (typeof value === "string") return value.toLowerCase().includes(q);
+    if (typeof value === "number" || typeof value === "boolean") {
+      return String(value).toLowerCase().includes(q);
+    }
+    if (Array.isArray(value)) return value.some((v) => matchesQuery(v, q, depth + 1));
+    if (typeof value === "object") {
+      return Object.values(value as Record<string, unknown>).some((v) =>
+        matchesQuery(v, q, depth + 1)
+      );
+    }
+    return false;
+  }, []);
+
+  // Filtered entries for TOC list and navigation (per-chapter search)
   const filteredEntries = useMemo(
     () =>
       allEntityEntries.filter(([, value]) => {
         if (!search) return true;
-        const entity = value as Record<string, unknown>;
-        const q = search.toLowerCase();
-        return Object.values(entity).some((v) => {
-          if (typeof v === "string") return v.toLowerCase().includes(q);
-          if (typeof v === "number") return String(v).includes(q);
-          return false;
-        });
+        return matchesQuery(value, search.toLowerCase());
       }),
-    [allEntityEntries, search]
+    [allEntityEntries, search, matchesQuery]
   );
+
+  // Lazy-hydrate the cross-type cache the first time global search is
+  // toggled on for a given world. Re-fetches when the user switches to
+  // a different worldId so we don't show stale matches from a prior world.
+  useEffect(() => {
+    if (globalSearch && allEntitiesWorldId !== worldId && !globalLoading) {
+      void fetchAllTypes();
+    }
+  }, [globalSearch, worldId, allEntitiesWorldId, globalLoading, fetchAllTypes]);
+
+  // True only once fetchAllTypes succeeded for THIS worldId. Gates the
+  // global-results render so a worldId switch (or a partial prefetch
+  // that left allEntitiesWorldId null) doesn't briefly surface stale
+  // matches from the previous world.
+  const globalSearchReady = allEntitiesWorldId === worldId;
+
+  // Global search results grouped by entity type. Mirror the matchesQuery
+  // walk over every bucket; an empty query short-circuits to nothing so
+  // we don't render the whole world as "results".
+  const globalResults = useMemo(() => {
+    if (!globalSearch || !search || !globalSearchReady)
+      return [] as { type: EntityType; id: string; entity: Record<string, unknown> }[];
+    const q = search.toLowerCase();
+    const out: { type: EntityType; id: string; entity: Record<string, unknown> }[] = [];
+    for (const info of ENTITY_TYPES) {
+      const bucket = allEntities[info.key] ?? {};
+      for (const [id, value] of Object.entries(bucket)) {
+        if (matchesQuery(value, q)) {
+          out.push({ type: info.key, id, entity: value as Record<string, unknown> });
+        }
+      }
+    }
+    return out;
+  }, [globalSearch, search, globalSearchReady, allEntities, matchesQuery]);
 
   const activeTypeInfo = ENTITY_TYPES.find((t) => t.key === activeType);
 
@@ -327,6 +440,15 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
       const created = (await res.json()) as Record<string, unknown>;
       const newId = created.id as string;
       setEntities((prev) => ({ ...prev, [newId]: created }));
+      // Mirror the add into the cross-type cache so global-search picks
+      // it up immediately. Skip when the cache is hydrated for a different
+      // world (lazy refetch will repopulate on next toggle-on).
+      if (allEntitiesWorldId === worldId) {
+        setAllEntities((prev) => ({
+          ...prev,
+          [activeType]: { ...(prev[activeType] ?? {}), [newId]: created },
+        }));
+      }
       setSelectedId(newId);
       setEditingId(newId);
       // New entity exists — invalidate the manifest so cross-entity
@@ -337,7 +459,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     } finally {
       setActionPending(false);
     }
-  }, [worldId, activeType, actionPending, refreshManifest]);
+  }, [worldId, activeType, actionPending, refreshManifest, allEntitiesWorldId]);
 
   /**
    * Confirm-then-delete. First click arms `pendingDeleteId`; second click
@@ -387,6 +509,13 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           delete copy[idToDelete];
           return copy;
         });
+        if (allEntitiesWorldId === worldId) {
+          setAllEntities((prev) => {
+            const bucket = { ...(prev[activeType] ?? {}) };
+            delete bucket[idToDelete];
+            return { ...prev, [activeType]: bucket };
+          });
+        }
         setPendingDeleteId(null);
         setDeleteBlockedRefs(null);
         setEditingId(null);
@@ -400,7 +529,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
         setActionPending(false);
       }
     },
-    [worldId, activeType, filteredEntries, actionPending, refreshManifest]
+    [worldId, activeType, filteredEntries, actionPending, refreshManifest, allEntitiesWorldId]
   );
 
   const handleDeleteConfirm = useCallback(() => {
@@ -442,7 +571,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
         {!tocCollapsed && (
           <>
             {/* Search */}
-            <div className="p-2 border-b border-(--foreground-muted)/20">
+            <div className="p-2 border-b border-(--foreground-muted)/20 space-y-1">
               <div className="relative">
                 <Icon
                   name="ui-search"
@@ -453,7 +582,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search..."
+                  placeholder={globalSearch ? "Search all types..." : "Search..."}
                   className={cn(
                     "bg-(--surface) border border-(--foreground-muted)/30 rounded-none",
                     "w-full pl-5 pr-5 py-1",
@@ -471,59 +600,79 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                   </button>
                 )}
               </div>
+              <button
+                onClick={() => setGlobalSearch((v) => !v)}
+                aria-pressed={globalSearch}
+                className={cn(
+                  "w-full flex items-center justify-between px-1 py-0.5",
+                  "font-pixel text-[8px] uppercase tracking-wider transition-none",
+                  globalSearch
+                    ? "text-(--primary)"
+                    : "text-(--foreground-muted)/60 hover:text-(--foreground-muted)"
+                )}
+                title={
+                  globalSearch
+                    ? "Currently searching across all entity types"
+                    : "Switch to searching across all entity types"
+                }
+              >
+                <span>Search all types</span>
+                <Icon name={globalSearch ? "ui-check" : "ui-chevron-right"} size="xs" />
+              </button>
             </div>
 
-            {/* Chapter + entry list */}
+            {/* Chapter + entry list (or global results when toggled) */}
             <nav className="flex-1 overflow-y-auto">
-              {ENTITY_TYPES.map((typeInfo) => {
-                const isActiveChapter = typeInfo.key === activeType;
-                return (
-                  <div key={typeInfo.key}>
-                    {/* Chapter heading */}
-                    <button
-                      onClick={() => requestNavigation(() => setActiveType(typeInfo.key))}
-                      className={cn(
-                        "w-full flex items-center gap-1.5 px-2 py-2",
-                        "font-pixel text-[9px] uppercase tracking-wider text-left",
-                        "border-b border-(--foreground-muted)/10 transition-none",
-                        isActiveChapter
-                          ? "bg-(--primary)/10 text-(--primary) border-b-0"
-                          : "text-(--foreground-muted) hover:bg-(--primary)/5 hover:text-(--foreground)"
-                      )}
-                    >
-                      <Icon name={typeInfo.icon} size="xs" className="flex-shrink-0" />
-                      <span className="truncate">{typeInfo.label}</span>
-                    </button>
-
-                    {/* Entries for active chapter */}
-                    {isActiveChapter && (
-                      <div className="bg-(--surface)">
-                        {loading && (
-                          <div className="flex justify-center py-3">
-                            <PixelSpinner className="w-4 h-4 text-(--primary)" />
+              {globalSearch && search ? (
+                <div>
+                  <div
+                    className={cn(
+                      "px-2 py-1.5 border-b-2 border-(--primary)/30",
+                      "font-pixel text-[8px] uppercase tracking-wider text-(--primary)"
+                    )}
+                  >
+                    All-types results
+                    {!globalLoading && (
+                      <span className="ml-2 opacity-60 tabular-nums">({globalResults.length})</span>
+                    )}
+                  </div>
+                  {(globalLoading || !globalSearchReady) && (
+                    <div className="flex justify-center py-3">
+                      <PixelSpinner className="w-4 h-4 text-(--primary)" />
+                    </div>
+                  )}
+                  {!globalLoading && globalSearchReady && globalResults.length === 0 && (
+                    <p className="px-3 py-2 font-pixel text-[8px] text-(--foreground-muted)/60 italic">
+                      No matches across any type
+                    </p>
+                  )}
+                  {!globalLoading &&
+                    ENTITY_TYPES.map((typeInfo) => {
+                      const group = globalResults.filter((r) => r.type === typeInfo.key);
+                      if (group.length === 0) return null;
+                      return (
+                        <div key={typeInfo.key}>
+                          <div
+                            className={cn(
+                              "flex items-center gap-1.5 px-2 py-1.5",
+                              "font-pixel text-[8px] uppercase tracking-wider text-(--foreground-muted)",
+                              "border-b border-(--foreground-muted)/10 bg-(--surface)"
+                            )}
+                          >
+                            <Icon name={typeInfo.icon} size="xs" className="flex-shrink-0" />
+                            <span className="truncate">{typeInfo.label}</span>
+                            <span className="ml-auto opacity-60 tabular-nums">{group.length}</span>
                           </div>
-                        )}
-
-                        {!loading && filteredEntries.length === 0 && (
-                          <p className="px-3 py-2 font-pixel text-[8px] text-(--foreground-muted)/60 italic">
-                            {search ? "No matches" : "Empty"}
-                          </p>
-                        )}
-
-                        {!loading &&
-                          filteredEntries.map(([id, value]) => {
-                            const entity = value as Record<string, unknown>;
-                            const name = (entity.name as string) ?? (entity.id as string) ?? id;
-                            const isSelected = selectedId === id;
+                          {group.map(({ id, entity }) => {
+                            const name = (entity.name as string) ?? id;
+                            const isSelected = selectedId === id && activeType === typeInfo.key;
                             return (
                               <button
-                                key={id}
+                                key={`${typeInfo.key}:${id}`}
                                 onClick={() =>
-                                  requestNavigation(() => {
-                                    setSelectedId(id);
-                                    setEditingId(null);
-                                    setPendingDeleteId(null);
-                                  })
+                                  requestNavigation(() =>
+                                    handleNavigateRef({ type: typeInfo.key, id })
+                                  )
                                 }
                                 className={cn(
                                   "w-full text-left px-3 py-1.5",
@@ -538,29 +687,98 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                               </button>
                             );
                           })}
-
-                        {/* Add new entry */}
-                        {!loading && (
-                          <button
-                            onClick={() => requestNavigation(handleAddNew)}
-                            disabled={actionPending}
-                            className={cn(
-                              "w-full flex items-center gap-1.5 px-3 py-1.5",
-                              "font-pixel text-[8px] text-(--foreground-muted)/60",
-                              "hover:text-(--primary) hover:bg-(--primary)/5 transition-none",
-                              "border-b border-(--foreground-muted)/10",
-                              "disabled:opacity-50 disabled:cursor-not-allowed"
-                            )}
-                          >
-                            <Icon name="ui-plus" size="xs" />
-                            <span>Add new</span>
-                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              ) : null}
+              {!(globalSearch && search) &&
+                ENTITY_TYPES.map((typeInfo) => {
+                  const isActiveChapter = typeInfo.key === activeType;
+                  return (
+                    <div key={typeInfo.key}>
+                      {/* Chapter heading */}
+                      <button
+                        onClick={() => requestNavigation(() => setActiveType(typeInfo.key))}
+                        className={cn(
+                          "w-full flex items-center gap-1.5 px-2 py-2",
+                          "font-pixel text-[9px] uppercase tracking-wider text-left",
+                          "border-b border-(--foreground-muted)/10 transition-none",
+                          isActiveChapter
+                            ? "bg-(--primary)/10 text-(--primary) border-b-0"
+                            : "text-(--foreground-muted) hover:bg-(--primary)/5 hover:text-(--foreground)"
                         )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                      >
+                        <Icon name={typeInfo.icon} size="xs" className="flex-shrink-0" />
+                        <span className="truncate">{typeInfo.label}</span>
+                      </button>
+
+                      {/* Entries for active chapter */}
+                      {isActiveChapter && (
+                        <div className="bg-(--surface)">
+                          {loading && (
+                            <div className="flex justify-center py-3">
+                              <PixelSpinner className="w-4 h-4 text-(--primary)" />
+                            </div>
+                          )}
+
+                          {!loading && filteredEntries.length === 0 && (
+                            <p className="px-3 py-2 font-pixel text-[8px] text-(--foreground-muted)/60 italic">
+                              {search ? "No matches" : "Empty"}
+                            </p>
+                          )}
+
+                          {!loading &&
+                            filteredEntries.map(([id, value]) => {
+                              const entity = value as Record<string, unknown>;
+                              const name = (entity.name as string) ?? (entity.id as string) ?? id;
+                              const isSelected = selectedId === id;
+                              return (
+                                <button
+                                  key={id}
+                                  onClick={() =>
+                                    requestNavigation(() => {
+                                      setSelectedId(id);
+                                      setEditingId(null);
+                                      setPendingDeleteId(null);
+                                    })
+                                  }
+                                  className={cn(
+                                    "w-full text-left px-3 py-1.5",
+                                    "font-pixel text-[8px] truncate transition-none",
+                                    "border-b border-(--foreground-muted)/10",
+                                    isSelected
+                                      ? "bg-(--primary)/20 text-(--primary)"
+                                      : "text-(--foreground-muted) hover:bg-(--primary)/5 hover:text-(--foreground)"
+                                  )}
+                                >
+                                  {name || <em>(unnamed)</em>}
+                                </button>
+                              );
+                            })}
+
+                          {/* Add new entry */}
+                          {!loading && (
+                            <button
+                              onClick={() => requestNavigation(handleAddNew)}
+                              disabled={actionPending}
+                              className={cn(
+                                "w-full flex items-center gap-1.5 px-3 py-1.5",
+                                "font-pixel text-[8px] text-(--foreground-muted)/60",
+                                "hover:text-(--primary) hover:bg-(--primary)/5 transition-none",
+                                "border-b border-(--foreground-muted)/10",
+                                "disabled:opacity-50 disabled:cursor-not-allowed"
+                              )}
+                            >
+                              <Icon name="ui-plus" size="xs" />
+                              <span>Add new</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
             </nav>
           </>
         )}
