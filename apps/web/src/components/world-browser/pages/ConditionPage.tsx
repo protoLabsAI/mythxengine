@@ -25,7 +25,6 @@ interface ConditionData {
 
 export interface ConditionPageProps {
   entity: Record<string, unknown>;
-  onFieldChange?: (field: string, value: unknown) => void;
 }
 
 const SEVERITY_COLORS: Record<string, string> = {
