@@ -5,6 +5,7 @@ import { PixelButton } from "@mythxengine/mythx-theme/motion";
 import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
+import { useEntitySchema, type FieldSchema } from "@/hooks/useEntitySchema";
 
 export interface EntityEditorProps {
   worldId: string;
@@ -73,13 +74,51 @@ function FieldEditor({
   value,
   onChange,
   onTypeChange,
+  fieldSchema,
 }: {
   fieldKey: string;
   value: unknown;
   onChange: (val: unknown) => void;
   onTypeChange?: (newType: FieldType) => void;
+  /**
+   * JSON Schema for this field, when available. Drives type-aware
+   * widgets (enum dropdown, number range hints) and inline validation
+   * cues. Optional because not every field has a registered schema —
+   * pack-authored extra fields fall through to the type-detected
+   * widget.
+   */
+  fieldSchema?: FieldSchema;
 }) {
   const type = detectType(value);
+
+  // Schema-driven enum dropdown — wins over the freeform string input
+  // when the schema constrains the value to a known set. Surfaces both
+  // string and number enums via a `<select>`; coerces the option value
+  // back to its original primitive on change.
+  if (fieldSchema?.enum && fieldSchema.enum.length > 0) {
+    const options = fieldSchema.enum;
+    const currentStr = value == null ? "" : String(value);
+    return (
+      <select
+        value={currentStr}
+        onChange={(e) => {
+          const next = e.target.value;
+          // Find the original-typed option whose String() matches the
+          // selected value. Preserves the underlying number/boolean
+          // type rather than coercing to string.
+          const match = options.find((opt) => String(opt) === next);
+          onChange(match ?? next);
+        }}
+        className={inputClass}
+      >
+        {options.map((opt) => (
+          <option key={String(opt)} value={String(opt)}>
+            {String(opt)}
+          </option>
+        ))}
+      </select>
+    );
+  }
 
   // Null fields get a type-selector so the user can declare the field's
   // intent before typing. Without this, the previous editor coerced
@@ -296,6 +335,12 @@ export function EntityEditor({
 
   const entityId = entity.id as string | undefined;
 
+  // Schema-driven widget hints. Loads asynchronously; missing entries
+  // fall through to the value-detected widget so the editor still
+  // works while the schema fetch is in flight or for pack-authored
+  // extra fields not in the canonical schema.
+  const { schema: entitySchema } = useEntitySchema(worldId, entityType);
+
   // Reset all local editor state whenever the entity prop changes
   // (eg. user clicks a different entry while the editor is mounted).
   // Otherwise the previous fields/draft state would persist and the
@@ -448,19 +493,40 @@ export function EntityEditor({
       <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
         {fieldKeys
           .filter((key) => key !== "id")
-          .map((key) => (
-            <div key={key}>
-              <label className={labelClass}>{key.replace(/([A-Z])/g, " $1").trim()}</label>
-              <div className="mt-0.5">
-                <FieldEditor
-                  fieldKey={key}
-                  value={fields[key]}
-                  onChange={(val) => updateField(key, val)}
-                  onTypeChange={(newType) => recastField(key, newType)}
-                />
+          .map((key) => {
+            const fieldSchema = entitySchema.properties[key];
+            const isRequired = fieldSchema?.required === true;
+            return (
+              <div key={key}>
+                <label className={labelClass}>
+                  {key.replace(/([A-Z])/g, " $1").trim()}
+                  {isRequired && (
+                    <span
+                      className="ml-1 text-(--destructive)"
+                      title="Required field"
+                      aria-label="Required field"
+                    >
+                      *
+                    </span>
+                  )}
+                </label>
+                <div className="mt-0.5">
+                  <FieldEditor
+                    fieldKey={key}
+                    value={fields[key]}
+                    onChange={(val) => updateField(key, val)}
+                    onTypeChange={(newType) => recastField(key, newType)}
+                    fieldSchema={fieldSchema}
+                  />
+                </div>
+                {fieldSchema?.description && (
+                  <p className="mt-1 font-pixel text-[8px] text-(--foreground-muted)/70 italic leading-relaxed">
+                    {fieldSchema.description}
+                  </p>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
 
         {/* Add-field form / button */}
         {showAddField ? (

@@ -1,0 +1,181 @@
+"use client";
+
+/**
+ * useEntitySchema — fetch the JSON Schema for an entity type.
+ *
+ * Reads from `/api/worlds/[worldId]/schema/[entityType]` (the route
+ * shipped in #286). Schemas are precomputed at module load and served
+ * with `Cache-Control: public, max-age=3600, immutable` so per-mount
+ * fetches are cheap; we still cache locally per-(worldId, entityType)
+ * to avoid waterfalls across components.
+ *
+ * The route returns:
+ *   { entityType, schema: <JSON Schema, with definitions[entityType] root> }
+ *
+ * We dereference `definitions[entityType]` to give consumers the flat
+ * `{ properties, required }` shape — what the EntityEditor actually
+ * needs to drive type-aware widgets and required-field markers.
+ */
+
+import { useEffect, useRef, useState } from "react";
+
+/**
+ * Minimal JSON-Schema-Draft-7 shape we read off a property entry. The
+ * actual JSON Schema spec is much larger; we surface the bits the
+ * EntityEditor consumes (enum dropdowns, range inputs, type-aware
+ * widgets, validation hints).
+ */
+export interface FieldSchema {
+  type?: string | string[];
+  enum?: unknown[];
+  description?: string;
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  format?: string;
+  /** True when the field appears in the parent schema's `required` list. */
+  required?: boolean;
+  /** Inner schema for arrays — used to detect array-of-string vs array-of-object. */
+  items?: FieldSchema;
+}
+
+export interface EntitySchema {
+  /** Field key → schema descriptor. Empty when the schema didn't resolve. */
+  properties: Record<string, FieldSchema>;
+  /** Field keys that are required at the top level. */
+  required: string[];
+}
+
+const EMPTY_SCHEMA: EntitySchema = { properties: {}, required: [] };
+
+interface SchemaResponse {
+  entityType?: string;
+  schema?: {
+    type?: string;
+    properties?: Record<string, FieldSchema>;
+    required?: string[];
+    definitions?: Record<string, { properties?: Record<string, FieldSchema>; required?: string[] }>;
+    $ref?: string;
+  };
+}
+
+export interface UseEntitySchemaResult {
+  schema: EntitySchema;
+  loading: boolean;
+  error: string | null;
+}
+
+// Module-level cache shared across all hook instances. Keyed by
+// `${worldId}|${entityType}` — schemas are uniform per type across
+// packs (the route ignores worldId), but caching by both keys keeps
+// the API stable in case that ever changes.
+const cache = new Map<string, EntitySchema>();
+const inflight = new Map<string, Promise<EntitySchema>>();
+
+function flattenSchema(payload: SchemaResponse, entityType: string): EntitySchema {
+  const root = payload.schema;
+  if (!root) return EMPTY_SCHEMA;
+
+  // zod-to-json-schema with `name: <entityType>` produces a $ref-ed
+  // structure: { $ref: "#/definitions/<entityType>", definitions: { ... } }.
+  // Dereference once so consumers don't have to.
+  const inner =
+    root.definitions?.[entityType] ??
+    (root.properties ? { properties: root.properties, required: root.required } : undefined);
+
+  if (!inner) return EMPTY_SCHEMA;
+
+  const requiredSet = new Set(inner.required ?? []);
+  const properties: Record<string, FieldSchema> = {};
+  for (const [key, value] of Object.entries(inner.properties ?? {})) {
+    properties[key] = { ...value, required: requiredSet.has(key) };
+  }
+  return { properties, required: inner.required ?? [] };
+}
+
+export function useEntitySchema(
+  worldId: string | null,
+  entityType: string | null
+): UseEntitySchemaResult {
+  const [schema, setSchema] = useState<EntitySchema>(EMPTY_SCHEMA);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Token lets us drop late responses if inputs change mid-flight, so
+  // a slow schema fetch for a prior (worldId, entityType) pair can't
+  // overwrite the current pair.
+  const requestToken = useRef(0);
+
+  useEffect(() => {
+    if (!worldId || !entityType) {
+      setSchema(EMPTY_SCHEMA);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
+    const key = `${worldId}|${entityType}`;
+    const cached = cache.get(key);
+    if (cached) {
+      setSchema(cached);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
+    const token = ++requestToken.current;
+    setLoading(true);
+    setError(null);
+
+    // Coalesce parallel fetches for the same key: if one is already
+    // in flight, attach to it rather than firing a duplicate request.
+    let promise = inflight.get(key);
+    if (!promise) {
+      promise = fetch(
+        `/api/worlds/${encodeURIComponent(worldId)}/schema/${encodeURIComponent(entityType)}`
+      )
+        .then(async (res) => {
+          if (!res.ok) {
+            const body = (await res.json().catch(() => ({}))) as { error?: string };
+            throw new Error(body.error ?? `Failed to load schema (${res.status})`);
+          }
+          return res.json() as Promise<SchemaResponse>;
+        })
+        .then((payload) => {
+          const flat = flattenSchema(payload, entityType);
+          cache.set(key, flat);
+          inflight.delete(key);
+          return flat;
+        })
+        .catch((err: unknown) => {
+          inflight.delete(key);
+          throw err;
+        });
+      inflight.set(key, promise);
+    }
+
+    promise
+      .then((flat) => {
+        if (token !== requestToken.current) return;
+        setSchema(flat);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (token !== requestToken.current) return;
+        setSchema(EMPTY_SCHEMA);
+        setError(err instanceof Error ? err.message : "Failed to load schema");
+        setLoading(false);
+      });
+  }, [worldId, entityType]);
+
+  return { schema, loading, error };
+}
+
+/**
+ * Test-only helper to clear the module-level cache. Production code
+ * shouldn't need this — schemas are immutable per deploy.
+ */
+export function __clearEntitySchemaCache(): void {
+  cache.clear();
+  inflight.clear();
+}
