@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
+import { EntityLink } from "../EntityLink";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -27,6 +28,10 @@ interface NPCData {
 export interface NPCPageProps {
   entity: Record<string, unknown>;
   onFieldChange?: (field: string, value: unknown) => void;
+  /** Manifest lookup from useWorldManifest — enables cross-entity links. */
+  lookup?: import("../useWorldManifest").ManifestLookup["lookup"];
+  /** Navigation callback fired when a cross-entity link is clicked. */
+  onNavigate?: (target: { type: import("@/lib/world-entities").EntityType; id: string }) => void;
 }
 
 // ─── Attitude badge colors ────────────────────────────────────────────────────
@@ -141,7 +146,7 @@ function EditableText({
  * NPCPage — Sourcebook-style display for an NPC.
  * Shows portrait, attitude badge, personality text, and dialogue hints.
  */
-export function NPCPage({ entity, onFieldChange }: NPCPageProps) {
+export function NPCPage({ entity, onFieldChange, lookup, onNavigate }: NPCPageProps) {
   const data = entity as NPCData;
 
   const name = data.name ?? "Unknown NPC";
@@ -217,7 +222,7 @@ export function NPCPage({ entity, onFieldChange }: NPCPageProps) {
                     key={idx}
                     className="px-1.5 py-0.5 text-[7px] font-pixel border border-(--info)/30 text-(--info)"
                   >
-                    {loc}
+                    {lookup ? <EntityLink id={loc} lookup={lookup} onNavigate={onNavigate} /> : loc}
                   </span>
                 ))}
               </div>
@@ -298,7 +303,10 @@ export function NPCPage({ entity, onFieldChange }: NPCPageProps) {
             {relationshipEntries.map(([key, value]) => (
               <div key={key} className="contents">
                 <dt className="font-pixel text-[length:var(--typo-label)] text-(--foreground-muted) whitespace-nowrap">
-                  {key}
+                  {/* Relationship keys are NPC ids (per WorldNPCSchema:
+                      relationships: z.record(z.string())). The value is the
+                      relationship description; the key is the linkable ref. */}
+                  {lookup ? <EntityLink id={key} lookup={lookup} onNavigate={onNavigate} /> : key}
                 </dt>
                 <dd className="text-[length:var(--typo-body)] text-(--foreground)">{value}</dd>
               </div>

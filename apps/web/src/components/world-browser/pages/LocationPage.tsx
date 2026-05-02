@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
+import { EntityLink } from "../EntityLink";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -29,6 +30,10 @@ interface LocationData {
 export interface LocationPageProps {
   entity: Record<string, unknown>;
   onFieldChange?: (field: string, value: unknown) => void;
+  /** Manifest lookup from useWorldManifest — enables cross-entity links. */
+  lookup?: import("../useWorldManifest").ManifestLookup["lookup"];
+  /** Navigation callback fired when a cross-entity link is clicked. */
+  onNavigate?: (target: { type: import("@/lib/world-entities").EntityType; id: string }) => void;
 }
 
 // ─── Type badge colors ────────────────────────────────────────────────────────
@@ -147,7 +152,7 @@ function NpcThumb({ npcId }: { npcId: string }) {
  * LocationPage — Sourcebook-style display for a location.
  * Shows banner image, type badge, description, features, NPC thumbnails, and encounter table.
  */
-export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
+export function LocationPage({ entity, onFieldChange, lookup, onNavigate }: LocationPageProps) {
   const data = entity as LocationData;
 
   const name = data.name ?? "Unknown Location";
@@ -230,7 +235,7 @@ export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
                   key={idx}
                   className="px-2 py-0.5 text-[8px] font-pixel border border-(--info)/30 text-(--info) bg-(--info)/5"
                 >
-                  {conn}
+                  {lookup ? <EntityLink id={conn} lookup={lookup} onNavigate={onNavigate} /> : conn}
                 </span>
               ))}
             </div>
@@ -241,7 +246,12 @@ export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
                 return (
                   <li key={idx} className="border-l-2 border-(--info)/40 pl-3">
                     <p className="font-pixel text-[length:var(--typo-body)] text-(--info) mb-1">
-                      → {obj.to}
+                      →{" "}
+                      {lookup ? (
+                        <EntityLink id={obj.to} lookup={lookup} onNavigate={onNavigate} />
+                      ) : (
+                        obj.to
+                      )}
                     </p>
                     {obj.travel && (
                       <p className="text-[length:var(--typo-body)] text-(--foreground) leading-relaxed">
@@ -304,7 +314,11 @@ export function LocationPage({ entity, onFieldChange }: LocationPageProps) {
                     {idx + 1}
                   </td>
                   <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground) py-1.5">
-                    {encId}
+                    {lookup ? (
+                      <EntityLink id={encId} lookup={lookup} onNavigate={onNavigate} />
+                    ) : (
+                      encId
+                    )}
                   </td>
                 </tr>
               ))}
