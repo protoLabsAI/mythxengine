@@ -255,6 +255,53 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     );
     expect(res.status).toBe(502);
     const body = await res.json();
-    expect(body.error).toContain("pixelgen request failed");
+    // Generic "image service unavailable" — raw upstream errors are
+    // logged server-side but not surfaced to the client (info-leak
+    // hardening from CodeRabbit review on PR #278).
+    expect(body.error).toMatch(/image service.*unavailable/i);
+    expect(body.error).not.toMatch(/ECONNREFUSED/);
+  });
+
+  it("sanitizes path-traversal characters in entityId before writing the file", async () => {
+    // entityId values come from URL path segments and could in theory
+    // contain `..` or `/`. The helper sanitizes them before stitching
+    // into the filename so WorldMediaManager.save can't write under an
+    // unintended directory.
+    //
+    // Seed an entity with a hostile id, then assert the persisted file
+    // sits under the world's own media dir with a sanitized name.
+    db.prepare("UPDATE world_packs SET compiled = ? WHERE id = ?").run(
+      JSON.stringify({
+        meta: { id: WORLD_ID, aesthetic: { visualStyle: "fantasy" } },
+        npcs: {
+          "../../etc/passwd": {
+            id: "../../etc/passwd",
+            name: "Hostile",
+            description: "A hostile id.",
+          },
+        },
+      }),
+      WORLD_ID
+    );
+
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest(
+        `http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=${encodeURIComponent("../../etc/passwd")}`,
+        { method: "POST" }
+      ),
+      makeParams({ worldId: WORLD_ID })
+    );
+    expect(res.status).toBe(200);
+
+    // No PNG file outside the world's media dir, and exactly one was
+    // written. (`listMediaFiles` includes `manifest.json` alongside,
+    // so filter to PNGs.)
+    const pngs = listMediaFiles(WORLD_ID).filter((f) => f.endsWith(".png"));
+    expect(pngs.length).toBe(1);
+    // Filename has no slashes or dots from the original id.
+    expect(pngs[0]).not.toMatch(/\/|\.\./);
+    // Still tagged with the role + type prefix so downstream lookups work.
+    expect(pngs[0]).toMatch(/^npc_.*_portrait_/);
   });
 });

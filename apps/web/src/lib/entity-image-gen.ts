@@ -89,6 +89,31 @@ export function isImageGeneratableType(type: EntityType): boolean {
   return type in ENTITY_IMAGE_CONFIG;
 }
 
+/**
+ * Canonical list of entity types that support image generation.
+ * Derived from ENTITY_IMAGE_CONFIG so the route's "supported" 400
+ * payload and the UI's image-gen affordances stay in sync with the
+ * config instead of duplicating it.
+ */
+export const SUPPORTED_ENTITY_IMAGE_TYPES: readonly EntityType[] = Object.keys(
+  ENTITY_IMAGE_CONFIG
+) as EntityType[];
+
+/**
+ * Sanitize an entity id for use in a filesystem filename. The id is a
+ * server-generated slug or UUID in normal flows, but defense in depth
+ * against any path-traversal characters that might slip through (eg.
+ * `..`, `/`, `\`, leading dot, control chars) lets us safely stitch
+ * the value into `<type>_<id>_<role>_<seed>.png` and pass it to
+ * WorldMediaManager.save which joins it into a directory path.
+ */
+function sanitizeForFilename(value: string): string {
+  return value
+    .replace(/[^a-zA-Z0-9_-]/g, "_") // strip /, ., \, spaces, control chars
+    .replace(/^_+|_+$/g, "") // no leading/trailing underscores
+    .slice(0, 32);
+}
+
 export interface GenerateEntityImageInput {
   worldId: string;
   entityType: EntityType;
@@ -202,16 +227,25 @@ export async function generateEntityImage(
       signal: controller.signal,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    throw new EntityImageGenError(`pixelgen request failed: ${message}`, 502, "PIXELGEN_FAILED");
+    // Log the raw error for ops; surface a generic "image service
+    // unavailable" message to the client so we don't leak network
+    // details, internal hostnames, or upstream stack traces.
+    console.error("[entity-image-gen] pixelgen request failed:", err);
+    throw new EntityImageGenError("Image service is currently unavailable", 502, "PIXELGEN_FAILED");
   } finally {
     clearTimeout(timer);
   }
 
   if (!response.ok) {
+    // Same hardening: log the raw upstream body for diagnosis, return
+    // only the HTTP status to the client.
     const text = await response.text().catch(() => "");
+    console.error(
+      `[entity-image-gen] pixelgen returned ${response.status}:`,
+      text || "<empty body>"
+    );
     throw new EntityImageGenError(
-      `pixelgen error: ${text || response.status}`,
+      `Image service returned an error (HTTP ${response.status})`,
       502,
       "PIXELGEN_FAILED"
     );
@@ -225,7 +259,13 @@ export async function generateEntityImage(
   // role-tagged images later (eg. portrait + token for an NPC) without
   // overwriting. Truncate the entity-id slice so even very long ids
   // produce a sensible filename length.
-  const filename = `${singular}_${entityId.slice(0, 16)}_${config.role}_${seed}.png`;
+  // Sanitize entityId before stitching into the filename. Server flows
+  // produce slug or UUID ids that are already safe, but a malformed
+  // pack JSON (or a future code path that loosens the id constraint)
+  // could carry path-traversal characters. This keeps WorldMediaManager
+  // from writing under an unintended path.
+  const safeEntityId = sanitizeForFilename(entityId);
+  const filename = `${singular}_${safeEntityId}_${config.role}_${seed}.png`;
 
   // Capture-first, save-second, delete-third. If we deleted before
   // saving and the save threw, the entity would be left with no image

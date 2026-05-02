@@ -13,8 +13,12 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { ENTITY_TYPES, type EntityType } from "../world-entities";
-import { buildPrompt, isImageGeneratableType } from "../entity-image-gen";
+import { ENTITY_TYPES, defaultImageRoleFor, type EntityType } from "../world-entities";
+import {
+  buildPrompt,
+  isImageGeneratableType,
+  SUPPORTED_ENTITY_IMAGE_TYPES,
+} from "../entity-image-gen";
 
 describe("isImageGeneratableType", () => {
   it("supports the 6 image-bearing entity types", () => {
@@ -43,18 +47,25 @@ describe("isImageGeneratableType", () => {
     // image-generatable, and vice-versa. Drift between the two would
     // mean hydrated images for entities you can't generate, or
     // generation paths for entities the UI never displays.
-    // (Intentional cross-module sanity check.)
+    //
+    // Verifies the cross-module consistency directly via the helper —
+    // no inline allowlist that could drift from reality.
     for (const type of ENTITY_TYPES) {
       const supported = isImageGeneratableType(type);
-      const expectsArt = [
-        "archetypes",
-        "npcs",
-        "monsters",
-        "locations",
-        "items",
-        "factions",
-      ].includes(type);
-      expect(supported).toBe(expectsArt);
+      const hasDefaultRole = defaultImageRoleFor(type) !== undefined;
+      expect(
+        supported,
+        `${type}: isImageGeneratableType=${supported} but defaultImageRoleFor=${hasDefaultRole}`
+      ).toBe(hasDefaultRole);
+    }
+  });
+
+  it("SUPPORTED_ENTITY_IMAGE_TYPES exposes the same set", () => {
+    // Routes use this exported list in their 400 payload so clients see
+    // a canonical "supported" array. Verify it matches the predicate.
+    for (const type of ENTITY_TYPES) {
+      const inList = SUPPORTED_ENTITY_IMAGE_TYPES.includes(type);
+      expect(inList).toBe(isImageGeneratableType(type));
     }
   });
 });

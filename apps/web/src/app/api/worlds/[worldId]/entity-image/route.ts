@@ -7,6 +7,7 @@ import {
   generateEntityImage,
   isImageGeneratableType,
   EntityImageGenError,
+  SUPPORTED_ENTITY_IMAGE_TYPES,
 } from "@/lib/entity-image-gen";
 
 /**
@@ -39,7 +40,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     return NextResponse.json(
       {
         error: `Image generation is not supported for entity type '${type}'`,
-        supported: ["archetypes", "npcs", "monsters", "locations", "items", "factions"],
+        // Derived from ENTITY_IMAGE_CONFIG so this list is always in
+        // sync with the helper's actual support matrix.
+        supported: SUPPORTED_ENTITY_IMAGE_TYPES,
       },
       { status: 400 }
     );
