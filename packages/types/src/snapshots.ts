@@ -100,6 +100,13 @@ export type TimeSnapshot = z.infer<typeof TimeSnapshotSchema>;
 export const GameSnapshotSchema = z.object({
   sessionId: z.string(),
   worldPackId: z.string().nullable(),
+  /**
+   * Id of the location the party is currently at. Resolved from the
+   * engine's currentLocationId. Drives the persistent scene panel
+   * (location image + description from the world pack) so the UI
+   * doesn't have to parse the message stream for "where are we".
+   */
+  currentLocationId: z.string().nullable(),
   characters: z.array(CharacterSnapshotSchema),
   combat: CombatSnapshotSchema.nullable(),
   time: TimeSnapshotSchema,
