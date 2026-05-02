@@ -1,0 +1,187 @@
+/**
+ * OTel-based tracing for the world-gen pipeline.
+ *
+ * Uses `@opentelemetry/api` to emit spans into whatever OTel processor
+ * the host process has registered. In the web app, that's
+ * `@langfuse/otel`'s `LangfuseSpanProcessor` set up at
+ * `apps/web/src/instrumentation.ts` — spans land in Langfuse via OTel
+ * ingest at `/api/public/otel/v1/traces`. In the bundled-pack regen
+ * script, no processor is registered → spans are no-op'd by the API.
+ *
+ * Why OTel directly instead of `@langfuse/langchain` callback handlers:
+ * - Single source of truth for trace structure. Per-node LangChain
+ *   handlers emit independent traces (10 siblings per run). OTel
+ *   context propagation auto-nests child spans under a parent.
+ * - Pattern matches `~/dev/protocli/packages/core/src/telemetry/turnSpanContext.ts`
+ *   — the protocli turn-span model. Proven over there.
+ * - Langfuse renders gen_ai semconv attributes natively, so the
+ *   per-LLM-call data still surfaces in the UI without LangChain.
+ */
+
+import { trace, SpanStatusCode, type Attributes, type Span } from "@opentelemetry/api";
+
+const tracer = trace.getTracer("@mythxengine/agents/world-gen", "0.1.0");
+
+/** Common metadata shape for phase + LLM spans. */
+export interface SpanMetadata {
+  phase: string;
+  tier?: string;
+  attempt?: number;
+  count?: number;
+}
+
+/**
+ * Wrap a world-gen run in a parent span. All child spans (phase, LLM,
+ * image-bake) created inside `fn` automatically nest under this one
+ * via OTel context propagation. Sets `langfuse.session.id` so Langfuse
+ * groups by world pack.
+ */
+export async function withWorldGenSpan<T>(
+  packId: string,
+  attrs: Attributes,
+  fn: () => Promise<T>
+): Promise<T> {
+  return tracer.startActiveSpan(
+    "world-gen:run",
+    {
+      attributes: {
+        "langfuse.session.id": packId,
+        "world.pack_id": packId,
+        ...attrs,
+      },
+    },
+    async (span) => {
+      try {
+        const result = await fn();
+        span.setStatus({ code: SpanStatusCode.OK });
+        return result;
+      } catch (err) {
+        recordError(span, err);
+        throw err;
+      } finally {
+        span.end();
+      }
+    }
+  );
+}
+
+/**
+ * Wrap a phase node's LLM call. Sets the span name to the phase
+ * (e.g. `world-gen:archetypes`) and gen_ai semconv attributes so
+ * Langfuse renders it as an LLM call. Caller passes a function that
+ * receives the active span and returns the model response — caller
+ * is responsible for setting `gen_ai.usage.*` from response.usage_metadata
+ * (see the helper below).
+ */
+export async function withLLMSpan<T>(
+  spanName: string,
+  metadata: SpanMetadata,
+  fn: (span: Span) => Promise<T>
+): Promise<T> {
+  return tracer.startActiveSpan(
+    spanName,
+    {
+      attributes: {
+        "world.phase": metadata.phase,
+        ...(metadata.tier != null && { "world.tier": metadata.tier }),
+        ...(metadata.attempt != null && { "world.attempt": metadata.attempt }),
+        ...(metadata.count != null && { "world.entity_count": metadata.count }),
+      },
+    },
+    async (span) => {
+      try {
+        const result = await fn(span);
+        span.setStatus({ code: SpanStatusCode.OK });
+        return result;
+      } catch (err) {
+        recordError(span, err);
+        throw err;
+      } finally {
+        span.end();
+      }
+    }
+  );
+}
+
+/**
+ * Helper: extract token usage from a LangChain AIMessage response and
+ * record it on the active span using OTel gen_ai semantic conventions.
+ * Langfuse renders these as token counts and cost in the UI.
+ *
+ * Safe to call with an unknown response shape — silently no-ops if
+ * the expected fields aren't present.
+ */
+export function recordLLMUsage(
+  span: Span,
+  response: unknown,
+  modelName?: string,
+  provider?: string
+): void {
+  const usage =
+    response && typeof response === "object" && "usage_metadata" in response
+      ? (response.usage_metadata as
+          | {
+              input_tokens?: number;
+              output_tokens?: number;
+              total_tokens?: number;
+            }
+          | undefined)
+      : undefined;
+
+  if (usage) {
+    span.setAttributes({
+      ...(usage.input_tokens != null && {
+        "gen_ai.usage.input_tokens": usage.input_tokens,
+      }),
+      ...(usage.output_tokens != null && {
+        "gen_ai.usage.output_tokens": usage.output_tokens,
+      }),
+      ...(usage.total_tokens != null && {
+        "gen_ai.usage.total_tokens": usage.total_tokens,
+      }),
+    });
+  }
+  if (modelName) span.setAttribute("gen_ai.request.model", modelName);
+  if (provider) span.setAttribute("gen_ai.system", provider);
+}
+
+/**
+ * Wrap the image-bake step. Single child span around the whole bake
+ * call; per-entity granularity can be added later inside
+ * `generateWorldImagesTool` itself if useful.
+ */
+export async function withImageBakeSpan<T>(
+  packId: string,
+  fn: (span: Span) => Promise<T>
+): Promise<T> {
+  return tracer.startActiveSpan(
+    "world-gen:imagebake",
+    {
+      attributes: {
+        "world.phase": "imagebake",
+        "world.pack_id": packId,
+      },
+    },
+    async (span) => {
+      try {
+        const result = await fn(span);
+        span.setStatus({ code: SpanStatusCode.OK });
+        return result;
+      } catch (err) {
+        recordError(span, err);
+        throw err;
+      } finally {
+        span.end();
+      }
+    }
+  );
+}
+
+function recordError(span: Span, err: unknown): void {
+  if (err instanceof Error) {
+    span.recordException(err);
+    span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
+  } else {
+    span.setStatus({ code: SpanStatusCode.ERROR, message: String(err) });
+  }
+}
