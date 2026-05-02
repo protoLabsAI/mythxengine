@@ -1,0 +1,237 @@
+/**
+ * Unit tests for the world-entities helper module.
+ *
+ * These cover the pure functions every entity API route shares:
+ * - type-guard for the entity-type query param
+ * - plural↔singular mapping (used by image hydration)
+ * - default image roles per type
+ * - canonical 400 payload shape
+ * - schema validation against the canonical Zod schemas
+ * - slug generation for entity ids
+ *
+ * If any of these regress, the API contract for the world-pack CRUD
+ * surface breaks. Keep them fast and dependency-free.
+ */
+
+import { describe, it, expect } from "vitest";
+import {
+  ENTITY_TYPES,
+  isEntityType,
+  singularOf,
+  defaultImageRoleFor,
+  invalidTypeError,
+  validateEntity,
+  slugify,
+} from "../world-entities";
+
+describe("isEntityType", () => {
+  it("accepts every entry in ENTITY_TYPES", () => {
+    for (const t of ENTITY_TYPES) {
+      expect(isEntityType(t), `expected ${t} to be a valid entity type`).toBe(true);
+    }
+  });
+
+  it("rejects unknown strings", () => {
+    expect(isEntityType("widgets")).toBe(false);
+    expect(isEntityType("ARCHETYPES")).toBe(false); // case-sensitive
+    expect(isEntityType("")).toBe(false);
+  });
+
+  it("rejects non-strings", () => {
+    expect(isEntityType(null)).toBe(false);
+    expect(isEntityType(undefined)).toBe(false);
+    expect(isEntityType(0)).toBe(false);
+    expect(isEntityType({})).toBe(false);
+    expect(isEntityType(["archetypes"])).toBe(false);
+  });
+
+  it("narrows the type correctly", () => {
+    const v: unknown = "monsters";
+    if (isEntityType(v)) {
+      // type-level assertion — must compile, no runtime check
+      const t: (typeof ENTITY_TYPES)[number] = v;
+      expect(t).toBe("monsters");
+    }
+  });
+});
+
+describe("singularOf", () => {
+  it("strips trailing s for the standard plurals", () => {
+    expect(singularOf("archetypes")).toBe("archetype");
+    expect(singularOf("locations")).toBe("location");
+    expect(singularOf("npcs")).toBe("npc");
+    expect(singularOf("monsters")).toBe("monster");
+    expect(singularOf("items")).toBe("item");
+    expect(singularOf("encounters")).toBe("encounter");
+    expect(singularOf("conditions")).toBe("condition");
+    expect(singularOf("factions")).toBe("faction");
+    expect(singularOf("situations")).toBe("situation");
+    expect(singularOf("arcs")).toBe("arc");
+  });
+
+  it("matches the entity types WorldMediaManager expects in its manifest", () => {
+    // The media manifest stores {entityType: "archetype"|"location"|...} —
+    // singular form. If we ever change either side, hydration silently
+    // returns no matches. Lock the contract here.
+    const expected = [
+      "archetype",
+      "location",
+      "npc",
+      "monster",
+      "item",
+      "encounter",
+      "condition",
+      "faction",
+      "situation",
+      "arc",
+    ];
+    expect(ENTITY_TYPES.map(singularOf)).toEqual(expected);
+  });
+});
+
+describe("defaultImageRoleFor", () => {
+  it("returns the canonical role for image-bearing types", () => {
+    expect(defaultImageRoleFor("archetypes")).toBe("portrait");
+    expect(defaultImageRoleFor("npcs")).toBe("portrait");
+    expect(defaultImageRoleFor("monsters")).toBe("portrait");
+    expect(defaultImageRoleFor("locations")).toBe("scene");
+    expect(defaultImageRoleFor("items")).toBe("icon");
+    expect(defaultImageRoleFor("factions")).toBe("banner");
+  });
+
+  it("returns undefined for types that don't have canonical art", () => {
+    expect(defaultImageRoleFor("encounters")).toBeUndefined();
+    expect(defaultImageRoleFor("conditions")).toBeUndefined();
+    expect(defaultImageRoleFor("situations")).toBeUndefined();
+    expect(defaultImageRoleFor("arcs")).toBeUndefined();
+  });
+});
+
+describe("invalidTypeError", () => {
+  it("includes the full list of valid types in the message", () => {
+    const err = invalidTypeError("widgets");
+    expect(err.error).toContain("Invalid or missing type");
+    for (const t of ENTITY_TYPES) {
+      expect(err.error).toContain(t);
+    }
+  });
+
+  it("echoes the received string when given a string", () => {
+    expect(invalidTypeError("widgets").received).toBe("widgets");
+    expect(invalidTypeError("").received).toBe("");
+  });
+
+  it("returns null `received` for non-strings", () => {
+    expect(invalidTypeError(null).received).toBeNull();
+    expect(invalidTypeError(undefined).received).toBeNull();
+    expect(invalidTypeError(42).received).toBeNull();
+  });
+});
+
+describe("validateEntity", () => {
+  it("accepts a valid minimal archetype", () => {
+    const archetype = {
+      id: "warrior",
+      name: "Warrior",
+      tagline: "A hardened fighter",
+      description: "Strong and tough.",
+      starting: {
+        abilities: { STR: 2, AGI: 0, WIT: 0, CON: 1 },
+        hp: 10,
+        maxHp: 10,
+      },
+      startingItems: ["sword"],
+      features: [{ id: "f1", name: "Cleave", description: "Hits adjacent foes." }],
+      playstyle: "Frontline melee.",
+      background: "Veteran of the wars.",
+      flavor: "Battle-scarred.",
+    };
+    const result = validateEntity("archetypes", archetype);
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([]);
+  });
+
+  it("rejects an archetype with the wrong type for hp", () => {
+    const archetype = {
+      id: "warrior",
+      name: "Warrior",
+      tagline: "x",
+      description: "x",
+      starting: {
+        abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 },
+        hp: "lots", // ← bad
+        maxHp: 10,
+      },
+      startingItems: [],
+      features: [],
+      playstyle: "x",
+      background: "x",
+      flavor: "x",
+    };
+    const result = validateEntity("archetypes", archetype);
+    expect(result.ok).toBe(false);
+    expect(result.issues.some((i) => i.path === "starting.hp")).toBe(true);
+  });
+
+  it("reports field-level paths for nested errors", () => {
+    const result = validateEntity("archetypes", {
+      id: "x",
+      name: "x",
+      tagline: "x",
+      description: "x",
+      starting: { abilities: { STR: 99 }, hp: 1, maxHp: 1 }, // STR out of range
+      startingItems: [],
+      features: [],
+      playstyle: "x",
+      background: "x",
+      flavor: "x",
+    });
+    expect(result.ok).toBe(false);
+    // Path should pinpoint the offending field
+    expect(result.issues.some((i) => i.path.startsWith("starting.abilities"))).toBe(true);
+  });
+
+  it("rejects entirely-wrong shape", () => {
+    expect(validateEntity("monsters", null).ok).toBe(false);
+    expect(validateEntity("monsters", "not an object").ok).toBe(false);
+    expect(validateEntity("monsters", []).ok).toBe(false);
+    expect(validateEntity("monsters", {}).ok).toBe(false);
+  });
+});
+
+describe("slugify", () => {
+  it("lowercases and hyphenates spaces", () => {
+    expect(slugify("Captain Ravens")).toBe("captain-ravens");
+    expect(slugify("The 7th Door")).toBe("the-7th-door");
+  });
+
+  it("collapses runs of non-alphanumerics", () => {
+    expect(slugify("Foo  --  Bar")).toBe("foo-bar");
+    expect(slugify("Foo!!!Bar???")).toBe("foo-bar");
+  });
+
+  it("strips leading and trailing hyphens", () => {
+    expect(slugify("---hello---")).toBe("hello");
+    expect(slugify("  hello  ")).toBe("hello");
+  });
+
+  it("preserves digits", () => {
+    expect(slugify("Sector 7G")).toBe("sector-7g");
+  });
+
+  it("returns empty string for input with no alphanumerics", () => {
+    expect(slugify("★★★")).toBe("");
+    expect(slugify("   ")).toBe("");
+    expect(slugify("---")).toBe("");
+  });
+
+  it("strips diacritics", () => {
+    expect(slugify("Renée")).toBe("renee");
+    expect(slugify("Crème Brûlée")).toBe("creme-brulee");
+  });
+
+  it("caps length at 64 characters", () => {
+    const long = "a".repeat(200);
+    expect(slugify(long).length).toBe(64);
+  });
+});
