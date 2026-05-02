@@ -117,6 +117,13 @@ export interface GameState {
   error: string | null;
   /** Play mode: "interactive" prompts the player, "auto" plays autonomously */
   playMode: PlayMode;
+  /**
+   * Id of the location the party is currently at. Drives the persistent
+   * scene panel — looked up against the active world pack to show the
+   * pack-bundled location image, name, and description without parsing
+   * the message stream. Null until a session emits its first snapshot.
+   */
+  currentLocationId: string | null;
   /** Current scene image (set by game loop or showSceneImage tool) */
   currentSceneImage: SceneImageState | null;
   /** Current character portrait (set by game loop or showPortrait tool) */
@@ -253,6 +260,7 @@ export function getVisibleState(
 const createInitialState = (sessionId: string): GameState => ({
   sessionId,
   worldPackId: null,
+  currentLocationId: null,
   characters: [],
   combat: null,
   time: {
@@ -294,6 +302,7 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
       return {
         ...state,
         worldPackId: action.payload.worldPackId,
+        currentLocationId: action.payload.currentLocationId ?? null,
         characters: action.payload.characters,
         combat: action.payload.combat,
         time: action.payload.time,
@@ -423,6 +432,7 @@ export function GameStateProvider({
       return {
         ...initial,
         worldPackId: initialSnapshot.worldPackId,
+        currentLocationId: initialSnapshot.currentLocationId ?? null,
         characters: initialSnapshot.characters,
         combat: initialSnapshot.combat,
         time: initialSnapshot.time,

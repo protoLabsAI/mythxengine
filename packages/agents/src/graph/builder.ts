@@ -182,6 +182,7 @@ function buildGameSnapshot(session: SessionState, worldPackId: string | null): G
   return {
     sessionId: session.metadata.id,
     worldPackId,
+    currentLocationId: session.currentLocationId ?? null,
     characters,
     combat,
     time,

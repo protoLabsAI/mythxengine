@@ -3,24 +3,32 @@
 /**
  * ScenePanel — Persistent scene display showing current location
  *
- * Replaces the ArtifactPanel with a focused view of where the party is:
- * - Location image (from showSceneImage tool call) or styled placeholder
- * - Location name and description (extracted from messages)
- * - Connected locations as navigation buttons (sends move action via game loop)
- * - Active NPCs present at the location (from GameStateContext characters)
- * - Environmental atmosphere/details
+ * Pack-driven (since the world-pack CRUD audit): location data comes
+ * from the world pack via useLocationScene(worldPackId, currentLocationId)
+ * — image, name, description, atmosphere, connections all sourced from
+ * the pack's locations bucket. The on-demand frame_scene narrative
+ * beats stay inline in chat as ImageCards rather than taking over here.
  *
- * Driven by current AI message history; updates in real-time as new tool
- * calls arrive and game state changes.
+ * Shows:
+ * - Location image (pack-bundled, from images.scene.url) or styled placeholder
+ * - Location name and description (from the pack)
+ * - Connected locations as navigation buttons — clicking sends a
+ *   move action via the game loop (`Travel to <name>.`)
+ * - Active NPCs present at the location (from GameStateContext characters)
+ * - Environmental atmosphere line (from the pack)
+ *
+ * The `messages` prop is retained on the type for backwards source-comp
+ * but no longer consulted — kept so existing callers don't need to be
+ * updated in lockstep with this change. Will be removed in a follow-up
+ * once all callers are quiet about it.
  */
 
-import React, { useMemo } from "react";
+import React from "react";
 import type { UIMessage } from "ai";
-import { isToolUIPart, getToolName } from "ai";
-import type { DynamicToolUIPart } from "ai";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useGameState } from "@/contexts/GameStateContext";
+import { useLocationScene } from "@/hooks/useLocationScene";
 import { cn } from "@/lib/utils";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -48,105 +56,6 @@ export interface ScenePanelProps {
   ) => Promise<void>;
   /** Additional CSS classes */
   className?: string;
-}
-
-// ─── Scene State Extraction ───────────────────────────────────────────────────
-
-interface ExtractedSceneState {
-  locationName: string | null;
-  imageUrl: string | null;
-  description: string | null;
-  atmosphere: string | null;
-  connections: string[];
-}
-
-type ToolArgs = Record<string, unknown>;
-
-/**
- * Extracts the current scene state from message history.
- * Scans for showSceneImage, frame_scene, and suggest_scene_cut tool calls.
- * Returns the most recent values for each field.
- */
-function useSceneState(messages: UIMessage[]): ExtractedSceneState {
-  return useMemo(() => {
-    let locationName: string | null = null;
-    let imageUrl: string | null = null;
-    let description: string | null = null;
-    let atmosphere: string | null = null;
-    const connections: string[] = [];
-
-    for (const message of messages) {
-      if (message.role !== "assistant") continue;
-
-      for (const part of message.parts) {
-        if (!isToolUIPart(part)) continue;
-
-        const toolName = getToolName(part);
-        const dynamicPart = part as DynamicToolUIPart;
-        const state = dynamicPart.state;
-
-        // Only use completed tool calls
-        if (state !== "output-available") continue;
-
-        const args = (dynamicPart.input ?? {}) as ToolArgs;
-        const output = (dynamicPart.output ?? {}) as Record<string, unknown>;
-
-        switch (toolName) {
-          case "showSceneImage": {
-            // showSceneImage: { imageUrl, caption, entityName }
-            // entityName often contains the location name
-            if (typeof args.imageUrl === "string") {
-              imageUrl = args.imageUrl;
-            }
-            if (typeof args.entityName === "string") {
-              locationName = args.entityName;
-            } else if (typeof args.caption === "string") {
-              locationName = args.caption;
-            }
-            break;
-          }
-
-          case "frame_scene": {
-            // frame_scene output: { framing: { location, atmosphere }, description: { opening, atmosphere } }
-            const framing = output.framing as Record<string, unknown> | undefined;
-            const descOutput = output.description as Record<string, unknown> | undefined;
-
-            if (framing) {
-              if (typeof framing.location === "string") {
-                locationName = framing.location;
-              }
-              if (typeof framing.atmosphere === "string") {
-                atmosphere = framing.atmosphere;
-              }
-            }
-            if (descOutput) {
-              if (typeof descOutput.opening === "string") {
-                description = descOutput.opening;
-              }
-              if (typeof descOutput.atmosphere === "string" && !atmosphere) {
-                atmosphere = descOutput.atmosphere;
-              }
-            }
-            // Extract location from input args if output doesn't have it
-            if (!locationName && typeof args.locationName === "string") {
-              locationName = args.locationName;
-            }
-            break;
-          }
-
-          case "suggest_scene_cut": {
-            // suggest_scene_cut: { currentLocation, ... }
-            if (typeof args.currentLocation === "string" && !locationName) {
-              locationName = args.currentLocation;
-            }
-            break;
-          }
-        }
-      }
-    }
-
-    return { locationName, imageUrl, description, atmosphere, connections };
-  }, [messages]);
 }
 
 // ─── Scene Image Placeholder ──────────────────────────────────────────────────
@@ -257,9 +166,14 @@ function EmptySceneState() {
  * active NPCs, and navigation options. Navigation clicks send move actions via
  * the game loop sendMessage callback.
  */
-export function ScenePanel({ messages, sendMessage, className }: ScenePanelProps) {
+export function ScenePanel({ messages: _messages, sendMessage, className }: ScenePanelProps) {
   const { state } = useGameState();
-  const { locationName, imageUrl, description, atmosphere, connections } = useSceneState(messages);
+  const { scene } = useLocationScene(state.worldPackId, state.currentLocationId);
+  const locationName = scene.name;
+  const imageUrl = scene.imageUrl;
+  const description = scene.description;
+  const atmosphere = scene.atmosphere;
+  const connections = scene.connections;
 
   // Collect NPC characters (non-player characters from game state)
   const npcs = state.characters.filter((c) => !c.isPlayer);
