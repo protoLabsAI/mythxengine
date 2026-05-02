@@ -6,6 +6,7 @@
  */
 
 import type { WorldContentPack, WorldSeed } from "@mythxengine/worlds";
+import type { Attributes, Span } from "@opentelemetry/api";
 
 // ============================================================================
 // World Generation Types
@@ -150,3 +151,39 @@ export declare function buildWorldGenSystemPrompt(
   campaignSeed: string,
   tier: WorldGenWorkflowInput["tier"]
 ): Promise<string>;
+
+// ============================================================================
+// OTel Telemetry — parent-span helpers for the world-gen pipeline.
+// Implementation in src/telemetry.ts; see that file for rationale.
+// ============================================================================
+
+export interface SpanMetadata {
+  phase: string;
+  tier?: string;
+  attempt?: number;
+  count?: number;
+}
+
+export declare function withWorldGenSpan<T>(
+  packId: string,
+  attrs: Attributes,
+  fn: () => Promise<T>
+): Promise<T>;
+
+export declare function withLLMSpan<T>(
+  spanName: string,
+  metadata: SpanMetadata,
+  fn: (span: Span) => Promise<T>
+): Promise<T>;
+
+export declare function recordLLMUsage(
+  span: Span,
+  response: unknown,
+  modelName?: string,
+  provider?: string
+): void;
+
+export declare function withImageBakeSpan<T>(
+  packId: string,
+  fn: (span: Span) => Promise<T>
+): Promise<T>;
