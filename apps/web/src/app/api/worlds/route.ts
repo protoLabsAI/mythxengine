@@ -1,6 +1,75 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import { listWorldsMeta, getWorldCompiled } from "@mythxengine/storage";
+import { listWorldsMeta, getWorldCompiled, worldExists } from "@mythxengine/storage";
+import { slugify } from "@/lib/world-entities";
+
+const VALID_TIERS = ["small", "medium", "large"] as const;
+type Tier = (typeof VALID_TIERS)[number];
+
+/**
+ * Body schema for POST /api/worlds. Centralized so the same validation
+ * fires on bad name (empty), bad tier (out-of-enum), and unknown fields.
+ * `name` is trimmed and required non-empty; `tagline` defaults to ""
+ * so the route handler doesn't deal with undefined; `tier` defaults to
+ * "medium" matching the storage stub.
+ */
+const CreateWorldBodySchema = z.object({
+  name: z.string().trim().min(1, "name is required and must be non-empty"),
+  tagline: z.string().default(""),
+  tier: z.enum(VALID_TIERS).default("medium"),
+});
+
+/**
+ * Minimal compiled JSON for a brand-new world. Empty buckets for every
+ * entity type the WorldBrowser knows about — without these the browser's
+ * `compiled[type] ?? {}` fallbacks work, but creating the keys upfront
+ * makes the on-disk shape inspectable and matches what generation
+ * pipelines emit. `meta.contentCounts` starts at zero across the board.
+ */
+function emptyCompiled(opts: { id: string; name: string; tagline: string; tier: Tier }): string {
+  return JSON.stringify({
+    meta: {
+      id: opts.id,
+      name: opts.name,
+      tagline: opts.tagline,
+      version: "0.1.0",
+      aesthetic: { visualStyle: "", tone: "", themes: [], inspirations: [] },
+      settings: {
+        lethality: "medium",
+        magicLevel: "rare",
+        technologyLevel: "medieval",
+        supernaturalPresence: "subtle",
+      },
+      contentCounts: {
+        archetypes: 0,
+        items: 0,
+        monsters: 0,
+        encounters: 0,
+        conditions: 0,
+        locations: 0,
+        npcs: 0,
+        factions: 0,
+      },
+    },
+    archetypes: {},
+    items: {},
+    monsters: {},
+    encounters: {},
+    conditions: {},
+    locations: {},
+    npcs: {},
+    factions: {},
+    situations: {},
+    arcs: {},
+    narrativeGuidance: {
+      openingScenes: [],
+      plotHooks: [],
+      commonConflicts: [],
+      resolutionPatterns: [],
+    },
+  });
+}
 
 interface WorldSummary {
   id: string;
@@ -86,5 +155,119 @@ export async function GET() {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[/api/worlds] Failed:", message);
     return NextResponse.json({ worlds: [], error: "Failed to list worlds" }, { status: 500 });
+  }
+}
+
+/**
+ * POST /api/worlds
+ *
+ * Create a new (empty) world pack from a minimal seed. The id is server-
+ * derived from the slugified name (`-2`, `-3` collision suffixes), never
+ * accepted from the caller — keeps pack ids consistent with how the
+ * generation pipeline names them and prevents id-spoofing.
+ *
+ * Body: `{ name: string, tagline?: string, tier?: "small" | "medium" | "large" }`
+ *
+ * The new pack ships with empty entity buckets so the world-browser UI
+ * can render it immediately; users fill it in via the entity CRUD routes
+ * or the generation pipeline.
+ *
+ * Status defaults to "draft". Use the existing /import or generation
+ * routes for non-empty creation.
+ */
+export async function POST(request: Request) {
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return NextResponse.json({ error: "Body must be a JSON object" }, { status: 400 });
+  }
+
+  const parsed = CreateWorldBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    // Surface the first issue's message — Zod's full issue list is
+    // available under `issues` for callers who want field-level detail.
+    return NextResponse.json(
+      {
+        error: parsed.error.issues[0]?.message ?? "Invalid request body",
+        issues: parsed.error.issues.map((i) => ({
+          path: i.path.join("."),
+          message: i.message,
+        })),
+      },
+      { status: 400 }
+    );
+  }
+  const { name, tagline, tier } = parsed.data;
+
+  try {
+    const db = getSharedDb();
+
+    // Slug derivation. If the name is unsluggable (pure emoji, etc.), we
+    // bail before touching the DB — pack ids ship in URLs and storage
+    // paths and need to be readable.
+    const baseId = slugify(name);
+    if (!baseId) {
+      return NextResponse.json(
+        { error: "`name` must contain at least one alphanumeric character" },
+        { status: 400 }
+      );
+    }
+
+    // Resolve id + persist atomically. The id-pick loop and both write
+    // statements run inside one transaction, with retry on UNIQUE
+    // constraint violations — covers the (rare in single-process Next,
+    // but possible) race where two concurrent POSTs both pick the same
+    // suffix between exists-check and insert.
+    const insertStub = db.prepare(
+      `INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+
+    const tryCreate = db.transaction(() => {
+      let candidate = baseId;
+      let n = 2;
+      while (worldExists(db, candidate)) {
+        candidate = `${baseId}-${n}`;
+        n += 1;
+      }
+      const now = new Date().toISOString();
+      insertStub.run(
+        candidate,
+        name,
+        tagline,
+        tier,
+        "draft",
+        emptyCompiled({ id: candidate, name, tagline, tier: tier as Tier }),
+        now,
+        now
+      );
+      return candidate;
+    });
+
+    let id: string | undefined;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        id = tryCreate();
+        break;
+      } catch (err) {
+        // SQLITE_CONSTRAINT_UNIQUE → another writer grabbed our slug;
+        // re-roll. Anything else is a real failure.
+        const message = err instanceof Error ? err.message : String(err);
+        if (!message.includes("UNIQUE")) throw err;
+      }
+    }
+    if (!id) {
+      throw new Error("could not allocate a unique world id after 5 attempts");
+    }
+
+    return NextResponse.json({ id, name, tagline, tier, status: "draft" }, { status: 201 });
+  } catch (err) {
+    console.error("[/api/worlds] POST failed:", err);
+    return NextResponse.json({ error: "Failed to create world" }, { status: 500 });
   }
 }
