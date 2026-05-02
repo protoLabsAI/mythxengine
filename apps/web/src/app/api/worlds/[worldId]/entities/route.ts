@@ -83,11 +83,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
         const matches = matchingMedia.filter((m) => m.entityId === entityId);
         if (matches.length === 0) continue;
 
-        // Build the EntityImagesSchema-shaped images object: { [role]: { url, alt } }
+        // Build the EntityImagesSchema-shaped images object: { [role]: { url, alt } }.
+        // Pack JSON is user-authored and may contain malformed entries — filter
+        // existing entries to only those that already match the schema shape so a
+        // broken pack can't poison downstream consumers (which dereference
+        // entity.images[role].url unconditionally).
         const existingImages = (entity.images as Record<string, unknown> | undefined) ?? {};
-        const images: Record<string, { url: string; alt: string }> = {
-          ...existingImages,
-        } as Record<string, { url: string; alt: string }>;
+        const images: Record<string, { url: string; alt: string }> = {};
+        for (const [role, value] of Object.entries(existingImages)) {
+          if (
+            value &&
+            typeof value === "object" &&
+            typeof (value as { url?: unknown }).url === "string" &&
+            typeof (value as { alt?: unknown }).alt === "string"
+          ) {
+            images[role] = value as { url: string; alt: string };
+          }
+        }
 
         for (const media of matches) {
           if (!media.role) continue;
