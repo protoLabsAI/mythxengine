@@ -181,17 +181,10 @@ function FieldEditor({
     }
     // Array of objects → JSON textarea
     return (
-      <textarea
-        value={JSON.stringify(arr, null, 2)}
-        onChange={(e) => {
-          try {
-            onChange(JSON.parse(e.target.value));
-          } catch {
-            // Don't update on invalid JSON while user is typing
-          }
-        }}
+      <JsonTextarea
+        value={arr}
+        onChange={onChange}
         rows={Math.min(Math.max(4, arr.length * 3), 12)}
-        className={cn(inputClass, "resize-y font-mono text-[10px]")}
       />
     );
   }
@@ -199,22 +192,76 @@ function FieldEditor({
   if (type === "object") {
     const obj = value as Record<string, unknown>;
     return (
-      <textarea
-        value={JSON.stringify(obj, null, 2)}
-        onChange={(e) => {
-          try {
-            onChange(JSON.parse(e.target.value));
-          } catch {
-            // Don't update on invalid JSON while user is typing
-          }
-        }}
+      <JsonTextarea
+        value={obj}
+        onChange={onChange}
         rows={Math.min(Math.max(4, Object.keys(obj).length * 2), 12)}
-        className={cn(inputClass, "resize-y font-mono text-[10px]")}
       />
     );
   }
 
   return null;
+}
+
+/**
+ * JSON textarea with local draft state. The previous implementation
+ * bound the textarea value to `JSON.stringify(parsed)` and called
+ * `onChange(JSON.parse(text))` — when the parse failed (mid-keystroke
+ * on `{"foo`), we caught the error and discarded the input. Then on
+ * the next render the parent's untouched value stringified back into
+ * the textarea, wiping the user's progress.
+ *
+ * Fix: hold the raw text in local state. Commit to the parent only
+ * when the parse succeeds. Sync from props when the upstream value
+ * changes from outside our control (eg. a different entity prop).
+ */
+function JsonTextarea({
+  value,
+  onChange,
+  rows,
+}: {
+  value: unknown;
+  onChange: (val: unknown) => void;
+  rows: number;
+}) {
+  const serialize = (v: unknown) => JSON.stringify(v, null, 2);
+  const [draft, setDraft] = useState<string>(() => serialize(value));
+  const [parseError, setParseError] = useState(false);
+
+  // Sync from prop only when the externally-provided value changes
+  // shape (eg. parent updated, different entity loaded). Compare on
+  // serialized form so unrelated re-renders that keep the same data
+  // don't clobber an in-progress edit.
+  const upstream = useMemo(() => serialize(value), [value]);
+  useEffect(() => {
+    setDraft(upstream);
+    setParseError(false);
+  }, [upstream]);
+
+  return (
+    <textarea
+      value={draft}
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraft(next);
+        try {
+          const parsed = JSON.parse(next);
+          setParseError(false);
+          onChange(parsed);
+        } catch {
+          // Mid-typing — keep the draft as-is, mark visual error,
+          // don't propagate to parent until valid.
+          setParseError(true);
+        }
+      }}
+      rows={rows}
+      className={cn(
+        inputClass,
+        "resize-y font-mono text-[10px]",
+        parseError && "border-(--destructive)/60"
+      )}
+    />
+  );
 }
 
 /**
@@ -249,12 +296,32 @@ export function EntityEditor({
 
   const entityId = entity.id as string | undefined;
 
+  // Reset all local editor state whenever the entity prop changes
+  // (eg. user clicks a different entry while the editor is mounted).
+  // Otherwise the previous fields/draft state would persist and the
+  // user would see stale data overlaid on the new entity. The
+  // serialized snapshot keeps this from re-running on every render
+  // when the parent re-renders without actually changing the data.
+  const entitySnapshot = useMemo(() => JSON.stringify(entity), [entity]);
+  useEffect(() => {
+    setFields({ ...entity });
+    setError(null);
+    setSaving(false);
+    setShowDeleteConfirm(false);
+    setShowCancelConfirm(false);
+    setShowAddField(false);
+    setNewFieldName("");
+    setNewFieldType("string");
+    // entitySnapshot intentionally drives this — equivalent to `entity`
+    // by value but stable across re-renders that don't change content.
+  }, [entity, entitySnapshot]);
+
   // Track dirty by deep-comparing the editor's working copy against the
   // entity prop. JSON.stringify is good enough for the data shapes we
   // edit (no functions, no cycles, no BigInts) and keeps state simple.
   const isDirty = useMemo(() => {
-    return JSON.stringify(fields) !== JSON.stringify({ ...entity });
-  }, [fields, entity]);
+    return JSON.stringify(fields) !== entitySnapshot;
+  }, [fields, entitySnapshot]);
 
   // Notify the parent on every dirty-state transition. WorldBrowser uses
   // this to decide whether TOC clicks / prev-next need a confirm prompt.

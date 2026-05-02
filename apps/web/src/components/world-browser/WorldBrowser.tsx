@@ -175,6 +175,11 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     setSelectedId(null);
     setActionError(null);
     setPendingDeleteId(null);
+    // The editor is gone — any deferred-navigation callback referenced
+    // it; let it go too so the confirm strip doesn't linger pointing
+    // at stale state.
+    setPendingNavigation(null);
+    setEditorIsDirty(false);
     fetchEntities(activeType);
   }, [activeType, fetchEntities]);
 
@@ -462,7 +467,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                         {/* Add new entry */}
                         {!loading && (
                           <button
-                            onClick={handleAddNew}
+                            onClick={() => requestNavigation(handleAddNew)}
                             disabled={actionPending}
                             className={cn(
                               "w-full flex items-center gap-1.5 px-3 py-1.5",
@@ -698,6 +703,10 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
               onCancel={() => {
                 setEditingId(null);
                 setEditorIsDirty(false);
+                // Editor closed — any deferred-navigation callback is
+                // now stale, drop it so the confirm strip doesn't
+                // hang around.
+                setPendingNavigation(null);
               }}
               onDirtyChange={setEditorIsDirty}
             />
@@ -728,7 +737,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
               </p>
               {!search && (
                 <PixelButton
-                  onClick={handleAddNew}
+                  onClick={() => requestNavigation(handleAddNew)}
                   disabled={actionPending}
                   variant="pixel"
                   className="mt-4 px-3 py-1.5 font-pixel text-[9px]"
