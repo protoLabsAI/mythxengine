@@ -115,6 +115,41 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   const [deleteBlockedRefs, setDeleteBlockedRefs] = useState<
     { refType: string; refId: string; paths: string[] }[] | null
   >(null);
+  // Editor dirty-state lifted from EntityEditor via onDirtyChange.
+  // Drives the confirm-on-navigation UX so TOC clicks / prev-next /
+  // chapter switches don't silently discard unsaved edits.
+  const [editorIsDirty, setEditorIsDirty] = useState(false);
+  // Pending navigation queued behind a "discard?" confirm. When set,
+  // the action bar shows a confirm strip; running it clears the editor
+  // and applies the deferred change.
+  const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
+
+  // Wrap a navigation action so it's gated by the dirty-confirm prompt.
+  // Pass a stable function (or one that captures the right state) — the
+  // ref pattern keeps the confirm prompt interactive while the original
+  // closure executes once the user confirms.
+  const requestNavigation = useCallback(
+    (action: () => void) => {
+      if (editorIsDirty && editingId !== null) {
+        setPendingNavigation(() => action);
+      } else {
+        action();
+      }
+    },
+    [editorIsDirty, editingId]
+  );
+
+  const confirmDiscardAndNavigate = useCallback(() => {
+    const action = pendingNavigation;
+    setPendingNavigation(null);
+    setEditingId(null);
+    setEditorIsDirty(false);
+    action?.();
+  }, [pendingNavigation]);
+
+  const cancelDiscard = useCallback(() => {
+    setPendingNavigation(null);
+  }, []);
 
   const fetchEntities = useCallback(
     async (type: EntityType) => {
@@ -152,6 +187,11 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     setSelectedId(null);
     setActionError(null);
     setPendingDeleteId(null);
+    // The editor is gone — any deferred-navigation callback referenced
+    // it; let it go too so the confirm strip doesn't linger pointing
+    // at stale state.
+    setPendingNavigation(null);
+    setEditorIsDirty(false);
     fetchEntities(activeType);
   }, [activeType, fetchEntities]);
 
@@ -184,17 +224,21 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
 
   const handlePrev = useCallback(() => {
     if (selectedIndex <= 0) return;
-    setSelectedId(filteredEntries[selectedIndex - 1][0]);
-    setEditingId(null);
-    setPendingDeleteId(null);
-  }, [selectedIndex, filteredEntries]);
+    requestNavigation(() => {
+      setSelectedId(filteredEntries[selectedIndex - 1][0]);
+      setEditingId(null);
+      setPendingDeleteId(null);
+    });
+  }, [selectedIndex, filteredEntries, requestNavigation]);
 
   const handleNext = useCallback(() => {
     if (selectedIndex >= filteredEntries.length - 1) return;
-    setSelectedId(filteredEntries[selectedIndex + 1][0]);
-    setEditingId(null);
-    setPendingDeleteId(null);
-  }, [selectedIndex, filteredEntries]);
+    requestNavigation(() => {
+      setSelectedId(filteredEntries[selectedIndex + 1][0]);
+      setEditingId(null);
+      setPendingDeleteId(null);
+    });
+  }, [selectedIndex, filteredEntries, requestNavigation]);
 
   // Auto-select first entry when type changes and entries load
   useEffect(() => {
@@ -374,7 +418,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                   <div key={typeInfo.key}>
                     {/* Chapter heading */}
                     <button
-                      onClick={() => setActiveType(typeInfo.key)}
+                      onClick={() => requestNavigation(() => setActiveType(typeInfo.key))}
                       className={cn(
                         "w-full flex items-center gap-1.5 px-2 py-2",
                         "font-pixel text-[9px] uppercase tracking-wider text-left",
@@ -411,11 +455,13 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                             return (
                               <button
                                 key={id}
-                                onClick={() => {
-                                  setSelectedId(id);
-                                  setEditingId(null);
-                                  setPendingDeleteId(null);
-                                }}
+                                onClick={() =>
+                                  requestNavigation(() => {
+                                    setSelectedId(id);
+                                    setEditingId(null);
+                                    setPendingDeleteId(null);
+                                  })
+                                }
                                 className={cn(
                                   "w-full text-left px-3 py-1.5",
                                   "font-pixel text-[8px] truncate transition-none",
@@ -433,7 +479,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                         {/* Add new entry */}
                         {!loading && (
                           <button
-                            onClick={handleAddNew}
+                            onClick={() => requestNavigation(handleAddNew)}
                             disabled={actionPending}
                             className={cn(
                               "w-full flex items-center gap-1.5 px-3 py-1.5",
@@ -597,6 +643,36 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           </div>
         )}
 
+        {/* Dirty-state navigation confirm. Triggered when the user clicks
+            another TOC entry / chapter / prev-next while the editor has
+            unsaved changes. Confirm runs the deferred navigation and
+            discards the in-progress edit. */}
+        {pendingNavigation && (
+          <div
+            role="alertdialog"
+            aria-live="assertive"
+            className="flex items-center gap-3 px-3 py-2 bg-(--warning)/10 border-b border-(--warning)/30"
+          >
+            <span className="font-pixel text-[9px] text-(--warning) flex-1">
+              Unsaved changes — discard and navigate?
+            </span>
+            <button
+              type="button"
+              onClick={confirmDiscardAndNavigate}
+              className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none"
+            >
+              Discard & go
+            </button>
+            <button
+              type="button"
+              onClick={cancelDiscard}
+              className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none"
+            >
+              Stay
+            </button>
+          </div>
+        )}
+
         {/* Page content */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4">
           {/* Loading */}
@@ -636,7 +712,15 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
               entityType={activeType}
               entity={selectedEntity}
               onSave={handleRefresh}
-              onCancel={() => setEditingId(null)}
+              onCancel={() => {
+                setEditingId(null);
+                setEditorIsDirty(false);
+                // Editor closed — any deferred-navigation callback is
+                // now stale, drop it so the confirm strip doesn't
+                // hang around.
+                setPendingNavigation(null);
+              }}
+              onDirtyChange={setEditorIsDirty}
             />
           )}
 
@@ -665,7 +749,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
               </p>
               {!search && (
                 <PixelButton
-                  onClick={handleAddNew}
+                  onClick={() => requestNavigation(handleAddNew)}
                   disabled={actionPending}
                   variant="pixel"
                   className="mt-4 px-3 py-1.5 font-pixel text-[9px]"
