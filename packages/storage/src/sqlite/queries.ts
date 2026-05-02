@@ -138,14 +138,71 @@ export function updateWorldGeneration(
 ): void {
   const now = new Date().toISOString();
   if (updates.compiled !== undefined) {
+    // Increment compiled_version atomically with the write so optimistic
+    // concurrency consumers (entity PATCH) can detect a race that
+    // happened between their read and write. Versioning is monotonic per
+    // pack — never reset. NULL/missing → starts at 0, becomes 1 here.
     const stmt = db.prepare(
-      "UPDATE world_packs SET status = ?, compiled = ?, updated_at = ? WHERE id = ?"
+      `UPDATE world_packs
+       SET status = ?, compiled = ?, updated_at = ?,
+           compiled_version = COALESCE(compiled_version, 0) + 1
+       WHERE id = ?`
     );
     stmt.run(updates.status ?? "draft", updates.compiled, now, packId);
   } else if (updates.status !== undefined) {
     const stmt = db.prepare("UPDATE world_packs SET status = ?, updated_at = ? WHERE id = ?");
     stmt.run(updates.status, now, packId);
   }
+}
+
+/**
+ * Read just the compiled_version + status — cheap probe used by the
+ * entity routes to gate on status="generating" and to capture the
+ * If-Match value clients send back.
+ */
+export function getWorldVersionInfo(
+  db: Database.Database,
+  packId: string
+): { version: number; status: string } | null {
+  const stmt = db.prepare(
+    "SELECT compiled_version as version, status FROM world_packs WHERE id = ?"
+  );
+  const row = stmt.get(packId) as { version: number | null; status: string } | undefined;
+  if (!row) return null;
+  return { version: row.version ?? 0, status: row.status };
+}
+
+/**
+ * Conditional compiled-blob update. Returns true if the version matched
+ * and the row was updated, false if the version drifted (concurrent
+ * write happened — the caller should re-fetch and retry or surface a
+ * 412 to the client).
+ *
+ * Implementation: WHERE compiled_version = ? guards the UPDATE so a
+ * mismatched version simply changes 0 rows and we report failure. No
+ * race window between SELECT and UPDATE.
+ */
+export function updateWorldGenerationIfVersion(
+  db: Database.Database,
+  packId: string,
+  expectedVersion: number,
+  updates: { status?: string; compiled: string }
+): boolean {
+  const now = new Date().toISOString();
+  const stmt = db.prepare(
+    `UPDATE world_packs
+     SET status = ?, compiled = ?, updated_at = ?,
+         compiled_version = COALESCE(compiled_version, 0) + 1
+     WHERE id = ? AND COALESCE(compiled_version, 0) = ?`
+  );
+  const result = stmt.run(
+    updates.status ?? "draft",
+    updates.compiled,
+    now,
+    packId,
+    expectedVersion
+  );
+  return Number(result.changes) === 1;
 }
 
 // ============================================================================
