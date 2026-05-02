@@ -183,10 +183,10 @@ describe("WorldBrowser — CRUD bug fixes", () => {
     // No DELETE call yet — first click only armed the confirm.
     expect(calls.filter((c) => c.method === "DELETE").length).toBe(0);
 
-    // Confirm deletion.
-    const confirmBtn = screen.getAllByText(/^Delete$/).find((el) => el.tagName === "BUTTON");
-    expect(confirmBtn).toBeTruthy();
-    fireEvent.click(confirmBtn!);
+    // Confirm deletion. In confirm mode the action bar swaps to a
+    // (Delete | Cancel) pair — the original Edit/Delete row is hidden —
+    // so a button-role query for "Delete" resolves to a single element.
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
 
     await waitFor(() => {
       const deleteCalls = calls.filter((c) => c.method === "DELETE");
@@ -252,20 +252,17 @@ describe("WorldBrowser — CRUD bug fixes", () => {
 
     fireEvent.click(await screen.findByTitle("Delete"));
 
-    // First confirm: the standard Delete button.
-    const initialDeleteBtn = (await screen.findAllByText(/^Delete$/)).find(
-      (el) => el.tagName === "BUTTON"
-    );
-    fireEvent.click(initialDeleteBtn!);
+    // First confirm: the standard Delete button (single role-button match
+    // in confirm mode — the action-bar Edit/Delete row is hidden).
+    fireEvent.click(await screen.findByRole("button", { name: /^delete$/i }));
 
     // The first DELETE returns 409. UI should swap to the force prompt.
     await waitFor(() => {
       expect(screen.getByText(/1 reference.*force/i)).toBeInTheDocument();
     });
-    expect(await screen.findByText("Force")).toBeInTheDocument();
 
     // Force the delete.
-    fireEvent.click(screen.getByText("Force"));
+    fireEvent.click(await screen.findByRole("button", { name: /^force$/i }));
 
     await waitFor(() => {
       const forceCalls = calls.filter((c) => c.method === "DELETE" && c.url.includes("force=true"));

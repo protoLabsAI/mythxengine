@@ -231,6 +231,17 @@ describe("slugify", () => {
     expect(slugify("Crème Brûlée")).toBe("creme-brulee");
   });
 
+  it("strips combining marks beyond the Latin block (Hebrew niqqud, Arabic harakat, etc.)", () => {
+    // Hebrew "shalom" with niqqud (vowel points) — combining marks in
+    // U+05B0-05BC, well outside U+0300-036F. The narrow regex used to
+    // leave the marks behind, then the [^a-z0-9]+ → "-" pass replaced
+    // them with hyphens, producing garbled slugs. \p{M}/gu catches them.
+    expect(slugify("שָׁלוֹם")).toBe("");
+
+    // Mixed Latin + extended marks normalize cleanly.
+    expect(slugify("Pokémon Café")).toBe("pokemon-cafe");
+  });
+
   it("caps length at 64 characters", () => {
     const long = "a".repeat(200);
     expect(slugify(long).length).toBe(64);

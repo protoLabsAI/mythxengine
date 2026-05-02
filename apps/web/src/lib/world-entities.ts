@@ -141,13 +141,19 @@ export function validateEntity(type: EntityType, entity: unknown): EntityValidat
  *   "  ★★★  "       → "" → caller falls back to UUID
  */
 export function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "") // strip combining marks
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
+  return (
+    input
+      .toLowerCase()
+      .normalize("NFKD")
+      // Strip ALL Unicode combining marks (Mark category), not just the
+      // Latin/Greek block U+0300-036F. NFKD-decomposes anything from
+      // Hebrew niqqud to Devanagari diacritics into base + marks; the
+      // Unicode-aware property class catches them all in one pass.
+      .replace(/\p{M}/gu, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64)
+  );
 }
 
 /**
