@@ -65,6 +65,18 @@ mythxengine/
 @mythxengine/worlds         (depends on types)
 ```
 
+### Web-app HTTP surface
+
+The Next.js app (`apps/web`) exposes the world-pack CRUD surface that
+backs the world-browser UI (read/edit/delete world packs and their 10
+entity types, generate or upload entity images, expose Zod schemas as
+JSON Schema). Entity mutations use optimistic concurrency via a
+`compiled_version` ETag and refuse to drop entities with inbound
+references unless `?force=true` is passed.
+
+See [docs/world-pack-crud-api.md](./docs/world-pack-crud-api.md) for the
+full endpoint map, error codes, and concurrency model.
+
 ## MCP Tools (116 tools)
 
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
