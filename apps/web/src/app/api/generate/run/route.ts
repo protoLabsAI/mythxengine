@@ -16,9 +16,11 @@ import {
   registerProgressPublisher,
   unregisterProgressPublisher,
 } from "@mythxengine/agents";
+import { generateWorldImagesTool } from "@mythxengine/tools";
 import type { WorldContentPack } from "@mythxengine/worlds";
 
 import { DB_PATH } from "@/lib/data-paths";
+import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 
 // Request body validation schema
 const RunRequestSchema = z.object({
@@ -78,14 +80,16 @@ async function publishProgress(
 /**
  * Update the world_packs row in SQLite
  */
+/**
+ * Persist world-pack durable state. Only `status` and `compiled` are
+ * actually stored — phase / progress / errors are transient real-time
+ * signals and travel via `publishProgress()` to event-bus subscribers,
+ * never to SQLite. The `world_packs` schema has no phase / progress
+ * columns by design.
+ */
 function updateWorldsDoc(
   packId: string,
   data: {
-    name?: string;
-    tagline?: string;
-    generationPhase?: string;
-    generationProgress?: number;
-    generationError?: string;
     status?: string;
     compiled?: unknown;
   }
@@ -93,14 +97,12 @@ function updateWorldsDoc(
   try {
     const db = getDb(DB_PATH);
 
-    // Check that the world exists
     const existing = getWorldMeta(db, packId);
     if (!existing) {
       console.error(`[generate/run] Worlds doc not found: ${packId}`);
       return;
     }
 
-    // Update status and/or compiled data
     if (data.compiled || data.status) {
       updateWorldGeneration(db, packId, {
         status: data.status,
@@ -108,11 +110,9 @@ function updateWorldsDoc(
       });
     }
 
-    console.log(`[generate/run] Updated world ${packId}:`, {
-      phase: data.generationPhase,
+    console.log(`[generate/run] Persisted world ${packId}:`, {
       status: data.status,
       hasCompiled: !!data.compiled,
-      compiledKeys: data.compiled ? Object.keys(data.compiled as Record<string, unknown>) : [],
     });
   } catch (err) {
     console.error(`[generate/run] Failed to update world ${packId}:`, err);
@@ -145,7 +145,9 @@ async function runWorldGeneration(
     `[generate/run] Subscribers on target: ${eventBus.getSubscriberCount(targetChannel)}`
   );
 
-  // Register progress publisher for this specific packId (concurrent-safe)
+  // Register progress publisher for this specific packId (concurrent-safe).
+  // Phase + progress are real-time signals only — they go to subscribers via
+  // the event bus and do NOT need to round-trip through SQLite.
   registerProgressPublisher(
     packId,
     async (
@@ -156,14 +158,6 @@ async function runWorldGeneration(
       details?: Record<string, unknown>
     ) => {
       await publishProgress(pId, phase, progress, message, details);
-      // Also update SQLite on significant phase changes
-      if (["seed", "wave1", "wave2", "assembly", "complete", "error"].includes(phase)) {
-        updateWorldsDoc(pId, {
-          generationPhase: phase,
-          generationProgress: progress,
-          generationError: details?.error as string | undefined,
-        });
-      }
     }
   );
 
@@ -171,12 +165,8 @@ async function runWorldGeneration(
   const workflow = createWorldGenWorkflow();
 
   try {
-    // Initial state update
+    // Initial state update — progress is event-bus only, not persisted.
     await publishProgress(packId, "seed", 5, "Initializing world generation...");
-    updateWorldsDoc(packId, {
-      generationPhase: "seed",
-      generationProgress: 5,
-    });
 
     // Single invocation - workflow handles everything deterministically
     const result = await workflow.invoke(
@@ -201,25 +191,46 @@ async function runWorldGeneration(
       console.error(`[generate/run] Workflow error for ${packId}:`, errorMsg);
       await publishProgress(packId, "error", 0, "Generation failed", { error: errorMsg });
       updateWorldsDoc(packId, {
-        generationPhase: "error",
-        generationProgress: 0,
-        generationError: errorMsg,
         status: "generating", // Keep as generating so user can retry
       });
     } else if (result.worldPack) {
-      // Success - save the world pack
+      // Workflow text content done — persist before image bake so the bake
+      // tool can read the pack via ctx.worldPacks.get(packId).
       console.log(`[generate/run] Workflow completed for ${packId}`);
       const worldPack = result.worldPack as WorldContentPack;
 
       updateWorldsDoc(packId, {
-        name: worldPack.meta.name,
-        tagline: worldPack.meta.tagline,
-        generationPhase: "complete",
-        generationProgress: 100,
         status: "draft",
         compiled: worldPack,
       });
+      await publishProgress(packId, "imagebake", 90, "Generating images for world entities...");
 
+      // Image bake — generates portraits/scenes/icons/banners for every entity.
+      // Best-effort: a bake failure does NOT block world delivery — text content
+      // still ships; the world-browser falls back to placeholder rendering.
+      try {
+        const ctx = createSqliteToolContext();
+        const bakeResult = await generateWorldImagesTool.handler(
+          {
+            packId,
+            entityTypes: ["archetype", "npc", "monster", "location", "item", "faction"],
+          },
+          ctx
+        );
+        console.log(
+          `[generate/run] Image bake done for ${packId}: ` +
+            `${bakeResult.generated} generated, ${bakeResult.cached} cached, ` +
+            `${bakeResult.failed} failed`
+        );
+      } catch (err) {
+        console.warn(
+          `[generate/run] Image bake failed for ${packId} (continuing without images):`,
+          err instanceof Error ? err.message : err
+        );
+      }
+
+      // Final "complete" signal is event-bus only — no SQLite write needed
+      // beyond the status:"draft" + compiled write above.
       await publishProgress(packId, "complete", 100, "World generation complete!", {
         name: worldPack.meta.name,
         contentCounts: worldPack.meta.contentCounts,
@@ -232,9 +243,6 @@ async function runWorldGeneration(
         phase: result.phase,
       });
       updateWorldsDoc(packId, {
-        generationPhase: "error",
-        generationProgress: 0,
-        generationError: "Unexpected workflow state",
         status: "generating",
       });
     }
@@ -244,9 +252,6 @@ async function runWorldGeneration(
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
     await publishProgress(packId, "error", 0, "Generation failed", { error: errorMessage });
     updateWorldsDoc(packId, {
-      generationPhase: "error",
-      generationProgress: 0,
-      generationError: errorMessage,
       status: "generating", // Keep as generating so user can retry
     });
   } finally {
