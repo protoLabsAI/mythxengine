@@ -7,7 +7,7 @@
 
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { createLangfuseHandler } from "../langfuse.js";
+import { withLLMSpan, recordLLMUsage } from "../telemetry.js";
 import {
   parseSeedXML,
   parseArchetypesXML,
@@ -737,18 +737,18 @@ async function runSeedWithFeedback(opts: {
     // not be turned into "fix your XML" feedback for the next attempt.
     let content: string;
     try {
-      const handler = createLangfuseHandler({
-        name: "world-gen:seed",
-        sessionId: opts.packId,
-        metadata: { tier: opts.tier, attempt },
-      });
       const model = getModel();
-      const response = await model.invoke(
-        [{ role: "user", content: promptForAttempt }],
-        handler ? { callbacks: [handler] } : undefined
+      content = await withLLMSpan(
+        "world-gen:seed",
+        { phase: "seed", tier: opts.tier, attempt },
+        async (span) => {
+          const response = await model.invoke([{ role: "user", content: promptForAttempt }]);
+          recordLLMUsage(span, response);
+          return typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        }
       );
-      content =
-        typeof response.content === "string" ? response.content : JSON.stringify(response.content);
     } catch (err) {
       lastError = err;
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -909,21 +909,20 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
 
     const archetypes = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:archetypes",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
+        return withLLMSpan(
+          "world-gen:archetypes",
+          { phase: "archetypes", tier, count },
+          async (span) => {
+            const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+            recordLLMUsage(span, response);
+            const content =
+              typeof response.content === "string"
+                ? response.content
+                : JSON.stringify(response.content);
+            return reassignIdsByPosition(parseArchetypesXML(content), targets);
+          }
         );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseArchetypesXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateArchetypesNode", targetCount: count }
     );
@@ -995,21 +994,20 @@ Output ONLY valid XML in the <monsters> format shown above.`;
 
     const monsters = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:monsters",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
+        return withLLMSpan(
+          "world-gen:monsters",
+          { phase: "monsters", tier, count },
+          async (span) => {
+            const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+            recordLLMUsage(span, response);
+            const content =
+              typeof response.content === "string"
+                ? response.content
+                : JSON.stringify(response.content);
+            return reassignIdsByPosition(parseMonstersXML(content), targets);
+          }
         );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseMonstersXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode", targetCount: count }
     );
@@ -1075,21 +1073,16 @@ Output ONLY valid XML in the <items> format shown above.`;
 
     const items = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:items",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
-        );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseItemsXML(content), targets);
+        return withLLMSpan("world-gen:items", { phase: "items", tier, count }, async (span) => {
+          const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+          recordLLMUsage(span, response);
+          const content =
+            typeof response.content === "string"
+              ? response.content
+              : JSON.stringify(response.content);
+          return reassignIdsByPosition(parseItemsXML(content), targets);
+        });
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateItemsNode", targetCount: count }
     );
@@ -1165,21 +1158,20 @@ Output ONLY valid XML in the <encounters> format shown above.`;
 
     const encounters = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:encounters",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
+        return withLLMSpan(
+          "world-gen:encounters",
+          { phase: "encounters", tier, count },
+          async (span) => {
+            const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+            recordLLMUsage(span, response);
+            const content =
+              typeof response.content === "string"
+                ? response.content
+                : JSON.stringify(response.content);
+            return reassignIdsByPosition(parseEncountersXML(content), targets);
+          }
         );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseEncountersXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateEncountersNode", targetCount: count }
     );
@@ -1250,21 +1242,20 @@ Output ONLY valid XML in the <locations> format shown above.`;
 
     const locations = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:locations",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
+        return withLLMSpan(
+          "world-gen:locations",
+          { phase: "locations", tier, count },
+          async (span) => {
+            const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+            recordLLMUsage(span, response);
+            const content =
+              typeof response.content === "string"
+                ? response.content
+                : JSON.stringify(response.content);
+            return reassignIdsByPosition(parseLocationsXML(content), targets);
+          }
         );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseLocationsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateLocationsNode", targetCount: count }
     );
@@ -1336,21 +1327,16 @@ Output ONLY valid XML in the <npcs> format shown above.`;
 
     const npcs = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:npcs",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
-        );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseNPCsXML(content), targets);
+        return withLLMSpan("world-gen:npcs", { phase: "npcs", tier, count }, async (span) => {
+          const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+          recordLLMUsage(span, response);
+          const content =
+            typeof response.content === "string"
+              ? response.content
+              : JSON.stringify(response.content);
+          return reassignIdsByPosition(parseNPCsXML(content), targets);
+        });
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateNPCsNode", targetCount: count }
     );
@@ -1427,20 +1413,20 @@ Output ONLY valid XML:
   </resolution_patterns>
 </narrative>`;
 
-    const handler = createLangfuseHandler({
-      name: "world-gen:narrative",
-      sessionId: packId,
-      metadata: { tier },
-    });
     const model = getModel();
-    const response = await model.invoke(
-      [{ role: "user", content: fullPrompt }],
-      handler ? { callbacks: [handler] } : undefined
+    const narrative = await withLLMSpan(
+      "world-gen:narrative",
+      { phase: "narrative", tier },
+      async (span) => {
+        const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+        recordLLMUsage(span, response);
+        const content =
+          typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+        return parseNarrativeXML(content);
+      }
     );
-    const content =
-      typeof response.content === "string" ? response.content : JSON.stringify(response.content);
-
-    const narrative = parseNarrativeXML(content);
 
     console.log("[generateNarrativeNode] Generated narrative guidance");
     return { narrative };
@@ -1577,21 +1563,20 @@ Output ONLY valid XML in the <situations> format shown above.`;
 
     const situations = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:situations",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
+        return withLLMSpan(
+          "world-gen:situations",
+          { phase: "situations", tier, count },
+          async (span) => {
+            const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+            recordLLMUsage(span, response);
+            const content =
+              typeof response.content === "string"
+                ? response.content
+                : JSON.stringify(response.content);
+            return reassignIdsByPosition(parseSituationsXML(content), targets);
+          }
         );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseSituationsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateSituationsNode", targetCount: count }
     );
@@ -1676,21 +1661,16 @@ Output ONLY valid XML in the <arcs> format shown above.`;
 
     const arcs = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:arcs",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
-        );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseArcsXML(content), targets);
+        return withLLMSpan("world-gen:arcs", { phase: "arcs", tier, count }, async (span) => {
+          const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+          recordLLMUsage(span, response);
+          const content =
+            typeof response.content === "string"
+              ? response.content
+              : JSON.stringify(response.content);
+          return reassignIdsByPosition(parseArcsXML(content), targets);
+        });
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateArcsNode", targetCount: count }
     );
@@ -1785,21 +1765,20 @@ Output ONLY valid XML in the <factions> format shown above.`;
 
     const factions = await generateWithMinCount(
       async () => {
-        const handler = createLangfuseHandler({
-          name: "world-gen:factions",
-          sessionId: packId,
-          metadata: { tier, count },
-        });
         const model = getModel();
-        const response = await model.invoke(
-          [{ role: "user", content: fullPrompt }],
-          handler ? { callbacks: [handler] } : undefined
+        return withLLMSpan(
+          "world-gen:factions",
+          { phase: "factions", tier, count },
+          async (span) => {
+            const response = await model.invoke([{ role: "user", content: fullPrompt }]);
+            recordLLMUsage(span, response);
+            const content =
+              typeof response.content === "string"
+                ? response.content
+                : JSON.stringify(response.content);
+            return reassignIdsByPosition(parseFactionsXML(content), targets);
+          }
         );
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        return reassignIdsByPosition(parseFactionsXML(content), targets);
       },
       { maxAttempts: 2, delayMs: 2000, label: "generateFactionsNode", targetCount: count }
     );

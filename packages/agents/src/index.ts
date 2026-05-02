@@ -62,3 +62,14 @@ export {
   WorldGenAgentInputSchema,
   WORLD_GEN_COORDINATOR_TOOLS,
 } from "./world-gen-agent.js";
+
+// OTel telemetry helpers — used by the host route to wrap world-gen runs
+// in a parent span and to wrap the image-bake step. World-gen nodes use
+// withLLMSpan + recordLLMUsage internally.
+export {
+  withWorldGenSpan,
+  withImageBakeSpan,
+  withLLMSpan,
+  recordLLMUsage,
+  type SpanMetadata,
+} from "./telemetry.js";

@@ -15,6 +15,8 @@ import {
   createWorldGenWorkflow,
   registerProgressPublisher,
   unregisterProgressPublisher,
+  withWorldGenSpan,
+  withImageBakeSpan,
 } from "@mythxengine/agents";
 import { generateWorldImagesTool } from "@mythxengine/tools";
 import type { WorldContentPack } from "@mythxengine/worlds";
@@ -135,6 +137,28 @@ async function runWorldGeneration(
     supernaturalPresence?: string;
   }
 ) {
+  // Wrap the entire run in an OTel parent span. All child spans
+  // emitted by world-gen nodes + the image-bake step nest under this
+  // one via OTel context propagation. The Langfuse OTel processor
+  // (registered in apps/web/src/instrumentation.ts) ships these spans
+  // to Langfuse's OTel ingest endpoint. langfuse.session.id = packId
+  // groups them by world in the Langfuse UI.
+  return withWorldGenSpan(packId, { "world.tier": tier }, async () => {
+    return runWorldGenerationInner(packId, campaignSeed, tier, settings);
+  });
+}
+
+async function runWorldGenerationInner(
+  packId: string,
+  campaignSeed: string,
+  tier: "small" | "medium" | "large",
+  settings?: {
+    lethality?: string;
+    magicLevel?: string;
+    technologyLevel?: string;
+    supernaturalPresence?: string;
+  }
+) {
   console.log(`[generate/run] Starting workflow for ${packId}`);
 
   // Debug: Check event bus state
@@ -225,28 +249,41 @@ async function runWorldGeneration(
       await publishProgress(packId, "imagebake", 90, "Generating images for world entities...");
 
       // Image bake — generates portraits/scenes/icons/banners for every entity.
-      // Best-effort: a bake failure does NOT block world delivery — text content
-      // still ships; the world-browser falls back to placeholder rendering.
-      try {
-        const ctx = createSqliteToolContext();
-        const bakeResult = await generateWorldImagesTool.handler(
-          {
-            packId,
-            entityTypes: ["archetype", "npc", "monster", "location", "item", "faction"],
-          },
-          ctx
-        );
-        console.log(
-          `[generate/run] Image bake done for ${packId}: ` +
-            `${bakeResult.generated} generated, ${bakeResult.cached} cached, ` +
-            `${bakeResult.failed} failed`
-        );
-      } catch (err) {
-        console.warn(
-          `[generate/run] Image bake failed for ${packId} (continuing without images):`,
-          err instanceof Error ? err.message : err
-        );
-      }
+      // Wrapped in its own OTel child span so the bake's wall-clock + outcome
+      // (generated/cached/failed counts) show up in the Langfuse trace tree.
+      // Best-effort: a bake failure does NOT block world delivery — text
+      // content still ships; the world-browser falls back to placeholder
+      // rendering.
+      await withImageBakeSpan(packId, async (span) => {
+        try {
+          const ctx = createSqliteToolContext();
+          const bakeResult = await generateWorldImagesTool.handler(
+            {
+              packId,
+              entityTypes: ["archetype", "npc", "monster", "location", "item", "faction"],
+            },
+            ctx
+          );
+          span.setAttributes({
+            "imagebake.generated": bakeResult.generated,
+            "imagebake.cached": bakeResult.cached,
+            "imagebake.failed": bakeResult.failed,
+          });
+          console.log(
+            `[generate/run] Image bake done for ${packId}: ` +
+              `${bakeResult.generated} generated, ${bakeResult.cached} cached, ` +
+              `${bakeResult.failed} failed`
+          );
+        } catch (err) {
+          // Don't rethrow — bake is best-effort. Span is marked OK so the
+          // parent span doesn't go red just because images couldn't be made.
+          console.warn(
+            `[generate/run] Image bake failed for ${packId} (continuing without images):`,
+            err instanceof Error ? err.message : err
+          );
+          span.setAttribute("imagebake.failed_with_error", true);
+        }
+      });
 
       updateWorldsDoc(packId, {
         generationPhase: "complete",
