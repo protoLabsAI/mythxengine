@@ -307,20 +307,11 @@ export async function generateEntityImage(
   const safeEntityId = sanitizeForFilename(entityId);
   const filename = `${singular}_${safeEntityId}_${config.role}_${seed}.png`;
 
-  // Capture-first, save-second, delete-third. If we deleted before
-  // saving and the save threw, the entity would be left with no image
-  // at all (worse than the prior accumulation we're trying to prevent).
-  // Listing before save is safe — it doesn't mutate anything.
-  let oldSameRoleIds: string[] = [];
-  try {
-    const existing = await worldMedia.listByEntity(worldId, singular, entityId);
-    oldSameRoleIds = existing.filter((m) => m.role === config.role).map((m) => m.id);
-  } catch {
-    // Non-fatal — leftovers will accumulate but won't break hydration
-    // (it dedupes by role at read time).
-  }
-
-  await worldMedia.save(
+  // Atomic save+sweep under WorldMediaManager's per-pack manifest lock.
+  // Replaces the prior list/save/delete sequence which could leave
+  // duplicate same-role entries under concurrent regen requests
+  // (CodeRabbit feedback on #278, follow-up audit task).
+  await worldMedia.replaceByRole(
     worldId,
     {
       id: mediaId,
@@ -339,18 +330,6 @@ export async function generateEntityImage(
     },
     imageBuffer
   );
-
-  // Now that the new image is durably saved, sweep the old same-role
-  // entries. Failures here are non-fatal — the new image is in place,
-  // so the caller still gets a successful response and hydration's
-  // role-dedup will hide any leftover.
-  for (const oldId of oldSameRoleIds) {
-    try {
-      await worldMedia.delete(worldId, oldId);
-    } catch {
-      // Logged via console below, but don't reject the whole call.
-    }
-  }
 
   return {
     imageUrl: `/api/media/world/${worldId}/${filename}`,
@@ -538,17 +517,8 @@ export async function uploadEntityImage(
   const uniq = mediaId.slice(0, 8);
   const filename = `${singular}_${safeEntityId}_${config.role}_${uniq}.${ext}`;
 
-  // Same capture-first / save-second / sweep-third sequence the generate
-  // path uses. See generateEntityImage() for the rationale on ordering.
-  let oldSameRoleIds: string[] = [];
-  try {
-    const existing = await worldMedia.listByEntity(worldId, singular, entityId);
-    oldSameRoleIds = existing.filter((m) => m.role === config.role).map((m) => m.id);
-  } catch {
-    // Non-fatal — leftovers will accumulate but won't break hydration.
-  }
-
-  await worldMedia.save(
+  // Atomic save+sweep — see generateEntityImage() for the rationale.
+  await worldMedia.replaceByRole(
     worldId,
     {
       id: mediaId,
@@ -562,14 +532,6 @@ export async function uploadEntityImage(
     },
     imageBuffer
   );
-
-  for (const oldId of oldSameRoleIds) {
-    try {
-      await worldMedia.delete(worldId, oldId);
-    } catch {
-      // Best-effort sweep — see generateEntityImage().
-    }
-  }
 
   return {
     imageUrl: `/api/media/world/${worldId}/${filename}`,

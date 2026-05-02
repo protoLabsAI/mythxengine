@@ -140,4 +140,128 @@ describe("WorldMediaManager", () => {
       expect(entries[0].id).toBe("keep");
     });
   });
+
+  describe("replaceByRole()", () => {
+    function entryWithRole(
+      id: string,
+      filename: string,
+      role: "portrait" | "scene" | "icon" | "banner",
+      overrides: Partial<MediaEntry> = {}
+    ): MediaEntry {
+      return makeEntry({
+        id,
+        filename,
+        entityType: "npc",
+        entityId: "captain-ravens",
+        role,
+        ...overrides,
+      });
+    }
+
+    it("persists the new entry and sweeps prior same-role entries (manifest + files)", async () => {
+      await manager.save(
+        "pack-1",
+        entryWithRole("old-1", "npc_captain-ravens_portrait_111.png", "portrait"),
+        testBuffer
+      );
+      await manager.replaceByRole(
+        "pack-1",
+        entryWithRole("new", "npc_captain-ravens_portrait_222.png", "portrait"),
+        testBuffer
+      );
+
+      const entries = await manager.listByEntity("pack-1", "npc", "captain-ravens");
+      const portraits = entries.filter((e) => e.role === "portrait");
+      expect(portraits).toHaveLength(1);
+      expect(portraits[0].id).toBe("new");
+
+      // The old file should be gone too — runtime reads via the manifest
+      // but a leftover file would clutter the media dir.
+      const { readdir } = await import("fs/promises");
+      const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
+        f.endsWith(".png")
+      );
+      expect(files).toHaveLength(1);
+      expect(files[0]).toBe("npc_captain-ravens_portrait_222.png");
+    });
+
+    it("preserves entries with the same entity but a different role", async () => {
+      await manager.save(
+        "pack-1",
+        entryWithRole("portrait-old", "p_old.png", "portrait"),
+        testBuffer
+      );
+      await manager.save("pack-1", entryWithRole("token-keep", "tok.png", "icon"), testBuffer);
+
+      await manager.replaceByRole(
+        "pack-1",
+        entryWithRole("portrait-new", "p_new.png", "portrait"),
+        testBuffer
+      );
+
+      const entries = await manager.listByEntity("pack-1", "npc", "captain-ravens");
+      const ids = entries.map((e) => e.id).sort();
+      expect(ids).toEqual(["portrait-new", "token-keep"]);
+    });
+
+    it("preserves same-role entries on a different entity", async () => {
+      await manager.save(
+        "pack-1",
+        entryWithRole("a-portrait", "a.png", "portrait", { entityId: "alice" }),
+        testBuffer
+      );
+      await manager.replaceByRole(
+        "pack-1",
+        entryWithRole("captain-portrait", "c.png", "portrait"),
+        testBuffer
+      );
+
+      const all = await manager.list("pack-1");
+      const ids = all.map((e) => e.id).sort();
+      expect(ids).toEqual(["a-portrait", "captain-portrait"]);
+    });
+
+    it("serializes concurrent same-role writes — final state has exactly one entry", async () => {
+      // The race CodeRabbit flagged: two replaceByRole calls land at
+      // the same time. Without the lock, both snapshot a manifest with
+      // 0 same-role entries, both append, the second write overwrites
+      // the first. With the lock, one runs to completion before the
+      // other starts and the final state has the LATER entry only.
+      const callA = manager.replaceByRole(
+        "pack-1",
+        entryWithRole("first", "first.png", "portrait"),
+        Buffer.from("a")
+      );
+      const callB = manager.replaceByRole(
+        "pack-1",
+        entryWithRole("second", "second.png", "portrait"),
+        Buffer.from("b")
+      );
+      await Promise.all([callA, callB]);
+
+      const portraits = (await manager.listByEntity("pack-1", "npc", "captain-ravens")).filter(
+        (e) => e.role === "portrait"
+      );
+      expect(portraits).toHaveLength(1);
+      // Either order is acceptable; both ids must NOT survive together.
+      expect(["first", "second"]).toContain(portraits[0].id);
+    });
+
+    it("a non-conflicting save() can interleave between two replaceByRole calls", async () => {
+      // Lock is per-pack and per-call, not global. Save on pack-2 must
+      // not block replaceByRole on pack-1.
+      await Promise.all([
+        manager.save("pack-2", makeEntry({ id: "p2", filename: "p2.png" }), testBuffer),
+        manager.replaceByRole(
+          "pack-1",
+          entryWithRole("p1-portrait", "p1.png", "portrait"),
+          testBuffer
+        ),
+      ]);
+      const p1 = await manager.list("pack-1");
+      const p2 = await manager.list("pack-2");
+      expect(p1).toHaveLength(1);
+      expect(p2).toHaveLength(1);
+    });
+  });
 });
