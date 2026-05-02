@@ -48,7 +48,6 @@ projects/app-overhaul/
 │   ├── phase-3-qr-code-sharing.md
 │   └── phase-4-chat-system.md
 │
-├── m3-desktop/                ← MILESTONE 3 (3-4 weeks)
 │   ├── README.md              │  • Electron desktop app
 │   ├── phase-1-sqlite-migration.md
 │   ├── phase-2-in-process-agents.md
@@ -71,6 +70,7 @@ projects/app-overhaul/
 ### 1. **Understand the Big Picture**
 
 Read in this order:
+
 1. `README.md` - Master roadmap, dependency graph
 2. `WORKSTREAMS.md` - Parallel vs sequential work
 3. Current milestone README (e.g., `m0-foundation/README.md`)
@@ -90,7 +90,7 @@ Read in this order:
 → Start with `m0-foundation/README.md`, pick based on interest
 
 **If you're DevOps**:
-→ Skip to `m3-desktop/` planning, help with testing in M0-M1
+→ Help with testing in M0-M1 (M3 desktop planning was retired — desktop ships via Tauri, see PR #214)
 
 **If you're designer/content**:
 → Skip to `m4-polish/` planning, help with UX in M0-M1
@@ -127,13 +127,15 @@ Each phase has a **checklist** at the bottom. As you work:
 4. Notify team when phase is complete
 
 **Example**:
+
 ```markdown
 # m0-foundation/phase-1-engine-overhaul.md
 
 ## Sub-Phase 0: Critical Fixes
+
 - [x] Add armorValue field
 - [x] Update getArmorValue()
-- [ ] Fix ESLint errors  ← YOU ARE HERE
+- [ ] Fix ESLint errors ← YOU ARE HERE
 ```
 
 ---
@@ -183,18 +185,23 @@ Every phase file follows this structure:
 **Parallel Work**: What can run simultaneously
 
 ## Overview
+
 High-level description
 
 ## Tasks
+
 Detailed checklist
 
 ## Deliverables
+
 What you'll produce
 
 ## Verification
+
 How to confirm it works
 
 ## Handoff Checklist
+
 What to do before marking complete
 ```
 
@@ -271,27 +278,32 @@ Follow those exactly before marking phase complete.
 ## Team Roles & Responsibilities
 
 ### Project Manager
+
 - **Maintains** this project structure
 - **Updates** milestone status weekly
 - **Resolves** blockers and dependencies
 - **Coordinates** handoffs between phases
 
 ### Backend Lead
+
 - **Owns** M0 Phases 1-2, M1 Phases 1-2, 4
 - **Reviews** PRs for engine/tools packages
 - **Ensures** API stability
 
 ### Frontend Lead
+
 - **Owns** M0 Phase 3, M1 Phases 3, 5, 6
 - **Reviews** PRs for web app components
 - **Ensures** design system consistency
 
 ### DevOps Lead
+
 - **Owns** M3 (Desktop Distribution)
 - **Supports** build pipeline, testing infra
 - **Monitors** performance, crashes
 
 ### Designer/Content
+
 - **Owns** M4 Phases 1-3 (Demo, Marketing, Content)
 - **Supports** UX feedback throughout
 - **Creates** assets for all milestones
@@ -305,6 +317,7 @@ Follow those exactly before marking phase complete.
 **Format**: See `WORKSTREAMS.md` → Communication Patterns
 
 **Quick Version**:
+
 ```
 What I did yesterday
 What I'm doing today
@@ -316,11 +329,13 @@ Any blockers
 ### During Work
 
 **Keep phase files updated**:
+
 - Check off tasks as you complete them
 - Add notes if you deviate from plan
 - Document decisions in phase file
 
 **Commit frequently**:
+
 ```bash
 git commit -m "M0 Phase 1: Implement outcome.ts"
 git commit -m "M0 Phase 1: Add GM move matrix"
@@ -332,6 +347,7 @@ git commit -m "M0 Phase 1: Wire stress mechanics"
 ### End of Day
 
 **Update status**:
+
 - Phase README if you completed a sub-phase
 - Milestone README if you're changing progress %
 - Team chat with summary
@@ -350,6 +366,7 @@ Check the milestone README's "Success Criteria" section:
 ## Success Criteria
 
 M0 is **complete** when:
+
 - [ ] All tests pass
 - [ ] Engine mechanics verified
 - [ ] Types complete
@@ -363,6 +380,7 @@ M0 is **complete** when:
 ### 2. Demo the Milestone
 
 Schedule a team demo:
+
 - Show completed features
 - Playtest for 15-30 minutes
 - Gather feedback
@@ -381,6 +399,7 @@ What should we change for next milestone?
 ### 4. Plan Next Milestone
 
 Read next milestone README:
+
 - Understand phases
 - Assign owners
 - Set target dates
@@ -393,6 +412,7 @@ Read next milestone README:
 ### "I can't find the file mentioned in a phase"
 
 **Possible Causes**:
+
 1. File hasn't been created yet (you're creating it!)
 2. File path changed since planning
 3. Typo in phase file
@@ -404,6 +424,7 @@ Read next milestone README:
 ### "Tests are failing but I followed the instructions"
 
 **Debug Steps**:
+
 1. Check if you're on the right branch
 2. Pull latest from main
 3. Run `pnpm install` (dependencies changed?)
@@ -415,6 +436,7 @@ Read next milestone README:
 ### "Phase is taking 2x longer than estimate"
 
 **Options**:
+
 1. **Re-scope**: What can we cut?
 2. **Pair program**: Get help from another dev
 3. **Extend timeline**: Accept the delay, update plan
@@ -427,18 +449,21 @@ Read next milestone README:
 ## Resources
 
 ### Internal Docs
+
 - **Original PRD**: `docs/dev/app-overhaul-prd.md`
 - **Engine Plan**: `projects/engine-overhaul/`
-- **Desktop Plan**: `projects/one-click-install/`
+- **Desktop Plan**: retired (desktop ships via Tauri, see PR #214)
 - **Web Architecture**: `projects/web-app-architecture/`
 
 ### External References
+
 - **Blades in the Dark SRD**: https://bladesinthedark.com/greetings-scoundrel
 - **TypeScript Handbook**: https://www.typescriptlang.org/docs/
 - **Electron Docs**: https://www.electronjs.org/docs/latest/
 - **Next.js Docs**: https://nextjs.org/docs
 
 ### Tools
+
 - **Type Checking**: `pnpm tsgo --noEmit`
 - **Testing**: `pnpm test`
 - **Build**: `pnpm build`
