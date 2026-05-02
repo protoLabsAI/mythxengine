@@ -133,21 +133,31 @@ export type ModelOptions = z.infer<typeof ModelOptionsSchema>;
  * const customModel = getModelForRole("ai-player", { modelId: "claude-opus-4-20250514" });
  * ```
  */
-export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): BaseChatModel {
-  // Validate options if provided
+/**
+ * Internal — resolve everything both getModelForRole + getModelInfoForRole
+ * need. Keeping a single resolver guarantees the LangChain client and the
+ * Langfuse span metadata always agree on modelName + provider, even if
+ * llm-config.json is reloaded mid-process via resetConfigCache.
+ */
+function resolveRoleModelConfig(role: RPGAgentRole, options?: ModelOptions) {
   const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
-
   const roleConfig = RPG_ROLE_DEFAULTS[role];
-
-  // Get tier config via schema resolution (respects llm-config.json)
   const tierConfig = resolveTierConfig(role, roleConfig.category);
-
-  // Resolve model ID using shared resolution logic
   const modelName = resolveModelId(
     role,
     roleConfig.category,
     tierConfig,
     validatedOptions?.modelId
+  );
+  const provider: "openai" | "anthropic" =
+    tierConfig.provider === "openai-compatible" ? "openai" : "anthropic";
+  return { roleConfig, tierConfig, validatedOptions, modelName, provider };
+}
+
+export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): BaseChatModel {
+  const { roleConfig, tierConfig, validatedOptions, modelName } = resolveRoleModelConfig(
+    role,
+    options
   );
 
   // Merge temperature: options > tier config > role default
@@ -224,19 +234,8 @@ export function getModelInfoForRole(
   role: RPGAgentRole,
   options?: ModelOptions
 ): { modelName: string; provider: "openai" | "anthropic" } {
-  const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
-  const roleConfig = RPG_ROLE_DEFAULTS[role];
-  const tierConfig = resolveTierConfig(role, roleConfig.category);
-  const modelName = resolveModelId(
-    role,
-    roleConfig.category,
-    tierConfig,
-    validatedOptions?.modelId
-  );
-  return {
-    modelName,
-    provider: tierConfig.provider === "openai-compatible" ? "openai" : "anthropic",
-  };
+  const { modelName, provider } = resolveRoleModelConfig(role, options);
+  return { modelName, provider };
 }
 
 /**
