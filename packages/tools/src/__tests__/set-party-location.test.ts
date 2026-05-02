@@ -42,6 +42,7 @@ function createMockSession(id: string, opts: Partial<SessionState> = {}): Sessio
     worldState: {},
     gameTime: { day: 1, hour: 8, minute: 0 },
     deadlines: [],
+    currentLocationId: null,
     ...opts,
   };
 }

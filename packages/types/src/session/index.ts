@@ -322,8 +322,14 @@ export interface SessionState {
    * `set_party_location` tool; surfaced to the UI via GameSnapshot
    * so the persistent scene panel can look up the location's
    * pack-bundled image and description without parsing chat messages.
+   *
+   * Explicit `string | null` rather than `?: string` so "not yet set"
+   * has a single canonical value (null) — an absent key would
+   * round-trip as undefined, producing a three-state value that
+   * breaks downstream code paths expecting the field to always be
+   * present.
    */
-  currentLocationId?: string;
+  currentLocationId: string | null;
 
   // Multiplayer asymmetric information (optional, backwards compatible)
   /** Per-character knowledge tracking for multiplayer asymmetric information */
@@ -394,5 +400,6 @@ export function createEmptySession(id: string, name: string): SessionState {
     worldState: {},
     gameTime: createInitialGameTime(),
     deadlines: [],
+    currentLocationId: null,
   };
 }

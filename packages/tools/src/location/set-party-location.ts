@@ -67,17 +67,25 @@ export const setPartyLocationTool = defineSharedTool({
     // pack we can't check membership — accept the write anyway so
     // pre-pack sessions (e.g. tutorials) aren't blocked. The UI lookup
     // will degrade gracefully if the id has no matching location.
+    //
+    // Capture the resolved location entry from this single fetch so
+    // we can return its name in the result without a second round trip.
     const packId = session.worldPackId;
+    let locationName: string | null = null;
     if (packId) {
       const pack = (await ctx.worldPacks.get(packId)) as CompiledPackLike | null;
       if (!pack) {
         throw new Error(`World pack not found: ${packId}`);
       }
       const locations = pack.locations ?? {};
-      if (!(input.locationId in locations)) {
+      const entry = locations[input.locationId];
+      if (!entry) {
         throw new Error(
           `Location '${input.locationId}' not found in world pack '${packId}'. Use a location id from the pack's locations bucket.`
         );
+      }
+      if (typeof entry.name === "string") {
+        locationName = entry.name;
       }
     }
 
@@ -87,15 +95,6 @@ export const setPartyLocationTool = defineSharedTool({
       currentLocationId: input.locationId,
     };
     await ctx.sessions.save(updatedSession);
-
-    let locationName: string | null = null;
-    if (packId) {
-      const pack = (await ctx.worldPacks.get(packId)) as CompiledPackLike | null;
-      const entry = pack?.locations?.[input.locationId];
-      if (entry && typeof entry.name === "string") {
-        locationName = entry.name;
-      }
-    }
 
     return {
       previousLocationId,

@@ -182,6 +182,46 @@ describe("useLocationScene", () => {
     expect(result.current.scene.name).toBe("Old Town");
   });
 
+  it("ignores a stale response when locationId transitions to null mid-flight", async () => {
+    // Defense against the bug where the null-input early-return path
+    // didn't bump requestToken — a fetch in flight from a prior
+    // (worldId, locationId) pair could land late and resurrect a
+    // stale scene after the consumer cleared the location.
+    let resolveFetch: ((value: Response) => void) | null = null;
+    setupFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string | null }) => useLocationScene("world-1", id),
+      { initialProps: { id: "harbor-district" as string | null } }
+    );
+
+    expect(result.current.loading).toBe(true);
+
+    // Clear the location while the fetch is still in flight.
+    rerender({ id: null });
+    expect(result.current.scene.imageUrl).toBeNull();
+    expect(result.current.loading).toBe(false);
+
+    // Late response from the stale fetch — must NOT resurrect the
+    // scene now that the inputs say "no location".
+    type Resolver = (value: Response) => void;
+    (resolveFetch as Resolver | null)?.(
+      jsonResponse({
+        entities: {
+          "harbor-district": { id: "harbor-district", name: "Harbor District" },
+        },
+      })
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(result.current.scene.name).toBeNull();
+    expect(result.current.scene.imageUrl).toBeNull();
+  });
+
   it("surfaces fetch errors", async () => {
     setupFetch(async () => jsonResponse({ error: "World not found" }, 404));
     const { result } = renderHook(() => useLocationScene("nope", "anywhere"));

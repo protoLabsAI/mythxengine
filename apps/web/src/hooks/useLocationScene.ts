@@ -81,6 +81,10 @@ export function useLocationScene(
 
   useEffect(() => {
     if (!worldPackId || !locationId) {
+      // Bump the token even on the null-input path so a previously
+      // in-flight fetch (inputs became null mid-flight) can't land
+      // late and resurrect a stale scene.
+      ++requestToken.current;
       setScene(EMPTY_SCENE);
       setLoading(false);
       setError(null);

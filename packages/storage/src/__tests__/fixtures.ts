@@ -50,6 +50,7 @@ export function createTestSession(overrides: TestSessionOverrides = {}): Session
       minute: 0,
     },
     deadlines: overrides.deadlines ?? [],
+    currentLocationId: overrides.currentLocationId ?? null,
     ...(overrides.generation !== undefined && { generation: overrides.generation }),
     ...(overrides.players !== undefined && { players: overrides.players }),
     ...(overrides.turns !== undefined && { turns: overrides.turns }),

@@ -12,7 +12,7 @@ a bug at the source, not a tolerance branch in the routes.
 
 ## Endpoint map
 
-```
+```text
 /api/worlds
   GET                           List all packs
   POST                          Create empty pack
@@ -84,7 +84,7 @@ write the compiled blob asynchronously while the user has an entity
 open in the editor. Without the version check, the editor's PATCH
 would overwrite freshly-generated content.
 
-```
+```http
 GET /api/worlds/.../entities/captain-ravens?type=npcs
 < ETag: "3"
 < { ... }
@@ -111,7 +111,7 @@ LangGraph workflow (`packages/agents/src/graph/`).
 positives in prose are vanishingly rare). If any are found, the route
 returns `409` with the list:
 
-```
+```http
 DELETE /api/worlds/w1/entities/captain-ravens?type=npcs
 < 409 Conflict
 < {
