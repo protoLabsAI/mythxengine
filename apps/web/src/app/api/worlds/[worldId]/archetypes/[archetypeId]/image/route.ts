@@ -1,22 +1,26 @@
 /**
  * POST /api/worlds/[worldId]/archetypes/[archetypeId]/image
  *
- * Generate (or regenerate) a portrait image for an archetype.
- * Calls pixelgen directly, saves to WorldMediaManager.
- * Returns { imageUrl } on success.
+ * Generate (or regenerate) a portrait image for an archetype. Thin
+ * wrapper around the shared entity-image-gen helper — preserved as a
+ * type-specific URL so the character-creation flow (which already calls
+ * this endpoint) keeps working unchanged.
+ *
+ * For new code, prefer the unified
+ *   POST /api/worlds/[worldId]/entity-image?type=archetypes&entityId=...
+ * endpoint, which handles every image-bearing entity type with the same
+ * code path.
+ *
+ * Returns { imageUrl, seed, prompt } — same shape as before, the helper's
+ * additional `role` field is omitted to keep the response strictly
+ * backwards-compatible.
  */
 
-import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, getWorldCompiled, WorldMediaManager } from "@mythxengine/storage";
-import { DB_PATH, DATA_DIR } from "@/lib/data-paths";
-
-const DEFAULT_NEGATIVE_PROMPT =
-  "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
-const BASE_STYLE = "16-bit pixel art, retro RPG style";
-
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
-const worldMedia = new WorldMediaManager(DATA_DIR);
+import { getDb } from "@mythxengine/storage";
+import { DB_PATH } from "@/lib/data-paths";
+import { getWorldMediaManager } from "@/lib/sqlite-tool-context";
+import { generateEntityImage, EntityImageGenError } from "@/lib/entity-image-gen";
 
 export async function POST(
   _req: NextRequest,
@@ -25,109 +29,33 @@ export async function POST(
   const { worldId, archetypeId } = await params;
 
   try {
-    // Load world pack to get archetype data and aesthetic
-    const db = getDb(DB_PATH);
-    const compiledJson = getWorldCompiled(db, worldId);
-    if (!compiledJson) {
-      return NextResponse.json({ error: "World not found" }, { status: 404 });
-    }
-
-    const compiled = JSON.parse(compiledJson) as {
-      meta?: { aesthetic?: { visualStyle?: string } };
-      archetypes?: Record<
-        string,
-        { id: string; name: string; description?: string; visualDescription?: string }
-      >;
-    };
-
-    const archetype = compiled.archetypes?.[archetypeId];
-    if (!archetype) {
-      return NextResponse.json({ error: "Archetype not found" }, { status: 404 });
-    }
-
-    // Build prompt
-    const worldAesthetic = compiled.meta?.aesthetic?.visualStyle;
-    const stylePrefix = worldAesthetic ? `${BASE_STYLE}, ${worldAesthetic}` : BASE_STYLE;
-    const appearance = archetype.visualDescription || archetype.description || "";
-    const firstSentence = appearance.split(/[.!?]/)[0].trim();
-
-    const promptParts = [
-      `${stylePrefix} portrait`,
-      `portrait of ${archetype.name}`,
-      firstSentence,
-      "bust shot, detailed face, fantasy character",
-    ].filter(Boolean);
-    const prompt = promptParts.join(", ");
-
-    // Call pixelgen
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30_000);
-
-    let response: Response;
-    try {
-      response = await fetch(`${PIXELGEN_URL}/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt,
-          negative_prompt: DEFAULT_NEGATIVE_PROMPT,
-          width: 768,
-          height: 768,
-          steps: 4,
-          cfg_scale: 1.5,
-          quality: "lightning",
-          pixel_cleanup: true,
-          upscale_factor: 4,
-        }),
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (!response.ok) {
-      const text = await response.text().catch(() => "");
-      return NextResponse.json({ error: `pixelgen error: ${text}` }, { status: 502 });
-    }
-
-    const seed = parseInt(response.headers.get("X-Seed") || "0", 10);
-    const imageBuffer = Buffer.from(await response.arrayBuffer());
-    const mediaId = randomUUID();
-    const filename = `archetype_${archetypeId.slice(0, 16)}_${seed}.png`;
-
-    // Delete old image for this archetype (if any)
-    try {
-      const existing = await worldMedia.listByEntity(worldId, "archetype", archetypeId);
-      for (const old of existing) {
-        await worldMedia.delete(worldId, old.id);
-      }
-    } catch {
-      // Non-fatal
-    }
-
-    // Save new image
-    await worldMedia.save(
+    const result = await generateEntityImage({
       worldId,
-      {
-        id: mediaId,
-        filename,
-        mimeType: "image/png",
-        entityType: "archetype",
-        entityId: archetypeId,
-        role: "portrait",
-        sizeBytes: imageBuffer.length,
-        createdAt: new Date().toISOString(),
-      },
-      imageBuffer
-    );
-
-    const imageUrl = `/api/media/world/${worldId}/${filename}`;
-    return NextResponse.json({ imageUrl, seed, prompt });
+      entityType: "archetypes",
+      entityId: archetypeId,
+      db: getDb(DB_PATH),
+      worldMedia: getWorldMediaManager(),
+    });
+    // Strip the `role` field for response-shape compatibility with the
+    // pre-refactor character-creation client.
+    return NextResponse.json({
+      imageUrl: result.imageUrl,
+      seed: result.seed,
+      prompt: result.prompt,
+    });
   } catch (err) {
+    if (err instanceof EntityImageGenError) {
+      // The legacy endpoint had its own copy ("Archetype not found")
+      // that the character-creation client matches against. Branch on
+      // the stable error code rather than message text.
+      if (err.code === "ENTITY_NOT_FOUND") {
+        return NextResponse.json({ error: "Archetype not found" }, { status: 404 });
+      }
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    // Unexpected error — log full details for ops, return a generic
+    // message so we don't leak stack traces or internal paths.
     console.error(`[archetype-image] Failed for ${archetypeId}:`, err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Generation failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

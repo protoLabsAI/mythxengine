@@ -6,6 +6,7 @@ import { PixelButton, PixelSpinner } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { EntityEditor } from "./EntityEditor";
+import { EntityImageActions } from "./EntityImageActions";
 import { useWorldManifest, type ManifestLookup } from "./useWorldManifest";
 import {
   ArchetypePage,
@@ -885,6 +886,12 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                 )
               ) : (
                 <>
+                  <EntityImageActions
+                    worldId={worldId}
+                    entityType={activeType}
+                    entityId={selectedId}
+                    onImageChanged={handleRefresh}
+                  />
                   <button
                     onClick={() => setEditingId(selectedId)}
                     className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
