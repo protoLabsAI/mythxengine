@@ -1,0 +1,316 @@
+/**
+ * Component tests for WorldBrowser — focused on the bug fixes from the
+ * world-pack CRUD audit. We mock `fetch` and render the component, then
+ * assert on the API calls + UI state.
+ *
+ * Coverage:
+ *   - Add new posts to /entities/create with the empty-stub body and
+ *     opens the editor on the server-assigned id (was: local-only stub
+ *     that PATCHed a non-existent id).
+ *   - Delete arms a confirm step, then issues DELETE on confirm (was:
+ *     re-opened the editor, never deleted).
+ *   - Selecting an archetype renders the specialized ArchetypePage
+ *     (was: generic stat-block fallback).
+ *
+ * @vitest-environment jsdom
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { WorldBrowser } from "../WorldBrowser";
+
+// Sample archetype that satisfies WorldArchetypeSchema enough that
+// ArchetypePage renders without throwing. The page tolerates missing
+// optional fields, so a minimal stub is fine.
+const SAMPLE_ARCHETYPE = {
+  id: "warrior",
+  name: "Warrior",
+  tagline: "A hardened fighter",
+  description: "Strong and tough.",
+  starting: { abilities: { STR: 2, AGI: 0, WIT: 0, CON: 1 }, hp: 10, maxHp: 10 },
+  startingItems: ["sword"],
+  features: [],
+  playstyle: "Frontline.",
+  background: "Veteran.",
+  flavor: "Battle-scarred.",
+};
+
+interface FetchCall {
+  url: string;
+  method: string;
+  body: unknown;
+}
+
+function setupFetch(handler: (call: FetchCall) => Response | Promise<Response>) {
+  const calls: FetchCall[] = [];
+  const mockFetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    const u = typeof url === "string" ? url : url.toString();
+    const method = init?.method ?? "GET";
+    let body: unknown = undefined;
+    if (init?.body && typeof init.body === "string") {
+      try {
+        body = JSON.parse(init.body);
+      } catch {
+        body = init.body;
+      }
+    }
+    const call = { url: u, method, body };
+    calls.push(call);
+    return handler(call);
+  });
+  vi.stubGlobal("fetch", mockFetch);
+  return { calls, mockFetch };
+}
+
+function jsonResponse(data: unknown, init: ResponseInit = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status: init.status ?? 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("WorldBrowser — CRUD bug fixes", () => {
+  beforeEach(() => {
+    // jsdom doesn't ship matchMedia; the theme's useReducedMotion needs it.
+    if (typeof window !== "undefined" && !window.matchMedia) {
+      window.matchMedia = (() =>
+        ({
+          matches: false,
+          media: "",
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
+    }
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("renders the specialized ArchetypePage for an archetype (not the generic stat-block)", async () => {
+    setupFetch(({ url }) => {
+      if (url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    const { container } = render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    // Wait until both the TOC entry AND the page title for "Warrior" are
+    // rendered (length >= 2 means the auto-select-first useEffect has
+    // fired and the Sourcebook page is mounted).
+    await waitFor(() => {
+      expect(screen.getAllByText(/Warrior/i).length).toBeGreaterThanOrEqual(2);
+    });
+
+    // The old inline EntityPage rendered a "Details" stat-block heading.
+    // ArchetypePage renders ability-score labels (STR/AGI/WIT/CON) instead.
+    expect(screen.queryByText(/^Details$/)).not.toBeInTheDocument();
+    expect(container.textContent).toMatch(/STR/);
+    expect(container.textContent).toMatch(/AGI/);
+  });
+
+  it("Add new posts to /entities/create with empty-stub body and opens editor on server-assigned id", async () => {
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "GET" && url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      if (method === "POST" && url.includes("/entities/create?type=archetypes")) {
+        return jsonResponse({ id: "server-assigned-id", name: "" }, { status: 201 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    // Wait for the archetypes list to load.
+    await waitFor(() => {
+      expect(screen.getAllByText(/Warrior/i).length).toBeGreaterThan(0);
+    });
+
+    // Click "Add new" in the sidebar.
+    fireEvent.click(screen.getByText("Add new"));
+
+    await waitFor(() => {
+      const createCalls = calls.filter(
+        (c) => c.method === "POST" && c.url.includes("/entities/create")
+      );
+      expect(createCalls.length).toBe(1);
+      expect(createCalls[0].url).toContain("type=archetypes");
+      expect(createCalls[0].body).toEqual({ name: "" });
+    });
+
+    // Editor opens on the new entity (header reads "Edit archetype").
+    await waitFor(() => {
+      expect(screen.getByText(/Edit archetype/i)).toBeInTheDocument();
+    });
+  });
+
+  it("Delete arms a confirm step, then issues DELETE on confirm", async () => {
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "GET" && url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      if (method === "DELETE" && url.includes("/entities/warrior")) {
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    // Wait for the entity to render in the TOC, then explicitly select
+    // it (auto-select races with parallel-test scheduling).
+    const warriorBtns = await screen.findAllByText(/Warrior/i);
+    fireEvent.click(warriorBtns[0]);
+
+    // Wait for the action bar's Delete button to mount.
+    const deleteBtn = await screen.findByTitle("Delete");
+    fireEvent.click(deleteBtn);
+
+    // Confirm prompt appears.
+    await waitFor(() => {
+      expect(screen.getByText(/Delete .Warrior./i)).toBeInTheDocument();
+    });
+
+    // No DELETE call yet — first click only armed the confirm.
+    expect(calls.filter((c) => c.method === "DELETE").length).toBe(0);
+
+    // Confirm deletion. In confirm mode the action bar swaps to a
+    // (Delete | Cancel) pair — the original Edit/Delete row is hidden —
+    // so a button-role query for "Delete" resolves to a single element.
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+
+    await waitFor(() => {
+      const deleteCalls = calls.filter((c) => c.method === "DELETE");
+      expect(deleteCalls.length).toBe(1);
+      expect(deleteCalls[0].url).toContain("/entities/warrior");
+      expect(deleteCalls[0].url).toContain("type=archetypes");
+    });
+  });
+
+  it("Cancel on the delete confirm aborts without calling DELETE", async () => {
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "GET" && url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    const warriorBtns = await screen.findAllByText(/Warrior/i);
+    fireEvent.click(warriorBtns[0]);
+
+    const deleteBtn = await screen.findByTitle("Delete");
+    fireEvent.click(deleteBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Delete .Warrior./i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Cancel"));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Delete .Warrior./i)).not.toBeInTheDocument();
+    });
+
+    expect(calls.filter((c) => c.method === "DELETE").length).toBe(0);
+  });
+
+  it("on 409, surfaces inbound refs and offers Force as a second action", async () => {
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "GET" && url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      if (method === "DELETE" && url.includes("/entities/warrior")) {
+        if (url.includes("force=true")) {
+          return jsonResponse({ ok: true, forced: true });
+        }
+        return jsonResponse(
+          {
+            error: "Cannot delete 'warrior': 1 entity references it",
+            refs: [{ refType: "locations", refId: "harbor-district", paths: ["npcs[0]"] }],
+          },
+          { status: 409 }
+        );
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    const warriorBtns = await screen.findAllByText(/Warrior/i);
+    fireEvent.click(warriorBtns[0]);
+
+    fireEvent.click(await screen.findByTitle("Delete"));
+
+    // First confirm: the standard Delete button (single role-button match
+    // in confirm mode — the action-bar Edit/Delete row is hidden).
+    fireEvent.click(await screen.findByRole("button", { name: /^delete$/i }));
+
+    // The first DELETE returns 409. UI should swap to the force prompt.
+    await waitFor(() => {
+      expect(screen.getByText(/1 reference.*force/i)).toBeInTheDocument();
+    });
+
+    // Force the delete.
+    fireEvent.click(await screen.findByRole("button", { name: /^force$/i }));
+
+    await waitFor(() => {
+      const forceCalls = calls.filter((c) => c.method === "DELETE" && c.url.includes("force=true"));
+      expect(forceCalls.length).toBe(1);
+    });
+  });
+
+  it("guards Add new against double-submission while a request is in flight", async () => {
+    // Hold the create request open until we manually resolve, then click
+    // "Add new" twice in rapid succession. Only one POST should fire.
+    let resolveCreate: ((value: Response) => void) | null = null;
+    const createPromise = new Promise<Response>((resolve) => {
+      resolveCreate = resolve;
+    });
+
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "GET" && url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      if (method === "POST" && url.includes("/entities/create")) {
+        return createPromise;
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    await screen.findAllByText(/Warrior/i);
+
+    const addBtn = await screen.findByText("Add new");
+    fireEvent.click(addBtn);
+    fireEvent.click(addBtn); // second click while the first is in flight
+    fireEvent.click(addBtn); // third for good measure
+
+    // Only one POST should have been issued, not three.
+    await waitFor(() => {
+      const createCalls = calls.filter(
+        (c) => c.method === "POST" && c.url.includes("/entities/create")
+      );
+      expect(createCalls.length).toBe(1);
+    });
+
+    // Resolve the in-flight request so React doesn't warn on unmount.
+    resolveCreate!(
+      new Response(JSON.stringify({ id: "new-id", name: "" }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+  });
+});

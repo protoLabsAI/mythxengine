@@ -1,39 +1,11 @@
 import { NextResponse } from "next/server";
-import { getDb, getWorldCompiled, WorldMediaManager } from "@mythxengine/storage";
+import { getDb, getWorldCompiled } from "@mythxengine/storage";
 
-import { DB_PATH, DATA_DIR } from "@/lib/data-paths";
+import { DB_PATH } from "@/lib/data-paths";
+import { getWorldMediaManager } from "@/lib/sqlite-tool-context";
+import { isEntityType, singularOf, invalidTypeError } from "@/lib/world-entities";
 
-const VALID_ENTITY_TYPES = [
-  "archetypes",
-  "locations",
-  "npcs",
-  "monsters",
-  "items",
-  "encounters",
-  "conditions",
-  "factions",
-  "situations",
-  "arcs",
-] as const;
-
-type EntityType = (typeof VALID_ENTITY_TYPES)[number];
-
-function isValidEntityType(type: string): type is EntityType {
-  return VALID_ENTITY_TYPES.includes(type as EntityType);
-}
-
-/**
- * Map plural entity-type query param to the singular form WorldMediaManager
- * stores in its manifest (e.g. "locations" → "location"). Entity types that
- * never have images (encounters, conditions, situations, arcs) still fall
- * through harmlessly — the lookup just returns no matches.
- */
-function singular(type: EntityType): string {
-  // Every plural in our list is just <singular>s — no irregular cases.
-  return type.endsWith("s") ? type.slice(0, -1) : type;
-}
-
-const worldMedia = new WorldMediaManager(DATA_DIR);
+const worldMedia = getWorldMediaManager();
 
 /**
  * GET /api/worlds/[worldId]/entities?type=archetypes
@@ -47,11 +19,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type");
 
-  if (!type || !isValidEntityType(type)) {
-    return NextResponse.json(
-      { error: `Invalid or missing type. Must be one of: ${VALID_ENTITY_TYPES.join(", ")}` },
-      { status: 400 }
-    );
+  if (!isEntityType(type)) {
+    return NextResponse.json(invalidTypeError(type), { status: 400 });
   }
 
   try {
@@ -75,7 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
     // a media-lookup failure leaves entities without images rather than
     // failing the whole request.
     try {
-      const entityType = singular(type);
+      const entityType = singularOf(type);
       const allMedia = await worldMedia.list(worldId);
       const matchingMedia = allMedia.filter((m) => m.entityType === entityType);
 

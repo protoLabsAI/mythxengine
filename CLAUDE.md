@@ -297,6 +297,8 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ## Key Design Principles
 
+0. **Greenfield project — no legacy data to support.** Don't add backwards-compatibility shims, "legacy tolerance" branches, or migration scaffolding. If a stored entity fails its current schema, that's a bug at the source (generation pipeline, manual edit, etc.) — fix it there, not at every consumer. Validation at API boundaries is strict: invalid in → 400, no exceptions. The same rule applies to renamed fields, removed flags, and changed enum values: delete the old code path, don't keep it for "old data".
+
 1. **Deterministic Engine** - All mechanics use seeded RNG (Mulberry32). Same seed + actions = same outcome.
 
 2. **Pure Game Logic** - Engine package has no I/O, fully testable.

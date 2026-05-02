@@ -5,8 +5,16 @@ import { Icon } from "@mythxengine/mythx-theme";
 import { PixelButton, PixelSpinner } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
-import { SourcebookPage } from "./SourcebookPage";
 import { EntityEditor } from "./EntityEditor";
+import {
+  ArchetypePage,
+  LocationPage,
+  NPCPage,
+  MonsterPage,
+  ItemPage,
+  EncounterPage,
+  GenericPage,
+} from "./pages";
 
 const ENTITY_TYPES = [
   { key: "archetypes", label: "Classes", icon: "ui-user" },
@@ -28,98 +36,35 @@ export interface WorldBrowserProps {
   worldName: string;
 }
 
-// ─── Entity page renderer ──────────────────────────────────────────────────────
-
-interface StatEntry {
-  label: string;
-  value: string | number;
-}
-
-function buildStatEntries(entity: Record<string, unknown>, entityType: string): StatEntry[] {
-  const SKIP_FIELDS = new Set(["id", "name", "description", "tagline", "briefDescription"]);
-  const entries: StatEntry[] = [];
-
-  // Type-specific priority fields first
-  const priorityFields: Record<string, string[]> = {
-    archetypes: ["playstyle", "hp", "mp", "speed", "primaryStat"],
-    monsters: ["threatLevel", "hp", "ac", "speed", "cr"],
-    npcs: ["attitude", "personality", "role", "faction"],
-    locations: ["type", "region", "danger", "climate"],
-    items: ["kind", "rarity", "damage", "effect"],
-    encounters: ["type", "difficulty", "participants", "reward"],
-    conditions: ["effect", "duration", "stackable"],
-    factions: ["alignment", "influence", "goals"],
-    situations: ["trigger", "outcome", "participants"],
-    arcs: ["theme", "phases", "resolution"],
-  };
-
-  const priority = priorityFields[entityType] ?? [];
-
-  for (const key of priority) {
-    if (key in entity && !SKIP_FIELDS.has(key)) {
-      const val = entity[key];
-      if (val !== null && val !== undefined && val !== "") {
-        const display = Array.isArray(val)
-          ? (val as unknown[]).join(", ")
-          : typeof val === "object"
-            ? JSON.stringify(val)
-            : String(val);
-        entries.push({ label: key.replace(/([A-Z])/g, " $1").trim(), value: display });
-      }
-    }
-  }
-
-  // Remaining fields not already shown
-  const shown = new Set(priority);
-  for (const [key, val] of Object.entries(entity)) {
-    if (SKIP_FIELDS.has(key) || shown.has(key)) continue;
-    if (val === null || val === undefined || val === "") continue;
-    const display = Array.isArray(val)
-      ? (val as unknown[]).join(", ")
-      : typeof val === "object"
-        ? JSON.stringify(val)
-        : String(val);
-    entries.push({ label: key.replace(/([A-Z])/g, " $1").trim(), value: display });
-  }
-
-  return entries;
-}
-
+/**
+ * Route an entity to its type-specific Sourcebook renderer. The 6 main
+ * types (archetype, location, npc, monster, item, encounter) have hand-
+ * crafted pages; the remaining 4 use GenericPage until specialized
+ * versions land (audit task #9).
+ */
 function EntityPage({
   entity,
   entityType,
 }: {
   entity: Record<string, unknown>;
-  entityType: string;
+  entityType: EntityType;
 }) {
-  const name = (entity.name as string) ?? (entity.id as string) ?? "Unknown";
-  const description =
-    (entity.description as string) ??
-    (entity.tagline as string) ??
-    (entity.briefDescription as string) ??
-    "";
-
-  const statEntries = buildStatEntries(entity, entityType);
-
-  return (
-    <SourcebookPage>
-      {/* Title */}
-      <h2
-        className={cn(
-          "font-pixel text-[length:var(--typo-title)] text-(--accent) uppercase tracking-widest",
-          "pb-2 mb-4 border-b-2 border-(--accent)/40"
-        )}
-      >
-        {name}
-      </h2>
-
-      {/* Description */}
-      {description && <SourcebookPage.DropCap>{description}</SourcebookPage.DropCap>}
-
-      {/* Stat block */}
-      {statEntries.length > 0 && <SourcebookPage.StatBlock title="Details" entries={statEntries} />}
-    </SourcebookPage>
-  );
+  switch (entityType) {
+    case "archetypes":
+      return <ArchetypePage entity={entity} />;
+    case "locations":
+      return <LocationPage entity={entity} />;
+    case "npcs":
+      return <NPCPage entity={entity} />;
+    case "monsters":
+      return <MonsterPage entity={entity} />;
+    case "items":
+      return <ItemPage entity={entity} />;
+    case "encounters":
+      return <EncounterPage entity={entity} />;
+    default:
+      return <GenericPage entity={entity} entityType={entityType} />;
+  }
 }
 
 // ─── Main component ────────────────────────────────────────────────────────────
@@ -135,7 +80,7 @@ function EntityPage({
  *   - Chapter/entry navigation via sidebar
  *   - Prev/Next page navigation within a chapter
  *   - Search filters entry list across all entity text
- *   - Edit/delete/add via existing CRUD API
+ *   - Edit (modal) / Delete / Add via the entity CRUD API
  */
 export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserProps) {
   const [activeType, setActiveType] = useState<EntityType>("archetypes");
@@ -146,6 +91,18 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tocCollapsed, setTocCollapsed] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  // Guards Add-new and Delete-confirm against double-submission. A second
+  // click while the in-flight request is unresolved is a no-op until the
+  // first request settles (success-or-error in finally).
+  const [actionPending, setActionPending] = useState(false);
+  // Inbound references blocking a delete (server returned 409). When set,
+  // the delete confirm switches to a "force?" prompt that retries with
+  // ?force=true, leaving dangling refs the user accepts responsibility for.
+  const [deleteBlockedRefs, setDeleteBlockedRefs] = useState<
+    { refType: string; refId: string; paths: string[] }[] | null
+  >(null);
 
   const fetchEntities = useCallback(
     async (type: EntityType) => {
@@ -173,12 +130,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     setSelectedId(null);
     setEditingId(null);
     setSearch("");
+    setActionError(null);
+    setPendingDeleteId(null);
     fetchEntities(activeType);
   }, [activeType, fetchEntities]);
 
   const handleRefresh = useCallback(() => {
     setEditingId(null);
     setSelectedId(null);
+    setActionError(null);
+    setPendingDeleteId(null);
     fetchEntities(activeType);
   }, [activeType, fetchEntities]);
 
@@ -203,7 +164,6 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
 
   const activeTypeInfo = ENTITY_TYPES.find((t) => t.key === activeType);
 
-  // Selected entity (use filtered list for navigation, but allow any selected ID)
   const selectedEntity = selectedId
     ? (entities[selectedId] as Record<string, unknown> | undefined)
     : null;
@@ -214,12 +174,14 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     if (selectedIndex <= 0) return;
     setSelectedId(filteredEntries[selectedIndex - 1][0]);
     setEditingId(null);
+    setPendingDeleteId(null);
   }, [selectedIndex, filteredEntries]);
 
   const handleNext = useCallback(() => {
     if (selectedIndex >= filteredEntries.length - 1) return;
     setSelectedId(filteredEntries[selectedIndex + 1][0]);
     setEditingId(null);
+    setPendingDeleteId(null);
   }, [selectedIndex, filteredEntries]);
 
   // Auto-select first entry when type changes and entries load
@@ -229,13 +191,108 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     }
   }, [loading, filteredEntries, selectedId]);
 
-  const handleAddNew = useCallback(() => {
-    const newId = `new-${Date.now()}`;
-    const blankEntity: Record<string, unknown> = { id: newId, name: "" };
-    setEntities((prev) => ({ ...prev, [newId]: blankEntity }));
-    setSelectedId(newId);
-    setEditingId(newId);
+  /**
+   * Create a stub entity on the server, then open the editor on the
+   * server-assigned id. The server slugifies an empty name to a UUID,
+   * which is fine — the user fills in the real name in the editor and
+   * saves a PATCH. (Renaming after the slug is set is a separate flow.)
+   */
+  const handleAddNew = useCallback(async () => {
+    if (actionPending) return;
+    setActionPending(true);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/worlds/${worldId}/entities/create?type=${activeType}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "" }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error((data as Record<string, string>).error ?? "Create failed");
+      }
+      const created = (await res.json()) as Record<string, unknown>;
+      const newId = created.id as string;
+      setEntities((prev) => ({ ...prev, [newId]: created }));
+      setSelectedId(newId);
+      setEditingId(newId);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Create failed");
+    } finally {
+      setActionPending(false);
+    }
+  }, [worldId, activeType, actionPending]);
+
+  /**
+   * Confirm-then-delete. First click arms `pendingDeleteId`; second click
+   * (the inline confirm) issues DELETE and refreshes. Selection moves to
+   * the next sibling on success so the user keeps context.
+   */
+  const handleDeleteRequest = useCallback((id: string) => {
+    setPendingDeleteId(id);
+    setDeleteBlockedRefs(null);
+    setActionError(null);
   }, []);
+
+  const handleDeleteCancel = useCallback(() => {
+    setPendingDeleteId(null);
+    setDeleteBlockedRefs(null);
+  }, []);
+
+  const performDelete = useCallback(
+    async (idToDelete: string, force: boolean) => {
+      if (actionPending) return;
+      setActionPending(true);
+      setActionError(null);
+      try {
+        const url = `/api/worlds/${worldId}/entities/${encodeURIComponent(idToDelete)}?type=${activeType}${force ? "&force=true" : ""}`;
+        const res = await fetch(url, { method: "DELETE" });
+
+        if (res.status === 409) {
+          // Inbound references — surface them so the user can decide.
+          const data = (await res.json().catch(() => ({}))) as {
+            refs?: { refType: string; refId: string; paths: string[] }[];
+          };
+          setDeleteBlockedRefs(data.refs ?? []);
+          return;
+        }
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error((data as Record<string, string>).error ?? "Delete failed");
+        }
+
+        // Pick a sensible next selection so the user doesn't lose context.
+        const idx = filteredEntries.findIndex(([id]) => id === idToDelete);
+        const nextEntry = filteredEntries[idx + 1] ?? filteredEntries[idx - 1];
+        const nextId = nextEntry?.[0] ?? null;
+        setEntities((prev) => {
+          const copy = { ...prev };
+          delete copy[idToDelete];
+          return copy;
+        });
+        setPendingDeleteId(null);
+        setDeleteBlockedRefs(null);
+        setEditingId(null);
+        setSelectedId(nextId);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : "Delete failed");
+      } finally {
+        setActionPending(false);
+      }
+    },
+    [worldId, activeType, filteredEntries, actionPending]
+  );
+
+  const handleDeleteConfirm = useCallback(() => {
+    if (!pendingDeleteId) return;
+    void performDelete(pendingDeleteId, false);
+  }, [pendingDeleteId, performDelete]);
+
+  const handleDeleteForce = useCallback(() => {
+    if (!pendingDeleteId) return;
+    void performDelete(pendingDeleteId, true);
+  }, [pendingDeleteId, performDelete]);
 
   return (
     <div className="flex h-full min-h-0 gap-0" style={{ height: "600px" }}>
@@ -345,6 +402,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                                 onClick={() => {
                                   setSelectedId(id);
                                   setEditingId(null);
+                                  setPendingDeleteId(null);
                                 }}
                                 className={cn(
                                   "w-full text-left px-3 py-1.5",
@@ -355,7 +413,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                                     : "text-(--foreground-muted) hover:bg-(--primary)/5 hover:text-(--foreground)"
                                 )}
                               >
-                                {name}
+                                {name || <em>(unnamed)</em>}
                               </button>
                             );
                           })}
@@ -364,11 +422,13 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                         {!loading && (
                           <button
                             onClick={handleAddNew}
+                            disabled={actionPending}
                             className={cn(
                               "w-full flex items-center gap-1.5 px-3 py-1.5",
                               "font-pixel text-[8px] text-(--foreground-muted)/60",
                               "hover:text-(--primary) hover:bg-(--primary)/5 transition-none",
-                              "border-b border-(--foreground-muted)/10"
+                              "border-b border-(--foreground-muted)/10",
+                              "disabled:opacity-50 disabled:cursor-not-allowed"
                             )}
                           >
                             <Icon name="ui-plus" size="xs" />
@@ -432,31 +492,98 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
             {activeTypeInfo?.label}
           </span>
 
-          {/* Edit / delete actions (visible when entity is selected and not editing) */}
+          {/* Edit / delete actions (visible when entity is selected) */}
           {selectedId && !editingId && (
             <div className="flex items-center gap-1">
-              <button
-                onClick={() => setEditingId(selectedId)}
-                className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
-                title="Edit"
-              >
-                <Icon name="ui-pen" size="xs" />
-                <span className="hidden sm:inline">Edit</span>
-              </button>
-              <button
-                onClick={() => setEditingId(selectedId)}
-                className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--destructive)/70 hover:text-(--destructive) hover:bg-(--destructive)/10 rounded-none"
-                title="Delete"
-              >
-                <Icon name="ui-x" size="xs" />
-                <span className="hidden sm:inline">Delete</span>
-              </button>
+              {pendingDeleteId === selectedId ? (
+                deleteBlockedRefs ? (
+                  <>
+                    <span
+                      className="font-pixel text-[8px] text-(--destructive) px-1"
+                      title={deleteBlockedRefs
+                        .map((r) => `${r.refType}/${r.refId}: ${r.paths.join(", ")}`)
+                        .join("\n")}
+                    >
+                      {deleteBlockedRefs.length} reference
+                      {deleteBlockedRefs.length === 1 ? "" : "s"} — force?
+                    </span>
+                    <button
+                      onClick={handleDeleteForce}
+                      disabled={actionPending}
+                      className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Delete anyway, leaving dangling references"
+                    >
+                      Force
+                    </button>
+                    <button
+                      onClick={handleDeleteCancel}
+                      disabled={actionPending}
+                      className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-pixel text-[8px] text-(--destructive) px-1">
+                      Delete &ldquo;{(selectedEntity?.name as string) || selectedId}&rdquo;?
+                    </span>
+                    <button
+                      onClick={handleDeleteConfirm}
+                      disabled={actionPending}
+                      className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Delete
+                    </button>
+                    <button
+                      onClick={handleDeleteCancel}
+                      disabled={actionPending}
+                      className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )
+              ) : (
+                <>
+                  <button
+                    onClick={() => setEditingId(selectedId)}
+                    className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
+                    title="Edit"
+                  >
+                    <Icon name="ui-pen" size="xs" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </button>
+                  <button
+                    onClick={() => handleDeleteRequest(selectedId)}
+                    className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--destructive)/70 hover:text-(--destructive) hover:bg-(--destructive)/10 rounded-none"
+                    title="Delete"
+                  >
+                    <Icon name="ui-x" size="xs" />
+                    <span className="hidden sm:inline">Delete</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
 
           {/* Placeholder when no entity selected */}
           {!selectedId && <div />}
         </div>
+
+        {/* Action error (delete/create failures surface here). Live region
+            so screen readers announce the failure immediately rather than
+            requiring focus to land on it. */}
+        {actionError && (
+          <div
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            className="px-3 py-1 bg-(--destructive)/10 border-b border-(--destructive)/30"
+          >
+            <p className="font-pixel text-[9px] text-(--destructive)">{actionError}</p>
+          </div>
+        )}
 
         {/* Page content */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4">
@@ -527,6 +654,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
               {!search && (
                 <PixelButton
                   onClick={handleAddNew}
+                  disabled={actionPending}
                   variant="pixel"
                   className="mt-4 px-3 py-1.5 font-pixel text-[9px]"
                 >
