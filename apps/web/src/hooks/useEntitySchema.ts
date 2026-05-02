@@ -71,7 +71,15 @@ const FieldSchemaShape: z.ZodType<FieldSchema> = z.lazy(() =>
       minLength: z.number().optional(),
       maxLength: z.number().optional(),
       format: z.string().optional(),
-      required: z.boolean().optional(),
+      // Note: `required: boolean` on FieldSchema (the TS interface) is a
+      // post-processed marker that flattenSchema sets after the fetch,
+      // *not* a wire field. JSON Schema's `required` keyword is
+      // `string[]` and lives on the parent object schema (validated as
+      // `required: z.array(z.string()).optional()` below). Including
+      // `required: z.boolean()` here would reject valid nested JSON
+      // Schemas whose inner property descriptors are full object schemas
+      // carrying their own `required: string[]` arrays (passthrough
+      // accepts the array since we don't constrain it).
       items: FieldSchemaShape.optional(),
     })
     .passthrough()
