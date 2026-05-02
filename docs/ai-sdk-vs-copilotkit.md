@@ -651,7 +651,7 @@ In CopilotKit, accessing a tool's typed results in UI code requires manually cas
 
 ### No external agent service dependency
 
-Currently MythxEngine requires a running LangGraph deployment (`LANGGRAPH_DEPLOYMENT_URL`). With AI SDK, the agent loop runs inside the Next.js API route. This simplifies the Electron app significantly — no need to also bundle/start a Python LangGraph server alongside the Node.js process.
+Currently MythxEngine requires a running LangGraph deployment (`LANGGRAPH_DEPLOYMENT_URL`). With AI SDK, the agent loop runs inside the Next.js API route. This simplifies the Tauri-bundled desktop app significantly — no need to also bundle/start a Python LangGraph server alongside the Node.js process.
 
 ### Middleware and provider flexibility
 
@@ -663,7 +663,7 @@ AI SDK 6 was designed for React 19 and Next.js 15 App Router. CopilotKit has doc
 
 ### Bundle size
 
-CopilotKit pulls in `graphql`, `@copilotkit/runtime-client-gql`, and related dependencies. AI SDK is minimal: `ai` + `@ai-sdk/react` + one provider package. Smaller bundle, especially important for the Electron desktop app.
+CopilotKit pulls in `graphql`, `@copilotkit/runtime-client-gql`, and related dependencies. AI SDK is minimal: `ai` + `@ai-sdk/react` + one provider package. Smaller bundle, especially important for the Tauri desktop app.
 
 ---
 
@@ -719,7 +719,7 @@ This is non-trivial — you'd need to bridge LangGraph's event format to AI SDK'
 Move the agent loop into the Next.js API route using `streamText` + `stopWhen`. The RPG MCP tools are already in `@mythxengine/tools` — they can be called directly as `execute` functions without running a separate MCP server. This:
 
 - Eliminates the external LangGraph deployment
-- Simplifies Electron packaging (no Python/LangGraph)
+- Simplifies Tauri packaging (no Python/LangGraph)
 - Gives full TypeScript type safety for all tool calls
 - Keeps the agent logic co-located with the web server
 - Reduces latency (no HTTP round-trip to LangGraph)
@@ -1055,7 +1055,7 @@ The `ai` package and `@ai-sdk/react` package use synchronized versioning. `ai@6.
 - Remove all `@copilotkit/*` packages
 - Remove `@ag-ui/*` packages
 - Simplify `/api/copilotkit/` route (delete it)
-- Update Electron bundling (no more Python/LangGraph service)
+- Update Tauri bundling (no more Python/LangGraph service)
 - Deliverable: significantly reduced dependencies, simpler architecture
 
 **Effort estimate**: Phase 1 is roughly 2-3 days of focused work. Phase 2 is the bulk — 1-2 weeks depending on how many of the 116 MCP tools need to be re-adapted. Phase 3 is cleanup (1 day).

@@ -21,12 +21,12 @@ A 16-bit retro storytelling platform powered by a deterministic game engine, AI,
 
 ### Target Users
 
-| User Type | Description | Primary Device |
-|-----------|-------------|----------------|
-| Solo Player | Wants TTRPG experience without scheduling/group | Desktop + Phone |
-| Party Host | Hosts game night, acts as GM with AI assistance | Desktop/TV |
-| Party Player | Joins friend's game, controls their character | Phone |
-| Spectator | Watches shared screen during game night | TV |
+| User Type    | Description                                     | Primary Device  |
+| ------------ | ----------------------------------------------- | --------------- |
+| Solo Player  | Wants TTRPG experience without scheduling/group | Desktop + Phone |
+| Party Host   | Hosts game night, acts as GM with AI assistance | Desktop/TV      |
+| Party Player | Joins friend's game, controls their character   | Phone           |
+| Spectator    | Watches shared screen during game night         | TV              |
 
 ### Success Metrics
 
@@ -44,18 +44,18 @@ A 16-bit retro storytelling platform powered by a deterministic game engine, AI,
 
 **Paid Desktop Application** - One-time purchase, self-hosted
 
-| Aspect | Details |
-|--------|---------|
-| **Distribution** | Electron desktop app (~200MB) |
-| **Pricing** | One-time purchase (TBD - $20-50 range) |
-| **Data Ownership** | Users host locally, full data control |
-| **Updates** | Free updates via electron-updater |
-| **Platform** | macOS, Windows, Linux |
+| Aspect             | Details                                   |
+| ------------------ | ----------------------------------------- |
+| **Distribution**   | Tauri desktop app (~10MB, native webview) |
+| **Pricing**        | One-time purchase (TBD - $20-50 range)    |
+| **Data Ownership** | Users host locally, full data control     |
+| **Updates**        | Free updates via Tauri updater            |
+| **Platform**       | macOS, Windows, Linux                     |
 
 ### Self-Hosted Architecture
 
 ```
-USER'S MACHINE (Electron App)
+USER'S MACHINE (Tauri App)
 ┌─────────────────────────────────────────────────────────────────┐
 │                                                                 │
 │  ┌─────────────────────────────────────────────────────────┐   │
@@ -178,19 +178,21 @@ Reference: `projects/one-click-install/phase-5-licensing.md`
 
 **License Provider**: Keygen.sh ($49-299/mo)
 
-| Tier | Price | Machine Limit | Features |
-|------|-------|---------------|----------|
-| **Adventurer** | $19 | 1 device | Solo mode, 3 world slots, community worlds |
-| **Party Pack** | $39 | 3 devices | + Multiplayer, unlimited worlds, no ads |
-| **Guild Master** | $79 | 10 devices | + Priority support, beta access, all future DLC |
+| Tier             | Price | Machine Limit | Features                                        |
+| ---------------- | ----- | ------------- | ----------------------------------------------- |
+| **Adventurer**   | $19   | 1 device      | Solo mode, 3 world slots, community worlds      |
+| **Party Pack**   | $39   | 3 devices     | + Multiplayer, unlimited worlds, no ads         |
+| **Guild Master** | $79   | 10 devices    | + Priority support, beta access, all future DLC |
 
 **License Mechanics**:
+
 - Offline window: 7 days before reconnect required
 - Validation: On launch + periodic check (24hr)
 - Device deactivation: Self-service via account portal
 - Family sharing: Same household, shared library
 
 **Upgrade Path**:
+
 - Tier upgrades: Pay difference only
 - Bulk licenses: Contact for 10+ seats (schools, game cafes)
 
@@ -198,25 +200,28 @@ Reference: `projects/one-click-install/phase-5-licensing.md`
 
 Potential free tier with ads to maximize reach:
 
-| Placement | Type | Frequency |
-|-----------|------|-----------|
-| **Session Start** | Interstitial (skippable after 5s) | Once per session |
-| **Between Scenes** | Banner (bottom of shared view) | Every 10 minutes |
-| **World Browser** | Sponsored worlds (marked) | Top of list |
-| **Demo End** | Full-screen CTA | Once |
+| Placement          | Type                              | Frequency        |
+| ------------------ | --------------------------------- | ---------------- |
+| **Session Start**  | Interstitial (skippable after 5s) | Once per session |
+| **Between Scenes** | Banner (bottom of shared view)    | Every 10 minutes |
+| **World Browser**  | Sponsored worlds (marked)         | Top of list      |
+| **Demo End**       | Full-screen CTA                   | Once             |
 
 **Ad-Free Guarantee**:
+
 - All paid tiers: Zero ads, ever
 - No ads during gameplay interrupts
 - No ads on phone/player view (disrupts UX)
 
 **Ad Partners** (TBD):
+
 - TTRPG publishers (D&D, Pathfinder)
 - Dice/miniature shops
 - Fantasy book publishers
 - Gaming peripheral brands
 
 **Revenue Split** (if community worlds):
+
 - Creator: 70%
 - Platform: 30%
 - Ad revenue on free plays of creator worlds shared with creator
@@ -239,14 +244,15 @@ MARKETPLACE_ROUTES:
 
 **Content Types**:
 
-| Type | Description | Pricing |
-|------|-------------|---------|
-| **World Packs** | Complete worlds with NPCs, locations, items | Free / $1-10 |
-| **Character Templates** | Pre-built characters with portraits | Free / $0.50-3 |
-| **Scenario Packs** | Adventure modules for existing worlds | Free / $2-5 |
-| **Asset Packs** | Portraits, scene images, item art | Free / $1-5 |
+| Type                    | Description                                 | Pricing        |
+| ----------------------- | ------------------------------------------- | -------------- |
+| **World Packs**         | Complete worlds with NPCs, locations, items | Free / $1-10   |
+| **Character Templates** | Pre-built characters with portraits         | Free / $0.50-3 |
+| **Scenario Packs**      | Adventure modules for existing worlds       | Free / $2-5    |
+| **Asset Packs**         | Portraits, scene images, item art           | Free / $1-5    |
 
 **Creator Program**:
+
 - Revenue split: 70% creator / 30% platform
 - Minimum payout: $10
 - Content review: Automated + manual for paid
@@ -289,6 +295,7 @@ UI Treatment:
 ```
 
 **Import/Export**:
+
 - Drag & drop .mythx files to import
 - Export own worlds as .mythx
 - Share via file or marketplace upload
@@ -783,24 +790,24 @@ Interrupts (player input forms):
 
 All components MUST follow mythx-theme patterns:
 
-| Requirement | Implementation |
-|-------------|----------------|
-| Animations | `steps(4, end)` timing via PixelMotion |
-| Grid | 8px base unit (`var(--grid-unit)`) |
-| Colors | CSS variables only (no hardcoded hex) |
-| Typography | `var(--font-pixel)` for headers |
-| Navigation | Keyboard-first + touch support |
-| Themes | Support all 5 genre themes |
+| Requirement | Implementation                         |
+| ----------- | -------------------------------------- |
+| Animations  | `steps(4, end)` timing via PixelMotion |
+| Grid        | 8px base unit (`var(--grid-unit)`)     |
+| Colors      | CSS variables only (no hardcoded hex)  |
+| Typography  | `var(--font-pixel)` for headers        |
+| Navigation  | Keyboard-first + touch support         |
+| Themes      | Support all 5 genre themes             |
 
 ### Genre Themes
 
-| Theme | Genre | Visual Style |
-|-------|-------|--------------|
-| Kingdom Quest | Fantasy | Ornate double borders |
-| Neon Terminal | Sci-Fi | Cyan glow, scanlines, CRT |
-| Alpha Complex | Paranoia | Clinical, clearance levels |
-| Shadow Realm | Horror | Gothic heavy, vignette |
-| Deep Dungeon | Dungeon Crawl | Stone textured, torchlight |
+| Theme         | Genre         | Visual Style               |
+| ------------- | ------------- | -------------------------- |
+| Kingdom Quest | Fantasy       | Ornate double borders      |
+| Neon Terminal | Sci-Fi        | Cyan glow, scanlines, CRT  |
+| Alpha Complex | Paranoia      | Clinical, clearance levels |
+| Shadow Realm  | Horror        | Gothic heavy, vignette     |
+| Deep Dungeon  | Dungeon Crawl | Stone textured, torchlight |
 
 ### Mobile-First Patterns
 
@@ -1054,7 +1061,7 @@ Priority: HIGH (for launch)
 Duration: 2-3 weeks
 
 Goals:
-  - Electron wrapper working
+  - Tauri wrapper working
   - SQLite persistence
   - In-process agents
   - Installer builds
@@ -1063,7 +1070,7 @@ Tasks:
   □ Complete apps/desktop setup
   □ SQLite migration (ref: one-click-install phase 1)
   □ In-process agent invocation (ref: phase 2)
-  □ Electron build pipeline (ref: phase 3-4)
+  □ Tauri build pipeline (ref: phase 3-4)
   □ Licensing integration (ref: phase 5)
 
 Files:
@@ -1088,32 +1095,32 @@ Tasks:
 
 ### Open Questions
 
-| Question | Options | Decision |
-|----------|---------|----------|
-| Save system | Auto-save vs manual | TBD |
-| Session persistence | File-based vs SQLite | SQLite (per one-click-install) |
-| Offline support | Required for desktop | Yes, via Electron |
-| AI model for players | Same as GM vs smaller | Smaller (haiku) for speed |
+| Question             | Options               | Decision                       |
+| -------------------- | --------------------- | ------------------------------ |
+| Save system          | Auto-save vs manual   | TBD                            |
+| Session persistence  | File-based vs SQLite  | SQLite (per one-click-install) |
+| Offline support      | Required for desktop  | Yes, via Tauri                 |
+| AI model for players | Same as GM vs smaller | Smaller (haiku) for speed      |
 
 ### Dependencies
 
-| Dependency | Status | Notes |
-|------------|--------|-------|
-| mythx-theme | Complete | Design system ready |
-| Game engine | Complete | Deterministic, tested |
-| Image generation | Complete | useImageGen hook exists |
-| CopilotKit | Complete | Agent integration working |
-| World packs | Complete | Generation + loading working |
-| Inventory system | Complete | 9 tools, just merged |
+| Dependency       | Status   | Notes                        |
+| ---------------- | -------- | ---------------------------- |
+| mythx-theme      | Complete | Design system ready          |
+| Game engine      | Complete | Deterministic, tested        |
+| Image generation | Complete | useImageGen hook exists      |
+| CopilotKit       | Complete | Agent integration working    |
+| World packs      | Complete | Generation + loading working |
+| Inventory system | Complete | 9 tools, just merged         |
 
 ### Risks
 
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| WebSocket complexity | HIGH | Reference rogue-borg patterns |
-| Mobile performance | MEDIUM | Virtualization, lazy loading |
-| AI response latency | MEDIUM | Use haiku for AI players, stream |
-| Multi-device sync | HIGH | Event sourcing, conflict resolution |
+| Risk                 | Impact | Mitigation                          |
+| -------------------- | ------ | ----------------------------------- |
+| WebSocket complexity | HIGH   | Reference rogue-borg patterns       |
+| Mobile performance   | MEDIUM | Virtualization, lazy loading        |
+| AI response latency  | MEDIUM | Use haiku for AI players, stream    |
+| Multi-device sync    | HIGH   | Event sourcing, conflict resolution |
 
 ---
 
@@ -1124,6 +1131,7 @@ Tasks:
 **Currently Missing**: No accessibility strategy documented.
 
 **Required**:
+
 - Screen reader support (ARIA labels, focus management)
 - Colorblind modes (already have 5 themes - add colorblind variants)
 - Reduced motion support (exists in GlyphKit, needs enforcement)
@@ -1139,6 +1147,7 @@ Tasks:
 **Currently Missing**: No audio mentioned at all.
 
 **Required**:
+
 - Background music (theme-specific, genre-appropriate)
 - Sound effects (dice rolls, combat hits, menu navigation)
 - Voice synthesis for narration (optional, AI TTS)
@@ -1153,6 +1162,7 @@ Tasks:
 **Currently Missing**: First-run experience not defined.
 
 **Required**:
+
 - First-time user flow
 - Interactive tutorial (part of demo world?)
 - Contextual tooltips/hints
@@ -1167,6 +1177,7 @@ Tasks:
 **Currently Missing**: Only "offline support: required" mentioned.
 
 **Required**:
+
 - Network failure recovery strategies
 - Graceful degradation when AI unavailable
 - Retry mechanisms with exponential backoff
@@ -1181,6 +1192,7 @@ Tasks:
 **Currently Missing**: User data protection strategy.
 
 **Required**:
+
 - Export/import saves (single file or folder)
 - Cloud backup option (optional sync service)
 - Migration tool for file-based → SQLite
@@ -1195,6 +1207,7 @@ Tasks:
 **Currently Partial**: Auth tokens and same-network mentioned, needs expansion.
 
 **Required**:
+
 - Input validation/sanitization (XSS, injection prevention)
 - Rate limiting on actions
 - Anti-cheat considerations (client-side validation)
@@ -1209,6 +1222,7 @@ Tasks:
 **Currently Missing**: No compatibility strategy for world packs.
 
 **Required**:
+
 - Semantic versioning for engine + world pack format
 - Compatibility matrix (which engine versions work with which packs)
 - Automatic migration for older world packs
@@ -1240,6 +1254,7 @@ Tasks:
 **Currently Missing**: No moderation strategy for community content.
 
 **Required**:
+
 - Community guidelines document
 - Content rating system (age-appropriate tagging)
 - Automated content scanning (text + images)
@@ -1255,6 +1270,7 @@ Tasks:
 **Currently Missing**: No legal strategy documented.
 
 **Required**:
+
 - Privacy policy (GDPR, CCPA compliant)
 - Terms of service
 - EULA for desktop application
@@ -1270,6 +1286,7 @@ Tasks:
 **Currently Missing**: No tracking strategy.
 
 **Required**:
+
 - Crash reporting (Sentry or similar)
 - Usage analytics (opt-in, privacy-respecting)
 - Performance metrics collection
@@ -1284,6 +1301,7 @@ Tasks:
 **Currently Deferred**: Not mentioned, likely post-launch.
 
 **Future Consideration**:
+
 - String externalization now (easier to translate later)
 - RTL language support
 - Number/date formatting
@@ -1296,6 +1314,7 @@ Tasks:
 **Currently Missing**: No user support strategy.
 
 **Required**:
+
 - In-app bug reporting
 - Knowledge base / FAQ
 - Discord/community forum
@@ -1310,6 +1329,7 @@ Tasks:
 **Currently Partial**: Storybook/Vitest mentioned for components.
 
 **Required**:
+
 - E2E testing plan (Playwright)
 - Multiplayer load testing
 - Performance regression testing
@@ -1321,22 +1341,22 @@ Tasks:
 
 ### Gap Priority Summary
 
-| Gap | Priority | When to Address |
-|-----|----------|-----------------|
-| Accessibility | **CRITICAL** | Phase 1-5 (ongoing) |
-| Error Handling | **HIGH** | Phase 1 |
-| Security Model | **HIGH** | Before Phase 5 (multiplayer) |
-| Performance Requirements | **HIGH** | Phase 1 |
-| Backup/Restore | **HIGH** | Phase 9 (desktop) |
-| Tutorial/Onboarding | **MEDIUM** | Phase 8 (demo) |
-| Content Moderation | **MEDIUM** | Before marketplace launch |
-| Legal/Compliance | **MEDIUM** | Before public launch |
-| Audio/Sound | **MEDIUM** | Phase 10 (polish) |
-| Version Compatibility | **MEDIUM** | Phase 9 (desktop) |
-| Analytics/Telemetry | **LOW** | Phase 8-9 |
-| Testing Strategy | **LOW** | Ongoing |
-| Support System | **LOW** | Launch |
-| Localization | **DEFERRED** | Post-launch |
+| Gap                      | Priority     | When to Address              |
+| ------------------------ | ------------ | ---------------------------- |
+| Accessibility            | **CRITICAL** | Phase 1-5 (ongoing)          |
+| Error Handling           | **HIGH**     | Phase 1                      |
+| Security Model           | **HIGH**     | Before Phase 5 (multiplayer) |
+| Performance Requirements | **HIGH**     | Phase 1                      |
+| Backup/Restore           | **HIGH**     | Phase 9 (desktop)            |
+| Tutorial/Onboarding      | **MEDIUM**   | Phase 8 (demo)               |
+| Content Moderation       | **MEDIUM**   | Before marketplace launch    |
+| Legal/Compliance         | **MEDIUM**   | Before public launch         |
+| Audio/Sound              | **MEDIUM**   | Phase 10 (polish)            |
+| Version Compatibility    | **MEDIUM**   | Phase 9 (desktop)            |
+| Analytics/Telemetry      | **LOW**      | Phase 8-9                    |
+| Testing Strategy         | **LOW**      | Ongoing                      |
+| Support System           | **LOW**      | Launch                       |
+| Localization             | **DEFERRED** | Post-launch                  |
 
 ---
 
@@ -1344,13 +1364,13 @@ Tasks:
 
 ### Reference Files
 
-| File | Purpose |
-|------|---------|
-| `docs/dev/langgraph/rpgagent-flow.md` | Agent architecture |
-| `handoffs/021-glyphkit-completion-audit.md` | Design system status |
-| `handoffs/024-app-layout-information-architecture.md` | Current layout docs |
-| `projects/one-click-install/README.md` | Desktop distribution plan |
-| `projects/unified-inventory-system.md` | Inventory implementation |
+| File                                                  | Purpose                   |
+| ----------------------------------------------------- | ------------------------- |
+| `docs/dev/langgraph/rpgagent-flow.md`                 | Agent architecture        |
+| `handoffs/021-glyphkit-completion-audit.md`           | Design system status      |
+| `handoffs/024-app-layout-information-architecture.md` | Current layout docs       |
+| `projects/one-click-install/README.md`                | Desktop distribution plan |
+| `projects/unified-inventory-system.md`                | Inventory implementation  |
 
 ### Existing Assets
 

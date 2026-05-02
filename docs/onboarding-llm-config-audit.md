@@ -4,7 +4,7 @@
 > **Branch:** `docs/onboarding-llm-config-audit`
 > **Purpose:** Map the current LLM-config + first-run experience and propose a setup wizard + settings UI to replace the env-var-and-edit-a-json-file workflow.
 
-> **Update (KJ inputs):** the deliverable is an Electron-bundled desktop app (`apps/desktop/`, dual Tauri + Electron build artifacts present). And we want to support **ACP** (Agent Client Protocol) detection of installed CLI agents — modeled after `~/dev/AionUi`'s pattern. Both reshape the wizard substantially. New "Desktop bundle constraints" + "ACP detection" sections appended below; all earlier sections still apply with the constraints noted.
+> **Update (KJ inputs):** the deliverable is a **Tauri-bundled desktop app** (`apps/desktop/`, scripts use `tauri dev` / `tauri build`; Electron was removed in PR #107 + Tauri v2 wrapper landed in PR #214). And we want to support **ACP** (Agent Client Protocol) detection of installed CLI agents — modeled after `~/dev/AionUi`'s pattern. Both reshape the wizard substantially. New "Desktop bundle constraints" + "ACP detection" sections appended below; all earlier sections still apply with the constraints noted.
 
 ## Executive summary
 
@@ -259,20 +259,20 @@ The Phase 1 work is the highest leverage by a wide margin — it's what makes th
 
 ## Update: desktop bundle constraints
 
-`apps/desktop/` builds via Tauri (`tauri dev`/`tauri build` in `package.json`) but `dist-electron/` artifacts are also present — the project may be transitioning Electron → Tauri. Either way, the bundled-desktop posture changes the original audit's recommendations meaningfully:
+`apps/desktop/` builds via Tauri (`tauri dev` / `tauri build` in `package.json`). The bundled-desktop posture changes the original audit's recommendations meaningfully:
 
-| Concern                               | Web context                                 | Desktop bundle context                                                                                                                                                                                        |
-| ------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where does saved config live?         | `<DATA_DIR>/llm-config.json` (`./data/...`) | OS app-data dir — `~/Library/Application Support/MythxEngine/` (macOS), `%APPDATA%/MythxEngine/` (Windows), `~/.config/MythxEngine/` (Linux). Tauri: `app_config_dir()`. Electron: `app.getPath('userData')`. |
-| Where do API keys go?                 | `.env` (with copy-paste from the wizard)    | **OS keychain.** Tauri: `tauri-plugin-keyring` / `tauri-plugin-stronghold`. Electron: `keytar`. Plain-text `.env` editing isn't a desktop UX.                                                                 |
-| How does the app know it's first-run? | localStorage flag + cwd config check        | "Does the OS app-data config dir contain an `llm-config.json`?" — clean signal because the dir is empty on first install.                                                                                     |
-| Hot-reload vs restart?                | `resetConfigCache()` works                  | Same — config is read by the same agents code path; no restart needed.                                                                                                                                        |
-| `.env` bundle path?                   | dev only                                    | Bundled `.env` is **read-only** inside the asar/binary. We must NEVER prompt the user to edit a bundled file. All config writes must go to user-space.                                                        |
+| Concern                               | Web context                                 | Desktop bundle context                                                                                                                                                                               |
+| ------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where does saved config live?         | `<DATA_DIR>/llm-config.json` (`./data/...`) | OS app-data dir — `~/Library/Application Support/MythxEngine/` (macOS), `%APPDATA%/MythxEngine/` (Windows), `~/.config/MythxEngine/` (Linux). Tauri: `app_config_dir()` from `@tauri-apps/api/path`. |
+| Where do API keys go?                 | `.env` (with copy-paste from the wizard)    | **OS keychain.** Tauri: `tauri-plugin-keyring` or `tauri-plugin-stronghold`. Plain-text `.env` editing isn't a desktop UX.                                                                           |
+| How does the app know it's first-run? | localStorage flag + cwd config check        | "Does the OS app-data config dir contain an `llm-config.json`?" — clean signal because the dir is empty on first install.                                                                            |
+| Hot-reload vs restart?                | `resetConfigCache()` works                  | Same — config is read by the same agents code path; no restart needed.                                                                                                                               |
+| `.env` bundle path?                   | dev only                                    | Bundled `.env` is **read-only** inside the asar/binary. We must NEVER prompt the user to edit a bundled file. All config writes must go to user-space.                                               |
 
 **Implication for the wizard's "where does the API key go?" question (open from the original audit):**
 
 - Web/dev: the recommendation was option A (write `.env`).
-- Desktop bundle: option A is wrong. **API key must go in the OS keychain.** Reading it from there at runtime via `process.env.OPENAI_API_KEY` is what `getModelForRole` already expects — so the wiring is: keychain → env injection on app start (Tauri command or Electron `process.env.OPENAI_API_KEY = await keytar.getPassword(...)`).
+- Desktop bundle: option A is wrong. **API key must go in the OS keychain.** Reading it from there at runtime via `process.env.OPENAI_API_KEY` is what `getModelForRole` already expects — so the wiring is: keychain → env injection on app start (a Tauri command that runs before the Next.js process starts, or an early step in the Tauri-bundled Node side).
 
 **Implication for the "where does saved config live?":**
 
@@ -334,7 +334,7 @@ Most users go Step 1 → done. Power users / users without a CLI installed go th
 **New components/code** beyond the original audit:
 
 ```
-apps/desktop/src/keychain.ts                  (Tauri or Electron wrapper)
+apps/desktop/src/keychain.ts                  (Tauri keyring wrapper)
 apps/desktop/src/acp/                         (ports of AionUi's detector + adapter)
   AcpDetector.ts
   AcpAdapter.ts
@@ -357,15 +357,14 @@ Phase 1 (revised):
 
 1. **Detect step in the wizard.** Mounts the ported `AcpDetector`, lists found CLIs, lets user pick. **S (1-2h)**
 2. **ACP runtime adapter.** Either the runtime-handle route or the LangChain-compatible adapter. **M–L (4-8h)** depending on approach.
-3. **Provider/API-key fallback path.** Same as the original Phase 1 but starts from the wizard's "I'll provide a key instead" branch, with API key going to OS keychain (Tauri/Electron plugin), not `.env`. **S–M (3-4h)**
+3. **Provider/API-key fallback path.** Same as the original Phase 1 but starts from the wizard's "I'll provide a key instead" branch, with API key going to OS keychain via a Tauri keyring plugin, not `.env`. **S–M (3-4h)**
 4. **First-run gate** — middleware redirect when (no `llm-config.json` AND no detected ACP CLI AND no env keys). **S (1h)**
 
 Phase 2 (settings tab) and Phase 3 (encryption etc.) are unchanged from the original audit.
 
 ### Recommended decision sequence
 
-1. **Confirm the desktop target.** Is the active target Tauri or Electron? Both build artifacts exist; the package.json scripts use Tauri. If we're committed to Tauri, the keychain + app-data-dir wiring uses Tauri plugins. If transitioning back to Electron, it's `keytar` + `app.getPath('userData')`. Either way the audit's design holds, but the implementation specifics diverge.
-2. **Pick the ACP integration shape.** Runtime-handle (cleaner, matches AionUi, but more code paths in the orchestrator) vs. LangChain-compatible adapter (single code path, adapter complexity). My read: runtime-handle is the right call — the abstractions are fundamentally different (a subprocess with its own tool surface vs. a model API). Forcing them into the same shape papers over real differences.
-3. **Confirm the LLM-config story stays as the fallback.** Yes — users without a CLI agent still need the provider+key path. The two coexist. Wizard prefers ACP, falls back to provider config when ACP isn't available or the user opts out.
+1. **Pick the ACP integration shape.** Runtime-handle (cleaner, matches AionUi, but more code paths in the orchestrator) vs. LangChain-compatible adapter (single code path, adapter complexity). My read: runtime-handle is the right call — the abstractions are fundamentally different (a subprocess with its own tool surface vs. a model API). Forcing them into the same shape papers over real differences.
+2. **Confirm the LLM-config story stays as the fallback.** Yes — users without a CLI agent still need the provider+key path. The two coexist. Wizard prefers ACP, falls back to provider config when ACP isn't available or the user opts out.
 
-Once those three decisions are made, Phase 0 (port the detector) becomes the natural first PR.
+Once those two decisions are made, Phase 0 (port the detector) becomes the natural first PR.
