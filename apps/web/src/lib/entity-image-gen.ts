@@ -106,10 +106,27 @@ export interface GenerateEntityImageResult {
   role: EntityImageConfig["role"];
 }
 
+/**
+ * Stable discriminator for the failure modes generateEntityImage()
+ * raises. Routes branch on this rather than message text — message
+ * text is for humans and shouldn't drive control flow.
+ *
+ *   UNSUPPORTED_TYPE — entity type doesn't have an image config
+ *   WORLD_NOT_FOUND  — pack id doesn't resolve
+ *   ENTITY_NOT_FOUND — entity id missing in the pack's bucket
+ *   PIXELGEN_FAILED  — upstream image service returned non-OK or rejected
+ */
+export type EntityImageGenErrorCode =
+  | "UNSUPPORTED_TYPE"
+  | "WORLD_NOT_FOUND"
+  | "ENTITY_NOT_FOUND"
+  | "PIXELGEN_FAILED";
+
 export class EntityImageGenError extends Error {
   constructor(
     message: string,
-    public status: number
+    public status: number,
+    public code: EntityImageGenErrorCode
   ) {
     super(message);
     this.name = "EntityImageGenError";
@@ -131,13 +148,14 @@ export async function generateEntityImage(
   if (!config) {
     throw new EntityImageGenError(
       `Image generation is not supported for entity type '${entityType}'`,
-      400
+      400,
+      "UNSUPPORTED_TYPE"
     );
   }
 
   const compiledJson = getWorldCompiled(db, worldId);
   if (!compiledJson) {
-    throw new EntityImageGenError("World not found", 404);
+    throw new EntityImageGenError("World not found", 404, "WORLD_NOT_FOUND");
   }
 
   const compiled = JSON.parse(compiledJson) as {
@@ -148,7 +166,11 @@ export async function generateEntityImage(
   const bucket = compiled[entityType] as Record<string, EntityRecord> | undefined;
   const entity = bucket?.[entityId];
   if (!entity) {
-    throw new EntityImageGenError(`Entity '${entityId}' not found in ${entityType}`, 404);
+    throw new EntityImageGenError(
+      `Entity '${entityId}' not found in ${entityType}`,
+      404,
+      "ENTITY_NOT_FOUND"
+    );
   }
 
   const prompt = buildPrompt(compiled.meta?.aesthetic?.visualStyle, entity, config);
@@ -181,14 +203,18 @@ export async function generateEntityImage(
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    throw new EntityImageGenError(`pixelgen request failed: ${message}`, 502);
+    throw new EntityImageGenError(`pixelgen request failed: ${message}`, 502, "PIXELGEN_FAILED");
   } finally {
     clearTimeout(timer);
   }
 
   if (!response.ok) {
     const text = await response.text().catch(() => "");
-    throw new EntityImageGenError(`pixelgen error: ${text || response.status}`, 502);
+    throw new EntityImageGenError(
+      `pixelgen error: ${text || response.status}`,
+      502,
+      "PIXELGEN_FAILED"
+    );
   }
 
   const seed = parseInt(response.headers.get("X-Seed") || "0", 10);

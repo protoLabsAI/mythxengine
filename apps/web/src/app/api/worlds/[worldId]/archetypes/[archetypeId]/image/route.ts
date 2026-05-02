@@ -45,17 +45,17 @@ export async function POST(
     });
   } catch (err) {
     if (err instanceof EntityImageGenError) {
-      // The legacy endpoint mapped not-found to its own messages; preserve
-      // them so existing UI error-banner copy doesn't change.
-      if (err.status === 404 && err.message.startsWith("Entity")) {
+      // The legacy endpoint had its own copy ("Archetype not found")
+      // that the character-creation client matches against. Branch on
+      // the stable error code rather than message text.
+      if (err.code === "ENTITY_NOT_FOUND") {
         return NextResponse.json({ error: "Archetype not found" }, { status: 404 });
       }
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
+    // Unexpected error — log full details for ops, return a generic
+    // message so we don't leak stack traces or internal paths.
     console.error(`[archetype-image] Failed for ${archetypeId}:`, err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Generation failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

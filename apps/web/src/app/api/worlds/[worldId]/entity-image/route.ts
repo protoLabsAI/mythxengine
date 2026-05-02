@@ -59,12 +59,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof EntityImageGenError) {
+      // Expected failure mode — surface the helper's curated message and
+      // mapped HTTP status. Safe to expose because each EntityImageGenError
+      // message is hand-written, not derived from raw upstream errors.
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
+    // Unexpected error — log full details for ops, return a generic
+    // message so we don't leak stack traces or internal paths to clients.
     console.error(`[entity-image] Failed for ${type}/${entityId}:`, err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Generation failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
