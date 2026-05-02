@@ -221,12 +221,17 @@ describe("WorldMediaManager", () => {
       expect(ids).toEqual(["a-portrait", "captain-portrait"]);
     });
 
-    it("serializes concurrent same-role writes — final state has exactly one entry", async () => {
+    it("serializes concurrent same-role writes — exactly one entry AND one file on disk", async () => {
       // The race CodeRabbit flagged: two replaceByRole calls land at
       // the same time. Without the lock, both snapshot a manifest with
       // 0 same-role entries, both append, the second write overwrites
       // the first. With the lock, one runs to completion before the
       // other starts and the final state has the LATER entry only.
+      //
+      // Asserts both manifest AND on-disk state — manifest alone
+      // doesn't prove serialization (the file sweep could leak both
+      // PNGs even with a clean manifest). The dir check makes this
+      // test fail if the lock is removed.
       const callA = manager.replaceByRole(
         "pack-1",
         entryWithRole("first", "first.png", "portrait"),
@@ -245,6 +250,13 @@ describe("WorldMediaManager", () => {
       expect(portraits).toHaveLength(1);
       // Either order is acceptable; both ids must NOT survive together.
       expect(["first", "second"]).toContain(portraits[0].id);
+
+      const { readdir } = await import("fs/promises");
+      const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
+        f.endsWith(".png")
+      );
+      // Exactly one PNG on disk and it matches the surviving manifest entry.
+      expect(files).toEqual([portraits[0].filename]);
     });
 
     it("lock map releases entries after operations complete (no leak)", async () => {

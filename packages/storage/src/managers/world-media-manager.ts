@@ -129,47 +129,41 @@ export class WorldMediaManager {
 
       const manifest = await this.readManifest(packId);
 
-      // Identify previous entries with the same (entityType, entityId, role)
-      // so we can sweep their files after the manifest write succeeds.
-      // Skip the new entry's own id in case the caller is overwriting
-      // a known id (defense; normal flow uses fresh UUIDs).
-      const previousSameRole = manifest.entries.filter(
+      // Drop two classes of prior entry from the manifest:
+      //   1. Same id as the new entry — upsert by id so a second call
+      //      with a known id doesn't leave its old filename pointer behind.
+      //   2. Same (entityType, entityId, role) tuple — the actual
+      //      replace-by-role behavior the caller wants.
+      const removed = manifest.entries.filter(
         (e) =>
-          e.entityType === entry.entityType &&
-          e.entityId === entry.entityId &&
-          e.role === entry.role &&
-          e.id !== entry.id
+          e.id === entry.id ||
+          (e.entityType === entry.entityType &&
+            e.entityId === entry.entityId &&
+            e.role === entry.role)
       );
 
-      // Manifest now contains the new entry and drops every same-role
-      // peer (plus any prior entry with the same id, defensive against
-      // upserting an existing UUID). Doing both in one write is the
-      // whole point — partial visibility (peer entries lingering after
-      // the new file's URL is in flight) is what produced the original
-      // race.
-      manifest.entries = manifest.entries.filter(
-        (e) =>
-          e.id !== entry.id &&
-          !(
-            e.entityType === entry.entityType &&
-            e.entityId === entry.entityId &&
-            e.role === entry.role
-          )
-      );
+      manifest.entries = manifest.entries.filter((e) => !removed.includes(e));
       manifest.entries.push(entry);
       await this.writeManifest(packId, manifest);
 
-      // Manifest is durable; sweep the orphaned files. Best-effort —
-      // a leftover file with no manifest entry is dead weight, not a
-      // correctness bug, so missing/locked files don't fail the call.
+      // Manifest is durable; sweep the orphaned files. Skip any peer
+      // whose filename matches the new entry's filename — that would
+      // delete the file we just persisted (eg. UUID-slice or pixelgen
+      // seed collision producing identical names; rare but defended
+      // against because the cost is destroying the entity's image).
+      // Best-effort: a leftover file with no manifest entry is dead
+      // weight, not a correctness bug, so missing/locked files don't
+      // fail the call.
       await Promise.all(
-        previousSameRole.map(async (old) => {
-          try {
-            await rm(join(dir, old.filename), { force: true });
-          } catch {
-            // ignore — orphan file stays on disk, hydration won't see it
-          }
-        })
+        removed
+          .filter((old) => old.filename !== entry.filename)
+          .map(async (old) => {
+            try {
+              await rm(join(dir, old.filename), { force: true });
+            } catch {
+              // ignore — orphan file stays on disk, hydration won't see it
+            }
+          })
       );
 
       return filePath;
@@ -199,14 +193,19 @@ export class WorldMediaManager {
       const entry = manifest.entries.find((e) => e.id === mediaId);
       if (!entry) return;
 
+      // Make the manifest update authoritative: rewrite first, then
+      // sweep the file. If we removed the file first and the manifest
+      // write failed, the entry would point at a missing file and
+      // hydration would 404. Reversing the order leaves at worst an
+      // orphan file (dead weight, not a correctness bug).
+      manifest.entries = manifest.entries.filter((e) => e.id !== mediaId);
+      await this.writeManifest(packId, manifest);
+
       try {
         await rm(join(this.mediaDir(packId), entry.filename), { force: true });
       } catch {
-        // ignore
+        // ignore — orphan file stays on disk, hydration won't see it
       }
-
-      manifest.entries = manifest.entries.filter((e) => e.id !== mediaId);
-      await this.writeManifest(packId, manifest);
     });
   }
 }
