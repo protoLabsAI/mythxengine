@@ -247,6 +247,27 @@ describe("WorldMediaManager", () => {
       expect(["first", "second"]).toContain(portraits[0].id);
     });
 
+    it("lock map releases entries after operations complete (no leak)", async () => {
+      // Defense against the bug where withPackLock stored
+      // `previous.then(() => next)` in the map but the cleanup branch
+      // compared against a freshly-constructed promise from the same
+      // expression — never equal, map entry leaks per call.
+      await manager.replaceByRole(
+        "pack-leak-1",
+        entryWithRole("a", "a.png", "portrait"),
+        testBuffer
+      );
+      await manager.replaceByRole(
+        "pack-leak-2",
+        entryWithRole("b", "b.png", "portrait"),
+        testBuffer
+      );
+      // Reach into the private member via cast — this is a regression
+      // guard, not a public API contract.
+      const locks = (manager as unknown as { locks: Map<string, Promise<void>> }).locks;
+      expect(locks.size).toBe(0);
+    });
+
     it("a non-conflicting save() can interleave between two replaceByRole calls", async () => {
       // Lock is per-pack and per-call, not global. Save on pack-2 must
       // not block replaceByRole on pack-1.

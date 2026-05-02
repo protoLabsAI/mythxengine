@@ -69,19 +69,22 @@ export class WorldMediaManager {
     const next = new Promise<void>((resolve) => {
       release = resolve;
     });
-    this.locks.set(
-      packId,
-      previous.then(() => next)
-    );
+    // Store the chained tail in a local so the cleanup compare below
+    // can match by reference. previous.then(() => next) returns a
+    // FRESH promise on each call, so calling it twice would never
+    // equal the stored entry and the map would leak.
+    const chainTail = previous.then(() => next);
+    this.locks.set(packId, chainTail);
     try {
       await previous;
       return await fn();
     } finally {
       release!();
       // Best-effort cleanup so finished pack chains don't leak. We
-      // only delete the entry if it still points at OUR `next` promise
-      // — a later caller might have already chained past us.
-      if (this.locks.get(packId) === previous.then(() => next)) {
+      // only delete the entry if it still points at OUR `chainTail`
+      // — a later caller might have already chained past us, and we
+      // must not drop their tail.
+      if (this.locks.get(packId) === chainTail) {
         this.locks.delete(packId);
       }
     }
