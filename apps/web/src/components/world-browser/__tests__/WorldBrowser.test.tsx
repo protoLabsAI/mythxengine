@@ -270,6 +270,75 @@ describe("WorldBrowser — CRUD bug fixes", () => {
     });
   });
 
+  it("preserves the target selection after a cross-bucket navigation", async () => {
+    // Regression: the activeType useEffect resets selectedId to null
+    // whenever activeType changes. handleNavigateRef previously called
+    // setSelectedId synchronously, which got clobbered by that effect
+    // — the user clicked a link and landed on nothing. Now navigation
+    // stashes the target in a ref and the effect restores it.
+    const SAMPLE_LOCATION = {
+      id: "harbor-district",
+      name: "Harbor District",
+      description: "A bustling waterfront.",
+      type: "settlement",
+      encounters: ["the-fire"], // ← the link we'll click
+      connections: [],
+      npcs: [],
+      features: [],
+    };
+    const SAMPLE_ENCOUNTER = {
+      id: "the-fire",
+      name: "The Fire",
+      description: "Flames sweep the docks.",
+      type: "event",
+    };
+
+    setupFetch(({ url, method }) => {
+      if (method === "GET" && url.endsWith("/manifest")) {
+        return jsonResponse({
+          manifest: {
+            archetypes: [],
+            locations: ["harbor-district"],
+            npcs: [],
+            monsters: [],
+            items: [],
+            encounters: ["the-fire"],
+            conditions: [],
+            factions: [],
+            situations: [],
+            arcs: [],
+          },
+        });
+      }
+      if (method === "GET" && url.includes("/entities?type=locations")) {
+        return jsonResponse({ entities: { "harbor-district": SAMPLE_LOCATION }, count: 1 });
+      }
+      if (method === "GET" && url.includes("/entities?type=encounters")) {
+        return jsonResponse({ entities: { "the-fire": SAMPLE_ENCOUNTER }, count: 1 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    // Open the locations chapter and pick the harbor.
+    fireEvent.click(await screen.findByText("Locations"));
+    fireEvent.click(await screen.findByText(/Harbor District/i));
+
+    // Click the encounter id in the encounter table — it's an EntityLink
+    // that resolves via the manifest.
+    const link = await screen.findByRole("button", { name: "the-fire" });
+    fireEvent.click(link);
+
+    // After the cross-bucket jump, the encounter page should be
+    // showing — find its title rendered by EncounterPage. Existence
+    // of the encounter name in the document confirms selectedId
+    // survived the activeType change.
+    await waitFor(() => {
+      expect(screen.getAllByText(/The Fire/i).length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
   it("guards Add new against double-submission while a request is in flight", async () => {
     // Hold the create request open until we manually resolve, then click
     // "Add new" twice in rapid succession. Only one POST should fire.

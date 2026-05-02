@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Icon } from "@mythxengine/mythx-theme";
 import { PixelButton, PixelSpinner } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
@@ -120,16 +120,37 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   // so freshly-created entities become linkable immediately.
   const { lookup: manifestLookup, refresh: refreshManifest } = useWorldManifest(worldId);
 
+  // Pending cross-entity navigation. When EntityLink fires onNavigate to
+  // a different type, we set activeType — but the useEffect that watches
+  // activeType resets selectedId to null and re-fetches the new bucket.
+  // Setting selectedId synchronously gets overwritten. Instead we stash
+  // the target in a ref and let the useEffect apply it after the bucket
+  // change settles.
+  const pendingNavigationRef = useRef<{ type: EntityType; id: string } | null>(null);
+
   // Cross-entity navigation: jump to a referenced entity in another type
   // bucket. Resets editor + delete state — the user is leaving the
   // current entity, so any in-flight UI on it should clear.
-  const handleNavigateRef = useCallback((target: { type: EntityType; id: string }) => {
-    setActiveType(target.type);
-    setSelectedId(target.id);
-    setEditingId(null);
-    setPendingDeleteId(null);
-    setDeleteBlockedRefs(null);
-  }, []);
+  const handleNavigateRef = useCallback(
+    (target: { type: EntityType; id: string }) => {
+      if (target.type === activeType) {
+        // Same bucket — direct selection, no useEffect race.
+        setSelectedId(target.id);
+        setEditingId(null);
+        setPendingDeleteId(null);
+        setDeleteBlockedRefs(null);
+        return;
+      }
+      // Cross-bucket — record intent so the activeType useEffect can
+      // restore the selection after it resets state.
+      pendingNavigationRef.current = target;
+      setActiveType(target.type);
+      setEditingId(null);
+      setPendingDeleteId(null);
+      setDeleteBlockedRefs(null);
+    },
+    [activeType]
+  );
 
   const fetchEntities = useCallback(
     async (type: EntityType) => {
@@ -154,7 +175,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   );
 
   useEffect(() => {
-    setSelectedId(null);
+    // If handleNavigateRef just triggered a cross-bucket jump, restore
+    // the target id INSTEAD of clearing — otherwise the user clicks a
+    // link, the bucket flips, and they land on nothing.
+    const pending = pendingNavigationRef.current;
+    if (pending && pending.type === activeType) {
+      setSelectedId(pending.id);
+      pendingNavigationRef.current = null;
+    } else {
+      setSelectedId(null);
+    }
     setEditingId(null);
     setSearch("");
     setActionError(null);
