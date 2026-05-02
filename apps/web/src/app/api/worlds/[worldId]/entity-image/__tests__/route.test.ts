@@ -188,6 +188,25 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
   });
 
   it("generates a scene for a location with the right role + dimensions hint", async () => {
+    // Capture the outbound pixelgen call to assert the width/height
+    // that get sent. Otherwise the test name promises "the right
+    // dimensions" but only checks the returned role label, which
+    // wouldn't catch a regression that swapped 1024x640 → 768x768.
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    const FAKE_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const u = typeof url === "string" ? url : url.toString();
+        const body = init?.body ? JSON.parse(init.body as string) : {};
+        calls.push({ url: u, body });
+        return new Response(FAKE_PNG, {
+          status: 200,
+          headers: { "X-Seed": "12345", "Content-Type": "image/png" },
+        });
+      })
+    );
+
     const { POST } = await import("../route");
     const res = await POST(
       makeRequest(
@@ -201,6 +220,14 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     expect(body.role).toBe("scene");
     expect(body.imageUrl).toContain("location_harbor-district_scene_");
     expect(body.prompt).toContain("scene of Harbor District");
+
+    // Outbound dimensions match the location config, not the default
+    // portrait shape. Catches dimension regressions that the role
+    // label alone would miss.
+    const pixelgenCall = calls.find((c) => c.url.includes("/generate"));
+    expect(pixelgenCall).toBeDefined();
+    expect(pixelgenCall?.body.width).toBe(1024);
+    expect(pixelgenCall?.body.height).toBe(640);
   });
 
   it("re-generation replaces the same-role image (with distinct seeds → distinct filenames)", async () => {
@@ -233,6 +260,19 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     expect(portraits.length).toBe(1);
     // The surviving file is the second one (seed=22222), not the first.
     expect(portraits[0]).toContain("_22222.png");
+
+    // Also assert manifest dedupe — runtime code reads media via the
+    // manifest, not the filesystem. A stale manifest entry pointing at
+    // a deleted file would make the regen look successful here but
+    // break image lookup in the consuming UI.
+    const { getWorldMediaManager } = await import("@/lib/sqlite-tool-context");
+    const manifestEntries = await getWorldMediaManager().listByEntity(
+      WORLD_ID,
+      "npc",
+      "captain-ravens"
+    );
+    const portraitEntries = manifestEntries.filter((m) => m.role === "portrait");
+    expect(portraitEntries.length).toBe(1);
   });
 
   it("returns 502 when pixelgen fetch rejects (network/abort)", async () => {

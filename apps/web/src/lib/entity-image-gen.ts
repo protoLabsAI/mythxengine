@@ -163,12 +163,14 @@ export interface GenerateEntityImageResult {
  *
  *   UNSUPPORTED_TYPE — entity type doesn't have an image config
  *   WORLD_NOT_FOUND  — pack id doesn't resolve
+ *   WORLD_MALFORMED  — pack JSON parses but fails the minimal schema check
  *   ENTITY_NOT_FOUND — entity id missing in the pack's bucket
  *   PIXELGEN_FAILED  — upstream image service returned non-OK or rejected
  */
 export type EntityImageGenErrorCode =
   | "UNSUPPORTED_TYPE"
   | "WORLD_NOT_FOUND"
+  | "WORLD_MALFORMED"
   | "ENTITY_NOT_FOUND"
   | "PIXELGEN_FAILED";
 
@@ -215,7 +217,7 @@ export async function generateEntityImage(
   // closest semantic match (we can't render the entity for image-gen).
   const compiledParsed = CompiledPackShapeSchema.safeParse(JSON.parse(compiledJson));
   if (!compiledParsed.success) {
-    throw new EntityImageGenError("World pack data is malformed", 500, "WORLD_NOT_FOUND");
+    throw new EntityImageGenError("World pack data is malformed", 500, "WORLD_MALFORMED");
   }
   const compiled = compiledParsed.data;
 
