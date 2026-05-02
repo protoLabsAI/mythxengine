@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
 import { EntityLink } from "../EntityLink";
@@ -29,7 +28,6 @@ interface LocationData {
 
 export interface LocationPageProps {
   entity: Record<string, unknown>;
-  onFieldChange?: (field: string, value: unknown) => void;
   /** Manifest lookup from useWorldManifest — enables cross-entity links. */
   lookup?: import("../useWorldManifest").ManifestLookup["lookup"];
   /** Navigation callback fired when a cross-entity link is clicked. */
@@ -45,91 +43,6 @@ const TYPE_COLORS: Record<string, string> = {
   landmark: "text-(--warning) border-(--warning)/40 bg-(--warning)/5",
   building: "text-(--accent) border-(--accent)/40 bg-(--accent)/5",
 };
-
-// ─── Inline editable text block ───────────────────────────────────────────────
-
-function EditableText({
-  value,
-  field,
-  onSave,
-  multiline = false,
-  className,
-}: {
-  value: string;
-  field: string;
-  onSave?: (field: string, value: string) => void;
-  multiline?: boolean;
-  className?: string;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-
-  const handleCommit = useCallback(() => {
-    setEditing(false);
-    onSave?.(field, draft);
-  }, [field, draft, onSave]);
-
-  if (!onSave) return <span className={className}>{value || "—"}</span>;
-
-  if (editing) {
-    if (multiline) {
-      return (
-        <textarea
-          autoFocus
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={handleCommit}
-          rows={4}
-          className={cn(
-            "w-full bg-(--surface) border-2 border-(--primary)/50 text-(--foreground)",
-            "font-inherit text-inherit leading-inherit resize-y p-1 focus:outline-none",
-            className
-          )}
-        />
-      );
-    }
-    return (
-      <input
-        autoFocus
-        type="text"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={handleCommit}
-        className={cn(
-          "w-full bg-(--surface) border-2 border-(--primary)/50 text-(--foreground)",
-          "font-inherit text-inherit leading-inherit p-0.5 focus:outline-none",
-          className
-        )}
-      />
-    );
-  }
-
-  return (
-    <span
-      role="button"
-      tabIndex={0}
-      onClick={() => {
-        setDraft(value);
-        setEditing(true);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          setDraft(value);
-          setEditing(true);
-        }
-      }}
-      title="Click to edit"
-      className={cn(
-        "cursor-text hover:bg-(--primary)/5 hover:outline hover:outline-1 hover:outline-(--primary)/30",
-        "transition-none",
-        className
-      )}
-    >
-      {value || <span className="text-(--foreground-muted)/40 italic">empty</span>}
-    </span>
-  );
-}
 
 // ─── NPC thumbnail badge ──────────────────────────────────────────────────────
 
@@ -152,7 +65,7 @@ function NpcThumb({ npcId }: { npcId: string }) {
  * LocationPage — Sourcebook-style display for a location.
  * Shows banner image, type badge, description, features, NPC thumbnails, and encounter table.
  */
-export function LocationPage({ entity, onFieldChange, lookup, onNavigate }: LocationPageProps) {
+export function LocationPage({ entity, lookup, onNavigate }: LocationPageProps) {
   const data = entity as LocationData;
 
   const name = data.name ?? "Unknown Location";
@@ -183,7 +96,7 @@ export function LocationPage({ entity, onFieldChange, lookup, onNavigate }: Loca
       <div className="mt-4 mb-4 pb-3 border-b-2 border-(--accent)/40">
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="font-pixel text-[length:var(--typo-title)] text-(--accent) uppercase tracking-wider">
-            <EditableText value={name} field="name" onSave={onFieldChange} />
+            {name}
           </h1>
           {type && (
             <span
@@ -350,9 +263,7 @@ export function LocationPage({ entity, onFieldChange, lookup, onNavigate }: Loca
               <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
                 GM Notes
               </p>
-              <p className="text-[length:var(--typo-body)] leading-relaxed">
-                <EditableText value={gmNotes} field="gmNotes" onSave={onFieldChange} multiline />
-              </p>
+              <p className="text-[length:var(--typo-body)] leading-relaxed">{gmNotes}</p>
             </div>
           )}
         </SourcebookPage.GmOnly>

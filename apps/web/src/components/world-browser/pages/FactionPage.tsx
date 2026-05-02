@@ -49,7 +49,6 @@ const ATTITUDE_COLORS: Record<string, string> = {
 
 export interface FactionPageProps {
   entity: Record<string, unknown>;
-  onFieldChange?: (field: string, value: unknown) => void;
 }
 
 /**
