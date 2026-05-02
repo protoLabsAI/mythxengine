@@ -191,6 +191,65 @@ describe("useEntitySchema", () => {
     expect(calls.length).toBe(1);
   });
 
+  it("ignores stale in-flight responses across rerenders (token guard)", async () => {
+    // Defense against the bug where rerendering with different inputs
+    // before a fetch resolved could let the late stale response
+    // overwrite the current state. The fix bumps requestToken on
+    // every effect run (including null-input + cache-hit early
+    // returns), so this exercises the rerender path.
+    type Resolver = (value: Response) => void;
+    let resolveFirst: Resolver | null = null;
+    let callCount = 0;
+    setupFetch((url) => {
+      callCount += 1;
+      if (callCount === 1) {
+        // First request — pause it so the rerender can land before
+        // it resolves.
+        expect(url).toContain("/schema/npcs");
+        return new Promise<Response>((resolve) => {
+          resolveFirst = resolve;
+        });
+      }
+      // Second request resolves immediately.
+      expect(url).toContain("/schema/items");
+      return Promise.resolve(
+        jsonResponse({
+          entityType: "items",
+          schema: { definitions: { items: { properties: { name: { type: "string" } } } } },
+        })
+      );
+    });
+
+    const { result, rerender } = renderHook(
+      ({ type }: { type: string }) => useEntitySchema("world-1", type),
+      { initialProps: { type: "npcs" } }
+    );
+    expect(result.current.loading).toBe(true);
+
+    // Rerender to a different type while the first fetch is still in flight.
+    rerender({ type: "items" });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    // Current state reflects the SECOND request.
+    expect(result.current.schema.properties.name).toBeDefined();
+
+    // Now resolve the stale first request — it must NOT overwrite
+    // the current schema.
+    (resolveFirst as Resolver | null)?.(
+      jsonResponse({
+        entityType: "npcs",
+        schema: {
+          definitions: { npcs: { properties: { attitude: { type: "string", enum: ["x"] } } } },
+        },
+      })
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(result.current.schema.properties.attitude).toBeUndefined();
+    expect(result.current.schema.properties.name).toBeDefined();
+  });
+
   it("surfaces fetch errors", async () => {
     setupFetch(() => jsonResponse({ error: "Invalid type" }, 400));
     const { result } = renderHook(() => useEntitySchema("world-1", "kobolds"));

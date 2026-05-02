@@ -107,6 +107,12 @@ export function useEntitySchema(
   const requestToken = useRef(0);
 
   useEffect(() => {
+    // Bump the token first so any in-flight response from a prior
+    // (worldId, entityType) pair gets dropped on arrival — covers
+    // both the null-input early return and the cache-hit early return,
+    // not just the fetch path.
+    const token = ++requestToken.current;
+
     if (!worldId || !entityType) {
       setSchema(EMPTY_SCHEMA);
       setLoading(false);
@@ -123,7 +129,6 @@ export function useEntitySchema(
       return;
     }
 
-    const token = ++requestToken.current;
     setLoading(true);
     setError(null);
 
