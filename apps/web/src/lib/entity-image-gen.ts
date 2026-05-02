@@ -157,22 +157,24 @@ export interface GenerateEntityImageResult {
 }
 
 /**
- * Stable discriminator for the failure modes generateEntityImage()
- * raises. Routes branch on this rather than message text — message
- * text is for humans and shouldn't drive control flow.
+ * Stable discriminator for the failure modes generateEntityImage() and
+ * uploadEntityImage() raise. Routes branch on this rather than message
+ * text — message text is for humans and shouldn't drive control flow.
  *
  *   UNSUPPORTED_TYPE — entity type doesn't have an image config
  *   WORLD_NOT_FOUND  — pack id doesn't resolve
  *   WORLD_MALFORMED  — pack JSON parses but fails the minimal schema check
  *   ENTITY_NOT_FOUND — entity id missing in the pack's bucket
  *   PIXELGEN_FAILED  — upstream image service returned non-OK or rejected
+ *   INVALID_UPLOAD   — uploaded file failed mime/size/empty validation
  */
 export type EntityImageGenErrorCode =
   | "UNSUPPORTED_TYPE"
   | "WORLD_NOT_FOUND"
   | "WORLD_MALFORMED"
   | "ENTITY_NOT_FOUND"
-  | "PIXELGEN_FAILED";
+  | "PIXELGEN_FAILED"
+  | "INVALID_UPLOAD";
 
 export class EntityImageGenError extends Error {
   constructor(
@@ -416,4 +418,162 @@ function describeSubject(role: EntityImageConfig["role"], name: string): string 
     case "banner":
       return `banner for ${name}`;
   }
+}
+
+// ─── upload path ──────────────────────────────────────────────────────────
+
+/**
+ * Image MIME types accepted by the upload endpoint. Limited to the
+ * common web-safe formats — sniffed by the browser and re-checked
+ * server-side. SVG deliberately excluded (XSS surface).
+ */
+export const ALLOWED_UPLOAD_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+
+const MIME_TO_EXTENSION: Record<(typeof ALLOWED_UPLOAD_MIME_TYPES)[number], string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+
+/**
+ * Hard cap on uploaded file size. Keeps a single bad/huge file from
+ * filling the world-media volume; well above what a typical entity
+ * portrait or banner needs (most generated PNGs land under 1MB).
+ */
+export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+export interface UploadEntityImageInput {
+  worldId: string;
+  entityType: EntityType;
+  entityId: string;
+  /** Raw file bytes from the multipart upload. */
+  imageBuffer: Buffer;
+  /** MIME type as reported by the upload — must be in ALLOWED_UPLOAD_MIME_TYPES. */
+  mimeType: string;
+  db: Database.Database;
+  worldMedia: WorldMediaManager;
+}
+
+export interface UploadEntityImageResult {
+  imageUrl: string;
+  role: EntityImageConfig["role"];
+  sizeBytes: number;
+}
+
+/**
+ * Persist an uploaded image as the canonical role image for an entity.
+ * Mirrors the generate path's save+sweep: same role replacement, same
+ * filename pattern (with a UUID slice instead of pixelgen seed), same
+ * world-pack validation. Returns INVALID_UPLOAD on bad mime/size/empty
+ * payload so the route can map directly to a 400.
+ */
+export async function uploadEntityImage(
+  input: UploadEntityImageInput
+): Promise<UploadEntityImageResult> {
+  const { worldId, entityType, entityId, imageBuffer, mimeType, db, worldMedia } = input;
+
+  const config = ENTITY_IMAGE_CONFIG[entityType];
+  if (!config) {
+    throw new EntityImageGenError(
+      `Image upload is not supported for entity type '${entityType}'`,
+      400,
+      "UNSUPPORTED_TYPE"
+    );
+  }
+
+  if (!ALLOWED_UPLOAD_MIME_TYPES.includes(mimeType as (typeof ALLOWED_UPLOAD_MIME_TYPES)[number])) {
+    throw new EntityImageGenError(
+      `Unsupported image type. Allowed: ${ALLOWED_UPLOAD_MIME_TYPES.join(", ")}`,
+      400,
+      "INVALID_UPLOAD"
+    );
+  }
+
+  if (imageBuffer.length === 0) {
+    throw new EntityImageGenError("Uploaded file is empty", 400, "INVALID_UPLOAD");
+  }
+
+  if (imageBuffer.length > MAX_UPLOAD_BYTES) {
+    throw new EntityImageGenError(
+      `Uploaded file exceeds ${MAX_UPLOAD_BYTES} bytes`,
+      400,
+      "INVALID_UPLOAD"
+    );
+  }
+
+  // Same world-existence + entity-existence gates the generate path uses
+  // — uploads land under the same per-entity manifest entries so the
+  // entity must actually exist before we accept the bytes.
+  const compiledJson = getWorldCompiled(db, worldId);
+  if (!compiledJson) {
+    throw new EntityImageGenError("World not found", 404, "WORLD_NOT_FOUND");
+  }
+
+  const compiledParsed = CompiledPackShapeSchema.safeParse(JSON.parse(compiledJson));
+  if (!compiledParsed.success) {
+    throw new EntityImageGenError("World pack data is malformed", 500, "WORLD_MALFORMED");
+  }
+  const compiled = compiledParsed.data;
+
+  const rawBucket = compiled[entityType];
+  const rawEntity =
+    rawBucket && typeof rawBucket === "object"
+      ? (rawBucket as Record<string, unknown>)[entityId]
+      : undefined;
+  if (!EntityForPromptSchema.safeParse(rawEntity).success) {
+    throw new EntityImageGenError(
+      `Entity '${entityId}' not found in ${entityType}`,
+      404,
+      "ENTITY_NOT_FOUND"
+    );
+  }
+
+  const mediaId = randomUUID();
+  const singular = singularOf(entityType);
+  const safeEntityId = sanitizeForFilename(entityId);
+  const ext = MIME_TO_EXTENSION[mimeType as (typeof ALLOWED_UPLOAD_MIME_TYPES)[number]];
+  // Filename uses a UUID slice in the seed slot. The generate path uses
+  // pixelgen's deterministic seed; uploads have no equivalent so a UUID
+  // gives us collision-free filenames without leaking timing info.
+  const uniq = mediaId.slice(0, 8);
+  const filename = `${singular}_${safeEntityId}_${config.role}_${uniq}.${ext}`;
+
+  // Same capture-first / save-second / sweep-third sequence the generate
+  // path uses. See generateEntityImage() for the rationale on ordering.
+  let oldSameRoleIds: string[] = [];
+  try {
+    const existing = await worldMedia.listByEntity(worldId, singular, entityId);
+    oldSameRoleIds = existing.filter((m) => m.role === config.role).map((m) => m.id);
+  } catch {
+    // Non-fatal — leftovers will accumulate but won't break hydration.
+  }
+
+  await worldMedia.save(
+    worldId,
+    {
+      id: mediaId,
+      filename,
+      mimeType,
+      entityType: singular as "archetype" | "npc" | "monster" | "location" | "item" | "faction",
+      entityId,
+      role: config.role,
+      sizeBytes: imageBuffer.length,
+      createdAt: new Date().toISOString(),
+    },
+    imageBuffer
+  );
+
+  for (const oldId of oldSameRoleIds) {
+    try {
+      await worldMedia.delete(worldId, oldId);
+    } catch {
+      // Best-effort sweep — see generateEntityImage().
+    }
+  }
+
+  return {
+    imageUrl: `/api/media/world/${worldId}/${filename}`,
+    role: config.role,
+    sizeBytes: imageBuffer.length,
+  };
 }
