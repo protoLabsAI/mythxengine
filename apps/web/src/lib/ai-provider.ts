@@ -101,7 +101,15 @@ export function getModel(modelId?: string, role?: string) {
       baseURL: tierConfig.baseUrl,
       headers: tierConfig.headers,
     });
-    return openai(finalModel);
+    // `openai(modelId)` defaults to the new Responses API (`/v1/responses`),
+    // which is stateful and reformats tool-call history in a way our litellm
+    // proxy rejects on the second step ("Missing corresponding tool call for
+    // tool response message"). Use `openai.chat()` to hit `/v1/chat/completions`,
+    // which preserves the canonical assistant-tool_calls → tool-result message
+    // shape the proxy expects. Found while smoke-testing #276 — first chat turn
+    // worked, second (with a tool result in history) failed all 3 retries +
+    // gemini-pro fallback.
+    return openai.chat(finalModel);
   }
 
   // Default: Anthropic

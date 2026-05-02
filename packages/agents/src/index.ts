@@ -70,6 +70,8 @@ export {
   withWorldGenSpan,
   withImageBakeSpan,
   withLLMSpan,
+  startChatTurnSpan,
+  endChatTurnSpan,
   recordLLMUsage,
   type SpanMetadata,
 } from "./telemetry.js";

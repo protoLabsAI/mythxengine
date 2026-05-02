@@ -30,7 +30,7 @@
  * synthesize a nameless trace with `sessionId: null`.
  */
 
-import { trace, SpanStatusCode, type Attributes, type Span } from "@opentelemetry/api";
+import { trace, context, SpanStatusCode, type Attributes, type Span } from "@opentelemetry/api";
 
 const tracer = trace.getTracer("@mythxengine/agents/world-gen", "0.1.0");
 
@@ -202,6 +202,61 @@ export async function withImageBakeSpan<T>(
       }
     }
   );
+}
+
+/**
+ * Wrap a single chat turn (one POST /api/chat call) in a parent span.
+ * All AI SDK spans created by `streamText` inside `fn` — `ai.streamText`,
+ * `ai.streamText.doStream` (LLM calls), `ai.toolCall` (each tool) — nest
+ * under this one via OTel context propagation. Sets `langfuse.trace.name`
+ * + the compat session ID so the trace is searchable in Langfuse instead
+ * of appearing nameless.
+ *
+ * Lifecycle is manual-end, NOT scope-end like `withWorldGenSpan`. Rationale:
+ * `streamText` is a synchronous factory that returns a stream result whose
+ * actual LLM work runs after the route has returned the HTTP response. A
+ * scope-end pattern would close the parent span before any of the AI SDK's
+ * child spans are emitted, leaving them orphaned in Langfuse. Caller MUST
+ * end the span from `streamText`'s `onFinish` (success path) and from the
+ * route's catch + `onError` (failure paths).
+ *
+ * Returns the streamText result that `fn()` produced, exactly. The active
+ * OTel context is set during the call so the AI SDK's auto-instrumented
+ * spans nest under our parent.
+ */
+export function startChatTurnSpan(
+  sessionId: string,
+  attrs: Attributes
+): {
+  /** The parent span. End with `endChatTurnSpan(span, "ok" | err)`. */
+  span: Span;
+  /** Run a synchronous factory inside the span's active context. */
+  runInContext: <T>(fn: () => T) => T;
+} {
+  const span = tracer.startSpan("chat:turn", {
+    attributes: {
+      [LF_OBSERVATION_TYPE]: "span",
+      [LF_TRACE_NAME]: `chat ${sessionId}`,
+      [LF_TRACE_SESSION_ID_COMPAT]: sessionId,
+      "chat.session_id": sessionId,
+      ...attrs,
+    },
+  });
+  const ctx = trace.setSpan(context.active(), span);
+  return {
+    span,
+    runInContext: <T>(fn: () => T) => context.with(ctx, fn),
+  };
+}
+
+/** Close a chat-turn parent span. `result` is "ok" or an Error/unknown. */
+export function endChatTurnSpan(span: Span, result: "ok" | unknown): void {
+  if (result === "ok") {
+    span.setStatus({ code: SpanStatusCode.OK });
+  } else {
+    recordError(span, result);
+  }
+  span.end();
 }
 
 function recordError(span: Span, err: unknown): void {
