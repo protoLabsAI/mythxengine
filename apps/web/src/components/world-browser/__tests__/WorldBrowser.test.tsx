@@ -224,4 +224,48 @@ describe("WorldBrowser — CRUD bug fixes", () => {
 
     expect(calls.filter((c) => c.method === "DELETE").length).toBe(0);
   });
+
+  it("guards Add new against double-submission while a request is in flight", async () => {
+    // Hold the create request open until we manually resolve, then click
+    // "Add new" twice in rapid succession. Only one POST should fire.
+    let resolveCreate: ((value: Response) => void) | null = null;
+    const createPromise = new Promise<Response>((resolve) => {
+      resolveCreate = resolve;
+    });
+
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "GET" && url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      if (method === "POST" && url.includes("/entities/create")) {
+        return createPromise;
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    await screen.findAllByText(/Warrior/i);
+
+    const addBtn = await screen.findByText("Add new");
+    fireEvent.click(addBtn);
+    fireEvent.click(addBtn); // second click while the first is in flight
+    fireEvent.click(addBtn); // third for good measure
+
+    // Only one POST should have been issued, not three.
+    await waitFor(() => {
+      const createCalls = calls.filter(
+        (c) => c.method === "POST" && c.url.includes("/entities/create")
+      );
+      expect(createCalls.length).toBe(1);
+    });
+
+    // Resolve the in-flight request so React doesn't warn on unmount.
+    resolveCreate!(
+      new Response(JSON.stringify({ id: "new-id", name: "" }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+  });
 });

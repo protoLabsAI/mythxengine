@@ -93,6 +93,10 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   const [tocCollapsed, setTocCollapsed] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Guards Add-new and Delete-confirm against double-submission. A second
+  // click while the in-flight request is unresolved is a no-op until the
+  // first request settles (success-or-error in finally).
+  const [actionPending, setActionPending] = useState(false);
 
   const fetchEntities = useCallback(
     async (type: EntityType) => {
@@ -188,6 +192,8 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
    * saves a PATCH. (Renaming after the slug is set is a separate flow.)
    */
   const handleAddNew = useCallback(async () => {
+    if (actionPending) return;
+    setActionPending(true);
     setActionError(null);
     try {
       const res = await fetch(`/api/worlds/${worldId}/entities/create?type=${activeType}`, {
@@ -206,8 +212,10 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
       setEditingId(newId);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Create failed");
+    } finally {
+      setActionPending(false);
     }
-  }, [worldId, activeType]);
+  }, [worldId, activeType, actionPending]);
 
   /**
    * Confirm-then-delete. First click arms `pendingDeleteId`; second click
@@ -224,8 +232,9 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   }, []);
 
   const handleDeleteConfirm = useCallback(async () => {
-    if (!pendingDeleteId) return;
+    if (!pendingDeleteId || actionPending) return;
     const idToDelete = pendingDeleteId;
+    setActionPending(true);
     setActionError(null);
     try {
       const res = await fetch(
@@ -250,8 +259,10 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
       setSelectedId(nextId);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setActionPending(false);
     }
-  }, [pendingDeleteId, worldId, activeType, filteredEntries]);
+  }, [pendingDeleteId, worldId, activeType, filteredEntries, actionPending]);
 
   return (
     <div className="flex h-full min-h-0 gap-0" style={{ height: "600px" }}>
@@ -381,11 +392,13 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                         {!loading && (
                           <button
                             onClick={handleAddNew}
+                            disabled={actionPending}
                             className={cn(
                               "w-full flex items-center gap-1.5 px-3 py-1.5",
                               "font-pixel text-[8px] text-(--foreground-muted)/60",
                               "hover:text-(--primary) hover:bg-(--primary)/5 transition-none",
-                              "border-b border-(--foreground-muted)/10"
+                              "border-b border-(--foreground-muted)/10",
+                              "disabled:opacity-50 disabled:cursor-not-allowed"
                             )}
                           >
                             <Icon name="ui-plus" size="xs" />
@@ -459,13 +472,15 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                   </span>
                   <button
                     onClick={handleDeleteConfirm}
-                    className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none"
+                    disabled={actionPending}
+                    className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Delete
                   </button>
                   <button
                     onClick={handleDeleteCancel}
-                    className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none"
+                    disabled={actionPending}
+                    className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Cancel
                   </button>
@@ -497,9 +512,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           {!selectedId && <div />}
         </div>
 
-        {/* Action error (delete/create failures surface here) */}
+        {/* Action error (delete/create failures surface here). Live region
+            so screen readers announce the failure immediately rather than
+            requiring focus to land on it. */}
         {actionError && (
-          <div className="px-3 py-1 bg-(--destructive)/10 border-b border-(--destructive)/30">
+          <div
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            className="px-3 py-1 bg-(--destructive)/10 border-b border-(--destructive)/30"
+          >
             <p className="font-pixel text-[9px] text-(--destructive)">{actionError}</p>
           </div>
         )}
@@ -573,6 +595,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
               {!search && (
                 <PixelButton
                   onClick={handleAddNew}
+                  disabled={actionPending}
                   variant="pixel"
                   className="mt-4 px-3 py-1.5 font-pixel text-[9px]"
                 >

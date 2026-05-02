@@ -115,9 +115,16 @@ function resolveEntityId(
   body: Record<string, unknown>,
   existing: Record<string, unknown>
 ): string | null {
+  // `existing` comes from JSON.parse so it has Object.prototype on its
+  // chain — we MUST use own-property checks here. With `key in existing`,
+  // `body.id = "constructor"` (or "toString", "hasOwnProperty", ...)
+  // would always look like a collision and slug suffixing would never
+  // terminate on a correct candidate.
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(existing, key);
+
   // Caller-provided id wins, no auto-suffixing — collision is a 409.
   if (typeof body.id === "string" && body.id.length > 0) {
-    return body.id in existing ? null : body.id;
+    return has(body.id) ? null : body.id;
   }
 
   // Try a slug from `name`. Only use it if slugify yields content; pure
@@ -127,7 +134,7 @@ function resolveEntityId(
     if (base) {
       let candidate = base;
       let n = 2;
-      while (candidate in existing) {
+      while (has(candidate)) {
         candidate = `${base}-${n}`;
         n += 1;
       }

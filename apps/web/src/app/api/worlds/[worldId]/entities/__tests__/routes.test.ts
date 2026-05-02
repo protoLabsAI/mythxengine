@@ -10,11 +10,13 @@
  *   - 400 on missing/invalid `type` query param
  *   - PATCH strips `body.id` so the storage key cannot drift
  *   - PATCH rejects merges that would produce an invalid entity
- *   - PATCH tolerates patches over already-invalid entities (legacy data)
+ *     (greenfield — no legacy tolerance; see CLAUDE.md)
  *   - POST id resolution: explicit > slug-from-name > UUID fallback
  *   - POST 409 on explicit id collision (no silent rename)
  *   - POST slug-collision auto-suffixes (`captain-ravens`, `captain-ravens-2`)
  *   - POST validates "complete-looking" bodies but accepts stub creates
+ *   - POST id collision check uses own-property semantics (not `in`)
+ *     so `body.id = "constructor"` is treated as a valid candidate id
  *   - DELETE removes the entity
  */
 
@@ -65,13 +67,6 @@ beforeEach(async () => {
         playstyle: "Frontline melee.",
         background: "Veteran of the wars.",
         flavor: "Battle-scarred.",
-      },
-      "legacy-broken": {
-        // Intentionally invalid — missing required fields. Used to test
-        // legacy-tolerance: a patch over this entity should be allowed
-        // even though the merged result still fails validation.
-        id: "legacy-broken",
-        name: "Legacy",
       },
     },
     npcs: {
@@ -201,20 +196,6 @@ describe("PATCH /api/worlds/[worldId]/entities/[entityId]", () => {
     // Stored entity unchanged.
     const stored = readEntity<{ starting: { hp: number } }>("archetypes", "warrior");
     expect(stored?.starting.hp).toBe(10);
-  });
-
-  it("tolerates a patch over an already-invalid entity (legacy data)", async () => {
-    const { PATCH } = await import("../[entityId]/route");
-    const res = await PATCH(
-      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/legacy-broken?type=archetypes`, {
-        method: "PATCH",
-        body: JSON.stringify({ name: "Legacy (renamed)" }),
-      }),
-      makeParams({ worldId: WORLD_ID, entityId: "legacy-broken" })
-    );
-    expect(res.status).toBe(200);
-    const stored = readEntity<{ name: string }>("archetypes", "legacy-broken");
-    expect(stored?.name).toBe("Legacy (renamed)");
   });
 
   it("returns 404 when the entity does not exist", async () => {
@@ -366,6 +347,23 @@ describe("POST /api/worlds/[worldId]/entities/create", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.issues.some((i: { path: string }) => i.path === "starting.hp")).toBe(true);
+  });
+
+  it("treats prototype-chain keys (`constructor`, `toString`) as valid ids", async () => {
+    // `key in obj` matches inherited Object.prototype keys. The route
+    // must use Object.prototype.hasOwnProperty.call() instead so a user
+    // can name an entity "constructor" or "toString" without colliding.
+    const { POST } = await import("../create/route");
+    const res = await POST(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/create?type=npcs`, {
+        method: "POST",
+        body: JSON.stringify({ id: "constructor", name: "The Constructor" }),
+      }),
+      makeParams({ worldId: WORLD_ID })
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.id).toBe("constructor");
   });
 
   it("accepts a stub create (id + empty name) without schema validation", async () => {

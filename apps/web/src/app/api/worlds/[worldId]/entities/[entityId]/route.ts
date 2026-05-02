@@ -149,25 +149,19 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     // Re-stamp id from the storage key (covers entities authored before id was tracked).
     merged.id = entityId;
 
-    // Validate the merged result. Tolerate patches over already-invalid
-    // entities — the patch isn't introducing the breakage and we don't
-    // want to lock users out of fixing legacy data.
+    // Validate the merged result. Greenfield project — no legacy
+    // tolerance. If the merge produces an invalid entity, we reject.
+    // (See CLAUDE.md "Greenfield project" principle.) An invalid stored
+    // entity is a bug at its source — fix the generation pipeline, don't
+    // make the API tolerate breakage.
     const validation = validateEntity(type, merged);
     if (!validation.ok) {
-      const existingValidation = validateEntity(type, existing);
-      if (existingValidation.ok) {
-        return NextResponse.json(
-          {
-            error: "Patch would produce an invalid entity",
-            issues: validation.issues,
-          },
-          { status: 400 }
-        );
-      }
-      // Existing was already invalid — allow but log.
-      console.warn(
-        `[/api/worlds/${worldId}/entities/${entityId}] PATCH applied to entity that fails ${type} schema (legacy tolerance):`,
-        validation.issues
+      return NextResponse.json(
+        {
+          error: "Patch would produce an invalid entity",
+          issues: validation.issues,
+        },
+        { status: 400 }
       );
     }
 
