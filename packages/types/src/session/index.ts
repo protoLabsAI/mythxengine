@@ -317,6 +317,14 @@ export interface SessionState {
   /** ID of the active world pack (for rules context) */
   worldPackId?: string;
 
+  /**
+   * Id of the location the party is currently at. Set by the
+   * `set_party_location` tool; surfaced to the UI via GameSnapshot
+   * so the persistent scene panel can look up the location's
+   * pack-bundled image and description without parsing chat messages.
+   */
+  currentLocationId?: string;
+
   // Multiplayer asymmetric information (optional, backwards compatible)
   /** Per-character knowledge tracking for multiplayer asymmetric information */
   characterKnowledge?: Record<string, CharacterKnowledge>;
