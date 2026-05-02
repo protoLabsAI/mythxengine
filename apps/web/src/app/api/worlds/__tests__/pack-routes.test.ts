@@ -239,6 +239,40 @@ describe("DELETE /api/worlds/[worldId]", () => {
       .all("alpha");
     expect(remainingSessions).toEqual([]);
   });
+
+  it("reports an accurate sessionsDeleted count when >1000 sessions cascade", async () => {
+    // The previous implementation pulled `listSessionsMeta(..., {limit: 1000})`
+    // and reported `.length` — capped at 1000 even when there were more.
+    // Switching to a count query + `result.changes` from the DELETE
+    // statement made the count accurate. Lock that behavior here.
+    seedWorld("alpha", "Alpha");
+    const N = 1050;
+    const insert = db.prepare(
+      `INSERT INTO sessions (id, name, world_pack_id, state, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    const seedMany = db.transaction((count: number) => {
+      for (let i = 0; i < count; i++) {
+        insert.run(`sess-${i}`, `Session ${i}`, "alpha", "{}", "now", "now");
+      }
+    });
+    seedMany(N);
+
+    const { DELETE } = await import("../[worldId]/route");
+    const res = await DELETE(
+      makeRequest("http://t/api/worlds/alpha?cascade=true", { method: "DELETE" }),
+      makeParams({ worldId: "alpha" })
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.cascaded).toBe(true);
+    expect(body.sessionsDeleted).toBe(N);
+    expect(readPackRow("alpha")).toBeUndefined();
+    const remaining = db
+      .prepare("SELECT COUNT(*) as count FROM sessions WHERE world_pack_id = ?")
+      .get("alpha") as { count: number };
+    expect(remaining.count).toBe(0);
+  });
 });
 
 // ─── POST /api/worlds/[worldId]/duplicate ──────────────────────────────────

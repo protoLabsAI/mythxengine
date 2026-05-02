@@ -1,12 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import {
-  listWorldsMeta,
-  getWorldCompiled,
-  createWorldStub,
-  updateWorldGeneration,
-  worldExists,
-} from "@mythxengine/storage";
+import { listWorldsMeta, getWorldCompiled, worldExists } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
 
 const VALID_TIERS = ["small", "medium", "large"] as const;
@@ -200,9 +194,8 @@ export async function POST(request: Request) {
   try {
     const db = getSharedDb();
 
-    // Resolve a unique slug-id. Fall back to a name-based suffix if the
-    // base slug exists; if slugification yields nothing usable (eg. the
-    // name is pure emoji), reject — pack ids ship in URLs and storage
+    // Slug derivation. If the name is unsluggable (pure emoji, etc.), we
+    // bail before touching the DB — pack ids ship in URLs and storage
     // paths and need to be readable.
     const baseId = slugify(name);
     if (!baseId) {
@@ -211,18 +204,53 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    let id = baseId;
-    let n = 2;
-    while (worldExists(db, id)) {
-      id = `${baseId}-${n}`;
-      n += 1;
-    }
 
-    createWorldStub(db, id, name, { tier, status: "draft", tagline });
-    updateWorldGeneration(db, id, {
-      status: "draft",
-      compiled: emptyCompiled({ id, name, tagline, tier: tier as Tier }),
+    // Resolve id + persist atomically. The id-pick loop and both write
+    // statements run inside one transaction, with retry on UNIQUE
+    // constraint violations — covers the (rare in single-process Next,
+    // but possible) race where two concurrent POSTs both pick the same
+    // suffix between exists-check and insert.
+    const insertStub = db.prepare(
+      `INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+
+    const tryCreate = db.transaction(() => {
+      let candidate = baseId;
+      let n = 2;
+      while (worldExists(db, candidate)) {
+        candidate = `${baseId}-${n}`;
+        n += 1;
+      }
+      const now = new Date().toISOString();
+      insertStub.run(
+        candidate,
+        name,
+        tagline,
+        tier,
+        "draft",
+        emptyCompiled({ id: candidate, name, tagline, tier: tier as Tier }),
+        now,
+        now
+      );
+      return candidate;
     });
+
+    let id: string | undefined;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        id = tryCreate();
+        break;
+      } catch (err) {
+        // SQLITE_CONSTRAINT_UNIQUE → another writer grabbed our slug;
+        // re-roll. Anything else is a real failure.
+        const message = err instanceof Error ? err.message : String(err);
+        if (!message.includes("UNIQUE")) throw err;
+      }
+    }
+    if (!id) {
+      throw new Error("could not allocate a unique world id after 5 attempts");
+    }
 
     return NextResponse.json({ id, name, tagline, tier, status: "draft" }, { status: 201 });
   } catch (err) {

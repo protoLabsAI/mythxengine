@@ -1,12 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import {
-  getWorldCompiled,
-  getWorldMeta,
-  worldExists,
-  createWorldStub,
-  updateWorldGeneration,
-} from "@mythxengine/storage";
+import { getWorldCompiled, getWorldMeta, worldExists } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
 
 type RouteParams = { params: Promise<{ worldId: string }> };
@@ -92,36 +86,64 @@ export async function POST(request: Request, { params }: RouteParams) {
         { status: 400 }
       );
     }
-    let newId = baseId;
-    let n = 2;
-    while (worldExists(db, newId)) {
-      newId = `${baseId}-${n}`;
-      n += 1;
-    }
 
-    // Rewrite meta to point at the new pack so the compiled blob's
-    // self-reference matches the storage key. `meta` may be missing on
-    // legacy/in-progress packs — only mutate what's there.
-    if (
-      sourceCompiled.meta &&
-      typeof sourceCompiled.meta === "object" &&
-      !Array.isArray(sourceCompiled.meta)
-    ) {
-      const meta = sourceCompiled.meta as Record<string, unknown>;
-      meta.id = newId;
-      meta.name = newName;
-      meta.tagline = newTagline;
-    }
+    // Atomic id-pick + insert. Same retry-on-UNIQUE shape as POST
+    // /api/worlds — covers concurrent duplicate calls racing on the
+    // same `<source> (copy)` slug.
+    const insertStub = db.prepare(
+      `INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    );
 
-    createWorldStub(db, newId, newName, {
-      tier: sourceMeta.tier,
-      status: "draft",
-      tagline: newTagline,
+    const tryDuplicate = db.transaction(() => {
+      let candidate = baseId;
+      let n = 2;
+      while (worldExists(db, candidate)) {
+        candidate = `${baseId}-${n}`;
+        n += 1;
+      }
+
+      // Rewrite meta to point at the new pack so the compiled blob's
+      // self-reference matches the storage key. `meta` may be missing on
+      // partially-generated packs — only mutate what's there.
+      if (
+        sourceCompiled.meta &&
+        typeof sourceCompiled.meta === "object" &&
+        !Array.isArray(sourceCompiled.meta)
+      ) {
+        const meta = sourceCompiled.meta as Record<string, unknown>;
+        meta.id = candidate;
+        meta.name = newName;
+        meta.tagline = newTagline;
+      }
+
+      const now = new Date().toISOString();
+      insertStub.run(
+        candidate,
+        newName,
+        newTagline,
+        sourceMeta.tier,
+        "draft",
+        JSON.stringify(sourceCompiled),
+        now,
+        now
+      );
+      return candidate;
     });
-    updateWorldGeneration(db, newId, {
-      status: "draft",
-      compiled: JSON.stringify(sourceCompiled),
-    });
+
+    let newId: string | undefined;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        newId = tryDuplicate();
+        break;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (!message.includes("UNIQUE")) throw err;
+      }
+    }
+    if (!newId) {
+      throw new Error("could not allocate a unique world id after 5 attempts");
+    }
 
     return NextResponse.json(
       { id: newId, name: newName, tagline: newTagline, sourceId: worldId, status: "draft" },
