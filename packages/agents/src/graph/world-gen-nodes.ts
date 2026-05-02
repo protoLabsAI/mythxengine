@@ -38,7 +38,7 @@ import {
   type WorldArc,
 } from "@mythxengine/worlds";
 import { getRawPrompt, compileTemplate, PromptName } from "@mythxengine/prompts";
-import { getModelForRole } from "../config/llm-config.js";
+import { getModelForRole, getModelInfoForRole } from "../config/llm-config.js";
 import {
   type WorldGenState,
   type WorkerContext,
@@ -117,8 +117,15 @@ async function publishProgress(
 // LLM Configuration
 // ============================================================================
 
+// All world-gen LLM calls share the same role config. Cache the model
+// metadata so each phase node can stamp `gen_ai.request.model` /
+// `gen_ai.system` on its Langfuse generation span (lets Langfuse
+// compute cost from token counts).
+const WORLD_GEN_MODEL_OPTS = { maxTokens: 16000 } as const;
+const WORLD_GEN_MODEL_INFO = getModelInfoForRole("world-generator", WORLD_GEN_MODEL_OPTS);
+
 function getModel(): BaseChatModel {
-  return getModelForRole("world-generator", { maxTokens: 16000 });
+  return getModelForRole("world-generator", WORLD_GEN_MODEL_OPTS);
 }
 
 // ============================================================================
@@ -743,7 +750,12 @@ async function runSeedWithFeedback(opts: {
         { phase: "seed", tier: opts.tier, attempt },
         async (span) => {
           const response = await model.invoke([{ role: "user", content: promptForAttempt }]);
-          recordLLMUsage(span, response);
+          recordLLMUsage(
+            span,
+            response,
+            WORLD_GEN_MODEL_INFO.modelName,
+            WORLD_GEN_MODEL_INFO.provider
+          );
           return typeof response.content === "string"
             ? response.content
             : JSON.stringify(response.content);
@@ -915,7 +927,12 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
           { phase: "archetypes", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(
+              span,
+              response,
+              WORLD_GEN_MODEL_INFO.modelName,
+              WORLD_GEN_MODEL_INFO.provider
+            );
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1000,7 +1017,12 @@ Output ONLY valid XML in the <monsters> format shown above.`;
           { phase: "monsters", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(
+              span,
+              response,
+              WORLD_GEN_MODEL_INFO.modelName,
+              WORLD_GEN_MODEL_INFO.provider
+            );
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1076,7 +1098,12 @@ Output ONLY valid XML in the <items> format shown above.`;
         const model = getModel();
         return withLLMSpan("world-gen:items", { phase: "items", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-          recordLLMUsage(span, response);
+          recordLLMUsage(
+            span,
+            response,
+            WORLD_GEN_MODEL_INFO.modelName,
+            WORLD_GEN_MODEL_INFO.provider
+          );
           const content =
             typeof response.content === "string"
               ? response.content
@@ -1164,7 +1191,12 @@ Output ONLY valid XML in the <encounters> format shown above.`;
           { phase: "encounters", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(
+              span,
+              response,
+              WORLD_GEN_MODEL_INFO.modelName,
+              WORLD_GEN_MODEL_INFO.provider
+            );
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1248,7 +1280,12 @@ Output ONLY valid XML in the <locations> format shown above.`;
           { phase: "locations", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(
+              span,
+              response,
+              WORLD_GEN_MODEL_INFO.modelName,
+              WORLD_GEN_MODEL_INFO.provider
+            );
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1330,7 +1367,12 @@ Output ONLY valid XML in the <npcs> format shown above.`;
         const model = getModel();
         return withLLMSpan("world-gen:npcs", { phase: "npcs", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-          recordLLMUsage(span, response);
+          recordLLMUsage(
+            span,
+            response,
+            WORLD_GEN_MODEL_INFO.modelName,
+            WORLD_GEN_MODEL_INFO.provider
+          );
           const content =
             typeof response.content === "string"
               ? response.content
@@ -1419,7 +1461,12 @@ Output ONLY valid XML:
       { phase: "narrative", tier },
       async (span) => {
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-        recordLLMUsage(span, response);
+        recordLLMUsage(
+          span,
+          response,
+          WORLD_GEN_MODEL_INFO.modelName,
+          WORLD_GEN_MODEL_INFO.provider
+        );
         const content =
           typeof response.content === "string"
             ? response.content
@@ -1569,7 +1616,12 @@ Output ONLY valid XML in the <situations> format shown above.`;
           { phase: "situations", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(
+              span,
+              response,
+              WORLD_GEN_MODEL_INFO.modelName,
+              WORLD_GEN_MODEL_INFO.provider
+            );
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1664,7 +1716,12 @@ Output ONLY valid XML in the <arcs> format shown above.`;
         const model = getModel();
         return withLLMSpan("world-gen:arcs", { phase: "arcs", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-          recordLLMUsage(span, response);
+          recordLLMUsage(
+            span,
+            response,
+            WORLD_GEN_MODEL_INFO.modelName,
+            WORLD_GEN_MODEL_INFO.provider
+          );
           const content =
             typeof response.content === "string"
               ? response.content
@@ -1771,7 +1828,12 @@ Output ONLY valid XML in the <factions> format shown above.`;
           { phase: "factions", tier, count },
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
-            recordLLMUsage(span, response);
+            recordLLMUsage(
+              span,
+              response,
+              WORLD_GEN_MODEL_INFO.modelName,
+              WORLD_GEN_MODEL_INFO.provider
+            );
             const content =
               typeof response.content === "string"
                 ? response.content
@@ -1894,11 +1956,13 @@ export async function assembleWorldPackNode(
     // Validate with Zod
     const validated = WorldContentPackSchema.parse(worldPack);
 
-    await publishProgress(packId, "complete", 100, "World generation complete!", {
-      name: meta.name,
-      contentCounts: meta.contentCounts,
-    });
-
+    // Do NOT publish a terminal "complete" event from inside the
+    // workflow — the host (apps/web/src/app/api/generate/run/route.ts)
+    // still has post-workflow work to do (image bake) before the run
+    // is actually complete. Publishing "complete 100%" here causes
+    // subscribers to see progress jump 85 → 100 → 90 → 100 (workflow
+    // says done, then host says imagebake 90%, then host says done).
+    // Stop at "assembly" so the host owns the terminal phase.
     return {
       worldPack: validated,
       phase: "complete",

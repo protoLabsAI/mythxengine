@@ -212,6 +212,34 @@ export function getRoleConfig(role: RPGAgentRole): RoleConfig {
 }
 
 /**
+ * Resolve the model name + provider for a role without instantiating
+ * a LangChain client. Use this when you need the metadata (e.g. to set
+ * `gen_ai.request.model` on a Langfuse span) but the actual model
+ * instance is created elsewhere via `getModelForRole`.
+ *
+ * Returns `provider` as the OTel `gen_ai.system` value
+ * ("openai" for openai-compatible, "anthropic" otherwise).
+ */
+export function getModelInfoForRole(
+  role: RPGAgentRole,
+  options?: ModelOptions
+): { modelName: string; provider: "openai" | "anthropic" } {
+  const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
+  const roleConfig = RPG_ROLE_DEFAULTS[role];
+  const tierConfig = resolveTierConfig(role, roleConfig.category);
+  const modelName = resolveModelId(
+    role,
+    roleConfig.category,
+    tierConfig,
+    validatedOptions?.modelId
+  );
+  return {
+    modelName,
+    provider: tierConfig.provider === "openai-compatible" ? "openai" : "anthropic",
+  };
+}
+
+/**
  * List all available roles with their configurations
  */
 export function listRoles(): Array<{ role: RPGAgentRole; config: RoleConfig }> {
