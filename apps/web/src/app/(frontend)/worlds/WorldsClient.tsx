@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { Icon } from "@mythxengine/mythx-theme";
@@ -13,6 +14,8 @@ import {
   WorldCard,
   WorldCardSkeleton,
   WorldFilters,
+  WorldCardActions,
+  CreateWorldDialog,
   type WorldCardProps,
   type WorldFiltersState,
 } from "@/components/world-library";
@@ -60,6 +63,7 @@ const WorldsResponseSchema = z.object({
  * ```
  */
 export default function WorldsClient() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [worlds, setWorlds] = useState<WorldCardProps[]>([]);
   const [filters, setFilters] = useState<WorldFiltersState>({
@@ -68,59 +72,63 @@ export default function WorldsClient() {
     tier: null,
     sortBy: "name",
   });
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-  // Fetch worlds from API with AbortController
+  // Fetch worlds from API. Extracted so action callbacks (Create,
+  // Duplicate, Delete) can refetch the grid after a mutation.
+  const fetchWorlds = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch("/api/worlds", { signal });
+      if (!response.ok) {
+        console.error("[Worlds] API error:", response.status, response.statusText);
+        return;
+      }
+      const json = await response.json();
+      const result = WorldsResponseSchema.safeParse(json);
+      if (!result.success) {
+        console.error("[Worlds] Validation failed:", result.error.issues);
+        return;
+      }
+      if (!signal?.aborted) {
+        const worldCards: WorldCardProps[] = result.data.worlds.map((w) => ({
+          id: w.id,
+          name: w.name,
+          description: w.description,
+          genre: (w.genre as WorldCardProps["genre"]) ?? "fantasy",
+          tier: (w.tier as WorldCardProps["tier"]) ?? "community",
+          sessionsCount: w.sessionsCount ?? 0,
+          author: w.author ?? "Unknown",
+          tags: w.tags ?? [],
+        }));
+        setWorlds(worldCards);
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      console.error("[Worlds] Failed to fetch worlds:", err);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
+    void fetchWorlds(controller.signal);
+    return () => controller.abort();
+  }, [fetchWorlds]);
 
-    const fetchWorlds = async () => {
-      try {
-        const response = await fetch("/api/worlds", { signal: controller.signal });
+  const handleCreated = useCallback(
+    (worldId: string) => {
+      // Jump straight into the new world's browser so the user can start
+      // adding entities immediately. The grid will refetch on next mount.
+      setCreateDialogOpen(false);
+      router.push(`/world/${worldId}`);
+    },
+    [router]
+  );
 
-        if (!response.ok) {
-          console.error("[Worlds] API error:", response.status, response.statusText);
-          return;
-        }
-
-        const json = await response.json();
-        const result = WorldsResponseSchema.safeParse(json);
-
-        if (!result.success) {
-          console.error("[Worlds] Validation failed:", result.error.issues);
-          return;
-        }
-
-        if (!controller.signal.aborted) {
-          const worldCards: WorldCardProps[] = result.data.worlds.map((w) => ({
-            id: w.id,
-            name: w.name,
-            description: w.description,
-            genre: (w.genre as WorldCardProps["genre"]) ?? "fantasy",
-            tier: (w.tier as WorldCardProps["tier"]) ?? "community",
-            sessionsCount: w.sessionsCount ?? 0,
-            author: w.author ?? "Unknown",
-            tags: w.tags ?? [],
-          }));
-          setWorlds(worldCards);
-        }
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-        console.error("[Worlds] Failed to fetch worlds:", err);
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchWorlds();
-
-    return () => {
-      controller.abort();
-    };
-  }, []);
+  const handleMutated = useCallback(() => {
+    void fetchWorlds();
+  }, [fetchWorlds]);
 
   // Filter and sort worlds
   const filteredWorlds = useMemo(() => {
@@ -183,35 +191,58 @@ export default function WorldsClient() {
           style={{ gap: "var(--spacing-3, 24px)" }}
         >
           {/* Create World CTA */}
-          {flags.worldGen && (
-            <PixelWindow title="WORLD FORGE" variant="default">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                <div className="flex-1">
-                  <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
-                    Use AI to generate a unique world pack for your campaigns
-                  </p>
-                </div>
-                <Link href="/generate">
-                  <PixelMotion
-                    as="button"
-                    steps={4}
-                    duration="fast"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    className={cn(
-                      "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                      "bg-[var(--primary)] text-[var(--primary-foreground)]",
-                      "border-2 border-[var(--primary)]",
-                      "inline-flex items-center gap-2"
-                    )}
-                  >
-                    <Icon name="ui-star" size="xs" aria-hidden />
-                    Generate World
-                  </PixelMotion>
-                </Link>
+          <PixelWindow title="WORLD FORGE" variant="default">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex-1">
+                <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
+                  {flags.worldGen
+                    ? "Generate a complete world with AI, or start with an empty pack and author it by hand."
+                    : "Start with an empty pack and author it by hand."}
+                </p>
               </div>
-            </PixelWindow>
-          )}
+              <div className="flex items-center gap-2">
+                <PixelMotion
+                  as="button"
+                  type="button"
+                  onClick={() => setCreateDialogOpen(true)}
+                  steps={4}
+                  duration="fast"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={cn(
+                    "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
+                    "bg-(--surface) text-(--foreground)",
+                    "border-2 border-(--foreground-muted)/40",
+                    "hover:border-(--primary)/60",
+                    "inline-flex items-center gap-2"
+                  )}
+                >
+                  <Icon name="ui-plus" size="xs" aria-hidden />
+                  New Empty World
+                </PixelMotion>
+                {flags.worldGen && (
+                  <Link href="/generate">
+                    <PixelMotion
+                      as="button"
+                      steps={4}
+                      duration="fast"
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      className={cn(
+                        "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
+                        "bg-[var(--primary)] text-[var(--primary-foreground)]",
+                        "border-2 border-[var(--primary)]",
+                        "inline-flex items-center gap-2"
+                      )}
+                    >
+                      <Icon name="ui-star" size="xs" aria-hidden />
+                      Generate World
+                    </PixelMotion>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </PixelWindow>
 
           {/* Filters */}
           <WorldFilters filters={filters} onFiltersChange={setFilters} />
@@ -236,7 +267,17 @@ export default function WorldsClient() {
             ) : filteredWorlds.length > 0 ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredWorlds.map((world) => (
-                  <WorldCard key={world.id} {...world} />
+                  <WorldCard
+                    key={world.id}
+                    {...world}
+                    actions={
+                      <WorldCardActions
+                        worldId={world.id}
+                        worldName={world.name}
+                        onMutated={handleMutated}
+                      />
+                    }
+                  />
                 ))}
               </div>
             ) : (
@@ -249,6 +290,12 @@ export default function WorldsClient() {
           </div>
         </ScrollArea>
       </div>
+
+      <CreateWorldDialog
+        open={createDialogOpen}
+        onClose={() => setCreateDialogOpen(false)}
+        onCreated={handleCreated}
+      />
     </GameMenuLayout>
   );
 }
