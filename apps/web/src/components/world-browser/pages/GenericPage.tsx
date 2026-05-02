@@ -137,10 +137,14 @@ export function GenericPage({ entity, entityType }: GenericPageProps) {
   const SKIP_KEYS = new Set(["id", "name", "description"]);
   const fieldEntries = Object.entries(entity).filter(([key]) => !SKIP_KEYS.has(key));
 
-  // Separate top-level string fields from complex ones
-  const simpleFields = fieldEntries.filter(
-    ([, v]) => typeof v === "string" || typeof v === "number" || typeof v === "boolean"
-  );
+  // Separate top-level string fields from complex ones. Skip empty
+  // strings so the StatBlock doesn't render a label with a blank value
+  // — visually that reads like data is missing when the field just
+  // hasn't been filled in yet.
+  const simpleFields = fieldEntries.filter(([, v]) => {
+    if (typeof v === "string") return v.length > 0;
+    return typeof v === "number" || typeof v === "boolean";
+  });
   const complexFields = fieldEntries.filter(
     ([, v]) => typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean"
   );

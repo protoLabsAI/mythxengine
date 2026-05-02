@@ -1,6 +1,25 @@
 import { NextResponse } from "next/server";
 import { zodToJsonSchema } from "zod-to-json-schema";
-import { isEntityType, invalidTypeError, ENTITY_SCHEMAS } from "@/lib/world-entities";
+import {
+  isEntityType,
+  invalidTypeError,
+  ENTITY_SCHEMAS,
+  ENTITY_TYPES,
+  type EntityType,
+} from "@/lib/world-entities";
+
+// Precompute every JSON Schema once at module load so we don't re-walk
+// the Zod tree on every request. Schemas are static (compiled-in), so
+// the work is wasted past the first call. Build at module init.
+const PRECOMPUTED_JSON_SCHEMAS: Record<
+  EntityType,
+  ReturnType<typeof zodToJsonSchema>
+> = Object.fromEntries(
+  ENTITY_TYPES.map((t) => [
+    t,
+    zodToJsonSchema(ENTITY_SCHEMAS[t], { name: t, target: "jsonSchema7" }),
+  ])
+) as Record<EntityType, ReturnType<typeof zodToJsonSchema>>;
 
 /**
  * GET /api/worlds/[worldId]/schema/[entityType]
@@ -30,16 +49,10 @@ export async function GET(
     return NextResponse.json(invalidTypeError(entityType), { status: 400 });
   }
 
-  const schema = ENTITY_SCHEMAS[entityType];
-  const jsonSchema = zodToJsonSchema(schema, {
-    name: entityType,
-    target: "jsonSchema7",
-  });
-
   return NextResponse.json(
     {
       entityType,
-      schema: jsonSchema,
+      schema: PRECOMPUTED_JSON_SCHEMAS[entityType],
     },
     {
       headers: {

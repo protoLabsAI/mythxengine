@@ -12,6 +12,7 @@
 
 import { describe, it, expect } from "vitest";
 import { GET } from "../route";
+import { ENTITY_TYPES } from "@/lib/world-entities";
 
 async function callGET(worldId: string, entityType: string) {
   return GET(new Request(`http://test/api/worlds/${worldId}/schema/${entityType}`), {
@@ -43,19 +44,10 @@ describe("GET /api/worlds/[worldId]/schema/[entityType]", () => {
   });
 
   it("returns a schema for every supported entity type", async () => {
-    const types = [
-      "archetypes",
-      "locations",
-      "npcs",
-      "monsters",
-      "items",
-      "encounters",
-      "conditions",
-      "factions",
-      "situations",
-      "arcs",
-    ];
-    for (const t of types) {
+    // Drives off ENTITY_TYPES so a new entity type added in
+    // world-entities.ts automatically expands the assertion surface
+    // here — no parallel list to keep in sync.
+    for (const t of ENTITY_TYPES) {
       const res = await callGET("any-world", t);
       expect(res.status, `type=${t} should be 200`).toBe(200);
       const body = await res.json();
