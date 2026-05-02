@@ -18,6 +18,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 
 /**
  * Minimal JSON-Schema-Draft-7 shape we read off a property entry. The
@@ -49,16 +50,51 @@ export interface EntitySchema {
 
 const EMPTY_SCHEMA: EntitySchema = { properties: {}, required: [] };
 
-interface SchemaResponse {
-  entityType?: string;
-  schema?: {
-    type?: string;
-    properties?: Record<string, FieldSchema>;
-    required?: string[];
-    definitions?: Record<string, { properties?: Record<string, FieldSchema>; required?: string[] }>;
-    $ref?: string;
-  };
-}
+// Zod schema for the API boundary so a malformed payload from the
+// schema endpoint surfaces as a clear error instead of silently
+// propagating into UI widget choices. We accept loose inner shape
+// (`passthrough`) because JSON Schema itself is open-ended; the
+// fields we explicitly read are the ones we constrain.
+const FieldSchemaShape = z
+  .object({
+    type: z.union([z.string(), z.array(z.string())]).optional(),
+    enum: z.array(z.unknown()).optional(),
+    description: z.string().optional(),
+    minimum: z.number().optional(),
+    maximum: z.number().optional(),
+    minLength: z.number().optional(),
+    maxLength: z.number().optional(),
+    format: z.string().optional(),
+    required: z.boolean().optional(),
+  })
+  .passthrough();
+
+const SchemaResponseSchema = z
+  .object({
+    entityType: z.string().optional(),
+    schema: z
+      .object({
+        type: z.string().optional(),
+        properties: z.record(FieldSchemaShape).optional(),
+        required: z.array(z.string()).optional(),
+        definitions: z
+          .record(
+            z
+              .object({
+                properties: z.record(FieldSchemaShape).optional(),
+                required: z.array(z.string()).optional(),
+              })
+              .passthrough()
+          )
+          .optional(),
+        $ref: z.string().optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+type SchemaResponse = z.infer<typeof SchemaResponseSchema>;
 
 export interface UseEntitySchemaResult {
   schema: EntitySchema;
@@ -129,6 +165,13 @@ export function useEntitySchema(
       return;
     }
 
+    // Reset to EMPTY_SCHEMA before the fetch — without this, when
+    // (worldId, entityType) changes to an uncached pair, the hook
+    // would keep exposing the PREVIOUS key's schema until the new
+    // request finishes. EntityEditor uses that metadata for widget
+    // choice / required markers / descriptions, so a stale schema
+    // could render the wrong entity type's fields during the load.
+    setSchema(EMPTY_SCHEMA);
     setLoading(true);
     setError(null);
 
@@ -144,7 +187,17 @@ export function useEntitySchema(
             const body = (await res.json().catch(() => ({}))) as { error?: string };
             throw new Error(body.error ?? `Failed to load schema (${res.status})`);
           }
-          return res.json() as Promise<SchemaResponse>;
+          // Validate the API boundary with Zod rather than a bare
+          // type assertion — keeps the rest of the hook honest if
+          // the route ever returns a malformed payload.
+          const raw = await res.json();
+          const parsed = SchemaResponseSchema.safeParse(raw);
+          if (!parsed.success) {
+            throw new Error(
+              `Schema endpoint returned an invalid shape: ${parsed.error.issues[0]?.message ?? "unknown"}`
+            );
+          }
+          return parsed.data;
         })
         .then((payload) => {
           const flat = flattenSchema(payload, entityType);
