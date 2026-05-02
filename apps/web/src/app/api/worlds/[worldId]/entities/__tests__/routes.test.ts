@@ -80,6 +80,32 @@ beforeEach(async () => {
         dialogueHints: [],
         narrativeRole: "ally",
       },
+      "first-mate": {
+        id: "first-mate",
+        name: "First Mate",
+        description: "The captain's first mate.",
+        personality: "Steady.",
+        motivation: "Loyalty.",
+        attitude: "neutral",
+        dialogueHints: [],
+        narrativeRole: "ally",
+      },
+    },
+    // Inbound references to captain-ravens — used by the
+    // referential-integrity tests to assert DELETE returns 409.
+    locations: {
+      "harbor-district": {
+        id: "harbor-district",
+        name: "Harbor District",
+        npcs: ["captain-ravens", "first-mate"],
+      },
+    },
+    situations: {
+      "harbor-fire": {
+        id: "harbor-fire",
+        name: "The Harbor Fire",
+        actors: [{ entityId: "captain-ravens", agenda: "save the docks" }],
+      },
     },
   });
 
@@ -237,6 +263,64 @@ describe("DELETE /api/worlds/[worldId]/entities/[entityId]", () => {
       makeParams({ worldId: WORLD_ID, entityId: "nope" })
     );
     expect(res.status).toBe(404);
+  });
+
+  it("refuses to delete an entity that other entities reference (409 + refs)", async () => {
+    // captain-ravens is referenced by harbor-district.npcs[0] AND
+    // harbor-fire.actors[0].entityId. Without force=true, DELETE must
+    // 409 and surface the inbound refs so the caller knows what would
+    // be orphaned.
+    const { DELETE } = await import("../[entityId]/route");
+    const res = await DELETE(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/captain-ravens?type=npcs`, {
+        method: "DELETE",
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "captain-ravens" })
+    );
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.refs).toBeInstanceOf(Array);
+    const refKeys = body.refs.map(
+      (r: { refType: string; refId: string }) => `${r.refType}/${r.refId}`
+    );
+    expect(refKeys).toContain("locations/harbor-district");
+    expect(refKeys).toContain("situations/harbor-fire");
+
+    // Entity must still exist on disk — the 409 is a refusal, not a partial.
+    expect(readEntity("npcs", "captain-ravens")).toBeDefined();
+  });
+
+  it("force=true deletes despite inbound references (leaves dangling refs)", async () => {
+    const { DELETE } = await import("../[entityId]/route");
+    const res = await DELETE(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/captain-ravens?type=npcs&force=true`, {
+        method: "DELETE",
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "captain-ravens" })
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.forced).toBe(true);
+    expect(readEntity("npcs", "captain-ravens")).toBeUndefined();
+
+    // Dangling refs are still in place — that's the contract of force.
+    const harbor = readEntity<{ npcs: string[] }>("locations", "harbor-district");
+    expect(harbor?.npcs).toContain("captain-ravens");
+  });
+
+  it("deletes an unreferenced entity without force (no 409)", async () => {
+    // first-mate is referenced by harbor-district. warrior isn't referenced
+    // anywhere — should delete cleanly.
+    const { DELETE } = await import("../[entityId]/route");
+    const res = await DELETE(
+      makeRequest(`http://t/api/worlds/${WORLD_ID}/entities/warrior?type=archetypes`, {
+        method: "DELETE",
+      }),
+      makeParams({ worldId: WORLD_ID, entityId: "warrior" })
+    );
+    expect(res.status).toBe(200);
+    expect(readEntity("archetypes", "warrior")).toBeUndefined();
   });
 });
 

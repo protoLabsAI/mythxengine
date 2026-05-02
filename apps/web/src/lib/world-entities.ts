@@ -149,3 +149,81 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 64);
 }
+
+/**
+ * A single inbound reference to an entity. `paths` are dot/bracket
+ * notation locations within the referencing entity where the target id
+ * appears (e.g. `actors[0].entityId`, `locations.primary[2]`). One ref
+ * entry per (refType, refId) pair, with all matching paths collected.
+ */
+export interface EntityReference {
+  refType: EntityType;
+  refId: string;
+  paths: string[];
+}
+
+/**
+ * Scan a compiled world pack and return every entity that references
+ * `targetId` by string-equality. Skips the entity-with-id-equal-to-target
+ * inside its own type bucket so a self-reference doesn't show up.
+ *
+ * Why string-equality and not a schema-aware walker:
+ *   - Entity ids are slugs ("captain-ravens") or UUIDs — both distinctive
+ *     enough that false positives in prose fields are a non-issue. A
+ *     description saying "Captain Ravens" doesn't match the slug.
+ *   - The schema has dozens of reference fields across 10 entity types
+ *     (actors[].entityId, locations.primary, outgoingLeads[].targetSituationId,
+ *     keyMembers, territory, npcs, encounters, ...). Hard-coding them is
+ *     brittle; new fields silently slip past.
+ *   - Cost is O(N) bytes of compiled JSON. Sub-millisecond for any pack
+ *     in the foreseeable size range.
+ *
+ * Used by the DELETE route to refuse drops that would orphan references
+ * (unless `?force=true`), and by the UI to render clickable cross-entity
+ * links (future task).
+ */
+export function findReferencesTo(
+  compiled: Record<string, unknown>,
+  targetId: string
+): EntityReference[] {
+  if (!targetId) return [];
+  const results: EntityReference[] = [];
+
+  for (const type of ENTITY_TYPES) {
+    const bucket = compiled[type];
+    if (!bucket || typeof bucket !== "object" || Array.isArray(bucket)) continue;
+
+    for (const [refId, entity] of Object.entries(bucket as Record<string, unknown>)) {
+      // Skip self — an NPC referencing its own id (eg. via `keyMembers`
+      // copied wholesale) would be a data bug, but it's not a "this
+      // entity prevents deletion" reference.
+      if (refId === targetId) continue;
+
+      const paths = collectMatchingPaths(entity, targetId, "");
+      if (paths.length > 0) {
+        results.push({ refType: type, refId, paths });
+      }
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Recursive walk that collects every dot/bracket path inside `value`
+ * where a string equals `target`. Pure data walk — no schema knowledge.
+ */
+function collectMatchingPaths(value: unknown, target: string, prefix: string): string[] {
+  if (typeof value === "string") {
+    return value === target ? [prefix] : [];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((v, i) => collectMatchingPaths(v, target, `${prefix}[${i}]`));
+  }
+  if (value && typeof value === "object") {
+    return Object.entries(value).flatMap(([k, v]) =>
+      collectMatchingPaths(v, target, prefix ? `${prefix}.${k}` : k)
+    );
+  }
+  return [];
+}

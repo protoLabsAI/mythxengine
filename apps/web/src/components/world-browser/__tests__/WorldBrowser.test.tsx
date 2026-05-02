@@ -225,6 +225,54 @@ describe("WorldBrowser — CRUD bug fixes", () => {
     expect(calls.filter((c) => c.method === "DELETE").length).toBe(0);
   });
 
+  it("on 409, surfaces inbound refs and offers Force as a second action", async () => {
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "GET" && url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      if (method === "DELETE" && url.includes("/entities/warrior")) {
+        if (url.includes("force=true")) {
+          return jsonResponse({ ok: true, forced: true });
+        }
+        return jsonResponse(
+          {
+            error: "Cannot delete 'warrior': 1 entity references it",
+            refs: [{ refType: "locations", refId: "harbor-district", paths: ["npcs[0]"] }],
+          },
+          { status: 409 }
+        );
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    const warriorBtns = await screen.findAllByText(/Warrior/i);
+    fireEvent.click(warriorBtns[0]);
+
+    fireEvent.click(await screen.findByTitle("Delete"));
+
+    // First confirm: the standard Delete button.
+    const initialDeleteBtn = (await screen.findAllByText(/^Delete$/)).find(
+      (el) => el.tagName === "BUTTON"
+    );
+    fireEvent.click(initialDeleteBtn!);
+
+    // The first DELETE returns 409. UI should swap to the force prompt.
+    await waitFor(() => {
+      expect(screen.getByText(/1 reference.*force/i)).toBeInTheDocument();
+    });
+    expect(await screen.findByText("Force")).toBeInTheDocument();
+
+    // Force the delete.
+    fireEvent.click(screen.getByText("Force"));
+
+    await waitFor(() => {
+      const forceCalls = calls.filter((c) => c.method === "DELETE" && c.url.includes("force=true"));
+      expect(forceCalls.length).toBe(1);
+    });
+  });
+
   it("guards Add new against double-submission while a request is in flight", async () => {
     // Hold the create request open until we manually resolve, then click
     // "Add new" twice in rapid succession. Only one POST should fire.

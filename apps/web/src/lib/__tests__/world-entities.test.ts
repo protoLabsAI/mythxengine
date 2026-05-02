@@ -22,6 +22,7 @@ import {
   invalidTypeError,
   validateEntity,
   slugify,
+  findReferencesTo,
 } from "../world-entities";
 
 describe("isEntityType", () => {
@@ -233,5 +234,134 @@ describe("slugify", () => {
   it("caps length at 64 characters", () => {
     const long = "a".repeat(200);
     expect(slugify(long).length).toBe(64);
+  });
+});
+
+describe("findReferencesTo", () => {
+  it("finds a reference in a top-level string field", () => {
+    const compiled = {
+      npcs: {
+        "captain-ravens": {
+          id: "captain-ravens",
+          name: "Captain Ravens",
+          background: "harbor-district", // ← refs a location
+        },
+      },
+    };
+    const refs = findReferencesTo(compiled, "harbor-district");
+    expect(refs).toEqual([{ refType: "npcs", refId: "captain-ravens", paths: ["background"] }]);
+  });
+
+  it("finds references in array elements", () => {
+    const compiled = {
+      locations: {
+        "harbor-district": {
+          id: "harbor-district",
+          npcs: ["captain-ravens", "the-old-man"],
+        },
+      },
+    };
+    const refs = findReferencesTo(compiled, "the-old-man");
+    expect(refs).toHaveLength(1);
+    expect(refs[0].refType).toBe("locations");
+    expect(refs[0].refId).toBe("harbor-district");
+    expect(refs[0].paths).toEqual(["npcs[1]"]);
+  });
+
+  it("finds references in nested objects (situation actors)", () => {
+    const compiled = {
+      situations: {
+        "harbor-fire": {
+          id: "harbor-fire",
+          actors: [
+            { entityId: "captain-ravens", agenda: "save the docks" },
+            { entityId: "the-arsonist", agenda: "burn it down" },
+          ],
+        },
+      },
+    };
+    const refs = findReferencesTo(compiled, "captain-ravens");
+    expect(refs[0].paths).toEqual(["actors[0].entityId"]);
+  });
+
+  it("collects multiple paths within a single referencing entity", () => {
+    const compiled = {
+      arcs: {
+        "harbor-arc": {
+          id: "harbor-arc",
+          entryPoints: ["harbor-fire", "missing-shipment"],
+          climax: "harbor-fire", // same target referenced twice
+        },
+      },
+    };
+    const refs = findReferencesTo(compiled, "harbor-fire");
+    expect(refs).toHaveLength(1);
+    expect(refs[0].paths).toEqual(["entryPoints[0]", "climax"]);
+  });
+
+  it("returns refs from multiple entities and types", () => {
+    const compiled = {
+      locations: {
+        "harbor-district": { npcs: ["captain-ravens"] },
+        shipyard: { npcs: ["captain-ravens", "first-mate"] },
+      },
+      situations: {
+        "harbor-fire": { actors: [{ entityId: "captain-ravens" }] },
+      },
+    };
+    const refs = findReferencesTo(compiled, "captain-ravens");
+    const ids = refs.map((r) => `${r.refType}/${r.refId}`).sort();
+    expect(ids).toEqual([
+      "locations/harbor-district",
+      "locations/shipyard",
+      "situations/harbor-fire",
+    ]);
+  });
+
+  it("skips self-references inside the entity's own bucket", () => {
+    // The entity at id "captain-ravens" mentioning its own id in a field
+    // is a data oddity but not a real inbound reference.
+    const compiled = {
+      npcs: {
+        "captain-ravens": {
+          id: "captain-ravens",
+          name: "Captain Ravens",
+        },
+      },
+    };
+    const refs = findReferencesTo(compiled, "captain-ravens");
+    expect(refs).toEqual([]);
+  });
+
+  it("does substring-free matching (prose mentions don't match slug ids)", () => {
+    // A description that mentions the human-readable name shouldn't
+    // count as a reference to the slug id.
+    const compiled = {
+      npcs: {
+        "first-mate": {
+          id: "first-mate",
+          background: "Sailed under Captain Ravens for years.", // human name, not slug
+        },
+      },
+    };
+    const refs = findReferencesTo({ ...compiled }, "captain-ravens");
+    expect(refs).toEqual([]);
+  });
+
+  it("returns empty for an empty pack or unknown target", () => {
+    expect(findReferencesTo({}, "anything")).toEqual([]);
+    expect(findReferencesTo({ npcs: {} }, "")).toEqual([]);
+  });
+
+  it("ignores non-object buckets defensively", () => {
+    // A malformed compiled pack with a string where a bucket should be
+    // shouldn't crash the scanner — it just skips that type.
+    const compiled = {
+      npcs: "not an object",
+      locations: { h: { npcs: ["target"] } },
+    };
+    const refs = findReferencesTo(compiled as Record<string, unknown>, "target");
+    expect(refs).toHaveLength(1);
+    expect(refs[0].refType).toBe("locations");
   });
 });

@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { getDb, getWorldCompiled, updateWorldGeneration } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
-import { isEntityType, invalidTypeError, validateEntity } from "@/lib/world-entities";
+import {
+  isEntityType,
+  invalidTypeError,
+  validateEntity,
+  findReferencesTo,
+} from "@/lib/world-entities";
 
 type RouteParams = { params: Promise<{ worldId: string; entityId: string }> };
 
@@ -178,14 +183,26 @@ export async function PATCH(request: Request, { params }: RouteParams) {
 }
 
 /**
- * DELETE /api/worlds/[worldId]/entities/[entityId]?type=archetypes
- * Remove an entity from the record. Referential-integrity checking is
- * deferred to a follow-up task (#18) — this is a pure delete.
+ * DELETE /api/worlds/[worldId]/entities/[entityId]?type=archetypes[&force=true]
+ *
+ * Refuses to drop an entity that other entities reference, returning 409
+ * with the inbound reference list so the client can decide what to do
+ * (rename, repoint, retry with `force=true`). This is the only protection
+ * the world pack has against dangling refs — there are no foreign keys.
+ *
+ * `?force=true` skips the scan and deletes anyway. Use case: bulk cleanup
+ * where the caller has already triaged the orphans, or pruning entities
+ * the user knows nobody points at (single-entity packs, fresh worlds).
+ *
+ * The scan is a string-equality walk — see findReferencesTo() docstring
+ * for the rationale and false-positive analysis. Sub-millisecond on any
+ * pack we expect to ship.
  */
 export async function DELETE(request: Request, { params }: RouteParams) {
   const { worldId, entityId } = await params;
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type");
+  const force = searchParams.get("force") === "true";
 
   if (!isEntityType(type)) {
     return NextResponse.json(invalidTypeError(type), { status: 400 });
@@ -215,12 +232,26 @@ export async function DELETE(request: Request, { params }: RouteParams) {
       );
     }
 
+    if (!force) {
+      const refs = findReferencesTo(compiled, entityId);
+      if (refs.length > 0) {
+        return NextResponse.json(
+          {
+            error: `Cannot delete '${entityId}': ${refs.length} entit${refs.length === 1 ? "y" : "ies"} reference it`,
+            refs,
+            hint: "Re-issue the request with ?force=true to delete anyway (will leave dangling references).",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     delete entities[entityId];
     compiled[type] = entities;
 
     updateWorldGeneration(db, worldId, { compiled: JSON.stringify(compiled) });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, forced: force });
   } catch (err) {
     console.error(`[/api/worlds/${worldId}/entities/${entityId}] DELETE Error:`, err);
     return NextResponse.json({ error: "Failed to delete entity" }, { status: 500 });

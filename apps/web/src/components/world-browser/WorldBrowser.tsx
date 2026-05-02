@@ -97,6 +97,12 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   // click while the in-flight request is unresolved is a no-op until the
   // first request settles (success-or-error in finally).
   const [actionPending, setActionPending] = useState(false);
+  // Inbound references blocking a delete (server returned 409). When set,
+  // the delete confirm switches to a "force?" prompt that retries with
+  // ?force=true, leaving dangling refs the user accepts responsibility for.
+  const [deleteBlockedRefs, setDeleteBlockedRefs] = useState<
+    { refType: string; refId: string; paths: string[] }[] | null
+  >(null);
 
   const fetchEntities = useCallback(
     async (type: EntityType) => {
@@ -224,45 +230,69 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
    */
   const handleDeleteRequest = useCallback((id: string) => {
     setPendingDeleteId(id);
+    setDeleteBlockedRefs(null);
     setActionError(null);
   }, []);
 
   const handleDeleteCancel = useCallback(() => {
     setPendingDeleteId(null);
+    setDeleteBlockedRefs(null);
   }, []);
 
-  const handleDeleteConfirm = useCallback(async () => {
-    if (!pendingDeleteId || actionPending) return;
-    const idToDelete = pendingDeleteId;
-    setActionPending(true);
-    setActionError(null);
-    try {
-      const res = await fetch(
-        `/api/worlds/${worldId}/entities/${encodeURIComponent(idToDelete)}?type=${activeType}`,
-        { method: "DELETE" }
-      );
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error((data as Record<string, string>).error ?? "Delete failed");
+  const performDelete = useCallback(
+    async (idToDelete: string, force: boolean) => {
+      if (actionPending) return;
+      setActionPending(true);
+      setActionError(null);
+      try {
+        const url = `/api/worlds/${worldId}/entities/${encodeURIComponent(idToDelete)}?type=${activeType}${force ? "&force=true" : ""}`;
+        const res = await fetch(url, { method: "DELETE" });
+
+        if (res.status === 409) {
+          // Inbound references — surface them so the user can decide.
+          const data = (await res.json().catch(() => ({}))) as {
+            refs?: { refType: string; refId: string; paths: string[] }[];
+          };
+          setDeleteBlockedRefs(data.refs ?? []);
+          return;
+        }
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error((data as Record<string, string>).error ?? "Delete failed");
+        }
+
+        // Pick a sensible next selection so the user doesn't lose context.
+        const idx = filteredEntries.findIndex(([id]) => id === idToDelete);
+        const nextEntry = filteredEntries[idx + 1] ?? filteredEntries[idx - 1];
+        const nextId = nextEntry?.[0] ?? null;
+        setEntities((prev) => {
+          const copy = { ...prev };
+          delete copy[idToDelete];
+          return copy;
+        });
+        setPendingDeleteId(null);
+        setDeleteBlockedRefs(null);
+        setEditingId(null);
+        setSelectedId(nextId);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : "Delete failed");
+      } finally {
+        setActionPending(false);
       }
-      // Pick a sensible next selection so the user doesn't lose context.
-      const idx = filteredEntries.findIndex(([id]) => id === idToDelete);
-      const nextEntry = filteredEntries[idx + 1] ?? filteredEntries[idx - 1];
-      const nextId = nextEntry?.[0] ?? null;
-      setEntities((prev) => {
-        const copy = { ...prev };
-        delete copy[idToDelete];
-        return copy;
-      });
-      setPendingDeleteId(null);
-      setEditingId(null);
-      setSelectedId(nextId);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Delete failed");
-    } finally {
-      setActionPending(false);
-    }
-  }, [pendingDeleteId, worldId, activeType, filteredEntries, actionPending]);
+    },
+    [worldId, activeType, filteredEntries, actionPending]
+  );
+
+  const handleDeleteConfirm = useCallback(() => {
+    if (!pendingDeleteId) return;
+    void performDelete(pendingDeleteId, false);
+  }, [pendingDeleteId, performDelete]);
+
+  const handleDeleteForce = useCallback(() => {
+    if (!pendingDeleteId) return;
+    void performDelete(pendingDeleteId, true);
+  }, [pendingDeleteId, performDelete]);
 
   return (
     <div className="flex h-full min-h-0 gap-0" style={{ height: "600px" }}>
@@ -466,25 +496,54 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           {selectedId && !editingId && (
             <div className="flex items-center gap-1">
               {pendingDeleteId === selectedId ? (
-                <>
-                  <span className="font-pixel text-[8px] text-(--destructive) px-1">
-                    Delete &ldquo;{(selectedEntity?.name as string) || selectedId}&rdquo;?
-                  </span>
-                  <button
-                    onClick={handleDeleteConfirm}
-                    disabled={actionPending}
-                    className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Delete
-                  </button>
-                  <button
-                    onClick={handleDeleteCancel}
-                    disabled={actionPending}
-                    className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Cancel
-                  </button>
-                </>
+                deleteBlockedRefs ? (
+                  <>
+                    <span
+                      className="font-pixel text-[8px] text-(--destructive) px-1"
+                      title={deleteBlockedRefs
+                        .map((r) => `${r.refType}/${r.refId}: ${r.paths.join(", ")}`)
+                        .join("\n")}
+                    >
+                      {deleteBlockedRefs.length} reference
+                      {deleteBlockedRefs.length === 1 ? "" : "s"} — force?
+                    </span>
+                    <button
+                      onClick={handleDeleteForce}
+                      disabled={actionPending}
+                      className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Delete anyway, leaving dangling references"
+                    >
+                      Force
+                    </button>
+                    <button
+                      onClick={handleDeleteCancel}
+                      disabled={actionPending}
+                      className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-pixel text-[8px] text-(--destructive) px-1">
+                      Delete &ldquo;{(selectedEntity?.name as string) || selectedId}&rdquo;?
+                    </span>
+                    <button
+                      onClick={handleDeleteConfirm}
+                      disabled={actionPending}
+                      className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Delete
+                    </button>
+                    <button
+                      onClick={handleDeleteCancel}
+                      disabled={actionPending}
+                      className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )
               ) : (
                 <>
                   <button
