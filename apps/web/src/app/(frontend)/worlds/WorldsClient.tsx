@@ -182,9 +182,13 @@ export default function WorldsClient() {
               New Empty
             </PixelMotion>
             {flags.worldGen && (
-              <Link href="/generate">
+              // Link wraps a non-interactive PixelMotion (as="span") so the
+              // accessible tree is just <a> — nesting an <a><button> would
+              // produce invalid interactive semantics that break keyboard
+              // nav + screen-reader announcements (CodeRabbit #302 review).
+              <Link href="/generate" className="inline-flex">
                 <PixelMotion
-                  as="button"
+                  as="span"
                   steps={4}
                   duration="fast"
                   whileHover={{ scale: 1.02 }}
