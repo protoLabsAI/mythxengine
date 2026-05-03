@@ -75,7 +75,7 @@ Assume cloud signing via SSL.com eSigner — easiest. Save the `eSigner` usernam
 
 1. Create an R2 bucket: `mythx-desktop-releases`.
 2. Create a Cloudflare API token: dash.cloudflare.com → My Profile → API Tokens → Create. Use the "Edit Cloudflare Workers" template, then narrow Permissions to `R2: Edit` for the specific bucket. Save the token.
-3. Configure a public-read custom domain (e.g. `dl.mythxengine.studio`) mapped to the bucket. The updater client must GET `latest.json` + binaries unauthenticated.
+3. Configure a public-read custom domain (e.g. `dl.mythxengine.com`) mapped to the bucket. The updater client must GET `latest.json` + binaries unauthenticated.
 4. Note your **Cloudflare Account ID** (Cloudflare dashboard → R2 → top-right of the page).
 
 ### 2.4 Tauri updater keypair (one-time)
@@ -184,7 +184,7 @@ Edit `apps/desktop/src-tauri/tauri.conf.json`:
   "plugins": {
     "updater": {
       "active": true,
-      "endpoints": ["https://dl.mythxengine.studio/latest.json"],
+      "endpoints": ["https://dl.mythxengine.com/latest.json"],
       "dialog": false,
       "pubkey": "PASTE_PUBLIC_KEY_FROM_§2.4_HERE",
     },
@@ -254,7 +254,7 @@ jobs:
       project-path: apps/desktop
       app-identifier: studio.protolabs.mythx
       r2-bucket: mythx-desktop-releases
-      r2-public-base-url: https://dl.mythxengine.studio
+      r2-public-base-url: https://dl.mythxengine.com
       pre-build-command: pnpm build # workspace types/theme/etc. before tauri-action runs
 ```
 
@@ -272,7 +272,7 @@ After tagging `v0.1.1` (or any test tag), verify each artifact:
 
 ```bash
 # Download from the GitHub Release draft
-curl -LO https://dl.mythxengine.studio/0.1.1/MythX-Engine_0.1.1_universal.dmg
+curl -LO https://dl.mythxengine.com/0.1.1/MythX-Engine_0.1.1_universal.dmg
 
 # Mount the DMG, then:
 
@@ -351,7 +351,7 @@ Before declaring this work done:
 - [ ] `entitlements.plist` committed
 - [ ] `tauri-plugin-updater` added to Cargo + registered in main.rs
 - [ ] `.github/workflows/build-desktop.yml` replaced with the §5 caller
-- [ ] R2 bucket + custom domain live; `curl -fsSL https://dl.mythxengine.studio/latest.json` returns HTTP 200 and parseable JSON
+- [ ] R2 bucket + custom domain live; `curl -fsSL https://dl.mythxengine.com/latest.json` returns HTTP 200 and parseable JSON
 - [ ] Test tag `v0.0.0-rc.1` runs the reusable workflow end-to-end and produces all three platforms' artifacts in the GitHub Release draft
 - [ ] Smoke tests in §6 pass on clean macOS, Windows, Linux machines
 - [ ] Updater self-test (§6 last block) confirms 0.0.0-rc.1 → 0.0.0-rc.2 update works
