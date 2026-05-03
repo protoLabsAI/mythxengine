@@ -95,24 +95,37 @@ function FieldEditor({
   // when the schema constrains the value to a known set. Surfaces both
   // string and number enums via a `<select>`; coerces the option value
   // back to its original primitive on change.
+  //
+  // Uses the option's array INDEX (not String(opt)) as the <option>'s
+  // value/key. Stringified values can collide (eg. enum [1, "1"] —
+  // both serialize to "1"), and the previous indexOf-by-String match
+  // always picked the first occurrence, silently flipping a "1" to a
+  // 1 (or vice versa). Index keys preserve identity, and the onChange
+  // handler maps back to the original option by parsing the index.
   if (fieldSchema?.enum && fieldSchema.enum.length > 0) {
     const options = fieldSchema.enum;
-    const currentStr = value == null ? "" : String(value);
+    const currentIndex = options.findIndex((opt) => opt === value);
     return (
       <select
-        value={currentStr}
+        value={currentIndex === -1 ? "" : String(currentIndex)}
         onChange={(e) => {
-          const next = e.target.value;
-          // Find the original-typed option whose String() matches the
-          // selected value. Preserves the underlying number/boolean
-          // type rather than coercing to string.
-          const match = options.find((opt) => String(opt) === next);
-          onChange(match ?? next);
+          const idx = Number(e.target.value);
+          if (Number.isInteger(idx) && idx >= 0 && idx < options.length) {
+            onChange(options[idx]);
+          }
         }}
         className={inputClass}
       >
-        {options.map((opt) => (
-          <option key={String(opt)} value={String(opt)}>
+        {currentIndex === -1 && (
+          // The current value isn't in the enum (eg. legacy data).
+          // Surface it as a disabled placeholder so the user sees what
+          // they have without it silently disappearing into empty-state.
+          <option value="" disabled>
+            {value == null ? "—" : String(value)}
+          </option>
+        )}
+        {options.map((opt, idx) => (
+          <option key={idx} value={String(idx)}>
             {String(opt)}
           </option>
         ))}
