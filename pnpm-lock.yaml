@@ -182,6 +182,9 @@ importers:
       '@mythxengine/agents':
         specifier: workspace:*
         version: link:../../packages/agents
+      '@mythxengine/license-kit':
+        specifier: workspace:*
+        version: link:../../packages/license-kit
       '@mythxengine/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server

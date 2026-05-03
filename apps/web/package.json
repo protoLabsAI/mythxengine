@@ -25,6 +25,7 @@
     "@langfuse/otel": "^5",
     "@langfuse/tracing": "^5",
     "@mythxengine/agents": "workspace:*",
+    "@mythxengine/license-kit": "workspace:*",
     "@mythxengine/mcp-server": "workspace:*",
     "@mythxengine/mythx-theme": "workspace:*",
     "@mythxengine/prompts": "workspace:*",
