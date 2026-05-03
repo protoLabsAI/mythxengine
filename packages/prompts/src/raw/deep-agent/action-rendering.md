@@ -38,17 +38,19 @@ Most state-changing tools auto-render a card from their result — **call the to
 
 For these tools: just call them once. The card renders from the output. **Do not call any `show*` companion** — there isn't one anymore.
 
-### Still requires explicit show\* call
+### Standalone display actions (you compose the payload yourself)
 
-| After This Tool        | Call This Action    | Shows                                       |
-| ---------------------- | ------------------- | ------------------------------------------- |
-| `roll_dice`            | `showDiceRoll`      | Animated dice with expression, rolls, total |
-| `generate_portrait`    | `showPortrait`      | Generated NPC portrait                      |
-| `generate_scene_image` | `showSceneImage`    | Generated atmospheric scene                 |
-| `generate_item_art`    | `showItemArt`       | Generated item icon/art                     |
-| (whisper / private)    | `revealPrivateInfo` | Private reveal card scoped to one PC        |
+These don't have a 1:1 server tool whose output maps cleanly to a card. The agent calls them directly with all the data the card needs.
 
-These don't have a 1:1 server tool whose output maps cleanly to a card (or the agent needs to compose the payload), so the companion call still pays off.
+| Action              | Call After / When                     | Shows                                                                            |
+| ------------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
+| `showDiceRoll`      | After `roll_dice`                     | Animated dice with expression, rolls, total                                      |
+| `showPortrait`      | After `generate_portrait`             | Generated NPC portrait                                                           |
+| `showSceneImage`    | After `generate_scene_image`          | Generated atmospheric scene                                                      |
+| `showItemArt`       | After `generate_item_art`             | Generated item icon/art                                                          |
+| `revealPrivateInfo` | When sharing private info with one PC | Bordered private-reveal card (one PC sees the content; others see a placeholder) |
+
+`revealPrivateInfo` is a complete display action on its own — there is no server tool that triggers it and no `show*` follow-up. Just call it when the moment calls for a private reveal.
 
 **Example flow (auto-render):**
 

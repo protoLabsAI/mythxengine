@@ -17,21 +17,16 @@ const DISPLAY_TOOL_NAMES = new Set([
   "showDiceRoll",
   "showTestOutcome",
   "showAttackResult",
-  "showCharacterUpdate",
-  "showStressChange",
-  "showClockTick",
-  "showRestResult",
-  "showInventoryChange",
   "showSceneImage",
   "showPortrait",
   "showItemArt",
+  "revealPrivateInfo",
   // Interactive tools (pause stream for player input)
   "showDialogue",
   "showShop",
   "requestCombatAction",
   "requestPlayerAction",
   "requestConfirmation",
-  "requestSelection",
 ]);
 
 /**
