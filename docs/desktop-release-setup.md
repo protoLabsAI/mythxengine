@@ -193,7 +193,7 @@ Edit `apps/desktop/src-tauri/tauri.conf.json`:
 ```
 
 > **`endpoints` is the direct URL to the manifest, not a templated path.** Tauri 2's templated `{{target}}/{{arch}}/{{current_version}}` form is for _server-rendered_ manifests; we publish a single static `latest.json`, so the endpoint must point at it directly.
-
+>
 > **`bundle.targets` must include `"updater"`** — that's what tells `tauri-action` to also emit the seekable `.app.tar.gz` (mac), `*-setup.nsis.zip` (win), and `*.AppImage.tar.gz` (linux) formats the updater pulls. Without it, the manifest builder will fail because the matching `.sig` files won't exist.
 
 Create `apps/desktop/src-tauri/entitlements.plist`:
