@@ -8,7 +8,7 @@ import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { EntityEditor } from "./EntityEditor";
 import { EntityImageEditModal } from "./EntityImageEditModal";
 import { EntityImageEditProvider } from "./EntityImageEditContext";
-import { isImageBearingType } from "./EntityImageActions";
+import { isImageBearingType } from "./image-bearing-types";
 import { EntityRenderErrorBoundary } from "./EntityRenderErrorBoundary";
 import { useWorldManifest, type ManifestLookup } from "./useWorldManifest";
 import {

@@ -6,7 +6,7 @@ import { Icon } from "@mythxengine/mythx-theme";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EntityType } from "@/lib/world-entities";
-import { isImageBearingType } from "./EntityImageActions";
+import { isImageBearingType } from "./image-bearing-types";
 
 /**
  * Pending preview state — what the server returned from a `?pending=true`
