@@ -7,9 +7,12 @@
  * to `getLicenseStatus` / `activateLicense`.
  *
  * Storage values are opaque strings (the wire-format license token).
- * Storage failures throw a `LicenseError("STORAGE")` rather than
- * silently swallowing — the calling code decides whether to bubble up
- * or fall back to demo mode.
+ * Storage failures bubble whatever the underlying backend throws
+ * (`QuotaExceededError`, `SecurityError`, native keychain errors).
+ * `getLicenseStatus` catches these at the boundary and falls back to
+ * demo mode so the app still boots; `activateLicense` lets them
+ * propagate so the activation modal can surface the real reason
+ * (e.g. "your keychain is locked").
  */
 
 export interface LicenseStorage {

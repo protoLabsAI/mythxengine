@@ -97,10 +97,11 @@ describe("rejection cases", () => {
   it("rejects a token whose payload was tampered after signing", async () => {
     const token = await signLicense(examplePayload(), privateKey);
     const [v, payloadB64, sig] = token.split(".");
-    // Flip a single bit by swapping the last char.
-    const tampered = `${v}.${payloadB64.slice(0, -1)}${
-      payloadB64.slice(-1) === "A" ? "B" : "A"
-    }.${sig}`;
+    // Mutate a base64url char near the START so the change definitely
+    // lands on a meaningful byte. Trailing-char tweaks can hit non-
+    // significant bits in some payload-length classes, which would let
+    // verify pass on a "tampered" string and falsely green this test.
+    const tampered = `${v}.${swapBase64UrlChar(payloadB64, 4)}.${sig}`;
     await expectLicenseError(verifyLicense(tampered, publicKey), "BAD_SIGNATURE");
   });
 
@@ -137,6 +138,18 @@ describe("payload validation", () => {
     const token = await signLicense(bad, privateKey);
     await expectLicenseError(verifyLicense(token, publicKey), "BAD_PAYLOAD");
   });
+
+  it("rejects a payload whose iat is not a parseable date", async () => {
+    const bad = examplePayload({ iat: "not-a-date" });
+    const token = await signLicense(bad, privateKey);
+    await expectLicenseError(verifyLicense(token, publicKey), "BAD_PAYLOAD");
+  });
+
+  it("rejects a payload whose updates_until is not a parseable date", async () => {
+    const bad = examplePayload({ updates_until: "tomorrow-ish" });
+    const token = await signLicense(bad, privateKey);
+    await expectLicenseError(verifyLicense(token, publicKey), "BAD_PAYLOAD");
+  });
 });
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -158,4 +171,16 @@ async function expectLicenseError(
     }
     expect(err.code).toBe(expectedCode);
   }
+}
+
+/**
+ * Swap a single base64url char at `index` to a different valid one,
+ * guaranteeing the resulting bytes differ. Picking a position near
+ * the start of the string ensures the change lands on a meaningful
+ * byte rather than non-significant trailing bits.
+ */
+function swapBase64UrlChar(s: string, index: number): string {
+  const c = s[index];
+  const replacement = c === "A" ? "B" : "A";
+  return s.slice(0, index) + replacement + s.slice(index + 1);
 }

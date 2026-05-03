@@ -83,7 +83,7 @@ function normalizeKey(key: PublicKeyInput): Uint8Array {
     }
     const out = new Uint8Array(32);
     for (let i = 0; i < 32; i++) {
-      out[i] = parseInt(key.substr(i * 2, 2), 16);
+      out[i] = parseInt(key.substring(i * 2, i * 2 + 2), 16);
     }
     return out;
   }
@@ -102,6 +102,15 @@ function assertPayload(raw: unknown): LicensePayload {
   }
   if (r.tier !== "lifetime") {
     throw new LicenseError("BAD_PAYLOAD", `unknown tier: ${String(r.tier)}`);
+  }
+  // iat + updates_until must parse as real dates — otherwise downstream
+  // `new Date(updates_until).getTime()` becomes NaN, and the expired
+  // comparison silently evaluates to false (NaN > x is always false),
+  // which would treat any malformed-date token as "still under updates."
+  for (const field of ["iat", "updates_until"] as const) {
+    if (Number.isNaN(Date.parse(r[field] as string))) {
+      throw new LicenseError("BAD_PAYLOAD", `field "${field}" is not a parseable date`);
+    }
   }
   return {
     id: r.id as string,
