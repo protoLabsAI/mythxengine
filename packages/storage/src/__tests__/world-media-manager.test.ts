@@ -296,5 +296,199 @@ describe("WorldMediaManager", () => {
       expect(p1).toHaveLength(1);
       expect(p2).toHaveLength(1);
     });
+
+    it("sweeps pending entries with the same role tuple when a canonical write lands", async () => {
+      // A live regen mid-preview should discard the in-flight pending so
+      // the user doesn't end up with a stale preview shadowing the new
+      // canonical image.
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("preview", "preview.png", "portrait"),
+        Buffer.from("preview")
+      );
+      await manager.replaceByRole(
+        "pack-1",
+        entryWithRole("live", "live.png", "portrait"),
+        Buffer.from("live")
+      );
+
+      const all = await manager.listByEntity("pack-1", "npc", "captain-ravens", {
+        includePending: true,
+      });
+      expect(all).toHaveLength(1);
+      expect(all[0].id).toBe("live");
+      expect(all[0].pending).toBeFalsy();
+
+      const { readdir } = await import("fs/promises");
+      const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
+        f.endsWith(".png")
+      );
+      expect(files).toEqual(["live.png"]);
+    });
+  });
+
+  describe("pending entries", () => {
+    function entryWithRole(
+      id: string,
+      filename: string,
+      role: "portrait" | "scene" | "icon" | "banner",
+      overrides: Partial<MediaEntry> = {}
+    ): MediaEntry {
+      return makeEntry({
+        id,
+        filename,
+        entityType: "npc",
+        entityId: "captain-ravens",
+        role,
+        ...overrides,
+      });
+    }
+
+    it("saveAsPending stores entry with pending=true regardless of input flag", async () => {
+      await manager.saveAsPending(
+        "pack-1",
+        // Caller-provided pending=false must be ignored — saveAsPending
+        // is the only writer of pending entries and forces the flag.
+        entryWithRole("p", "p.png", "portrait", { pending: false }),
+        testBuffer
+      );
+      const got = await manager.getPending("pack-1", "npc", "captain-ravens", "portrait");
+      expect(got).not.toBeNull();
+      expect(got!.id).toBe("p");
+      expect(got!.pending).toBe(true);
+    });
+
+    it("listByEntity excludes pending by default but includes them with includePending", async () => {
+      await manager.save("pack-1", entryWithRole("live", "live.png", "portrait"), testBuffer);
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("preview", "preview.png", "portrait"),
+        testBuffer
+      );
+
+      const defaultList = await manager.listByEntity("pack-1", "npc", "captain-ravens");
+      expect(defaultList.map((e) => e.id)).toEqual(["live"]);
+
+      const withPending = await manager.listByEntity("pack-1", "npc", "captain-ravens", {
+        includePending: true,
+      });
+      expect(withPending.map((e) => e.id).sort()).toEqual(["live", "preview"]);
+    });
+
+    it("saveAsPending replaces a prior pending for the same role tuple", async () => {
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("first", "first.png", "portrait"),
+        Buffer.from("a")
+      );
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("second", "second.png", "portrait"),
+        Buffer.from("b")
+      );
+
+      const all = await manager.listByEntity("pack-1", "npc", "captain-ravens", {
+        includePending: true,
+      });
+      expect(all).toHaveLength(1);
+      expect(all[0].id).toBe("second");
+
+      const { readdir } = await import("fs/promises");
+      const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
+        f.endsWith(".png")
+      );
+      expect(files).toEqual(["second.png"]);
+    });
+
+    it("saveAsPending leaves an existing canonical untouched", async () => {
+      await manager.save("pack-1", entryWithRole("live", "live.png", "portrait"), testBuffer);
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("preview", "preview.png", "portrait"),
+        testBuffer
+      );
+
+      const list = await manager.listByEntity("pack-1", "npc", "captain-ravens");
+      expect(list.map((e) => e.id)).toEqual(["live"]);
+    });
+
+    it("promotePending swaps pending into canonical and sweeps prior canonical", async () => {
+      await manager.save(
+        "pack-1",
+        entryWithRole("live-old", "live-old.png", "portrait"),
+        Buffer.from("old")
+      );
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("preview", "preview.png", "portrait"),
+        Buffer.from("new")
+      );
+      const promoted = await manager.promotePending("pack-1", "npc", "captain-ravens", "portrait");
+      expect(promoted).not.toBeNull();
+      expect(promoted!.id).toBe("preview");
+      expect(promoted!.pending).toBe(false);
+
+      const list = await manager.listByEntity("pack-1", "npc", "captain-ravens");
+      expect(list).toHaveLength(1);
+      expect(list[0].id).toBe("preview");
+
+      const { readdir } = await import("fs/promises");
+      const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
+        f.endsWith(".png")
+      );
+      expect(files).toEqual(["preview.png"]);
+    });
+
+    it("promotePending returns null when no pending exists", async () => {
+      const result = await manager.promotePending("pack-1", "npc", "captain-ravens", "portrait");
+      expect(result).toBeNull();
+    });
+
+    it("discardPending removes the manifest entry and the file", async () => {
+      await manager.save("pack-1", entryWithRole("live", "live.png", "portrait"), testBuffer);
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("preview", "preview.png", "portrait"),
+        testBuffer
+      );
+      const discarded = await manager.discardPending("pack-1", "npc", "captain-ravens", "portrait");
+      expect(discarded).toBe(true);
+
+      const all = await manager.listByEntity("pack-1", "npc", "captain-ravens", {
+        includePending: true,
+      });
+      expect(all.map((e) => e.id)).toEqual(["live"]);
+
+      const { readdir } = await import("fs/promises");
+      const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
+        f.endsWith(".png")
+      );
+      expect(files).toEqual(["live.png"]);
+    });
+
+    it("discardPending returns false when there is no pending", async () => {
+      const discarded = await manager.discardPending("pack-1", "npc", "captain-ravens", "portrait");
+      expect(discarded).toBe(false);
+    });
+
+    it("getPending isolates by role tuple", async () => {
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("portrait-preview", "p.png", "portrait"),
+        testBuffer
+      );
+      await manager.saveAsPending(
+        "pack-1",
+        entryWithRole("scene-preview", "s.png", "scene"),
+        testBuffer
+      );
+
+      const portrait = await manager.getPending("pack-1", "npc", "captain-ravens", "portrait");
+      const scene = await manager.getPending("pack-1", "npc", "captain-ravens", "scene");
+      const icon = await manager.getPending("pack-1", "npc", "captain-ravens", "icon");
+      expect(portrait?.id).toBe("portrait-preview");
+      expect(scene?.id).toBe("scene-preview");
+      expect(icon).toBeNull();
+    });
   });
 });
