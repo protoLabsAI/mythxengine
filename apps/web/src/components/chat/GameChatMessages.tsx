@@ -380,15 +380,15 @@ function renderDisplayTool(
 
 // ─── Set of known display tools ─────────────────────────────────────────────
 
+// Display tools the agent calls explicitly via show*. Five entries
+// (showCharacterUpdate, showStressChange, showClockTick, showRestResult,
+// showInventoryChange) were removed in PR #318 — their cards are now
+// auto-rendered from the underlying server tool's output (see
+// SERVER_DISPLAY_TOOLS + renderServerDisplayTool below).
 const DISPLAY_TOOLS = new Set([
   "showDiceRoll",
   "showTestOutcome",
   "showAttackResult",
-  "showCharacterUpdate",
-  "showStressChange",
-  "showClockTick",
-  "showRestResult",
-  "showInventoryChange",
   "showSceneImage",
   "showPortrait",
   "showItemArt",
@@ -396,8 +396,23 @@ const DISPLAY_TOOLS = new Set([
 ]);
 
 // ─── Server tools that auto-render cards from their output ─────────────────
+//
+// Promoting a server tool here removes the need for a paired `show*` client
+// tool — the agent calls one tool instead of two, and the "agent forgot to
+// call show*" failure mode disappears. Add a mapping in
+// `renderServerDisplayTool()` below when you add a new entry.
 
-const SERVER_DISPLAY_TOOLS = new Set(["roll_test", "attack"]);
+const SERVER_DISPLAY_TOOLS = new Set([
+  "roll_test",
+  "attack",
+  "tick_clock",
+  "update_character",
+  "buy_item",
+  "sell_item",
+  "take_rest",
+  "push_roll",
+  "resist_consequence",
+]);
 
 // ─── Server Tool Auto-Display (render card from tool output) ───────────────
 
@@ -436,6 +451,109 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
           defenderMaxHp={defenderHp?.max ?? 0}
           defeated={output.defeated as boolean}
           status="complete"
+        />
+      );
+    }
+    case "tick_clock": {
+      // tick_clock returns either an "advanced" payload (previousStage +
+      // currentStage) or a "doom" payload (clockRemoved). Render only the
+      // common advanced case here — doom carries its own narrative the
+      // agent prose handles.
+      const previousStage = output.previousStage as { index: number; name: string } | undefined;
+      const currentStage = output.currentStage as
+        | { index: number; name: string; description?: string; narrative?: string }
+        | undefined;
+      const stagesRemaining = output.stagesRemaining as number | undefined;
+      if (!previousStage || !currentStage) return null;
+      const totalSegments = currentStage.index + 1 + (stagesRemaining ?? 0);
+      return (
+        <ClockTickCard
+          clockName={currentStage.name}
+          previousFilled={previousStage.index + 1}
+          newFilled={currentStage.index + 1}
+          totalSegments={totalSegments}
+          type="countdown"
+          reason={currentStage.narrative ?? currentStage.description}
+        />
+      );
+    }
+    case "update_character": {
+      const changes = (output.changes ?? []) as string[];
+      const currentState = output.currentState as
+        | {
+            hp?: { current?: number; max?: number };
+            conditions?: string[];
+          }
+        | undefined;
+      return (
+        <CharacterUpdateCard
+          characterName={output.character as string}
+          changes={changes}
+          currentHp={currentState?.hp?.current}
+          maxHp={currentState?.hp?.max}
+          conditionsAdded={currentState?.conditions ?? []}
+        />
+      );
+    }
+    case "buy_item":
+    case "sell_item": {
+      // Both share the same output shape: `purchased`/`sold` slot + `gold`
+      // delta. Direction toggles the `acquired` flag on the card.
+      const acquired = toolName === "buy_item";
+      const item = (output.purchased ?? output.sold) as
+        | { name: string; quantity: number; totalCost?: number; totalEarned?: number }
+        | undefined;
+      const gold = output.gold as { current: number; spent?: number; earned?: number } | undefined;
+      if (!item) return null;
+      const goldChange = acquired ? -(item.totalCost ?? 0) : (item.totalEarned ?? 0);
+      return (
+        <InventoryChangeCard
+          characterName={(output.character ?? "") as string}
+          itemName={item.name}
+          acquired={acquired}
+          quantity={item.quantity}
+          goldChange={goldChange}
+          currentGold={gold?.current}
+        />
+      );
+    }
+    case "take_rest": {
+      const results = (output.results ?? []) as CharacterRestDisplay[];
+      return (
+        <RestResultCard
+          restType={output.restType as RestResultCardProps["restType"]}
+          durationHours={output.durationHours as number}
+          timeAdvanced={output.timeAdvanced as number}
+          results={results}
+          message={output.message as string | undefined}
+        />
+      );
+    }
+    case "push_roll":
+    case "resist_consequence": {
+      // Both bump stress; output shape is similar but the field names
+      // differ (push uses `stress.previous/current`, resist uses
+      // `stress.current` only). Coalesce both into the card's expected
+      // before/after.
+      const stress = output.stress as
+        | { previous?: number; current?: number; max?: number; cost?: number }
+        | undefined;
+      if (!stress || stress.current === undefined || stress.max === undefined) return null;
+      const previousStress = stress.previous ?? Math.max(0, stress.current - (stress.cost ?? 0));
+      const characterName = (output.characterName ?? output.character ?? "") as string;
+      const reason =
+        toolName === "push_roll"
+          ? `Pushed: +${(output.bonus as number) ?? 0} bonus`
+          : `Resisted: ${output.consequence as string}`;
+      return (
+        <StressChangeCard
+          characterName={characterName}
+          previousStress={previousStress}
+          newStress={stress.current}
+          maxStress={stress.max}
+          reason={reason}
+          traumaTriggered={output.traumaTriggered as boolean | undefined}
+          traumaType={(output.trauma ?? output.traumaNote) as string | undefined}
         />
       );
     }

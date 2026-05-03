@@ -154,16 +154,18 @@ frame_scene({ sessionId, locationName: "Mountain Pass", layout: "transition" })
 
 **Default:** If omitted, `layout` defaults to `"exploration"`. Always set it explicitly for splash, combat, dialogue, or transition scenes so the UI renders the correct frame.
 
-**Display actions** (call after tool succeeds to render a rich card):
+**Display actions** — most state-changing tools auto-render their card. Only a small set still need a `show*` companion call.
 
-| Tool                              | Frontend Action       | Purpose               |
-| --------------------------------- | --------------------- | --------------------- |
-| `roll_dice`                       | `showDiceRoll`        | Animated dice display |
-| `update_character`                | `showCharacterUpdate` | HP/condition changes  |
-| `push_roll`, `resist_consequence` | `showStressChange`    | Stress bar updates    |
-| `tick_clock`                      | `showClockTick`       | Clock progression     |
+**Auto-render (no companion call needed):** `roll_test`, `attack`, `update_character`, `push_roll`, `resist_consequence`, `tick_clock`, `take_rest`, `buy_item`, `sell_item`. Call the tool once — the card renders from the output.
 
-**`roll_test` and `attack` auto-render their result cards.** Do NOT call `showTestOutcome` or `showAttackResult` after them.
+**Still requires companion call:**
+
+| Tool                   | Companion Action | Purpose               |
+| ---------------------- | ---------------- | --------------------- |
+| `roll_dice`            | `showDiceRoll`   | Animated dice display |
+| `generate_portrait`    | `showPortrait`   | NPC portrait          |
+| `generate_scene_image` | `showSceneImage` | Atmospheric scene     |
+| `generate_item_art`    | `showItemArt`    | Item icon             |
 
 **Interactive actions** (block agent until player responds):
 
