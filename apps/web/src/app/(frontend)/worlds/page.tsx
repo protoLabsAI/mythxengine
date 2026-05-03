@@ -1,16 +1,16 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import WorldsClient from "./WorldsClient";
-import { GameMenuLayout } from "@/components/layouts";
+import { AppShell } from "@/components/layouts";
 import { flags } from "@/lib/flags";
 
 /**
  * Loading fallback for WorldsClient
- * Uses GameMenuLayout for consistent viewport during loading
+ * Uses AppShell for consistent viewport during loading
  */
 function WorldsLoadingSkeleton() {
   return (
-    <GameMenuLayout preset="retro" frameVariant="simple">
+    <AppShell>
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header skeleton */}
         <div className="px-4 py-3 flex items-center justify-between border-b-4 border-[var(--primary)] bg-[var(--surface)]">
@@ -63,7 +63,7 @@ function WorldsLoadingSkeleton() {
           </div>
         </div>
       </div>
-    </GameMenuLayout>
+    </AppShell>
   );
 }
 
@@ -71,7 +71,7 @@ function WorldsLoadingSkeleton() {
  * WorldsPage - Server component for the worlds library
  *
  * World map/selection screen for browsing and filtering world packs.
- * Uses GameMenuLayout for viewport constraints.
+ * Uses AppShell for viewport constraints.
  */
 export default function WorldsPage() {
   if (!flags.dev) redirect("/play");

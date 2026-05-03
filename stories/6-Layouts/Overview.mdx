@@ -15,9 +15,9 @@ The recommended nesting order for game layouts:
 GameSessionLayout → SplitLayout → content
 ```
 
-**For menu/navigation screens:**
+**For top-level routes (menus, hubs, editor screens):**
 ```
-GameMenuLayout → content
+AppShell → AppBar → main → content
 ```
 
 **Manual composition (advanced):**
@@ -52,28 +52,39 @@ import { GameSessionLayout } from "@/components/layouts";
 </GameSessionLayout>
 ```
 
-### GameMenuLayout
+### AppShell + AppBar
 
-Pre-composed wrapper for menu and navigation screens. Simpler than GameSessionLayout.
+The universal 4:3 chrome wrapper for every primary route. AppShell composes
+GameViewport (retro preset, 1280×960) + ScreenFrame; AppBar provides the
+breadcrumb chain + right-side action slot that lives at the top of every
+shell.
 
 **When to use:**
-- Home/title screen
+- Home/title screen (AppShell, no AppBar — title is the page identity)
 - Dashboard/status screen
-- Play hub/lobby
-- World browser
-- Character creation wizards
+- Play hub
+- World library + world editor
+- Generate / solo wizard / image-gen test pages
 
 ```tsx
-import { GameMenuLayout } from "@/components/layouts";
+import { AppShell, AppBar } from "@/components/layouts";
 
-<GameMenuLayout
-  preset="standard"       // viewport preset
-  screenEffect="vignette" // subtle effect
-  frameVariant="ornate"   // decorative border
->
-  <TitleScreen />
-</GameMenuLayout>
+<AppShell frameVariant="simple" effect="vignette">
+  <AppBar
+    breadcrumbs={[
+      { label: "Home", href: "/" },
+      { label: "Worlds", href: "/worlds" },
+      { label: world.name },
+    ]}
+    actions={<StartSessionButton />}
+  />
+  <main className="flex-1 min-h-0 overflow-hidden">
+    <WorldBrowser ... />
+  </main>
+</AppShell>
 ```
+
+See the AppShell + AppBar story files for the full props matrix.
 
 ## Core Components
 

@@ -17,12 +17,6 @@ export type { SplitLayoutProps } from "./SplitLayout";
 export { GameSessionLayout } from "./GameSessionLayout";
 export type { GameSessionLayoutProps } from "./GameSessionLayout";
 
-export { GameMenuLayout } from "./GameMenuLayout";
-export type { GameMenuLayoutProps } from "./GameMenuLayout";
-
-export { PageHeader } from "./PageHeader";
-export type { PageHeaderProps, NavLink } from "./PageHeader";
-
 export { AppShell } from "./AppShell";
 export type { AppShellProps } from "./AppShell";
 
