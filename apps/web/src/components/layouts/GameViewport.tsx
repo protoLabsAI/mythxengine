@@ -23,10 +23,12 @@ export const viewportPresets = {
     aspectRatio: "16:9" as const,
   },
   /** Classic retro 4:3 — authentic 16-bit feel. The canonical app
-   * viewport size. Sizing variants (sm/md/lg) deferred post-MVP. */
+   * viewport size. Sized to fit the Tauri window's 960×720 minimum
+   * with a small bezel, so the 4:3 frame actually renders inside
+   * the desktop shell instead of falling back to mobile mode. */
   retro: {
-    maxWidth: 1280,
-    maxHeight: 960,
+    maxWidth: 1024,
+    maxHeight: 768,
     aspectRatio: "4:3" as const,
   },
   /** Compact - for embedded or windowed use */
@@ -125,16 +127,17 @@ export function GameViewport({
     >
       {aspectPadding ? (
         <>
-          {/* Mobile + tablet: full-screen, no aspect ratio constraint.
-              The 4:3 frame only kicks in on lg+ where there's room
-              to render it without squashing the content. */}
+          {/* Mobile only: full-screen, no aspect ratio constraint.
+              The 4:3 frame kicks in at sm+ so the desktop Tauri
+              window (min 960×720) renders inside the frame instead
+              of falling back to mobile mode. */}
           <div
-            className={cn("lg:hidden h-full w-full overflow-hidden", frameClasses[frameVariant])}
+            className={cn("sm:hidden h-full w-full overflow-hidden", frameClasses[frameVariant])}
           >
             {children}
           </div>
-          {/* Desktop (lg+): aspect ratio box technique for fixed ratios */}
-          <div style={viewportStyle} className="relative hidden lg:block">
+          {/* Desktop (sm+): aspect ratio box technique for fixed ratios */}
+          <div style={viewportStyle} className="relative hidden sm:block">
             <div style={{ paddingBottom: aspectPadding }} className="relative w-full">
               <div className={cn("absolute inset-0 overflow-hidden", frameClasses[frameVariant])}>
                 {children}
