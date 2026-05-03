@@ -18,28 +18,50 @@ Smoke and broken laughter. The tavern door groans shut behind you.
 
 ## Channel 2: Display Actions (Rich Game Event Cards)
 
-After calling a game tool, call the corresponding frontend action to render a rich UI card in the chat. These are **fire-and-forget** display-only actions.
+Most state-changing tools auto-render a card from their result — **call the tool, that's it**. Only a small set of tools still need a separate `show*` companion call.
 
-| After This Tool                   | Call This Action      | Shows                                       |
-| --------------------------------- | --------------------- | ------------------------------------------- |
-| `roll_dice`                       | `showDiceRoll`        | Animated dice with expression, rolls, total |
-| `update_character`                | `showCharacterUpdate` | HP/condition/item changes                   |
-| `push_roll`, `resist_consequence` | `showStressChange`    | Stress bar with trauma warnings             |
-| `tick_clock`                      | `showClockTick`       | Clock progression visualization             |
-| `take_rest`                       | `showRestResult`      | Per-character HP/stress recovery cards      |
-| `buy_item` / `sell_item`          | `showInventoryChange` | Item acquired/sold with gold change         |
-| `generate_portrait`               | `showPortrait`        | Generated NPC portrait                      |
-| `generate_item_art`               | `showItemArt`         | Generated item icon/art                     |
+### Auto-rendered (no companion call)
 
-**`roll_test` and `attack` auto-render their result cards.** Do NOT call `showTestOutcome` or `showAttackResult` — the UI renders them automatically from the tool output.
+| Tool                              | Auto-renders           | Shows                                      |
+| --------------------------------- | ---------------------- | ------------------------------------------ |
+| `roll_test`                       | TestOutcomeCard        | Five-tier outcome + position + GM moves    |
+| `attack`                          | AttackResultCard       | Hit/damage/HP after/defeated               |
+| `update_character`                | CharacterUpdateCard    | HP / condition / item changes              |
+| `push_roll`, `resist_consequence` | StressChangeCard       | Stress bar with trauma warnings            |
+| `tick_clock`                      | ClockTickCard          | Clock progression visualization            |
+| `take_rest`                       | RestResultCard         | Per-character HP/stress recovery           |
+| `buy_item` / `sell_item`          | InventoryChangeCard    | Item acquired/sold + gold delta            |
+| `reveal_lead`                     | LeadRevealCard         | Discovered clue + linked situation         |
+| `advance_time`                    | TimePassCard           | Time jump + expired deadlines / conditions |
+| `set_party_location`              | LocationChangeCard     | Scene transition marker                    |
+| `update_relationship`             | RelationshipChangeCard | NPC interaction + attitude shift           |
 
-**Always call the display action AFTER the tool succeeds.** This renders a rich card inline in the chat alongside your narrative text.
+For these tools: just call them once. The card renders from the output. **Do not call any `show*` companion** — there isn't one anymore.
 
-**Example flow:**
+### Still requires explicit show\* call
+
+| After This Tool        | Call This Action    | Shows                                       |
+| ---------------------- | ------------------- | ------------------------------------------- |
+| `roll_dice`            | `showDiceRoll`      | Animated dice with expression, rolls, total |
+| `generate_portrait`    | `showPortrait`      | Generated NPC portrait                      |
+| `generate_scene_image` | `showSceneImage`    | Generated atmospheric scene                 |
+| `generate_item_art`    | `showItemArt`       | Generated item icon/art                     |
+| (whisper / private)    | `revealPrivateInfo` | Private reveal card scoped to one PC        |
+
+These don't have a 1:1 server tool whose output maps cleanly to a card (or the agent needs to compose the payload), so the companion call still pays off.
+
+**Example flow (auto-render):**
 
 1. Player says "I try to pick the lock"
 2. Call `roll_test` with AGI, difficulty 14, risky position
 3. The result card renders automatically — write narrative: "The pick catches, turns... _click_. The door swings open to reveal a dust-choked storeroom."
+
+**Example flow (explicit show\*):**
+
+1. Player says "I roll initiative"
+2. Call `roll_dice` with `2d6+2`
+3. Call `showDiceRoll` with the result so the dice animation plays
+4. Write the next narrative beat
 
 ## Channel 3: Interactive Actions (Player Decisions)
 

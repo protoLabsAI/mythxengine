@@ -25,6 +25,10 @@ import type { RestResultCardProps } from "@/components/game-events/RestResultCar
 import { InventoryChangeCard } from "@/components/game-events/InventoryChangeCard";
 import { ImageCard } from "@/components/game-events/ImageCard";
 import { PrivateRevealCard } from "@/components/game-events/PrivateRevealCard";
+import { LeadRevealCard } from "@/components/game-events/LeadRevealCard";
+import { TimePassCard } from "@/components/game-events/TimePassCard";
+import { LocationChangeCard } from "@/components/game-events/LocationChangeCard";
+import { RelationshipChangeCard } from "@/components/game-events/RelationshipChangeCard";
 
 // Interactive stage/form components
 import { DialogueStage } from "@/components/stage/DialogueStage";
@@ -380,15 +384,15 @@ function renderDisplayTool(
 
 // ─── Set of known display tools ─────────────────────────────────────────────
 
+// Display tools the agent calls explicitly via show*. Five entries
+// (showCharacterUpdate, showStressChange, showClockTick, showRestResult,
+// showInventoryChange) were removed in PR #318 — their cards are now
+// auto-rendered from the underlying server tool's output (see
+// SERVER_DISPLAY_TOOLS + renderServerDisplayTool below).
 const DISPLAY_TOOLS = new Set([
   "showDiceRoll",
   "showTestOutcome",
   "showAttackResult",
-  "showCharacterUpdate",
-  "showStressChange",
-  "showClockTick",
-  "showRestResult",
-  "showInventoryChange",
   "showSceneImage",
   "showPortrait",
   "showItemArt",
@@ -396,8 +400,28 @@ const DISPLAY_TOOLS = new Set([
 ]);
 
 // ─── Server tools that auto-render cards from their output ─────────────────
+//
+// Promoting a server tool here removes the need for a paired `show*` client
+// tool — the agent calls one tool instead of two, and the "agent forgot to
+// call show*" failure mode disappears. Add a mapping in
+// `renderServerDisplayTool()` below when you add a new entry.
 
-const SERVER_DISPLAY_TOOLS = new Set(["roll_test", "attack"]);
+const SERVER_DISPLAY_TOOLS = new Set([
+  "roll_test",
+  "attack",
+  "tick_clock",
+  "update_character",
+  "buy_item",
+  "sell_item",
+  "take_rest",
+  "push_roll",
+  "resist_consequence",
+  // PR #319: silent-state-change gaps closed by auto-rendered cards
+  "reveal_lead",
+  "advance_time",
+  "set_party_location",
+  "update_relationship",
+]);
 
 // ─── Server Tool Auto-Display (render card from tool output) ───────────────
 
@@ -436,6 +460,188 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
           defenderMaxHp={defenderHp?.max ?? 0}
           defeated={output.defeated as boolean}
           status="complete"
+        />
+      );
+    }
+    case "tick_clock": {
+      // tick_clock returns either an "advanced" payload (previousStage +
+      // currentStage) or a "doom" payload (clockRemoved). Render only the
+      // common advanced case here — doom carries its own narrative the
+      // agent prose handles.
+      const previousStage = output.previousStage as { index: number; name: string } | undefined;
+      const currentStage = output.currentStage as
+        | { index: number; name: string; description?: string; narrative?: string }
+        | undefined;
+      const stagesRemaining = output.stagesRemaining as number | undefined;
+      if (!previousStage || !currentStage) return null;
+      const totalSegments = currentStage.index + 1 + (stagesRemaining ?? 0);
+      return (
+        <ClockTickCard
+          clockName={currentStage.name}
+          previousFilled={previousStage.index + 1}
+          newFilled={currentStage.index + 1}
+          totalSegments={totalSegments}
+          type="countdown"
+          reason={currentStage.narrative ?? currentStage.description}
+        />
+      );
+    }
+    case "update_character": {
+      const changes = (output.changes ?? []) as string[];
+      const currentState = output.currentState as
+        | {
+            hp?: { current?: number; max?: number };
+            conditions?: string[];
+          }
+        | undefined;
+      return (
+        <CharacterUpdateCard
+          characterName={output.character as string}
+          changes={changes}
+          currentHp={currentState?.hp?.current}
+          maxHp={currentState?.hp?.max}
+          conditionsAdded={currentState?.conditions ?? []}
+        />
+      );
+    }
+    case "buy_item":
+    case "sell_item": {
+      // Both share the same output shape: `purchased`/`sold` slot + `gold`
+      // delta. Direction toggles the `acquired` flag on the card.
+      const acquired = toolName === "buy_item";
+      const item = (output.purchased ?? output.sold) as
+        | { name: string; quantity: number; totalCost?: number; totalEarned?: number }
+        | undefined;
+      const gold = output.gold as { current: number; spent?: number; earned?: number } | undefined;
+      if (!item) return null;
+      const goldChange = acquired ? -(item.totalCost ?? 0) : (item.totalEarned ?? 0);
+      return (
+        <InventoryChangeCard
+          characterName={(output.character ?? "") as string}
+          itemName={item.name}
+          acquired={acquired}
+          quantity={item.quantity}
+          goldChange={goldChange}
+          currentGold={gold?.current}
+        />
+      );
+    }
+    case "take_rest": {
+      const results = (output.results ?? []) as CharacterRestDisplay[];
+      return (
+        <RestResultCard
+          restType={output.restType as RestResultCardProps["restType"]}
+          durationHours={output.durationHours as number}
+          timeAdvanced={output.timeAdvanced as number}
+          results={results}
+          message={output.message as string | undefined}
+        />
+      );
+    }
+    case "reveal_lead": {
+      const lead = output.lead as
+        | {
+            information: string;
+            targetSituation?: { name?: string };
+          }
+        | undefined;
+      if (!lead) return null;
+      return (
+        <LeadRevealCard
+          information={lead.information}
+          targetSituationName={lead.targetSituation?.name ?? "Unknown situation"}
+          discoveryMethod={output.discoveryMethod as string | undefined}
+          discoveredAt={output.discoveredAt as string | undefined}
+          totalDiscovered={output.totalDiscovered as number | undefined}
+        />
+      );
+    }
+    case "advance_time": {
+      const previous = output.previous as { formatted?: string } | undefined;
+      const current = output.current as { formatted?: string } | undefined;
+      const advanced = output.advanced as number | undefined;
+      if (!previous?.formatted || !current?.formatted || advanced === undefined) return null;
+      return (
+        <TimePassCard
+          previousFormatted={previous.formatted}
+          currentFormatted={current.formatted}
+          minutesAdvanced={advanced}
+          expiredDeadlines={output.expiredDeadlines as Array<{ name: string }> | undefined}
+          approachingDeadlines={
+            output.approachingDeadlines as
+              | Array<{ name: string; minutesRemaining?: number }>
+              | undefined
+          }
+          expiredConditions={
+            output.expiredConditions as
+              | Array<{ characterName: string; conditionName: string }>
+              | undefined
+          }
+        />
+      );
+    }
+    case "set_party_location": {
+      const locationName = output.locationName as string | undefined;
+      const previousLocationId = output.previousLocationId as string | undefined;
+      // The tool returns previousLocationId but not previousLocationName —
+      // when omitted the card just shows the new location without the
+      // line-through "from X" portion.
+      if (!locationName) return null;
+      return (
+        <LocationChangeCard
+          locationName={locationName}
+          // No previousLocationName field on the tool output; drop the
+          // "from X →" prefix when only the id is available.
+          previousLocationName={previousLocationId ? undefined : undefined}
+        />
+      );
+    }
+    case "update_relationship": {
+      const npcName = output.npcName as string | undefined;
+      const interaction = output.interaction as string | undefined;
+      const impact = output.impact as string | undefined;
+      if (!npcName || !interaction || !impact) return null;
+      return (
+        <RelationshipChangeCard
+          npcName={npcName}
+          interaction={interaction}
+          impact={impact}
+          attitudeChange={
+            output.attitudeChange as
+              | { from: string; to: string; summary: string }
+              | null
+              | undefined
+          }
+          currentAttitude={output.currentAttitude as { level: string; summary: string } | undefined}
+          totalInteractions={output.totalInteractions as number | undefined}
+        />
+      );
+    }
+    case "push_roll":
+    case "resist_consequence": {
+      // Both bump stress; output shape is similar but the field names
+      // differ (push uses `stress.previous/current`, resist uses
+      // `stress.current` only). Coalesce both into the card's expected
+      // before/after.
+      const stress = output.stress as
+        | { previous?: number; current?: number; max?: number; cost?: number }
+        | undefined;
+      if (!stress || stress.current === undefined || stress.max === undefined) return null;
+      const previousStress = stress.previous ?? Math.max(0, stress.current - (stress.cost ?? 0));
+      const characterName = (output.characterName ?? output.character ?? "") as string;
+      const reason =
+        toolName === "push_roll"
+          ? `Pushed: +${(output.bonus as number) ?? 0} bonus`
+          : `Resisted: ${output.consequence as string}`;
+      return (
+        <StressChangeCard
+          characterName={characterName}
+          previousStress={previousStress}
+          newStress={stress.current}
+          maxStress={stress.max}
+          reason={reason}
+          traumaTriggered={output.traumaTriggered as boolean | undefined}
+          traumaType={(output.trauma ?? output.traumaNote) as string | undefined}
         />
       );
     }
@@ -1107,8 +1313,16 @@ function MessageRenderer({
       const output =
         "output" in dynamicPart ? (dynamicPart as { output?: unknown }).output : undefined;
 
-      // Only render known display/interactive tools
-      if (DISPLAY_TOOLS.has(toolName) || INTERACTIVE_TOOLS.has(toolName)) {
+      // Render explicit display tools (agent calls show*), interactive
+      // tools (stream-pausing forms), and server-display tools (server
+      // tools whose output auto-renders a card via renderServerDisplayTool).
+      // Without SERVER_DISPLAY_TOOLS in this condition the auto-render
+      // branch in ToolPartRenderer never gets reached.
+      if (
+        DISPLAY_TOOLS.has(toolName) ||
+        INTERACTIVE_TOOLS.has(toolName) ||
+        SERVER_DISPLAY_TOOLS.has(toolName)
+      ) {
         hasVisibleContent = true;
         renderedParts.push(
           <ToolPartRenderer
@@ -1124,7 +1338,8 @@ function MessageRenderer({
           />
         );
       }
-      // Server-side tools (roll_dice, attack, etc.) are intentionally not rendered
+      // Other server-side tools (lookups, world-pack reads, etc.) are
+      // intentionally not rendered — they're internal-only.
     }
     // Skip step-start, reasoning, source, and other non-visual parts
   }

@@ -44,8 +44,8 @@ showShop({
 
 **Handling shop responses:**
 
-- `{ action: "buy", itemId, itemName, price }` → call `buy_item` tool, then `showInventoryChange({ acquired: true, goldChange: price })`
-- `{ action: "sell", inventoryItemId, itemName, sellPrice }` → call `sell_item` tool, then `showInventoryChange({ acquired: false, goldChange: sellPrice })`
+- `{ action: "buy", itemId, itemName, price }` → call `buy_item` tool. The InventoryChangeCard auto-renders from the tool output.
+- `{ action: "sell", inventoryItemId, itemName, sellPrice }` → call `sell_item` tool. Same — auto-renders.
 - `{ action: "leave" }` → return to dialogue or narrative
 
 **Typical flow:**
@@ -80,24 +80,13 @@ When the party rests:
 - In the middle of combat or a tense scene
 - If the location is unsafe (warn the player first)
 
-**After rest, show results:**
-After calling `take_rest`, call `showRestResult` with the tool output to render per-character recovery cards:
-
-```
-showRestResult({
-  restType: result.restType,
-  durationHours: result.durationHours,
-  results: result.results,    // per-character HP/stress recovery
-  timeAdvanced: result.timeAdvanced,
-  message: result.message
-})
-```
+**After rest:** the RestResultCard auto-renders from the tool output — call `take_rest` once and continue narrative. No companion call.
 
 **Typical flow:**
 
 ```
 Combat ends → assess party status → suggest rest →
-take_rest("long") → showRestResult(result) → narrative continues
+take_rest("long") → narrative continues
 ```
 
 ## Dialogue Flow

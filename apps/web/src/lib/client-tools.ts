@@ -86,90 +86,13 @@ export function getClientTools(): ToolSet {
       execute: async (args) => args,
     }),
 
-    showCharacterUpdate: tool({
-      description:
-        "Display a character change card. Call after update_character to show HP/condition/item changes.",
-      inputSchema: z.object({
-        characterName: z.string().describe("Character name"),
-        changes: z.array(z.string()).describe("Summary of changes"),
-        hpChange: z.number().optional().describe("HP change amount"),
-        currentHp: z.number().optional().describe("Current HP after change"),
-        maxHp: z.number().optional().describe("Max HP"),
-        conditionsAdded: z.array(z.string()).optional(),
-        conditionsRemoved: z.array(z.string()).optional(),
-        itemsAdded: z.array(z.string()).optional(),
-        itemsRemoved: z.array(z.string()).optional(),
-      }),
-      execute: async (args) => args,
-    }),
-
-    showStressChange: tool({
-      description: "Display a stress change card. Call after push_roll or resist_consequence.",
-      inputSchema: z.object({
-        characterName: z.string().describe("Character name"),
-        previousStress: z.number().describe("Stress before change"),
-        newStress: z.number().describe("Stress after change"),
-        maxStress: z.number().describe("Maximum stress"),
-        reason: z.string().describe("Reason for stress change"),
-        traumaTriggered: z.boolean().optional(),
-        traumaType: z.string().optional(),
-      }),
-      execute: async (args) => args,
-    }),
-
-    showClockTick: tool({
-      description: "Display a clock progression card. Call after tick_clock.",
-      inputSchema: z.object({
-        clockName: z.string().describe("Clock name"),
-        previousFilled: z.number().describe("Segments filled before"),
-        newFilled: z.number().describe("Segments filled after"),
-        totalSegments: z.number().describe("Total segments"),
-        type: z.enum(["countdown", "progress"]).describe("Clock type"),
-        reason: z.string().optional(),
-        completed: z.boolean().optional(),
-        triggerEffect: z.string().optional(),
-      }),
-      execute: async (args) => args,
-    }),
-
-    showRestResult: tool({
-      description: "Display a rest recovery card. Call after take_rest.",
-      inputSchema: z.object({
-        restType: z.enum(["short", "long"]).describe("Rest type"),
-        durationHours: z.number().describe("Rest duration in hours"),
-        results: z
-          .array(
-            z.object({
-              characterName: z.string(),
-              hpRecovered: z.number(),
-              hpBefore: z.number(),
-              hpAfter: z.number(),
-              hpMax: z.number(),
-              stressRecovered: z.number(),
-              stressBefore: z.number(),
-              stressAfter: z.number(),
-              conditionsCleared: z.array(z.string()),
-            })
-          )
-          .describe("Per-character recovery details"),
-        timeAdvanced: z.number().describe("Minutes of game time advanced"),
-        message: z.string().optional(),
-      }),
-      execute: async (args) => args,
-    }),
-
-    showInventoryChange: tool({
-      description: "Display an inventory change card. Call after buy_item or sell_item.",
-      inputSchema: z.object({
-        characterName: z.string().describe("Character name"),
-        itemName: z.string().describe("Item name"),
-        acquired: z.boolean().describe("True if acquired, false if lost/sold"),
-        quantity: z.number().describe("Quantity changed"),
-        goldChange: z.number().optional(),
-        currentGold: z.number().optional(),
-      }),
-      execute: async (args) => args,
-    }),
+    // showCharacterUpdate / showStressChange / showClockTick / showRestResult /
+    // showInventoryChange were promoted to server-display in PR #318. Their
+    // server tools (update_character / push_roll / resist_consequence /
+    // tick_clock / take_rest / buy_item / sell_item) auto-render the matching
+    // card from output via renderServerDisplayTool() in GameChatMessages.tsx.
+    // The agent calls one tool instead of two, and the "agent forgot to call
+    // show*" failure mode disappears.
 
     showSceneImage: tool({
       description: "Display a generated scene image. Call after generate_scene_image.",
