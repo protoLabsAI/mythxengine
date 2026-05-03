@@ -6,7 +6,7 @@ import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
-import { GameMenuLayout, PageHeader } from "@/components/layouts";
+import { AppShell, AppBar } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { GenerateInput } from "@/components/generate/generate-input";
 import { SuggestionBadges } from "@/components/generate/suggestion-badges";
@@ -30,7 +30,7 @@ const SUGGESTIONS = [
  * GeneratePage - World Forge
  *
  * Retro game-style world generation screen.
- * Uses GameMenuLayout for viewport constraints.
+ * Wrapped in AppShell + AppBar for the universal 4:3 chrome (#296).
  *
  * Layout:
  * ```
@@ -197,22 +197,21 @@ export default function GeneratePageClient() {
       progress.phase !== "complete");
 
   return (
-    <GameMenuLayout preset="retro" frameVariant="ornate" screenEffect="vignette">
-      <div className="h-full flex flex-col overflow-hidden">
-        <PageHeader
-          title="WORLD FORGE"
-          icon="ui-star"
-          borderColor="var(--accent)"
-          nav={[
-            { label: "MENU", href: "/" },
-            { label: "WORLDS", href: "/worlds" },
-          ]}
-        />
-
-        {/* Main Content */}
+    <AppShell>
+      <AppBar
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "Worlds", href: "/worlds" },
+          { label: "Generate" },
+        ]}
+      />
+      {/* Main workspace — single-column form fills the remaining frame.
+          The page is a wizard so there are no per-state actions in the
+          AppBar; the body holds its own forge button. */}
+      <main className="flex-1 min-h-0 overflow-hidden">
         <ScrollArea
           variant="pixel"
-          className="flex-1 p-6 flex flex-col items-center justify-center"
+          className="h-full p-6 flex flex-col items-center justify-center"
         >
           <div className="w-full max-w-xl">
             {/* Title + Input — hidden during generation */}
@@ -391,8 +390,8 @@ export default function GeneratePageClient() {
             ) : null}
           </div>
         </ScrollArea>
-      </div>
-    </GameMenuLayout>
+      </main>
+    </AppShell>
   );
 }
 
