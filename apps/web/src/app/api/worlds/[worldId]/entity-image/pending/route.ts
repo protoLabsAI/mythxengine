@@ -8,8 +8,16 @@ import {
   ENTITY_IMAGE_ROLE,
 } from "@/lib/entity-image-gen";
 
+// Both query params validated through Zod so the boundary contract is
+// in one typed step. `required_error` covers null inputs (missing
+// param) — `min(1)` alone produces a generic invalid-type message
+// when the value is absent rather than empty.
 const QuerySchema = z.object({
-  entityId: z.string().min(1, "`entityId` query param is required"),
+  type: z.string({ required_error: "`type` query param is required" }),
+  entityId: z
+    .string({ required_error: "`entityId` query param is required" })
+    .trim()
+    .min(1, "`entityId` query param is required"),
 });
 
 /**
@@ -34,7 +42,21 @@ const QuerySchema = z.object({
  */
 function parseQuery(request: Request) {
   const { searchParams } = new URL(request.url);
-  const rawType = searchParams.get("type");
+  const queryParsed = QuerySchema.safeParse({
+    type: searchParams.get("type"),
+    entityId: searchParams.get("entityId"),
+  });
+  if (!queryParsed.success) {
+    return {
+      error: { error: queryParsed.error.issues[0]?.message ?? "Invalid query" },
+      status: 400 as const,
+    };
+  }
+  const rawType = queryParsed.data.type;
+  // Branded type-validation runs after Zod accepts the string shape:
+  // isEntityType narrows to the union and isImageGeneratableType
+  // gates on which entities have a canonical image role. Two-step so
+  // each error case carries its own informative payload.
   if (!isEntityType(rawType)) {
     return { error: invalidTypeError(rawType), status: 400 as const };
   }
@@ -44,13 +66,6 @@ function parseQuery(request: Request) {
         error: `Image staging is not supported for entity type '${rawType}'`,
         supported: SUPPORTED_ENTITY_IMAGE_TYPES,
       },
-      status: 400 as const,
-    };
-  }
-  const queryParsed = QuerySchema.safeParse({ entityId: searchParams.get("entityId") });
-  if (!queryParsed.success) {
-    return {
-      error: { error: queryParsed.error.issues[0]?.message ?? "Invalid query" },
       status: 400 as const,
     };
   }
