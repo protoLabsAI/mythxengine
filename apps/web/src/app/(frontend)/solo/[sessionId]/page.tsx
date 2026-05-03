@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Client from "./Client";
-import { GameMenuLayout } from "@/components/layouts";
+import { AppShell } from "@/components/layouts";
 
 // ============================================================================
 // Loading Fallback
@@ -8,11 +8,11 @@ import { GameMenuLayout } from "@/components/layouts";
 
 /**
  * Loading skeleton for the solo session page
- * Uses GameMenuLayout for consistent viewport during loading
+ * Uses AppShell for consistent viewport during loading
  */
 function SoloLoadingFallback() {
   return (
-    <GameMenuLayout preset="retro" frameVariant="simple">
+    <AppShell>
       <div className="h-full flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
@@ -21,7 +21,7 @@ function SoloLoadingFallback() {
           </span>
         </div>
       </div>
-    </GameMenuLayout>
+    </AppShell>
   );
 }
 
