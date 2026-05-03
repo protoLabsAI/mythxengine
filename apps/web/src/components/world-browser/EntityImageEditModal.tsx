@@ -7,7 +7,7 @@ import { Icon } from "@mythxengine/mythx-theme";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EntityType } from "@/lib/world-entities";
-import { isImageBearingType } from "./EntityImageActions";
+import { isImageBearingType } from "./image-bearing-types";
 
 // Zod schemas for the pending/promote endpoints. Validating at the
 // boundary (per repo convention) so a malformed server payload fails

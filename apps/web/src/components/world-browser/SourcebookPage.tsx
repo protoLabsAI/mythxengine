@@ -1,6 +1,8 @@
 "use client";
 
+import * as React from "react";
 import { cn } from "@/lib/utils";
+import { useEntityImageEdit } from "./EntityImageEditContext";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -142,6 +144,11 @@ function GmOnly({ label = "GM Only", children, className }: GmOnlyProps) {
 /**
  * ImageSlot — A positioned image container for entity artwork.
  * Renders a placeholder frame when no src is provided.
+ *
+ * When wrapped in an `EntityImageEditProvider` (eg. the WorldBrowser
+ * editor surface) the slot becomes click-to-edit: a hover overlay
+ * appears with an "Edit" affordance, click/Enter opens the modal.
+ * Without the provider (storybook, session play) it stays static.
  */
 function ImageSlot({ src, alt = "", position = "center", caption, className }: ImageSlotProps) {
   const positionClasses: Record<ImageSlotPosition, string> = {
@@ -150,6 +157,9 @@ function ImageSlot({ src, alt = "", position = "center", caption, className }: I
     center: "mx-auto my-3 w-48",
     full: "w-full my-3",
   };
+
+  const openEditModal = useEntityImageEdit();
+  const editable = openEditModal !== null;
 
   return (
     <figure
@@ -161,11 +171,31 @@ function ImageSlot({ src, alt = "", position = "center", caption, className }: I
       )}
     >
       <div
+        // When editable, the well becomes a button-flavored target
+        // (cursor-pointer, role=button, keyboard-accessible). When
+        // not editable, it stays a plain div so screen readers don't
+        // announce a non-interactive control.
+        {...(editable
+          ? {
+              role: "button" as const,
+              tabIndex: 0,
+              "aria-label": `Edit image${alt ? ` — ${alt}` : ""}`,
+              onClick: openEditModal,
+              onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openEditModal();
+                }
+              },
+            }
+          : {})}
         className={cn(
           "border-2 border-(--accent)/50 bg-(--surface-elevated)",
           // Maintain aspect ratio — images are typically portrait for entities
           position === "full" ? "aspect-video" : "aspect-[3/4]",
-          "overflow-hidden relative"
+          "overflow-hidden relative group",
+          editable &&
+            "cursor-pointer hover:border-(--primary) focus-visible:outline-none focus-visible:border-(--primary)"
         )}
       >
         {src ? (
@@ -174,10 +204,26 @@ function ImageSlot({ src, alt = "", position = "center", caption, className }: I
           /* Placeholder when no image is provided */
           <div className="w-full h-full flex flex-col items-center justify-center gap-2">
             <span className="font-pixel text-[length:var(--typo-label)] text-(--foreground-muted)/40 uppercase tracking-wider">
-              No Image
+              {editable ? "Click to add" : "No Image"}
             </span>
             {/* Simple pixel decorative cross */}
             <span className="text-(--accent)/20 font-pixel text-[20px]">✦</span>
+          </div>
+        )}
+
+        {/* Hover overlay — only when editable AND there's an existing
+            image (placeholder already shows "Click to add" hint). */}
+        {editable && src && (
+          <div
+            className={cn(
+              "absolute inset-0 flex items-center justify-center",
+              "bg-(--background)/75 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+              "transition-opacity duration-100 pointer-events-none"
+            )}
+          >
+            <span className="font-pixel text-[length:var(--typo-label)] uppercase tracking-wider text-(--primary)">
+              Edit
+            </span>
           </div>
         )}
       </div>
