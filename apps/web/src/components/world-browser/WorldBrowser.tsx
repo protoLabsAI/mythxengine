@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { EntityEditor } from "./EntityEditor";
 import { EntityImageActions } from "./EntityImageActions";
+import { EntityRenderErrorBoundary } from "./EntityRenderErrorBoundary";
 import { useWorldManifest, type ManifestLookup } from "./useWorldManifest";
 import {
   ArchetypePage,
@@ -109,6 +110,17 @@ function EntityPage({
 export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserProps) {
   const [activeType, setActiveType] = useState<EntityType>("archetypes");
   const [entities, setEntities] = useState<Record<string, unknown>>({});
+  /**
+   * The type the `entities` bucket was fetched FOR. Used to suppress
+   * stale renders during a tab switch — when activeType flips ahead
+   * of the new fetch resolving, `entities` still holds the previous
+   * type's bucket. Rendering the old entity through the new type's
+   * page (eg. an archetype's `features: [{id,name,description}]`
+   * through LocationPage's string-features renderer) would crash with
+   * "Objects are not valid as a React child". Set this in lockstep
+   * with setEntities — see fetchEntities below.
+   */
+  const [entitiesType, setEntitiesType] = useState<EntityType | null>(null);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -270,6 +282,10 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
         const data = await res.json();
         const bucket = (data.entities as Record<string, unknown>) ?? {};
         setEntities(bucket);
+        // Tag the bucket with the type it was fetched for. The
+        // selectedEntity render gate uses this to drop stale
+        // cross-type renders during a tab switch.
+        setEntitiesType(type);
         // Mirror the freshly-fetched bucket into the cross-type cache so
         // the save → handleRefresh → fetchEntities path keeps global
         // search results current after a rename or content edit. Skipped
@@ -281,6 +297,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load entities");
         setEntities({});
+        setEntitiesType(null);
       } finally {
         setLoading(false);
       }
@@ -387,9 +404,19 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
 
   const activeTypeInfo = ENTITY_TYPES.find((t) => t.key === activeType);
 
-  const selectedEntity = selectedId
-    ? (entities[selectedId] as Record<string, unknown> | undefined)
-    : null;
+  // Only resolve selectedEntity when the entities bucket matches the
+  // currently active type. Without this gate, switching tabs (e.g.
+  // Classes → Locations) renders the previously-selected entity
+  // through the new type's page during the brief window between the
+  // activeType update and the new fetch resolving — eg. an archetype's
+  // `features: [{id,name,description}]` flowing through LocationPage's
+  // string-features renderer crashes with "Objects are not valid as a
+  // React child". Returning null here defers the page render to the
+  // first useEffect tick that lines bucket and type up.
+  const selectedEntity =
+    selectedId && entitiesType === activeType
+      ? (entities[selectedId] as Record<string, unknown> | undefined)
+      : null;
 
   const selectedIndex = filteredEntries.findIndex(([id]) => id === selectedId);
 
@@ -1012,14 +1039,23 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
             />
           )}
 
-          {/* Sourcebook page */}
+          {/* Sourcebook page — wrapped in an error boundary so a single
+              malformed entity doesn't take down the whole WorldBrowser
+              and so we get the full entity payload + per-field shape
+              summary in the console next time something breaks. */}
           {!loading && !error && !editingId && selectedEntity && (
-            <EntityPage
-              entity={selectedEntity}
+            <EntityRenderErrorBoundary
               entityType={activeType}
-              lookup={manifestLookup}
-              onNavigate={handleNavigateRef}
-            />
+              entityId={selectedId ?? undefined}
+              entity={selectedEntity}
+            >
+              <EntityPage
+                entity={selectedEntity}
+                entityType={activeType}
+                lookup={manifestLookup}
+                onNavigate={handleNavigateRef}
+              />
+            </EntityRenderErrorBoundary>
           )}
 
           {/* Empty state */}
