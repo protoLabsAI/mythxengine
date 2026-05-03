@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 
-// Display cards (12 fire-and-forget tools)
+// Display cards
 import { DiceRollCard } from "@/components/game-events/DiceRollCard";
 import { TestOutcomeCard } from "@/components/game-events/TestOutcomeCard";
 import { AttackResultCard } from "@/components/game-events/AttackResultCard";
@@ -12,8 +12,12 @@ import { RestResultCard } from "@/components/game-events/RestResultCard";
 import { InventoryChangeCard } from "@/components/game-events/InventoryChangeCard";
 import { ImageCard } from "@/components/game-events/ImageCard";
 import { PrivateRevealCard } from "@/components/game-events/PrivateRevealCard";
+import { LeadRevealCard } from "@/components/game-events/LeadRevealCard";
+import { TimePassCard } from "@/components/game-events/TimePassCard";
+import { LocationChangeCard } from "@/components/game-events/LocationChangeCard";
+import { RelationshipChangeCard } from "@/components/game-events/RelationshipChangeCard";
 
-// Interactive stages (full-stage tools)
+// Interactive stages
 import { DialogueStage } from "@/components/stage/DialogueStage";
 
 /**
@@ -126,7 +130,7 @@ const SAMPLE_PORTRAIT =
   );
 
 /**
- * Full catalog — all 18 chat-rendered tools grouped by category with
+ * Full catalog — every chat-rendered tool grouped by category with
  * live cards and fixture data. Optimized for scanning: tool name is
  * code-formatted, category is a colored chip, trigger pattern is on
  * the same row, then the description and the live card.
@@ -144,7 +148,7 @@ export const FullCatalog: Story = {
 
       <CategoryHeader
         title="Display tools"
-        count={12}
+        count={7}
         hint="Agent calls `show*`, card renders from input args. Fire-and-forget — agent keeps streaming after the call."
       />
 
@@ -166,8 +170,8 @@ export const FullCatalog: Story = {
       <CatalogRow
         toolName="showTestOutcome"
         category="display"
-        trigger="After roll_test (also auto-rendered from server output — see server-display below)"
-        description="Skill/ability test outcome card. Five-tier outcome (critical_success → critical_failure), position/effect framing, suggested GM moves on partial/failure."
+        trigger="Legacy companion of roll_test (auto-render preferred — see server-display)"
+        description="Skill/ability test outcome card. Five-tier outcome (critical_success → critical_failure), position/effect framing, suggested GM moves on partial/failure. Kept in DISPLAY_TOOLS so older agent loops still render; new prompts should rely on the auto-rendered server-display path."
       >
         <TestOutcomeCard
           characterName="Captain Ravens"
@@ -186,8 +190,8 @@ export const FullCatalog: Story = {
       <CatalogRow
         toolName="showAttackResult"
         category="display"
-        trigger="After attack (also auto-rendered)"
-        description="Attack outcome card with damage, defender HP after, defeat marker."
+        trigger="Legacy companion of attack (auto-render preferred — see server-display)"
+        description="Attack outcome card with damage, defender HP after, defeat marker. Kept for the same reason as showTestOutcome."
       >
         <AttackResultCard
           attackerName="Captain Ravens"
@@ -199,96 +203,6 @@ export const FullCatalog: Story = {
           defenderMaxHp={20}
           defeated={false}
           status="complete"
-        />
-      </CatalogRow>
-
-      <CatalogRow
-        toolName="showCharacterUpdate"
-        category="display"
-        trigger="After update_character"
-        description="Character state-change card (HP / conditions / items)."
-      >
-        <CharacterUpdateCard
-          characterName="Captain Ravens"
-          changes={["Took 6 damage from Wraith of the Bay"]}
-          hpChange={-6}
-          currentHp={18}
-          maxHp={24}
-          conditionsAdded={["Bleeding"]}
-        />
-      </CatalogRow>
-
-      <CatalogRow
-        toolName="showStressChange"
-        category="display"
-        trigger="After push_roll / resist_consequence"
-        description="Stress meter change card (push for +1d6, resist for severity reduction)."
-      >
-        <StressChangeCard
-          characterName="Captain Ravens"
-          previousStress={3}
-          newStress={5}
-          maxStress={9}
-          reason="Pushed: +1d6 to Sneak roll"
-        />
-      </CatalogRow>
-
-      <CatalogRow
-        toolName="showClockTick"
-        category="display"
-        trigger="After tick_clock"
-        description="Clock progression card with before/after segment visualization."
-      >
-        <ClockTickCard
-          clockName="Harbor Watch arrives"
-          previousFilled={2}
-          newFilled={3}
-          totalSegments={4}
-          type="countdown"
-          reason="Sneak roll partial — guards heard you"
-        />
-      </CatalogRow>
-
-      <CatalogRow
-        toolName="showRestResult"
-        category="display"
-        trigger="After take_rest"
-        description="Rest recovery card (HP + stress recovery for each character)."
-      >
-        <RestResultCard
-          restType="short"
-          durationHours={1}
-          timeAdvanced={60}
-          message="An hour's rest in the warehouse."
-          results={[
-            {
-              characterName: "Captain Ravens",
-              hpBefore: 12,
-              hpAfter: 18,
-              hpRecovered: 6,
-              hpMax: 24,
-              stressBefore: 5,
-              stressAfter: 3,
-              stressRecovered: 2,
-              conditionsCleared: [],
-            },
-          ]}
-        />
-      </CatalogRow>
-
-      <CatalogRow
-        toolName="showInventoryChange"
-        category="display"
-        trigger="After buy_item / sell_item"
-        description="Inventory delta card. Direction marker + item name + qty + gold."
-      >
-        <InventoryChangeCard
-          characterName="Captain Ravens"
-          itemName="Bell-iron crossbow bolts"
-          acquired
-          quantity={6}
-          goldChange={-24}
-          currentGold={76}
         />
       </CatalogRow>
 
@@ -351,15 +265,15 @@ export const FullCatalog: Story = {
 
       <CategoryHeader
         title="Server-display tools"
-        count={2}
-        hint="Server tool's response auto-renders a card. No companion show* call needed."
+        count={13}
+        hint="Server tool's response auto-renders a card via renderServerDisplayTool() in GameChatMessages.tsx. No companion show* call needed — the 'agent forgot to render X' failure mode is gone."
       />
 
       <CatalogRow
         toolName="roll_test"
         category="server-display"
         trigger="Server tool — output auto-mapped to TestOutcomeCard"
-        description="Skill test resolution. Mapped via renderServerDisplayTool() in GameChatMessages.tsx."
+        description="Skill test resolution. The agent calls roll_test once and the card renders from the tool's output."
       >
         <TestOutcomeCard
           characterName="Captain Ravens"
@@ -378,7 +292,7 @@ export const FullCatalog: Story = {
         toolName="attack"
         category="server-display"
         trigger="Server tool — output auto-mapped to AttackResultCard"
-        description="Attack resolution. Mapped via renderServerDisplayTool()."
+        description="Attack resolution with hit/damage/defeat tracking."
       >
         <AttackResultCard
           attackerName="Captain Ravens"
@@ -393,9 +307,169 @@ export const FullCatalog: Story = {
         />
       </CatalogRow>
 
+      <CatalogRow
+        toolName="tick_clock"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to ClockTickCard"
+        description="Situation clock advancement. Renders before/after segments and the reason for the tick."
+      >
+        <ClockTickCard
+          clockName="Harbor Watch arrives"
+          previousFilled={2}
+          newFilled={3}
+          totalSegments={4}
+          type="countdown"
+          reason="Sneak roll partial — guards heard you"
+        />
+      </CatalogRow>
+
+      <CatalogRow
+        toolName="update_character"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to CharacterUpdateCard"
+        description="Character state changes (HP, conditions, items). Renders only the deltas — agent doesn't need to narrate the change separately."
+      >
+        <CharacterUpdateCard
+          characterName="Captain Ravens"
+          changes={["Took 6 damage from Wraith of the Bay"]}
+          hpChange={-6}
+          currentHp={18}
+          maxHp={24}
+          conditionsAdded={["Bleeding"]}
+        />
+      </CatalogRow>
+
+      <CatalogRow
+        toolName="buy_item / sell_item"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to InventoryChangeCard"
+        description="Inventory delta with direction marker, item name, qty, and gold change."
+      >
+        <InventoryChangeCard
+          characterName="Captain Ravens"
+          itemName="Bell-iron crossbow bolts"
+          acquired
+          quantity={6}
+          goldChange={-24}
+          currentGold={76}
+        />
+      </CatalogRow>
+
+      <CatalogRow
+        toolName="take_rest"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to RestResultCard"
+        description="Rest recovery summary (HP + stress recovery + cleared conditions per character)."
+      >
+        <RestResultCard
+          restType="short"
+          durationHours={1}
+          timeAdvanced={60}
+          message="An hour's rest in the warehouse."
+          results={[
+            {
+              characterName: "Captain Ravens",
+              hpBefore: 12,
+              hpAfter: 18,
+              hpRecovered: 6,
+              hpMax: 24,
+              stressBefore: 5,
+              stressAfter: 3,
+              stressRecovered: 2,
+              conditionsCleared: [],
+            },
+          ]}
+        />
+      </CatalogRow>
+
+      <CatalogRow
+        toolName="push_roll / resist_consequence"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to StressChangeCard"
+        description="Stress meter change card (push for +1d6, resist for severity reduction). Trauma warning when stress exceeds max."
+      >
+        <StressChangeCard
+          characterName="Captain Ravens"
+          previousStress={3}
+          newStress={5}
+          maxStress={9}
+          reason="Pushed: +1d6 to Sneak roll"
+        />
+      </CatalogRow>
+
+      <CatalogRow
+        toolName="reveal_lead"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to LeadRevealCard"
+        description="Discovered clue surfaced inline so the player sees what they learned and which situation it links to. Previously only appeared in the GameLogDrawer."
+      >
+        <LeadRevealCard
+          information="The cargo manifest lists a third crate — bound for the Cathedral, never delivered."
+          targetSituationName="The Cathedral Heist"
+          discoveryMethod="searched the harbormaster's office"
+          discoveredAt="Day 2, 11:40 PM"
+          totalDiscovered={4}
+          status="complete"
+        />
+      </CatalogRow>
+
+      <CatalogRow
+        toolName="advance_time"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to TimePassCard"
+        description="Time-jump beat with expired deadlines and conditions that wore off. Time advances previously only updated the HudBar — easy for the player to miss."
+      >
+        <TimePassCard
+          previousFormatted="Day 2, 9:15 PM"
+          currentFormatted="Day 2, 11:45 PM"
+          minutesAdvanced={150}
+          expiredDeadlines={[{ name: "Tide turns" }]}
+          approachingDeadlines={[{ name: "Watch rotation", minutesRemaining: 30 }]}
+          expiredConditions={[{ characterName: "Captain Ravens", conditionName: "Winded" }]}
+          status="complete"
+        />
+      </CatalogRow>
+
+      <CatalogRow
+        toolName="set_party_location"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to LocationChangeCard"
+        description="Scene transition marker. Carries visual continuity across location changes so the agent's prose can focus on what's happening in the new place."
+      >
+        <LocationChangeCard
+          locationName="The Drowned Cathedral"
+          previousLocationName="Harbor District"
+          status="complete"
+        />
+      </CatalogRow>
+
+      <CatalogRow
+        toolName="update_relationship"
+        category="server-display"
+        trigger="Server tool — output auto-mapped to RelationshipChangeCard"
+        description="NPC reputation shift. Emphasizes attitude THRESHOLD changes (neutral → friendly) over individual impact ticks — the moments players actually feel a relationship arc bend."
+      >
+        <RelationshipChangeCard
+          npcName="Magister Thorn"
+          interaction="Pressed her on the Compact's involvement at the harbor"
+          impact="-1"
+          attitudeChange={{
+            from: "neutral",
+            to: "unfriendly",
+            summary: "She no longer trusts you to keep her name out of it.",
+          }}
+          currentAttitude={{
+            level: "unfriendly",
+            summary: "Cold formality. Will help only if pressed by mutual obligation.",
+          }}
+          totalInteractions={3}
+          status="complete"
+        />
+      </CatalogRow>
+
       <CategoryHeader
         title="Interactive tools"
-        count={6}
+        count={5}
         hint="Stream pauses until the client returns a tool result via addToolResult(). Each accepts an optional targetPlayerId — untargeted PCs see a waiting indicator."
       />
 
@@ -423,15 +497,14 @@ export const FullCatalog: Story = {
       <div className="border-2 border-(--primary)/40 bg-(--surface) p-4 mb-6">
         <div className="flex items-baseline gap-3 mb-2 flex-wrap">
           <code className="font-pixel text-[length:var(--typo-heading)] text-(--foreground)">
-            showShop / requestCombatAction / requestConfirmation / requestSelection /
-            requestPartyActions
+            showShop / requestCombatAction / requestConfirmation / requestPartyActions
           </code>
           <span className="font-pixel text-[8px] uppercase tracking-wider px-2 py-0.5 border text-(--primary) border-(--primary)/40">
             interactive
           </span>
         </div>
         <p className="text-[length:var(--typo-body)] text-(--foreground-secondary) mb-3">
-          Five additional interactive stages / forms covered by their own dedicated stories under{" "}
+          Four additional interactive stages / forms covered by their own dedicated stories under{" "}
           <code>4 Game/Controls</code> and <code>5 Forms</code>:
         </p>
         <ul className="text-[length:var(--typo-body)] text-(--foreground-secondary) list-disc pl-6 space-y-1">
@@ -444,9 +517,6 @@ export const FullCatalog: Story = {
           </li>
           <li>
             <code>requestConfirmation</code> — <em>see ConfirmationForm under 5 Forms</em>
-          </li>
-          <li>
-            <code>requestSelection</code> — <em>see SelectionForm under 5 Forms</em>
           </li>
           <li>
             <code>requestPartyActions</code> —{" "}
