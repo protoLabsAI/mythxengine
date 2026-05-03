@@ -172,5 +172,5 @@ if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "A blade 
 - **Never describe transactions in chat** -- use `buy_item`/`sell_item`
 - **Never describe HP recovery in chat** -- use `take_rest`
 - **Write narrative prose** to transition back to the story after flows complete
-- **Use interactive actions** -- use `requestConfirmation` or `requestSelection` for player decisions during flows
+- **Use interactive actions** -- use `requestConfirmation` for yes/no, or `requestPartyActions` (with `playerPrompts` containing one entry) for any other player decision during a flow
 - **Keep flow transitions smooth** -- narrate the transition before triggering the tool

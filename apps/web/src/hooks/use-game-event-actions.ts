@@ -29,7 +29,6 @@ const INTERACTIVE_TOOLS = new Set([
   "requestCombatAction",
   "requestPlayerAction",
   "requestConfirmation",
-  "requestSelection",
 ]);
 
 // ─── Hook ────────────────────────────────────────────────────────────────────

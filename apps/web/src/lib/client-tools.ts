@@ -221,24 +221,6 @@ export function getClientTools(): ToolSet {
       }),
     }),
 
-    requestSelection: tool({
-      description:
-        "Request a specific PC to select from choices. Others see a waiting indicator. Agent waits for selection.",
-      inputSchema: z.object({
-        targetPlayerId: z.string().optional().describe("PC who must choose. Omit for party-wide."),
-        prompt: z.string().describe("Prompt text for the PC"),
-        options: z
-          .array(
-            z.object({
-              id: z.string().describe("Option identifier"),
-              label: z.string().describe("Display label"),
-              description: z.string().optional().describe("Optional description"),
-            })
-          )
-          .describe("Selection options"),
-      }),
-    }),
-
     requestPartyActions: tool({
       description:
         "Request actions from players. Each player gets their own prompt and options via playerPrompts. Use for all decision points — party-wide, split-party, or individual moments.",

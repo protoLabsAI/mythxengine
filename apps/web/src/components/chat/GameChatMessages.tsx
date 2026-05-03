@@ -36,14 +36,13 @@ import { ShopStage } from "@/components/stage/ShopStage";
 import { CombatActionForm } from "@/components/interrupts/forms/CombatActionForm";
 import { PlayerActionForm } from "@/components/interrupts/forms/PlayerActionForm";
 import { ConfirmationForm } from "@/components/interrupts/forms/ConfirmationForm";
-import { SelectionForm } from "@/components/interrupts/forms/SelectionForm";
 import type {
   DialogueContent,
   ShopItemDisplay,
   PlayerInventoryItem,
   ShopContent,
 } from "@/components/stage/types";
-import type { InterruptRequest, SelectionOption } from "@/components/interrupts/types";
+import type { InterruptRequest } from "@/components/interrupts/types";
 import { ActionRound } from "@/components/multiplayer/ActionRound";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -579,7 +578,6 @@ const INTERACTIVE_TOOLS = new Set([
   "showShop",
   "requestCombatAction",
   "requestConfirmation",
-  "requestSelection",
   "requestPartyActions",
 ]);
 
@@ -840,65 +838,6 @@ function ConfirmationToolPart({
   );
 }
 
-function SelectionToolPart({
-  args,
-  toolCallId,
-  state,
-  addToolOutput,
-}: {
-  args: ToolArgs;
-  toolCallId: string;
-  state: string;
-  addToolOutput: GameChatMessagesProps["addToolOutput"];
-}) {
-  if (isToolComplete(state)) {
-    return (
-      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60">
-        <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
-          Selection made
-        </span>
-      </div>
-    );
-  }
-
-  const interrupt: InterruptRequest = {
-    id: `tool-${toolCallId}`,
-    type: "SELECTION" as const,
-    prompt: args.prompt as string,
-    timestamp: Date.now(),
-    context: {
-      options: args.options as SelectionOption[],
-    },
-  };
-
-  return (
-    <PixelMotion initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="my-2 p-3 bg-[var(--surface)] border-2 border-[var(--accent)]/30 rounded-none">
-        <div className="text-sm text-[var(--foreground)] mb-2 leading-relaxed">
-          {args.prompt as string}
-        </div>
-        <SelectionForm
-          interrupt={interrupt}
-          onSubmit={(response: unknown) => {
-            addToolOutput({
-              tool: "requestSelection",
-              toolCallId,
-              output: response,
-            });
-          }}
-          onCancel={() => {
-            addToolOutput({
-              tool: "requestSelection",
-              toolCallId,
-              output: { cancelled: true },
-            });
-          }}
-        />
-      </div>
-    </PixelMotion>
-  );
-}
-
 // ─── Party Actions Tool Part ─────────────────────────────────────────────────
 
 function PartyActionsToolPart({
@@ -1125,15 +1064,6 @@ function ToolPartRenderer({
       case "requestConfirmation":
         return (
           <ConfirmationToolPart
-            args={args}
-            toolCallId={toolCallId}
-            state={state}
-            addToolOutput={addToolOutput}
-          />
-        );
-      case "requestSelection":
-        return (
-          <SelectionToolPart
             args={args}
             toolCallId={toolCallId}
             state={state}
