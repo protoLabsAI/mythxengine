@@ -8,7 +8,7 @@ import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { PixelWindow } from "@/components/fantasy";
-import { GameMenuLayout, PageHeader } from "@/components/layouts";
+import { AppShell, AppBar } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   WorldCard,
@@ -40,27 +40,12 @@ const WorldsResponseSchema = z.object({
 });
 
 /**
- * WorldsClient - World Map / Selection Screen
+ * WorldsClient — world library page.
  *
- * Retro game-style world selection screen.
- * Uses GameMenuLayout for viewport constraints.
- *
- * Layout:
- * ```
- * ┌──────────────────────────────────────────┐
- * │  WORLD MAP                               │
- * ├──────────────────────────────────────────┤
- * │                                          │
- * │  [FANTASY]  [SCI-FI]  [HORROR]  [ALL]   │
- * │                                          │
- * │  ┌────────┐ ┌────────┐ ┌────────┐       │
- * │  │Dragon's│ │Starship│ │Castle  │       │
- * │  │ Lair   │ │ Omega  │ │Siege   │       │
- * │  └────────┘ └────────┘ └────────┘       │
- * │                                          │
- * │  [CREATE NEW WORLD]                      │
- * └──────────────────────────────────────────┘
- * ```
+ * Wrapped in AppShell + AppBar to match the universal 4:3 chrome
+ * established in #296. AppBar carries the Home → Worlds breadcrumb
+ * and the "New Empty" / "Generate" CTAs; the main panel hosts the
+ * filters and worlds grid.
  */
 export default function WorldsClient() {
   const router = useRouter();
@@ -172,82 +157,65 @@ export default function WorldsClient() {
   }, [worlds, filters]);
 
   return (
-    <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="none">
-      <div className="h-full flex flex-col overflow-hidden">
-        <PageHeader
-          title="WORLD MAP"
-          icon="ui-globe"
-          nav={[
-            { label: "MENU", href: "/" },
-            { label: "PLAY", href: "/play" },
-            { label: "STATUS", href: "/dashboard" },
-          ]}
-        />
-
-        {/* Main Content */}
-        <ScrollArea
-          variant="pixel"
-          className="flex-1 p-4 flex flex-col"
-          style={{ gap: "var(--spacing-3, 24px)" }}
-        >
-          {/* Create World CTA */}
-          <PixelWindow title="WORLD FORGE" variant="default">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="flex-1">
-                <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
-                  {flags.worldGen
-                    ? "Generate a complete world with AI, or start with an empty pack and author it by hand."
-                    : "Start with an empty pack and author it by hand."}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
+    <AppShell>
+      <AppBar
+        breadcrumbs={[{ label: "Home", href: "/" }, { label: "Worlds" }]}
+        actions={
+          <>
+            <PixelMotion
+              as="button"
+              type="button"
+              onClick={() => setCreateDialogOpen(true)}
+              steps={4}
+              duration="fast"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className={cn(
+                "px-3 py-1.5 font-pixel text-[length:var(--typo-body)]",
+                "bg-(--surface) text-(--foreground)",
+                "border-2 border-(--foreground-muted)/40",
+                "hover:border-(--primary)/60",
+                "inline-flex items-center gap-1.5"
+              )}
+            >
+              <Icon name="ui-plus" size="xs" aria-hidden />
+              New Empty
+            </PixelMotion>
+            {flags.worldGen && (
+              // Link wraps a non-interactive PixelMotion (as="span") so the
+              // accessible tree is just <a> — nesting an <a><button> would
+              // produce invalid interactive semantics that break keyboard
+              // nav + screen-reader announcements (CodeRabbit #302 review).
+              <Link href="/generate" className="inline-flex">
                 <PixelMotion
-                  as="button"
-                  type="button"
-                  onClick={() => setCreateDialogOpen(true)}
+                  as="span"
                   steps={4}
                   duration="fast"
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   className={cn(
-                    "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                    "bg-(--surface) text-(--foreground)",
-                    "border-2 border-(--foreground-muted)/40",
-                    "hover:border-(--primary)/60",
-                    "inline-flex items-center gap-2"
+                    "px-3 py-1.5 font-pixel text-[length:var(--typo-body)]",
+                    "bg-[var(--primary)] text-[var(--primary-foreground)]",
+                    "border-2 border-[var(--primary)]",
+                    "inline-flex items-center gap-1.5"
                   )}
                 >
-                  <Icon name="ui-plus" size="xs" aria-hidden />
-                  New Empty World
+                  <Icon name="ui-star" size="xs" aria-hidden />
+                  Generate
                 </PixelMotion>
-                {flags.worldGen && (
-                  <Link href="/generate">
-                    <PixelMotion
-                      as="button"
-                      steps={4}
-                      duration="fast"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      className={cn(
-                        "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                        "bg-[var(--primary)] text-[var(--primary-foreground)]",
-                        "border-2 border-[var(--primary)]",
-                        "inline-flex items-center gap-2"
-                      )}
-                    >
-                      <Icon name="ui-star" size="xs" aria-hidden />
-                      Generate World
-                    </PixelMotion>
-                  </Link>
-                )}
-              </div>
-            </div>
-          </PixelWindow>
-
-          {/* Filters */}
+              </Link>
+            )}
+          </>
+        }
+      />
+      {/* Main workspace — filters + grid fill the remaining frame.
+          Keeps the body free of redundant chrome (no PageHeader, no
+          WORLD FORGE PixelWindow) so the worlds grid is the dominant
+          visual element. */}
+      <main className="flex-1 min-h-0 overflow-hidden">
+        <ScrollArea variant="pixel" className="h-full p-4 flex flex-col gap-4">
           <WorldFilters filters={filters} onFiltersChange={setFilters} />
 
-          {/* Results count */}
           <div className="flex items-center justify-between">
             <p className="font-pixel text-[10px] text-[var(--foreground-muted)]">
               {loading
@@ -256,7 +224,6 @@ export default function WorldsClient() {
             </p>
           </div>
 
-          {/* Worlds Grid */}
           <div className="flex-1 min-h-0">
             {loading ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -289,14 +256,14 @@ export default function WorldsClient() {
             )}
           </div>
         </ScrollArea>
-      </div>
+      </main>
 
       <CreateWorldDialog
         open={createDialogOpen}
         onClose={() => setCreateDialogOpen(false)}
         onCreated={handleCreated}
       />
-    </GameMenuLayout>
+    </AppShell>
   );
 }
 
