@@ -7,8 +7,16 @@
 **Outcome after this doc is executed:**
 
 - Tagging `vX.Y.Z` produces a signed + notarized macOS `.dmg` (universal), a signed Windows `.exe`, and a Linux `.AppImage` — all attached to a draft GitHub Release.
-- The same workflow publishes a `latest.json` manifest to Cloudflare R2 so the in-app Tauri updater can pull updates.
+- A no-cache `latest.json` manifest publishes to Cloudflare R2 so the in-app Tauri updater can pull updates.
 - Every artifact passes `spctl --assess` on macOS and `signtool verify /pa` on Windows.
+
+**The shared workflow lives in [`protoLabsAI/release-tools`](https://github.com/protoLabsAI/release-tools)** — the same package that ships the post-release notes generator. This repo only needs:
+
+1. A thin `build-desktop.yml` that calls the reusable workflow.
+2. Tauri config + entitlements changes inside `apps/desktop/`.
+3. The org-level secrets the reusable workflow consumes via `secrets: inherit`.
+
+Don't copy-paste the workflow into this repo. If you find yourself wanting to, fix the abstraction in `release-tools` instead.
 
 ---
 
@@ -24,7 +32,7 @@
 | No signing identity, no notarization                                                   | Mac would Gatekeeper-block any user |
 | No updater config + no manifest publish                                                | Shipped builds can't auto-update    |
 
-Replace the workflow wholesale rather than patching — see §6.
+Replace the workflow wholesale rather than patching — see §5.
 
 ---
 
@@ -39,36 +47,40 @@ Already in place per project context. You need:
    - Apple Developer Portal → Certificates → Add → "Developer ID Application" → upload CSR → download the `.cer` → double-click to install.
    - In Keychain, find the cert + private key, right-click → Export 2 items → `developer-id.p12`. Choose a strong password — you'll need it as a GitHub secret.
 
-2. **App-specific password for notarization.**
-   - appleid.apple.com → Sign-In and Security → App-Specific Passwords → Generate.
-   - Label it something like `mythx-notarytool`.
+2. **App Store Connect API key for notarization** (preferred over app-specific password — rotates cleanly, doesn't tie release ability to one person's Apple ID).
+   - App Store Connect → Users and Access → Keys → App Store Connect API → Generate Key with "Developer" role.
+   - Download the `.p8` once (you cannot re-download). Save it locally.
+   - Note the **Key ID** (10 chars) and **Issuer ID** (UUID).
 
 3. **Team ID.**
    - developer.apple.com → Membership → Team ID (10-char alphanumeric).
 
-> **Alternative for notarization (recommended for CI):** App Store Connect API key instead of app-specific password. It rotates cleanly and doesn't tie release ability to one person's Apple ID. App Store Connect → Users and Access → Keys → App Store Connect API → Generate Key with "Developer" role. Download the `.p8` once (you cannot re-download). Save the **Key ID** and **Issuer ID** alongside it. The workflow below supports either; prefer the API key path if you can.
+> **Fallback:** if API keys are blocked for any reason, use an app-specific password from appleid.apple.com → Sign-In and Security → App-Specific Passwords. The reusable workflow accepts either path; prefer the API key.
 
 ### 2.2 Windows code signing
 
 Windows Defender SmartScreen will scare every first-time downloader off if you don't sign. Options:
 
 - **EV (Extended Validation) cert** — instant SmartScreen reputation, ~$300/yr from DigiCert/Sectigo/SSL.com. Recommended.
-- **Standard OV cert** — cheaper but reputation builds slowly (downloads + run-without-warning history).
+- **Standard OV cert** — cheaper but reputation builds slowly.
 
 Whichever you pick, you'll receive either a hardware token (EV) or a `.pfx` file (OV/standard). Hardware tokens can't run in GitHub-hosted Windows runners — you'll need either:
 
 - A **cloud signing service** (DigiCert ONE, SSL.com eSigner) that exposes signing as a REST API, or
 - A **self-hosted runner** with the token plugged in.
 
-For the doc, assume cloud signing via SSL.com eSigner — easiest. Save the `eSigner` username, password, credential ID, and TOTP secret.
+Assume cloud signing via SSL.com eSigner — easiest. Save the `eSigner` username, password, credential ID, and TOTP secret.
 
-### 2.3 Cloudflare R2 (for updater manifest + binaries)
+### 2.3 Cloudflare R2
 
 1. Create an R2 bucket: `mythx-desktop-releases`.
-2. Generate an API token: R2 → Manage API Tokens → Create. Permissions: Object Read & Write on `mythx-desktop-releases`. Save the Access Key ID + Secret Access Key.
-3. Configure a public-read custom domain or use the `r2.dev` URL — needed because the updater client must GET the manifest + binaries unauthenticated. Suggest: `dl.mythxengine.studio` mapped to the bucket.
+2. Create a Cloudflare API token: dash.cloudflare.com → My Profile → API Tokens → Create. Use the "Edit Cloudflare Workers" template, then narrow Permissions to `R2: Edit` for the specific bucket. Save the token.
+3. Configure a public-read custom domain (e.g. `dl.mythxengine.studio`) mapped to the bucket. The updater client must GET `latest.json` + binaries unauthenticated.
+4. Note your **Cloudflare Account ID** (Cloudflare dashboard → R2 → top-right of the page).
 
 ### 2.4 Tauri updater keypair (one-time)
+
+Run on a dev machine. The private key never leaves the team's secret store; the public key gets embedded in the app bundle.
 
 ```bash
 cd apps/desktop
@@ -78,36 +90,35 @@ pnpm tauri signer generate -w ~/.tauri/mythx_updater.key
 #   Public key:             dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWdu...
 ```
 
-- **Private key** stays on dev machines + in CI as `TAURI_SIGNING_PRIVATE_KEY`. **Never commit.**
+- **Private key contents** stay on dev machines + in the GH org as `TAURI_SIGNING_PRIVATE_KEY`. **Never commit.**
 - The signing key has its own password — save as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 - **Public key** goes into `tauri.conf.json` (see §4).
 
 ---
 
-## 3. GitHub Actions secrets to add
+## 3. Org-level GitHub Actions secrets
 
-Set these at **Settings → Secrets and variables → Actions** on the repo.
+Set these at the **org** level (Settings → Organization secrets), not the repo level — they're shared across every protoLabs desktop app. Repos consume them via `secrets: inherit` in their workflow call.
 
-### macOS signing + notarization
+### macOS code signing
 
-| Secret                       | Source                                         | Notes                                                                   |
-| ---------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------- |
-| `APPLE_CERTIFICATE`          | base64 of `developer-id.p12`                   | `base64 -i developer-id.p12 \| pbcopy`                                  |
-| `APPLE_CERTIFICATE_PASSWORD` | the password you set during export             |                                                                         |
-| `APPLE_SIGNING_IDENTITY`     | `Developer ID Application: Your Name (TEAMID)` | Run `security find-identity -v -p codesigning` to copy the exact string |
-| `APPLE_TEAM_ID`              | 10-char Team ID                                |                                                                         |
-| `KEYCHAIN_PASSWORD`          | any random string                              | Used for the temporary keychain CI creates; never seen by humans        |
+| Secret                       | Source                                         | Notes                                                               |
+| ---------------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
+| `APPLE_CERTIFICATE`          | base64 of `developer-id.p12`                   | `base64 -i developer-id.p12 \| pbcopy`                              |
+| `APPLE_CERTIFICATE_PASSWORD` | the password set during export                 |                                                                     |
+| `APPLE_SIGNING_IDENTITY`     | `Developer ID Application: Your Name (TEAMID)` | Run `security find-identity -v -p codesigning` to copy exact string |
+| `APPLE_TEAM_ID`              | 10-char Team ID                                |                                                                     |
+| `KEYCHAIN_PASSWORD`          | any random string                              | Used for the temporary keychain CI creates; never seen by humans    |
 
-**Notarization, choose ONE path:**
+### macOS notarization (App Store Connect API key)
 
-App-specific password (simpler):
-| `APPLE_ID` | your Apple ID email |
-| `APPLE_PASSWORD` | the app-specific password from §2.1 |
+| Secret                 | Source                                   | Notes                                                                                                                                                                                                                        |
+| ---------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APPLE_API_ISSUER`     | Issuer ID (UUID) from App Store Connect  |                                                                                                                                                                                                                              |
+| `APPLE_API_KEY`        | Key ID (10 chars) from App Store Connect |                                                                                                                                                                                                                              |
+| `APPLE_API_KEY_BASE64` | base64 of the `.p8` file                 | `base64 -i AuthKey_XXXXXXXX.p8 \| pbcopy`. The reusable workflow decodes it to disk and sets `APPLE_API_KEY_PATH` itself — **do not** set `APPLE_API_KEY_PATH` directly; tauri-action expects a file path, not the contents. |
 
-OR App Store Connect API key (recommended):
-| `APPLE_API_ISSUER` | Issuer ID (UUID) |
-| `APPLE_API_KEY` | Key ID (10 chars) |
-| `APPLE_API_KEY_PATH` | base64 of the `.p8` file |
+(Fallback if you must use an app-specific password: `APPLE_ID` + `APPLE_PASSWORD`. The reusable workflow accepts either path.)
 
 ### Windows signing (SSL.com eSigner)
 
@@ -125,28 +136,27 @@ OR App Store Connect API key (recommended):
 | `TAURI_SIGNING_PRIVATE_KEY`          | contents of `~/.tauri/mythx_updater.key` |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | the password set during keygen           |
 
-### Cloudflare R2 (manifest + binary upload)
+### Cloudflare R2
 
-| Secret                 | Source                                |
-| ---------------------- | ------------------------------------- |
-| `R2_ACCESS_KEY_ID`     | from §2.3                             |
-| `R2_SECRET_ACCESS_KEY` | from §2.3                             |
-| `R2_ACCOUNT_ID`        | Cloudflare dashboard → R2 → top-right |
-| `R2_BUCKET`            | `mythx-desktop-releases`              |
-| `R2_PUBLIC_BASE_URL`   | e.g. `https://dl.mythxengine.studio`  |
+| Secret                 | Source                                | Notes                                                                            |
+| ---------------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN` | from §2.3                             | Single token, scoped to R2 Edit on the bucket. Used by `wrangler r2 object put`. |
+| `R2_ACCOUNT_ID`        | Cloudflare dashboard → R2 → top-right |                                                                                  |
+
+The bucket name and public base URL are passed as **workflow inputs** (per-repo), not secrets — different apps, different buckets.
 
 ---
 
-## 4. Tauri config changes
+## 4. Tauri config changes (per-repo)
 
-Edit `apps/desktop/src-tauri/tauri.conf.json` to add bundle + updater blocks:
+Edit `apps/desktop/src-tauri/tauri.conf.json`:
 
 ```jsonc
 {
   // ...existing fields...
   "bundle": {
     "active": true,
-    "targets": ["dmg", "app", "nsis", "appimage"],
+    "targets": ["dmg", "app", "nsis", "appimage", "updater"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -159,7 +169,7 @@ Edit `apps/desktop/src-tauri/tauri.conf.json` to add bundle + updater blocks:
     "longDescription": "Generate worlds, run sessions, chat with your party. Runs entirely on your hardware.",
     "macOS": {
       "minimumSystemVersion": "11.0",
-      "signingIdentity": "-", // overridden by env var in CI
+      "signingIdentity": "-",
       "providerShortName": null,
       "entitlements": "entitlements.plist",
     },
@@ -174,13 +184,17 @@ Edit `apps/desktop/src-tauri/tauri.conf.json` to add bundle + updater blocks:
   "plugins": {
     "updater": {
       "active": true,
-      "endpoints": ["https://dl.mythxengine.studio/{{target}}/{{arch}}/{{current_version}}"],
+      "endpoints": ["https://dl.mythxengine.studio/latest.json"],
       "dialog": false,
       "pubkey": "PASTE_PUBLIC_KEY_FROM_§2.4_HERE",
     },
   },
 }
 ```
+
+> **`endpoints` is the direct URL to the manifest, not a templated path.** Tauri 2's templated `{{target}}/{{arch}}/{{current_version}}` form is for _server-rendered_ manifests; we publish a single static `latest.json`, so the endpoint must point at it directly.
+
+> **`bundle.targets` must include `"updater"`** — that's what tells `tauri-action` to also emit the seekable `.app.tar.gz` (mac), `*-setup.nsis.zip` (win), and `*.AppImage.tar.gz` (linux) formats the updater pulls. Without it, the manifest builder will fail because the matching `.sig` files won't exist.
 
 Create `apps/desktop/src-tauri/entitlements.plist`:
 
@@ -210,7 +224,7 @@ Add Cargo dependency for the updater plugin in `apps/desktop/src-tauri/Cargo.tom
 tauri-plugin-updater = "2"
 ```
 
-And register it in `apps/desktop/src-tauri/src/main.rs` (or `lib.rs` if that's the entry):
+And register it in `apps/desktop/src-tauri/src/main.rs` (or `lib.rs`):
 
 ```rust
 tauri::Builder::default()
@@ -220,13 +234,9 @@ tauri::Builder::default()
 
 ---
 
-## 5. The new release workflow
+## 5. The replacement `build-desktop.yml`
 
-Replace `.github/workflows/build-desktop.yml` with the following. Key differences from the current stub:
-
-- Uses `tauri-apps/tauri-action@v0` (handles signing + notarization on macOS, signtool on Windows, plus correct artifact globs).
-- Drops Linux from the signing matrix (no signing needed; AppImage is fine unsigned).
-- Single `release` job at the end uploads everything to R2 and patches the updater manifest.
+Replace `.github/workflows/build-desktop.yml` with this thin caller:
 
 ```yaml
 name: Build Desktop App
@@ -236,193 +246,21 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true" # remove when GH actions update past node20
-
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-14 # Apple Silicon runner — universal binary built via Cargo target
-            platform: macos
-            args: --target universal-apple-darwin
-          - os: windows-latest
-            platform: windows
-            args: ""
-          - os: ubuntu-22.04
-            platform: linux
-            args: ""
-
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.0
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Add macOS Rust targets (universal binary)
-        if: matrix.platform == 'macos'
-        run: |
-          rustup target add aarch64-apple-darwin
-          rustup target add x86_64-apple-darwin
-
-      - name: Install Linux deps
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build workspace packages
-        run: pnpm build
-
-      - name: Build + sign + notarize (macOS)
-        if: matrix.platform == 'macos'
-        uses: tauri-apps/tauri-action@v0
-        env:
-          # Signing
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-          # Notarization (App Store Connect API key path)
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_PATH: ${{ secrets.APPLE_API_KEY_PATH }}
-          # Updater signing
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/desktop
-          args: ${{ matrix.args }}
-
-      - name: Build + sign (Windows, SSL.com eSigner)
-        if: matrix.platform == 'windows'
-        uses: tauri-apps/tauri-action@v0
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # eSigner picks these up via the post-build sign step below
-          ESIGNER_USERNAME: ${{ secrets.ESIGNER_USERNAME }}
-          ESIGNER_PASSWORD: ${{ secrets.ESIGNER_PASSWORD }}
-          ESIGNER_CREDENTIAL_ID: ${{ secrets.ESIGNER_CREDENTIAL_ID }}
-          ESIGNER_TOTP_SECRET: ${{ secrets.ESIGNER_TOTP_SECRET }}
-        with:
-          projectPath: apps/desktop
-
-      - name: Build (Linux, no signing)
-        if: matrix.platform == 'linux'
-        uses: tauri-apps/tauri-action@v0
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/desktop
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: mythx-${{ matrix.platform }}
-          path: |
-            apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
-            apps/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz
-            apps/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
-            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz*
-            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
-            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe.sig
-            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage.sig
-          if-no-files-found: error
-
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/download-artifact@v8
-        with:
-          path: dist
-          merge-multiple: true
-
-      - name: Generate updater manifest (latest.json)
-        run: |
-          node .github/scripts/build-updater-manifest.mjs \
-            --version "${GITHUB_REF#refs/tags/v}" \
-            --dist dist \
-            --base-url "${{ secrets.R2_PUBLIC_BASE_URL }}" \
-            --out latest.json
-
-      - name: Upload binaries + manifest to R2
-        uses: cloudflare/wrangler-action@v3
-        env:
-          FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.R2_ACCOUNT_ID }}
-          command: |
-            r2 object put ${{ secrets.R2_BUCKET }}/${GITHUB_REF#refs/tags/v}/ --recursive --file dist/
-            r2 object put ${{ secrets.R2_BUCKET }}/latest.json --file latest.json --content-type application/json
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: dist/**/*
-          draft: true
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  desktop:
+    uses: protoLabsAI/release-tools/.github/workflows/tauri-release.yml@v1
+    secrets: inherit
+    with:
+      project-path: apps/desktop
+      app-identifier: studio.protolabs.mythx
+      r2-bucket: mythx-desktop-releases
+      r2-public-base-url: https://dl.mythxengine.studio
+      pre-build-command: pnpm build # workspace types/theme/etc. before tauri-action runs
 ```
 
-You'll also need `.github/scripts/build-updater-manifest.mjs` — small Node script that walks the `dist/` directory, reads each `.sig` file, and emits the JSON shape Tauri's updater expects:
+That's it for this repo. The reusable workflow handles the matrix, signing, notarization, R2 upload, manifest generation, and draft GH Release. See [release-tools README](https://github.com/protoLabsAI/release-tools#tauri-release-workflow) for the full input list.
 
-```json
-{
-  "version": "0.2.0",
-  "notes": "See the GitHub Release for changelog.",
-  "pub_date": "2026-05-03T12:00:00Z",
-  "platforms": {
-    "darwin-aarch64": {
-      "signature": "<contents of .sig>",
-      "url": "https://dl.mythxengine.studio/0.2.0/MythX-Engine_0.2.0_universal.app.tar.gz"
-    },
-    "darwin-x86_64": {
-      /* same */
-    },
-    "windows-x86_64": {
-      "signature": "<sig>",
-      "url": "https://dl.mythxengine.studio/0.2.0/MythX-Engine_0.2.0_x64-setup.nsis.zip"
-    },
-    "linux-x86_64": {
-      "signature": "<sig>",
-      "url": "https://dl.mythxengine.studio/0.2.0/MythX-Engine_0.2.0_amd64.AppImage"
-    }
-  }
-}
-```
-
-Implementation note: keep the script under ~80 lines. Read `process.argv` flags, glob the dist dir, write JSON. No deps — use Node built-ins.
+If you need behavior the reusable workflow doesn't expose (e.g. a custom signing path, a different artifact glob), **add an input there** rather than forking the workflow into this repo.
 
 ---
 
@@ -435,6 +273,8 @@ After tagging `v0.1.1` (or any test tag), verify each artifact:
 ```bash
 # Download from the GitHub Release draft
 curl -LO https://dl.mythxengine.studio/0.1.1/MythX-Engine_0.1.1_universal.dmg
+
+# Mount the DMG, then:
 
 # 1. Signature valid?
 codesign --verify --deep --strict --verbose=2 /Volumes/MythX-Engine/MythX-Engine.app
@@ -477,15 +317,16 @@ Should launch without further setup. AppImage is unsigned by design.
 
 ## 7. Common failures and how to debug
 
-| Symptom                                                        | Likely cause / fix                                                                                                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `errSecInternalComponent` during signing                       | Keychain was created but not unlocked. The tauri-action handles this when `KEYCHAIN_PASSWORD` is set; check it's present.             |
-| Notarization succeeds but `spctl` says "rejected"              | Likely a hardened-runtime entitlement is missing. Re-read `entitlements.plist` — JIT + unsigned-memory are required for the webview.  |
-| `Error: failed to bundle project: error running bundle_dmg.sh` | `productName` in `tauri.conf.json` has a special char. Stick to ASCII.                                                                |
-| Mac app crashes on launch with `dyld: Symbol not found`        | Built on macOS 14 but `minimumSystemVersion` set to 11.0; the cargo target wasn't pinned. Add `MACOSX_DEPLOYMENT_TARGET=11.0` to env. |
-| Updater says "no updates" even after publish                   | Cloudflare cache. Either set `Cache-Control: no-cache` on `latest.json` or version the URL.                                           |
-| eSigner returns "TOTP invalid"                                 | Clock skew on the GH runner. Add a `actions/timezone-action` step before signing, or pad with a 30s sleep.                            |
-| Notarization log says "The signature of the binary is invalid" | The Tauri sidecar binaries (Node, etc.) weren't signed. Check `bundle.macOS.signingIdentity` and that all bundled execs sign.         |
+| Symptom                                                                    | Likely cause / fix                                                                                                                                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `errSecInternalComponent` during signing                                   | Keychain was created but not unlocked. The reusable workflow handles this when `KEYCHAIN_PASSWORD` is set; check it's present at the org level.                          |
+| Notarization succeeds but `spctl` says "rejected"                          | A hardened-runtime entitlement is missing. Re-read `entitlements.plist` — JIT + unsigned-memory are required for the webview.                                            |
+| `Error: failed to bundle project: error running bundle_dmg.sh`             | `productName` in `tauri.conf.json` has a special char. Stick to ASCII.                                                                                                   |
+| Mac app crashes on launch with `dyld: Symbol not found`                    | Built on macOS 14 but `minimumSystemVersion` set to 11.0; the cargo target wasn't pinned. Add `MACOSX_DEPLOYMENT_TARGET=11.0` to env.                                    |
+| Updater says "no updates" even after publish                               | Cloudflare cache or wrong endpoint. Confirm `tauri.conf.json` `endpoints` is the direct `latest.json` URL (not a templated path), and that R2 returned no-cache headers. |
+| `build-updater-manifest` exits with "binary file(s) have no matching .sig" | `bundle.targets` in `tauri.conf.json` is missing `"updater"`. Add it and rerun.                                                                                          |
+| eSigner returns "TOTP invalid"                                             | Clock skew on the GH runner. Add an `actions/timezone-action` step before signing, or pad with a 30s sleep.                                                              |
+| Notarization log says "The signature of the binary is invalid"             | The Tauri sidecar binaries (Node, etc.) weren't signed. Check `bundle.macOS.signingIdentity` and that all bundled execs sign.                                            |
 
 ---
 
@@ -494,9 +335,10 @@ Should launch without further setup. AppImage is unsigned by design.
 These are out of scope for the initial setup but worth queuing:
 
 - **Sparkle-style differential updates.** Tauri 2's updater downloads full `.tar.gz` each time. For 50 MB+ bundles this is fine; over 200 MB consider `tauri-plugin-binary-update` or moving to delta packages.
-- **Channels** (stable / beta). Add `--channel` arg to the workflow + a second R2 prefix; Tauri updater supports endpoint templating.
+- **Channels** (stable / beta). Add a `channel` input to the `release-tools` workflow + a second R2 prefix; Tauri updater supports endpoint templating for this case.
 - **Crash reporting.** Sentry-electron equivalent for Tauri is `tauri-plugin-sentry`. Wire it after the first paid users land.
 - **Auto-rollback on failed update.** Tauri 2 doesn't ship this; you'd build it (compare versions on launch, restore previous if it crashes within N seconds).
+- **Runtime kit (`@protolabsai/desktop-app-kit`).** License validation lib + Stripe Checkout webhook handler. Different audience (runtime engineers) so it lives in a separate package, not in `release-tools`. Spec out when the first license actually needs to issue.
 
 ---
 
@@ -504,14 +346,13 @@ These are out of scope for the initial setup but worth queuing:
 
 Before declaring this work done:
 
-- [ ] All secrets from §3 set on the repo
-- [ ] `apps/desktop/src-tauri/tauri.conf.json` updated per §4 with the real updater pubkey
+- [ ] Org-level secrets from §3 set on `protoLabsAI` (one-time, shared across all desktop repos)
+- [ ] `apps/desktop/src-tauri/tauri.conf.json` updated per §4 with the real updater pubkey, `bundle.targets` includes `"updater"`, `endpoints` is the direct `latest.json` URL
 - [ ] `entitlements.plist` committed
 - [ ] `tauri-plugin-updater` added to Cargo + registered in main.rs
-- [ ] `.github/workflows/build-desktop.yml` replaced with §5 version
-- [ ] `.github/scripts/build-updater-manifest.mjs` committed
-- [ ] R2 bucket + custom domain live; `https://dl.mythxengine.studio/healthcheck` returns 200 (or any 4xx that proves the bucket responds)
-- [ ] Test tag `v0.0.0-rc.1` builds end-to-end and produces all three platforms' artifacts in the GitHub Release draft
+- [ ] `.github/workflows/build-desktop.yml` replaced with the §5 caller
+- [ ] R2 bucket + custom domain live; `curl -fsSL https://dl.mythxengine.studio/latest.json` returns HTTP 200 and parseable JSON
+- [ ] Test tag `v0.0.0-rc.1` runs the reusable workflow end-to-end and produces all three platforms' artifacts in the GitHub Release draft
 - [ ] Smoke tests in §6 pass on clean macOS, Windows, Linux machines
 - [ ] Updater self-test (§6 last block) confirms 0.0.0-rc.1 → 0.0.0-rc.2 update works
 
