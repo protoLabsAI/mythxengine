@@ -9,7 +9,7 @@ import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
-import { GameMenuLayout, PageHeader } from "@/components/layouts";
+import { AppShell, AppBar } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { type SessionData, type SessionStatus } from "@/components/play-hub";
 import { flags } from "@/lib/flags";
@@ -132,213 +132,200 @@ export function PlayClient() {
   };
 
   return (
-    <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="none">
-      <div className="h-full flex flex-col overflow-hidden">
-        <PageHeader
-          title="PLAY"
-          icon="ui-play"
-          nav={[
-            { label: "MENU", href: "/" },
-            ...(flags.dev ? [{ label: "WORLDS", href: "/worlds" }] : []),
-          ]}
-        />
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-3">
-          {/* Continue + New */}
-          <div className="flex gap-3">
-            {recentSession && (
-              <Link href={`/solo/${recentSession.id}`} className="flex-1">
-                <PixelMotion
-                  steps={4}
-                  duration="fast"
-                  whileHover={{ scale: 1.02 }}
-                  className={cn(
-                    "flex items-center gap-3 p-3",
-                    "border-2 border-[var(--primary)]/40 bg-[var(--surface)]",
-                    "hover:border-[var(--primary)] cursor-pointer"
-                  )}
-                >
-                  <Icon name="ui-play" size="sm" className="text-[var(--primary)]" />
-                  <div className="flex-1 min-w-0">
-                    <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
-                      Continue
-                    </span>
-                    <span
-                      className={cn(
-                        "block truncate",
-                        typo.secondary,
-                        "text-[var(--foreground-muted)]"
-                      )}
-                    >
-                      {recentSession.name}
-                    </span>
-                  </div>
-                  <Icon
-                    name="ui-chevron-right"
-                    size="xs"
-                    className="text-[var(--foreground-muted)]"
-                  />
-                </PixelMotion>
-              </Link>
-            )}
-            <Link href="/solo/new" className={recentSession ? "" : "flex-1"}>
+    <AppShell>
+      <AppBar breadcrumbs={[{ label: "Home", href: "/" }, { label: "Play" }]} />
+      {/* Content — recent + new + session list, no chrome of its own. */}
+      <main className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+        {/* Continue + New */}
+        <div className="flex gap-3">
+          {recentSession && (
+            <Link href={`/solo/${recentSession.id}`} className="flex-1">
+              <PixelMotion
+                steps={4}
+                duration="fast"
+                whileHover={{ scale: 1.02 }}
+                className={cn(
+                  "flex items-center gap-3 p-3",
+                  "border-2 border-[var(--primary)]/40 bg-[var(--surface)]",
+                  "hover:border-[var(--primary)] cursor-pointer"
+                )}
+              >
+                <Icon name="ui-play" size="sm" className="text-[var(--primary)]" />
+                <div className="flex-1 min-w-0">
+                  <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
+                    Continue
+                  </span>
+                  <span
+                    className={cn(
+                      "block truncate",
+                      typo.secondary,
+                      "text-[var(--foreground-muted)]"
+                    )}
+                  >
+                    {recentSession.name}
+                  </span>
+                </div>
+                <Icon
+                  name="ui-chevron-right"
+                  size="xs"
+                  className="text-[var(--foreground-muted)]"
+                />
+              </PixelMotion>
+            </Link>
+          )}
+          <Link href="/solo/new" className={recentSession ? "" : "flex-1"}>
+            <PixelMotion
+              steps={4}
+              duration="fast"
+              whileHover={{ scale: 1.02 }}
+              className={cn(
+                "flex items-center gap-3 p-3 h-full",
+                "border-2 border-[var(--success)]/40 bg-[var(--surface)]",
+                "hover:border-[var(--success)] cursor-pointer"
+              )}
+            >
+              <Icon name="ui-user" size="sm" className="text-[var(--success)]" />
+              <div>
+                <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
+                  New Adventure
+                </span>
+                <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
+                  Solo with AI
+                </span>
+              </div>
+            </PixelMotion>
+          </Link>
+          {flags.multiplayer && (
+            <Link href="/multiplayer/new">
               <PixelMotion
                 steps={4}
                 duration="fast"
                 whileHover={{ scale: 1.02 }}
                 className={cn(
                   "flex items-center gap-3 p-3 h-full",
-                  "border-2 border-[var(--success)]/40 bg-[var(--surface)]",
-                  "hover:border-[var(--success)] cursor-pointer"
+                  "border-2 border-[var(--accent)]/40 bg-[var(--surface)]",
+                  "hover:border-[var(--accent)] cursor-pointer"
                 )}
               >
-                <Icon name="ui-user" size="sm" className="text-[var(--success)]" />
+                <Icon name="ui-users" size="sm" className="text-[var(--accent)]" />
                 <div>
                   <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
-                    New Adventure
+                    Multiplayer
                   </span>
                   <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
-                    Solo with AI
+                    Play with friends
                   </span>
                 </div>
               </PixelMotion>
             </Link>
-            {flags.multiplayer && (
-              <Link href="/multiplayer/new">
-                <PixelMotion
-                  steps={4}
-                  duration="fast"
-                  whileHover={{ scale: 1.02 }}
-                  className={cn(
-                    "flex items-center gap-3 p-3 h-full",
-                    "border-2 border-[var(--accent)]/40 bg-[var(--surface)]",
-                    "hover:border-[var(--accent)] cursor-pointer"
-                  )}
-                >
-                  <Icon name="ui-users" size="sm" className="text-[var(--accent)]" />
-                  <div>
-                    <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
-                      Multiplayer
-                    </span>
-                    <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
-                      Play with friends
-                    </span>
-                  </div>
-                </PixelMotion>
-              </Link>
-            )}
-          </div>
+          )}
+        </div>
 
-          {/* Sessions (and Worlds when dev flag is on) */}
-          <div className={cn("grid grid-cols-1 gap-3", flags.dev && "md:grid-cols-2")}>
-            {/* Sessions */}
-            <PixelWindow title="YOUR SESSIONS" variant="simple">
+        {/* Sessions (and Worlds when dev flag is on) */}
+        <div className={cn("grid grid-cols-1 gap-3", flags.dev && "md:grid-cols-2")}>
+          {/* Sessions */}
+          <PixelWindow title="YOUR SESSIONS" variant="simple">
+            <ScrollArea variant="pixel" className="max-h-48">
+              {loading ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+                    />
+                  ))}
+                </div>
+              ) : sessions.length > 0 ? (
+                <div className="space-y-1">
+                  {sessions.map((session) => (
+                    <SessionRow
+                      key={session.id}
+                      session={session}
+                      onClick={() => router.push(`/solo/${session.id}`)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p
+                  className={cn(typo.secondary, "text-[var(--foreground-muted)] text-center py-4")}
+                >
+                  No sessions yet
+                </p>
+              )}
+            </ScrollArea>
+          </PixelWindow>
+
+          {/* Worlds — dev-only */}
+          {flags.dev && (
+            <PixelWindow title="MY WORLDS" variant="simple">
               <ScrollArea variant="pixel" className="max-h-48">
                 {loading ? (
                   <div className="space-y-2">
-                    {Array.from({ length: 3 }).map((_, i) => (
+                    {Array.from({ length: 2 }).map((_, i) => (
                       <div
                         key={i}
                         className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
                       />
                     ))}
                   </div>
-                ) : sessions.length > 0 ? (
+                ) : worlds.length > 0 ? (
                   <div className="space-y-1">
-                    {sessions.map((session) => (
-                      <SessionRow
-                        key={session.id}
-                        session={session}
-                        onClick={() => router.push(`/solo/${session.id}`)}
-                      />
+                    {worlds.map((world) => (
+                      <WorldRow key={world.id} world={world} />
                     ))}
                   </div>
                 ) : (
-                  <p
+                  <Link
+                    href="/generate"
                     className={cn(
                       typo.secondary,
-                      "text-[var(--foreground-muted)] text-center py-4"
+                      "text-[var(--foreground-muted)] text-center py-4 block hover:text-[var(--accent)]"
                     )}
                   >
-                    No sessions yet
-                  </p>
+                    Create your first world
+                  </Link>
                 )}
               </ScrollArea>
             </PixelWindow>
-
-            {/* Worlds — dev-only */}
-            {flags.dev && (
-              <PixelWindow title="MY WORLDS" variant="simple">
-                <ScrollArea variant="pixel" className="max-h-48">
-                  {loading ? (
-                    <div className="space-y-2">
-                      {Array.from({ length: 2 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
-                        />
-                      ))}
-                    </div>
-                  ) : worlds.length > 0 ? (
-                    <div className="space-y-1">
-                      {worlds.map((world) => (
-                        <WorldRow key={world.id} world={world} />
-                      ))}
-                    </div>
-                  ) : (
-                    <Link
-                      href="/generate"
-                      className={cn(
-                        typo.secondary,
-                        "text-[var(--foreground-muted)] text-center py-4 block hover:text-[var(--accent)]"
-                      )}
-                    >
-                      Create your first world
-                    </Link>
-                  )}
-                </ScrollArea>
-              </PixelWindow>
-            )}
-          </div>
-
-          {/* Join Game */}
-          {flags.multiplayer && (
-            <PixelWindow title="JOIN GAME" variant="simple">
-              <div className="py-2 px-2 flex items-center justify-center gap-2">
-                <input
-                  type="text"
-                  value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.slice(0, 6))}
-                  onKeyDown={(e) => e.key === "Enter" && handleJoinGame()}
-                  placeholder="XXXXXX"
-                  maxLength={6}
-                  className={cn(
-                    typo.bodyPixel,
-                    "text-[var(--foreground)] text-center uppercase",
-                    "bg-[var(--background)] border-2 border-[var(--foreground-muted)]/40",
-                    "focus:border-[var(--primary)] focus:outline-none",
-                    "w-24 px-2 py-1 tracking-widest"
-                  )}
-                />
-                <button
-                  onClick={handleJoinGame}
-                  disabled={joinCode.trim().length !== 6}
-                  className={cn(
-                    typo.label,
-                    "px-3 py-1 border-2 border-[var(--primary)] text-[var(--primary)]",
-                    "hover:bg-[var(--primary)] hover:text-white",
-                    "disabled:opacity-30 disabled:cursor-not-allowed"
-                  )}
-                >
-                  JOIN
-                </button>
-              </div>
-            </PixelWindow>
           )}
         </div>
-      </div>
-    </GameMenuLayout>
+
+        {/* Join Game */}
+        {flags.multiplayer && (
+          <PixelWindow title="JOIN GAME" variant="simple">
+            <div className="py-2 px-2 flex items-center justify-center gap-2">
+              <input
+                type="text"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.slice(0, 6))}
+                onKeyDown={(e) => e.key === "Enter" && handleJoinGame()}
+                placeholder="XXXXXX"
+                maxLength={6}
+                className={cn(
+                  typo.bodyPixel,
+                  "text-[var(--foreground)] text-center uppercase",
+                  "bg-[var(--background)] border-2 border-[var(--foreground-muted)]/40",
+                  "focus:border-[var(--primary)] focus:outline-none",
+                  "w-24 px-2 py-1 tracking-widest"
+                )}
+              />
+              <button
+                onClick={handleJoinGame}
+                disabled={joinCode.trim().length !== 6}
+                className={cn(
+                  typo.label,
+                  "px-3 py-1 border-2 border-[var(--primary)] text-[var(--primary)]",
+                  "hover:bg-[var(--primary)] hover:text-white",
+                  "disabled:opacity-30 disabled:cursor-not-allowed"
+                )}
+              >
+                JOIN
+              </button>
+            </div>
+          </PixelWindow>
+        )}
+      </main>
+    </AppShell>
   );
 }
 
