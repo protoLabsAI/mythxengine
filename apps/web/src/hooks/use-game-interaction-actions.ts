@@ -7,8 +7,7 @@ import { ShopStage } from "@/components/stage/ShopStage";
 import { CombatActionForm } from "@/components/interrupts/forms/CombatActionForm";
 import { PlayerActionForm } from "@/components/interrupts/forms/PlayerActionForm";
 import { ConfirmationForm } from "@/components/interrupts/forms/ConfirmationForm";
-import { SelectionForm } from "@/components/interrupts/forms/SelectionForm";
-import type { InterruptRequest, SelectionOption } from "@/components/interrupts/types";
+import type { InterruptRequest } from "@/components/interrupts/types";
 import type {
   DialogueContent,
   ShopContent,
@@ -47,7 +46,6 @@ function isComplete(state: string): boolean {
  *  - requestCombatAction   → renders CombatActionForm; respond sends chosen action
  *  - requestPlayerAction   → renders PlayerActionForm; respond sends free-form text
  *  - requestConfirmation   → renders ConfirmationForm; respond sends yes/no
- *  - requestSelection      → renders SelectionForm; respond sends selected option id
  */
 export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
   const respond = useCallback(
@@ -330,63 +328,6 @@ export function useGameInteractionActions(addToolOutput: AddToolOutputFn) {
                 onSubmit: (response: unknown) =>
                   respond("requestConfirmation", toolCallId, response),
                 onCancel: () => respond("requestConfirmation", toolCallId, { cancelled: true }),
-              })
-            )
-          );
-        }
-
-        // ─── requestSelection ────────────────────────────────────────────────
-        case "requestSelection": {
-          if (isComplete(state)) {
-            return React.createElement(
-              "div",
-              {
-                key: toolCallId,
-                className:
-                  "my-2 p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/20 rounded-none opacity-60",
-              },
-              React.createElement(
-                "span",
-                {
-                  className:
-                    "text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]",
-                },
-                "Selection made"
-              )
-            );
-          }
-
-          const selectionInterrupt: InterruptRequest = {
-            id: `tool-${toolCallId}`,
-            type: "SELECTION",
-            prompt: args.prompt as string,
-            timestamp: Date.now(),
-            context: {
-              options: args.options as SelectionOption[],
-            },
-          };
-
-          return React.createElement(
-            PixelMotion,
-            { key: toolCallId, initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } },
-            React.createElement(
-              "div",
-              {
-                className:
-                  "my-2 p-4 bg-[var(--surface)] border-2 border-[var(--accent)]/30 rounded-none",
-              },
-              React.createElement(
-                "div",
-                {
-                  className:
-                    "font-pixel text-[length:var(--typo-body)] text-[var(--foreground)] mb-3",
-                },
-                args.prompt as string
-              ),
-              React.createElement(SelectionForm, {
-                interrupt: selectionInterrupt,
-                onSubmit: (response: unknown) => respond("requestSelection", toolCallId, response),
-                onCancel: () => respond("requestSelection", toolCallId, { cancelled: true }),
               })
             )
           );

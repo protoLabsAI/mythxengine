@@ -541,7 +541,6 @@ export async function POST(req: Request) {
         "showShop",
         "requestCombatAction",
         "requestConfirmation",
-        "requestSelection",
       ]);
       for (const msg of filteredUIMessages) {
         if (msg.role !== "assistant") continue;

@@ -69,31 +69,16 @@ Request a binary yes/no choice.
 - `prompt` -- Decision prompt (required)
 - `defaultAnswer` -- Default answer, true = yes (optional)
 
-### `requestSelection` -- Multiple Choice
-
-Request selection from a set of options.
-
-**When to use:**
-
-- Choosing a path at a crossroads
-- Selecting which item to use
-- Picking a target from multiple options
-- Any situation with 3+ distinct choices
-
-**Parameters:**
-
-- `prompt` -- Selection prompt (required)
-- `options` -- Array of option objects with label and description (required)
-
 ## RULE: Every Response Must End With an Interactive Tool
 
 Your response MUST end with one of these interactive tools so the player can act:
 
-- `requestPartyActions` — the default for most situations
+- `requestPartyActions` — the default for most situations (and the only
+  tool you need for any kind of selection — single-PC, party-wide, or
+  split-party. Pre-set choices? Put them in `playerPrompts[i].options`)
 - `showDialogue` — when an NPC expects a direct reply
 - `requestCombatAction` — during combat turns
 - `requestConfirmation` — for binary yes/no decisions
-- `requestSelection` — for multiple-choice decisions
 
 **Never end a response with only narrative text.** The player has no way to act without an interactive tool. A response without one is a dead end.
 
@@ -121,7 +106,7 @@ But you still MUST call one at the END of the response.
 ## Tips
 
 - Write clear, concise prompts that tell the player exactly what's being decided
-- For `requestSelection`, provide meaningful option descriptions
+- For `requestPartyActions`, provide meaningful option descriptions in `playerPrompts[i].options[].description` so each choice has context
 - For `requestCombatAction`, list available actions based on the character's abilities
 - Combine interactive actions with narrative -- write context before calling the action
 - For dialogue, keep response options short (3-5 words each) and distinct
