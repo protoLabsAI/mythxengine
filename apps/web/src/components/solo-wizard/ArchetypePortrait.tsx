@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { Icon } from "@mythxengine/mythx-theme";
 import { cn } from "@/lib/utils";
+import { EntityImageEditModal } from "@/components/world-browser/EntityImageEditModal";
 
 interface ArchetypePortraitProps {
   worldId: string;
@@ -12,11 +14,17 @@ interface ArchetypePortraitProps {
 }
 
 /**
- * ArchetypePortrait — displays archetype portrait with generate/regen overlay.
+ * ArchetypePortrait — solo-wizard archetype thumb with click-to-edit.
  *
- * - No image: shows placeholder with "Generate" button
- * - Has image: shows image, hover reveals "Regen" overlay
- * - While generating: shows spinner
+ * Renders the archetype's portrait (or a placeholder when missing).
+ * Clicking the thumb opens the shared `EntityImageEditModal` so the
+ * user can preview a regen / upload before approving — same staged-
+ * preview UX the world editor uses, so the previous portrait stays
+ * visible until the user accepts the new one.
+ *
+ * Holds a local copy of `imageUrl` so the thumb can update in place
+ * after a successful promote without the parent (ArchetypeSelectionStep)
+ * needing to re-fetch the world pack mid-wizard.
  */
 export function ArchetypePortrait({
   worldId,
@@ -26,104 +34,98 @@ export function ArchetypePortrait({
   className,
 }: ArchetypePortraitProps) {
   const [imageUrl, setImageUrl] = useState(initialImageUrl);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
 
-  const handleGenerate = useCallback(
-    async (e: React.MouseEvent) => {
+  const handleClick = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    setModalOpen(true);
+  }, []);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
       e.stopPropagation();
-      if (isGenerating) return;
+      setModalOpen(true);
+    }
+  }, []);
 
-      setIsGenerating(true);
-      setError(null);
-
-      try {
-        const res = await fetch(`/api/worlds/${worldId}/archetypes/${archetypeId}/image`, {
-          method: "POST",
-        });
-
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({ error: "Failed" }));
-          throw new Error(data.error || `HTTP ${res.status}`);
-        }
-
-        const { imageUrl: newUrl } = await res.json();
-        setImageUrl(newUrl + `?t=${Date.now()}`);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed");
-      } finally {
-        setIsGenerating(false);
+  const handleCommit = useCallback(
+    (promoted?: { imageUrl: string; mediaId: string; role: string }) => {
+      // Promote returned the canonical URL with a cache-buster
+      // appended — adopt it directly so the thumb refreshes without
+      // a roundtrip.
+      if (promoted?.imageUrl) {
+        setImageUrl(promoted.imageUrl);
       }
     },
-    [worldId, archetypeId, isGenerating]
+    []
   );
 
   return (
-    <div
-      className={cn(
-        "relative group w-16 h-16 flex-shrink-0",
-        "border-2 border-[var(--foreground-muted)]/20 bg-[var(--surface-elevated)]",
-        "overflow-hidden",
-        className
-      )}
-    >
-      {imageUrl ? (
-        <>
-          <img
-            src={imageUrl}
-            alt={archetypeName}
-            className="w-full h-full object-cover"
-            style={{ imageRendering: "pixelated" }}
-          />
-          {/* Hover overlay — regen */}
-          {!isGenerating && (
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={handleClick}
+        onKeyDown={handleKeyDown}
+        aria-label={`Edit portrait — ${archetypeName}`}
+        className={cn(
+          "relative group w-16 h-16 flex-shrink-0",
+          "border-2 border-(--foreground-muted)/20 bg-(--surface-elevated)",
+          "overflow-hidden cursor-pointer",
+          "hover:border-(--primary) focus-visible:outline-none focus-visible:border-(--primary)",
+          className
+        )}
+      >
+        {imageUrl ? (
+          <>
+            <img
+              src={imageUrl}
+              alt={archetypeName}
+              className="w-full h-full object-cover"
+              style={{ imageRendering: "pixelated" }}
+            />
+            {/* Hover/focus overlay — same Edit affordance the
+                SourcebookPage.ImageSlot uses, so the gesture is
+                consistent across the editor and the wizard. */}
             <div
-              role="button"
-              tabIndex={0}
-              onClick={handleGenerate}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleGenerate(e as unknown as React.MouseEvent);
-              }}
               className={cn(
                 "absolute inset-0 flex items-center justify-center",
-                "bg-[var(--background)]/80 opacity-0 group-hover:opacity-100",
-                "transition-opacity duration-100 cursor-pointer"
+                "bg-(--background)/75 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+                "transition-opacity duration-100 pointer-events-none"
               )}
             >
-              <span className="font-pixel text-[7px] uppercase text-[var(--accent)]">Regen</span>
+              <span className="font-pixel text-[7px] uppercase tracking-wider text-(--primary)">
+                Edit
+              </span>
             </div>
-          )}
-        </>
-      ) : (
-        /* No image — generate button */
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={handleGenerate}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleGenerate(e as unknown as React.MouseEvent);
-          }}
-          className="w-full h-full flex items-center justify-center cursor-pointer hover:bg-[var(--foreground-muted)]/10"
-        >
-          <span className="font-pixel text-[7px] uppercase text-[var(--foreground-muted)]">
-            {isGenerating ? "" : "Gen"}
-          </span>
-        </div>
-      )}
+          </>
+        ) : (
+          /* No image — placeholder with "Add" hint */
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1">
+            <Icon name="ui-plus" size="xs" className="text-(--foreground-muted)/60" />
+            <span className="font-pixel text-[7px] uppercase text-(--foreground-muted)/70">
+              Add
+            </span>
+          </div>
+        )}
+      </div>
 
-      {/* Generating spinner overlay */}
-      {isGenerating && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--background)]/80">
-          <div className="w-4 h-4 border-2 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
-        </div>
+      {/* Shared edit modal — same staged-preview UX as the world editor.
+          Only mounted while open so the file input + listeners don't
+          stay subscribed across the whole archetype list. */}
+      {modalOpen && (
+        <EntityImageEditModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          worldId={worldId}
+          entityType="archetypes"
+          entityId={archetypeId}
+          entityName={archetypeName}
+          currentImageUrl={imageUrl}
+          onCommit={handleCommit}
+        />
       )}
-
-      {/* Error indicator */}
-      {error && !isGenerating && (
-        <div className="absolute bottom-0 left-0 right-0 bg-[var(--error)]/90 px-1" title={error}>
-          <span className="font-pixel text-[6px] text-white uppercase">err</span>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

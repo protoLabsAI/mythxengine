@@ -37,11 +37,15 @@ export interface EntityImageEditModalProps {
    */
   currentImageUrl?: string;
   /**
-   * Called after a successful promote OR discard so the parent can
-   * refresh the entity (and pick up the new images.<role>.url).
-   * Not called on plain modal close where nothing was committed.
+   * Called after a successful promote so the parent can refresh the
+   * entity (and pick up the new images.<role>.url). Receives the
+   * promoted media's URL + id when known — callers that hold their
+   * own local image state (eg. ArchetypePortrait) can adopt the URL
+   * directly without re-fetching the entire entity.
+   *
+   * Not called on discard or plain close where nothing was committed.
    */
-  onCommit?: () => void;
+  onCommit?: (promoted?: { imageUrl: string; mediaId: string; role: string }) => void;
 }
 
 type BusyState = "generate" | "upload" | "promote" | "discard" | null;
@@ -182,11 +186,27 @@ export function EntityImageEditModal({
         const body = await res.json().catch(() => ({}));
         throw new Error((body as { error?: string }).error ?? "Approve failed");
       }
-      // Promote succeeded — clear local preview, fire onCommit so the
-      // parent re-fetches the entity (its images.<role>.url now points
-      // at the promoted file), then close.
+      // Promote succeeded — pull the new canonical URL/id off the
+      // response and pass it to onCommit. Callers that re-fetch the
+      // whole entity ignore the arg; callers with local image state
+      // can adopt the URL directly. Append a cache-buster so the
+      // <img> swaps even if the canonical filename happens to match
+      // the prior canonical (rare but possible on re-promote loops).
+      const data = (await res.json().catch(() => ({}))) as {
+        imageUrl?: string;
+        mediaId?: string;
+        role?: string;
+      };
       setPending(null);
-      onCommit?.();
+      onCommit?.(
+        data.imageUrl && data.mediaId && data.role
+          ? {
+              imageUrl: `${data.imageUrl}?t=${Date.now()}`,
+              mediaId: data.mediaId,
+              role: data.role,
+            }
+          : undefined
+      );
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Approve failed");
