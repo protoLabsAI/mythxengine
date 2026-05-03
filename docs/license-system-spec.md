@@ -414,34 +414,34 @@ function MultiplayerLobbyButton() {
 
 Two flavors, applied differently:
 
-**Feature locks** — render the upsell where the feature would have been. Examples:
+**Feature locks** — render the upsell where the feature would have been. Demo cannot use:
 
-- Multiplayer lobby + relay
-- Certain world generators (e.g. "Faction Web" gen)
-- Export to JSON / Markdown / PDF
-- Image-gen integration with user-supplied keys (yes, gate this — it's the headline feature)
+- **Multiplayer** — lobby button shows an upsell tile, relay endpoints reject demo tokens.
+- **World pack export / import** — export tiles + import drag-target both upsell.
+- **World generation** — the "Generate World" entry on the worlds page upsells; demo users only get the bundled worlds (see content cap below).
+- **Image generation** — every `generate_*_image` UI affordance upsells. This is the headline feature so the upsell needs to feel honest, not bait-and-switch — show it prominently in the demo onboarding so people know what they'd be paying for.
 
-**Content caps** — let the user use the feature, cap the volume. Examples:
+**Content cap** — limit on what the demo can do with what's already there.
 
-- 1 saved world (additional worlds prompt the upsell on save)
-- 3 sessions per world (4th session prompts upsell)
-- 10 NPCs / 10 locations per world
+The app **ships with 4 bundled world packs** (selected to showcase the range — different genres / tones). Demo users can play **a maximum of 1 session per bundled world**, for 4 demo sessions total before they hit the wall. After 4 sessions they're either bought in or bounced.
 
-Treat content caps as **hard caps with a friendly upsell at the boundary**, not nags scattered throughout. The user shouldn't see "you're using 7 of 10 NPCs" — they should see normal UI until they hit 10, then a clear "this is the demo limit, here's the buy button."
+Treat the cap as a **hard cap with a friendly upsell at the boundary**, not a meter ticking down. Don't surface "1 session remaining" reminders during play. When the user tries to create a 2nd session in a bundled world (or starts a 5th session anywhere), show the upsell modal with the bundled-worlds reasoning ("you've played each starter world once, the full version unlocks unlimited play").
 
-### One-page gate inventory
+### Concrete gate inventory
 
-Before any gate code is written, the next engineer should make a single list under `docs/license-gates.md` enumerating every gate site:
+| Gate site                           | Type    | Demo behavior                                                       | Where                                                                    |
+| ----------------------------------- | ------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Multiplayer lobby + join            | feature | upsell tile in place of the lobby UI; join links 410 with a message | components/multiplayer/Lobby.tsx                                         |
+| Export world pack (JSON / archive)  | feature | upsell modal on click                                               | components/world-browser/Export.tsx                                      |
+| Import world pack                   | feature | upsell modal on file drop / picker                                  | components/world-library/ImportButton.tsx                                |
+| Generate new world                  | feature | upsell tile in place of the "Create World" CTA                      | app/(frontend)/worlds/page.tsx                                           |
+| Image gen — scene / portrait / item | feature | upsell on every `show*Image` button + `generate_*_image` MCP call   | components/world-browser/EntityImageEditModal.tsx + image-gen call sites |
+| Session creation, 2nd in same world | content | upsell on the 2nd `create_session` for any bundled world            | api/worlds/[id]/sessions/route.ts                                        |
+| Session creation, demo total > 4    | content | belt-and-suspenders cap: 5th session anywhere also upsells          | same route                                                               |
 
-| Gate site                       | Type    | Demo behavior                      | File                                |
-| ------------------------------- | ------- | ---------------------------------- | ----------------------------------- |
-| MultiplayerLobbyButton          | feature | upsell tile in place of the button | components/multiplayer/Lobby.tsx    |
-| ExportWorldButton               | feature | upsell modal on click              | components/world-browser/Export.tsx |
-| World creation `>1`             | content | upsell on second world's save      | api/worlds/create/route.ts          |
-| Session creation `>3` per world | content | upsell on 4th session's create     | api/worlds/[id]/sessions/route.ts   |
-| ...                             | ...     | ...                                | ...                                 |
+The app ships only with the 4 bundled worlds and the demo can't generate new ones, so there's no "world count" cap to enforce — `Generate new world` already gates that path.
 
-Keeping it as a list makes the demo experience reviewable in one place — and makes "what does the demo NOT include" obvious for marketing copy.
+> Marketing copy should mirror this list verbatim. The "what does the demo NOT include" page on `mythxengine.com/pricing` is just the right column above.
 
 ---
 
@@ -507,14 +507,16 @@ Steps 1-4 are the MVP — once those work, you can take a real $19 payment from 
 
 ---
 
-## 10. Open decisions
+## 10. Resolved product decisions
 
-These need product-side answers before §9 step 6 can be filled in:
+All five open questions from the original draft have answers; recording them here so the next engineer doesn't reopen them.
 
-- **Exact gate boundaries** (which features, which content caps, what numbers).
-- **Email template tone** (terse-pro vs warm-indie).
-- **Pricing-page URL** the upsell tiles deep-link to.
-- **Refund policy** (none / 14-day / generous-by-policy-not-automated).
-- **Demo telemetry** — do we ping a count of demo activations to a backend so we can size the funnel? If yes, that's the **only** phone-home in the whole system; treat it carefully.
+| Question         | Decision                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gate boundaries  | Feature locks: multiplayer, world pack export/import, world generation, image generation. Content cap: 4 bundled worlds × 1 session each = 4 demo sessions total. See §6 inventory.                                                                                                                                                             |
+| Email tone       | **Warm-indie.** A couple of sentences of context + a community link, not Linear/Sublime terse-pro. Template lives at `apps/web/src/lib/license/email-template.tsx` (TODO).                                                                                                                                                                      |
+| Pricing-page URL | `https://mythxengine.com/pricing` — upsell tiles deep-link here.                                                                                                                                                                                                                                                                                |
+| Refund policy    | **No refunds.** Reason: offline-verifiable lifetime tokens can't be cleanly revoked post-purchase without a phone-home enforcement layer the local-first design explicitly avoids. State this on the pricing page + license email; build trust through transparency, not policy. (14-day window was considered + rejected for the same reason.) |
+| Demo telemetry   | **Yes — full telemetry.** Production-ready, expansion-ready, viral-ready. Anonymous, opt-out-able, no user content. **This is the only thing in the whole stack that phones home**, so it gets its own spec — see [`docs/telemetry-system-spec.md`](./telemetry-system-spec.md) (TODO).                                                         |
 
-Once those are decided, the implementation is mechanical.
+The §9 build order is now fully unblocked except step 8 (email template) which depends on the warm-indie copy being written. Steps 1-4 can begin immediately.
