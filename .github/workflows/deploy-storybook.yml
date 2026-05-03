@@ -7,6 +7,7 @@ on:
       - "stories/**"
       - ".storybook/**"
       - "apps/web/src/components/**"
+      - "apps/web/src/app/**/*.css"
       - "packages/mythx-theme/src/**"
       - "packages/types/src/**"
       - "storybook-public/**"
