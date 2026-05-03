@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { HomeClient } from "./HomeClient";
-import { GameMenuLayout } from "@/components/layouts";
+import { AppShell } from "@/components/layouts";
 
 /**
  * Loading fallback for HomeClient
@@ -18,31 +18,18 @@ function MenuSkeleton() {
 }
 
 /**
- * HomePage - Title Screen
+ * HomePage — title screen.
  *
- * Full viewport game title screen with ornate frame.
- * Classic RPG main menu aesthetic.
- *
- * Layout:
- * ```
- * ┌──────────────────────────────────────────┐
- * │                                          │
- * │            MythxEngine                   │
- * │           ═══════════════                │
- * │                                          │
- * │          > NEW ADVENTURE                 │
- * │            CONTINUE                      │
- * │            MULTIPLAYER                   │
- * │            WORLD FORGE                   │
- * │                                          │
- * │                        v0.1.0            │
- * └──────────────────────────────────────────┘
- * ```
+ * Wrapped in AppShell for the universal 4:3 chrome (#296). Skips the
+ * AppBar — home has no "back" target and the title is the page's
+ * identity, so any breadcrumb chrome would fight it. The ornate frame
+ * + vignette effect from the legacy GameMenuLayout are kept by passing
+ * the same options into AppShell.
  */
 export default function HomePage() {
   return (
-    <GameMenuLayout preset="retro" frameVariant="ornate" screenEffect="vignette">
-      <div className="flex-1 flex flex-col items-center justify-center p-8">
+    <AppShell frameVariant="ornate" effect="vignette">
+      <div className="flex-1 flex flex-col items-center justify-center p-8 relative">
         {/* Title Section */}
         <div className="text-center mb-12">
           <h1 className="font-pixel text-5xl text-[var(--primary)] mb-2 tracking-wider">
@@ -69,6 +56,6 @@ export default function HomePage() {
           v0.1.0
         </p>
       </div>
-    </GameMenuLayout>
+    </AppShell>
   );
 }
