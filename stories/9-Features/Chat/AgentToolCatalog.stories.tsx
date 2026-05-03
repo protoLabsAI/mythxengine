@@ -470,7 +470,7 @@ export const FullCatalog: Story = {
       <CategoryHeader
         title="Interactive tools"
         count={5}
-        hint="Stream pauses until the client returns a tool result via addToolResult(). Each accepts an optional targetPlayerId — untargeted PCs see a waiting indicator."
+        hint="Stream pauses until the client returns a tool result via addToolResult(). Some tools target a single PC (via targetPlayerId), while requestPartyActions uses per-player prompts; non-acting PCs see a waiting indicator."
       />
 
       <CatalogRow
