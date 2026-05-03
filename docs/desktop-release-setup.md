@@ -40,7 +40,9 @@ Replace the workflow wholesale rather than patching — see §5.
 
 ### 2.1 Apple Developer account
 
-Already in place per project context. You need:
+Already in place per project context. **The current Apple credentials (Developer ID cert export, App Store Connect API key, Team ID) live in the protoLabs Orbis secret manager** — pull them from there before regenerating any of the items below. Only follow the regenerate-from-scratch steps if Orbis doesn't have what you need.
+
+You need:
 
 1. **Developer ID Application certificate** (NOT "Mac App Distribution" — that's MAS only).
    - In Keychain Access: Certificate Assistant → Request a Certificate from a Certificate Authority → save CSR.
