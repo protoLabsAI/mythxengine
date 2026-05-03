@@ -416,7 +416,6 @@ const SERVER_DISPLAY_TOOLS = new Set([
   "take_rest",
   "push_roll",
   "resist_consequence",
-  // PR #319: silent-state-change gaps closed by auto-rendered cards
   "reveal_lead",
   "advance_time",
   "set_party_location",
