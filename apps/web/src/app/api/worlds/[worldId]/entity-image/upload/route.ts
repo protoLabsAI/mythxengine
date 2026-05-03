@@ -18,6 +18,13 @@ import {
 // unsupported-type response can carry the curated `supported: [...]` list.
 const QuerySchema = z.object({
   entityId: z.string().min(1, "`entityId` query param is required"),
+  // See entity-image route — `?pending=true` stages the upload as a
+  // preview without overwriting the canonical image.
+  pending: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => v === "true"),
 });
 
 /**
@@ -53,7 +60,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     );
   }
 
-  const queryParsed = QuerySchema.safeParse({ entityId: searchParams.get("entityId") });
+  const queryParsed = QuerySchema.safeParse({
+    entityId: searchParams.get("entityId"),
+    pending: searchParams.get("pending"),
+  });
   if (!queryParsed.success) {
     return NextResponse.json(
       { error: queryParsed.error.issues[0]?.message ?? "Invalid query" },
@@ -106,6 +116,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
       mimeType: file.type,
       db: getDb(DB_PATH),
       worldMedia: getWorldMediaManager(),
+      pending: queryParsed.data.pending,
     });
     return NextResponse.json(result);
   } catch (err) {

@@ -30,6 +30,21 @@ export const MediaEntrySchema = z.object({
 
   /** ISO timestamp */
   createdAt: z.string(),
+
+  /**
+   * Pending preview marker. When true, this entry is a staged
+   * candidate that the user has generated/uploaded but not yet
+   * approved. Excluded from `listByEntity` by default (callers
+   * opt in via `includePending: true`) so the canonical
+   * (entityType, entityId, role) tuple is unaffected by previews.
+   *
+   * Only one pending entry is allowed per (entityType, entityId,
+   * role) tuple — calling `saveAsPending` again replaces the
+   * prior pending. Promoting via `promotePending` collapses the
+   * pending entry into the canonical via the same atomic
+   * `replaceByRole` path live writes use.
+   */
+  pending: z.boolean().optional(),
 });
 
 export type MediaEntry = z.infer<typeof MediaEntrySchema>;

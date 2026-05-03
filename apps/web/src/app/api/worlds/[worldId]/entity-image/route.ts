@@ -18,6 +18,16 @@ import {
 // the unsupported-type case below.
 const QuerySchema = z.object({
   entityId: z.string().min(1, "`entityId` query param is required"),
+  // `?pending=true` opts the result into the staged-preview path:
+  // the new image is saved as a pending entry and the canonical
+  // image keeps showing in normal listings until the client calls
+  // the promote endpoint. Anything other than the literal string
+  // "true" is treated as false (default).
+  pending: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => v === "true"),
 });
 
 /**
@@ -60,7 +70,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     );
   }
 
-  const queryParsed = QuerySchema.safeParse({ entityId: searchParams.get("entityId") });
+  const queryParsed = QuerySchema.safeParse({
+    entityId: searchParams.get("entityId"),
+    pending: searchParams.get("pending"),
+  });
   if (!queryParsed.success) {
     return NextResponse.json(
       { error: queryParsed.error.issues[0]?.message ?? "Invalid query" },
@@ -75,6 +88,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
       entityId: queryParsed.data.entityId,
       db: getDb(DB_PATH),
       worldMedia: getWorldMediaManager(),
+      pending: queryParsed.data.pending,
     });
     return NextResponse.json(result);
   } catch (err) {
