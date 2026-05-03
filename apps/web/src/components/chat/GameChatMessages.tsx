@@ -1313,8 +1313,16 @@ function MessageRenderer({
       const output =
         "output" in dynamicPart ? (dynamicPart as { output?: unknown }).output : undefined;
 
-      // Only render known display/interactive tools
-      if (DISPLAY_TOOLS.has(toolName) || INTERACTIVE_TOOLS.has(toolName)) {
+      // Render explicit display tools (agent calls show*), interactive
+      // tools (stream-pausing forms), and server-display tools (server
+      // tools whose output auto-renders a card via renderServerDisplayTool).
+      // Without SERVER_DISPLAY_TOOLS in this condition the auto-render
+      // branch in ToolPartRenderer never gets reached.
+      if (
+        DISPLAY_TOOLS.has(toolName) ||
+        INTERACTIVE_TOOLS.has(toolName) ||
+        SERVER_DISPLAY_TOOLS.has(toolName)
+      ) {
         hasVisibleContent = true;
         renderedParts.push(
           <ToolPartRenderer
@@ -1330,7 +1338,8 @@ function MessageRenderer({
           />
         );
       }
-      // Server-side tools (roll_dice, attack, etc.) are intentionally not rendered
+      // Other server-side tools (lookups, world-pack reads, etc.) are
+      // intentionally not rendered — they're internal-only.
     }
     // Skip step-start, reasoning, source, and other non-visual parts
   }
