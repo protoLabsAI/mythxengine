@@ -112,7 +112,18 @@ function CategoryHeader({ title, count, hint }: { title: string; count: number; 
 
 // ─── The catalog ─────────────────────────────────────────────────
 
-const SAMPLE_PORTRAIT = "/api/media/world/sample-world/npc_captain-ravens_portrait_111.png";
+// Static SVG data URL — keeps story renders deterministic in the
+// static Storybook build (an /api/... URL would 404 outside the app
+// runtime). Renders as a labeled grey square that's unmistakably a
+// placeholder.
+const SAMPLE_PORTRAIT =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <rect width="200" height="200" fill="#2a2a2a"/>
+      <text x="100" y="105" text-anchor="middle" fill="#8a8a8a" font-family="monospace" font-size="14">Portrait</text>
+    </svg>`
+  );
 
 /**
  * Full catalog — all 18 chat-rendered tools grouped by category with
@@ -348,7 +359,7 @@ export const FullCatalog: Story = {
         toolName="roll_test"
         category="server-display"
         trigger="Server tool — output auto-mapped to TestOutcomeCard"
-        description="Skill test resolution. Mapped via renderServerDisplayTool() in GameChatMessages.tsx:404."
+        description="Skill test resolution. Mapped via renderServerDisplayTool() in GameChatMessages.tsx."
       >
         <TestOutcomeCard
           characterName="Captain Ravens"
