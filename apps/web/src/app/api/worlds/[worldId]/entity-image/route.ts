@@ -43,9 +43,6 @@ const QuerySchema = z.object({
  * return 400 — they have no canonical art role.
  *
  * Returns `{ imageUrl, seed, prompt, role }` on success.
- *
- * Note: the legacy `/archetypes/[id]/image` endpoint is preserved as a
- * thin wrapper around this helper for the character-creation flow.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
   const { worldId } = await params;
