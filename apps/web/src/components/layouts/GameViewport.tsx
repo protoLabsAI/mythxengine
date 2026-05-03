@@ -22,10 +22,11 @@ export const viewportPresets = {
     maxHeight: 1080,
     aspectRatio: "16:9" as const,
   },
-  /** Classic retro 4:3 - authentic 16-bit feel */
+  /** Classic retro 4:3 — authentic 16-bit feel. The canonical app
+   * viewport size. Sizing variants (sm/md/lg) deferred post-MVP. */
   retro: {
-    maxWidth: 1024,
-    maxHeight: 768,
+    maxWidth: 1280,
+    maxHeight: 960,
     aspectRatio: "4:3" as const,
   },
   /** Compact - for embedded or windowed use */
@@ -124,14 +125,16 @@ export function GameViewport({
     >
       {aspectPadding ? (
         <>
-          {/* Mobile: full-screen, no aspect ratio constraint */}
+          {/* Mobile + tablet: full-screen, no aspect ratio constraint.
+              The 4:3 frame only kicks in on lg+ where there's room
+              to render it without squashing the content. */}
           <div
-            className={cn("sm:hidden h-full w-full overflow-hidden", frameClasses[frameVariant])}
+            className={cn("lg:hidden h-full w-full overflow-hidden", frameClasses[frameVariant])}
           >
             {children}
           </div>
-          {/* Desktop: aspect ratio box technique for fixed ratios */}
-          <div style={viewportStyle} className="relative hidden sm:block">
+          {/* Desktop (lg+): aspect ratio box technique for fixed ratios */}
+          <div style={viewportStyle} className="relative hidden lg:block">
             <div style={{ paddingBottom: aspectPadding }} className="relative w-full">
               <div className={cn("absolute inset-0 overflow-hidden", frameClasses[frameVariant])}>
                 {children}

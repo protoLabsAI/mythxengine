@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { PixelButton } from "@mythxengine/mythx-theme/motion";
 import { Icon } from "@mythxengine/mythx-theme";
-import { GameMenuLayout } from "@/components/layouts";
+import { AppShell, AppBar } from "@/components/layouts";
 import { WorldBrowser } from "@/components/world-browser/WorldBrowser";
 import { pixelSurface, typo } from "@/lib/styles";
 import { cn } from "@/lib/utils";
@@ -37,17 +37,12 @@ export default function WorldClient() {
   useEffect(() => {
     async function fetchData() {
       try {
-        // Fetch world info and sessions
         const response = await fetch(`/api/worlds/${worldId}/sessions`);
-        if (!response.ok) {
-          throw new Error("Failed to fetch world data");
-        }
+        if (!response.ok) throw new Error("Failed to fetch world data");
         const data = await response.json();
         const worldData = data.world ?? { id: worldId, name: worldId, exists: false };
         setWorld(worldData);
         setSessions(data.sessions ?? []);
-
-        // Check if world actually exists
         if (!worldData.exists) {
           setError(
             "This world does not exist yet. It may still be generating, or generation may have failed."
@@ -61,166 +56,172 @@ export default function WorldClient() {
         setLoading(false);
       }
     }
-
     fetchData();
   }, [worldId]);
 
   const handleNewSession = () => {
-    // Redirect to solo wizard with world pre-selected
     router.push(`/solo/new?worldId=${worldId}`);
   };
 
+  const exists = world?.exists !== false;
+
   return (
-    <GameMenuLayout preset="retro" frameVariant="simple" screenEffect="vignette">
-      <div className="h-full flex flex-col p-6 overflow-auto">
-        <div className="max-w-4xl mx-auto w-full">
-          {/* Breadcrumb */}
-          <nav className="mb-6 font-pixel text-[length:var(--typo-body)] flex items-center gap-2">
-            <Link href="/" className="text-[var(--foreground-muted)] hover:text-[var(--primary)]">
-              Home
-            </Link>
-            <Icon name="ui-chevron-right" size="xs" className="text-[var(--foreground-muted)]" />
-            <span className="text-[var(--foreground)]">{world?.name ?? worldId}</span>
-          </nav>
-
-          {/* Header */}
-          <header className="mb-8">
-            <h1 className="font-pixel text-2xl text-[var(--primary)] mb-2">
-              {world?.name ?? "Loading..."}
-            </h1>
-            {world?.description && (
-              <p className="text-sm text-[var(--foreground-secondary)]">{world.description}</p>
+    <AppShell>
+      <AppBar
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "Worlds", href: "/worlds" },
+          { label: world?.name ?? worldId },
+        ]}
+        actions={
+          <>
+            {exists && sessions.length > 0 && (
+              <SessionsMenu sessions={sessions} worldId={worldId} />
             )}
-          </header>
-
-          {/* New Session Button */}
-          <section className="mb-8">
-            {world?.exists === false ? (
-              <div
-                className={cn(
-                  pixelSurface,
-                  "rounded-none p-6 text-center border-[var(--destructive)]/50"
-                )}
-              >
-                <Icon
-                  name="ui-warning"
-                  size="lg"
-                  className="mx-auto mb-3 text-[var(--destructive)]"
-                />
-                <p className="font-pixel text-[length:var(--typo-heading)] text-[var(--destructive)] mb-2">
-                  World Not Ready
-                </p>
-                <p className="text-xs text-[var(--foreground-muted)] mb-4">
-                  {error || "This world pack has not been created yet."}
-                </p>
-                <PixelButton
-                  onClick={() => router.push("/generate")}
-                  variant="pixel"
-                  className="px-4 py-2 font-pixel text-[length:var(--typo-heading)]"
-                >
-                  Create a New World
-                </PixelButton>
-              </div>
-            ) : (
+            {exists && (
               <PixelButton
                 onClick={handleNewSession}
                 disabled={loading}
                 variant="pixel"
-                className="w-full px-6 py-3 font-pixel"
+                className="px-3 py-1.5 font-pixel text-[length:var(--typo-body)]"
               >
-                <Icon name="ui-play" size="sm" className="mr-2" />
-                Start New Session
+                <Icon name="ui-play" size="xs" className="mr-1.5" />
+                Start Session
               </PixelButton>
             )}
-          </section>
-
-          {/* World Browser — explore & edit entities */}
-          {world?.exists !== false && (
-            <section className="mb-8">
-              <WorldBrowser worldId={worldId} worldName={world?.name ?? worldId} />
-            </section>
-          )}
-
-          {/* Sessions List */}
-          <section className="flex-1">
-            <h2 className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)] mb-4 flex items-center gap-2">
-              <Icon name="ui-clock" size="sm" className="text-[var(--foreground-muted)]" />
-              Previous Sessions
-            </h2>
-
-            {loading ? (
-              <div className="text-center py-8">
-                <div className="animate-pixel-pulse font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]">
-                  Loading sessions...
-                </div>
-              </div>
-            ) : error && world?.exists !== false ? (
-              <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
-                <p className="font-pixel text-[length:var(--typo-body)] text-[var(--foreground-muted)]">
-                  {error}
-                </p>
-              </div>
-            ) : sessions.length === 0 ? (
-              <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>
-                <Icon
-                  name="ui-folder"
-                  size="lg"
-                  className="mx-auto mb-3 text-[var(--foreground-muted)]/50"
-                />
-                <p className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground-muted)]">
-                  No previous sessions in this world.
-                </p>
-                <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]/70 mt-2")}>
-                  Start a new session to begin your adventure!
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {sessions.map((session) => (
-                  <SessionCard key={session.id} session={session} worldId={worldId} />
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      </div>
-    </GameMenuLayout>
+          </>
+        }
+      />
+      {/* Main workspace — WorldBrowser fills the remaining frame.
+          When the world doesn't exist yet, show an inline empty
+          state instead so we don't hand the WorldBrowser an
+          undefined pack id. */}
+      <main className="flex-1 min-h-0 overflow-hidden">
+        {!exists ? (
+          <WorldNotReady error={error} onCreate={() => router.push("/generate")} />
+        ) : (
+          <WorldBrowser worldId={worldId} worldName={world?.name ?? worldId} />
+        )}
+      </main>
+    </AppShell>
   );
 }
 
-function SessionCard({ session, worldId }: { session: Session; worldId: string }) {
-  const displayId = `${session.id.slice(0, 8)}...`;
+function WorldNotReady({ error, onCreate }: { error: string | null; onCreate: () => void }) {
+  return (
+    <div className="flex h-full items-center justify-center p-6">
+      <div
+        className={cn(
+          pixelSurface,
+          "rounded-none p-6 text-center border-(--destructive)/50 max-w-md"
+        )}
+      >
+        <Icon name="ui-warning" size="lg" className="mx-auto mb-3 text-(--destructive)" />
+        <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive) mb-2">
+          World Not Ready
+        </p>
+        <p className="text-xs text-(--foreground-muted) mb-4">
+          {error ?? "This world pack has not been created yet."}
+        </p>
+        <PixelButton
+          onClick={onCreate}
+          variant="pixel"
+          className="px-4 py-2 font-pixel text-[length:var(--typo-heading)]"
+        >
+          Create a New World
+        </PixelButton>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Sessions popover triggered from the AppBar actions. The list of
+ * past sessions used to be a full section under the page hero — that
+ * stole vertical space the WorldBrowser needs. Demoting it to a
+ * popover keeps the entry points discoverable without competing
+ * with the workspace.
+ */
+function SessionsMenu({ sessions, worldId }: { sessions: Session[]; worldId: string }) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // Close on outside click — typical popover dismiss behavior.
+  // Click-inside is detected via composedPath so clicking the trigger
+  // doesn't immediately re-close on the same event.
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      const path = e.composedPath();
+      if (containerRef.current && !path.includes(containerRef.current)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open]);
 
   return (
-    <Link
-      href={`/world/${worldId}/session/${session.id}`}
-      className={cn(
-        pixelSurface,
-        "block rounded-none p-4",
-        "hover:border-[var(--primary)]/50",
-        "transition-none group"
-      )}
-    >
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)] group-hover:text-[var(--primary)]">
-            {session.name}
-          </h3>
-          <span className="font-mono text-[10px] text-[var(--foreground-muted)]">{displayId}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {session.lastPlayed && (
-            <span className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]")}>
-              {new Date(session.lastPlayed).toLocaleDateString()}
-            </span>
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "flex items-center gap-1.5 px-2.5 py-1.5 font-pixel text-[length:var(--typo-body)]",
+          "border border-(--foreground-muted)/30 text-(--foreground-muted)",
+          "hover:bg-(--primary)/10 hover:text-(--foreground) hover:border-(--primary)/40",
+          "rounded-none transition-none"
+        )}
+        aria-haspopup="true"
+        aria-expanded={open}
+      >
+        <Icon name="ui-clock" size="xs" />
+        <span>Sessions</span>
+        <span className="font-mono text-(--foreground-muted)/70 tabular-nums">
+          ({sessions.length})
+        </span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className={cn(
+            "absolute right-0 top-[calc(100%+2px)] z-30 min-w-[260px]",
+            "border-2 border-(--foreground-muted)/30 bg-(--surface) shadow-lg",
+            "max-h-[60vh] overflow-y-auto"
           )}
-          <Icon
-            name="ui-arrow-right"
-            size="xs"
-            className="text-[var(--primary)] opacity-0 group-hover:opacity-100"
-          />
+        >
+          <div className="px-3 py-2 border-b border-(--foreground-muted)/20">
+            <span className="font-pixel text-[8px] uppercase tracking-wider text-(--foreground-muted)">
+              Previous Sessions
+            </span>
+          </div>
+          <ul className="divide-y divide-(--foreground-muted)/10">
+            {sessions.map((session) => (
+              <li key={session.id}>
+                <Link
+                  href={`/world/${worldId}/session/${session.id}`}
+                  className="block px-3 py-2 hover:bg-(--primary)/5"
+                  onClick={() => setOpen(false)}
+                >
+                  <div className="font-pixel text-[length:var(--typo-body)] text-(--foreground)">
+                    {session.name}
+                  </div>
+                  <div className="flex items-center justify-between mt-0.5">
+                    <span className="font-mono text-[9px] text-(--foreground-muted)">
+                      {session.id.slice(0, 8)}…
+                    </span>
+                    {session.lastPlayed && (
+                      <span className={cn(typo.bodyPixel, "text-(--foreground-muted)")}>
+                        {new Date(session.lastPlayed).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-    </Link>
+      )}
+    </div>
   );
 }
