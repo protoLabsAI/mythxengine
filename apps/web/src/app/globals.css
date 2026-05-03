@@ -18,6 +18,13 @@
 
 @import "tailwindcss";
 
+/* Tailwind v4 only auto-scans sources inside the host project root.
+   Workspace packages whose components ship Tailwind class strings
+   need explicit @source directives so the generator emits the
+   matching CSS rules — without these, classes like `px-4` or
+   `absolute` appear in the DOM but produce no styling. */
+@source "../../../../packages/mythx-theme/src/**/*.{ts,tsx,js,jsx}";
+
 /* ============================================
    Typography Scale (CSS custom properties)
    Defaults to "md" scale. Updated by JS on load.
