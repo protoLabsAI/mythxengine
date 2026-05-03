@@ -174,3 +174,108 @@ describe("EntityEditor — add field (#7)", () => {
     expect(screen.getByDisplayValue("preserved")).toBeInTheDocument();
   });
 });
+
+describe("EntityEditor — schema-driven enum select preserves option identity", () => {
+  // Regression for CodeRabbit feedback on PR #294: when the enum has
+  // entries whose String() representations collide (eg. number 1 vs
+  // string "1"), the prior `options.find(opt => String(opt) === next)`
+  // always returned the FIRST occurrence — silently flipping a "1"
+  // selection back into 1 (or losing the user's distinction entirely).
+  // The index-keyed select fixes this by mapping back via array index.
+
+  interface FetchCall {
+    url: string;
+    method: string;
+    body: unknown;
+  }
+
+  function mockSchemaResponse(payload: unknown): { calls: FetchCall[] } {
+    const calls: FetchCall[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const u = typeof url === "string" ? url : url.toString();
+        const method = init?.method ?? "GET";
+        const body = init?.body ?? null;
+        calls.push({ url: u, method, body });
+        if (u.includes("/schema/") && method === "GET") {
+          return new Response(JSON.stringify(payload), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        // PATCH and any other call — succeed quietly.
+        return new Response("{}", { status: 200 });
+      })
+    );
+    return { calls };
+  }
+
+  it("renders distinct options for [1, '1'] and selecting each preserves the original primitive", async () => {
+    const { calls } = mockSchemaResponse({
+      entityType: "npcs",
+      schema: {
+        $ref: "#/definitions/npcs",
+        definitions: {
+          npcs: {
+            type: "object",
+            properties: {
+              level: {
+                // Heterogeneous-typed enum to force the collision.
+                enum: [1, "1", 2],
+              },
+            },
+            required: [],
+          },
+        },
+      },
+    });
+
+    const onSave = vi.fn();
+    render(
+      <EntityEditor
+        worldId="w-enum-collision-1"
+        entityType="npcs"
+        entity={{ id: "x", name: "X", level: 1 }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />
+    );
+
+    // Wait for the schema fetch + render to settle into the enum select
+    // (the schema endpoint is async — initially the field renders as a
+    // number input, then re-renders as <select> once the schema lands).
+    const select = await waitFor(() => {
+      const sel = document.querySelector<HTMLSelectElement>("select");
+      if (!sel || sel.options.length !== 3) {
+        throw new Error("enum select not rendered yet");
+      }
+      return sel;
+    });
+
+    // Three <option>s rendered (none collapsed). Index-keyed values
+    // mean both "1" entries get distinct value="0" and value="1".
+    expect(select.options).toHaveLength(3);
+    expect(select.options[0].value).toBe("0"); // index of number 1
+    expect(select.options[1].value).toBe("1"); // index of string "1"
+    expect(select.options[2].value).toBe("2"); // index of number 2
+
+    // Select the SECOND option (string "1"). The handler should write
+    // the string, not coerce back to number 1.
+    fireEvent.change(select, { target: { value: "1" } });
+
+    // Save and verify the PATCH body carries the string, not the number.
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalled();
+    });
+    const patchCall = calls.find((c) => c.method === "PATCH" && c.url.includes("/entities/"));
+    expect(patchCall).toBeDefined();
+    const sentBody = JSON.parse(patchCall!.body as string) as { level?: unknown };
+    // The saved value is the STRING "1", not the number 1 — proving
+    // the index-keyed select round-tripped the user's distinction.
+    expect(sentBody.level).toBe("1");
+    expect(typeof sentBody.level).toBe("string");
+  });
+});

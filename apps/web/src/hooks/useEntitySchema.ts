@@ -95,13 +95,17 @@ const SchemaResponseSchema = z
     schema: z
       .object({
         type: z.string().optional(),
-        properties: z.record(FieldSchemaShape).optional(),
+        // Use the two-arg z.record(keySchema, valueSchema) form for
+        // forward-compat with Zod v4 (the v3 single-arg shorthand is
+        // being removed). Behavior is identical under v3.
+        properties: z.record(z.string(), FieldSchemaShape).optional(),
         required: z.array(z.string()).optional(),
         definitions: z
           .record(
+            z.string(),
             z
               .object({
-                properties: z.record(FieldSchemaShape).optional(),
+                properties: z.record(z.string(), FieldSchemaShape).optional(),
                 required: z.array(z.string()).optional(),
               })
               .passthrough()
