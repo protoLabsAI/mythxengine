@@ -23,8 +23,10 @@ const meta: Meta<typeof AppShell> = {
   argTypes: {
     effect: {
       control: "select",
-      options: ["none", "scanlines", "vignette", "crt", "terminal"],
-      description: "Screen-frame effect overlay (CRT scanlines, vignette, etc.)",
+      // Mirrors ScreenEffect — see ScreenFrame.tsx. Scanlines are a
+      // separate independent toggle (the `scanlines` arg below).
+      options: ["none", "vignette", "crt"],
+      description: "Screen overlay effect (vignette / CRT)",
     },
     scanlines: {
       control: "boolean",
@@ -122,13 +124,14 @@ export const EffectsOff: Story = {
 };
 
 /**
- * Terminal frame — sharp accent border + terminal effect.
+ * Terminal frame — sharp accent border + CRT effect with scanlines.
  * Used by the dev console and image-gen test pages.
  */
 export const Terminal: Story = {
   args: {
     frameVariant: "terminal",
-    effect: "scanlines",
+    effect: "crt",
+    scanlines: true,
     children: <DemoWorkspace label="Terminal" />,
   },
 };
