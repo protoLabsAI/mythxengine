@@ -24,6 +24,8 @@ export { SqliteSessionManager } from "./managers/sqlite-session-manager.js";
 export { SqliteWorldPackManager } from "./managers/sqlite-worldpack-manager.js";
 export { ActManager } from "./managers/act-manager.js";
 export type { Act, ActSummary, CloseActOptions, SummaryStatus } from "./managers/act-manager.js";
+export { LicenseManager } from "./managers/license-manager.js";
+export type { LicenseRecord, CreateLicenseInput } from "./managers/license-manager.js";
 
 // SQLite connection and queries
 export { getDb, closeAll as closeSqliteConnections } from "./sqlite/connection.js";

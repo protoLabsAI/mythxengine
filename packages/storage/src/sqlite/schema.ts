@@ -84,6 +84,27 @@ CREATE TABLE IF NOT EXISTS acts (
 CREATE INDEX IF NOT EXISTS idx_acts_session ON acts(session_id, act_number);
 CREATE INDEX IF NOT EXISTS idx_acts_session_status ON acts(session_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_acts_one_active ON acts(session_id) WHERE status = 'active';
+
+-- Licenses: lifetime-license issuance audit trail.
+-- The actual signed token isn't stored here — it's deterministically
+-- re-derived from this row when a customer needs a resend (canonical
+-- CBOR + Ed25519 = same input, same output). token_last4 is for the
+-- "the customer says their token starts with X" support case only.
+-- See docs/license-system-spec.md §3.4 for the schema rationale.
+CREATE TABLE IF NOT EXISTS licenses (
+  id TEXT PRIMARY KEY,
+  stripe_customer_id TEXT NOT NULL,
+  checkout_session_id TEXT NOT NULL UNIQUE,
+  email TEXT,
+  tier TEXT NOT NULL,
+  issued_at TEXT NOT NULL,
+  updates_until TEXT NOT NULL,
+  token_last8 TEXT NOT NULL,
+  revoked_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_licenses_email ON licenses(email);
+CREATE INDEX IF NOT EXISTS idx_licenses_customer ON licenses(stripe_customer_id);
 `;
 
 /**
