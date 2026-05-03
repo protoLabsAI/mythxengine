@@ -6,7 +6,9 @@ import { PixelButton, PixelSpinner } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { EntityEditor } from "./EntityEditor";
-import { EntityImageActions } from "./EntityImageActions";
+import { EntityImageEditModal } from "./EntityImageEditModal";
+import { EntityImageEditProvider } from "./EntityImageEditContext";
+import { isImageBearingType } from "./image-bearing-types";
 import { EntityRenderErrorBoundary } from "./EntityRenderErrorBoundary";
 import { useWorldManifest, type ManifestLookup } from "./useWorldManifest";
 import {
@@ -37,6 +39,26 @@ const ENTITY_TYPES = [
 ] as const;
 
 type EntityType = (typeof ENTITY_TYPES)[number]["key"];
+
+/**
+ * Canonical image role per image-bearing type. Mirrors the server-side
+ * ENTITY_IMAGE_CONFIG. Used to pull the current image URL out of
+ * `selectedEntity.images?.<role>?.url` for the edit modal's "Current"
+ * pane. Non-image-bearing types (encounters/conditions/situations/arcs)
+ * have no entry — gating happens via isImageBearingType before lookup.
+ */
+const IMAGE_ROLE_BY_TYPE: Partial<Record<EntityType, "portrait" | "scene" | "icon" | "banner">> = {
+  archetypes: "portrait",
+  npcs: "portrait",
+  monsters: "portrait",
+  locations: "scene",
+  items: "icon",
+  factions: "banner",
+};
+
+interface EntityWithImages {
+  images?: Partial<Record<"portrait" | "scene" | "icon" | "banner", { url?: string }>>;
+}
 
 export interface WorldBrowserProps {
   worldId: string;
@@ -128,6 +150,9 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   const [error, setError] = useState<string | null>(null);
   const [tocCollapsed, setTocCollapsed] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  // Image edit modal — open state lives at the WorldBrowser level so the
+  // dialog mounts once near the root rather than per-entity-row.
+  const [imageModalOpen, setImageModalOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   // Guards Add-new and Delete-confirm against double-submission. A second
   // click while the in-flight request is unresolved is a no-op until the
@@ -913,12 +938,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                 )
               ) : (
                 <>
-                  <EntityImageActions
-                    worldId={worldId}
-                    entityType={activeType}
-                    entityId={selectedId}
-                    onImageChanged={handleRefresh}
-                  />
+                  {isImageBearingType(activeType) && (
+                    <button
+                      onClick={() => setImageModalOpen(true)}
+                      className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
+                      title="Edit image — generate, upload, preview before approving"
+                    >
+                      <Icon name="ui-upload" size="xs" />
+                      <span className="hidden sm:inline">Image</span>
+                    </button>
+                  )}
                   <button
                     onClick={() => setEditingId(selectedId)}
                     className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
@@ -1042,19 +1071,31 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           {/* Sourcebook page — wrapped in an error boundary so a single
               malformed entity doesn't take down the whole WorldBrowser
               and so we get the full entity payload + per-field shape
-              summary in the console next time something breaks. */}
+              summary in the console next time something breaks.
+
+              EntityImageEditProvider makes SourcebookPage.ImageSlot
+              click-to-edit when the active type has a canonical image
+              role: the slot opens the same modal the toolbar Image
+              button drives. Provider value is null for non-image-bearing
+              types so those pages stay click-static. */}
           {!loading && !error && !editingId && selectedEntity && (
             <EntityRenderErrorBoundary
               entityType={activeType}
               entityId={selectedId ?? undefined}
               entity={selectedEntity}
             >
-              <EntityPage
-                entity={selectedEntity}
-                entityType={activeType}
-                lookup={manifestLookup}
-                onNavigate={handleNavigateRef}
-              />
+              <EntityImageEditProvider
+                openEditModal={
+                  isImageBearingType(activeType) ? () => setImageModalOpen(true) : null
+                }
+              >
+                <EntityPage
+                  entity={selectedEntity}
+                  entityType={activeType}
+                  lookup={manifestLookup}
+                  onNavigate={handleNavigateRef}
+                />
+              </EntityImageEditProvider>
             </EntityRenderErrorBoundary>
           )}
 
@@ -1100,6 +1141,26 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           )}
         </div>
       </div>
+
+      {/* Image edit modal — single instance, opens for the currently
+          selected entity. Mounted under the browser root so it overlays
+          regardless of which pane has focus. */}
+      {selectedId && isImageBearingType(activeType) && (
+        <EntityImageEditModal
+          open={imageModalOpen}
+          onClose={() => setImageModalOpen(false)}
+          worldId={worldId}
+          entityType={activeType}
+          entityId={selectedId}
+          entityName={(selectedEntity?.name as string | undefined) ?? selectedId}
+          currentImageUrl={(() => {
+            const role = IMAGE_ROLE_BY_TYPE[activeType];
+            if (!role) return undefined;
+            return (selectedEntity as EntityWithImages | null)?.images?.[role]?.url;
+          })()}
+          onCommit={handleRefresh}
+        />
+      )}
     </div>
   );
 }

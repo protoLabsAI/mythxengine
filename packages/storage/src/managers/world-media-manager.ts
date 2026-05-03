@@ -115,6 +115,9 @@ export class WorldMediaManager {
    * that produced same-role accumulation under concurrent regenerate/upload
    * requests.
    *
+   * Pending entries with the same role tuple are also swept — promoting
+   * a new live image discards any in-flight preview for the same slot.
+   *
    * Returns the persisted file path (same shape as save()).
    */
   async replaceByRole(packId: string, entry: MediaEntry, data: Buffer): Promise<string> {
@@ -133,7 +136,9 @@ export class WorldMediaManager {
       //   1. Same id as the new entry — upsert by id so a second call
       //      with a known id doesn't leave its old filename pointer behind.
       //   2. Same (entityType, entityId, role) tuple — the actual
-      //      replace-by-role behavior the caller wants.
+      //      replace-by-role behavior the caller wants. Includes pending
+      //      entries: a fresh canonical write also discards any in-flight
+      //      preview for the same role.
       const removed = manifest.entries.filter(
         (e) =>
           e.id === entry.id ||
@@ -170,6 +175,180 @@ export class WorldMediaManager {
     });
   }
 
+  /**
+   * Save `entry` as a PENDING preview. Does NOT touch any canonical
+   * (live) entry for the same (entityType, entityId, role) tuple —
+   * the canonical image keeps showing in `listByEntity` until the
+   * caller commits the preview via `promotePending`.
+   *
+   * Replaces any prior pending entry for the same role tuple, so
+   * multiple gen/upload attempts during a preview session don't
+   * accumulate. Forces `pending: true` on the entry regardless of
+   * caller-provided value — this method is the only writer of
+   * pending entries.
+   */
+  async saveAsPending(packId: string, entry: MediaEntry, data: Buffer): Promise<string> {
+    return this.withPackLock(packId, async () => {
+      const dir = this.mediaDir(packId);
+      await ensureDir(dir);
+      const filePath = join(dir, entry.filename);
+      await writeFile(filePath, data);
+
+      const pendingEntry: MediaEntry = { ...entry, pending: true };
+      const manifest = await this.readManifest(packId);
+
+      // Sweep prior pendings for the same role tuple (only one preview
+      // at a time per slot) plus any prior with the same id. Canonical
+      // entries are LEFT ALONE — the preview is purely additive.
+      const removed = manifest.entries.filter(
+        (e) =>
+          e.id === entry.id ||
+          (e.pending === true &&
+            e.entityType === entry.entityType &&
+            e.entityId === entry.entityId &&
+            e.role === entry.role)
+      );
+
+      manifest.entries = manifest.entries.filter((e) => !removed.includes(e));
+      manifest.entries.push(pendingEntry);
+      await this.writeManifest(packId, manifest);
+
+      await Promise.all(
+        removed
+          .filter((old) => old.filename !== entry.filename)
+          .map(async (old) => {
+            try {
+              await rm(join(dir, old.filename), { force: true });
+            } catch {
+              // ignore — orphan file stays on disk
+            }
+          })
+      );
+
+      return filePath;
+    });
+  }
+
+  /**
+   * Find the pending entry for the given (entityType, entityId, role)
+   * tuple, if any. Read-only — no manifest write, so no lock needed.
+   */
+  async getPending(
+    packId: string,
+    entityType: string,
+    entityId: string,
+    role: string
+  ): Promise<MediaEntry | null> {
+    const manifest = await this.readManifest(packId);
+    return (
+      manifest.entries.find(
+        (e) =>
+          e.pending === true &&
+          e.entityType === entityType &&
+          e.entityId === entityId &&
+          e.role === role
+      ) ?? null
+    );
+  }
+
+  /**
+   * Promote the pending entry for the given role tuple into the
+   * canonical slot. Atomic: under the manifest lock, drops the
+   * pending flag, replaces any existing canonical (sweeping its file),
+   * keeping the pending entry's file in place as the new canonical.
+   * Returns the promoted entry, or null if there was no pending.
+   */
+  async promotePending(
+    packId: string,
+    entityType: string,
+    entityId: string,
+    role: string
+  ): Promise<MediaEntry | null> {
+    return this.withPackLock(packId, async () => {
+      const dir = this.mediaDir(packId);
+      const manifest = await this.readManifest(packId);
+
+      const pending = manifest.entries.find(
+        (e) =>
+          e.pending === true &&
+          e.entityType === entityType &&
+          e.entityId === entityId &&
+          e.role === role
+      );
+      if (!pending) return null;
+
+      // Strip the pending flag — the entry stays in the manifest as
+      // the new canonical. Sweep any prior canonical with the same
+      // role tuple (and any peer with the same id, defensive).
+      const promoted: MediaEntry = { ...pending, pending: false };
+      const removed = manifest.entries.filter(
+        (e) =>
+          e !== pending &&
+          (e.id === pending.id ||
+            (e.pending !== true &&
+              e.entityType === entityType &&
+              e.entityId === entityId &&
+              e.role === role))
+      );
+
+      manifest.entries = manifest.entries.filter((e) => e !== pending && !removed.includes(e));
+      manifest.entries.push(promoted);
+      await this.writeManifest(packId, manifest);
+
+      await Promise.all(
+        removed
+          .filter((old) => old.filename !== pending.filename)
+          .map(async (old) => {
+            try {
+              await rm(join(dir, old.filename), { force: true });
+            } catch {
+              // ignore
+            }
+          })
+      );
+
+      return promoted;
+    });
+  }
+
+  /**
+   * Discard the pending entry for the given role tuple. Atomic:
+   * drops the manifest entry under the lock, then sweeps the file.
+   * Canonical entries are untouched. Returns true if a pending was
+   * discarded, false if there was nothing to discard.
+   */
+  async discardPending(
+    packId: string,
+    entityType: string,
+    entityId: string,
+    role: string
+  ): Promise<boolean> {
+    return this.withPackLock(packId, async () => {
+      const dir = this.mediaDir(packId);
+      const manifest = await this.readManifest(packId);
+
+      const pending = manifest.entries.find(
+        (e) =>
+          e.pending === true &&
+          e.entityType === entityType &&
+          e.entityId === entityId &&
+          e.role === role
+      );
+      if (!pending) return false;
+
+      manifest.entries = manifest.entries.filter((e) => e !== pending);
+      await this.writeManifest(packId, manifest);
+
+      try {
+        await rm(join(dir, pending.filename), { force: true });
+      } catch {
+        // ignore — orphan file stays on disk
+      }
+
+      return true;
+    });
+  }
+
   async get(packId: string, mediaId: string): Promise<{ entry: MediaEntry; path: string } | null> {
     const manifest = await this.readManifest(packId);
     const entry = manifest.entries.find((e) => e.id === mediaId);
@@ -182,9 +361,21 @@ export class WorldMediaManager {
     return manifest.entries;
   }
 
-  async listByEntity(packId: string, entityType: string, entityId: string): Promise<MediaEntry[]> {
+  async listByEntity(
+    packId: string,
+    entityType: string,
+    entityId: string,
+    opts: { includePending?: boolean } = {}
+  ): Promise<MediaEntry[]> {
     const manifest = await this.readManifest(packId);
-    return manifest.entries.filter((e) => e.entityType === entityType && e.entityId === entityId);
+    return manifest.entries.filter((e) => {
+      if (e.entityType !== entityType || e.entityId !== entityId) return false;
+      // Pending entries are previews — hidden from the default listing
+      // so consumers (entity-list hydration, runtime image lookup) see
+      // only canonical state. Modal/edit flows opt in via includePending.
+      if (e.pending === true && !opts.includePending) return false;
+      return true;
+    });
   }
 
   async delete(packId: string, mediaId: string): Promise<void> {

@@ -115,6 +115,17 @@ export function isImageGeneratableType(type: EntityType): boolean {
 }
 
 /**
+ * Per-type canonical role lookup. Derived from ENTITY_IMAGE_CONFIG so
+ * the pending-promote/discard route can resolve the role tuple from
+ * just the entity type without re-importing the full config or
+ * threading the role through the URL.
+ */
+export const ENTITY_IMAGE_ROLE: Partial<Record<EntityType, EntityImageConfig["role"]>> =
+  Object.fromEntries(
+    Object.entries(ENTITY_IMAGE_CONFIG).map(([type, cfg]) => [type, cfg.role])
+  ) as Partial<Record<EntityType, EntityImageConfig["role"]>>;
+
+/**
  * Canonical list of entity types that support image generation.
  * Derived from ENTITY_IMAGE_CONFIG so the route's "supported" 400
  * payload and the UI's image-gen affordances stay in sync with the
@@ -147,6 +158,15 @@ export interface GenerateEntityImageInput {
   worldMedia: WorldMediaManager;
   /** Pixelgen request timeout in ms. Defaults to 30s. */
   timeoutMs?: number;
+  /**
+   * If true, persist the result as a PENDING preview that the user must
+   * explicitly approve via the promote endpoint. The canonical image
+   * for the same (entityType, entityId, role) tuple is left untouched
+   * — `listByEntity` (and therefore the editor's normal hydration)
+   * keeps showing it. The modal flow opts in here so the user never
+   * loses the previous image until they accept the new one.
+   */
+  pending?: boolean;
 }
 
 export interface GenerateEntityImageResult {
@@ -154,6 +174,8 @@ export interface GenerateEntityImageResult {
   seed: number;
   prompt: string;
   role: EntityImageConfig["role"];
+  mediaId: string;
+  pending: boolean;
 }
 
 /**
@@ -196,7 +218,15 @@ export class EntityImageGenError extends Error {
 export async function generateEntityImage(
   input: GenerateEntityImageInput
 ): Promise<GenerateEntityImageResult> {
-  const { worldId, entityType, entityId, db, worldMedia, timeoutMs = 30_000 } = input;
+  const {
+    worldId,
+    entityType,
+    entityId,
+    db,
+    worldMedia,
+    timeoutMs = 30_000,
+    pending = false,
+  } = input;
 
   const config = ENTITY_IMAGE_CONFIG[entityType];
   if (!config) {
@@ -307,35 +337,42 @@ export async function generateEntityImage(
   const safeEntityId = sanitizeForFilename(entityId);
   const filename = `${singular}_${safeEntityId}_${config.role}_${seed}.png`;
 
-  // Atomic save+sweep under WorldMediaManager's per-pack manifest lock.
-  // Replaces the prior list/save/delete sequence which could leave
-  // duplicate same-role entries under concurrent regen requests
-  // (CodeRabbit feedback on #278, follow-up audit task).
-  await worldMedia.replaceByRole(
-    worldId,
-    {
-      id: mediaId,
-      filename,
-      mimeType: "image/png",
-      // singularOf() returns the bare singular noun for any of the 10
-      // entity types; the media manifest only allows the 6 image-bearing
-      // singulars. We've already gated on isImageGeneratableType above,
-      // so this cast is safe — every key in ENTITY_IMAGE_CONFIG
-      // singularizes to a valid ImageEntityType.
-      entityType: singular as "archetype" | "npc" | "monster" | "location" | "item" | "faction",
-      entityId,
-      role: config.role,
-      sizeBytes: imageBuffer.length,
-      createdAt: new Date().toISOString(),
-    },
-    imageBuffer
-  );
+  const entry = {
+    id: mediaId,
+    filename,
+    mimeType: "image/png",
+    // singularOf() returns the bare singular noun for any of the 10
+    // entity types; the media manifest only allows the 6 image-bearing
+    // singulars. We've already gated on isImageGeneratableType above,
+    // so this cast is safe — every key in ENTITY_IMAGE_CONFIG
+    // singularizes to a valid ImageEntityType.
+    entityType: singular as "archetype" | "npc" | "monster" | "location" | "item" | "faction",
+    entityId,
+    role: config.role,
+    sizeBytes: imageBuffer.length,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (pending) {
+    // Pending path: persist as a preview, leave the canonical alone.
+    // The modal flow uses this so the user can compare before/after
+    // and either promote (commit) or discard (revert).
+    await worldMedia.saveAsPending(worldId, entry, imageBuffer);
+  } else {
+    // Atomic save+sweep under WorldMediaManager's per-pack manifest lock.
+    // Replaces the prior list/save/delete sequence which could leave
+    // duplicate same-role entries under concurrent regen requests
+    // (CodeRabbit feedback on #278, follow-up audit task).
+    await worldMedia.replaceByRole(worldId, entry, imageBuffer);
+  }
 
   return {
     imageUrl: `/api/media/world/${worldId}/${filename}`,
     seed,
     prompt,
     role: config.role,
+    mediaId,
+    pending,
   };
 }
 
@@ -431,12 +468,20 @@ export interface UploadEntityImageInput {
   mimeType: string;
   db: Database.Database;
   worldMedia: WorldMediaManager;
+  /**
+   * If true, persist the upload as a PENDING preview rather than
+   * replacing the canonical image. See GenerateEntityImageInput.pending
+   * for the same-tuple semantics.
+   */
+  pending?: boolean;
 }
 
 export interface UploadEntityImageResult {
   imageUrl: string;
   role: EntityImageConfig["role"];
   sizeBytes: number;
+  mediaId: string;
+  pending: boolean;
 }
 
 /**
@@ -449,7 +494,16 @@ export interface UploadEntityImageResult {
 export async function uploadEntityImage(
   input: UploadEntityImageInput
 ): Promise<UploadEntityImageResult> {
-  const { worldId, entityType, entityId, imageBuffer, mimeType, db, worldMedia } = input;
+  const {
+    worldId,
+    entityType,
+    entityId,
+    imageBuffer,
+    mimeType,
+    db,
+    worldMedia,
+    pending = false,
+  } = input;
 
   const config = ENTITY_IMAGE_CONFIG[entityType];
   if (!config) {
@@ -517,25 +571,29 @@ export async function uploadEntityImage(
   const uniq = mediaId.slice(0, 8);
   const filename = `${singular}_${safeEntityId}_${config.role}_${uniq}.${ext}`;
 
-  // Atomic save+sweep — see generateEntityImage() for the rationale.
-  await worldMedia.replaceByRole(
-    worldId,
-    {
-      id: mediaId,
-      filename,
-      mimeType,
-      entityType: singular as "archetype" | "npc" | "monster" | "location" | "item" | "faction",
-      entityId,
-      role: config.role,
-      sizeBytes: imageBuffer.length,
-      createdAt: new Date().toISOString(),
-    },
-    imageBuffer
-  );
+  const entry = {
+    id: mediaId,
+    filename,
+    mimeType,
+    entityType: singular as "archetype" | "npc" | "monster" | "location" | "item" | "faction",
+    entityId,
+    role: config.role,
+    sizeBytes: imageBuffer.length,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (pending) {
+    await worldMedia.saveAsPending(worldId, entry, imageBuffer);
+  } else {
+    // Atomic save+sweep — see generateEntityImage() for the rationale.
+    await worldMedia.replaceByRole(worldId, entry, imageBuffer);
+  }
 
   return {
     imageUrl: `/api/media/world/${worldId}/${filename}`,
     role: config.role,
     sizeBytes: imageBuffer.length,
+    mediaId,
+    pending,
   };
 }
