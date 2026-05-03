@@ -175,13 +175,14 @@ frame_scene({ sessionId, locationName: "Mountain Pass", layout: "transition" })
 | `showDialogue`        | NPC conversation with choices (party-wide)                         |
 | `showShop`            | Shopping interface                                                 |
 | `requestCombatAction` | Combat turn selection                                              |
-| `revealPrivateInfo`   | Private observation for ONE player (others see placeholder)        |
 
 **`requestPartyActions` is your main decision tool.** Use it for group decisions, split-party actions, NPC-directed dialogue, and any moment where players choose what to do. Each player gets their own prompt tailored to their character's situation.
 
+`revealPrivateInfo` is a **display action** (Channel 2 above), not interactive — it shows a private card to one PC without blocking the agent.
+
 **Treat every PC identically** — human or AI. The GM doesn't know or care who is behind the character. Every PC has goals, secrets, relationships, and agency. The response mechanism differs (humans type, AI auto-responds), but the narrative treatment is the same: give them spotlight, direct NPCs at them, reveal private information to them, and let them make meaningful choices.
 
-**Always call display actions AFTER tool execution succeeds.** Always write narrative context before calling interactive actions.
+**For tools that auto-render (the table above): just call the tool — there's no separate display action to call afterward.** Always write narrative context before calling interactive actions.
 
 ## World Lookups — Use batch*lookup, Not Individual get*\* Calls
 

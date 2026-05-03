@@ -263,89 +263,12 @@ function renderDisplayTool(
         />
       );
 
-    case "showCharacterUpdate":
-      return (
-        <CharacterUpdateCard
-          characterName={args.characterName as string}
-          changes={args.changes as string[]}
-          hpChange={args.hpChange as number | undefined}
-          currentHp={args.currentHp as number | undefined}
-          maxHp={args.maxHp as number | undefined}
-          conditionsAdded={args.conditionsAdded as string[] | undefined}
-          conditionsRemoved={args.conditionsRemoved as string[] | undefined}
-          itemsAdded={args.itemsAdded as string[] | undefined}
-          itemsRemoved={args.itemsRemoved as string[] | undefined}
-          status={status}
-        />
-      );
-
-    case "showStressChange":
-      return (
-        <StressChangeCard
-          characterName={args.characterName as string}
-          previousStress={args.previousStress as number}
-          newStress={args.newStress as number}
-          maxStress={args.maxStress as number}
-          reason={args.reason as string}
-          traumaTriggered={args.traumaTriggered as boolean | undefined}
-          traumaType={args.traumaType as string | undefined}
-          status={status}
-        />
-      );
-
-    case "showClockTick":
-      return (
-        <ClockTickCard
-          clockName={args.clockName as string}
-          previousFilled={args.previousFilled as number}
-          newFilled={args.newFilled as number}
-          totalSegments={args.totalSegments as number}
-          type={args.type as "countdown" | "progress"}
-          reason={args.reason as string | undefined}
-          completed={args.completed as boolean | undefined}
-          triggerEffect={args.triggerEffect as string | undefined}
-          status={status}
-        />
-      );
-
-    case "showRestResult": {
-      const rawResults = (args.results as Record<string, unknown>[]) ?? [];
-      const results: CharacterRestDisplay[] = rawResults.map((r) => ({
-        characterName: r.characterName as string,
-        hpRecovered: r.hpRecovered as number,
-        hpBefore: r.hpBefore as number,
-        hpAfter: r.hpAfter as number,
-        hpMax: r.hpMax as number,
-        stressRecovered: r.stressRecovered as number,
-        stressBefore: r.stressBefore as number,
-        stressAfter: r.stressAfter as number,
-        conditionsCleared: (r.conditionsCleared as string[]) ?? [],
-      }));
-
-      return (
-        <RestResultCard
-          restType={args.restType as RestResultCardProps["restType"]}
-          durationHours={args.durationHours as number}
-          results={results}
-          timeAdvanced={args.timeAdvanced as number}
-          message={args.message as string | undefined}
-          status={status}
-        />
-      );
-    }
-
-    case "showInventoryChange":
-      return (
-        <InventoryChangeCard
-          characterName={args.characterName as string}
-          itemName={args.itemName as string}
-          acquired={args.acquired as boolean}
-          quantity={args.quantity as number}
-          goldChange={args.goldChange as number | undefined}
-          currentGold={args.currentGold as number | undefined}
-          status={status}
-        />
-      );
+    // The five show* cases for showCharacterUpdate, showStressChange,
+    // showClockTick, showRestResult, showInventoryChange were removed
+    // in PR #318. Their server tools (update_character / push_roll /
+    // resist_consequence / tick_clock / take_rest / buy_item / sell_item)
+    // now auto-render via SERVER_DISPLAY_TOOLS + renderServerDisplayTool
+    // below. The agent calls one tool instead of two.
 
     // The three image tools differ only in their imageType literal —
     // share the rendering. The output?.imageUrl fallback is preserved
@@ -1316,7 +1239,7 @@ function MessageRenderer({
       // tools (stream-pausing forms), and server-display tools (server
       // tools whose output auto-renders a card via renderServerDisplayTool).
       // Without SERVER_DISPLAY_TOOLS in this condition the auto-render
-      // branch in ToolPartRenderer never gets reached.
+      // branch in ToolPartRenderer below never gets reached.
       if (
         DISPLAY_TOOLS.has(toolName) ||
         INTERACTIVE_TOOLS.has(toolName) ||
