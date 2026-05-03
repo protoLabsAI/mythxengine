@@ -344,4 +344,63 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     // Still tagged with the role + type prefix so downstream lookups work.
     expect(pngs[0]).toMatch(/^npc_.*_portrait_/);
   });
+
+  it("?pending=true stages the new image without replacing the canonical", async () => {
+    // First call: canonical generation (default path) lays down a portrait.
+    const { POST } = await import("../route");
+    const url = `http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=captain-ravens`;
+
+    let callCount = 0;
+    const FAKE_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        callCount += 1;
+        const seed = callCount === 1 ? "11111" : "99999";
+        return new Response(FAKE_PNG, {
+          status: 200,
+          headers: { "X-Seed": seed, "Content-Type": "image/png" },
+        });
+      })
+    );
+
+    const canonicalRes = await POST(
+      makeRequest(url, { method: "POST" }),
+      makeParams({ worldId: WORLD_ID })
+    );
+    expect(canonicalRes.status).toBe(200);
+    const canonicalBody = await canonicalRes.json();
+    expect(canonicalBody.pending).toBe(false);
+
+    // Second call with ?pending=true must NOT replace the canonical.
+    const pendingRes = await POST(
+      makeRequest(`${url}&pending=true`, { method: "POST" }),
+      makeParams({ worldId: WORLD_ID })
+    );
+    expect(pendingRes.status).toBe(200);
+    const pendingBody = await pendingRes.json();
+    expect(pendingBody.pending).toBe(true);
+    expect(pendingBody.mediaId).toBeTruthy();
+    // Distinct seed → distinct filename for the preview.
+    expect(pendingBody.imageUrl).toContain("_99999.png");
+
+    // Both files exist on disk: canonical (11111) + pending (99999).
+    const pngs = listMediaFiles(WORLD_ID).filter((f) => f.endsWith(".png"));
+    expect(pngs.sort()).toEqual([
+      "npc_captain-ravens_portrait_11111.png",
+      "npc_captain-ravens_portrait_99999.png",
+    ]);
+
+    // Default listByEntity (no includePending) only sees canonical.
+    const { getWorldMediaManager } = await import("@/lib/sqlite-tool-context");
+    const visible = await getWorldMediaManager().listByEntity(WORLD_ID, "npc", "captain-ravens");
+    expect(visible).toHaveLength(1);
+    expect(visible[0].filename).toBe("npc_captain-ravens_portrait_11111.png");
+
+    // includePending sees both.
+    const all = await getWorldMediaManager().listByEntity(WORLD_ID, "npc", "captain-ravens", {
+      includePending: true,
+    });
+    expect(all).toHaveLength(2);
+  });
 });

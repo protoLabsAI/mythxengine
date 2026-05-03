@@ -1,0 +1,144 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getWorldMediaManager } from "@/lib/sqlite-tool-context";
+import { isEntityType, invalidTypeError, singularOf } from "@/lib/world-entities";
+import {
+  isImageGeneratableType,
+  SUPPORTED_ENTITY_IMAGE_TYPES,
+  ENTITY_IMAGE_ROLE,
+} from "@/lib/entity-image-gen";
+
+const QuerySchema = z.object({
+  entityId: z.string().min(1, "`entityId` query param is required"),
+});
+
+/**
+ * POST /api/worlds/[worldId]/entity-image/pending?type=npcs&entityId=ravens
+ *
+ * Promote the staged pending image for (type, entityId, role) into the
+ * canonical slot. Atomic: drops the previous canonical (if any) and its
+ * file under the manifest lock. Returns `{ promoted: true, mediaId,
+ * imageUrl, role }` on success, `{ promoted: false }` (HTTP 404) when
+ * there's nothing pending for that tuple.
+ *
+ * The role is derived from the entity type's image config — every
+ * image-bearing type has exactly one canonical role today, so callers
+ * don't need to specify it.
+ *
+ * DELETE /api/worlds/[worldId]/entity-image/pending?type=npcs&entityId=ravens
+ *
+ * Discard the staged pending image for the same tuple. Returns
+ * `{ discarded: true }` on success, `{ discarded: false }` (HTTP 404)
+ * when there's nothing pending. Canonical image is untouched in both
+ * cases.
+ */
+function parseQuery(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const rawType = searchParams.get("type");
+  if (!isEntityType(rawType)) {
+    return { error: invalidTypeError(rawType), status: 400 as const };
+  }
+  if (!isImageGeneratableType(rawType)) {
+    return {
+      error: {
+        error: `Image staging is not supported for entity type '${rawType}'`,
+        supported: SUPPORTED_ENTITY_IMAGE_TYPES,
+      },
+      status: 400 as const,
+    };
+  }
+  const queryParsed = QuerySchema.safeParse({ entityId: searchParams.get("entityId") });
+  if (!queryParsed.success) {
+    return {
+      error: { error: queryParsed.error.issues[0]?.message ?? "Invalid query" },
+      status: 400 as const,
+    };
+  }
+  const role = ENTITY_IMAGE_ROLE[rawType];
+  if (!role) {
+    // Defensive — isImageGeneratableType already gated this. If a future
+    // entry is ever added to ENTITY_IMAGE_CONFIG without a role this
+    // surfaces as a 500 rather than silently calling getPending with
+    // role=undefined.
+    return {
+      error: { error: `No image role configured for type '${rawType}'` },
+      status: 500 as const,
+    };
+  }
+  return {
+    type: rawType,
+    entityId: queryParsed.data.entityId,
+    role,
+    singular: singularOf(rawType),
+  };
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
+  const { worldId } = await params;
+  const parsed = parseQuery(request);
+  if ("error" in parsed) {
+    return NextResponse.json(parsed.error, { status: parsed.status });
+  }
+
+  const worldMedia = getWorldMediaManager();
+  try {
+    const promoted = await worldMedia.promotePending(
+      worldId,
+      parsed.singular,
+      parsed.entityId,
+      parsed.role
+    );
+    if (!promoted) {
+      return NextResponse.json(
+        { promoted: false, error: "No pending image to promote" },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({
+      promoted: true,
+      mediaId: promoted.id,
+      imageUrl: `/api/media/world/${worldId}/${promoted.filename}`,
+      role: parsed.role,
+    });
+  } catch (err) {
+    console.error(
+      `[entity-image-pending] promote failed for ${parsed.type}/${parsed.entityId}:`,
+      err
+    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ worldId: string }> }
+) {
+  const { worldId } = await params;
+  const parsed = parseQuery(request);
+  if ("error" in parsed) {
+    return NextResponse.json(parsed.error, { status: parsed.status });
+  }
+
+  const worldMedia = getWorldMediaManager();
+  try {
+    const discarded = await worldMedia.discardPending(
+      worldId,
+      parsed.singular,
+      parsed.entityId,
+      parsed.role
+    );
+    if (!discarded) {
+      return NextResponse.json(
+        { discarded: false, error: "No pending image to discard" },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({ discarded: true });
+  } catch (err) {
+    console.error(
+      `[entity-image-pending] discard failed for ${parsed.type}/${parsed.entityId}:`,
+      err
+    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
