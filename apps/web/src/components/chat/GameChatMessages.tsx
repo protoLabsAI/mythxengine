@@ -25,6 +25,10 @@ import type { RestResultCardProps } from "@/components/game-events/RestResultCar
 import { InventoryChangeCard } from "@/components/game-events/InventoryChangeCard";
 import { ImageCard } from "@/components/game-events/ImageCard";
 import { PrivateRevealCard } from "@/components/game-events/PrivateRevealCard";
+import { LeadRevealCard } from "@/components/game-events/LeadRevealCard";
+import { TimePassCard } from "@/components/game-events/TimePassCard";
+import { LocationChangeCard } from "@/components/game-events/LocationChangeCard";
+import { RelationshipChangeCard } from "@/components/game-events/RelationshipChangeCard";
 
 // Interactive stage/form components
 import { DialogueStage } from "@/components/stage/DialogueStage";
@@ -412,6 +416,11 @@ const SERVER_DISPLAY_TOOLS = new Set([
   "take_rest",
   "push_roll",
   "resist_consequence",
+  // PR #319: silent-state-change gaps closed by auto-rendered cards
+  "reveal_lead",
+  "advance_time",
+  "set_party_location",
+  "update_relationship",
 ]);
 
 // ─── Server Tool Auto-Display (render card from tool output) ───────────────
@@ -526,6 +535,85 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
           timeAdvanced={output.timeAdvanced as number}
           results={results}
           message={output.message as string | undefined}
+        />
+      );
+    }
+    case "reveal_lead": {
+      const lead = output.lead as
+        | {
+            information: string;
+            targetSituation?: { name?: string };
+          }
+        | undefined;
+      if (!lead) return null;
+      return (
+        <LeadRevealCard
+          information={lead.information}
+          targetSituationName={lead.targetSituation?.name ?? "Unknown situation"}
+          discoveryMethod={output.discoveryMethod as string | undefined}
+          discoveredAt={output.discoveredAt as string | undefined}
+          totalDiscovered={output.totalDiscovered as number | undefined}
+        />
+      );
+    }
+    case "advance_time": {
+      const previous = output.previous as { formatted?: string } | undefined;
+      const current = output.current as { formatted?: string } | undefined;
+      const advanced = output.advanced as number | undefined;
+      if (!previous?.formatted || !current?.formatted || advanced === undefined) return null;
+      return (
+        <TimePassCard
+          previousFormatted={previous.formatted}
+          currentFormatted={current.formatted}
+          minutesAdvanced={advanced}
+          expiredDeadlines={output.expiredDeadlines as Array<{ name: string }> | undefined}
+          approachingDeadlines={
+            output.approachingDeadlines as
+              | Array<{ name: string; minutesRemaining?: number }>
+              | undefined
+          }
+          expiredConditions={
+            output.expiredConditions as
+              | Array<{ characterName: string; conditionName: string }>
+              | undefined
+          }
+        />
+      );
+    }
+    case "set_party_location": {
+      const locationName = output.locationName as string | undefined;
+      const previousLocationId = output.previousLocationId as string | undefined;
+      // The tool returns previousLocationId but not previousLocationName —
+      // when omitted the card just shows the new location without the
+      // line-through "from X" portion.
+      if (!locationName) return null;
+      return (
+        <LocationChangeCard
+          locationName={locationName}
+          // No previousLocationName field on the tool output; drop the
+          // "from X →" prefix when only the id is available.
+          previousLocationName={previousLocationId ? undefined : undefined}
+        />
+      );
+    }
+    case "update_relationship": {
+      const npcName = output.npcName as string | undefined;
+      const interaction = output.interaction as string | undefined;
+      const impact = output.impact as string | undefined;
+      if (!npcName || !interaction || !impact) return null;
+      return (
+        <RelationshipChangeCard
+          npcName={npcName}
+          interaction={interaction}
+          impact={impact}
+          attitudeChange={
+            output.attitudeChange as
+              | { from: string; to: string; summary: string }
+              | null
+              | undefined
+          }
+          currentAttitude={output.currentAttitude as { level: string; summary: string } | undefined}
+          totalInteractions={output.totalInteractions as number | undefined}
         />
       );
     }

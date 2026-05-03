@@ -22,15 +22,19 @@ Most state-changing tools auto-render a card from their result — **call the to
 
 ### Auto-rendered (no companion call)
 
-| Tool                              | Auto-renders        | Shows                                   |
-| --------------------------------- | ------------------- | --------------------------------------- |
-| `roll_test`                       | TestOutcomeCard     | Five-tier outcome + position + GM moves |
-| `attack`                          | AttackResultCard    | Hit/damage/HP after/defeated            |
-| `update_character`                | CharacterUpdateCard | HP / condition / item changes           |
-| `push_roll`, `resist_consequence` | StressChangeCard    | Stress bar with trauma warnings         |
-| `tick_clock`                      | ClockTickCard       | Clock progression visualization         |
-| `take_rest`                       | RestResultCard      | Per-character HP/stress recovery        |
-| `buy_item` / `sell_item`          | InventoryChangeCard | Item acquired/sold + gold delta         |
+| Tool                              | Auto-renders           | Shows                                      |
+| --------------------------------- | ---------------------- | ------------------------------------------ |
+| `roll_test`                       | TestOutcomeCard        | Five-tier outcome + position + GM moves    |
+| `attack`                          | AttackResultCard       | Hit/damage/HP after/defeated               |
+| `update_character`                | CharacterUpdateCard    | HP / condition / item changes              |
+| `push_roll`, `resist_consequence` | StressChangeCard       | Stress bar with trauma warnings            |
+| `tick_clock`                      | ClockTickCard          | Clock progression visualization            |
+| `take_rest`                       | RestResultCard         | Per-character HP/stress recovery           |
+| `buy_item` / `sell_item`          | InventoryChangeCard    | Item acquired/sold + gold delta            |
+| `reveal_lead`                     | LeadRevealCard         | Discovered clue + linked situation         |
+| `advance_time`                    | TimePassCard           | Time jump + expired deadlines / conditions |
+| `set_party_location`              | LocationChangeCard     | Scene transition marker                    |
+| `update_relationship`             | RelationshipChangeCard | NPC interaction + attitude shift           |
 
 For these tools: just call them once. The card renders from the output. **Do not call any `show*` companion** — there isn't one anymore.
 
