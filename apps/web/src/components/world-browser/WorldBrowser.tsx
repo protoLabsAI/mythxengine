@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { EntityEditor } from "./EntityEditor";
 import { EntityImageEditModal } from "./EntityImageEditModal";
+import { EntityImageEditProvider } from "./EntityImageEditContext";
 import { isImageBearingType } from "./EntityImageActions";
 import { EntityRenderErrorBoundary } from "./EntityRenderErrorBoundary";
 import { useWorldManifest, type ManifestLookup } from "./useWorldManifest";
@@ -1070,19 +1071,31 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           {/* Sourcebook page — wrapped in an error boundary so a single
               malformed entity doesn't take down the whole WorldBrowser
               and so we get the full entity payload + per-field shape
-              summary in the console next time something breaks. */}
+              summary in the console next time something breaks.
+
+              EntityImageEditProvider makes SourcebookPage.ImageSlot
+              click-to-edit when the active type has a canonical image
+              role: the slot opens the same modal the toolbar Image
+              button drives. Provider value is null for non-image-bearing
+              types so those pages stay click-static. */}
           {!loading && !error && !editingId && selectedEntity && (
             <EntityRenderErrorBoundary
               entityType={activeType}
               entityId={selectedId ?? undefined}
               entity={selectedEntity}
             >
-              <EntityPage
-                entity={selectedEntity}
-                entityType={activeType}
-                lookup={manifestLookup}
-                onNavigate={handleNavigateRef}
-              />
+              <EntityImageEditProvider
+                openEditModal={
+                  isImageBearingType(activeType) ? () => setImageModalOpen(true) : null
+                }
+              >
+                <EntityPage
+                  entity={selectedEntity}
+                  entityType={activeType}
+                  lookup={manifestLookup}
+                  onNavigate={handleNavigateRef}
+                />
+              </EntityImageEditProvider>
             </EntityRenderErrorBoundary>
           )}
 
