@@ -1,12 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { PixelDialog } from "@mythxengine/mythx-theme/motion";
 import { Icon } from "@mythxengine/mythx-theme";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EntityType } from "@/lib/world-entities";
 import { isImageBearingType } from "./EntityImageActions";
+
+// Zod schemas for the pending/promote endpoints. Validating at the
+// boundary (per repo convention) so a malformed server payload fails
+// loudly here rather than as a silent UI bug downstream.
+const PendingPreviewResponseSchema = z.object({
+  imageUrl: z.string().min(1),
+  mediaId: z.string().min(1),
+});
+const PromoteResponseSchema = z.object({
+  imageUrl: z.string().min(1),
+  mediaId: z.string().min(1),
+  role: z.string().min(1),
+});
+const ApiErrorSchema = z.object({ error: z.string().optional() });
 
 /**
  * Pending preview state — what the server returned from a `?pending=true`
@@ -37,11 +52,15 @@ export interface EntityImageEditModalProps {
    */
   currentImageUrl?: string;
   /**
-   * Called after a successful promote OR discard so the parent can
-   * refresh the entity (and pick up the new images.<role>.url).
-   * Not called on plain modal close where nothing was committed.
+   * Called after a successful promote so the parent can refresh the
+   * entity (and pick up the new images.<role>.url). Receives the
+   * promoted media's URL + id when known — callers that hold their
+   * own local image state (eg. ArchetypePortrait) can adopt the URL
+   * directly without re-fetching the entire entity.
+   *
+   * Not called on discard or plain close where nothing was committed.
    */
-  onCommit?: () => void;
+  onCommit?: (promoted?: { imageUrl: string; mediaId: string; role: string }) => void;
 }
 
 type BusyState = "generate" | "upload" | "promote" | "discard" | null;
@@ -115,6 +134,14 @@ export function EntityImageEditModal({
 
   const qs = `type=${entityType}&entityId=${encodeURIComponent(entityId)}`;
 
+  // Pull the human-readable error string out of a non-OK response,
+  // falling back to a caller-supplied default. Tolerates non-JSON
+  // bodies and missing `error` fields.
+  async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+    const json = await res.json().catch(() => ({}));
+    return ApiErrorSchema.safeParse(json).data?.error ?? fallback;
+  }
+
   const handleGenerate = useCallback(async () => {
     setBusy("generate");
     setError(null);
@@ -123,10 +150,9 @@ export function EntityImageEditModal({
         method: "POST",
       });
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error ?? "Generation failed");
+        throw new Error(await readErrorMessage(res, "Generation failed"));
       }
-      const data = (await res.json()) as { imageUrl: string; mediaId: string };
+      const data = PendingPreviewResponseSchema.parse(await res.json());
       // Cache-bust so re-generations on the same role tuple re-fetch
       // even if pixelgen hands back an identical filename.
       setPending({
@@ -152,10 +178,9 @@ export function EntityImageEditModal({
           body: formData,
         });
         if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error((body as { error?: string }).error ?? "Upload failed");
+          throw new Error(await readErrorMessage(res, "Upload failed"));
         }
-        const data = (await res.json()) as { imageUrl: string; mediaId: string };
+        const data = PendingPreviewResponseSchema.parse(await res.json());
         setPending({
           imageUrl: `${data.imageUrl}?t=${Date.now()}`,
           mediaId: data.mediaId,
@@ -179,14 +204,25 @@ export function EntityImageEditModal({
         method: "POST",
       });
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error ?? "Approve failed");
+        throw new Error(await readErrorMessage(res, "Approve failed"));
       }
-      // Promote succeeded — clear local preview, fire onCommit so the
-      // parent re-fetches the entity (its images.<role>.url now points
-      // at the promoted file), then close.
+      // Promote succeeded — pull the new canonical URL/id off the
+      // response and pass it to onCommit. Callers that re-fetch the
+      // whole entity ignore the arg; callers with local image state
+      // can adopt the URL directly. Append a cache-buster so the
+      // <img> swaps even if the canonical filename happens to match
+      // the prior canonical (rare but possible on re-promote loops).
+      const data = PromoteResponseSchema.safeParse(await res.json()).data;
       setPending(null);
-      onCommit?.();
+      onCommit?.(
+        data
+          ? {
+              imageUrl: `${data.imageUrl}?t=${Date.now()}`,
+              mediaId: data.mediaId,
+              role: data.role,
+            }
+          : undefined
+      );
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Approve failed");
@@ -206,8 +242,7 @@ export function EntityImageEditModal({
       // 404 is fine — pending might already have been swept (eg. by a
       // canonical regen mid-modal). Treat as success.
       if (!res.ok && res.status !== 404) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error ?? "Discard failed");
+        throw new Error(await readErrorMessage(res, "Discard failed"));
       }
       setPending(null);
     } catch (err) {
@@ -218,6 +253,11 @@ export function EntityImageEditModal({
   }, [pending, worldId, qs]);
 
   const handleClose = useCallback(async () => {
+    // Don't allow close while a request is in flight — without this
+    // gate, an ESC press during generate/upload would skip the silent
+    // discard (pending is still null at that point) and leave the
+    // staged file orphaned on the server.
+    if (busy !== null) return;
     // Silent best-effort discard of any unaccepted preview before
     // closing. Don't surface errors here — the user is leaving and
     // a stale pending entry is recoverable on the next edit session
@@ -230,7 +270,7 @@ export function EntityImageEditModal({
       }
     }
     onClose();
-  }, [pending, worldId, qs, onClose]);
+  }, [busy, pending, worldId, qs, onClose]);
 
   // Keep the ref pointed at the freshest handleClose so the ESC-key
   // effect (which only depends on `open`) always invokes the version
