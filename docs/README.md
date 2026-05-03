@@ -15,6 +15,7 @@ Guides for MythxEngine — the AI-powered tabletop RPG engine.
 | [Onboarding + LLM Config Audit](./onboarding-llm-config-audit.md)          | LLM config flow end-to-end + proposed setup wizard + settings tab. Replaces edit-a-.env-and-restart with first-run UI flow                                       |
 | [World-Gen Flow + Langfuse Tracing Audit](./world-gen-tracing-audit.md)    | Full UI-to-delivery world-build spec, UI vs script comparison, Langfuse coverage gaps, ordered punch list                                                        |
 | [World-Pack CRUD API](./world-pack-crud-api.md)                            | Reference for the HTTP surface backing the world-browser: entity routes, schema/manifest, image gen+upload, optimistic concurrency, ref integrity, audit history |
+| [Design Audit + IA Rework](./design-audit.md)                              | Phase-based information architecture proposal: WorkspaceLayout chrome, Storybook reorg, theme tokens. Punch list ordered P0 → P3                                 |
 | [PWA Installability](./pwa/installability.md)                              | Service worker, manifest, and install prompt details                                                                                                             |
 | [Agent Systems Best Practices](./research/agent-systems-best-practices.md) | LangGraph/AI agent design research                                                                                                                               |
 
