@@ -14,3 +14,5 @@ export {
 } from "./LicenseActivationModal";
 
 export { UpsellTile, type UpsellTileProps, type GateId } from "./UpsellTile";
+
+export { UpsellModal, type UpsellModalProps } from "./UpsellModal";

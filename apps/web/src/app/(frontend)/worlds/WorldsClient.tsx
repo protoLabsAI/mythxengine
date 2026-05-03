@@ -6,10 +6,13 @@ import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { Icon } from "@mythxengine/mythx-theme";
+import { isPaid } from "@mythxengine/license-kit/status";
 import { cn } from "@/lib/utils";
 import { PixelWindow } from "@/components/fantasy";
 import { AppShell, AppBar } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useLicense } from "@/hooks/useLicense";
+import { UpsellModal } from "@/components/license";
 import {
   WorldCard,
   WorldCardSkeleton,
@@ -58,6 +61,9 @@ export default function WorldsClient() {
     sortBy: "name",
   });
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [upsellOpen, setUpsellOpen] = useState(false);
+  const license = useLicense();
+  const generationAllowed = isPaid(license);
 
   // Fetch worlds from API. Extracted so action callbacks (Create,
   // Duplicate, Delete) can refetch the grid after a mutation.
@@ -181,30 +187,54 @@ export default function WorldsClient() {
               <Icon name="ui-plus" size="xs" aria-hidden />
               New Empty
             </PixelMotion>
-            {flags.worldGen && (
-              // Link wraps a non-interactive PixelMotion (as="span") so the
-              // accessible tree is just <a> — nesting an <a><button> would
-              // produce invalid interactive semantics that break keyboard
-              // nav + screen-reader announcements (CodeRabbit #302 review).
-              <Link href="/generate" className="inline-flex">
+            {flags.worldGen &&
+              // Generate is gated behind the lifetime license. Demo
+              // users see the same affordance, but click triggers the
+              // UpsellModal instead of navigating. We render the same
+              // visual element either way (a button) so the accessible
+              // tree is consistent across modes — and so the upsell
+              // surface is something the user is already pointing at
+              // when they click.
+              (generationAllowed ? (
+                <Link href="/generate" className="inline-flex">
+                  <PixelMotion
+                    as="span"
+                    steps={4}
+                    duration="fast"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    className={cn(
+                      "px-3 py-1.5 font-pixel text-[length:var(--typo-body)]",
+                      "bg-[var(--primary)] text-[var(--primary-foreground)]",
+                      "border-2 border-[var(--primary)]",
+                      "inline-flex items-center gap-1.5"
+                    )}
+                  >
+                    <Icon name="ui-star" size="xs" aria-hidden />
+                    Generate
+                  </PixelMotion>
+                </Link>
+              ) : (
                 <PixelMotion
-                  as="span"
+                  as="button"
+                  type="button"
+                  onClick={() => setUpsellOpen(true)}
                   steps={4}
                   duration="fast"
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
+                  aria-label="Generate world (paid feature)"
                   className={cn(
                     "px-3 py-1.5 font-pixel text-[length:var(--typo-body)]",
-                    "bg-[var(--primary)] text-[var(--primary-foreground)]",
-                    "border-2 border-[var(--primary)]",
+                    "bg-[var(--primary)]/40 text-[var(--primary-foreground)]",
+                    "border-2 border-[var(--primary)]/60",
                     "inline-flex items-center gap-1.5"
                   )}
                 >
                   <Icon name="ui-star" size="xs" aria-hidden />
-                  Generate
+                  Generate · Pro
                 </PixelMotion>
-              </Link>
-            )}
+              ))}
           </>
         }
       />
@@ -262,6 +292,12 @@ export default function WorldsClient() {
         open={createDialogOpen}
         onClose={() => setCreateDialogOpen(false)}
         onCreated={handleCreated}
+      />
+
+      <UpsellModal
+        open={upsellOpen}
+        onClose={() => setUpsellOpen(false)}
+        gate="generate_new_world"
       />
     </AppShell>
   );
