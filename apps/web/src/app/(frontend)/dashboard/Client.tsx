@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { formatRelativeTime } from "@/lib/date-utils";
 import { PixelWindow } from "@/components/fantasy";
-import { GameMenuLayout } from "@/components/layouts";
+import { AppShell, AppBar } from "@/components/layouts";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SessionCardSkeleton, type SessionData, type SessionStatus } from "@/components/play-hub";
 
@@ -212,181 +213,142 @@ export function DashboardClient() {
   const recentSession = sessions[0];
 
   return (
-    <GameMenuLayout useSettings>
-      <div className="h-full flex flex-col overflow-hidden">
-        {/* Header Bar */}
-        <header
-          className={cn(
-            "px-4 py-3 flex items-center justify-between",
-            "border-b-4 border-[var(--primary)]",
-            "bg-[var(--surface)]"
-          )}
-        >
-          <div className="flex items-center gap-3">
-            <Icon name="ui-home" size="sm" className="text-[var(--primary)]" />
-            <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--primary)]">
-              STATUS
-            </span>
-          </div>
-          <nav className="flex items-center gap-4">
-            <Link
-              href="/"
-              className={cn(
-                typo.bodyPixel,
-                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-              )}
-            >
-              MENU
-            </Link>
-            <Link
-              href="/play"
-              className={cn(
-                typo.bodyPixel,
-                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-              )}
-            >
-              PLAY
-            </Link>
-            <Link
-              href="/worlds"
-              className={cn(
-                typo.bodyPixel,
-                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-              )}
-            >
-              WORLDS
-            </Link>
-            <button
-              onClick={() => openSettings()}
-              className={cn(
-                typo.bodyPixel,
-                "text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-              )}
-              aria-label="Open settings"
-            >
-              SETTINGS
-            </button>
-          </nav>
-        </header>
-
-        {/* Main Content */}
-        <div className="flex-1 overflow-y-auto p-4" style={{ gap: "var(--spacing-3, 24px)" }}>
-          <div
-            className="grid grid-cols-1 md:grid-cols-2 h-full"
-            style={{ gap: "var(--spacing-3, 24px)" }}
+    <AppShell>
+      <AppBar
+        breadcrumbs={[{ label: "Home", href: "/" }, { label: "Dashboard" }]}
+        actions={
+          <Button
+            variant="secondary"
+            pixelFont
+            size="sm"
+            onClick={() => openSettings()}
+            aria-label="Open settings"
           >
-            {/* Left Column - Stats & Quick Actions */}
-            <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
-              {/* Stats Panel */}
-              <PixelWindow title="ADVENTURER STATS" variant="default">
-                <div className="grid grid-cols-2 gap-4">
-                  <StatItem
-                    label="Sessions"
-                    value={stats.sessions}
+            <Icon name="ui-settings" size="xs" className="mr-1" />
+            Settings
+          </Button>
+        }
+      />
+      {/* Main Content */}
+      <main
+        className="flex-1 min-h-0 overflow-y-auto p-4"
+        style={{ gap: "var(--spacing-3, 24px)" }}
+      >
+        <div
+          className="grid grid-cols-1 md:grid-cols-2 h-full"
+          style={{ gap: "var(--spacing-3, 24px)" }}
+        >
+          {/* Left Column - Stats & Quick Actions */}
+          <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
+            {/* Stats Panel */}
+            <PixelWindow title="ADVENTURER STATS" variant="default">
+              <div className="grid grid-cols-2 gap-4">
+                <StatItem
+                  label="Sessions"
+                  value={stats.sessions}
+                  icon="ui-play"
+                  loading={loading}
+                />
+                <StatItem label="Worlds" value={stats.worlds} icon="ui-globe" loading={loading} />
+                <StatItem
+                  label="Characters"
+                  value={stats.characters}
+                  icon="ui-users"
+                  loading={loading}
+                />
+                <StatItem
+                  label="Hours"
+                  value={stats.hoursPlayed}
+                  icon="ui-clock"
+                  loading={loading}
+                />
+              </div>
+            </PixelWindow>
+
+            {/* Quick Actions */}
+            <PixelWindow title="QUICK ACTIONS" variant="simple">
+              <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
+                {recentSession && (
+                  <QuickActionButton
+                    href={`/solo/${recentSession.id}`}
                     icon="ui-play"
-                    loading={loading}
+                    label="Continue"
+                    description={recentSession.name}
+                    accent="primary"
                   />
-                  <StatItem label="Worlds" value={stats.worlds} icon="ui-globe" loading={loading} />
-                  <StatItem
-                    label="Characters"
-                    value={stats.characters}
-                    icon="ui-users"
-                    loading={loading}
-                  />
-                  <StatItem
-                    label="Hours"
-                    value={stats.hoursPlayed}
-                    icon="ui-clock"
-                    loading={loading}
-                  />
-                </div>
-              </PixelWindow>
+                )}
+                <QuickActionButton
+                  href="/solo/new"
+                  icon="ui-user"
+                  label="New Solo"
+                  description="Start a new adventure"
+                  accent="success"
+                />
+                <QuickActionButton
+                  href="/generate"
+                  icon="ui-star"
+                  label="Create World"
+                  description="Generate a new world"
+                  accent="accent"
+                />
+              </div>
+            </PixelWindow>
+          </div>
 
-              {/* Quick Actions */}
-              <PixelWindow title="QUICK ACTIONS" variant="simple">
-                <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
-                  {recentSession && (
-                    <QuickActionButton
-                      href={`/solo/${recentSession.id}`}
-                      icon="ui-play"
-                      label="Continue"
-                      description={recentSession.name}
-                      accent="primary"
-                    />
-                  )}
-                  <QuickActionButton
-                    href="/solo/new"
-                    icon="ui-user"
-                    label="New Solo"
-                    description="Start a new adventure"
-                    accent="success"
-                  />
-                  <QuickActionButton
-                    href="/generate"
-                    icon="ui-star"
-                    label="Create World"
-                    description="Generate a new world"
-                    accent="accent"
-                  />
-                </div>
-              </PixelWindow>
-            </div>
+          {/* Right Column - Recent Adventures & Worlds */}
+          <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
+            {/* Recent Adventures */}
+            <PixelWindow
+              title="RECENT ADVENTURES"
+              variant="default"
+              className="flex-1 overflow-hidden"
+            >
+              <ScrollArea variant="pixel" className="max-h-48">
+                {loading ? (
+                  <div className="space-y-2">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <SessionCardSkeleton key={i} />
+                    ))}
+                  </div>
+                ) : sessions.length > 0 ? (
+                  <div className="space-y-2">
+                    {sessions.slice(0, 4).map((session) => (
+                      <SessionListItem key={session.id} session={session} />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState message="No adventures yet" href="/solo/new" />
+                )}
+              </ScrollArea>
+            </PixelWindow>
 
-            {/* Right Column - Recent Adventures & Worlds */}
-            <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
-              {/* Recent Adventures */}
-              <PixelWindow
-                title="RECENT ADVENTURES"
-                variant="default"
-                className="flex-1 overflow-hidden"
-              >
-                <ScrollArea variant="pixel" className="max-h-48">
-                  {loading ? (
-                    <div className="space-y-2">
-                      {Array.from({ length: 3 }).map((_, i) => (
-                        <SessionCardSkeleton key={i} />
-                      ))}
-                    </div>
-                  ) : sessions.length > 0 ? (
-                    <div className="space-y-2">
-                      {sessions.slice(0, 4).map((session) => (
-                        <SessionListItem key={session.id} session={session} />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState message="No adventures yet" href="/solo/new" />
-                  )}
-                </ScrollArea>
-              </PixelWindow>
-
-              {/* My Worlds */}
-              <PixelWindow title="MY WORLDS" variant="simple" className="flex-1 overflow-hidden">
-                <ScrollArea variant="pixel" className="max-h-48">
-                  {loading ? (
-                    <div className="space-y-2">
-                      {Array.from({ length: 2 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className="h-12 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
-                        />
-                      ))}
-                    </div>
-                  ) : worlds.length > 0 ? (
-                    <div className="space-y-2">
-                      {worlds.slice(0, 4).map((world) => (
-                        <WorldListItem key={world.id} world={world} />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState message="No worlds created" href="/generate" />
-                  )}
-                </ScrollArea>
-              </PixelWindow>
-            </div>
+            {/* My Worlds */}
+            <PixelWindow title="MY WORLDS" variant="simple" className="flex-1 overflow-hidden">
+              <ScrollArea variant="pixel" className="max-h-48">
+                {loading ? (
+                  <div className="space-y-2">
+                    {Array.from({ length: 2 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="h-12 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
+                      />
+                    ))}
+                  </div>
+                ) : worlds.length > 0 ? (
+                  <div className="space-y-2">
+                    {worlds.slice(0, 4).map((world) => (
+                      <WorldListItem key={world.id} world={world} />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState message="No worlds created" href="/generate" />
+                )}
+              </ScrollArea>
+            </PixelWindow>
           </div>
         </div>
-      </div>
-    </GameMenuLayout>
+      </main>
+    </AppShell>
   );
 }
 
