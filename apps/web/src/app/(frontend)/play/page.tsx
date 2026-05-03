@@ -1,14 +1,14 @@
 import { Suspense } from "react";
 import { PlayClient } from "./Client";
-import { GameMenuLayout } from "@/components/layouts";
+import { AppShell } from "@/components/layouts";
 
 /**
  * PlayPageSkeleton - Loading state for play page
- * Uses GameMenuLayout for consistent viewport during loading
+ * Uses AppShell for consistent viewport during loading
  */
 function PlayPageSkeleton() {
   return (
-    <GameMenuLayout preset="retro" frameVariant="simple">
+    <AppShell>
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header skeleton */}
         <div className="px-4 py-3 flex items-center justify-between border-b-4 border-[var(--primary)] bg-[var(--surface)]">
@@ -55,7 +55,7 @@ function PlayPageSkeleton() {
           </div>
         </div>
       </div>
-    </GameMenuLayout>
+    </AppShell>
   );
 }
 
@@ -63,7 +63,7 @@ function PlayPageSkeleton() {
  * PlayPage - Server component wrapper
  *
  * Multiplayer lobby screen for joining and creating sessions.
- * Uses GameMenuLayout for viewport constraints.
+ * Uses AppShell for viewport constraints.
  */
 export default function PlayPage() {
   return (
