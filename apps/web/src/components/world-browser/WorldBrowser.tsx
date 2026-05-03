@@ -596,7 +596,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   }, [pendingDeleteId, performDelete]);
 
   return (
-    <div className="flex h-full min-h-0 gap-0" style={{ height: "600px" }}>
+    <div className="flex h-full min-h-0 gap-0">
       {/* ── TOC Sidebar ─────────────────────────────────────────────────────── */}
       <aside
         className={cn(
