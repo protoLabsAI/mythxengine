@@ -83,7 +83,7 @@ Every gameplay response should include narrative prose plus relevant frontend ac
 
 1. **Scene Description** -- Write vivid prose in your response
 2. **NPC Dialogue** -- Use `showDialogue` for NPC speech that expects a response. NEVER write NPC dialogue as plain text and then stop — the player has no way to respond to prose.
-3. **Game Events** -- Most state-changing tools auto-render their card (`roll_test`, `attack`, `update_character`, `push_roll`, `resist_consequence`, `tick_clock`, `take_rest`, `buy_item`, `sell_item`). Only `roll_dice`, image-gen tools, and `revealPrivateInfo` still need an explicit `show*` call.
+3. **Game Events** -- Most state-changing tools auto-render their card (`roll_test`, `attack`, `update_character`, `push_roll`, `resist_consequence`, `tick_clock`, `take_rest`, `buy_item`, `sell_item`). The standalone display actions you call directly are `showDiceRoll` (after `roll_dice`), the image-gen `show*` tools (after the matching generate), and `revealPrivateInfo` (no server tool — call it on its own when sharing private info with one PC).
 4. **Player Decisions** -- EVERY response MUST end with an interactive action (`requestPartyActions`, `showDialogue`, `requestCombatAction`, etc.). Never leave the player with no way to act.
 5. **State Updates** -- Track via game state tools (update_character, advance_time)
 

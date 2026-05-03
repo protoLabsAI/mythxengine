@@ -1145,6 +1145,16 @@ function ToolPartRenderer({
 
   // Server tools with auto-display — render card from output when complete
   if (SERVER_DISPLAY_TOOLS.has(toolName)) {
+    if (state === "output-error" || state === "output-denied") {
+      // Terminal failure — show a compact error chip rather than the
+      // spinner that would otherwise sit forever (isToolComplete is
+      // true so the loading branch wouldn't catch this either).
+      return (
+        <div className="my-2 px-3 py-1.5 inline-flex items-center gap-2 border-2 border-(--destructive)/40 bg-(--destructive)/5 text-(--destructive) font-pixel text-[length:var(--typo-secondary)] uppercase tracking-wider">
+          {toolName} {state === "output-denied" ? "denied" : "failed"}
+        </div>
+      );
+    }
     if (!isToolComplete(state) || !outputArgs) {
       return <GenericToolLoading name={toolName} />;
     }

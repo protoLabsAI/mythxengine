@@ -84,7 +84,7 @@ When the party rests:
 
 **Typical flow:**
 
-```
+```text
 Combat ends → assess party status → suggest rest →
 take_rest("long") → narrative continues
 ```
