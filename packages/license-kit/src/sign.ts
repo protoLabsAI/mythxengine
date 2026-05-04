@@ -19,6 +19,7 @@
 import * as ed25519 from "@noble/ed25519";
 import { encode as cborEncode } from "cbor2";
 import type { LicensePayload } from "./types.js";
+import { assertValidPayload } from "./payload.js";
 import { encodeToken } from "./wire.js";
 
 /**
@@ -51,6 +52,11 @@ export async function signLicense(
   payload: LicensePayload,
   privateKey: PrivateKeyInput
 ): Promise<string> {
+  // Validate before encoding — same contract verify enforces, applied
+  // at the source. Without this a bad cast / JS caller / malformed
+  // upstream payload could mint a token that fails verification
+  // downstream; failing here surfaces the bug at the boundary.
+  assertValidPayload(payload);
   const skBytes = normalizePrivateKey(privateKey);
   const payloadBytes = cborEncode(payload);
   const signature = await ed25519.signAsync(payloadBytes, skBytes);

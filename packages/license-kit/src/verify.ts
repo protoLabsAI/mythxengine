@@ -90,34 +90,7 @@ function normalizeKey(key: PublicKeyInput): Uint8Array {
   throw new LicenseError("BAD_SIGNATURE", "public key must be Uint8Array or hex string");
 }
 
-function assertPayload(raw: unknown): LicensePayload {
-  if (typeof raw !== "object" || raw === null) {
-    throw new LicenseError("BAD_PAYLOAD", "payload is not an object");
-  }
-  const r = raw as Record<string, unknown>;
-  for (const field of ["id", "cust", "iat", "tier", "updates_until", "ck"] as const) {
-    if (typeof r[field] !== "string") {
-      throw new LicenseError("BAD_PAYLOAD", `field "${field}" missing or not a string`);
-    }
-  }
-  if (r.tier !== "lifetime") {
-    throw new LicenseError("BAD_PAYLOAD", `unknown tier: ${String(r.tier)}`);
-  }
-  // iat + updates_until must parse as real dates — otherwise downstream
-  // `new Date(updates_until).getTime()` becomes NaN, and the expired
-  // comparison silently evaluates to false (NaN > x is always false),
-  // which would treat any malformed-date token as "still under updates."
-  for (const field of ["iat", "updates_until"] as const) {
-    if (Number.isNaN(Date.parse(r[field] as string))) {
-      throw new LicenseError("BAD_PAYLOAD", `field "${field}" is not a parseable date`);
-    }
-  }
-  return {
-    id: r.id as string,
-    cust: r.cust as string,
-    iat: r.iat as string,
-    tier: "lifetime",
-    updates_until: r.updates_until as string,
-    ck: r.ck as string,
-  };
-}
+// Re-export from the shared validator. Sign + verify both call this
+// so the contract is enforced at the same point in either direction.
+import { assertValidPayload } from "./payload.js";
+const assertPayload = assertValidPayload;

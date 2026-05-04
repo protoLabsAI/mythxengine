@@ -118,37 +118,37 @@ describe("rejection cases", () => {
 });
 
 describe("payload validation", () => {
+  // Validation now runs at sign-time as well as verify-time (the kit's
+  // contract is symmetric — bad payloads are rejected at the source,
+  // not silently round-tripped). These tests assert the sign-time
+  // catch fires; if validation ever moves back to verify-only, swap
+  // the `signLicense` calls for `verifyLicense` calls on a
+  // pre-encoded bad token.
+
   it("rejects a payload missing a required field", async () => {
-    // Sign a payload missing `cust` (cast away the type-check).
     const bad = { ...examplePayload() } as Partial<LicensePayload>;
     delete bad.cust;
-    const token = await signLicense(bad as LicensePayload, privateKey);
-    await expectLicenseError(verifyLicense(token, publicKey), "BAD_PAYLOAD");
+    await expectLicenseError(signLicense(bad as LicensePayload, privateKey), "BAD_PAYLOAD");
   });
 
   it("rejects a payload with an unknown tier", async () => {
     const bad = examplePayload({ tier: "enterprise" as never });
-    const token = await signLicense(bad, privateKey);
-    await expectLicenseError(verifyLicense(token, publicKey), "BAD_PAYLOAD");
+    await expectLicenseError(signLicense(bad, privateKey), "BAD_PAYLOAD");
   });
 
   it("rejects a payload where a required field is the wrong type", async () => {
-    // Sign a payload where `iat` is a number, not a string.
     const bad = { ...examplePayload(), iat: 12345 } as unknown as LicensePayload;
-    const token = await signLicense(bad, privateKey);
-    await expectLicenseError(verifyLicense(token, publicKey), "BAD_PAYLOAD");
+    await expectLicenseError(signLicense(bad, privateKey), "BAD_PAYLOAD");
   });
 
   it("rejects a payload whose iat is not a parseable date", async () => {
     const bad = examplePayload({ iat: "not-a-date" });
-    const token = await signLicense(bad, privateKey);
-    await expectLicenseError(verifyLicense(token, publicKey), "BAD_PAYLOAD");
+    await expectLicenseError(signLicense(bad, privateKey), "BAD_PAYLOAD");
   });
 
   it("rejects a payload whose updates_until is not a parseable date", async () => {
     const bad = examplePayload({ updates_until: "tomorrow-ish" });
-    const token = await signLicense(bad, privateKey);
-    await expectLicenseError(verifyLicense(token, publicKey), "BAD_PAYLOAD");
+    await expectLicenseError(signLicense(bad, privateKey), "BAD_PAYLOAD");
   });
 });
 

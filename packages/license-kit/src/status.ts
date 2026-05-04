@@ -74,15 +74,11 @@ export async function getLicenseStatus(opts: LicenseStatusOptions): Promise<Lice
     return DEMO_STATUS;
   }
 
-  const expired = opts.buildDate
-    ? new Date(opts.buildDate).getTime() > new Date(payload.updates_until).getTime()
-    : false;
-
   return {
     tier: payload.tier,
     id: payload.id,
     updatesUntil: payload.updates_until,
-    expired,
+    expired: resolveExpired(opts.buildDate, payload.updates_until),
     payload,
   };
 }
@@ -106,17 +102,30 @@ export async function activateLicense(
   const payload = await verifyLicense(token, opts.publicKey);
   await opts.storage.write(token);
 
-  const expired = opts.buildDate
-    ? new Date(opts.buildDate).getTime() > new Date(payload.updates_until).getTime()
-    : false;
-
   return {
     tier: payload.tier,
     id: payload.id,
     updatesUntil: payload.updates_until,
-    expired,
+    expired: resolveExpired(opts.buildDate, payload.updates_until),
     payload,
   };
+}
+
+/**
+ * Compute the `expired` flag from build date + update window.
+ *
+ * - No buildDate (tests, dev preview without env wired) → never expired.
+ * - Malformed buildDate → fail closed (treat as expired). NaN > x is
+ *   always false, so without this guard a typo'd build date would let
+ *   stale builds slip past the update gate forever.
+ * - assertValidPayload ensured updates_until is parseable already, but
+ *   we Date.parse it here too so the function is self-contained.
+ */
+function resolveExpired(buildDate: string | undefined, updatesUntil: string): boolean {
+  if (!buildDate) return false;
+  const buildMs = Date.parse(buildDate);
+  if (Number.isNaN(buildMs)) return true;
+  return buildMs > Date.parse(updatesUntil);
 }
 
 /**
