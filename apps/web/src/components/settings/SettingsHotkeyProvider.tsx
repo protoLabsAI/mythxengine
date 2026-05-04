@@ -24,7 +24,7 @@ export interface SettingsHotkeyProviderProps {
 
 interface SettingsHotkeyContextValue {
   /** Open the settings overlay */
-  openSettings: (initialTab?: "display" | "audio" | "session" | "ai") => void;
+  openSettings: (initialTab?: "display" | "audio" | "session" | "ai" | "imagegen") => void;
   /** Close the settings overlay */
   closeSettings: () => void;
   /** Whether settings overlay is open */
@@ -64,9 +64,9 @@ export function SettingsHotkeyProvider({
   disabled = false,
 }: SettingsHotkeyProviderProps) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const [initialTab, setInitialTab] = React.useState<"display" | "audio" | "session" | "ai">(
-    "display"
-  );
+  const [initialTab, setInitialTab] = React.useState<
+    "display" | "audio" | "session" | "ai" | "imagegen"
+  >("display");
   const settingsSnapshotRef = React.useRef<typeof settings | null>(null);
 
   // Get user role
@@ -77,7 +77,7 @@ export function SettingsHotkeyProvider({
 
   // Open settings handler — snapshot current settings for Cancel restore
   const openSettings = React.useCallback(
-    (tab?: "display" | "audio" | "session" | "ai") => {
+    (tab?: "display" | "audio" | "session" | "ai" | "imagegen") => {
       if (tab) setInitialTab(tab);
       settingsSnapshotRef.current = { ...settings, display: { ...settings.display } };
       setIsOpen(true);
@@ -127,9 +127,10 @@ export function SettingsHotkeyProvider({
   // Determine hidden tabs based on role
   // Non-admins cannot see AI Config (serious config)
   const hiddenTabs = React.useMemo(() => {
-    const hidden: Array<"display" | "audio" | "session" | "ai"> = [];
+    const hidden: Array<"display" | "audio" | "session" | "ai" | "imagegen"> = [];
     if (!isAdmin && !userLoading) {
       hidden.push("ai");
+      hidden.push("imagegen");
     }
     return hidden;
   }, [isAdmin, userLoading]);

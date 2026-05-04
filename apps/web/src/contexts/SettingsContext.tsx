@@ -50,6 +50,24 @@ export interface AudioSettings {
 }
 
 /**
+ * Image generation (pixelgen) settings
+ */
+export interface ImageGenSettings {
+  /** Pixelgen service URL */
+  pixelgenUrl: string;
+  /** Inference steps — higher = slower + higher quality */
+  steps: number;
+  /** Classifier-free guidance scale */
+  cfgScale: number;
+  /** Quality mode */
+  quality: "lightning" | "standard" | "high";
+  /** Enable pixel-cleanup post-processing */
+  pixelCleanup: boolean;
+  /** Nearest-neighbor upscale factor */
+  upscaleFactor: 1 | 2 | 4 | 8;
+}
+
+/**
  * AI configuration settings
  */
 export interface AISettings {
@@ -74,6 +92,7 @@ export interface SettingsState {
   display: DisplaySettings;
   audio: AudioSettings;
   ai: AISettings;
+  imageGen: ImageGenSettings;
 }
 
 /**
@@ -90,6 +109,8 @@ export interface SettingsContextValue {
   updateAudio: (updates: Partial<AudioSettings>) => void;
   /** Update AI settings */
   updateAI: (updates: Partial<AISettings>) => void;
+  /** Update image generation settings */
+  updateImageGen: (updates: Partial<ImageGenSettings>) => void;
   /** Update all settings at once */
   updateSettings: (updates: Partial<SettingsState>) => void;
   /** Reset all settings to defaults */
@@ -130,10 +151,20 @@ export const defaultAISettings: AISettings = {
   modelOverride: "",
 };
 
+export const defaultImageGenSettings: ImageGenSettings = {
+  pixelgenUrl: "",
+  steps: 4,
+  cfgScale: 1.5,
+  quality: "lightning",
+  pixelCleanup: true,
+  upscaleFactor: 4,
+};
+
 export const defaultSettings: SettingsState = {
   display: defaultDisplaySettings,
   audio: defaultAudioSettings,
   ai: defaultAISettings,
+  imageGen: defaultImageGenSettings,
 };
 
 // ============================================================================
@@ -155,6 +186,7 @@ function loadFromStorage(): SettingsState | null {
       display: { ...defaultDisplaySettings, ...parsed.display },
       audio: { ...defaultAudioSettings, ...parsed.audio },
       ai: { ...defaultAISettings, ...parsed.ai },
+      imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
     };
   } catch {
     return null;
@@ -212,6 +244,7 @@ export function SettingsProvider({
     display: { ...defaultDisplaySettings, ...initialSettings?.display },
     audio: { ...defaultAudioSettings, ...initialSettings?.audio },
     ai: { ...defaultAISettings, ...initialSettings?.ai },
+    imageGen: { ...defaultImageGenSettings, ...initialSettings?.imageGen },
   }));
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -239,7 +272,6 @@ export function SettingsProvider({
   }, [settings.display.theme, isLoaded, onThemeChange]);
 
   // Sync API key + model to the local server so ai-provider.ts can use them.
-  // Runs on initial load and whenever the key or model changes.
   useEffect(() => {
     if (!isLoaded) return;
     const { apiKey, modelOverride } = settings.ai;
@@ -249,6 +281,16 @@ export function SettingsProvider({
       body: JSON.stringify({ apiKey, model: modelOverride }),
     }).catch(() => {});
   }, [isLoaded, settings.ai.apiKey, settings.ai.modelOverride]);
+
+  // Sync image gen config to the local server so entity-image-gen.ts can use it.
+  useEffect(() => {
+    if (!isLoaded) return;
+    fetch("/api/config/imagegen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings.imageGen),
+    }).catch(() => {});
+  }, [isLoaded, settings.imageGen]);
 
   const updateDisplay = useCallback((updates: Partial<DisplaySettings>) => {
     setSettings((prev) => ({
@@ -271,11 +313,19 @@ export function SettingsProvider({
     }));
   }, []);
 
+  const updateImageGen = useCallback((updates: Partial<ImageGenSettings>) => {
+    setSettings((prev) => ({
+      ...prev,
+      imageGen: { ...prev.imageGen, ...updates },
+    }));
+  }, []);
+
   const updateSettings = useCallback((updates: Partial<SettingsState>) => {
     setSettings((prev) => ({
       display: { ...prev.display, ...updates.display },
       audio: { ...prev.audio, ...updates.audio },
       ai: { ...prev.ai, ...updates.ai },
+      imageGen: { ...prev.imageGen, ...updates.imageGen },
     }));
   }, []);
 
@@ -294,6 +344,7 @@ export function SettingsProvider({
         display: { ...defaultDisplaySettings, ...parsed.display },
         audio: { ...defaultAudioSettings, ...parsed.audio },
         ai: { ...defaultAISettings, ...parsed.ai },
+        imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
       };
       setSettings(validated);
       return true;
@@ -309,6 +360,7 @@ export function SettingsProvider({
       updateDisplay,
       updateAudio,
       updateAI,
+      updateImageGen,
       updateSettings,
       resetToDefaults,
       exportSettings,
@@ -320,6 +372,7 @@ export function SettingsProvider({
       updateDisplay,
       updateAudio,
       updateAI,
+      updateImageGen,
       updateSettings,
       resetToDefaults,
       exportSettings,
@@ -372,4 +425,11 @@ export function useAudioSettings(): AudioSettings {
  */
 export function useAISettings(): AISettings {
   return useSettings().settings.ai;
+}
+
+/**
+ * Hook to access image generation settings only
+ */
+export function useImageGenSettings(): ImageGenSettings {
+  return useSettings().settings.imageGen;
 }

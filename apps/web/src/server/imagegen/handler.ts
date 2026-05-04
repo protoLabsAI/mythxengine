@@ -14,8 +14,9 @@ import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
 import type { MediaEntry } from "@mythxengine/storage";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
+import { getRuntimeImageGenConfig } from "../imagegen-config";
 
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
+const PIXELGEN_URL_FALLBACK = process.env.PIXELGEN_URL || "http://ava:7863";
 
 const mediaManager = new FileMediaManager(DATA_DIR);
 const worldMediaManager = new WorldMediaManager(DATA_DIR);
@@ -120,6 +121,8 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
     );
 
     // 2. Call pixelgen HTTP API
+    const igCfg = getRuntimeImageGenConfig();
+    const pixelgenUrl = igCfg.pixelgenUrl || PIXELGEN_URL_FALLBACK;
     let response: globalThis.Response;
 
     if (payload.mode === "img2img" && payload.initImageUrl) {
@@ -143,7 +146,7 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
       form.append("max_colors", String(payload.maxColors ?? 64));
       form.append("upscale_factor", String(payload.pixelUpscale ?? 4));
 
-      response = await fetch(`${PIXELGEN_URL}/generate/img2img`, {
+      response = await fetch(`${pixelgenUrl}/generate/img2img`, {
         method: "POST",
         body: form,
       });
@@ -169,7 +172,7 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
         params.max_colors = payload.maxColors;
       }
 
-      response = await fetch(`${PIXELGEN_URL}/generate`, {
+      response = await fetch(`${pixelgenUrl}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(params),
@@ -245,7 +248,7 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
  * Returns an unsubscribe function.
  */
 export function startImageGenHandler(eventBus: EventBusProvider): () => void {
-  console.log(`[ImageGen] Handler started — pixelgen URL: ${PIXELGEN_URL}`);
+  console.log(`[ImageGen] Handler started — pixelgen URL: ${PIXELGEN_URL_FALLBACK}`);
 
   const unsub = eventBus.subscribe("imagegen:requests", (event: BusEvent) => {
     if (event.type !== "IMAGEGEN_REQUEST") return;

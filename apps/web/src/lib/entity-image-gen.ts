@@ -46,10 +46,12 @@ const CompiledPackShapeSchema = z
   })
   .catchall(z.unknown());
 
+import { getRuntimeImageGenConfig } from "@/server/imagegen-config";
+
 const DEFAULT_NEGATIVE_PROMPT =
   "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
 const BASE_STYLE = "16-bit pixel art, retro RPG style";
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
+const PIXELGEN_URL_FALLBACK = process.env.PIXELGEN_URL || "http://ava:7863";
 
 /**
  * Per-entity-type image config. Centralized here so the route handler
@@ -280,7 +282,9 @@ export async function generateEntityImage(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
-    response = await fetch(`${PIXELGEN_URL}/generate`, {
+    const igCfg = getRuntimeImageGenConfig();
+    const pixelgenUrl = igCfg.pixelgenUrl || PIXELGEN_URL_FALLBACK;
+    response = await fetch(`${pixelgenUrl}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -288,11 +292,11 @@ export async function generateEntityImage(
         negative_prompt: DEFAULT_NEGATIVE_PROMPT,
         width: config.width,
         height: config.height,
-        steps: 4,
-        cfg_scale: 1.5,
-        quality: "lightning",
-        pixel_cleanup: true,
-        upscale_factor: 4,
+        steps: igCfg.steps,
+        cfg_scale: igCfg.cfgScale,
+        quality: igCfg.quality,
+        pixel_cleanup: igCfg.pixelCleanup,
+        upscale_factor: igCfg.upscaleFactor,
       }),
       signal: controller.signal,
     });

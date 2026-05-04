@@ -10,6 +10,7 @@ import { DisplayTab, type DisplaySettings, defaultDisplaySettings } from "./tabs
 import { AudioTab, type AudioSettings, defaultAudioSettings } from "./tabs/AudioTab";
 import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
 import { AIConfigTab, type AISettings, defaultAISettings } from "./tabs/AIConfigTab";
+import { ImageGenTab, type ImageGenSettings, defaultImageGenSettings } from "./tabs/ImageGenTab";
 
 /**
  * Combined settings state
@@ -18,6 +19,7 @@ export interface SettingsState {
   display: DisplaySettings;
   audio: AudioSettings;
   ai: AISettings;
+  imageGen: ImageGenSettings;
 }
 
 export interface SettingsOverlayProps {
@@ -40,7 +42,7 @@ export interface SettingsOverlayProps {
   /** Whether audio is available */
   audioAvailable?: boolean;
   /** Tabs to hide (e.g., ["ai"] for non-admin users) */
-  hiddenTabs?: Array<"display" | "audio" | "session" | "ai">;
+  hiddenTabs?: Array<"display" | "audio" | "session" | "ai" | "imagegen">;
   /** Called on display setting changes for live preview (theme, effects, etc.) */
   onPreviewDisplay?: (display: DisplaySettings) => void;
   /** Additional CSS classes for the dialog content */
@@ -52,6 +54,7 @@ const TABS = [
   { id: "audio", label: "AUDIO", icon: "🔊" },
   { id: "session", label: "SESSION", icon: "💾" },
   { id: "ai", label: "AI CONFIG", icon: "🤖" },
+  { id: "imagegen", label: "IMAGE GEN", icon: "🖼️" },
 ] as const;
 
 /**
@@ -104,6 +107,7 @@ export function SettingsOverlay({
     display: initialSettings?.display ?? defaultDisplaySettings,
     audio: initialSettings?.audio ?? defaultAudioSettings,
     ai: initialSettings?.ai ?? defaultAISettings,
+    imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
   });
 
   // Reset local state when settings prop changes
@@ -113,6 +117,7 @@ export function SettingsOverlay({
         display: initialSettings.display ?? defaultDisplaySettings,
         audio: initialSettings.audio ?? defaultAudioSettings,
         ai: initialSettings.ai ?? defaultAISettings,
+        imageGen: initialSettings.imageGen ?? defaultImageGenSettings,
       });
     }
   }, [initialSettings]);
@@ -141,11 +146,11 @@ export function SettingsOverlay({
   };
 
   const handleCancel = () => {
-    // Reset to original settings
     setLocalSettings({
       display: initialSettings?.display ?? defaultDisplaySettings,
       audio: initialSettings?.audio ?? defaultAudioSettings,
       ai: initialSettings?.ai ?? defaultAISettings,
+      imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
     });
     onClose();
   };
@@ -223,6 +228,15 @@ export function SettingsOverlay({
                 />
               </PixelTabPanel>
             )}
+
+            {!hiddenTabs.includes("imagegen") && (
+              <PixelTabPanel id="imagegen" activeTab={activeTab}>
+                <ImageGenTab
+                  settings={localSettings.imageGen}
+                  onChange={(imageGen) => setLocalSettings((s) => ({ ...s, imageGen }))}
+                />
+              </PixelTabPanel>
+            )}
           </div>
         </ScrollArea>
 
@@ -250,4 +264,5 @@ export const defaultSettings: SettingsState = {
   display: defaultDisplaySettings,
   audio: defaultAudioSettings,
   ai: defaultAISettings,
+  imageGen: defaultImageGenSettings,
 };
