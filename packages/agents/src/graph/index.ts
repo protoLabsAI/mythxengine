@@ -1,11 +1,12 @@
 /**
  * Graph Module
  *
- * Exports the StateGraph builder and state types for RPG agents.
+ * Exports the deterministic LangGraph workflows used by world
+ * generation. The legacy RPG chat agent (createRPGGraph + state
+ * annotation) was removed when chat moved off LangGraph onto the
+ * AI SDK streamText path — see docs/dev/langgraph/chat-architecture.md
+ * for the current design.
  */
-
-export * from "./state.js";
-export * from "./builder.js";
 
 // Deterministic world generation workflow
 export * from "./world-gen-state.js";

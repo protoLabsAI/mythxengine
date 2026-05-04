@@ -1,18 +1,27 @@
-# `@rpg-mcp/agents`
+# `@mythxengine/agents`
 
-LangGraph workflows + agent factories for the RPG MCP system. The two
-graphs registered with the LangGraph server (`apps/agent/`) are built
-from this package.
+LangGraph workflows + helpers for the MythxEngine system. Today this
+package owns one production graph (world generation) plus shared
+helpers used by the AI-SDK chat surface.
 
-| Export                   | Purpose                                              |
-| :----------------------- | :--------------------------------------------------- |
-| `createWorldGenWorkflow` | Deterministic world-pack generation (PR #244–#247)   |
-| `createRPGDeepAgent`     | Gameplay GM agent — narration, combat, scene framing |
-| `createRPGGraph`         | Wraps `RPGDeepAgent` for the LangGraph server        |
+| Export                   | Purpose                                                                                                           |
+| :----------------------- | :---------------------------------------------------------------------------------------------------------------- |
+| `createWorldGenWorkflow` | Deterministic world-pack generation (PR #244–#247) — registered as `worldGenAgent` in `apps/agent/langgraph.json` |
+| `createWorldGenAgent`    | LangChain factory used inside the workflow's content-generator subagent                                           |
+| `buildSystemPrompt` etc. | System-prompt assembly shared between `/api/chat` (streamText) and world-gen                                      |
+| `startChatTurnSpan` etc. | OTel telemetry helpers used by `/api/chat` to wrap each chat turn                                                 |
+
+> **Historical note.** This package used to also ship `createRPGDeepAgent`
+>
+> - `createRPGGraph` + the COORDINATOR / PLAYER_RESEARCHER / DEEP_ROLEPLAY /
+>   AI_PLAYER subagent factories that drove a CopilotKit-fronted RPG chat
+>   agent. That stack was removed when chat moved off LangGraph onto Vercel
+>   AI SDK's `streamText` path. See
+>   [`docs/dev/langgraph/chat-architecture.md`](../../docs/dev/langgraph/chat-architecture.md)
+>   for the current chat design.
 
 The rest of this README focuses on the world-gen workflow, which has
-the most moving parts and the most history. Gameplay-side agents are
-documented inline in their factory files.
+the most moving parts and the most history.
 
 ## World Generation Architecture
 

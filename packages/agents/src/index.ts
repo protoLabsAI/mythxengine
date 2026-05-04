@@ -13,10 +13,8 @@ export * from "./config/index.js";
 // Tool adapters
 export * from "./tools/index.js";
 
-// Middleware
-export * from "./middleware/index.js";
-
-// Subagents
+// Subagents (world-gen only — RPG chat subagents were removed when
+// chat moved off LangGraph onto AI SDK streamText)
 export * from "./subagents/index.js";
 
 // State emission via EventBus
@@ -41,16 +39,6 @@ export {
   type BuildSystemPromptOptions,
   type SystemPromptParts,
 } from "./system-prompt.js";
-
-// Main agent factory
-export {
-  createRPGDeepAgent,
-  type RPGDeepAgentConfig,
-  type AgentInput,
-  type RPGDeepAgent,
-  RPGDeepAgentConfigSchema,
-  AgentInputSchema,
-} from "./rpg-deep-agent.js";
 
 // World generation agent factory
 export {
