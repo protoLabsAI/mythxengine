@@ -1,5 +1,33 @@
 # Dynamic Components + Imagegen Audit
 
+> **🗃️ ARCHIVED — pre-integration audit, work has since landed.** Most
+> of the punch list in this doc was executed in PRs #316–#321 (the
+> AgentToolCatalog work — Phases 1–5):
+>
+> - **`SERVER_DISPLAY_TOOLS` grew from 2 → 13** (added `tick_clock`,
+>   `update_character`, `buy_item`, `sell_item`, `take_rest`,
+>   `push_roll`, `resist_consequence`, `reveal_lead`, `advance_time`,
+>   `set_party_location`, `update_relationship`)
+> - **5 stale `show*` companion tools were retired** (`showCharacterUpdate`,
+>   `showStressChange`, `showClockTick`, `showRestResult`,
+>   `showInventoryChange`) — their cards now auto-render from the
+>   underlying server tool's output
+> - **4 missing display cards added** (`LeadRevealCard`, `TimePassCard`,
+>   `LocationChangeCard`, `RelationshipChangeCard`)
+> - **`requestSelection` consolidated into `requestPartyActions`**
+>
+> For the **current** state of dynamic components, read:
+>
+> - [`docs/agent-dynamic-components-inventory.md`](../agent-dynamic-components-inventory.md) — canonical live inventory
+> - [`stories/9-Features/Chat/AgentToolCatalog.stories.tsx`](../../stories/9-Features/Chat/AgentToolCatalog.stories.tsx) — Storybook page with every tool + its card, side by side
+> - [`docs/dev/langgraph/chat-architecture.md`](../dev/langgraph/chat-architecture.md) — the dispatch sets in their architectural context
+>
+> The imagegen-pipeline section (Part 2) of this doc is still
+> structurally accurate — pixelgen → client → media → ImageCard. If
+> you need the imagegen layer details, that part holds up.
+
+---
+
 > **Audit date:** 2026-05-01
 > **Branch:** `docs/dynamic-components-audit`
 > **Purpose:** map the chat-with-rich-cards rendering pipeline + image generation subsystem ahead of integration work. The strategic frame: SoloView stays primary, chat is canonical, dynamic components render inline as tool results.
