@@ -31,16 +31,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Synthetic fixture strings that don't resemble real Ed25519/CBOR
+// tokens. The parser only cares that the token is a non-empty
+// trimmed string — the kit's verify is what enforces format. Using
+// obviously-fake strings here keeps secret-scanners from flagging
+// the test fixtures.
+const FIXTURE_TOKEN_A = "TEST-TOKEN-A";
+const FIXTURE_TOKEN_B = "TEST-TOKEN-B";
+
 describe("parseActivationDeepLink", () => {
   it("extracts the token from mythxengine://activate?token=...", () => {
-    expect(
-      parseActivationDeepLink("mythxengine://activate?token=v1.eyJpZCI6Im1vY2sifQ.sigsigsig")
-    ).toBe("v1.eyJpZCI6Im1vY2sifQ.sigsigsig");
+    expect(parseActivationDeepLink(`mythxengine://activate?token=${FIXTURE_TOKEN_A}`)).toBe(
+      FIXTURE_TOKEN_A
+    );
   });
 
   it("extracts the token from the opaque-path form (mythxengine:activate?token=...)", () => {
     // Some OS link handlers pass the URL without `//` after the colon.
-    expect(parseActivationDeepLink("mythxengine:activate?token=abc123")).toBe("abc123");
+    expect(parseActivationDeepLink(`mythxengine:activate?token=${FIXTURE_TOKEN_B}`)).toBe(
+      FIXTURE_TOKEN_B
+    );
   });
 
   it("trims whitespace around the token", () => {
@@ -84,8 +94,8 @@ describe("LicenseDeepLinkActivationHost", () => {
       window.dispatchEvent(
         new CustomEvent(LICENSE_DEEP_LINK_EVENT, {
           detail: {
-            token: "v1.test-token-payload.test-sig",
-            url: "mythxengine://activate?token=v1.test-token-payload.test-sig",
+            token: FIXTURE_TOKEN_A,
+            url: `mythxengine://activate?token=${FIXTURE_TOKEN_A}`,
           },
         })
       );
@@ -93,6 +103,25 @@ describe("LicenseDeepLinkActivationHost", () => {
 
     // Modal heading visible.
     expect(screen.getByText(/activate license/i)).toBeTruthy();
+  });
+
+  it("ignores events with a whitespace-only token (defense in depth)", () => {
+    // The parser already trims the URL form, but a synthetic event
+    // with a whitespace `token` would slip through the truthy check.
+    // The host trims defensively before opening the modal so a
+    // future caller emitting the event directly can't auto-submit
+    // an empty-string activation.
+    render(<LicenseDeepLinkActivationHost />);
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(LICENSE_DEEP_LINK_EVENT, {
+          detail: { token: "   ", url: "mythxengine://activate" },
+        })
+      );
+    });
+
+    expect(screen.queryByText(/activate license/i)).toBeNull();
   });
 
   it("ignores events with no token in the detail", () => {

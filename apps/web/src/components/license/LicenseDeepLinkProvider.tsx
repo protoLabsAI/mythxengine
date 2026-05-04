@@ -126,16 +126,34 @@ export function LicenseDeepLinkProvider() {
         console.warn("[license-deep-link] getCurrent failed:", err);
       }
 
+      if (cancelled) return;
+
       // Subsequent URLs: the user clicked the email link while the
       // app was already running. The plugin fires this for every
       // delivery; we de-dupe by checking if the token would land us
       // on a no-op (modal already showing) downstream.
+      //
+      // Race guard: if unmount fires while we're awaiting
+      // onOpenUrl(), the subscribe call still resolves and could
+      // leave a live listener attached because cleanup ran with
+      // unlisten === null. Capture the stop handle locally, recheck
+      // cancelled, and call stop() immediately if so.
       try {
-        unlisten = await plugin.onOpenUrl((urls) => {
+        const stop = await plugin.onOpenUrl((urls) => {
+          if (cancelled) return;
           for (const url of urls) {
             handleUrl(url);
           }
         });
+        if (cancelled) {
+          try {
+            stop();
+          } catch {
+            // Best-effort cleanup of the racing subscription.
+          }
+          return;
+        }
+        unlisten = stop;
       } catch (err) {
         console.warn("[license-deep-link] onOpenUrl subscribe failed:", err);
       }
@@ -158,10 +176,30 @@ export function LicenseDeepLinkProvider() {
   return null;
 }
 
+/**
+ * Redact the `token` query param before logging — the URL might
+ * contain a real activation token even when the rest of the URL is
+ * malformed (e.g. wrong host, opaque-path quirks). Console output
+ * lands in devtools / telemetry / shared dashboards; treat it as
+ * untrusted-by-default and never log raw tokens.
+ */
+function redactDeepLinkForLog(raw: string): string {
+  try {
+    const u = new URL(raw);
+    if (u.searchParams.has("token")) u.searchParams.set("token", "[redacted]");
+    return u.toString();
+  } catch {
+    return "[malformed-url]";
+  }
+}
+
 function handleUrl(url: string): void {
   const token = parseActivationDeepLink(url);
   if (!token) {
-    console.warn("[license-deep-link] ignored malformed/non-activate url:", url);
+    console.warn(
+      "[license-deep-link] ignored malformed/non-activate url:",
+      redactDeepLinkForLog(url)
+    );
     return;
   }
   if (typeof window === "undefined") return;

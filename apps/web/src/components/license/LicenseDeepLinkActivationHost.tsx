@@ -29,8 +29,13 @@ export function LicenseDeepLinkActivationHost() {
   useEffect(() => {
     const onDeepLink = (e: Event) => {
       const detail = (e as LicenseDeepLinkEvent).detail;
-      if (!detail?.token) return;
-      setPendingToken(detail.token);
+      // Trim before checking truthiness so a whitespace-only token
+      // (e.g. "   ") doesn't open + auto-submit the modal — the parser
+      // already trims the URL form, but a synthetic event with a
+      // whitespace `token` would otherwise slip through here.
+      const trimmed = detail?.token?.trim();
+      if (!trimmed) return;
+      setPendingToken(trimmed);
     };
     window.addEventListener(LICENSE_DEEP_LINK_EVENT, onDeepLink);
     return () => window.removeEventListener(LICENSE_DEEP_LINK_EVENT, onDeepLink);
