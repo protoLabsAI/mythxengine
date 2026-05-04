@@ -26,7 +26,7 @@ This project is a production-ready AI-powered TTRPG engine:
 - **Monorepo structure** with separate packages for types, engine, tools, and agents
 - **Pure game engine** with deterministic seeded RNG mechanics
 - **File-based persistence** for session state
-- **116 game tools** for RPG gameplay (MCP and LangGraph transport-agnostic)
+- **~275 transport-agnostic shared tools** for RPG gameplay — consumed by the AI SDK chat path (`/api/chat`), the MCP server (external clients), and the world-generation LangGraph workflow
 - **PWA-enabled web app** — installable from Chrome/Edge/Opera, self-hosted pixel fonts
 
 ## Quick Links
