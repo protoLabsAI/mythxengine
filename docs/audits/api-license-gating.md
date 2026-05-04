@@ -14,11 +14,18 @@
 | **PAID-on-LARGE-OPS** | Hybrid: cheap reads OK in demo, expensive writes paid. Currently zero routes here, but flagged as a future slot.                                                    | `requireLicense` on POST/PATCH/DELETE only.                                                           |
 | **INTERNAL**          | Server-to-server (e.g. push send). Not callable from the client.                                                                                                    | No `requireLicense`. Different auth (shared secret, network ACL, etc.).                               |
 
-## Gate IDs from §6 (recap)
+## Gate IDs
 
-`multiplayer`, `export_world_pack`, `import_world_pack`, `generate_new_world`, `image_generation`, `second_session_in_bundled_world` (client-side cap), `fifth_demo_session_total` (client-side cap).
+From the §6 inventory plus one new gate added during this audit:
 
-The two `*_demo_session*` gates are session-count caps tracked client-side; they don't map to API routes.
+- `multiplayer` — paid, deferred (UI not yet shipped)
+- `export_world_pack` — paid (endpoint TBD)
+- `import_world_pack` — paid
+- `generate_new_world` — paid
+- `image_generation` — paid
+- **`edit_world_content`** — paid. **NEW**, added 2026-05-04 to cover entity edits, world metadata edits, and world deletion. The decision was "demo can play and view bundled worlds as sourcebooks but cannot edit." The §6 inventory will be updated to include this gate.
+- `second_session_in_bundled_world` — client-side cap, not API-gated
+- `fifth_demo_session_total` — client-side cap, not API-gated
 
 ---
 
@@ -79,38 +86,33 @@ These power "the four bundled starter worlds work in demo." Locking them would d
 | `/api/media/[sessionId]/[filename]`                 | GET         | DEMO_OK — serve session media (file storage).                                                     |
 | `/api/media/world/[packId]/[filename]`              | GET         | DEMO_OK — serve world media.                                                                      |
 | `/api/worlds`                                       | GET         | DEMO_OK — list worlds (read-only enumeration; needed to pick a starter).                          |
-| `/api/worlds/[worldId]`                             | DELETE      | DEMO_OK — delete user-created worlds (or PAID — see Open Questions below).                        |
 | `/api/worlds/[worldId]/manifest`                    | GET         | DEMO_OK — entity manifest.                                                                        |
 | `/api/worlds/[worldId]/sessions`                    | GET         | DEMO_OK — list sessions in a world.                                                               |
 | `/api/worlds/[worldId]/archetypes`                  | GET         | DEMO_OK — list archetypes (read).                                                                 |
 | `/api/worlds/[worldId]/entities`                    | GET         | DEMO_OK — list entities (read).                                                                   |
-| `/api/worlds/[worldId]/entities/[entityId]`         | GET         | DEMO_OK on GET — read individual entity. **PATCH/DELETE — see PAID below.**                       |
+| `/api/worlds/[worldId]/entities/[entityId]`         | GET         | DEMO_OK on GET — read individual entity. **PATCH/DELETE are PAID — see below.**                   |
 | `/api/worlds/[worldId]/schema/[entityType]`         | GET         | DEMO_OK — Zod schema as JSON Schema.                                                              |
+| `/api/worlds/[worldId]/name-suggestions`            | GET         | DEMO_OK — small LLM op, matches plain-chat precedent. **Decision: DEMO_OK.**                      |
 
 ### Paid (gate-mapped)
 
-These map directly to the §6 inventory. Wire `requireLicense` with the matching gate ID.
+These map to gate IDs. Wire `requireLicense` with the matching gate ID. Demo can play and view bundled worlds as sourcebooks but cannot author content of any kind.
 
-| Route                                        | Methods     | Gate ID              | Notes                                                                                         |
-| -------------------------------------------- | ----------- | -------------------- | --------------------------------------------------------------------------------------------- |
-| `/api/worlds`                                | POST        | `generate_new_world` | World pack create from generation. The "New Empty" flow may bypass this — see Open Questions. |
-| `/api/worlds/import`                         | POST        | `import_world_pack`  | Upload a world pack JSON. GET (list pending) is DEMO_OK.                                      |
-| `/api/worlds/[worldId]/duplicate`            | POST        | `generate_new_world` | Forks a world pack — counts as creating a new one.                                            |
-| `/api/generate/start`                        | POST        | `generate_new_world` | Creates a `world_packs` row. First step of generation.                                        |
-| `/api/generate/run`                          | POST        | `generate_new_world` | Triggers the actual generation workflow. Expensive (LLM-heavy).                               |
-| `/api/chat/world-gen`                        | POST        | `generate_new_world` | World-gen-specific chat. Same gate as start/run.                                              |
-| `/api/worlds/[worldId]/entity-image`         | POST        | `image_generation`   | Generate entity image.                                                                        |
-| `/api/worlds/[worldId]/entity-image/upload`  | POST        | `image_generation`   | Upload entity image — same gate (treats imports as "image gen" tier for now).                 |
-| `/api/worlds/[worldId]/entity-image/pending` | POST,DELETE | `image_generation`   | Promote/discard staged images.                                                                |
-| `/api/worlds/[worldId]/name-suggestions`     | GET         | `image_generation`?  | LLM-generated names. **Open Question — small enough to be DEMO_OK?**                          |
-
-### Paid-on-large-ops (hybrid, methods split)
-
-| Route                                       | DEMO_OK methods | Paid methods  | Gate ID                                                                                                                                   |
-| ------------------------------------------- | --------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/worlds/[worldId]/entities/[entityId]` | GET             | PATCH, DELETE | None of the existing gates fit cleanly. Likely `generate_new_world` (paid edits) or a new `edit_world_content` gate — **needs decision.** |
-| `/api/worlds/[worldId]/entities/create`     | —               | POST          | Same — adding new entities is content authoring. **`generate_new_world`** is the closest fit.                                             |
-| `/api/worlds/[worldId]/meta`                | —               | PATCH         | Editing world name/tagline/aesthetic. **Same authoring decision.**                                                                        |
+| Route                                        | Methods       | Gate ID              | Notes                                                                         |
+| -------------------------------------------- | ------------- | -------------------- | ----------------------------------------------------------------------------- |
+| `/api/worlds`                                | POST          | `generate_new_world` | World pack create — both "Generate" and "New Empty" forms count.              |
+| `/api/worlds/import`                         | POST          | `import_world_pack`  | Upload a world pack JSON. GET (list pending) is DEMO_OK.                      |
+| `/api/worlds/[worldId]/duplicate`            | POST          | `generate_new_world` | Forks a world pack — counts as creating a new one.                            |
+| `/api/generate/start`                        | POST          | `generate_new_world` | Creates a `world_packs` row. First step of generation.                        |
+| `/api/generate/run`                          | POST          | `generate_new_world` | Triggers the actual generation workflow. Expensive (LLM-heavy).               |
+| `/api/chat/world-gen`                        | POST          | `generate_new_world` | World-gen-specific chat. Same gate as start/run.                              |
+| `/api/worlds/[worldId]/entity-image`         | POST          | `image_generation`   | Generate entity image.                                                        |
+| `/api/worlds/[worldId]/entity-image/upload`  | POST          | `image_generation`   | Upload entity image — same gate (treats imports as "image gen" tier for now). |
+| `/api/worlds/[worldId]/entity-image/pending` | POST,DELETE   | `image_generation`   | Promote/discard staged images.                                                |
+| `/api/worlds/[worldId]/entities/[entityId]`  | PATCH, DELETE | `edit_world_content` | Edit or delete an entity. GET stays DEMO_OK (sourcebook view).                |
+| `/api/worlds/[worldId]/entities/create`      | POST          | `edit_world_content` | Add a new entity to an existing world.                                        |
+| `/api/worlds/[worldId]/meta`                 | PATCH         | `edit_world_content` | Edit world name/tagline/aesthetic.                                            |
+| `/api/worlds/[worldId]`                      | DELETE        | `edit_world_content` | Delete a world pack. Demo cannot delete bundled worlds.                       |
 
 ### Future routes (not in repo yet)
 
@@ -121,27 +123,21 @@ These map directly to the §6 inventory. Wire `requireLicense` with the matching
 
 ---
 
-## Open questions for product / engineering
+## Decisions (resolved 2026-05-04)
 
-1. **World authoring (entities, meta) — gated or free?** The §6 inventory only names `generate_new_world` (LLM generation), `import_world_pack`, `export_world_pack`. Manual entity edits aren't called out. Two reasonable answers:
-   - **Free** — once you have a world (bundled or generated), editing it is just normal content authoring. UI affordances naturally segregate paid (Generate) vs free (Edit).
-   - **Paid (under `generate_new_world`)** — anything that mutates a world pack counts as "creating new world". Stricter, but matches the spirit of "demo plays bundled content; paid creates content".
+The five open questions from the original audit pass have been answered. Locking the answers here so future readers don't re-litigate:
 
-   Recommendation: **Free** for v1. Demo users can edit bundled worlds (they only have 4 starters, edits are constrained, doesn't undercut the value prop). Tighten later if abuse shows up.
-
-2. **`/api/worlds` POST (create empty world)** — gated under `generate_new_world` or a new `create_empty_world` gate? STATUS.md flags this as an open product decision. Consistent with the recommendation above: probably free if it's a no-LLM "blank slate" flow.
-
-3. **`/api/worlds/[worldId]/name-suggestions`** — uses LLM but trivially small. Could go either way. Recommendation: DEMO_OK (matches `chat` / `plain-chat` precedent for "small LLM ops on existing content").
-
-4. **`/api/worlds/[worldId]` DELETE** — if world authoring is gated paid, deletion of paid-created worlds should also be paid. If authoring is free, this is DEMO_OK.
-
-5. **Multiplayer** — once it ships, `/api/sessions/join` and `/api/sessions/[sessionId]/start` need a paid gate when the session has more than one human. The current routes can stay DEMO_OK; the gate fires inside the handler when human-player count > 1.
+1. **World authoring** — **PAID.** Demo cannot edit world content of any kind. The product framing is "demo can play and view the four bundled worlds as sourcebooks; paying unlocks creation and authoring." Implemented under a new `edit_world_content` gate.
+2. **`/api/worlds` POST (empty world)** — **PAID** under `generate_new_world`. Creating a world is creating a world, regardless of whether the LLM was involved.
+3. **`/api/worlds/[worldId]/name-suggestions`** — **DEMO_OK.** Small LLM op, matches the `chat` / `plain-chat` precedent.
+4. **`/api/worlds/[worldId]` DELETE** — **PAID** under `edit_world_content` (cascades from #1). Demo cannot delete bundled worlds either.
+5. **Multiplayer** — **PAID + deferred.** Multiplayer UI hasn't shipped yet, so there's nothing to gate. When it lands, `/api/sessions/join` + `/api/sessions/[sessionId]/start` will gate inside the handler when human-player count > 1.
 
 ---
 
-## Wire-up plan (for the next PR)
+## Wire-up plan
 
-Once the questions above are answered, the implementation pattern is one-line per route:
+The implementation pattern is one-line per route:
 
 ```ts
 import { requireLicense } from "@/lib/license/server";
@@ -153,11 +149,13 @@ export async function POST(req: NextRequest) {
 }
 ```
 
-Suggested PR breakdown:
+PR breakdown — execution order:
 
-- **PR A** — wire `generate_new_world` on the 6 routes that match (assume free-authoring answer, so just the LLM-generation routes): `/api/worlds POST`, `/api/worlds/import`, `/api/worlds/[worldId]/duplicate`, `/api/generate/start`, `/api/generate/run`, `/api/chat/world-gen`.
-- **PR B** — wire `image_generation` on the entity-image routes: `/api/worlds/[worldId]/entity-image` (POST), `/api/worlds/[worldId]/entity-image/upload` (POST), `/api/worlds/[worldId]/entity-image/pending` (POST + DELETE).
-- **PR C** (deferred) — `import_world_pack` / `export_world_pack` once an export endpoint is added.
-- **PR D** (deferred) — multiplayer once it ships.
+- **PR A — `edit_world_content` gate setup.** Adds the new gate ID to both unions (`ServerGateId` in `apps/web/src/lib/license/server.ts`, `GateId` in `apps/web/src/components/license/UpsellTile.tsx`) and a `GATE_COPY` entry. Lands first because the editing wire-up depends on it.
+- **PR B — wire `generate_new_world`** on 6 routes: `/api/worlds POST`, `/api/worlds/import`, `/api/worlds/[worldId]/duplicate`, `/api/generate/start`, `/api/generate/run`, `/api/chat/world-gen`.
+- **PR C — wire `image_generation`** on 3 entity-image routes: `/api/worlds/[worldId]/entity-image` (POST), `/api/worlds/[worldId]/entity-image/upload` (POST), `/api/worlds/[worldId]/entity-image/pending` (POST + DELETE).
+- **PR D — wire `edit_world_content`** on 4 routes: `/api/worlds/[worldId]/entities/[entityId]` (PATCH + DELETE), `/api/worlds/[worldId]/entities/create` (POST), `/api/worlds/[worldId]/meta` (PATCH), `/api/worlds/[worldId]` (DELETE). Depends on PR A.
+- **PR E** (deferred) — `export_world_pack` once an export endpoint is built.
+- **PR F** (deferred) — multiplayer once the UI ships.
 
-Each PR should also update the matching client call sites to use `fetchWithLicense` instead of plain `fetch` so the header gets attached.
+Each PR also updates the matching client call sites to use `fetchWithLicense` (#347) instead of plain `fetch` so the header gets attached.
