@@ -32,7 +32,7 @@ export function AIConfigTab({ settings, onChange, className }: AIConfigTabProps)
   const update = <K extends keyof AISettings>(key: K, value: AISettings[K]) =>
     onChange({ ...settings, [key]: value });
 
-  // Fetch available models whenever the API key changes (debounced)
+  // Fetch available models whenever the API key changes (debounced, abortable)
   React.useEffect(() => {
     const key = settings.apiKey.trim();
     if (!key) {
@@ -41,11 +41,16 @@ export function AIConfigTab({ settings, onChange, className }: AIConfigTabProps)
       return;
     }
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setFetchingModels(true);
       setModelError(null);
       try {
-        const res = await fetch(`/api/config/models?apiKey=${encodeURIComponent(key)}`);
+        const res = await fetch("/api/config/models", {
+          headers: { Authorization: `Bearer ${key}` },
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
         const data = await res.json();
         if (!res.ok) {
           setModelError(data.error ?? "Failed to load models");
@@ -54,15 +59,19 @@ export function AIConfigTab({ settings, onChange, className }: AIConfigTabProps)
           setModels(data.models ?? []);
           setModelError(null);
         }
-      } catch {
+      } catch (err) {
+        if ((err as { name?: string }).name === "AbortError") return;
         setModelError("Could not reach server");
         setModels([]);
       } finally {
-        setFetchingModels(false);
+        if (!controller.signal.aborted) setFetchingModels(false);
       }
     }, 600);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [settings.apiKey]);
 
   return (

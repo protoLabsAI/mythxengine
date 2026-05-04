@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { getRuntimeApiKey } from "@/server/credentials";
 
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const keyParam = url.searchParams.get("apiKey");
-  const apiKey = keyParam || getRuntimeApiKey() || process.env.OPENAI_API_KEY;
+  const authHeader = req.headers.get("authorization");
+  const headerKey = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  const apiKey = headerKey || getRuntimeApiKey() || process.env.OPENAI_API_KEY;
 
   if (!apiKey) {
     return NextResponse.json({ error: "No API key" }, { status: 401 });
