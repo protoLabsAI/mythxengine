@@ -6,7 +6,10 @@ import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { SettingsSection } from "../SettingsSection";
 import { SettingsRow } from "../SettingsRow";
+import { defaultImageGenSettings } from "@/contexts/SettingsContext";
 import type { ImageGenSettings } from "@/contexts/SettingsContext";
+
+export { defaultImageGenSettings };
 
 export type { ImageGenSettings };
 
@@ -15,15 +18,6 @@ export interface ImageGenTabProps {
   onChange: (settings: ImageGenSettings) => void;
   className?: string;
 }
-
-export const defaultImageGenSettings: ImageGenSettings = {
-  pixelgenUrl: "",
-  steps: 4,
-  cfgScale: 1.5,
-  quality: "lightning",
-  pixelCleanup: true,
-  upscaleFactor: 4,
-};
 
 export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps) {
   const update = <K extends keyof ImageGenSettings>(key: K, value: ImageGenSettings[K]) =>

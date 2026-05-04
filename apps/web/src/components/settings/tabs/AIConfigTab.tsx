@@ -7,7 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SettingsSection } from "../SettingsSection";
 import { SettingsRow } from "../SettingsRow";
+import { defaultAISettings } from "@/contexts/SettingsContext";
 import type { AISettings } from "@/contexts/SettingsContext";
+
+export { defaultAISettings };
 
 export type { AISettings };
 
@@ -164,12 +167,3 @@ export function AIConfigTab({ settings, onChange, className }: AIConfigTabProps)
     </div>
   );
 }
-
-export const defaultAISettings: AISettings = {
-  model: "gpt-4",
-  temperature: 0.7,
-  maxTokens: 2000,
-  agentMode: "assist",
-  apiKey: "",
-  modelOverride: "",
-};

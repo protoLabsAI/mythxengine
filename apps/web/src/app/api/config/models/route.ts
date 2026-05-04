@@ -15,6 +15,7 @@ export async function GET(req: Request) {
   try {
     const res = await fetch(`${baseUrl}/models`, {
       headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!res.ok) {
@@ -31,7 +32,10 @@ export async function GET(req: Request) {
     }));
 
     return NextResponse.json({ models });
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === "TimeoutError") {
+      return NextResponse.json({ error: "Gateway timed out" }, { status: 504 });
+    }
     return NextResponse.json({ error: "Failed to fetch models" }, { status: 502 });
   }
 }

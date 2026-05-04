@@ -79,7 +79,12 @@ export function SettingsHotkeyProvider({
   const openSettings = React.useCallback(
     (tab?: "display" | "audio" | "session" | "ai" | "imagegen") => {
       if (tab) setInitialTab(tab);
-      settingsSnapshotRef.current = { ...settings, display: { ...settings.display } };
+      settingsSnapshotRef.current = {
+        display: { ...settings.display },
+        audio: { ...settings.audio },
+        ai: { ...settings.ai },
+        imageGen: { ...settings.imageGen },
+      };
       setIsOpen(true);
     },
     [settings]

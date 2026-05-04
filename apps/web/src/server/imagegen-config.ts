@@ -23,5 +23,5 @@ export function setRuntimeImageGenConfig(config: Partial<RuntimeImageGenConfig>)
 }
 
 export function getRuntimeImageGenConfig(): RuntimeImageGenConfig {
-  return runtimeConfig;
+  return { ...runtimeConfig };
 }
