@@ -350,7 +350,7 @@ These could be promoted to shared tools if the AI SDK chat path needs them. Toda
 
 ### Always-on (12)
 
-```
+```text
 roll_dice, roll_test, add_note, search_notes,
 get_character, update_character, list_characters,
 quick_research, batch_lookup, get_gm_guidance,
