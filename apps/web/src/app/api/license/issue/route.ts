@@ -74,7 +74,7 @@ const FULFILLMENT_EVENT_TYPES = new Set([
   "checkout.session.async_payment_succeeded",
 ]);
 
-// Edge runtime can't load better-sqlite3 (native module). Pin to node.
+// Edge runtime can't load bun:sqlite. Pin to node.
 export const runtime = "nodejs";
 // Stripe webhooks send the raw body; Next 15 needs explicit dynamic so
 // the body isn't cached / pre-parsed.

@@ -5,12 +5,12 @@
  * safe multi-process access (MCP server + web app).
  */
 
-import Database from "better-sqlite3";
+import { Database } from "bun:sqlite";
 import { mkdirSync } from "fs";
 import { resolve, dirname } from "path";
 import { initializeSchema } from "./schema.js";
 
-const connections = new Map<string, Database.Database>();
+const connections = new Map<string, Database>();
 
 /**
  * Get or create a SQLite database connection.
@@ -22,16 +22,16 @@ const connections = new Map<string, Database.Database>();
  *
  * Returns the same instance for the same resolved path.
  */
-export function getDb(dbPath: string): Database.Database {
+export function getDb(dbPath: string): Database {
   const resolved = resolve(dbPath);
   const existing = connections.get(resolved);
   if (existing) return existing;
 
   mkdirSync(dirname(resolved), { recursive: true });
   const db = new Database(resolved);
-  db.pragma("journal_mode = WAL");
-  db.pragma("busy_timeout = 5000");
-  db.pragma("foreign_keys = ON");
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA busy_timeout = 5000");
+  db.exec("PRAGMA foreign_keys = ON");
 
   initializeSchema(db);
 
@@ -48,3 +48,5 @@ export function closeAll(): void {
   }
   connections.clear();
 }
+
+export type { Database };

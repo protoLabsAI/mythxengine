@@ -6,7 +6,7 @@
  */
 
 import { randomUUID } from "crypto";
-import type Database from "better-sqlite3";
+import type { Database, Statement } from "bun:sqlite";
 
 export type SummaryStatus = "none" | "pending" | "complete" | "failed";
 
@@ -120,19 +120,19 @@ function rowToActSummary(row: ActSummaryRow): ActSummary {
 }
 
 export class ActManager {
-  private db: Database.Database;
+  private db: Database;
   private stmts: {
-    getActive: Database.Statement;
-    getByNumber: Database.Statement;
-    insert: Database.Statement;
-    updateMessages: Database.Statement;
-    closeAct: Database.Statement;
-    getSummaries: Database.Statement;
-    updateSummary: Database.Statement;
-    maxActNumber: Database.Statement;
+    getActive: Statement;
+    getByNumber: Statement;
+    insert: Statement;
+    updateMessages: Statement;
+    closeAct: Statement;
+    getSummaries: Statement;
+    updateSummary: Statement;
+    maxActNumber: Statement;
   };
 
-  constructor(db: Database.Database) {
+  constructor(db: Database) {
     this.db = db;
     this.stmts = {
       getActive: db.prepare(`
@@ -240,7 +240,7 @@ export class ActManager {
 
     const serialized = JSON.stringify(messages);
     const changes = this.stmts.updateMessages.run(serialized, messages.length, sessionId);
-    if ((changes as Database.RunResult).changes === 0) {
+    if ((changes as { changes: number }).changes === 0) {
       throw new Error(`Failed to save messages — no active act for session ${sessionId}`);
     }
   }
