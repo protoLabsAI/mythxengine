@@ -42,7 +42,6 @@ beforeEach(async () => {
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_test_dummy");
   // Email sender stays in stub mode — logs to console, returns delivered=false.
-  vi.unstubAllEnvs.bind(vi);
 
   vi.resetModules();
 });
@@ -191,23 +190,30 @@ describe("POST /api/license/issue", () => {
   });
 
   it("the issued token verifies with the matching public key", async () => {
+    // Mock the email module BEFORE the route imports it (vi.resetModules
+    // in beforeEach guarantees the route is freshly imported by
+    // postWebhook). The previous shape — vi.spyOn on a wrapper object
+    // literal AFTER awaiting the real import — never intercepted the
+    // route's actual call.
+    const real = (await vi.importActual("@/lib/license/email")) as {
+      LicenseEmailConfigError: typeof Error;
+    };
+    let capturedToken: string | undefined;
+    vi.doMock("@/lib/license/email", () => ({
+      LicenseEmailConfigError: real.LicenseEmailConfigError,
+      sendLicenseEmail: async (input: { token: string }) => {
+        capturedToken = input.token;
+        return { messageId: "stub", delivered: false };
+      },
+    }));
+
     mockStripe(() => checkoutEvent());
-
-    // Spy the email stub so we can grab the token it received — the
-    // route doesn't return the token in its response (security).
-    const { sendLicenseEmail } = await import("@/lib/license/email");
-    const sendSpy = vi
-      .spyOn({ sendLicenseEmail }, "sendLicenseEmail")
-      .mockImplementation(async () => ({ messageId: "stub", delivered: false }));
-    vi.doMock("@/lib/license/email", () => ({ sendLicenseEmail: sendSpy }));
-
     await postWebhook(checkoutEvent());
 
-    expect(sendSpy).toHaveBeenCalledTimes(1);
-    const token = sendSpy.mock.calls[0][0].token;
+    expect(capturedToken).toBeDefined();
 
     const { verifyLicense } = await import("@mythxengine/license-kit/verify");
-    const payload = await verifyLicense(token, publicKey);
+    const payload = await verifyLicense(capturedToken!, publicKey);
     expect(payload.tier).toBe("lifetime");
     expect(payload.cust).toBe("cus_test_001");
     expect(payload.ck).toBe("cs_test_001");
