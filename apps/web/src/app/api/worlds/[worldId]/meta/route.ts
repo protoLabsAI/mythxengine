@@ -60,7 +60,7 @@ export async function PATCH(
 
     // Also update top-level name/tagline columns in world_packs table
     const columnUpdates: string[] = [];
-    const columnValues: unknown[] = [];
+    const columnValues: (string | number | boolean | null)[] = [];
 
     if (typeof updates.name === "string") {
       columnUpdates.push("name = ?");

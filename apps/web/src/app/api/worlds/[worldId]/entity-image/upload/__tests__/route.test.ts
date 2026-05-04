@@ -17,7 +17,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import Database from "better-sqlite3";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync, readdirSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -25,7 +25,7 @@ import { setupLicenseTestFixture } from "@/lib/license/test-helpers";
 
 let tmpDir: string;
 let dbPath: string;
-let db: Database.Database;
+let db: Database;
 
 const WORLD_ID = "test-world";
 

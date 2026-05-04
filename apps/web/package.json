@@ -61,6 +61,7 @@
   },
   "devDependencies": {
     "@serwist/next": "10.0.0-preview.14",
+    "@types/bun": "latest",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",

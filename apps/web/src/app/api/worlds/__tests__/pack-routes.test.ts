@@ -18,14 +18,14 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import Database from "better-sqlite3";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
 let tmpDir: string;
 let dbPath: string;
-let db: Database.Database;
+let db: Database;
 // License-header fixture — generated per-test, signed with a fresh
 // keypair, stubbed via NEXT_PUBLIC_LICENSE_PUBLIC_KEY so requireLicense()
 // verifies it. Routes wired with requireLicense (POST /api/worlds, the

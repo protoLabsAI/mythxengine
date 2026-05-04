@@ -311,7 +311,7 @@ describe("POST /api/license/resend", () => {
     // last8 comparison will mismatch.
     await seedLicense({ email: "buyer@example.com" });
 
-    const Database = (await import("better-sqlite3")).default;
+    const { Database } = await import("bun:sqlite");
     const db = new Database(dbPath);
     db.prepare("UPDATE licenses SET token_last8 = ? WHERE email = ?").run(
       "WRONG888",

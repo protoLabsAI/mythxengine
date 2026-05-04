@@ -2,7 +2,7 @@
  * Run world pack manager contract tests against SqliteWorldPackManager.
  */
 import { describe, afterEach } from "vitest";
-import Database from "better-sqlite3";
+import { Database } from "bun:sqlite";
 import {
   worldPackManagerContractTests,
   type WorldPackManagerFactory,
@@ -11,7 +11,7 @@ import { SqliteWorldPackManager } from "../managers/sqlite-worldpack-manager.js"
 import { initializeSchema } from "../sqlite/schema.js";
 
 describe("SqliteWorldPackManager", () => {
-  let db: Database.Database;
+  let db: Database;
 
   const factory: WorldPackManagerFactory = {
     async create() {
