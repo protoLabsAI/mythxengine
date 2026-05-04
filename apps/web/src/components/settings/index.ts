@@ -32,6 +32,9 @@ export type { SessionTabProps, SessionInfo } from "./tabs/SessionTab";
 export { AIConfigTab, defaultAISettings } from "./tabs/AIConfigTab";
 export type { AIConfigTabProps, AISettings, ModelOption } from "./tabs/AIConfigTab";
 
+export { ImageGenTab, defaultImageGenSettings } from "./tabs/ImageGenTab";
+export type { ImageGenTabProps, ImageGenSettings } from "./tabs/ImageGenTab";
+
 // Re-export context (also available from @/contexts/SettingsContext)
 export {
   SettingsProvider,
@@ -40,6 +43,7 @@ export {
   useDisplaySettings,
   useAudioSettings,
   useAISettings,
+  useImageGenSettings,
   defaultSettings as defaultSettingsState,
 } from "@/contexts/SettingsContext";
 export type {

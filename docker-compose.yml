@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 
 services:
   mongodb:
@@ -17,6 +17,9 @@ services:
       timeout: 5s
       retries: 5
 
+  # Optional cloud imagegen sidecar — thin WebSocket→pixelgen HTTP bridge.
+  # Deploy this on the GPU machine alongside services/pixelgen.
+  # Set IMAGEGEN_SIDECAR=true in the Node server env to disable the in-process handler.
   imagegen:
     build:
       context: ./services/imagegen
@@ -24,37 +27,24 @@ services:
     container_name: rpg-mcp-imagegen
     restart: unless-stopped
     network_mode: "host"
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
     environment:
       - WS_URL=ws://localhost:3000/ws/service/imagegen
-      - PAYLOAD_URL=http://localhost:3000
-      - PAYLOAD_API_KEY=${PAYLOAD_API_KEY:-}
-      - MODEL_CACHE_DIR=/models/sdxl
-      - LORA_DIR=/models/loras
-      - SYSTEM_LORA_DIR=/models/system_loras
-      - USE_TORCH_COMPILE=false
-      - USE_FP16=true
-      - USE_LIGHTNING=true
-      - MAX_QUEUE_SIZE=5
-      - HF_TOKEN=${HF_TOKEN:-}
-    volumes:
-      - imagegen_models:/models
+      - PIXELGEN_URL=${PIXELGEN_URL:-http://localhost:7863}
+      - MAX_QUEUE_SIZE=${MAX_QUEUE_SIZE:-5}
     depends_on:
       - mongodb
-    # Healthcheck verifies CUDA is available
     healthcheck:
-      test: ["CMD", "python", "-c", "import torch; assert torch.cuda.is_available()"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import httpx; httpx.get('${PIXELGEN_URL:-http://localhost:7863}/health').raise_for_status()",
+        ]
       interval: 30s
       timeout: 10s
-      start_period: 60s
+      start_period: 10s
       retries: 3
 
 volumes:
   mongodb_data:
-  imagegen_models:
