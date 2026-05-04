@@ -135,6 +135,51 @@ describe("useLicense", () => {
     await waitFor(() => expect(result.current.updatesUntil).toBe("2028-05-03T12:00:00.000Z"));
   });
 
+  it("does not surface unhandled rejection when statusOpts throws synchronously on mount", async () => {
+    // Regression for the singleton init's mount refresh: a malformed
+    // env (e.g. NEXT_PUBLIC_LICENSE_PUBLIC_KEY not 64 hex chars) causes
+    // getLicensePublicKey() to throw synchronously inside statusOpts(),
+    // which makes refreshLicense() reject before its body awaits
+    // anything. Without the safe wrapper the void call would bubble
+    // up as an unhandled rejection on every mount.
+    //
+    // We force the throw by stubbing the public-key getter through the
+    // existing test override but with a sentinel that our spy treats as
+    // "throw on read" — the cleanest way to simulate the malformed env
+    // without mocking the entire client module.
+    __setPublicKeyForTests("BAD_KEY_NOT_HEX"); // bypasses the format guard via override
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    // Make the override path itself throw to mirror the env-getter's
+    // behavior (the override skips Zod, so we simulate via a spy).
+    const spy = vi
+      .spyOn(await import("@/lib/license/client"), "getLicensePublicKey")
+      .mockImplementation(() => {
+        throw new Error("NEXT_PUBLIC_LICENSE_PUBLIC_KEY is malformed");
+      });
+
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: PromiseRejectionEvent) => {
+      unhandled.push(e.reason);
+      e.preventDefault();
+    };
+    window.addEventListener("unhandledrejection", onUnhandled);
+
+    try {
+      const { result } = renderHook(() => useLicense());
+      // Cache stays at demo; no unhandled rejection bubbles up.
+      expect(result.current.tier).toBe("demo");
+      // Let any pending microtasks settle.
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(unhandled).toHaveLength(0);
+    } finally {
+      window.removeEventListener("unhandledrejection", onUnhandled);
+      spy.mockRestore();
+    }
+  });
+
   it("a failed activate doesn't invalidate an in-flight refresh's result", async () => {
     // The seq-guard correctness case: refresh issues seq=N, then a
     // bogus activate fires (issues seq=N+1 but throws on bad

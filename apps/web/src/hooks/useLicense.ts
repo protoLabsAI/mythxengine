@@ -121,11 +121,41 @@ export async function refreshLicense(): Promise<LicenseStatus> {
 let initRefCount = 0;
 let onFocus: (() => void) | null = null;
 
+/**
+ * Fire-and-forget refresh that swallows errors. The singleton init
+ * fires this on mount and on every window focus — both are
+ * background-update sites where an unhandled rejection (e.g. from a
+ * malformed env var that throws synchronously inside statusOpts())
+ * shouldn't crash the page or surface as an uncaught-promise error.
+ *
+ * The error path is logged so support can still see what happened
+ * via devtools; the cache stays at whatever it was last (demo on
+ * cold start, the previous value otherwise) which is the right
+ * "fail-closed-but-keep-running" behavior for a gating layer.
+ *
+ * Imperative callers (`activateLicense`, the `useLicenseActions`
+ * surfacing of `refreshLicense`) keep the original throwing version
+ * so the modal can show the precise error.
+ */
+function safeBackgroundRefresh(): void {
+  try {
+    refreshLicense().catch((err) => {
+      console.warn("[useLicense] background refresh failed:", err);
+    });
+  } catch (err) {
+    // refreshLicense itself can throw synchronously if statusOpts()
+    // (env-config getters) rejects malformed input before reaching
+    // the awaitable body. Catch that path too so neither failure
+    // mode lands as an unhandled rejection.
+    console.warn("[useLicense] background refresh threw synchronously:", err);
+  }
+}
+
 function initLicenseEffectsOnce(): () => void {
   initRefCount += 1;
   if (initRefCount === 1) {
-    void refreshLicense();
-    onFocus = () => void refreshLicense();
+    safeBackgroundRefresh();
+    onFocus = () => safeBackgroundRefresh();
     if (typeof window !== "undefined") {
       window.addEventListener("focus", onFocus);
     }
