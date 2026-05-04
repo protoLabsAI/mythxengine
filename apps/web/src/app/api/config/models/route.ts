@@ -1,0 +1,37 @@
+import { NextResponse } from "next/server";
+import { getRuntimeApiKey } from "@/server/credentials";
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const keyParam = url.searchParams.get("apiKey");
+  const apiKey = keyParam || getRuntimeApiKey() || process.env.OPENAI_API_KEY;
+
+  if (!apiKey) {
+    return NextResponse.json({ error: "No API key" }, { status: 401 });
+  }
+
+  const baseUrl = process.env.OPENAI_BASE_URL ?? "https://api.proto-labs.ai/v1";
+
+  try {
+    const res = await fetch(`${baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+
+    if (!res.ok) {
+      return NextResponse.json(
+        { error: "Gateway error", status: res.status },
+        { status: res.status }
+      );
+    }
+
+    const data = await res.json();
+    const models: { id: string; name: string }[] = (data.data ?? []).map((m: { id: string }) => ({
+      id: m.id,
+      name: m.id,
+    }));
+
+    return NextResponse.json({ models });
+  } catch {
+    return NextResponse.json({ error: "Failed to fetch models" }, { status: 502 });
+  }
+}

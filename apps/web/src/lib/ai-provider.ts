@@ -15,6 +15,7 @@ import { homedir } from "os";
 
 // Import config resolution from agents package
 import { resolveTierConfig } from "@mythxengine/agents/config";
+import { getRuntimeApiKey, getRuntimeModel } from "@/server/credentials";
 
 /** Default model for gameplay chat */
 const DEFAULT_MODEL = "claude-sonnet-4-6";
@@ -69,8 +70,11 @@ function resolveAnthropicCredentials(): { apiKey: string } | { authToken: string
 
 /**
  * Resolve API key for OpenAI-compatible providers.
+ * Priority: runtime (user settings) → role env → tier env → OPENAI_API_KEY
  */
 function resolveOpenAIKey(role?: string, tier?: string): string {
+  const runtimeKey = getRuntimeApiKey();
+  if (runtimeKey) return runtimeKey;
   if (role) {
     const roleKey = process.env[`RPG_LLM_API_KEY_${role.toUpperCase().replace(/-/g, "_")}`];
     if (roleKey) return roleKey;
@@ -92,7 +96,7 @@ function resolveOpenAIKey(role?: string, tier?: string): string {
 export function getModel(modelId?: string, role?: string) {
   // resolveTierConfig handles role-to-tier lookup internally via ROLE_CATEGORIES
   const tierConfig = resolveTierConfig(role ?? "orchestrator", "smart");
-  const finalModel = modelId || tierConfig.model || DEFAULT_MODEL;
+  const finalModel = modelId || getRuntimeModel() || tierConfig.model || DEFAULT_MODEL;
 
   if (tierConfig.provider === "openai-compatible") {
     const apiKey = resolveOpenAIKey(role);

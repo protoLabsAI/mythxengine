@@ -9,12 +9,7 @@ import { PixelTabs, PixelTabPanel } from "@/components/ui/pixel-tabs";
 import { DisplayTab, type DisplaySettings, defaultDisplaySettings } from "./tabs/DisplayTab";
 import { AudioTab, type AudioSettings, defaultAudioSettings } from "./tabs/AudioTab";
 import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
-import {
-  AIConfigTab,
-  type AISettings,
-  defaultAISettings,
-  type ModelOption,
-} from "./tabs/AIConfigTab";
+import { AIConfigTab, type AISettings, defaultAISettings } from "./tabs/AIConfigTab";
 
 /**
  * Combined settings state
@@ -42,8 +37,6 @@ export interface SettingsOverlayProps {
   onClearData?: () => void;
   onExportData?: () => void;
   onResetDefaults?: () => void;
-  /** Available AI models */
-  aiModels?: ModelOption[];
   /** Whether audio is available */
   audioAvailable?: boolean;
   /** Tabs to hide (e.g., ["ai"] for non-admin users) */
@@ -87,7 +80,6 @@ export function SettingsOverlay({
   onClearData,
   onExportData,
   onResetDefaults,
-  aiModels,
   audioAvailable = false,
   hiddenTabs = [],
   onPreviewDisplay,
@@ -228,7 +220,6 @@ export function SettingsOverlay({
                 <AIConfigTab
                   settings={localSettings.ai}
                   onChange={(ai) => setLocalSettings((s) => ({ ...s, ai }))}
-                  models={aiModels}
                 />
               </PixelTabPanel>
             )}

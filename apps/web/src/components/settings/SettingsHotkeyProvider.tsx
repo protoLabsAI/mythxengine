@@ -6,8 +6,6 @@ import { useUser } from "@/hooks/use-user";
 import { useSettings } from "@/contexts/SettingsContext";
 import { SettingsOverlay } from "./SettingsOverlay";
 import type { SessionInfo } from "./tabs/SessionTab";
-import type { ModelOption } from "./tabs/AIConfigTab";
-
 export interface SettingsHotkeyProviderProps {
   children: React.ReactNode;
   /** Session info for session tab */
@@ -16,8 +14,6 @@ export interface SettingsHotkeyProviderProps {
   onClearData?: () => void;
   onExportData?: () => void;
   onResetDefaults?: () => void;
-  /** Available AI models */
-  aiModels?: ModelOption[];
   /** Whether audio is available */
   audioAvailable?: boolean;
   /** Custom hotkey (default: Cmd/Ctrl + ,) */
@@ -51,7 +47,6 @@ const SettingsHotkeyContext = React.createContext<SettingsHotkeyContextValue | n
  * <SettingsProvider>
  *   <SettingsHotkeyProvider
  *     sessionInfo={currentSession}
- *     aiModels={availableModels}
  *   >
  *     <App />
  *   </SettingsHotkeyProvider>
@@ -64,13 +59,14 @@ export function SettingsHotkeyProvider({
   onClearData,
   onExportData,
   onResetDefaults,
-  aiModels,
   audioAvailable = false,
   hotkey = { key: ",", ctrl: true },
   disabled = false,
 }: SettingsHotkeyProviderProps) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const [initialTab, setInitialTab] = React.useState<"display" | "audio" | "session" | "ai">("display");
+  const [initialTab, setInitialTab] = React.useState<"display" | "audio" | "session" | "ai">(
+    "display"
+  );
   const settingsSnapshotRef = React.useRef<typeof settings | null>(null);
 
   // Get user role
@@ -80,11 +76,14 @@ export function SettingsHotkeyProvider({
   const { settings, updateSettings, updateDisplay, resetToDefaults } = useSettings();
 
   // Open settings handler — snapshot current settings for Cancel restore
-  const openSettings = React.useCallback((tab?: "display" | "audio" | "session" | "ai") => {
-    if (tab) setInitialTab(tab);
-    settingsSnapshotRef.current = { ...settings, display: { ...settings.display } };
-    setIsOpen(true);
-  }, [settings]);
+  const openSettings = React.useCallback(
+    (tab?: "display" | "audio" | "session" | "ai") => {
+      if (tab) setInitialTab(tab);
+      settingsSnapshotRef.current = { ...settings, display: { ...settings.display } };
+      setIsOpen(true);
+    },
+    [settings]
+  );
 
   // Close settings handler
   const closeSettings = React.useCallback(() => {
@@ -97,16 +96,10 @@ export function SettingsHotkeyProvider({
   }, [updateSettings]);
 
   // Register hotkey
-  useHotkey(
-    { ...hotkey, enabled: !disabled && !isOpen },
-    openSettings
-  );
+  useHotkey({ ...hotkey, enabled: !disabled && !isOpen }, openSettings);
 
   // Escape to close (handled in SettingsOverlay, but also here for safety)
-  useHotkey(
-    { key: "Escape", enabled: isOpen },
-    closeSettings
-  );
+  useHotkey({ key: "Escape", enabled: isOpen }, closeSettings);
 
   // Handle save — clear snapshot so close doesn't restore
   const handleSave = React.useCallback(
@@ -164,7 +157,6 @@ export function SettingsHotkeyProvider({
         onClearData={onClearData}
         onExportData={onExportData}
         onResetDefaults={handleResetDefaults}
-        aiModels={aiModels}
         audioAvailable={audioAvailable}
         hiddenTabs={hiddenTabs}
       />

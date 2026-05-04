@@ -61,6 +61,10 @@ export interface AISettings {
   maxTokens: number;
   /** Agent automation mode */
   agentMode: "manual" | "assist" | "auto";
+  /** Gateway API key entered by the user (sk-gateway-...) */
+  apiKey: string;
+  /** Model override — empty string means use server default from llm-config.json */
+  modelOverride: string;
 }
 
 /**
@@ -122,6 +126,8 @@ export const defaultAISettings: AISettings = {
   temperature: 0.7,
   maxTokens: 2000,
   agentMode: "assist",
+  apiKey: "",
+  modelOverride: "",
 };
 
 export const defaultSettings: SettingsState = {
@@ -231,6 +237,18 @@ export function SettingsProvider({
       onThemeChange(settings.display.theme);
     }
   }, [settings.display.theme, isLoaded, onThemeChange]);
+
+  // Sync API key + model to the local server so ai-provider.ts can use them.
+  // Runs on initial load and whenever the key or model changes.
+  useEffect(() => {
+    if (!isLoaded) return;
+    const { apiKey, modelOverride } = settings.ai;
+    fetch("/api/config/credentials", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apiKey, model: modelOverride }),
+    }).catch(() => {});
+  }, [isLoaded, settings.ai.apiKey, settings.ai.modelOverride]);
 
   const updateDisplay = useCallback((updates: Partial<DisplaySettings>) => {
     setSettings((prev) => ({

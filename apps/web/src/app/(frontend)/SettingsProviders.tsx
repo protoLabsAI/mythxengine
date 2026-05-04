@@ -6,17 +6,6 @@ import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { SettingsHotkeyProvider } from "@/components/settings";
 
 /**
- * Default AI models available in the app
- */
-const DEFAULT_AI_MODELS = [
-  { id: "gpt-4", name: "GPT-4", description: "Most capable OpenAI model" },
-  { id: "gpt-4-turbo", name: "GPT-4 Turbo", description: "Faster GPT-4 variant" },
-  { id: "gpt-3.5-turbo", name: "GPT-3.5 Turbo", description: "Fast and cost-effective" },
-  { id: "claude-3-opus", name: "Claude 3 Opus", description: "Most capable Anthropic model" },
-  { id: "claude-3-sonnet", name: "Claude 3 Sonnet", description: "Balanced performance" },
-];
-
-/**
  * Syncs settings context with theme provider
  * Must be a child of both ThemeProvider and SettingsProvider
  */
@@ -44,7 +33,6 @@ function InnerProviders({ children }: { children: ReactNode }) {
     <SettingsProvider onThemeChange={setTheme}>
       <ThemeSync>
         <SettingsHotkeyProvider
-          aiModels={DEFAULT_AI_MODELS}
           audioAvailable={false}
           onResetDefaults={() => {
             console.log("[Settings] Reset to defaults");

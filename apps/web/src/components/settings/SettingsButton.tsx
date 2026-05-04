@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { SettingsOverlay } from "./SettingsOverlay";
 import { useSettings, type SettingsState } from "@/contexts/SettingsContext";
 import type { SessionInfo } from "./tabs/SessionTab";
-import type { ModelOption } from "./tabs/AIConfigTab";
 
 export interface SettingsButtonProps {
   /** Button variant */
@@ -19,8 +18,6 @@ export interface SettingsButtonProps {
   iconOnly?: boolean;
   /** Session info for session tab */
   sessionInfo?: SessionInfo;
-  /** Available AI models */
-  aiModels?: ModelOption[];
   /** Whether audio is available */
   audioAvailable?: boolean;
   /** Additional CSS classes */
@@ -48,7 +45,6 @@ export function SettingsButton({
   pixelFont = false,
   iconOnly = false,
   sessionInfo,
-  aiModels,
   audioAvailable = false,
   className,
 }: SettingsButtonProps) {
@@ -101,7 +97,6 @@ export function SettingsButton({
         }}
         onExportData={handleExportData}
         onResetDefaults={resetToDefaults}
-        aiModels={aiModels}
         audioAvailable={audioAvailable}
       />
     </>
