@@ -4,6 +4,7 @@ import { getDb } from "@mythxengine/storage";
 import { DB_PATH } from "@/lib/data-paths";
 import { getWorldMediaManager } from "@/lib/sqlite-tool-context";
 import { isEntityType, invalidTypeError } from "@/lib/world-entities";
+import { requireLicense } from "@/lib/license/server";
 import {
   uploadEntityImage,
   isImageGeneratableType,
@@ -42,6 +43,10 @@ const QuerySchema = z.object({
  * Returns `{ imageUrl, role, sizeBytes }` on success.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
+  // License gate — uploading entity images is gated under image_generation.
+  const gate = await requireLicense(request, "image_generation");
+  if (!("payload" in gate)) return gate;
+
   const { worldId } = await params;
   const { searchParams } = new URL(request.url);
   const rawType = searchParams.get("type");

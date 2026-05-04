@@ -70,7 +70,11 @@ export async function fetchWithLicense(
   input: RequestInfo | URL,
   init: RequestInit = {}
 ): Promise<Response> {
-  const headers = new Headers(init.headers);
+  // Seed from Request.headers when input is a Request so caller-set
+  // headers (Authorization, Content-Type, etc.) aren't dropped, then
+  // overlay init.headers so explicit overrides still win.
+  const headers = new Headers(input instanceof Request ? input.headers : undefined);
+  if (init.headers) new Headers(init.headers).forEach((v, k) => headers.set(k, v));
 
   // Best-effort attach: storage failures (locked keychain, etc.) fall
   // through to "no header sent" rather than crashing the request.

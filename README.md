@@ -30,7 +30,7 @@ MythxEngine turns natural conversation into full RPG sessions. Dice rolls, comba
 
 - Node.js 18+
 - [pnpm](https://pnpm.io/) 9+
-- An [Anthropic API key](https://console.anthropic.com/) for the AI GM agent
+- A protoLabs gateway API key (for the AI GM — get one from the team)
 
 ### Install & Run
 
@@ -38,23 +38,36 @@ MythxEngine turns natural conversation into full RPG sessions. Dice rolls, comba
 # Clone and install
 git clone https://github.com/proto-labs-ai/mythxengine.git
 cd mythxengine
-pnpm install
-
-# Build all packages
-pnpm build
+pnpm install        # postinstall builds all @mythxengine/* packages automatically
 
 # Set up environment
 cp apps/web/.env.example apps/web/.env
-# Edit .env with your ANTHROPIC_API_KEY
+# Edit .env — set OPENAI_API_KEY to your gateway key (sk-gateway-...)
 
-# Start the web app (Next.js dev server)
-cd apps/web && pnpm dev
-
-# In a second terminal, start the agent server (LangGraph)
-cd apps/agent && pnpm dev
+# Start the web app
+pnpm dev
 ```
 
 Open [localhost:3000](http://localhost:3000) and click **PLAY** to start a session.
+
+> **Stale build?** If you see "cannot find module @mythxengine/..." after pulling:
+> `find packages -name '*.tsbuildinfo' -delete && pnpm build`
+
+### Desktop App (Tauri)
+
+The Tauri app wraps the web UI in a native macOS/Windows window with OS keychain integration for license storage. The web server must be running first — Tauri loads `localhost:3000`.
+
+**Additional prerequisite:** [Rust](https://rustup.rs/) (install via `rustup`)
+
+```bash
+# Terminal 1 — start the web server (keep running)
+pnpm dev
+
+# Terminal 2 — launch the desktop window (first run compiles Rust, ~2 min)
+cd apps/desktop && npx tauri dev
+```
+
+> **Blank window?** The web server may still be compiling on first load. Wait 10–15 seconds and press Cmd+R (Mac) / Ctrl+R (Windows) to reload.
 
 ### Alternative: Claude Desktop (MCP)
 
@@ -301,12 +314,17 @@ The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph
 
 ## Environment Variables
 
-| Variable              | Description                  | Required               |
-| --------------------- | ---------------------------- | ---------------------- |
-| `ANTHROPIC_API_KEY`   | Claude API key for the AI GM | Yes                    |
-| `RPG_MCP_DATA_DIR`    | Session data directory       | No (default: `./data`) |
-| `LANGFUSE_PUBLIC_KEY` | Langfuse observability       | No                     |
-| `LANGFUSE_SECRET_KEY` | Langfuse observability       | No                     |
+All vars go in `apps/web/.env` (copy from `apps/web/.env.example`).
+
+| Variable              | Description                                                  | Required               |
+| --------------------- | ------------------------------------------------------------ | ---------------------- |
+| `OPENAI_API_KEY`      | protoLabs gateway key (`sk-gateway-...`) for the AI GM       | Yes                    |
+| `ANTHROPIC_API_KEY`   | Direct Anthropic key — used if no gateway key is set         | No                     |
+| `PAYLOAD_SECRET`      | Any 32+ char string (session signing)                        | Yes (any value works)  |
+| `RPG_MCP_DATA_DIR`    | Session data directory                                       | No (default: `./data`) |
+| `RPG_LLM_CONFIG`      | Path to alternate `llm-config.json` (gateway/model override) | No                     |
+| `LANGFUSE_PUBLIC_KEY` | Langfuse observability                                       | No                     |
+| `LANGFUSE_SECRET_KEY` | Langfuse observability                                       | No                     |
 
 ## License
 

@@ -21,6 +21,7 @@ import Database from "better-sqlite3";
 import { mkdtempSync, rmSync, readdirSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { setupLicenseTestFixture } from "@/lib/license/test-helpers";
 
 let tmpDir: string;
 let dbPath: string;
@@ -30,12 +31,15 @@ const WORLD_ID = "test-world";
 
 const FAKE_PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+const license = setupLicenseTestFixture();
+
 beforeEach(async () => {
   tmpDir = mkdtempSync(join(tmpdir(), "mythx-image-upload-test-"));
   dbPath = join(tmpDir, "test.db");
 
   vi.stubEnv("MYTHX_DB_PATH", dbPath);
   vi.stubEnv("RPG_MCP_DATA_DIR", tmpDir);
+  await license.setup();
   vi.resetModules();
 
   const { getDb } = await import("@mythxengine/storage");
@@ -69,6 +73,7 @@ beforeEach(async () => {
 afterEach(async () => {
   const { closeSqliteConnections } = await import("@mythxengine/storage");
   closeSqliteConnections();
+  await license.teardown();
   rmSync(tmpDir, { recursive: true, force: true });
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -100,7 +105,9 @@ function makeMultipartRequest(
     );
     formData.append("file", blob, filePart.name ?? "upload.png");
   }
-  return new Request(url, { method: "POST", body: formData });
+  // Route through the license fixture so the X-MythX-License header is
+  // attached — the gate would 402 otherwise.
+  return license.makeRequest(url, { method: "POST", body: formData });
 }
 
 describe("POST /api/worlds/[worldId]/entity-image/upload", () => {
