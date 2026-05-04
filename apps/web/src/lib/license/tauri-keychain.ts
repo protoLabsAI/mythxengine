@@ -21,9 +21,12 @@
  *     package surface.
  */
 
+import { z } from "zod";
 import type { LicenseStorage } from "@mythxengine/license-kit/storage";
 
 type TauriInvoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+
+const KeychainReadSchema = z.string().nullable();
 
 /**
  * Returns the Tauri IPC `invoke` function if we're running inside
@@ -55,7 +58,8 @@ export class TauriKeychainLicenseStorage implements LicenseStorage {
   constructor(private readonly invoke: TauriInvoke) {}
 
   async read(): Promise<string | null> {
-    return this.invoke<string | null>("license_keychain_read");
+    const raw = await this.invoke<unknown>("license_keychain_read");
+    return KeychainReadSchema.parse(raw);
   }
 
   async write(token: string): Promise<void> {
