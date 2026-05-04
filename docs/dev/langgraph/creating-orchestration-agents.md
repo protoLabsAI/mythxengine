@@ -1,6 +1,8 @@
 # Creating Orchestration Agents
 
-This guide documents the pattern for creating and registering new LangGraph orchestration agents in the RPG MCP system.
+This guide documents the pattern for creating and registering new LangGraph orchestration agents in MythxEngine.
+
+> **Scope.** Today the only production LangGraph agent is `worldGenAgent` (the deterministic world-pack generator). Chat itself runs on Vercel AI SDK's `streamText` path — see [`chat-architecture.md`](./chat-architecture.md). This guide covers the orchestration pattern in case you need to add a second LangGraph workflow (e.g. a long-running batch job, a multi-step generator, or a multiplayer relay coordinator).
 
 ## Overview
 
@@ -9,7 +11,7 @@ Orchestration agents are LangGraph `StateGraph` instances that coordinate comple
 - Define state annotations for tracking progress
 - Use nodes for processing steps (LLM calls, tool execution)
 - Route between nodes based on state
-- Are registered in `langgraph.json` for the LangGraph server
+- Are registered in `langgraph.json` for the LangGraph server (`apps/agent/`)
 
 ## Architecture
 
@@ -21,14 +23,12 @@ Orchestration agents are LangGraph `StateGraph` instances that coordinate comple
 │  langgraph.json:                                                             │
 │    {                                                                         │
 │      "graphs": {                                                             │
-│        "rpgAgent": "./src/agent.ts:graph",                                   │
 │        "worldGenAgent": "./src/world-gen.ts:graph"                           │
 │      }                                                                       │
 │    }                                                                         │
 │                                                                              │
 │  Entry Points:                                                               │
-│    agent.ts      → exports { graph } from createRPGGraph()                   │
-│    world-gen.ts  → exports { graph } from createWorldGenGraph()              │
+│    world-gen.ts  → re-exports the workflow from @mythxengine/agents          │
 │                                                                              │
 └─────────────────────────────────────────────────────────────────────────────┘
                                       │
@@ -37,8 +37,7 @@ Orchestration agents are LangGraph `StateGraph` instances that coordinate comple
 │                       GRAPH BUILDERS (packages/agents)                       │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                              │
-│  graph/builder.ts          → createRPGGraph()                                │
-│  graph/world-gen-builder.ts → createWorldGenGraph()                          │
+│  graph/world-gen-workflow.ts → createWorldGenWorkflow()                      │
 │                                                                              │
 │  Each builder:                                                               │
 │    1. Defines StateAnnotation (state shape + reducers)                       │
@@ -342,7 +341,6 @@ Update `apps/agent/langgraph.json`:
 ```json
 {
   "graphs": {
-    "rpgAgent": "./src/agent.ts:graph",
     "worldGenAgent": "./src/world-gen.ts:graph",
     "myAgent": "./src/my-agent.ts:graph"
   }
@@ -384,17 +382,17 @@ const response = await fetch(`${deploymentUrl}/runs/stream`, {
 });
 ```
 
-### From CopilotKit Frontend
+### From a Hook (client-side polling)
 
-```typescript
-// In a React component
-import { LangGraphAgent } from "@copilotkit/runtime";
+For long-running graphs the client typically POSTs to a thin
+`/api/...` route that proxies to `/runs/stream`, then either:
 
-const myAgent = new LangGraphAgent({
-  deploymentUrl: process.env.LANGGRAPH_DEPLOYMENT_URL,
-  graphId: "myAgent",
-});
-```
+- Reads the SSE stream directly (for live progress UI), or
+- Polls a status endpoint (for fire-and-forget batch jobs)
+
+See `apps/web/src/hooks/use-world-gen-agent.ts` for the pattern in
+practice — it owns the start / poll / cancel lifecycle and surfaces
+progress via React state.
 
 ## State Annotation Patterns
 
@@ -494,10 +492,9 @@ workflow
 
 ## Existing Agents
 
-| Agent           | Graph ID        | Entry Point    | Builder                      |
-| --------------- | --------------- | -------------- | ---------------------------- |
-| RPG Deep Agent  | `rpgAgent`      | `agent.ts`     | `graph/builder.ts`           |
-| World Gen Agent | `worldGenAgent` | `world-gen.ts` | `graph/world-gen-builder.ts` |
+| Agent           | Graph ID        | Entry Point    | Builder                       |
+| --------------- | --------------- | -------------- | ----------------------------- |
+| World Gen Agent | `worldGenAgent` | `world-gen.ts` | `graph/world-gen-workflow.ts` |
 
 ## Model Configuration
 

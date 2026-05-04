@@ -1,3 +1,15 @@
+> **🚧 ARCHIVED — historical reference only.** This document
+> describes the CopilotKit + LangGraph chat stack that was removed
+> when chat moved off LangGraph onto Vercel AI SDK's `streamText`
+> path. The graph, the deep agent, the COORDINATOR / GM_RESEARCHER /
+> AI_PLAYER subagents, and the `/api/copilotkit` route described
+> here no longer exist.
+>
+> For the current chat architecture, see
+> [`docs/dev/langgraph/chat-architecture.md`](../chat-architecture.md).
+
+---
+
 # LangGraph + CopilotKit Known Issues
 
 Documentation of issues encountered integrating LangGraph agents with CopilotKit.
@@ -26,9 +38,7 @@ function ChatInterface({ sessionId }) {
 
 // Agent: Extract from context with fallback chain
 function extractSessionIdFromContext(context) {
-  const item = context?.find(c =>
-    c.description.toLowerCase().includes("session id")
-  );
+  const item = context?.find((c) => c.description.toLowerCase().includes("session id"));
   return item?.value ?? null;
 }
 
@@ -66,7 +76,9 @@ async function myNode(state: MyState, config: RunnableConfig) {
     // ... other custom fields
   });
 
-  return { /* state updates */ };
+  return {
+    /* state updates */
+  };
 }
 ```
 
@@ -97,10 +109,7 @@ declare module "@copilotkit/sdk-js/langgraph" {
     state: Record<string, unknown>
   ): Promise<void>;
 
-  export function copilotkitEmitMessage(
-    config: RunnableConfig,
-    message: string
-  ): Promise<void>;
+  export function copilotkitEmitMessage(config: RunnableConfig, message: string): Promise<void>;
 
   export function copilotkitCustomizeConfig(
     config: RunnableConfig,
@@ -125,12 +134,12 @@ declare module "@copilotkit/sdk-js/langgraph" {
 
 **Issue**: Confusion about which hook to use and their differences.
 
-| Feature | useCoAgent | useAgent (v2) |
-|---------|------------|---------------|
-| Trigger | Auto on `setState()` | Manual `runAgent()` |
-| Import | `@copilotkit/react-core` | `@copilotkit/react-core/v2` |
-| Control | Reactive/automatic | Explicit/manual |
-| Use Case | Simple autonomous agents | GM-controlled flow |
+| Feature  | useCoAgent               | useAgent (v2)               |
+| -------- | ------------------------ | --------------------------- |
+| Trigger  | Auto on `setState()`     | Manual `runAgent()`         |
+| Import   | `@copilotkit/react-core` | `@copilotkit/react-core/v2` |
+| Control  | Reactive/automatic       | Explicit/manual             |
+| Use Case | Simple autonomous agents | GM-controlled flow          |
 
 **Pattern for useAgent**:
 
@@ -182,6 +191,7 @@ await agent.runAgent();
 **Solutions**:
 
 1. **Check `updates` option** (default should work):
+
 ```typescript
 const { agent } = useAgent({
   agentId: "myAgent",
@@ -190,6 +200,7 @@ const { agent } = useAgent({
 ```
 
 2. **Subscribe manually** for debugging:
+
 ```typescript
 useEffect(() => {
   const { unsubscribe } = agent.subscribe({
@@ -202,6 +213,7 @@ useEffect(() => {
 ```
 
 3. **Track state locally** as fallback:
+
 ```typescript
 const [trackedState, setTrackedState] = useState(null);
 

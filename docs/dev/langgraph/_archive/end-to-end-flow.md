@@ -1,3 +1,15 @@
+> **🚧 ARCHIVED — historical reference only.** This document
+> describes the CopilotKit + LangGraph chat stack that was removed
+> when chat moved off LangGraph onto Vercel AI SDK's `streamText`
+> path. The graph, the deep agent, the COORDINATOR / GM_RESEARCHER /
+> AI_PLAYER subagents, and the `/api/copilotkit` route described
+> here no longer exist.
+>
+> For the current chat architecture, see
+> [`docs/dev/langgraph/chat-architecture.md`](../chat-architecture.md).
+
+---
+
 # End-to-End Agent Flow Trace
 
 This document traces a complete request from user input to rendered response.
@@ -43,6 +55,7 @@ User Input → CopilotKit → API Route → LangGraph Server → Graph Nodes →
 ```
 
 **Key Files:**
+
 - `apps/web/src/components/chat-interface.tsx`
 - `apps/web/src/hooks/use-rpg-agent.ts`
 - `apps/web/src/app/providers.tsx`
@@ -77,6 +90,7 @@ User Input → CopilotKit → API Route → LangGraph Server → Graph Nodes →
 ```
 
 **Key Files:**
+
 - `apps/web/src/app/api/copilotkit/route.ts`
 
 ---
@@ -110,6 +124,7 @@ User Input → CopilotKit → API Route → LangGraph Server → Graph Nodes →
 ```
 
 **Key Files:**
+
 - `apps/agent/langgraph.json`
 - `apps/agent/src/agent.ts`
 - `apps/agent/src/storage.ts`
@@ -157,6 +172,7 @@ User Input → CopilotKit → API Route → LangGraph Server → Graph Nodes →
 ```
 
 **State Shape (RPGAgentStateAnnotation):**
+
 ```typescript
 {
   messages: BaseMessageLike[],      // Conversation history
@@ -296,6 +312,7 @@ User Input → CopilotKit → API Route → LangGraph Server → Graph Nodes →
 ```
 
 **Key Files:**
+
 - `packages/agents/src/rpg-deep-agent.ts`
 - `packages/agents/src/subagents/llm-subagents.ts`
 
@@ -470,6 +487,7 @@ The EventCollector pattern was implemented to bridge the cross-process gap:
    - Adds events to `pendingEvents` in returned state
 
 **Event Flow:**
+
 ```
 Tool Execution → ctx.eventBus.publish() → EventCollector.events[]
                                               ↓
@@ -479,19 +497,23 @@ CopilotKit state.pendingEvents → Frontend useAgentEventConsumer()
 ```
 
 ### 2. Agent Not Calling Frontend Actions
+
 Agent system prompt mentions frontend actions but doesn't reliably call them after tool execution.
 
 **Fix:** Add explicit instruction in prompt:
+
 ```
 After calling roll_dice, ALWAYS call showDiceRoll action with the results.
 ```
 
 ### 3. MemorySaver Not Durable
+
 Agent state lost on server restart.
 
 **Fix:** Migrate to PostgreSQL checkpointer.
 
 ### 4. Session ID Flow Fragile
+
 Multiple fallbacks for session ID extraction indicate reliability issues.
 
 **Fix:** Ensure `[SYSTEM:CONTEXT]` message is always injected by frontend.
@@ -500,21 +522,21 @@ Multiple fallbacks for session ID extraction indicate reliability issues.
 
 ## File Quick Reference
 
-| Layer | File | Purpose |
-|-------|------|---------|
-| Frontend | `apps/web/src/hooks/use-rpg-agent.ts` | CopilotKit hook |
-| Frontend | `apps/web/src/contexts/EventBusContext.tsx` | WebSocket client |
-| Frontend | `apps/web/src/contexts/GameStateContext.tsx` | Game state reducer |
-| Frontend | `apps/web/src/hooks/use-game-event-actions.tsx` | Frontend actions |
-| API | `apps/web/src/app/api/copilotkit/route.ts` | CopilotKit endpoint |
-| Server | `apps/web/server.ts` | WebSocket server |
-| Server | `apps/web/src/server/eventBus/` | Event bus provider |
-| Agent | `apps/agent/src/agent.ts` | LangGraph entry |
-| Agent | `packages/agents/src/graph/builder.ts` | Graph nodes |
-| Agent | `packages/agents/src/graph/deterministic-nodes.ts` | **NEW**: Pure function lookup nodes |
-| Agent | `packages/agents/src/rpg-deep-agent.ts` | Deep agent factory |
-| Agent | `packages/agents/src/subagents/llm-subagents.ts` | Subagent definitions |
-| Tools | `packages/tools/src/` | Shared tool handlers |
-| Tools | `packages/tools/src/lookup/` | **NEW**: Deterministic entity lookups |
-| Types | `packages/types/src/snapshots.ts` | State/event types |
-| Prompts | `packages/prompts/src/raw/deep-agent/` | System prompts |
+| Layer    | File                                               | Purpose                               |
+| -------- | -------------------------------------------------- | ------------------------------------- |
+| Frontend | `apps/web/src/hooks/use-rpg-agent.ts`              | CopilotKit hook                       |
+| Frontend | `apps/web/src/contexts/EventBusContext.tsx`        | WebSocket client                      |
+| Frontend | `apps/web/src/contexts/GameStateContext.tsx`       | Game state reducer                    |
+| Frontend | `apps/web/src/hooks/use-game-event-actions.tsx`    | Frontend actions                      |
+| API      | `apps/web/src/app/api/copilotkit/route.ts`         | CopilotKit endpoint                   |
+| Server   | `apps/web/server.ts`                               | WebSocket server                      |
+| Server   | `apps/web/src/server/eventBus/`                    | Event bus provider                    |
+| Agent    | `apps/agent/src/agent.ts`                          | LangGraph entry                       |
+| Agent    | `packages/agents/src/graph/builder.ts`             | Graph nodes                           |
+| Agent    | `packages/agents/src/graph/deterministic-nodes.ts` | **NEW**: Pure function lookup nodes   |
+| Agent    | `packages/agents/src/rpg-deep-agent.ts`            | Deep agent factory                    |
+| Agent    | `packages/agents/src/subagents/llm-subagents.ts`   | Subagent definitions                  |
+| Tools    | `packages/tools/src/`                              | Shared tool handlers                  |
+| Tools    | `packages/tools/src/lookup/`                       | **NEW**: Deterministic entity lookups |
+| Types    | `packages/types/src/snapshots.ts`                  | State/event types                     |
+| Prompts  | `packages/prompts/src/raw/deep-agent/`             | System prompts                        |
