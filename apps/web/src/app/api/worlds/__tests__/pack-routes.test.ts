@@ -45,9 +45,9 @@ beforeEach(async () => {
     {
       id: "01900000-0000-7000-8000-pack-route-tst",
       cust: "cus_pack_route_test",
-      iat: "2026-05-04T12:00:00.000Z",
+      iat: new Date().toISOString(),
       tier: "lifetime",
-      updates_until: "2027-05-04T12:00:00.000Z",
+      updates_until: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
       ck: "cs_pack_route_test",
     },
     kp.privateKey
