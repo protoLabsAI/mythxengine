@@ -22,11 +22,13 @@ const SENTINEL_FILES = [
   "packages/worlds/dist/index.js",
   "packages/prompts/dist/index.js",
   "packages/storage/dist/index.js",
+  "packages/mythx-theme/dist/index.js",
   // Also check the resolved symlink paths that server.ts actually uses.
   // Turbo cache-hit can replay logs without restoring dist files.
   "apps/web/node_modules/@mythxengine/tools/dist/index.js",
   "apps/web/node_modules/@mythxengine/types/dist/index.js",
   "apps/web/node_modules/@mythxengine/engine/dist/index.js",
+  "apps/web/node_modules/@mythxengine/mythx-theme/dist/index.js",
 ];
 
 const missing = SENTINEL_FILES.filter((f) => !existsSync(join(REPO_ROOT, f)));
@@ -34,6 +36,12 @@ const missing = SENTINEL_FILES.filter((f) => !existsSync(join(REPO_ROOT, f)));
 if (missing.length > 0) {
   console.log(`[ensure-built] Missing dist files: ${missing.join(", ")}`);
   const opts = { stdio: "inherit", cwd: REPO_ROOT };
+  // Clear turbo's local cache — phantom cache-hits replay logs without restoring dist/
+  console.log("[ensure-built] Clearing turbo local cache...");
+  execSync(
+    "find . -name '.turbo' -not -path '*/node_modules/*' -exec rm -rf {} + 2>/dev/null; true",
+    opts
+  );
   // Clean stale tsbuildinfo (composite mode skips emit if it thinks nothing changed)
   console.log("[ensure-built] Cleaning tsbuildinfo files...");
   execSync("find packages -name '*.tsbuildinfo' -delete", opts);
