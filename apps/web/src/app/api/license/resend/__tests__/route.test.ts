@@ -52,7 +52,7 @@ afterEach(async () => {
   // Reset the route's rate-limit bucket too so back-to-back tests
   // from the same IP don't trip each other.
   try {
-    const { __resetResendRateLimitForTests } = await import("../route.js");
+    const { __resetResendRateLimitForTests } = await import("../_rate-limit.js");
     __resetResendRateLimitForTests();
   } catch {
     // Module not imported yet (first failure case). Fine.

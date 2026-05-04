@@ -33,6 +33,7 @@ import type { LicensePayload } from "@mythxengine/license-kit";
 import { signLicensePayload } from "@/lib/license/sign";
 import { sendLicenseEmail, LicenseEmailConfigError } from "@/lib/license/email";
 import { getLicenseManager } from "@/lib/license/manager";
+import { rateLimitOk } from "./_rate-limit";
 
 // Edge runtime can't load better-sqlite3 (native module). Pin to node.
 export const runtime = "nodejs";
@@ -42,44 +43,6 @@ const ResendBodySchema = z.object({
   email: z.string().email().max(254),
 });
 
-// ─── rate limiting ──────────────────────────────────────────────────────────
-//
-// Per-IP token bucket: 5 requests / 10 minutes. Generous enough that
-// a customer hammering "resend" out of frustration gets through, tight
-// enough that an enumeration script gets bored fast.
-//
-// Memory-only — fine because (a) this volume is single-digit per day
-// in steady state, (b) a multi-process deploy gets per-process limits
-// which is still ~5x stricter than nothing, (c) Stripe webhook is the
-// hot path, not this. Swap for Redis/KV when we have either.
-const RATE_LIMIT_MAX = 5;
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-
-interface RateBucket {
-  count: number;
-  resetAt: number;
-}
-const rateBuckets = new Map<string, RateBucket>();
-
-// Bookkeeping for the periodic sweep. Without this, expired buckets
-// only get pruned when the same IP comes back, which never happens
-// for drive-by scanner traffic — the map grows unbounded for the
-// life of the process. Sweeping at most once per window is cheap
-// (O(n) scan amortized over thousands of requests) and bounds the
-// map size to roughly the number of distinct IPs we saw in the
-// most recent window.
-let lastSweepAt = 0;
-
-function sweepExpiredBuckets(now: number): void {
-  if (now - lastSweepAt < RATE_LIMIT_WINDOW_MS) return;
-  lastSweepAt = now;
-  for (const [key, bucket] of rateBuckets) {
-    if (bucket.resetAt < now) {
-      rateBuckets.delete(key);
-    }
-  }
-}
-
 function getClientIp(req: NextRequest): string {
   // Standard reverse-proxy headers, in priority order. Fall back to a
   // sentinel so the limit still applies (just shared across all
@@ -87,19 +50,6 @@ function getClientIp(req: NextRequest): string {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0].trim();
   return req.headers.get("x-real-ip") ?? "unknown";
-}
-
-function rateLimitOk(ip: string): boolean {
-  const now = Date.now();
-  sweepExpiredBuckets(now);
-  const bucket = rateBuckets.get(ip);
-  if (!bucket || bucket.resetAt < now) {
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return true;
-  }
-  if (bucket.count >= RATE_LIMIT_MAX) return false;
-  bucket.count += 1;
-  return true;
 }
 
 // ─── handler ────────────────────────────────────────────────────────────────
@@ -236,10 +186,4 @@ function maskIp(ip: string): string {
     return parts.join(".");
   }
   return "***";
-}
-
-// Test helper — clear rate-limit state between cases.
-export function __resetResendRateLimitForTests(): void {
-  rateBuckets.clear();
-  lastSweepAt = 0;
 }
