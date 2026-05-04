@@ -1,3 +1,15 @@
+> **🚧 ARCHIVED — historical reference only.** This document
+> describes the CopilotKit + LangGraph chat stack that was removed
+> when chat moved off LangGraph onto Vercel AI SDK's `streamText`
+> path. The graph, the deep agent, the COORDINATOR / GM_RESEARCHER /
+> AI_PLAYER subagents, and the `/api/copilotkit` route described
+> here no longer exist.
+>
+> For the current chat architecture, see
+> [`docs/dev/langgraph/chat-architecture.md`](../chat-architecture.md).
+
+---
+
 # RPG Agent Architecture
 
 ## Overview
