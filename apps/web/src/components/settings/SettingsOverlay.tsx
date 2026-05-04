@@ -28,7 +28,7 @@ export interface SettingsOverlayProps {
   /** Called when the overlay should close */
   onClose: () => void;
   /** Initial tab to show */
-  initialTab?: "display" | "audio" | "session" | "ai";
+  initialTab?: "display" | "audio" | "session" | "ai" | "imagegen";
   /** Current settings (for display, audio, ai tabs) */
   settings?: Partial<SettingsState>;
   /** Called when settings are saved */
