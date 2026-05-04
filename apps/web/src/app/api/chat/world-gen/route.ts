@@ -25,8 +25,13 @@ import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { buildWorldGenSystemPrompt } from "@mythxengine/agents/system-prompt";
 import { getTelemetryConfig } from "@/lib/langfuse";
+import { requireLicense } from "@/lib/license/server";
 
 export async function POST(req: Request) {
+  // License gate — world-gen-specific chat. Paid feature.
+  const gate = await requireLicense(req, "generate_new_world");
+  if (!("payload" in gate)) return gate;
+
   try {
     const body = await req.json();
     const { messages, sessionId, campaignSeed, tier = "medium" } = body;

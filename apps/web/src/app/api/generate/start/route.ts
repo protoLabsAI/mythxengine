@@ -12,6 +12,7 @@ import { getDb, createWorldStub } from "@mythxengine/storage";
 import { z } from "zod";
 
 import { DB_PATH } from "@/lib/data-paths";
+import { requireLicense } from "@/lib/license/server";
 
 // Request body validation schema
 const StartRequestSchema = z.object({
@@ -30,6 +31,10 @@ const StartRequestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  // License gate — kicks off world generation. Paid feature.
+  const gate = await requireLicense(request, "generate_new_world");
+  if (!("payload" in gate)) return gate;
+
   try {
     const body = await request.json();
 

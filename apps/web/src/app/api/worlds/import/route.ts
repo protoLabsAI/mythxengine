@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, worldExists, createWorldStub, updateWorldGeneration } from "@mythxengine/storage";
 import { z } from "zod";
+import { requireLicense } from "@/lib/license/server";
 // Inline world pack validation (replaces deleted world-pack-importer.ts)
 interface WorldPackFile {
   meta: { id: string; name: string; tagline?: string; tier?: string };
@@ -45,6 +46,11 @@ const ImportQuerySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  // License gate — importing a world pack is paid (its own §6 gate).
+  // GET (list pending) elsewhere stays DEMO_OK; only the upload is paid.
+  const gate = await requireLicense(req, "import_world_pack");
+  if (!("payload" in gate)) return gate;
+
   try {
     // Validate query params
     const queryParams = {
