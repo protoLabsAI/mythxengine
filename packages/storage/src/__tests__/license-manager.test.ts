@@ -66,6 +66,21 @@ describe("LicenseManager", () => {
       expect(inserted).toBe(true);
       expect(mgr.findById(exampleInput().id)?.email).toBeNull();
     });
+
+    it("propagates non-checkout-session UNIQUE violations (e.g. duplicate id)", () => {
+      mgr.create(exampleInput());
+      // Same id, DIFFERENT checkout_session_id → primary-key conflict.
+      // This is NOT Stripe re-delivery; it's a bug (UUID collision or
+      // logic error). We must throw, not silently return false.
+      expect(() =>
+        mgr.create(
+          exampleInput({
+            id: exampleInput().id, // collide on PK
+            checkoutSessionId: "cs_test_different",
+          })
+        )
+      ).toThrow(/UNIQUE constraint failed/i);
+    });
   });
 
   describe("findByCheckoutSession", () => {
@@ -106,6 +121,15 @@ describe("LicenseManager", () => {
 
     it("returns an empty array for an unknown email", () => {
       expect(mgr.findByEmail("nobody@example.com")).toEqual([]);
+    });
+
+    it("matches case-insensitively (COLLATE NOCASE)", () => {
+      // Customer pasted their email with funky casing into a support
+      // form. The resend lookup must still find their license.
+      mgr.create(exampleInput({ email: "Buyer@Example.COM" }));
+      const found = mgr.findByEmail("buyer@example.com");
+      expect(found).toHaveLength(1);
+      expect(found[0].id).toBe(exampleInput().id);
     });
 
     it("does not match a different email's license", () => {

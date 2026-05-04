@@ -99,7 +99,12 @@ export class LicenseManager {
       return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/UNIQUE constraint failed/i.test(msg)) {
+      // Only swallow the conflict that represents Stripe re-delivery
+      // (same checkout_session_id). Any other UNIQUE violation —
+      // notably a duplicate primary-key `id` from a UUID collision —
+      // is a real bug and must surface so callers don't silently
+      // discard work.
+      if (/UNIQUE constraint failed:\s*licenses\.checkout_session_id/i.test(msg)) {
         return false;
       }
       throw err;
