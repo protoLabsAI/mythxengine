@@ -1,8 +1,8 @@
 # MythxEngine — Status
 
 > Living status doc. Reflects the **monetization & distribution rollout**
-> in flight as of 2026-05-03. Other workstreams (world-gen, gameplay,
-> design system) have their own handoffs under `handoffs/`.
+> as of 2026-05-04. Other workstreams (world-gen, gameplay, design
+> system) have their own handoffs under `handoffs/`.
 >
 > When you land a PR or change a decision, update this file.
 
@@ -31,25 +31,22 @@ activation, all on user hardware. Spec docs:
 - ✅ Distribution + monetization model **decided + saved to memory** (single tier $29 lifetime / $19 early-bird, no hosted inference, feature-locked + content-capped demo, no refunds, full anonymous telemetry).
 - ✅ All 5 product-side decisions resolved (gates, email tone, pricing URL, refunds, telemetry yes/no).
 
+### Monetization implementation (full backend + activation UX shipped)
+
+- ✅ **#330** `@mythxengine/license-kit` — Ed25519 sign + verify, canonical CBOR, `v1.<payload>.<sig>` wire format, storage adapters (Memory + WebStorage), `getLicenseStatus`/`activateLicense`/`isPaid`.
+- ✅ **#331** `LicenseManager` + `licenses` SQLite table — UNIQUE on `checkout_session_id` for idempotent re-delivery, `COLLATE NOCASE` on email, audit-only (token never stored).
+- ✅ **#332** `POST /api/license/issue` — Stripe Checkout webhook. Verifies sig, gates on `payment_status === "paid"` (also handles `async_payment_succeeded`), mints + persists + emails with anti-enumeration error handling.
+- ✅ **#333** `LicenseActivationModal` + `UpsellTile` + `useLicense` hook — glyphkit-themed activation UX, ref-counted singleton refresh, `writeSeq`/`committedSeq` race guard, Zod env validation.
+- ✅ **#334** First gate site — Generate-world button gated via `UpsellModal`, demo path renders upsell where the affordance would have been.
+- ✅ **#335** STATUS + handoff 034 docs.
+- ✅ **#341** `.claire/` gitignore + drop stray agent worktree.
+- ✅ **#342** `POST /api/license/resend` — re-mint + re-email customer's license (deterministic CBOR means same payload → byte-identical token, no need to persist tokens). IP-rate-limited with periodic bucket sweep, masked-PII logs, full anti-enumeration parity (every error path returns the same 200 ok:true as the unknown-email path).
+- ✅ **#343** `mythxengine://activate?token=...` URL-scheme handler — Tauri `tauri-plugin-deep-link`, web-side `LicenseDeepLinkProvider` + `LicenseDeepLinkActivationHost`, parser handles both URL forms, async-race-safe unmount, redacted logs.
+- ✅ **#344** Server-side gate primitive — `requireLicense(req, gate)` for paid API routes. Reads `X-MythX-License` header, verifies via the kit (symmetric with the client), returns 402 with structured `{ error, gate, reason, upgrade }` body. `PaymentRequiredReason` discriminated union decoupled from the kit's internal error codes.
+
 ## In flight (PRs)
 
-| PR   | Title                                                        | Auto-merge | Status                               | Notes                               |
-| ---- | ------------------------------------------------------------ | ---------- | ------------------------------------ | ----------------------------------- |
-| #332 | feat(api): /api/license/issue Stripe webhook                 | ❌         | rebased, addressing CodeRabbit (4/4) | Mints + persists + emails           |
-| #333 | feat(license): glyphkit modal + UpsellTile + useLicense hook | ❌         | rebased, addressing CodeRabbit (6/6) | Activation UX + gate components     |
-| #335 | docs: STATUS.md + handoff 034 for monetization rollout       | ✅         | rebased, addressing CodeRabbit (3/3) | This file + the operational handoff |
-
-Auto-merge on a stacked PR doesn't auto-rebase its descendants when a
-parent lands — when a base lands, the dependent PR moves to BEHIND
-and needs a manual rebase + push (or, for trivial cases, GitHub's
-"Update branch" button) before its auto-merge fires. The "✅" column
-above means "auto-merge currently armed", not "will land
-automatically without intervention."
-
-Already shipped this week: #328, #329, #330, #331, #334, #336–#340.
-
-Stack flow remaining: `#332 + #333 → #335`. #335 is docs-only and
-auto-merges as soon as its base (main, after #332/#333) is current.
+None — all monetization PRs in this batch have landed.
 
 ## Not yet started
 
@@ -57,12 +54,12 @@ auto-merges as soon as its base (main, after #332/#333) is current.
 
 These have specs but no PR yet. Each is a discrete chunk of work:
 
-- **Tauri OS-keychain adapter** — replaces `WebStorageLicenseStorage` when running in the desktop shell. Needs `tauri-plugin-keyring` added to `apps/desktop/src-tauri/Cargo.toml` + a thin TS wrapper that picks itself when `window.__TAURI_INTERNALS__` is present.
-- **URL-scheme handler** — `mythxengine://activate?token=...` deep-link from email lands the user in the activation modal with `initialToken` pre-filled. Needs Tauri config (`tauri.conf.json` `protocol`) + a small JS handler that parses the URL and routes.
-- **Remaining gate sites** — multiplayer (when it ships), export-world-pack, import-world-pack, image-generation, the two content caps. Each is a thin PR following the #334 pattern.
-- **Server-side gate enforcement** — defense in depth. The `/generate` API routes should reject demo requests independently of the UI gate. Probably a small middleware that pulls the license header and falls through demo paths to a 402.
+- **Tauri OS-keychain adapter** — replaces `WebStorageLicenseStorage` when running in the desktop shell. Needs `tauri-plugin-keyring` added to `apps/desktop/src-tauri/Cargo.toml` + a thin TS wrapper that picks itself when `window.__TAURI_INTERNALS__` is present. Mechanical; no design questions.
+- **Desktop fetch wrapper** — attaches `X-MythX-License: <token>` to every request to a paid API route, so #344's `requireLicense` actually receives a header from real desktop clients. Pulls the token from the same storage adapter the activation modal uses.
+- **Per-route opt-in for `requireLicense`** — wire #344's primitive on the actual paid endpoints (export, import, generate, image-gen). Each route is a 1-line opt-in following the pattern in `apps/web/src/lib/license/server.ts` JSDoc.
+- **Remaining gate sites (UI)** — export-world-pack, import-world-pack, image-generation, multiplayer (when it ships), the two content caps. Each is a thin PR following the #334 pattern.
+- **Email vendor wiring** — replace the stub in `apps/web/src/lib/license/email.ts` with a real backend. Currently throws `LicenseEmailConfigError` in production unless `LICENSE_EMAIL_ENABLED=true` is set, which both `/issue` and `/resend` already handle. **Needs vendor decision (Resend / Postmark / other) — see Open product decisions.**
 - **Email template** — warm-indie copy + HTML, vendor-agnostic since the stub falls through to console logging today.
-- **Resend endpoint** — `POST /api/license/resend` for support tickets ("I lost my license").
 
 ### Distribution
 
