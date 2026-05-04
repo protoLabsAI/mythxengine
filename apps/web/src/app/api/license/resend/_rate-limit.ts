@@ -7,7 +7,7 @@
  * method handler or one of the few allowed config exports.
  */
 
-export interface RateBucket {
+interface RateBucket {
   count: number;
   resetAt: number;
 }
@@ -15,14 +15,14 @@ export interface RateBucket {
 export const RATE_LIMIT_MAX = 5;
 export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 
-export const rateBuckets = new Map<string, RateBucket>();
-export let lastSweepAt = 0;
+const rateBuckets = new Map<string, RateBucket>();
+let lastSweepAt = 0;
 
-export function sweepExpiredBuckets(now: number): void {
+function sweepExpiredBuckets(now: number): void {
   if (now - lastSweepAt < RATE_LIMIT_WINDOW_MS) return;
   lastSweepAt = now;
   for (const [key, bucket] of rateBuckets) {
-    if (bucket.resetAt < now) {
+    if (bucket.resetAt <= now) {
       rateBuckets.delete(key);
     }
   }
@@ -32,7 +32,7 @@ export function rateLimitOk(ip: string): boolean {
   const now = Date.now();
   sweepExpiredBuckets(now);
   const bucket = rateBuckets.get(ip);
-  if (!bucket || bucket.resetAt < now) {
+  if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return true;
   }
