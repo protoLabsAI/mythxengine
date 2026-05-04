@@ -1,6 +1,13 @@
-# RPG Agent Server
+# World Gen Agent Server
 
-LangGraph server hosting orchestration agents for the RPG MCP system.
+LangGraph server hosting the deterministic world-generation workflow.
+
+> **Note.** This server used to host an `rpgAgent` graph that backed
+> in-game chat via CopilotKit. That agent was removed when chat moved
+> off LangGraph onto Vercel AI SDK's `streamText` path. See
+> [`docs/dev/langgraph/chat-architecture.md`](../../docs/dev/langgraph/chat-architecture.md)
+> for the current chat architecture. The server now runs only the
+> world-gen workflow.
 
 ## Quick Start
 
@@ -19,55 +26,51 @@ The server runs at `http://localhost:8123` by default.
 
 ## Registered Agents
 
-| Agent           | Graph ID        | Purpose                               |
-| --------------- | --------------- | ------------------------------------- |
-| RPG Deep Agent  | `rpgAgent`      | Main gameplay GM agent with 80+ tools |
-| World Gen Agent | `worldGenAgent` | World generation orchestration        |
+| Agent           | Graph ID        | Purpose                                                   |
+| --------------- | --------------- | --------------------------------------------------------- |
+| World Gen Agent | `worldGenAgent` | Deterministic world-generation workflow (parallel Send()) |
 
 ## Architecture
 
 ```
 apps/agent/
 ├── src/
-│   ├── agent.ts       # RPG Deep Agent entry point
-│   ├── world-gen.ts   # World Gen Agent entry point
-│   └── storage.ts     # Shared session/world pack managers
-├── langgraph.json     # Agent registration
-├── .env               # Environment variables
-└── data/              # Runtime data (gitignored)
+│   ├── world-gen.ts       # Re-exports the workflow from @mythxengine/agents
+│   ├── storage.ts         # Shared session/world pack managers
+│   └── http-storage.ts    # HTTP-backed storage adapter (used by some routes)
+├── langgraph.json         # Agent registration
+├── .env                   # Environment variables
+└── data/                  # Runtime data (gitignored)
 ```
 
 ### Request Flow
 
 ```
-Frontend → /api/copilotkit or /api/generate
+Frontend → /api/chat/world-gen or /api/generate/run
     │
     ▼
 LangGraph Server (localhost:8123)
     │
-    ├── rpgAgent (gameplay)
-    │     └── packages/agents/src/graph/builder.ts
-    │
-    └── worldGenAgent (world generation)
+    └── worldGenAgent
           └── packages/agents/src/graph/world-gen-workflow.ts
+                ├── parallel Send() to per-domain content generators
+                └── aggregates into a compiled world pack
 ```
 
 ## Configuration
 
 ### langgraph.json
 
-Registers agents with the LangGraph server:
-
 ```json
 {
   "node_version": "20",
   "graphs": {
-    "rpgAgent": "./src/agent.ts:graph",
     "worldGenAgent": "./src/world-gen.ts:graph"
   },
   "dependencies": [
     ".",
     "../../packages/agents",
+    "../../packages/mcp-server",
     "../../packages/tools",
     "../../packages/types",
     "../../packages/engine",
@@ -97,19 +100,19 @@ LANGFUSE_SECRET_KEY=...
 RPG_MCP_DATA_DIR=./data
 ```
 
-## Adding a New Agent
+## Adding a New Orchestration Agent
 
 See [Creating Orchestration Agents](../../docs/dev/langgraph/creating-orchestration-agents.md) for the full pattern.
 
 Quick steps:
 
-1. Create workflow in `packages/agents/src/graph/my-agent-workflow.ts`
+1. Create the workflow in `packages/agents/src/graph/my-workflow.ts`
 2. Export from `packages/agents/src/graph/index.ts`
-3. Create entry point `apps/agent/src/my-agent.ts`
+3. Create the entry point `apps/agent/src/my-agent.ts`
 4. Register in `langgraph.json`
 5. Build and restart
 
-## API Endpoints
+## API
 
 ### Stream Runs (SSE)
 
@@ -118,15 +121,9 @@ POST /runs/stream
 Content-Type: application/json
 
 {
-  "assistant_id": "rpgAgent",
-  "input": {
-    "messages": [{ "role": "user", "content": "Roll for initiative" }]
-  },
-  "config": {
-    "configurable": {
-      "thread_id": "session-uuid"
-    }
-  }
+  "assistant_id": "worldGenAgent",
+  "input": { ... },
+  "config": { "configurable": { "thread_id": "..." } }
 }
 ```
 
@@ -136,7 +133,7 @@ Content-Type: application/json
 GET /info
 ```
 
-Returns registered graphs and server configuration.
+Returns registered graphs + server configuration.
 
 ## Development
 
@@ -152,12 +149,10 @@ cd packages/agents && pnpm build
 
 ### View Logs
 
-Logs appear in the terminal running `pnpm dev`. Key prefixes:
+Logs appear in the terminal running `pnpm dev`. Useful prefixes:
 
-- `[createAgentForSession]` - Agent creation
-- `[initializeNode]` - Session initialization
-- `[rpgAgentNode]` - Message processing
-- `[worldGenAgentNode]` - World generation
+- `[worldGenWorkflow]` — workflow orchestration
+- `[contentGenerator]` — per-domain LLM calls
 
 ### Debug Graph State
 
@@ -172,7 +167,7 @@ Data is stored in `./data/` (or `RPG_MCP_DATA_DIR`):
 
 ```
 data/
-├── <session-id>.session.json   # Game sessions
+├── <session-id>.session.json   # Game sessions (used by some chat routes)
 └── worlds/
     └── <pack-id>.world.json    # World packs
 ```
@@ -181,18 +176,9 @@ The `sessionManager` and `worldPackManager` in `storage.ts` implement the `ISess
 
 ## Troubleshooting
 
-### "Assistant not found"
-
-The `assistant_id` in the API call doesn't match a key in `langgraph.json`.
-
-### Build Errors in packages/agents
-
-Run `pnpm build` from the monorepo root to rebuild dependencies in order.
-
-### Port Already in Use
-
-The server defaults to port 8123. Set `PORT` environment variable to change.
-
-### Session Not Found
-
-Check that `RPG_MCP_DATA_DIR` is set correctly and the directory exists.
+| Symptom                         | Likely cause / fix                                          |
+| ------------------------------- | ----------------------------------------------------------- |
+| "Assistant not found"           | `assistant_id` doesn't match a key in `langgraph.json`      |
+| Build errors in packages/agents | Run `pnpm build` from the monorepo root to rebuild in order |
+| Port already in use             | Server defaults to 8123. Set `PORT` env to change.          |
+| Session not found               | Check `RPG_MCP_DATA_DIR` and that the directory exists      |
