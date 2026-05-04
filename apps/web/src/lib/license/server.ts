@@ -33,8 +33,48 @@
  */
 
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import type { LicensePayload } from "@mythxengine/license-kit";
 import { verifyLicense } from "@mythxengine/license-kit/verify";
+
+/**
+ * Reasons returned in the 402 body. Discriminated union — keeps the
+ * public response contract stable independent of the kit's internal
+ * `LicenseError.code` literals (those can change across kit versions
+ * without breaking clients that switch on `reason`).
+ */
+export type PaymentRequiredReason =
+  | "missing_license"
+  | "unsupported_version"
+  | "malformed"
+  | "bad_signature"
+  | "bad_payload"
+  | "insufficient_tier"
+  | "verify_failed";
+
+/**
+ * Translate the kit's LicenseError.code into our public reason. Any
+ * unrecognized code falls through to "verify_failed" so a future
+ * kit version that adds new codes degrades gracefully here rather
+ * than leaking the new literal verbatim.
+ */
+const LICENSE_ERROR_REASON_MAP: Record<string, PaymentRequiredReason> = {
+  UNSUPPORTED_VERSION: "unsupported_version",
+  MALFORMED: "malformed",
+  BAD_SIGNATURE: "bad_signature",
+  BAD_PAYLOAD: "bad_payload",
+};
+
+/**
+ * Zod schema for the public-key env var. Keeps env validation
+ * consistent with the codebase pattern of "Zod at API boundaries"
+ * and gives a structured error if the value is malformed (vs.
+ * silently falling back to demo). 64 hex chars = Ed25519 raw key.
+ */
+const PublicKeySchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-fA-F]{64}$/, "must be 64 hex characters (Ed25519 raw public key)");
 
 /**
  * Duck-type check for `LicenseError`. Avoid `instanceof` here because
@@ -99,14 +139,17 @@ function getPublicKey(): string | null {
     cachedPublicKey = null;
     return null;
   }
-  if (!/^[0-9a-fA-F]{64}$/.test(raw)) {
+  const parsed = PublicKeySchema.safeParse(raw);
+  if (!parsed.success) {
     console.error(
-      "[license-server] NEXT_PUBLIC_LICENSE_PUBLIC_KEY is malformed; treating as unset"
+      `[license-server] NEXT_PUBLIC_LICENSE_PUBLIC_KEY is malformed (${
+        parsed.error.issues[0]?.message ?? "invalid"
+      }); treating as unset`
     );
     cachedPublicKey = null;
     return null;
   }
-  cachedPublicKey = raw;
+  cachedPublicKey = parsed.data;
   return cachedPublicKey;
 }
 
@@ -147,7 +190,8 @@ export async function requireLicense(
     if (isLicenseError(err)) {
       // Specific verify failure — log code so support can correlate.
       console.warn(`[license-server] gate=${gate}: license invalid (${err.code})`);
-      return paymentRequired(gate, err.code.toLowerCase());
+      const reason = LICENSE_ERROR_REASON_MAP[err.code] ?? "verify_failed";
+      return paymentRequired(gate, reason);
     }
     console.warn(`[license-server] gate=${gate}: verify threw unexpectedly:`, err);
     return paymentRequired(gate, "verify_failed");
@@ -166,7 +210,7 @@ export async function requireLicense(
   return { payload, gate };
 }
 
-function paymentRequired(gate: string, reason: string): NextResponse {
+function paymentRequired(gate: ServerGateId, reason: PaymentRequiredReason): NextResponse {
   return NextResponse.json(
     {
       error: "payment_required",

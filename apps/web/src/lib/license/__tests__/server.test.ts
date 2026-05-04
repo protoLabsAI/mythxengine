@@ -9,6 +9,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { NextRequest } from "next/server";
+import type { LicensePayload } from "@mythxengine/license-kit";
 import { generateKeypair, signLicense } from "@mythxengine/license-kit/sign";
 import {
   requireLicense,
@@ -41,11 +42,11 @@ afterEach(() => {
   __resetServerGateCacheForTests();
 });
 
-const examplePayload = (overrides: Record<string, unknown> = {}) => ({
+const examplePayload = (overrides: Partial<LicensePayload> = {}): LicensePayload => ({
   id: "01900000-0000-7000-8000-000000000001",
   cust: "cus_server_gate_test",
   iat: "2026-05-04T12:00:00.000Z",
-  tier: "lifetime" as const,
+  tier: "lifetime",
   updates_until: "2027-05-04T12:00:00.000Z",
   ck: "cs_server_gate_test",
   ...overrides,
