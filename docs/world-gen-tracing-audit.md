@@ -1,5 +1,14 @@
 # World-Gen Flow + Langfuse Tracing Audit
 
+> **📸 SNAPSHOT — point-in-time findings, not a description of current
+> state.** This doc captured the world-gen flow + Langfuse coverage as
+> of the audit date. The "Gaps + recommendations" punch list at the
+> bottom is **still valid + unimplemented** — none of the 10 gaps have
+> been addressed since. Read this for the design discussion + as a
+> remaining-work checklist; if you need to verify _current_ workflow
+> behavior, read the code in `packages/agents/src/graph/world-gen-*.ts`
+> directly.
+
 > **Audit date:** 2026-05-01
 > **Branch:** `docs/world-gen-tracing-audit`
 > **Purpose:** Capture the full UI-to-delivery world-building spec and compare it against the bundled-pack regen script. Map current Langfuse coverage, surface gaps.
