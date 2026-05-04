@@ -58,7 +58,7 @@ These have specs but no PR yet. Each is a discrete chunk of work:
 - **Desktop fetch wrapper** — attaches `X-MythX-License: <token>` to every request to a paid API route, so #344's `requireLicense` actually receives a header from real desktop clients. Pulls the token from the same storage adapter the activation modal uses.
 - **Per-route opt-in for `requireLicense`** — wire #344's primitive on the actual paid endpoints (export, import, generate, image-gen). Each route is a 1-line opt-in following the pattern in `apps/web/src/lib/license/server.ts` JSDoc.
 - **Remaining gate sites (UI)** — export-world-pack, import-world-pack, image-generation, multiplayer (when it ships), the two content caps. Each is a thin PR following the #334 pattern.
-- **Email vendor wiring** — replace the stub in `apps/web/src/lib/license/email.ts` with a real backend. Currently throws `LicenseEmailConfigError` in production unless `LICENSE_EMAIL_ENABLED=true` is set, which both `/issue` and `/resend` already handle. **Needs vendor decision (Resend / Postmark / other) — see Open product decisions.**
+- **Email vendor wiring** — replace the stub in `apps/web/src/lib/license/email.ts` with a real backend. Currently throws `LicenseEmailConfigError` in production unless `LICENSE_EMAIL_ENABLED=true` is set, which both `/issue` and `/resend` already handle gracefully. **Not blocking current merge/train; requires vendor decision (Resend / Postmark / other) before production rollout — see Open product decisions.**
 - **Email template** — warm-indie copy + HTML, vendor-agnostic since the stub falls through to console logging today.
 
 ### Distribution
@@ -91,11 +91,11 @@ WebRTC) is also deferred per the project memory.
 
 ## Open product decisions
 
-None blocking — all five questions from the spec §10 are answered.
+None blocking current merge/train — all five questions from the spec §10 are answered.
 
-The next batch of decisions is implementation-time:
+The next batch of decisions is required before production rollout:
 
-- Email vendor (Resend / Postmark / something else)
+- Email vendor (Resend / Postmark / something else) — needed to activate `/issue` + `/resend` email delivery in prod
 - Whether to gate "New Empty" world creation alongside "Generate" (currently only Generate is gated)
 - Whether to ship telemetry consent in the first launch or wait for v0.2
 - Stripe Product + Price setup (one product, two prices, `metadata.tier=lifetime`)
