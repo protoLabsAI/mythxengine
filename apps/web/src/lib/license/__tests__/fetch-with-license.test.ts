@@ -87,6 +87,23 @@ describe("fetchWithLicense — header attachment", () => {
     expect(headers.get("X-MythX-License")).toBeNull();
   });
 
+  it("preserves headers from a Request object input", async () => {
+    await storage.write("v1.token");
+    fetchSpy.mockResolvedValue(jsonResponse({ ok: true }));
+
+    const req = new Request("http://localhost/api/anything", {
+      method: "POST",
+      headers: { "x-custom": "preserved", "content-type": "application/json" },
+    });
+    await fetchWithLicense(req);
+
+    const [, init] = fetchSpy.mock.calls[0];
+    const headers = new Headers((init as RequestInit).headers);
+    expect(headers.get("x-custom")).toBe("preserved");
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(headers.get("X-MythX-License")).toBe("v1.token");
+  });
+
   it("forwards method, body, and other init options unchanged", async () => {
     fetchSpy.mockResolvedValue(jsonResponse({ ok: true }));
 
