@@ -54,9 +54,9 @@ export function setupLicenseTestFixture(): LicenseTestFixture {
         {
           id: "01900000-0000-7000-8000-test-fixture-",
           cust: "cus_test_fixture",
-          iat: "2026-05-04T12:00:00.000Z",
+          iat: new Date().toISOString(),
           tier: "lifetime",
-          updates_until: "2027-05-04T12:00:00.000Z",
+          updates_until: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
           ck: "cs_test_fixture",
         },
         kp.privateKey
@@ -80,7 +80,11 @@ export function setupLicenseTestFixture(): LicenseTestFixture {
 
     makeRequest(url: string, init?: RequestInit): Request {
       const headers = new Headers(init?.headers);
-      if (!headers.has("X-MythX-License")) {
+      // Only inject when setup() has been called (token is non-empty).
+      // If token is "" it means setup() was skipped — injecting an empty
+      // header would produce a "malformed" 402 instead of "missing_license",
+      // which would mask bugs in the no-license path.
+      if (!headers.has("X-MythX-License") && token) {
         headers.set("X-MythX-License", token);
       }
       return new Request(url, { ...init, headers });

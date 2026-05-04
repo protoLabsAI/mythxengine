@@ -115,6 +115,20 @@ function listMediaFiles(packId: string): string[] {
 }
 
 describe("POST /api/worlds/[worldId]/entity-image", () => {
+  it("402 when no license header is present", async () => {
+    const { POST } = await import("../route");
+    const res = await POST(
+      new Request(`http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=captain`, {
+        method: "POST",
+      }),
+      makeParams({ worldId: WORLD_ID })
+    );
+    expect(res.status).toBe(402);
+    const body = await res.json();
+    expect(body.error).toBe("payment_required");
+    expect(body.reason).toBe("missing_license");
+  });
+
   it("400 when type is missing or invalid", async () => {
     const { POST } = await import("../route");
     const res = await POST(
