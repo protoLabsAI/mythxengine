@@ -1,0 +1,45 @@
+"use client";
+
+/**
+ * Modal-flavored upsell for click-intercept gates.
+ *
+ * Used when the gated affordance lives in a tight UI spot where the
+ * inline UpsellTile would be visually awkward (AppBar buttons, menu
+ * items). Pattern:
+ *
+ *   const { isPaid } = useLicense() ...;
+ *   const [upsell, setUpsell] = useState(false);
+ *
+ *   <PixelButton onClick={() => isPaid ? doThing() : setUpsell(true)}>
+ *     Generate
+ *   </PixelButton>
+ *   <UpsellModal gate="generate_new_world"
+ *                open={upsell}
+ *                onClose={() => setUpsell(false)} />
+ *
+ * Internally renders the same `UpsellTile` so copy + behavior stay
+ * consistent across surfaces.
+ */
+
+import { PixelDialog } from "@mythxengine/mythx-theme/motion";
+import { UpsellTile, type GateId } from "./UpsellTile";
+
+export interface UpsellModalProps {
+  open: boolean;
+  onClose: () => void;
+  gate: GateId;
+  /** Optional override for the title (rare). */
+  title?: string;
+  /** Optional override for the body (rare). */
+  body?: string;
+}
+
+export function UpsellModal({ open, onClose, gate, title, body }: UpsellModalProps) {
+  return (
+    <PixelDialog open={open} onClose={onClose} variant="scale" className="max-w-md">
+      <UpsellTile gate={gate} title={title} body={body} />
+    </PixelDialog>
+  );
+}
+
+export default UpsellModal;

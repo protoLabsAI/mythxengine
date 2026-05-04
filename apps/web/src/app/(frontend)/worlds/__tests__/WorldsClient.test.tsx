@@ -142,4 +142,28 @@ describe("WorldsClient — AppShell + AppBar migration", () => {
     // Results count reflects the single result, "Loading..." replaced.
     expect(screen.getAllByText(/1 world found/i).length).toBeGreaterThan(0);
   });
+
+  it("gates the Generate button to UpsellModal in demo mode", async () => {
+    // No license activated → useLicense resolves to demo. The Generate
+    // button should render as the "· Pro" pill and route to the upsell
+    // modal on click rather than navigating to /generate.
+    const { default: WorldsClient } = await import("../WorldsClient");
+    render(<WorldsClient />);
+
+    // The button label flips to include "Pro" in demo mode.
+    const buttons = await screen.findAllByRole("button", {
+      name: /generate world \(paid feature\)/i,
+    });
+    expect(buttons.length).toBeGreaterThan(0);
+
+    // No /generate link in the AppBar — the gated path replaces it.
+    expect(screen.queryAllByRole("link", { name: /^generate$/i })).toHaveLength(0);
+
+    // Clicking opens the upsell — at minimum the gate's title text
+    // appears in the document. Copy comes from GATE_COPY.generate_new_world.
+    fireEvent.click(buttons[0]);
+    await waitFor(() => {
+      expect(screen.getAllByText(/world generation is paid/i).length).toBeGreaterThan(0);
+    });
+  });
 });

@@ -1,0 +1,89 @@
+/**
+ * Client-side license configuration for the web/Tauri runtime.
+ *
+ * Resolves:
+ *   - The public key (build-time inlined via NEXT_PUBLIC_LICENSE_PUBLIC_KEY)
+ *   - The storage adapter (WebStorage today; Tauri OS-keychain wrapper
+ *     will land in a follow-up and pick itself based on `window.__TAURI__`)
+ *   - The build date (NEXT_PUBLIC_BUILD_DATE) for the expired-updates check
+ *
+ * Never imported from server-side code — keeps the browser-only
+ * `localStorage` reference out of the SSR bundle.
+ */
+
+"use client";
+
+import { WebStorageLicenseStorage, type LicenseStorage } from "@mythxengine/license-kit/storage";
+
+// Test overrides — null in production, set by __setPublicKeyForTests
+// / __setBuildDateForTests so unit tests can swap values without
+// re-importing the module (env reads at module load are too late).
+let testPublicKeyOverride: string | null = null;
+let testBuildDateOverride: string | null = null;
+
+/**
+ * Public key the license tokens were signed with. Inlined at build
+ * time as a hex string via NEXT_PUBLIC_LICENSE_PUBLIC_KEY. When unset
+ * (dev preview without a real key), falls back to a sentinel — the
+ * kit's verify will reject any real-world token, which is the correct
+ * demo behavior in that case.
+ *
+ * Resolved via getter (not a top-level const) so tests can swap the
+ * value through `__setPublicKeyForTests` between cases.
+ *
+ * To wire for real:
+ *   1. `generateKeypair()` from @mythxengine/license-kit/sign
+ *   2. Set NEXT_PUBLIC_LICENSE_PUBLIC_KEY=<64-char hex pub> in env
+ *   3. Set LICENSE_SIGNING_PRIVATE_KEY=<64-char hex priv> on the backend
+ */
+export function getLicensePublicKey(): string {
+  if (testPublicKeyOverride !== null) return testPublicKeyOverride;
+  return process.env.NEXT_PUBLIC_LICENSE_PUBLIC_KEY ?? "0".repeat(64);
+}
+
+/**
+ * Build date used for the expired-updates check. Inlined at build
+ * time. When unset (dev), uses an unreachable past date so nothing
+ * looks expired in development.
+ */
+export function getBuildDate(): string {
+  if (testBuildDateOverride !== null) return testBuildDateOverride;
+  return process.env.NEXT_PUBLIC_BUILD_DATE ?? "1970-01-01T00:00:00.000Z";
+}
+
+/**
+ * Single shared storage instance for the page. Lazy because we can't
+ * touch `localStorage` until after hydration in some setups (server
+ * components import this transitively otherwise).
+ *
+ * The Tauri OS-keychain adapter will later replace this when running
+ * inside the desktop shell.
+ */
+let cachedStorage: LicenseStorage | null = null;
+
+export function getLicenseStorage(): LicenseStorage {
+  if (cachedStorage) return cachedStorage;
+  if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
+    throw new Error(
+      "getLicenseStorage() called outside the browser — call from client components only"
+    );
+  }
+  cachedStorage = new WebStorageLicenseStorage(window.localStorage);
+  return cachedStorage;
+}
+
+/**
+ * Test helper — resets the cached storage so tests can swap in a
+ * MemoryLicenseStorage between cases.
+ */
+export function __setLicenseStorageForTests(storage: LicenseStorage | null): void {
+  cachedStorage = storage;
+}
+
+export function __setPublicKeyForTests(key: string | null): void {
+  testPublicKeyOverride = key;
+}
+
+export function __setBuildDateForTests(date: string | null): void {
+  testBuildDateOverride = date;
+}
