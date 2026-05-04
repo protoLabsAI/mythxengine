@@ -26,14 +26,43 @@ import { join } from "path";
 let tmpDir: string;
 let dbPath: string;
 let db: Database.Database;
+// License-header fixture — generated per-test, signed with a fresh
+// keypair, stubbed via NEXT_PUBLIC_LICENSE_PUBLIC_KEY so requireLicense()
+// verifies it. Routes wired with requireLicense (POST /api/worlds, the
+// duplicate handler) need this header; pass through `makeRequest`.
+let licenseHeader: string;
 
 beforeEach(async () => {
   tmpDir = mkdtempSync(join(tmpdir(), "mythx-pack-route-test-"));
   dbPath = join(tmpDir, "test.db");
 
+  // Generate a fresh keypair + valid license token for this test. The
+  // public key gets stubbed into the env so the server-gate can verify
+  // the token; the signed token is what we attach to test requests.
+  const { generateKeypair, signLicense } = await import("@mythxengine/license-kit/sign");
+  const kp = await generateKeypair();
+  const token = await signLicense(
+    {
+      id: "01900000-0000-7000-8000-pack-route-tst",
+      cust: "cus_pack_route_test",
+      iat: "2026-05-04T12:00:00.000Z",
+      tier: "lifetime",
+      updates_until: "2027-05-04T12:00:00.000Z",
+      ck: "cs_pack_route_test",
+    },
+    kp.privateKey
+  );
+  licenseHeader = token;
+
   vi.stubEnv("MYTHX_DB_PATH", dbPath);
   vi.stubEnv("RPG_MCP_DATA_DIR", tmpDir);
+  vi.stubEnv("NEXT_PUBLIC_LICENSE_PUBLIC_KEY", kp.publicKey);
   vi.resetModules();
+
+  // Reset the server-gate's cached public key so it picks up the
+  // freshly-stubbed env var rather than a previous test's key.
+  const { __resetServerGateCacheForTests } = await import("@/lib/license/server");
+  __resetServerGateCacheForTests();
 
   const { getDb } = await import("@mythxengine/storage");
   db = getDb(dbPath);
@@ -42,14 +71,25 @@ beforeEach(async () => {
 afterEach(async () => {
   const { closeSqliteConnections } = await import("@mythxengine/storage");
   closeSqliteConnections();
+  const { __resetServerGateCacheForTests } = await import("@/lib/license/server");
+  __resetServerGateCacheForTests();
   rmSync(tmpDir, { recursive: true, force: true });
   vi.unstubAllEnvs();
 });
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
+/**
+ * Build a Request with the test-fixture license header attached.
+ * Routes that wrap with requireLicense need this; the gate would 402
+ * without a verifiable token.
+ */
 function makeRequest(url: string, init?: RequestInit): Request {
-  return new Request(url, init);
+  const headers = new Headers(init?.headers);
+  if (!headers.has("X-MythX-License")) {
+    headers.set("X-MythX-License", licenseHeader);
+  }
+  return new Request(url, { ...init, headers });
 }
 
 function makeParams<T extends Record<string, string>>(values: T): { params: Promise<T> } {
@@ -397,8 +437,9 @@ describe("POST /api/worlds/[worldId]/duplicate", () => {
   it("accepts an empty body (no JSON parsing needed)", async () => {
     seedWorld("alpha", "Alpha");
     const { POST } = await import("../[worldId]/duplicate/route");
-    // Build a request with content-length: 0
-    const req = new Request("http://t/api/worlds/alpha/duplicate", {
+    // Build a request with content-length: 0 — go through makeRequest
+    // so the license header is attached (the gate would 402 otherwise).
+    const req = makeRequest("http://t/api/worlds/alpha/duplicate", {
       method: "POST",
       headers: { "content-length": "0" },
     });
