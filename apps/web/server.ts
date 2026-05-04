@@ -103,8 +103,11 @@ app.prepare().then(async () => {
   // Start the game loop service singleton
   startGameLoop();
 
-  // Start the imagegen handler (pixelgen HTTP bridge)
-  const stopImageGen = startImageGenHandler(eventBus);
+  // Start the in-process imagegen handler unless IMAGEGEN_SIDECAR=true, which
+  // means an external services/imagegen Python service is handling generation
+  // (cloud GPU deployment). Running both simultaneously races on imagegen:requests.
+  const stopImageGen =
+    process.env.IMAGEGEN_SIDECAR !== "true" ? startImageGenHandler(eventBus) : () => {};
 
   const server = createServer(async (req, res) => {
     try {
