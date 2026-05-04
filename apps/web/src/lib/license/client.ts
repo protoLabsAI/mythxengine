@@ -3,8 +3,9 @@
  *
  * Resolves:
  *   - The public key (build-time inlined via NEXT_PUBLIC_LICENSE_PUBLIC_KEY)
- *   - The storage adapter (WebStorage today; Tauri OS-keychain wrapper
- *     will land in a follow-up and pick itself based on `window.__TAURI__`)
+ *   - The storage adapter — picks at runtime:
+ *       desktop (Tauri runtime detected) → OS keychain via Tauri commands
+ *       web preview / SSR-time             → WebStorage (localStorage)
  *   - The build date (NEXT_PUBLIC_BUILD_DATE) for the expired-updates check
  *
  * Never imported from server-side code — keeps the browser-only
@@ -15,6 +16,7 @@
 
 import { z } from "zod";
 import { WebStorageLicenseStorage, type LicenseStorage } from "@mythxengine/license-kit/storage";
+import { tryCreateTauriKeychainStorage } from "./tauri-keychain";
 
 // Schemas for the env-backed config. Validated lazily on first read
 // (not at module load) so tests can override before validation fires
@@ -92,17 +94,34 @@ export function getBuildDate(): string {
  * touch `localStorage` until after hydration in some setups (server
  * components import this transitively otherwise).
  *
- * The Tauri OS-keychain adapter will later replace this when running
- * inside the desktop shell.
+ * Selection order:
+ *   1. Tauri runtime detected → OS keychain (macOS Keychain / Linux
+ *      Secret Service / Windows Credential Manager) via the Rust
+ *      commands in apps/desktop/src-tauri/src/license_keychain.rs.
+ *      This is the production path — tokens never touch the
+ *      browser's localStorage on desktop.
+ *   2. Otherwise → WebStorage. Used by the web preview build (no
+ *      Tauri runtime) and dev. localStorage is NOT a substitute for
+ *      keychain in production; the Tauri detection above ensures
+ *      shipped desktop builds always pick keychain.
  */
 let cachedStorage: LicenseStorage | null = null;
 
 export function getLicenseStorage(): LicenseStorage {
   if (cachedStorage) return cachedStorage;
-  if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
+  if (typeof window === "undefined") {
     throw new Error(
       "getLicenseStorage() called outside the browser — call from client components only"
     );
+  }
+  // Try keychain first; falls back to WebStorage on the web side.
+  const keychain = tryCreateTauriKeychainStorage();
+  if (keychain) {
+    cachedStorage = keychain;
+    return cachedStorage;
+  }
+  if (typeof window.localStorage === "undefined") {
+    throw new Error("getLicenseStorage() — neither Tauri keychain nor localStorage available");
   }
   cachedStorage = new WebStorageLicenseStorage(window.localStorage);
   return cachedStorage;
