@@ -135,6 +135,42 @@ describe("useLicense", () => {
     await waitFor(() => expect(result.current.updatesUntil).toBe("2028-05-03T12:00:00.000Z"));
   });
 
+  it("a failed activate doesn't invalidate an in-flight refresh's result", async () => {
+    // The seq-guard correctness case: refresh issues seq=N, then a
+    // bogus activate fires (issues seq=N+1 but throws on bad
+    // signature). With the OLD writeSeq guard (issued counter doubled
+    // as the comparator), refresh's commit(N) would be dropped because
+    // N < N+1=writeSeq, even though no newer state ever committed —
+    // leaving the user's valid stored license stuck at demo.
+    //
+    // The fix splits issuedSeq (advances on claim) from committedSeq
+    // (advances only on actual commit). commit() compares against
+    // committedSeq, so a failed activate doesn't poison earlier
+    // operations.
+    await storage.write(await signLicense(examplePayload(), privateKey));
+    const { result } = renderHook(() => useLicense());
+    // Wait for demo first render; the mount-effect refresh will fire.
+    expect(result.current.tier).toBe("demo");
+
+    // Now race: a refresh that will resolve to lifetime, and a bogus
+    // activate that will throw on bad signature. The activate's
+    // nextSeq() advances issuedSeq past refresh's, but its commit
+    // never runs because kitActivate throws — so committedSeq stays
+    // at refresh's seq when refresh's commit lands.
+    const refreshPromise = refreshLicense();
+    const activatePromise = activateLicense("not-a-real-token").catch(() => "rejected");
+
+    await act(async () => {
+      await Promise.all([refreshPromise, activatePromise]);
+    });
+
+    // Refresh's lifetime result must have stuck. Pre-fix this would
+    // have been silently dropped (committedSeq would be the failed
+    // activate's seq) and the user stayed in demo.
+    await waitFor(() => expect(result.current.tier).toBe("lifetime"));
+    expect(result.current.id).toBe(examplePayload().id);
+  });
+
   it("does not let an out-of-order refresh clobber a fresh activate", async () => {
     // Race: refresh starts on empty storage and returns demo, but its
     // commit microtask hasn't run yet. Activate fires, captures a

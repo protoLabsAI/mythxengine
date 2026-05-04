@@ -13,7 +13,21 @@
 
 "use client";
 
+import { z } from "zod";
 import { WebStorageLicenseStorage, type LicenseStorage } from "@mythxengine/license-kit/storage";
+
+// Schemas for the env-backed config. Validated lazily on first read
+// (not at module load) so tests can override before validation fires
+// and so a misconfigured-but-unread env doesn't crash module init.
+//
+// Public key: Ed25519 raw key, exactly 64 hex chars (32 bytes).
+// Build date: ISO 8601 datetime string parseable by Date.
+const PublicKeySchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{64}$/, "must be 64 hex characters (Ed25519 raw public key)");
+const BuildDateSchema = z
+  .string()
+  .refine((v) => !Number.isNaN(Date.parse(v)), "must be an ISO 8601 datetime");
 
 // Test overrides — null in production, set by __setPublicKeyForTests
 // / __setBuildDateForTests so unit tests can swap values without
@@ -38,7 +52,21 @@ let testBuildDateOverride: string | null = null;
  */
 export function getLicensePublicKey(): string {
   if (testPublicKeyOverride !== null) return testPublicKeyOverride;
-  return process.env.NEXT_PUBLIC_LICENSE_PUBLIC_KEY ?? "0".repeat(64);
+  const fromEnv = process.env.NEXT_PUBLIC_LICENSE_PUBLIC_KEY;
+  // Unset → demo sentinel (kit's verify will reject any real token,
+  // which is the correct demo behavior).
+  if (!fromEnv) return "0".repeat(64);
+  // Set but malformed (wrong length, non-hex) is a deploy bug, not a
+  // demo state. Throw loudly here rather than silently propagate
+  // garbage into the kit's verify path where it surfaces as a
+  // confusing BAD_SIGNATURE for every legitimate token.
+  const parsed = PublicKeySchema.safeParse(fromEnv);
+  if (!parsed.success) {
+    throw new Error(
+      `NEXT_PUBLIC_LICENSE_PUBLIC_KEY is malformed: ${parsed.error.issues[0]?.message ?? "invalid"}`
+    );
+  }
+  return parsed.data;
 }
 
 /**
@@ -48,7 +76,15 @@ export function getLicensePublicKey(): string {
  */
 export function getBuildDate(): string {
   if (testBuildDateOverride !== null) return testBuildDateOverride;
-  return process.env.NEXT_PUBLIC_BUILD_DATE ?? "1970-01-01T00:00:00.000Z";
+  const fromEnv = process.env.NEXT_PUBLIC_BUILD_DATE;
+  if (!fromEnv) return "1970-01-01T00:00:00.000Z";
+  const parsed = BuildDateSchema.safeParse(fromEnv);
+  if (!parsed.success) {
+    throw new Error(
+      `NEXT_PUBLIC_BUILD_DATE is malformed: ${parsed.error.issues[0]?.message ?? "invalid"}`
+    );
+  }
+  return parsed.data;
 }
 
 /**

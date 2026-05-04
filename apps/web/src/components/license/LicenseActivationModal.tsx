@@ -74,10 +74,15 @@ export function LicenseActivationModal({
   }, [open, initialToken]);
 
   // Reset state when reopened so a previous error doesn't linger.
+  // Always clear the token field too — the prior path (only setting
+  // when initialToken is defined) re-exposed whatever was pasted or
+  // deep-linked last time, which is both surprising UX and a small
+  // privacy leak (someone reopening the modal sees a stranger's token
+  // if they're on a shared machine).
   useEffect(() => {
     if (open) {
       setStatus({ kind: "idle" });
-      if (initialToken !== undefined) setToken(initialToken);
+      setToken(initialToken ?? "");
     }
   }, [open, initialToken]);
 
