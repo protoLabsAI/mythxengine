@@ -9,6 +9,12 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-deep-link = "2"
+# OS-keychain access for the license token. We use the `keyring`
+# crate directly (rather than a Tauri plugin) because Tauri 2 doesn't
+# ship an official keyring plugin and the crate is the canonical way
+# to talk to the platform credential stores: macOS Keychain, Linux
+# Secret Service, Windows Credential Manager.
+keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-async-persistent", "crypto-rust"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
