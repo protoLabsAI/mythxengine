@@ -61,6 +61,25 @@ interface RateBucket {
 }
 const rateBuckets = new Map<string, RateBucket>();
 
+// Bookkeeping for the periodic sweep. Without this, expired buckets
+// only get pruned when the same IP comes back, which never happens
+// for drive-by scanner traffic — the map grows unbounded for the
+// life of the process. Sweeping at most once per window is cheap
+// (O(n) scan amortized over thousands of requests) and bounds the
+// map size to roughly the number of distinct IPs we saw in the
+// most recent window.
+let lastSweepAt = 0;
+
+function sweepExpiredBuckets(now: number): void {
+  if (now - lastSweepAt < RATE_LIMIT_WINDOW_MS) return;
+  lastSweepAt = now;
+  for (const [key, bucket] of rateBuckets) {
+    if (bucket.resetAt < now) {
+      rateBuckets.delete(key);
+    }
+  }
+}
+
 function getClientIp(req: NextRequest): string {
   // Standard reverse-proxy headers, in priority order. Fall back to a
   // sentinel so the limit still applies (just shared across all
@@ -72,6 +91,7 @@ function getClientIp(req: NextRequest): string {
 
 function rateLimitOk(ip: string): boolean {
   const now = Date.now();
+  sweepExpiredBuckets(now);
   const bucket = rateBuckets.get(ip);
   if (!bucket || bucket.resetAt < now) {
     rateBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
@@ -144,15 +164,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     ck: active.checkoutSessionId,
   };
 
+  // CRITICAL: every code path from here on must return `okResponse`.
+  // Surfacing a 5xx for "we tried to email a real customer and
+  // failed" while returning 200 for "no such customer" makes the
+  // status code itself a customer-enumeration oracle. Log loudly
+  // for operator alerting; respond identically to the public.
   let token: string;
   try {
     token = await signLicensePayload(payload);
   } catch (err) {
-    // Signing-key misconfig — same handling as /issue: log + fail
-    // loud so operator notices, but with a generic message in the
-    // body so we don't leak the failure mode to the public caller.
-    console.error("[license-resend] sign failed:", err);
-    return NextResponse.json({ error: "signing_unavailable" }, { status: 503 });
+    console.error("[license-resend] sign failed (operator must investigate):", err);
+    return okResponse;
   }
 
   // Sanity check: the regenerated token should match the original
@@ -162,9 +184,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (token.slice(-8) !== active.tokenLast8) {
     console.error(
       `[license-resend] regenerated token last8 mismatch for license=${active.id} ` +
-        `(got=${token.slice(-8)}, expected=${active.tokenLast8})`
+        `(got=${token.slice(-8)}, expected=${active.tokenLast8}) — operator must investigate`
     );
-    return NextResponse.json({ error: "token_drift" }, { status: 500 });
+    return okResponse;
   }
 
   try {
@@ -176,16 +198,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
   } catch (err) {
     if (err instanceof LicenseEmailConfigError) {
-      // Same logic as /issue — config error means deploy is broken.
-      // Surface as 503 so operators investigate; from the customer's
-      // POV this is just "try again in a few minutes."
-      console.error("[license-resend] email config error:", err);
-      return NextResponse.json({ error: "email_unavailable" }, { status: 503 });
+      console.error("[license-resend] email config error (operator must investigate):", err);
+    } else {
+      console.error("[license-resend] email send failed:", err);
     }
-    console.error("[license-resend] email send failed:", err);
-    // Transient delivery failure — return 200 anyway since the customer
-    // can just hit resend again, and we don't want to leak the email
-    // vendor's state to the public caller.
+    // Either way, fall through to okResponse — see the comment above
+    // about not leaking customer existence via status code variance.
   }
 
   return okResponse;
@@ -223,4 +241,5 @@ function maskIp(ip: string): string {
 // Test helper — clear rate-limit state between cases.
 export function __resetResendRateLimitForTests(): void {
   rateBuckets.clear();
+  lastSweepAt = 0;
 }

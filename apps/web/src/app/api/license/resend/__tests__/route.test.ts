@@ -251,10 +251,14 @@ describe("POST /api/license/resend", () => {
     expect(res.status).toBe(200);
   });
 
-  it("returns 503 if the email layer raises a config error", async () => {
+  it("returns 200 ok:true (NOT 503) when the email layer raises a config error", async () => {
+    // Anti-enumeration contract: returning 503 here while returning
+    // 200 for unknown emails would let a caller distinguish real
+    // customers from non-customers just by comparing status codes.
+    // The operator notices via the loud console.error; the public
+    // caller sees the same shape regardless of whether we found them.
     await seedLicense({ email: "buyer@example.com" });
 
-    // Override the email mock to throw a config error.
     const real = (await vi.importActual("@/lib/license/email")) as {
       LicenseEmailConfigError: typeof Error;
     };
@@ -264,6 +268,7 @@ describe("POST /api/license/resend", () => {
         throw new real.LicenseEmailConfigError("vendor not configured");
       },
     }));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const { POST } = await import("../route.js");
     const req = new Request("http://localhost/api/license/resend", {
@@ -272,8 +277,58 @@ describe("POST /api/license/resend", () => {
       body: JSON.stringify({ email: "buyer@example.com" }),
     });
     const res = await POST(req as never);
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.error).toBe("email_unavailable");
+    expect(json).toEqual({ ok: true });
+  });
+
+  it("returns 200 ok:true (NOT 5xx) when sign fails — no enumeration via error code", async () => {
+    await seedLicense({ email: "buyer@example.com" });
+
+    // Force the signing path to throw by clearing the env between
+    // seed (which used the real key) and the resend call. Reset the
+    // sign-cache too so the next call re-reads the env.
+    vi.stubEnv("LICENSE_SIGNING_PRIVATE_KEY", "");
+    const { __resetSigningKeyCacheForTests } = await import("@/lib/license/sign");
+    __resetSigningKeyCacheForTests();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { res, capturedEmail } = await postResend({ email: "buyer@example.com" });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toEqual({ ok: true });
+    expect(capturedEmail).toBeUndefined(); // sign failed before email
+  });
+
+  it("returns 200 ok:true (NOT 500) on token-drift; no email sent", async () => {
+    // Token-drift sanity check: if regenerated token's last8 doesn't
+    // match the audit row (rotated key, payload schema changed, CBOR
+    // canonicalization bug), refuse to send AND return the same
+    // anti-enumeration shape.
+    //
+    // We force drift by mutating the row's tokenLast8 after seeding,
+    // so when /resend re-signs against the same payload, the
+    // last8 comparison will mismatch.
+    await seedLicense({ email: "buyer@example.com" });
+
+    const Database = (await import("better-sqlite3")).default;
+    const db = new Database(dbPath);
+    db.prepare("UPDATE licenses SET token_last8 = ? WHERE email = ?").run(
+      "WRONG888",
+      "buyer@example.com"
+    );
+    db.close();
+
+    // Reset the manager cache so the next handler call reopens the DB
+    // and sees the mutated row.
+    const { __resetLicenseManagerForTests } = await import("@/lib/license/manager");
+    __resetLicenseManagerForTests();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { res, capturedEmail } = await postResend({ email: "buyer@example.com" });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toEqual({ ok: true });
+    expect(capturedEmail).toBeUndefined();
   });
 });
