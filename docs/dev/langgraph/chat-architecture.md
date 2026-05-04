@@ -22,7 +22,7 @@ The LangGraph server (`apps/agent/`) **does not** participate in chat. It hosts 
 
 ## Request flow
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ FRONTEND (apps/web)                                                         │
 ├─────────────────────────────────────────────────────────────────────────────┤
@@ -193,7 +193,7 @@ Look at the [`AgentToolCatalog` Storybook story](../../../stories/9-Features/Cha
 
 `buildSystemPromptParts(phase, tone)` from `@mythxengine/agents/system-prompt` composes the system prompt from three layers:
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  Base prompt (deep-agent/system.md)                         │
 │    Core GM guidance — invariant across phases               │
@@ -243,7 +243,7 @@ Each request is wrapped in an OTel span via `startChatTurnSpan` / `endChatTurnSp
 ## What's NOT here
 
 - **CopilotKit** — removed. The chat surface uses AI SDK directly.
-- **`/api/copilotkit/route.ts`** — never created (CopilotKit was ripped before this doc was written).
+- **`/api/copilotkit/route.ts`** — removed. Existed historically as the bridge from CopilotKit's runtime to the LangGraph server (see the archived [`rpgagent-architecture.md`](./_archive/rpgagent-architecture.md) for what it used to do); deleted when chat moved to the AI SDK path.
 - **The `rpgAgent` LangGraph graph** — removed. See the rip PR + `apps/agent/README.md`.
 - **`thread_id` propagation hacks** — `sessionId` rides in the request body now. There is no LangGraph thread to align with.
 - **The COORDINATOR / GM_RESEARCHER / DEEP_ROLEPLAY / AI_PLAYER subagent split** — the AI SDK approach uses a single tool registry per request with phase-based narrowing instead of named subagents.
