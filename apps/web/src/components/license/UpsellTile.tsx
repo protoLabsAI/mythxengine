@@ -43,6 +43,7 @@ export type GateId =
   | "export_world_pack"
   | "import_world_pack"
   | "generate_new_world"
+  | "edit_world_content"
   | "image_generation"
   | "second_session_in_bundled_world"
   | "fifth_demo_session_total";
@@ -76,6 +77,11 @@ const GATE_COPY: Record<GateId, GateCopy> = {
     title: "World generation is paid",
     body: "Spin up a fresh world with your own seed — paid licenses unlock unlimited generation.",
     icon: "ui-sparkles",
+  },
+  edit_world_content: {
+    title: "World editing is paid",
+    body: "Demo plays the four bundled worlds as sourcebooks. Buy the lifetime license to edit, add, or delete content.",
+    icon: "ui-edit",
   },
   image_generation: {
     title: "Image generation is paid",
