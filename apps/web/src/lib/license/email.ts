@@ -41,6 +41,19 @@ export interface LicenseEmailResult {
 }
 
 /**
+ * Tagged error for environment / vendor-config problems (vs. transient
+ * delivery errors from a wired vendor). The webhook route uses this to
+ * decide whether to swallow + log (transient) or propagate as 5xx so
+ * Stripe retries until an operator fixes the deploy (config).
+ */
+export class LicenseEmailConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LicenseEmailConfigError";
+  }
+}
+
+/**
  * Send the license email. Returns once the vendor accepts (or the
  * stub log is written). Throws on send failure so the caller can
  * decide whether to retry or queue.
@@ -59,7 +72,7 @@ export async function sendLicenseEmail(input: LicenseEmailInput): Promise<Licens
     // Vendor not yet wired. Fail loud rather than silently dropping —
     // this is the safety net that catches "we shipped before
     // configuring email."
-    throw new Error(
+    throw new LicenseEmailConfigError(
       "LICENSE_EMAIL_ENABLED=true but no email vendor is configured. " +
         "Wire one in apps/web/src/lib/license/email.ts before shipping."
     );
@@ -70,7 +83,7 @@ export async function sendLicenseEmail(input: LicenseEmailInput): Promise<Licens
     // log the token (sensitive — anyone with log access could activate).
     // Refuse to run; force the deploy to set LICENSE_EMAIL_ENABLED + a
     // real vendor, OR explicitly opt into the stub via NODE_ENV.
-    throw new Error(
+    throw new LicenseEmailConfigError(
       "License email is not configured for production. " +
         "Set LICENSE_EMAIL_ENABLED=true and wire a vendor in " +
         "apps/web/src/lib/license/email.ts."
