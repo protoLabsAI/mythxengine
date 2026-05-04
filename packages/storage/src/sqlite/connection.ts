@@ -5,12 +5,26 @@
  * safe multi-process access (MCP server + web app).
  */
 
-import { Database } from "bun:sqlite";
+import type { Database } from "bun:sqlite";
+import { createRequire } from "node:module";
 import { mkdirSync } from "fs";
 import { resolve, dirname } from "path";
 import { initializeSchema } from "./schema.js";
 
 const connections = new Map<string, Database>();
+
+// Lazy-load bun:sqlite via createRequire so this module can be imported
+// by Node.js (e.g. during next build) without failing. The actual
+// Database constructor is only resolved when getDb() is first called.
+let _DatabaseClass: (new (path: string) => Database) | undefined;
+function getDbClass(): new (path: string) => Database {
+  if (!_DatabaseClass) {
+    const req = createRequire(import.meta.url);
+    const mod = req("bun:sqlite") as { Database: new (path: string) => Database };
+    _DatabaseClass = mod.Database;
+  }
+  return _DatabaseClass;
+}
 
 /**
  * Get or create a SQLite database connection.
@@ -28,7 +42,8 @@ export function getDb(dbPath: string): Database {
   if (existing) return existing;
 
   mkdirSync(dirname(resolved), { recursive: true });
-  const db = new Database(resolved);
+  const Db = getDbClass();
+  const db = new Db(resolved);
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA busy_timeout = 5000");
   db.exec("PRAGMA foreign_keys = ON");
