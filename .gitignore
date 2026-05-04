@@ -70,4 +70,5 @@ apps/web/media/
 .claude/worktrees/
 .claude/scheduled_tasks.lock
 .claude/scheduled_tasks/
+.claire/
 **/src-tauri/target/
