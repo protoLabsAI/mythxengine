@@ -44,6 +44,64 @@ jobs:
       - name: Build workspace packages
         run: pnpm build
 
+      - name: Download Bun binaries (arm64 + x64)
+        run: |
+          BUN_VERSION="1.2.13"
+          mkdir -p apps/desktop/src-tauri/binaries
+
+          # arm64
+          curl -fsSL "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-darwin-aarch64.zip" -o bun-arm64.zip
+          unzip -p bun-arm64.zip bun-darwin-aarch64/bun > apps/desktop/src-tauri/binaries/bun-aarch64-apple-darwin
+          chmod +x apps/desktop/src-tauri/binaries/bun-aarch64-apple-darwin
+
+          # x64
+          curl -fsSL "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-darwin-x64.zip" -o bun-x64.zip
+          unzip -p bun-x64.zip bun-darwin-x64/bun > apps/desktop/src-tauri/binaries/bun-x86_64-apple-darwin
+          chmod +x apps/desktop/src-tauri/binaries/bun-x86_64-apple-darwin
+
+      - name: Build Next.js standalone server
+        run: |
+          # Produce the standalone server bundle
+          pnpm --filter @mythxengine/web build
+
+          WEB=apps/web
+          DEST=apps/desktop/src-tauri/resources/server
+          rm -rf "$DEST"
+
+          # Copy the standalone server output
+          cp -R "$WEB/.next/standalone/." "$DEST/"
+
+          # Static assets must live alongside the server for Next.js to serve them
+          mkdir -p "$DEST/.next/static"
+          cp -R "$WEB/.next/static/." "$DEST/.next/static/"
+
+          # Public dir (favicons, manifests, etc.)
+          mkdir -p "$DEST/public"
+          cp -R "$WEB/public/." "$DEST/public/"
+
+      - name: Pre-sign Bun sidecar binaries
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          # Import the certificate so codesign can find it
+          echo "$APPLE_CERTIFICATE" | base64 --decode > /tmp/cert.p12
+          security create-keychain -p "" build.keychain
+          security import /tmp/cert.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security list-keychains -s build.keychain
+          security set-keychain-settings -t 3600 -u build.keychain
+          security unlock-keychain -p "" build.keychain
+          security set-key-partition-list -S apple-tool:,apple: -k "" build.keychain
+
+          for bin in apps/desktop/src-tauri/binaries/bun-*; do
+            codesign --sign "$APPLE_SIGNING_IDENTITY" \
+              --options runtime \
+              --timestamp \
+              --force \
+              "$bin"
+          done
+
       - name: Decode App Store Connect API key
         env:
           APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}

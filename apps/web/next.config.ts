@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { join } from "path";
 import withSerwistInit from "@serwist/next";
 
 // The service worker is compiled by a dedicated post-build script (scripts/build-sw.mjs)
@@ -13,6 +14,12 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
+  // Standalone output bundles the Next.js server + traced deps into
+  // .next/standalone/ for the Tauri desktop sidecar (run via Bun).
+  // outputFileTracingRoot must point at the monorepo root so that
+  // workspace packages (e.g. @mythxengine/storage) are included.
+  output: "standalone",
+  outputFileTracingRoot: join(__dirname, "../../"),
   typescript: {
     // Type checking is run separately via `pnpm typecheck` for faster builds.
     ignoreBuildErrors: true,

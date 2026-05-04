@@ -3,24 +3,110 @@
 
 mod license_keychain;
 
+use std::sync::{Arc, Mutex};
+use tauri::Manager;
+use tauri_plugin_shell::ShellExt;
+
+const SERVER_PORT: u16 = 3571;
+
+struct SidecarState {
+    child: Option<tauri_plugin_shell::process::CommandChild>,
+}
+
 fn main() {
     tauri::Builder::default()
-        // Deep-link plugin: handles `mythxengine://activate?token=...`
-        // URLs from the customer's purchase email. Schemes are
-        // declared in tauri.conf.json under `plugins.deep-link.desktop`.
-        // The JS-side listener (apps/web/src/components/license/
-        // LicenseDeepLinkProvider.tsx) parses the token and opens the
-        // activation modal.
         .plugin(tauri_plugin_deep_link::init())
-        // OS-keychain commands for the license token. Wraps the
-        // `keyring` crate so the web layer can read/write the token
-        // through `invoke()` from a LicenseStorage adapter that
-        // matches the kit's interface.
+        .plugin(tauri_plugin_shell::init())
+        .manage(Arc::new(Mutex::new(SidecarState { child: None })))
+        .setup(|app| {
+            let handle = app.handle().clone();
+
+            // Resolve the bundled server.js path inside the app resource dir
+            let resource_dir = app
+                .path()
+                .resource_dir()
+                .expect("could not resolve resource dir");
+            let server_js = resource_dir.join("server").join("server.js");
+
+            // Data dir: use the OS-appropriate app data dir so each user
+            // gets their own isolated database (not the dev-time ./data/).
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .expect("could not resolve app data dir");
+            std::fs::create_dir_all(&data_dir).ok();
+
+            // Spawn the Bun sidecar
+            let sidecar = handle
+                .shell()
+                .sidecar("bun")
+                .expect("bun sidecar not configured")
+                .args([server_js.to_string_lossy().as_ref()])
+                .env("PORT", SERVER_PORT.to_string())
+                .env("HOSTNAME", "127.0.0.1")
+                .env("RPG_MCP_DATA_DIR", data_dir.to_string_lossy().as_ref())
+                .env("NODE_ENV", "production");
+
+            let (_rx, child) = sidecar.spawn().expect("failed to spawn bun sidecar");
+
+            handle
+                .state::<Arc<Mutex<SidecarState>>>()
+                .lock()
+                .unwrap()
+                .child = Some(child);
+
+            // Poll the server in a background thread; navigate on first 200
+            std::thread::spawn(move || {
+                let url = format!("http://127.0.0.1:{}/", SERVER_PORT);
+                let deadline =
+                    std::time::Instant::now() + std::time::Duration::from_secs(60);
+
+                loop {
+                    if std::time::Instant::now() > deadline {
+                        eprintln!("[sidecar] server did not respond within 60s");
+                        break;
+                    }
+
+                    // Use absolute path — macOS GUI apps get a minimal PATH
+                    let ready = std::process::Command::new("/usr/bin/curl")
+                        .args(["-s", "-o", "/dev/null", "-w", "%{http_code}", &url])
+                        .output()
+                        .map(|o| {
+                            let code = String::from_utf8_lossy(&o.stdout);
+                            let code = code.trim();
+                            !code.is_empty() && code != "000"
+                        })
+                        .unwrap_or(false);
+
+                    if ready {
+                        if let Some(window) = handle.get_webview_window("main") {
+                            let _ = window.navigate(url.parse().unwrap());
+                        }
+                        break;
+                    }
+
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                }
+            });
+
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             license_keychain::license_keychain_read,
             license_keychain::license_keychain_write,
             license_keychain::license_keychain_clear,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running MythX Engine");
+        .build(tauri::generate_context!())
+        .expect("error building MythX Engine")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::ExitRequested { .. } = event {
+                // Kill the sidecar so it doesn't outlive the app
+                let state = app_handle.state::<Arc<Mutex<SidecarState>>>();
+                if let Ok(mut s) = state.lock() {
+                    if let Some(child) = s.child.take() {
+                        let _ = child.kill();
+                    }
+                }
+            }
+        });
 }
