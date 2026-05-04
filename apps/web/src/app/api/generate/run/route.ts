@@ -23,6 +23,7 @@ import type { WorldContentPack } from "@mythxengine/worlds";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
+import { requireLicense } from "@/lib/license/server";
 
 // Request body validation schema
 const RunRequestSchema = z.object({
@@ -298,6 +299,10 @@ async function runWorldGenerationInner(
 }
 
 export async function POST(request: Request) {
+  // License gate — runs the actual generation workflow. Heavy LLM op.
+  const gate = await requireLicense(request, "generate_new_world");
+  if (!("payload" in gate)) return gate;
+
   try {
     // Check for required API key before doing anything
     if (!process.env.ANTHROPIC_API_KEY) {

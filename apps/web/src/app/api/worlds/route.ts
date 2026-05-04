@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
 import { listWorldsMeta, getWorldCompiled, worldExists } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
+import { requireLicense } from "@/lib/license/server";
 
 const VALID_TIERS = ["small", "medium", "large"] as const;
 type Tier = (typeof VALID_TIERS)[number];
@@ -176,6 +177,12 @@ export async function GET() {
  * routes for non-empty creation.
  */
 export async function POST(request: Request) {
+  // License gate — creating a world (empty or generated) is paid.
+  // Demo plays the four bundled worlds as sourcebooks; authoring is
+  // a paid feature. See docs/audits/api-license-gating.md.
+  const gate = await requireLicense(request, "generate_new_world");
+  if (!("payload" in gate)) return gate;
+
   let raw: unknown;
   try {
     raw = await request.json();

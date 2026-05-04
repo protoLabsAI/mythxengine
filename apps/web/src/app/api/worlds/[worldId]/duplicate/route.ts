@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
 import { getWorldCompiled, getWorldMeta, worldExists } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
+import { requireLicense } from "@/lib/license/server";
 
 type RouteParams = { params: Promise<{ worldId: string }> };
 
@@ -24,6 +25,11 @@ type RouteParams = { params: Promise<{ worldId: string }> };
  * new pack so downstream consumers see a self-consistent record.
  */
 export async function POST(request: Request, { params }: RouteParams) {
+  // License gate — duplicating a world pack creates a new one, same gate
+  // as `/api/worlds POST`.
+  const gate = await requireLicense(request, "generate_new_world");
+  if (!("payload" in gate)) return gate;
+
   const { worldId } = await params;
 
   // Body is optional — empty body uses defaults. Read the raw text first
