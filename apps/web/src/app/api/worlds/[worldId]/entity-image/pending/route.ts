@@ -7,6 +7,7 @@ import {
   SUPPORTED_ENTITY_IMAGE_TYPES,
   ENTITY_IMAGE_ROLE,
 } from "@/lib/entity-image-gen";
+import { requireLicense } from "@/lib/license/server";
 
 // Both query params validated through Zod so the boundary contract is
 // in one typed step. `required_error` covers null inputs (missing
@@ -89,6 +90,11 @@ function parseQuery(request: Request) {
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
+  // License gate — promoting a pending image to canonical is part of
+  // the image-generation workflow.
+  const gate = await requireLicense(request, "image_generation");
+  if (!("payload" in gate)) return gate;
+
   const { worldId } = await params;
   const parsed = parseQuery(request);
   if ("error" in parsed) {
@@ -128,6 +134,11 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ worldId: string }> }
 ) {
+  // License gate — discarding a pending image is part of the
+  // image-generation workflow (preview/discard cycle).
+  const gate = await requireLicense(request, "image_generation");
+  if (!("payload" in gate)) return gate;
+
   const { worldId } = await params;
   const parsed = parseQuery(request);
   if ("error" in parsed) {

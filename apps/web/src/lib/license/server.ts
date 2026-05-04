@@ -32,7 +32,7 @@
  * token that satisfies the server gate. No new key material.
  */
 
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { LicensePayload } from "@mythxengine/license-kit";
 import { verifyLicense } from "@mythxengine/license-kit/verify";
@@ -164,7 +164,11 @@ function getPublicKey(): string | null {
  * "payment required."
  */
 export async function requireLicense(
-  req: NextRequest,
+  // Accepts plain `Request` (Next route handlers receive this in some
+  // shapes) as well as `NextRequest` (which extends Request) — we only
+  // use `req.headers.get()`, so the broader type is sufficient and
+  // keeps callers free of import-shuffling.
+  req: Request,
   gate: ServerGateId
 ): Promise<LicenseGateResult> {
   const publicKey = getPublicKey();

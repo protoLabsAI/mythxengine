@@ -16,6 +16,7 @@ import Database from "better-sqlite3";
 import { mkdtempSync, rmSync, readdirSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { setupLicenseTestFixture } from "@/lib/license/test-helpers";
 
 let tmpDir: string;
 let dbPath: string;
@@ -23,12 +24,17 @@ let db: Database.Database;
 
 const WORLD_ID = "test-world";
 
+// License-header fixture — every gated request needs `X-MythX-License`
+// or it 402s. The fixture's makeRequest auto-attaches the header.
+const license = setupLicenseTestFixture();
+
 beforeEach(async () => {
   tmpDir = mkdtempSync(join(tmpdir(), "mythx-image-test-"));
   dbPath = join(tmpDir, "test.db");
 
   vi.stubEnv("MYTHX_DB_PATH", dbPath);
   vi.stubEnv("RPG_MCP_DATA_DIR", tmpDir);
+  await license.setup();
   vi.resetModules();
 
   const { getDb } = await import("@mythxengine/storage");
@@ -86,13 +92,14 @@ beforeEach(async () => {
 afterEach(async () => {
   const { closeSqliteConnections } = await import("@mythxengine/storage");
   closeSqliteConnections();
+  await license.teardown();
   rmSync(tmpDir, { recursive: true, force: true });
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
 function makeRequest(url: string, init?: RequestInit): Request {
-  return new Request(url, init);
+  return license.makeRequest(url, init);
 }
 
 function makeParams<T extends Record<string, string>>(values: T): { params: Promise<T> } {
