@@ -5,6 +5,7 @@ import { Analytics } from "@/components/Analytics";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { SWUpdateToast } from "@/components/ui/sw-update-toast";
 import { PWATitleBar } from "@/components/layouts/PWATitleBar";
+import { LicenseDeepLinkActivationHost } from "@/components/license/LicenseDeepLinkActivationHost";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { useFontScale } from "@/hooks/useFontScale";
@@ -55,6 +56,7 @@ export default function RootLayout({
           isLoading={isLoading}
           error={error}
         />
+        <LicenseDeepLinkActivationHost />
         {children}
       </body>
     </html>

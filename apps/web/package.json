@@ -35,6 +35,7 @@
     "@mythxengine/worlds": "workspace:*",
     "@opentelemetry/sdk-trace-node": "^2",
     "@tanstack/react-virtual": "^3.13.23",
+    "@tauri-apps/plugin-deep-link": "^2",
     "@uidotdev/usehooks": "^2.4.1",
     "ai": "^6.0.116",
     "better-sqlite3": "^11.0.0",
