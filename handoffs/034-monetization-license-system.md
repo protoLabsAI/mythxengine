@@ -16,7 +16,7 @@ This handoff describes **what's left to do**, in dependency order, for the next 
 
 Three independent runtimes converge:
 
-```
+```text
 ┌─────────────────────────┐    ┌──────────────────────┐    ┌──────────────────────┐
 │ Stripe Checkout         │───▶│ /api/license/issue   │───▶│ License email →      │
 │ ($19 / $29 one-time)    │    │ (signs + persists +  │    │ user pastes / clicks │
@@ -39,17 +39,18 @@ Three independent runtimes converge:
                                                           └──────────────────────┘
 ```
 
-The crypto is symmetric Ed25519 — backend has the private key, app has
-the public key embedded at build time. Same signing key + same payload
-= identical bytes (canonical CBOR), which is what backs the resend
-flow without persisting tokens server-side.
+The crypto is **asymmetric** Ed25519: the backend signs tokens with the
+private key, the app verifies them with the matching public key embedded
+at build time. Re-signing the same payload with the same key (via
+canonical CBOR encoding) produces byte-identical token output, which is
+what backs the resend flow without persisting tokens server-side.
 
 ## Where we are
 
 **All seven monetization PRs are open** (see `STATUS.md` table). They land in
 this dependency order:
 
-```
+```text
         ┌── #331 (storage)        ──┐
         │                            ├── #332 (webhook route)
 #330 ───┤                           ┘
