@@ -98,7 +98,7 @@ function validateServiceToken(req: IncomingMessage): boolean {
 
 app.prepare().then(async () => {
   // Ensure data directory exists on startup
-  mkdirSync("./data", { recursive: true });
+  mkdirSync(DATA_DIR, { recursive: true });
 
   // Start the game loop service singleton
   startGameLoop();

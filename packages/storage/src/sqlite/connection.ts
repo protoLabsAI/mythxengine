@@ -6,7 +6,8 @@
  */
 
 import Database from "better-sqlite3";
-import { resolve } from "path";
+import { mkdirSync } from "fs";
+import { resolve, dirname } from "path";
 import { initializeSchema } from "./schema.js";
 
 const connections = new Map<string, Database.Database>();
@@ -26,6 +27,7 @@ export function getDb(dbPath: string): Database.Database {
   const existing = connections.get(resolved);
   if (existing) return existing;
 
+  mkdirSync(dirname(resolved), { recursive: true });
   const db = new Database(resolved);
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
