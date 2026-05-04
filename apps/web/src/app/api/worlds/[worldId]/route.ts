@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSharedDb, getWorldPackManager } from "@/lib/sqlite-tool-context";
 import { listSessionsMeta } from "@mythxengine/storage";
+import { requireLicense } from "@/lib/license/server";
 
 type RouteParams = { params: Promise<{ worldId: string }> };
 
@@ -36,6 +37,11 @@ const DELETE_PREVIEW_SESSIONS = 25;
  * harmless dead bytes.
  */
 export async function DELETE(request: Request, { params }: RouteParams) {
+  // License gate — deleting a world is paid (edit_world_content).
+  // Demo cannot delete bundled worlds either.
+  const gate = await requireLicense(request, "edit_world_content");
+  if (!("payload" in gate)) return gate;
+
   const { worldId } = await params;
   const { searchParams } = new URL(request.url);
   const cascade = searchParams.get("cascade") === "true";

@@ -25,6 +25,7 @@ import Database from "better-sqlite3";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { setupLicenseTestFixture } from "@/lib/license/test-helpers";
 
 // We must set MYTHX_DB_PATH BEFORE the route modules load (they read it at
 // module-init via @/lib/data-paths). Each test uses its own tmp dir so the
@@ -35,12 +36,15 @@ let db: Database.Database;
 
 const WORLD_ID = "test-world";
 
+const license = setupLicenseTestFixture();
+
 beforeEach(async () => {
   tmpDir = mkdtempSync(join(tmpdir(), "mythx-route-test-"));
   dbPath = join(tmpDir, "test.db");
 
   vi.stubEnv("MYTHX_DB_PATH", dbPath);
   vi.stubEnv("RPG_MCP_DATA_DIR", tmpDir);
+  await license.setup();
   vi.resetModules();
 
   // Initialize schema by opening with the storage helpers (matches what
@@ -118,6 +122,7 @@ beforeEach(async () => {
 afterEach(async () => {
   const { closeSqliteConnections } = await import("@mythxengine/storage");
   closeSqliteConnections();
+  await license.teardown();
   rmSync(tmpDir, { recursive: true, force: true });
   vi.unstubAllEnvs();
 });
@@ -125,7 +130,7 @@ afterEach(async () => {
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
 function makeRequest(url: string, init?: RequestInit): Request {
-  return new Request(url, init);
+  return license.makeRequest(url, init);
 }
 
 function makeParams<T extends Record<string, string>>(values: T): { params: Promise<T> } {

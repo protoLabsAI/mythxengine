@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, getWorldCompiled, updateWorldGeneration } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
+import { requireLicense } from "@/lib/license/server";
 
 /**
  * PATCH /api/worlds/[worldId]/meta
@@ -11,6 +12,10 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ worldId: string }> }
 ) {
+  // License gate — editing world metadata is paid (edit_world_content).
+  const gate = await requireLicense(request, "edit_world_content");
+  if (!("payload" in gate)) return gate;
+
   const { worldId } = await params;
 
   let body: Record<string, unknown>;

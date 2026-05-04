@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { isEntityType, invalidTypeError, slugify, validateEntity } from "@/lib/world-entities";
+import { requireLicense } from "@/lib/license/server";
 
 /**
  * POST /api/worlds/[worldId]/entities/create?type=archetypes
@@ -24,6 +25,10 @@ import { isEntityType, invalidTypeError, slugify, validateEntity } from "@/lib/w
  * malformed `id`, etc.).
  */
 export async function POST(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
+  // License gate — adding entities is paid (edit_world_content).
+  const gate = await requireLicense(request, "edit_world_content");
+  if (!("payload" in gate)) return gate;
+
   const { worldId } = await params;
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type");

@@ -14,6 +14,7 @@ import {
   validateEntity,
   findReferencesTo,
 } from "@/lib/world-entities";
+import { requireLicense } from "@/lib/license/server";
 
 type RouteParams = { params: Promise<{ worldId: string; entityId: string }> };
 
@@ -135,6 +136,10 @@ function deepMerge(
  *    blob at the end and the user's edit would be lost.
  */
 export async function PATCH(request: Request, { params }: RouteParams) {
+  // License gate — entity edits are paid (edit_world_content).
+  const gate = await requireLicense(request, "edit_world_content");
+  if (!("payload" in gate)) return gate;
+
   const { worldId, entityId } = await params;
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type");
@@ -279,6 +284,10 @@ export async function PATCH(request: Request, { params }: RouteParams) {
  * pack we expect to ship.
  */
 export async function DELETE(request: Request, { params }: RouteParams) {
+  // License gate — entity deletes are paid (edit_world_content).
+  const gate = await requireLicense(request, "edit_world_content");
+  if (!("payload" in gate)) return gate;
+
   const { worldId, entityId } = await params;
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type");
