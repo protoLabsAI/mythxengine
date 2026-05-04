@@ -249,6 +249,6 @@ work needs to be debugged. Each piece has tests.
 - Spec: `docs/desktop-release-setup.md` (§2 prereqs, §3 secrets, §4 Tauri config, §5 the workflow)
 - Spec: `docs/telemetry-system-spec.md` (only relevant once you start telemetry)
 - Live status: `STATUS.md`
-- Memory: `project_distribution_monetization.md`, `reference_orbis_secrets.md` in agent memory
+- Secrets retrieval: [`docs/desktop-release-setup.md`](../docs/desktop-release-setup.md) §3 (Apple), §"Tauri updater keypair" (signing key), and `docs/license-system-spec.md` §3.4 (license signing key handling). Orbis vault paths for engineers with access are documented under `protolabs/mythxengine/secrets/*` — request access from the team lead if you don't already have it. The agent-memory entries (`project_distribution_monetization.md`, `reference_orbis_secrets.md`) mirror these but aren't reachable from the repo.
 
 Good luck. Ship it.

@@ -33,19 +33,23 @@ activation, all on user hardware. Spec docs:
 
 ## In flight (PRs)
 
-| PR   | Title                                                           | Auto-merge | Status                                                | Notes                                         |
-| ---- | --------------------------------------------------------------- | ---------- | ----------------------------------------------------- | --------------------------------------------- |
-| #328 | docs(license): record product answers + concrete gate inventory | ✅         | rebased, awaiting CI                                  | Locks the §6 gate inventory                   |
-| #329 | docs(telemetry): system spec                                    | ✅         | rebased, awaiting CI                                  | PostHog + Sentry, opt-in with friction        |
-| #330 | feat(license-kit): Ed25519 sign + verify + storage + status     | ✅         | CI green, addressing 5 CodeRabbit threads → re-pushed | Foundational kit                              |
-| #331 | feat(storage): licenses table + LicenseManager                  | ✅         | rebased, awaiting CI                                  | SQLite audit trail; idempotent on re-delivery |
-| #332 | feat(api): /api/license/issue Stripe webhook                    | ❌ (gated) | awaiting #330 + #331 to land                          | Mints + persists + emails                     |
-| #333 | feat(license): glyphkit modal + UpsellTile + useLicense hook    | ❌ (gated) | awaiting #330                                         | Activation UX + gate components               |
-| #334 | feat(license): gate Generate-world button + UpsellModal         | ❌ (gated) | awaiting #330 + #333                                  | First real gate site wired                    |
+| PR   | Title                                                        | Auto-merge | Status                               | Notes                               |
+| ---- | ------------------------------------------------------------ | ---------- | ------------------------------------ | ----------------------------------- |
+| #332 | feat(api): /api/license/issue Stripe webhook                 | ❌         | rebased, addressing CodeRabbit (4/4) | Mints + persists + emails           |
+| #333 | feat(license): glyphkit modal + UpsellTile + useLicense hook | ❌         | rebased, addressing CodeRabbit (6/6) | Activation UX + gate components     |
+| #335 | docs: STATUS.md + handoff 034 for monetization rollout       | ✅         | rebased, addressing CodeRabbit (3/3) | This file + the operational handoff |
 
-Stack flow: `#330 → (#331, #333) → (#332, #334)`. Once #330 lands,
-#331 and #333 become CLEAN and auto-merge in parallel; #332 + #334
-unlock once their respective parents land.
+Auto-merge on a stacked PR doesn't auto-rebase its descendants when a
+parent lands — when a base lands, the dependent PR moves to BEHIND
+and needs a manual rebase + push (or, for trivial cases, GitHub's
+"Update branch" button) before its auto-merge fires. The "✅" column
+above means "auto-merge currently armed", not "will land
+automatically without intervention."
+
+Already shipped this week: #328, #329, #330, #331, #334, #336–#340.
+
+Stack flow remaining: `#332 + #333 → #335`. #335 is docs-only and
+auto-merges as soon as its base (main, after #332/#333) is current.
 
 ## Not yet started
 
@@ -101,7 +105,7 @@ The next batch of decisions is implementation-time:
 
 ## Operational reminders
 
-- Apple credentials live in **Orbis** secret manager (don't regenerate). See `reference_orbis_secrets.md` in agent memory.
+- Apple credentials live in **Orbis** secret manager (don't regenerate). See [`docs/desktop-release-setup.md`](./docs/desktop-release-setup.md) §3 for the in-repo retrieval path; the Orbis-specific paths/keys are mirrored in `handoffs/034-monetization-license-system.md` §"Things that will trip you up".
 - Direct distribution only — no Mac App Store, no IAP wrapper.
 - No hosted inference, ever. All LLM + image-gen runs on user hardware.
 - Demo gates render the upsell where the gated affordance would have been, never just disable.
