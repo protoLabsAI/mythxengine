@@ -140,13 +140,22 @@ describe("activateLicense", () => {
     expect(reread.id).toBe(status.id);
   });
 
-  it("throws LicenseError on a bad token + does NOT persist", async () => {
+  it("throws LicenseError(MALFORMED) on a bad token + does NOT persist", async () => {
     const storage = new MemoryLicenseStorage();
     await storage.write("pre-existing-untouched-value");
 
-    await expect(
-      activateLicense("v1.garbage.garbage", { storage, publicKey })
-    ).rejects.toBeInstanceOf(LicenseError);
+    // Asserting on the specific error code (not just the class) so a
+    // regression that flips the contract from MALFORMED → BAD_PAYLOAD
+    // would break this test. The activation modal switches on this
+    // code to render precise reason copy.
+    let caught: unknown;
+    try {
+      await activateLicense("v1.garbage.garbage", { storage, publicKey });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(LicenseError);
+    expect((caught as LicenseError).code).toBe("MALFORMED");
 
     // Pre-existing value is intact — bad activation doesn't clobber storage.
     expect(await storage.read()).toBe("pre-existing-untouched-value");
@@ -202,6 +211,11 @@ describe("isPaid", () => {
 describe("WebStorageLicenseStorage", () => {
   it("round-trips a token through a Storage-API mock", async () => {
     const map = new Map<string, string>();
+    // Seed an unrelated entry so we'd catch a bug where adapter.clear()
+    // calls storage.clear() instead of storage.removeItem(key) — the
+    // adapter is supposed to scope its operations to its own key only.
+    map.set("unrelated.key", "must-survive-adapter.clear");
+
     const fakeStorage: Storage = {
       get length() {
         return map.size;
@@ -231,5 +245,8 @@ describe("WebStorageLicenseStorage", () => {
     await adapter.clear();
     expect(map.has("test.license")).toBe(false);
     expect(await adapter.read()).toBeNull();
+    // The unrelated entry is untouched — adapter.clear() didn't nuke
+    // the whole storage.
+    expect(map.get("unrelated.key")).toBe("must-survive-adapter.clear");
   });
 });
