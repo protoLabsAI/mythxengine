@@ -47,8 +47,13 @@ what backs the resend flow without persisting tokens server-side.
 
 ## Where we are
 
-**All seven monetization PRs are open** (see `STATUS.md` table). They land in
-this dependency order:
+**Use `STATUS.md` as the source of truth for which PRs are open vs
+shipped** — the in-flight table there is updated as the stack lands.
+This handoff documents the intended dependency shape; the PR-state
+snapshot belongs in STATUS.
+
+The intended dependency shape (regardless of which links are still
+open at the time you read this):
 
 ```text
         ┌── #331 (storage)        ──┐
@@ -58,12 +63,15 @@ this dependency order:
         ├── #333 (modal + hook)    ──── #334 (first gate)
         │
         └── (used by everything below)
+
+#335 (this handoff + STATUS.md) is docs-only and lands last so it can
+reflect the final stack outcome.
 ```
 
-Once #330 lands, #331 + #333 unblock automatically (they're already
-auto-merge armed). #332 + #334 are intentionally **not** auto-merged
-because they have multi-PR deps; rebase them onto main once their
-parents land and re-arm.
+The cascade pattern: when a parent merges, its dependents move to
+BEHIND (or DIRTY if there are conflicts), need a manual rebase + push,
+and only then does their auto-merge actually fire. GitHub does NOT
+auto-rebase dependents.
 
 **Specs are done.** All five product-side decisions from the original spec are answered (see `docs/license-system-spec.md` §10).
 
