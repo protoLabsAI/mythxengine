@@ -109,4 +109,87 @@ describe("useLicense", () => {
     // referentially stable, useSyncExternalStore doesn't fire.
     expect(renderCount).toBe(stable);
   });
+
+  it("re-renders when the same id is renewed with a later updates_until", async () => {
+    // Customer activated, then later re-activated against a renewed
+    // token (same license id, extended updates_until). The cache must
+    // notice the change — earlier the dirty-check only looked at id +
+    // expired, which silently swallowed renewals.
+    await storage.write(await signLicense(examplePayload(), privateKey));
+    const { result } = renderHook(() => useLicense());
+    await waitFor(() => expect(result.current.tier).toBe("lifetime"));
+    expect(result.current.updatesUntil).toBe("2027-05-03T12:00:00.000Z");
+
+    // Same id, later updates_until. URL-scheme handler lands the new
+    // token via storage write, then the focus refresh picks it up.
+    const renewed = await signLicense(
+      examplePayload({ updates_until: "2028-05-03T12:00:00.000Z" }),
+      privateKey
+    );
+    await storage.write(renewed);
+
+    await act(async () => {
+      await refreshLicense();
+    });
+
+    await waitFor(() => expect(result.current.updatesUntil).toBe("2028-05-03T12:00:00.000Z"));
+  });
+
+  it("does not let an out-of-order refresh clobber a fresh activate", async () => {
+    // Race: refresh starts on empty storage and returns demo, but its
+    // commit microtask hasn't run yet. Activate fires, captures a
+    // higher seq, writes + commits lifetime. The refresh then resumes
+    // and tries to commit its stale demo result — the writeSeq guard
+    // must drop it.
+    //
+    // We stall storage.read so the refresh observably sits between
+    // "captured seq" and "computed result" while activate runs. The
+    // stall makes the ordering deterministic across CI vs local.
+    const realRead = storage.read.bind(storage);
+    let pendingResolve: ((v: string | null) => void) | null = null;
+    vi.spyOn(storage, "read").mockImplementation(() => {
+      // First call after mount-effect refresh is the one we want to
+      // stall. Subsequent calls (activate's verify path doesn't read,
+      // and we never trigger another refresh) pass through.
+      if (pendingResolve === null) {
+        return new Promise<string | null>((resolve) => {
+          pendingResolve = resolve;
+        });
+      }
+      return realRead();
+    });
+
+    const { result } = renderHook(() => useLicense());
+    // The mount-effect refresh is parked on the stalled read. Resolve
+    // it to demo and clear the spy hook so the next refresh stalls.
+    await waitFor(() => expect(pendingResolve).not.toBeNull());
+    const firstResolver = pendingResolve!;
+    pendingResolve = null; // arm for the next refresh
+    firstResolver(null);
+    await waitFor(() => expect(result.current.tier).toBe("demo"));
+
+    // Kick off a stale refresh — it'll park on the second stalled read.
+    const slowRefresh = refreshLicense();
+    await waitFor(() => expect(pendingResolve).not.toBeNull());
+
+    // Activate during the stall. It uses storage.write (not read), so
+    // it doesn't hit the spy and completes promptly. Its commit lands
+    // with a higher seq than the parked refresh.
+    const token = await signLicense(examplePayload(), privateKey);
+    await act(async () => {
+      await activateLicense(token);
+    });
+    expect(result.current.tier).toBe("lifetime");
+
+    // Release the stale refresh with `null` (empty storage view from
+    // its perspective). It computes demo, attempts to commit, but its
+    // captured seq is older than activate's — guard drops the write.
+    pendingResolve!(null);
+    await act(async () => {
+      await slowRefresh;
+    });
+
+    expect(result.current.tier).toBe("lifetime");
+    expect(result.current.id).toBe(examplePayload().id);
+  });
 });

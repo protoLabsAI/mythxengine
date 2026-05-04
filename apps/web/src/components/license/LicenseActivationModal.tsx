@@ -81,48 +81,57 @@ export function LicenseActivationModal({
     }
   }, [open, initialToken]);
 
-  const submit = useCallback(async () => {
-    const trimmed = token.trim();
-    if (!trimmed) {
-      setStatus({
-        kind: "error",
-        message: "Paste your license token first.",
-      });
-      return;
-    }
-    setStatus({ kind: "verifying" });
-    try {
-      const next = await activateLicense(trimmed);
-      const info: ActivatedInfo = {
-        licenseId: next.id ?? "",
-        updatesUntil: next.updatesUntil ?? "",
-      };
-      setStatus({ kind: "success", info });
-      onActivated?.(info);
-    } catch (err) {
-      if (err instanceof LicenseError) {
+  // Accepts an explicit token override so the URL-scheme auto-submit
+  // path doesn't depend on `token` state being committed yet (setState
+  // is async; the auto-submit useEffect can race the setToken call in
+  // the reset effect). Default falls back to the React state for the
+  // user-clicked-Activate path.
+  const submit = useCallback(
+    async (override?: string) => {
+      const trimmed = (override ?? token).trim();
+      if (!trimmed) {
         setStatus({
           kind: "error",
-          code: err.code,
-          message: humanizeLicenseError(err.code),
+          message: "Paste your license token first.",
         });
-      } else {
-        setStatus({
-          kind: "error",
-          message: err instanceof Error ? err.message : "Activation failed.",
-        });
+        return;
       }
-    }
-  }, [token, onActivated]);
+      setStatus({ kind: "verifying" });
+      try {
+        const next = await activateLicense(trimmed);
+        const info: ActivatedInfo = {
+          licenseId: next.id ?? "",
+          updatesUntil: next.updatesUntil ?? "",
+        };
+        setStatus({ kind: "success", info });
+        onActivated?.(info);
+      } catch (err) {
+        if (err instanceof LicenseError) {
+          setStatus({
+            kind: "error",
+            code: err.code,
+            message: humanizeLicenseError(err.code),
+          });
+        } else {
+          setStatus({
+            kind: "error",
+            message: err instanceof Error ? err.message : "Activation failed.",
+          });
+        }
+      }
+    },
+    [token, onActivated]
+  );
 
   // URL-scheme deep-link auto-submit: if the modal opens with a
-  // pre-filled token from email, attempt activation immediately
-  // so the user doesn't have to click. The status.kind === "idle"
-  // guard keeps it firing exactly once per open even though `submit`
-  // is in the deps array.
+  // pre-filled token from email, attempt activation immediately so
+  // the user doesn't have to click. Pass `initialToken` directly to
+  // `submit()` rather than relying on the `token` state — the reset
+  // effect's `setToken(initialToken)` call hasn't necessarily
+  // committed by the time this effect runs in the same render.
   useEffect(() => {
     if (open && initialToken && status.kind === "idle") {
-      void submit();
+      void submit(initialToken);
     }
   }, [open, initialToken, status.kind, submit]);
 

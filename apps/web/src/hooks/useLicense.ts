@@ -35,6 +35,26 @@ const DEMO_STATUS: LicenseStatus = Object.freeze({
 let cached: LicenseStatus = DEMO_STATUS;
 const subscribers = new Set<() => void>();
 
+// Monotonic counter — every cache write claims a sequence number.
+// Async results that resolve out of order check their seq against the
+// latest before applying. Without this guard a slow `refreshLicense`
+// resolving after a fresh `activateLicense` could clobber the new
+// status with a stale demo read.
+let writeSeq = 0;
+
+function nextSeq(): number {
+  writeSeq += 1;
+  return writeSeq;
+}
+
+function commit(seq: number, next: LicenseStatus): boolean {
+  // Drop the write if a later operation has already committed.
+  if (seq < writeSeq) return false;
+  cached = next;
+  notify();
+  return true;
+}
+
 function notify(): void {
   for (const fn of subscribers) fn();
 }
@@ -58,14 +78,21 @@ function statusOpts(): LicenseStatusOptions {
 
 /**
  * Re-read storage + verify. Updates the cache and notifies subscribers
- * iff the status actually changed (cheap shallow check on `id` +
- * `expired` covers every observable transition).
+ * iff the status actually changed (`id`, `expired`, OR `updatesUntil`
+ * — covers renewal-with-same-id where the user re-activated against a
+ * later updates_until).
+ *
+ * Out-of-order safe via the writeSeq guard in commit().
  */
 export async function refreshLicense(): Promise<LicenseStatus> {
+  const seq = nextSeq();
   const next = await getLicenseStatus(statusOpts());
-  if (next.id !== cached.id || next.expired !== cached.expired) {
-    cached = next;
-    notify();
+  if (
+    next.id !== cached.id ||
+    next.expired !== cached.expired ||
+    next.updatesUntil !== cached.updatesUntil
+  ) {
+    commit(seq, next);
   }
   return next;
 }
@@ -95,9 +122,9 @@ export function useLicense(): LicenseStatus {
  * `LicenseError` on a bad token (the modal surfaces the error code).
  */
 export async function activateLicense(token: string): Promise<LicenseStatus> {
+  const seq = nextSeq();
   const next = await kitActivate(token, statusOpts());
-  cached = next;
-  notify();
+  commit(seq, next);
   return next;
 }
 
@@ -106,9 +133,9 @@ export async function activateLicense(token: string): Promise<LicenseStatus> {
  * app should adopt immediately.
  */
 export async function deactivateLicense(): Promise<LicenseStatus> {
+  const seq = nextSeq();
   const next = await kitDeactivate({ storage: getLicenseStorage() });
-  cached = next;
-  notify();
+  commit(seq, next);
   return next;
 }
 
@@ -135,4 +162,5 @@ export function useLicenseActions(): {
 export function __resetLicenseCacheForTests(): void {
   cached = DEMO_STATUS;
   subscribers.clear();
+  writeSeq = 0;
 }
