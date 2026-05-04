@@ -118,6 +118,7 @@ export type ServerGateId =
   | "export_world_pack"
   | "import_world_pack"
   | "generate_new_world"
+  | "edit_world_content"
   | "image_generation";
 
 const HEADER_NAME = "x-mythx-license";
