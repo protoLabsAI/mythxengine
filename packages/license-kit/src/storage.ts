@@ -56,9 +56,21 @@ export class MemoryLicenseStorage implements LicenseStorage {
  * readable by any script in the same origin, and isn't encrypted at
  * rest. Use it for dev / web-preview, swap for keychain on desktop.
  */
+/**
+ * Structural type for the subset of the `Storage` Web API we use.
+ * Lets the kit avoid forcing consumers to add `"DOM"` to their
+ * tsconfig `lib` array — the kit otherwise stays Node + browser
+ * portable.
+ */
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
 export class WebStorageLicenseStorage implements LicenseStorage {
   constructor(
-    private readonly storage: Storage,
+    private readonly storage: StorageLike,
     private readonly key: string = "studio.protolabs.mythx.license.v1"
   ) {}
 
