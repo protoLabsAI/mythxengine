@@ -117,6 +117,33 @@ describe("POST /api/license/issue", () => {
     expect(res.status).toBe(503);
   });
 
+  it("returns 503 when STRIPE_SECRET_KEY is missing (deploy bug — not 400)", async () => {
+    // Without this guard, getStripe() throws inside constructEvent and
+    // the catch masks the misconfig as 400 "bad signature" — Stripe
+    // would think the request is bad and stop retrying when in fact
+    // an operator needs to set the env. 503 tells Stripe to retry.
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    mockStripe(() => checkoutEvent()); // never reached
+
+    const res = await postWebhook(checkoutEvent());
+    expect(res.status).toBe(503);
+  });
+
+  it("returns 400 when stripe-signature header is missing (caller bug — not 503)", async () => {
+    // Missing signature is a malformed request, not a server config
+    // problem. Stripe doesn't retry 4xx, which is correct here.
+    mockStripe(() => checkoutEvent());
+
+    const { POST } = await import("../route.js");
+    const req = new Request("http://localhost/api/license/issue", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(checkoutEvent()),
+    });
+    const res = await POST(req as never);
+    expect(res.status).toBe(400);
+  });
+
   it("acknowledges (200) but ignores non-checkout-completed events", async () => {
     mockStripe(() => ({ type: "payment_intent.created", data: { object: {} } }));
 

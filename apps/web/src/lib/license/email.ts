@@ -1,13 +1,25 @@
 /**
  * License email delivery.
  *
- * Stub implementation: logs to stdout in dev, throws in production
- * unless `LICENSE_EMAIL_ENABLED` is explicitly set. The real sender
- * (Resend, Postmark, etc.) gets wired in once we have a vendor and
- * the warm-indie copy template is final.
+ * Stub implementation: logs to stdout in dev/test, **throws in
+ * production** so a deploy without an email vendor wired up fails
+ * loudly instead of silently dropping customer license emails (and
+ * leaking the token through the dev log path).
  *
- * Keeping the function signature stable now lets the webhook route
- * + tests work end-to-end without picking the vendor today.
+ * Mode resolution:
+ *   - NODE_ENV !== "production" AND LICENSE_EMAIL_ENABLED unset
+ *     → stub mode. Logs to stdout (token included so a dev can copy
+ *       it for manual activation testing). Returns `delivered: false`.
+ *   - LICENSE_EMAIL_ENABLED === "true"
+ *     → throws "no vendor configured" until the real vendor is wired
+ *       (intentional safety net so we don't ship stub-only).
+ *   - Anything else in production
+ *     → throws (covers the case where someone deploys without setting
+ *       LICENSE_EMAIL_ENABLED at all). Stub mode in production would
+ *       silently drop emails AND leak the token to logs — both unsafe.
+ *
+ * Keeping the function signature stable lets the webhook route + tests
+ * work end-to-end without picking the vendor today.
  */
 
 export interface LicenseEmailInput {
@@ -41,28 +53,41 @@ export interface LicenseEmailResult {
  */
 export async function sendLicenseEmail(input: LicenseEmailInput): Promise<LicenseEmailResult> {
   const enabled = process.env.LICENSE_EMAIL_ENABLED === "true";
+  const isProduction = process.env.NODE_ENV === "production";
 
-  if (!enabled) {
-    // Dev / test path. Emit a structured log so it's grep-able and so
-    // anyone running locally with `pnpm dev` can copy the token out
-    // of the terminal to test activation manually.
-    const id = `stub-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    console.log(
-      `[license-email] STUB SEND (LICENSE_EMAIL_ENABLED unset)\n` +
-        `  to:            ${input.to}\n` +
-        `  customer:      ${input.customerName ?? "(unknown)"}\n` +
-        `  updates_until: ${input.updatesUntil}\n` +
-        `  token:         ${input.token}\n` +
-        `  message_id:    ${id}`
+  if (enabled) {
+    // Vendor not yet wired. Fail loud rather than silently dropping —
+    // this is the safety net that catches "we shipped before
+    // configuring email."
+    throw new Error(
+      "LICENSE_EMAIL_ENABLED=true but no email vendor is configured. " +
+        "Wire one in apps/web/src/lib/license/email.ts before shipping."
     );
-    return { messageId: id, delivered: false };
   }
 
-  // Vendor not yet wired. Fail loud rather than silently dropping —
-  // this is the production safety net that catches "we shipped before
-  // configuring email."
-  throw new Error(
-    "LICENSE_EMAIL_ENABLED=true but no email vendor is configured. " +
-      "Wire one in apps/web/src/lib/license/email.ts before shipping."
+  if (isProduction) {
+    // Stub mode in production would silently drop customer emails AND
+    // log the token (sensitive — anyone with log access could activate).
+    // Refuse to run; force the deploy to set LICENSE_EMAIL_ENABLED + a
+    // real vendor, OR explicitly opt into the stub via NODE_ENV.
+    throw new Error(
+      "License email is not configured for production. " +
+        "Set LICENSE_EMAIL_ENABLED=true and wire a vendor in " +
+        "apps/web/src/lib/license/email.ts."
+    );
+  }
+
+  // Dev / test stub. Emit a structured log so it's grep-able and so
+  // anyone running locally with `pnpm dev` can copy the token out of
+  // the terminal to test activation manually.
+  const id = `stub-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  console.log(
+    `[license-email] STUB SEND (NODE_ENV=${process.env.NODE_ENV ?? "unset"})\n` +
+      `  to:            ${input.to}\n` +
+      `  customer:      ${input.customerName ?? "(unknown)"}\n` +
+      `  updates_until: ${input.updatesUntil}\n` +
+      `  token:         ${input.token}\n` +
+      `  message_id:    ${id}`
   );
+  return { messageId: id, delivered: false };
 }

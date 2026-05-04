@@ -31,7 +31,16 @@ export const runtime = "nodejs";
 // the body isn't cached / pre-parsed.
 export const dynamic = "force-dynamic";
 
-const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+/**
+ * Add one calendar year (UTC) to `from`. Using fixed-millisecond math
+ * (`365 * 24h`) silently expires annual licenses a day early whenever
+ * the window crosses Feb 29.
+ */
+function addCalendarYear(from: Date): Date {
+  const next = new Date(from.getTime());
+  next.setUTCFullYear(next.getUTCFullYear() + 1);
+  return next;
+}
 
 let cachedStripe: Stripe | null = null;
 function getStripe(): Stripe {
@@ -49,8 +58,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const body = await req.text();
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-  if (!sig || !webhookSecret) {
+  // Missing webhook secret is a deploy bug → 503 (transient from
+  // Stripe's POV; an operator will fix the env and Stripe will retry).
+  if (!webhookSecret) {
     return NextResponse.json({ error: "stripe webhook is not configured" }, { status: 503 });
+  }
+  // Missing signature header is a malformed request, NOT a server
+  // misconfiguration. 400 tells Stripe (or whoever sent it) the
+  // problem is on their end — Stripe doesn't retry 4xx responses,
+  // which is correct here.
+  if (!sig) {
+    return NextResponse.json({ error: "missing stripe-signature header" }, { status: 400 });
+  }
+  // Missing API key is a deploy bug → 503 (paired with the webhook
+  // secret check above). Without this, getStripe() would throw and
+  // the caller below would mask it as 400 "bad signature".
+  if (!process.env.STRIPE_SECRET_KEY) {
+    return NextResponse.json({ error: "stripe is not configured" }, { status: 503 });
   }
 
   let event: Stripe.Event;
@@ -92,7 +116,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const id = crypto.randomUUID();
   const issuedAt = new Date().toISOString();
-  const updatesUntil = new Date(Date.now() + ONE_YEAR_MS).toISOString();
+  const updatesUntil = addCalendarYear(new Date()).toISOString();
 
   const payload: LicensePayload = {
     id,
