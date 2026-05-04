@@ -210,7 +210,7 @@ function BuyButton({ compact }: { compact?: boolean }) {
   return (
     <PixelButton
       variant="pixel"
-      onClick={() => openPricingPage()}
+      onClick={() => void openPricingPage()}
       className={cn(
         "font-pixel text-[length:var(--typo-body)]",
         compact ? "px-3 py-1" : "px-4 py-1.5"
@@ -241,18 +241,26 @@ function ActivateLink({ onClick }: { onClick: () => void }) {
  * Opens the pricing page. In Tauri we'd want to open in the system
  * browser (via `@tauri-apps/api/shell`'s `open()`) so the user lands
  * in their normal browser session for purchase. Falls back to a new
- * tab on the web. Detection is duck-typed to avoid a hard Tauri
- * import in this component (keeps it Storybook-renderable).
+ * tab on the web — and also if the Tauri shell invoke rejects (e.g.
+ * the plugin isn't registered yet, which is the current state).
+ * Detection is duck-typed to avoid a hard Tauri import in this
+ * component (keeps it Storybook-renderable).
  */
-function openPricingPage() {
+async function openPricingPage(): Promise<void> {
   const tauriWindow = window as unknown as {
     __TAURI_INTERNALS__?: { invoke?: (cmd: string, args: unknown) => Promise<unknown> };
   };
   if (tauriWindow.__TAURI_INTERNALS__?.invoke) {
-    // Tauri 2 path — falls through to plain anchor open if the shell
-    // plugin isn't registered yet (which is the current state).
-    void tauriWindow.__TAURI_INTERNALS__.invoke("plugin:shell|open", { path: PRICING_URL });
-    return;
+    try {
+      await tauriWindow.__TAURI_INTERNALS__.invoke("plugin:shell|open", {
+        path: PRICING_URL,
+      });
+      return;
+    } catch {
+      // Shell plugin not registered, or invoke threw for any other
+      // reason. Fall through to the web path so the user still gets
+      // somewhere instead of getting a silently-dead button.
+    }
   }
   window.open(PRICING_URL, "_blank", "noopener,noreferrer");
 }
