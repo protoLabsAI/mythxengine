@@ -78,16 +78,21 @@ jobs:
           rm -rf "$DEST"
           mkdir -p "$DEST"
 
-          # Copy the standalone server output
+          # Copy the standalone server output. With outputFileTracingRoot
+          # set to the monorepo root, server.js lives at
+          # .next/standalone/apps/web/server.js — preserve that nesting so
+          # Node's require() walks up to the hoisted node_modules.
           cp -R "$WEB/.next/standalone/." "$DEST/"
 
-          # Static assets must live alongside the server for Next.js to serve them
-          mkdir -p "$DEST/.next/static"
-          cp -R "$WEB/.next/static/." "$DEST/.next/static/"
+          # Static assets must live alongside server.js (i.e. inside the
+          # nested apps/web/) for Next.js's static handler to find them.
+          NESTED="$DEST/apps/web"
+          mkdir -p "$NESTED/.next/static"
+          cp -R "$WEB/.next/static/." "$NESTED/.next/static/"
 
           # Public dir (favicons, manifests, etc.)
-          mkdir -p "$DEST/public"
-          cp -R "$WEB/public/." "$DEST/public/"
+          mkdir -p "$NESTED/public"
+          cp -R "$WEB/public/." "$NESTED/public/"
 
       - name: Pre-sign Bun sidecar binaries
         env:

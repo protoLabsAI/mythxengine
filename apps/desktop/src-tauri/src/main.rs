@@ -21,12 +21,25 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
 
-            // Resolve the bundled server.js path inside the app resource dir
+            // Resolve the bundled server.js path inside the app resource dir.
+            // Next.js standalone preserves the monorepo path (apps/web/) so the
+            // hoisted node_modules at the root resolves correctly via require().
             let resource_dir = app
                 .path()
                 .resource_dir()
                 .expect("could not resolve resource dir");
-            let server_js = resource_dir.join("server").join("server.js");
+            let server_js = resource_dir
+                .join("server")
+                .join("apps")
+                .join("web")
+                .join("server.js");
+            if !server_js.is_file() {
+                return Err(format!(
+                    "bundled server entrypoint missing: {}",
+                    server_js.display()
+                )
+                .into());
+            }
 
             // Data dir: use the OS-appropriate app data dir so each user
             // gets their own isolated database (not the dev-time ./data/).
@@ -34,7 +47,8 @@ fn main() {
                 .path()
                 .app_data_dir()
                 .expect("could not resolve app data dir");
-            std::fs::create_dir_all(&data_dir).ok();
+            std::fs::create_dir_all(&data_dir)
+                .map_err(|e| format!("failed to create app data dir: {e}"))?;
 
             // Spawn the Bun sidecar
             let sidecar = handle
