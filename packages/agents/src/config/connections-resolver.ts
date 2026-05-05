@@ -288,18 +288,19 @@ export function resolveModelForRole(role: RPGAgentRole, options?: ResolveOptions
   // Step 3: legacy llm-config.json
   const legacyTier = resolveLegacyTierConfig(role, tier);
   if (legacyTier) {
-    return {
-      ...buildResolvedFromLegacyTier(role, tier, legacyTier, "legacy-config"),
-      ...(options?.modelId ? { modelId: options.modelId } : {}),
-    };
+    const resolved = buildResolvedFromLegacyTier(role, tier, legacyTier, "legacy-config");
+    return { ...resolved, modelId: options?.modelId ?? resolved.modelId };
   }
 
   // Step 4: hardcoded fallback
   console.warn(
     `[connections] No config found for role=${role}; using hardcoded fallback (${FALLBACK_TIERS[tier].model})`
   );
-  return {
-    ...buildResolvedFromLegacyTier(role, tier, FALLBACK_TIERS[tier], "fallback-default"),
-    ...(options?.modelId ? { modelId: options.modelId } : {}),
-  };
+  const fallback = buildResolvedFromLegacyTier(
+    role,
+    tier,
+    FALLBACK_TIERS[tier],
+    "fallback-default"
+  );
+  return { ...fallback, modelId: options?.modelId ?? fallback.modelId };
 }
