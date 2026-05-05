@@ -132,8 +132,15 @@ export function saveConnectionsConfig(config: ConnectionsConfig): void {
   renameSync(tmpPath, path);
   // renameSync preserves the source's mode, but make this explicit — if
   // a future writer leaves a different mode on the tmp file, we still
-  // land on 0o600 here.
-  chmodSync(path, 0o600);
+  // land on 0o600 here. Tolerate failure: the rename has already
+  // committed the data, so a chmod error must NOT make the save look
+  // failed (the cache would also stay stale and diverge from disk).
+  try {
+    chmodSync(path, 0o600);
+  } catch {
+    // non-POSIX FS or chmod-restricted env — data is already atomically
+    // persisted; the worst case is broader-than-intended permissions.
+  }
   cachedConfig = validated;
 }
 
