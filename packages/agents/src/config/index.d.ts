@@ -108,3 +108,132 @@ export declare function resolveModelId(
   modelIdOverride?: string
 ): string;
 export declare function resolveModelString(role: string, configPath?: string): string;
+
+// ============================================================================
+// Connections layer — user-managed providers + per-tier/role assignment.
+// See docs/llm-connections-redesign.md.
+// ============================================================================
+
+export type ConnectionKind = "anthropic" | "anthropic-oauth" | "openai-compatible";
+
+export type ModelCapability =
+  | "text"
+  | "vision"
+  | "function_calling"
+  | "reasoning"
+  | "embedding"
+  | "image_generation";
+
+export type OAuthSource = "claude-cli" | "keychain";
+
+export interface ConnectionHealth {
+  status: "ok" | "fail" | "unknown";
+  lastCheck?: string;
+  latency?: number;
+  error?: string;
+}
+
+export interface Connection {
+  id: string;
+  kind: ConnectionKind;
+  name: string;
+  baseUrl?: string;
+  apiKey?: string;
+  apiKeyRef?: string;
+  oauthSource?: OAuthSource;
+  availableModels: string[];
+  modelCapabilities?: Record<string, ModelCapability[]>;
+  enabled: boolean;
+  builtin?: boolean;
+  health?: ConnectionHealth;
+}
+
+export type TierName = "fast" | "smart" | "creative";
+
+export interface ConnectionModelRef {
+  connectionId: string;
+  modelId: string;
+}
+
+export interface TierRoleAssignment {
+  tiers: {
+    fast?: ConnectionModelRef;
+    smart?: ConnectionModelRef;
+    creative?: ConnectionModelRef;
+  };
+  roles: Partial<Record<RPGAgentRole, ConnectionModelRef>>;
+}
+
+export interface ConnectionsConfig {
+  version: 1;
+  connections: Connection[];
+  assignment: TierRoleAssignment;
+}
+
+export declare const ConnectionKindSchema: z.ZodEnum<
+  ["anthropic", "anthropic-oauth", "openai-compatible"]
+>;
+export declare const ModelCapabilitySchema: z.ZodEnum<
+  ["text", "vision", "function_calling", "reasoning", "embedding", "image_generation"]
+>;
+export declare const OAuthSourceSchema: z.ZodEnum<["claude-cli", "keychain"]>;
+export declare const ConnectionHealthSchema: z.ZodType<ConnectionHealth>;
+export declare const ConnectionSchema: z.ZodType<Connection>;
+export declare const TierNameSchema: z.ZodEnum<["fast", "smart", "creative"]>;
+export declare const RPGAgentRoleSchema: z.ZodEnum<
+  [
+    "orchestrator",
+    "player-researcher",
+    "world-generator",
+    "deep-roleplay",
+    "ai-player",
+    "combat-narrator",
+    "scene-framer",
+  ]
+>;
+export declare const ConnectionModelRefSchema: z.ZodType<ConnectionModelRef>;
+export declare const TierRoleAssignmentSchema: z.ZodType<TierRoleAssignment>;
+export declare const ConnectionsConfigSchema: z.ZodType<ConnectionsConfig>;
+
+export declare const TIER_NAMES: readonly ["fast", "smart", "creative"];
+export declare const RPG_AGENT_ROLES: readonly [
+  "orchestrator",
+  "player-researcher",
+  "world-generator",
+  "deep-roleplay",
+  "ai-player",
+  "combat-narrator",
+  "scene-framer",
+];
+export declare const ROLE_TO_TIER: Record<RPGAgentRole, TierName>;
+
+export declare function isRPGAgentRole(value: string): value is RPGAgentRole;
+
+export interface ResolvedModel {
+  modelId: string;
+  providerKind: "anthropic" | "openai-compatible";
+  auth:
+    | { type: "apiKey"; value: string }
+    | { type: "oauthToken"; value: string }
+    | { type: "none" };
+  baseUrl?: string;
+  headers?: Record<string, string>;
+  temperature?: number;
+  maxTokens?: number;
+  source: "user-role-override" | "user-tier" | "legacy-config" | "fallback-default";
+  connectionId?: string;
+  connectionName?: string;
+}
+
+export interface ResolveOptions {
+  modelId?: string;
+}
+
+export declare function resolveModelForRole(
+  role: RPGAgentRole,
+  options?: ResolveOptions
+): ResolvedModel;
+
+export declare function loadConnectionsConfig(): ConnectionsConfig | null;
+export declare function saveConnectionsConfig(config: ConnectionsConfig): void;
+export declare function resetConnectionsCache(): void;

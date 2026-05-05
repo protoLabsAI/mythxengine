@@ -14,7 +14,12 @@ import { join } from "path";
 import { homedir } from "os";
 
 // Import config resolution from agents package
-import { resolveTierConfig } from "@mythxengine/agents/config";
+import {
+  resolveTierConfig,
+  resolveModelForRole,
+  isRPGAgentRole,
+  type ResolvedModel,
+} from "@mythxengine/agents/config";
 import { getRuntimeApiKey, getRuntimeModel } from "@/server/credentials";
 
 /** Default model for gameplay chat */
@@ -89,12 +94,25 @@ function resolveOpenAIKey(role?: string, tier?: string): string {
 /**
  * Get a model instance using the config-driven provider resolution.
  *
+ * Routes through the new Connections layer (user-managed providers + per-tier
+ * and per-role assignment) when a known RPG role is passed; falls through to
+ * the legacy llm-config.json path for unknown roles or when no connections
+ * config is found. See docs/llm-connections-redesign.md.
+ *
  * @param modelId - Override model ID (bypasses config resolution for model, but still uses provider from config)
  * @param role - Agent role for config-driven tier resolution (e.g., "orchestrator", "player-researcher")
  * @returns A LanguageModelV1 instance for use with streamText/generateText
  */
 export function getModel(modelId?: string, role?: string) {
-  // resolveTierConfig handles role-to-tier lookup internally via ROLE_CATEGORIES
+  // Prefer the new connections layer when the role is one we recognize.
+  if (role && isRPGAgentRole(role)) {
+    const resolved = resolveModelForRole(role, { modelId });
+    const finalModel = modelId || getRuntimeModel() || resolved.modelId;
+    return buildVercelProvider(resolved, finalModel, role);
+  }
+
+  // Legacy path — used when caller passes no role (deprecated entry points)
+  // or a role string the connections layer doesn't know about.
   const tierConfig = resolveTierConfig(role ?? "orchestrator", "smart");
   const finalModel = modelId || getRuntimeModel() || tierConfig.model || DEFAULT_MODEL;
 
@@ -132,6 +150,67 @@ export function getModel(modelId?: string, role?: string) {
         });
 
   return anthropic(finalModel);
+}
+
+/**
+ * Build a Vercel AI SDK provider from a ResolvedModel.
+ *
+ * Auth precedence (highest first):
+ *   1. Connection-supplied credential (user-configured in settings)
+ *   2. Runtime API key from /api/config/credentials (legacy override)
+ *   3. Existing env/OAuth/keychain fallback chain
+ */
+function buildVercelProvider(resolved: ResolvedModel, modelId: string, role: string) {
+  const runtimeKey = getRuntimeApiKey();
+
+  if (resolved.providerKind === "openai-compatible") {
+    const apiKey =
+      (resolved.auth.type === "apiKey" ? resolved.auth.value : undefined) ||
+      runtimeKey ||
+      resolveOpenAIKey(role);
+    const openai = createOpenAI({
+      apiKey,
+      baseURL: resolved.baseUrl,
+      headers: resolved.headers,
+    });
+    // See note above on why we force .chat() instead of the Responses API.
+    return openai.chat(modelId);
+  }
+
+  // Anthropic — apiKey or oauthToken
+  if (resolved.auth.type === "oauthToken") {
+    const anthropic = createAnthropic({
+      authToken: resolved.auth.value,
+      headers: { "anthropic-beta": "oauth-2025-04-20", ...resolved.headers },
+      ...(resolved.baseUrl ? { baseURL: resolved.baseUrl } : {}),
+    });
+    return anthropic(modelId);
+  }
+
+  if (resolved.auth.type === "apiKey") {
+    const anthropic = createAnthropic({
+      apiKey: resolved.auth.value,
+      headers: resolved.headers,
+      ...(resolved.baseUrl ? { baseURL: resolved.baseUrl } : {}),
+    });
+    return anthropic(modelId);
+  }
+
+  // auth.type === "none" — fall back to legacy env/OAuth chain
+  const creds = resolveAnthropicCredentials();
+  const anthropic =
+    "apiKey" in creds
+      ? createAnthropic({
+          apiKey: creds.apiKey,
+          ...(resolved.baseUrl ? { baseURL: resolved.baseUrl } : {}),
+          headers: resolved.headers,
+        })
+      : createAnthropic({
+          authToken: creds.authToken,
+          headers: { "anthropic-beta": "oauth-2025-04-20", ...resolved.headers },
+          ...(resolved.baseUrl ? { baseURL: resolved.baseUrl } : {}),
+        });
+  return anthropic(modelId);
 }
 
 /** @deprecated Use getModel() instead */
