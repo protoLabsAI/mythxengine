@@ -29,7 +29,7 @@
 
 import { streamText } from "ai";
 import { z } from "zod";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { buildNarrativeSystemPrompt } from "./prompt";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
@@ -202,7 +202,7 @@ export async function POST(req: Request): Promise<Response> {
     );
 
     // Get the AI model
-    const model = getAnthropicModel();
+    const model = getModel(undefined, "scene-framer");
 
     // Stream narrative text — no tools registered
     const result = streamText({

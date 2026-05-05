@@ -6,7 +6,7 @@
  */
 
 import { getActManager } from "@/lib/sqlite-tool-context";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { generateText } from "ai";
 import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
@@ -46,7 +46,7 @@ export async function generateActSummary(
       return;
     }
 
-    const model = getAnthropicModel();
+    const model = getModel(undefined, "scene-framer");
     const { text: summaryJson } = await withSessionSpan(
       "act-summary:generate",
       sessionId,

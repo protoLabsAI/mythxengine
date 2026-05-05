@@ -15,7 +15,7 @@
 
 import { generateText } from "ai";
 import type { ToolContext } from "@mythxengine/types";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
 import { withSessionSpan } from "@mythxengine/agents";
@@ -246,7 +246,7 @@ async function generateNarrative(
   const window = getWindow(sessionId);
   const prompt = await buildNarrativePrompt(sessionId, triggeredBy, window, ctx);
 
-  const model = getAnthropicModel();
+  const model = getModel(undefined, "scene-framer");
 
   const { text } = await withSessionSpan(
     "narrator:generate",
