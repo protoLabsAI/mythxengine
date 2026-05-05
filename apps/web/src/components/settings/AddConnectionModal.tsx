@@ -78,6 +78,11 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
   const [oauthSource, setOauthSource] = React.useState<OAuthSource | "">("");
   const [showKey, setShowKey] = React.useState(false);
   const [fetch, setFetch] = React.useState<FetchState>({ status: "idle" });
+  // Schema-allowed indirection for credentials. We don't expose this in the
+  // form (no secret-store UI in v1), but if the user opens an existing
+  // ref-backed connection and clicks Save we must round-trip the value
+  // instead of silently stripping it.
+  const [editingApiKeyRef, setEditingApiKeyRef] = React.useState<string | undefined>(undefined);
   // Fingerprint of the inputs that were live during the last successful
   // `fetch`. If any provider-defining field changes after a successful
   // fetch, the live fingerprint diverges from this and Save re-locks —
@@ -100,6 +105,9 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
       setApiKey("apiKey" in editing && editing.apiKey ? editing.apiKey : "");
       setOauthSource(
         editing.kind === "anthropic-oauth" && editing.oauthSource ? editing.oauthSource : ""
+      );
+      setEditingApiKeyRef(
+        "apiKeyRef" in editing && editing.apiKeyRef ? editing.apiKeyRef : undefined
       );
       setFetch(
         editing.availableModels.length > 0
@@ -126,6 +134,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
       setOauthSource("");
       setFetch({ status: "idle" });
       setFetchedFingerprint(null);
+      setEditingApiKeyRef(undefined);
     }
     setShowKey(false);
   }, [open, editing]);
@@ -205,6 +214,11 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
     const enabled = editing?.enabled ?? true;
     const trimmedBase = baseUrl.trim() || undefined;
     const trimmedKey = apiKey.trim() || undefined;
+    // Schema docs: apiKeyRef is "ignored if apiKey is set", so a plaintext
+    // entry takes precedence and we drop the ref. With no plaintext entry,
+    // round-trip the editing value so opening + saving a ref-backed
+    // connection doesn't silently strip its credential.
+    const preservedApiKeyRef = trimmedKey ? undefined : editingApiKeyRef;
 
     let connection: Connection;
     if (kind === "anthropic-oauth") {
@@ -232,6 +246,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         name: name.trim(),
         baseUrl: persistedBase,
         apiKey: trimmedKey,
+        ...(preservedApiKeyRef ? { apiKeyRef: preservedApiKeyRef } : {}),
         availableModels: fetch.models,
         modelCapabilities: fetch.capabilities,
         enabled,
@@ -244,6 +259,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         name: name.trim(),
         baseUrl: trimmedBase,
         apiKey: trimmedKey,
+        ...(preservedApiKeyRef ? { apiKeyRef: preservedApiKeyRef } : {}),
         availableModels: fetch.models,
         modelCapabilities: fetch.capabilities,
         enabled,

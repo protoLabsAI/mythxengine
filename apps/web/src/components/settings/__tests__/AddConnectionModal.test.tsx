@@ -280,4 +280,64 @@ describe("AddConnectionModal", () => {
     // Save button label is "Save", not "Add"
     expect(screen.getByRole("button", { name: /^save$/i })).toBeInTheDocument();
   });
+
+  it("preserves apiKeyRef when editing a ref-backed connection", () => {
+    const onSubmit = vi.fn();
+    // No plaintext apiKey — credential lives behind apiKeyRef. The schema
+    // allows this for anthropic / openai-compatible. Without preservation
+    // the save path silently drops the ref and persists an unusable conn.
+    const existing: Connection = {
+      id: "c1",
+      kind: "openai-compatible",
+      name: "Vault Gateway",
+      baseUrl: "https://gateway.example/v1",
+      apiKeyRef: "vault://kv/llm/gateway",
+      availableModels: ["llama-3.3-70b"],
+      enabled: true,
+    };
+    render(
+      <AddConnectionModal open={true} onClose={() => {}} editing={existing} onSubmit={onSubmit} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    const submitted = onSubmit.mock.calls[0][0] as Connection;
+    if (submitted.kind === "openai-compatible") {
+      expect(submitted.apiKeyRef).toBe("vault://kv/llm/gateway");
+      expect(submitted.apiKey).toBeUndefined();
+    }
+  });
+
+  it("drops apiKeyRef in favor of a plaintext apiKey entered during edit", async () => {
+    const onSubmit = vi.fn();
+    const existing: Connection = {
+      id: "c1",
+      kind: "anthropic",
+      name: "Vault Anthropic",
+      apiKeyRef: "vault://kv/anthropic",
+      availableModels: ["claude-opus-4-7"],
+      enabled: true,
+    };
+    render(
+      <AddConnectionModal open={true} onClose={() => {}} editing={existing} onSubmit={onSubmit} />
+    );
+
+    // User pastes a plaintext key — schema docs: "ignored if apiKey is set",
+    // so the saved connection should carry apiKey only and drop the ref.
+    fireEvent.change(screen.getByPlaceholderText(/sk-/i), {
+      target: { value: "sk-new" },
+    });
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ models: ["claude-opus-4-7"], capabilities: {} })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+    await waitFor(() => expect(screen.getByText(/1 model found/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    const submitted = onSubmit.mock.calls[0][0] as Connection;
+    if (submitted.kind === "anthropic") {
+      expect(submitted.apiKey).toBe("sk-new");
+      expect(submitted.apiKeyRef).toBeUndefined();
+    }
+  });
 });

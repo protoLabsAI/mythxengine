@@ -32,6 +32,7 @@ import { z } from "zod";
 import { getModel } from "@/lib/ai-provider";
 import { buildNarrativeSystemPrompt } from "./prompt";
 import { getTelemetryConfig } from "@/lib/langfuse";
+import { isCredentialResolutionError } from "@/server/llm/credential-error";
 
 // ---------------------------------------------------------------------------
 // Request validation
@@ -218,11 +219,7 @@ export async function POST(req: Request): Promise<Response> {
     console.error("[/api/narrative] Error:", error);
 
     const message = error instanceof Error ? error.message : "Unknown error";
-    const isCredentialError =
-      message.startsWith("[ai-provider] No ") ||
-      message.includes("ANTHROPIC_API_KEY") ||
-      message.includes("OPENAI_API_KEY");
-    const status = isCredentialError ? 503 : 500;
+    const status = isCredentialResolutionError(message) ? 503 : 500;
 
     return new Response(JSON.stringify({ error: message }), {
       status,
