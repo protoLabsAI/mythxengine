@@ -74,7 +74,27 @@ fn main() {
                 .env("RPG_MCP_DATA_DIR", data_dir.to_string_lossy().as_ref())
                 .env("NODE_ENV", "production");
 
-            let (_rx, child) = sidecar.spawn().expect("failed to spawn bun sidecar");
+            let (mut rx, child) = sidecar.spawn().expect("failed to spawn bun sidecar");
+
+            // Forward Bun's stdout/stderr to our stderr so failures are
+            // visible when the user runs the app from a terminal.
+            tauri::async_runtime::spawn(async move {
+                use tauri_plugin_shell::process::CommandEvent;
+                while let Some(event) = rx.recv().await {
+                    match event {
+                        CommandEvent::Stdout(line) => {
+                            eprintln!("[bun] {}", String::from_utf8_lossy(&line));
+                        }
+                        CommandEvent::Stderr(line) => {
+                            eprintln!("[bun:err] {}", String::from_utf8_lossy(&line));
+                        }
+                        CommandEvent::Terminated(payload) => {
+                            eprintln!("[bun] sidecar exited with {:?}", payload.code);
+                        }
+                        _ => {}
+                    }
+                }
+            });
 
             handle
                 .state::<Arc<Mutex<SidecarState>>>()

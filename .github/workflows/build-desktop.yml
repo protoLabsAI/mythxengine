@@ -82,7 +82,13 @@ jobs:
           # set to the monorepo root, server.js lives at
           # .next/standalone/apps/web/server.js — preserve that nesting so
           # Node's require() walks up to the hoisted node_modules.
-          cp -R "$WEB/.next/standalone/." "$DEST/"
+          #
+          # The -L flag dereferences symlinks. Tauri's resources bundler
+          # strips directories that contain only symlinks (which is how
+          # pnpm-managed standalone bundles structure apps/web/node_modules).
+          # Following the symlinks turns them into real directory copies
+          # so the bundled tree is fully self-contained.
+          cp -RL "$WEB/.next/standalone/." "$DEST/"
 
           # Static assets must live alongside server.js (i.e. inside the
           # nested apps/web/) for Next.js's static handler to find them.
