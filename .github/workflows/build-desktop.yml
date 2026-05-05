@@ -59,6 +59,15 @@ jobs:
           unzip -p bun-x64.zip bun-darwin-x64/bun > apps/desktop/src-tauri/binaries/bun-x86_64-apple-darwin
           chmod +x apps/desktop/src-tauri/binaries/bun-x86_64-apple-darwin
 
+          # Universal — Tauri's `--target universal-apple-darwin` looks for
+          # a single `<name>-universal-apple-darwin` binary, not the two
+          # arch-specific ones. Combine via lipo.
+          lipo -create \
+            apps/desktop/src-tauri/binaries/bun-aarch64-apple-darwin \
+            apps/desktop/src-tauri/binaries/bun-x86_64-apple-darwin \
+            -output apps/desktop/src-tauri/binaries/bun-universal-apple-darwin
+          chmod +x apps/desktop/src-tauri/binaries/bun-universal-apple-darwin
+
       - name: Build Next.js standalone server
         run: |
           # Produce the standalone server bundle
