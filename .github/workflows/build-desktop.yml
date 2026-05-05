@@ -67,6 +67,7 @@ jobs:
           WEB=apps/web
           DEST=apps/desktop/src-tauri/resources/server
           rm -rf "$DEST"
+          mkdir -p "$DEST"
 
           # Copy the standalone server output
           cp -R "$WEB/.next/standalone/." "$DEST/"
