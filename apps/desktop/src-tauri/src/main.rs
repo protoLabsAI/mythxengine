@@ -22,23 +22,36 @@ fn main() {
             let handle = app.handle().clone();
 
             // Resolve the bundled server.js path inside the app resource dir.
-            // Next.js standalone preserves the monorepo path (apps/web/) so the
-            // hoisted node_modules at the root resolves correctly via require().
+            // tauri.conf.json bundles `resources/server/` as an array entry,
+            // which preserves directory structure under
+            // Contents/Resources/resources/server/. Next.js standalone keeps
+            // the monorepo path (apps/web/server.js) so Node's require chain
+            // walks up to the hoisted node_modules.
             let resource_dir = app
                 .path()
                 .resource_dir()
                 .expect("could not resolve resource dir");
             let server_js = resource_dir
+                .join("resources")
                 .join("server")
                 .join("apps")
                 .join("web")
                 .join("server.js");
             if !server_js.is_file() {
-                return Err(format!(
-                    "bundled server entrypoint missing: {}",
+                eprintln!(
+                    "[mythx] bundled server.js missing at {}",
                     server_js.display()
-                )
-                .into());
+                );
+                eprintln!("[mythx] resource_dir = {}", resource_dir.display());
+                if let Ok(entries) = std::fs::read_dir(&resource_dir) {
+                    eprintln!("[mythx] resource_dir contents:");
+                    for e in entries.flatten() {
+                        eprintln!("  - {}", e.path().display());
+                    }
+                }
+                return Err(
+                    format!("bundled server entrypoint missing: {}", server_js.display()).into(),
+                );
             }
 
             // Data dir: use the OS-appropriate app data dir so each user
