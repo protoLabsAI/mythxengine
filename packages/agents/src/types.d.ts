@@ -197,3 +197,10 @@ export declare function startChatTurnSpan(
 };
 
 export declare function endChatTurnSpan(span: Span, result: "ok" | unknown): void;
+
+export declare function withSessionSpan<T>(
+  name: string,
+  sessionId: string,
+  attrs: Attributes,
+  fn: () => Promise<T>
+): Promise<T>;

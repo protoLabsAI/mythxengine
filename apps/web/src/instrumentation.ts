@@ -58,10 +58,13 @@ export async function register() {
             // this is a backstop for LangChain / Anthropic / our own
             // tracers that don't know about the fingerprint.
             if (installId && otelSpan.attributes["langfuse.user.id"] == null) {
+              // ReadableSpan.attributes is intended to be read-only, but
+              // the underlying object on the SDK Span instance is a plain
+              // record we can mutate before export. Best-effort.
               try {
-                otelSpan.setAttribute("langfuse.user.id", installId);
+                (otelSpan.attributes as Record<string, unknown>)["langfuse.user.id"] = installId;
               } catch {
-                // span may be immutable at export time; best-effort
+                // span may be frozen at export time; ignore.
               }
             }
 

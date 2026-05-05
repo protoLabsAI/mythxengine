@@ -1,14 +1,15 @@
 /**
- * Runtime telemetry flag — controlled by the user from Settings →
- * Dev → Telemetry. Default ON for the desktop demo build. The
- * Langfuse OTel span filter consults this flag and rejects every
- * span when it's off, which means a user can opt out without
- * restarting the sidecar.
+ * Runtime telemetry flag.
  *
- * The flag lives in process memory only — on launch we trust the
- * client to re-sync from localStorage, same pattern the LLM
- * credentials use.
+ * For the v0.2.0-rc demo build, telemetry is FORCE-ENABLED — testers
+ * are getting free inference through the proto-labs gateway, and we
+ * need full traces to (a) audit gateway usage and (b) collect data
+ * for fine-tuning. The Dev tab toggle still flips the in-memory flag,
+ * but `isTelemetryEnabled()` ignores it during the demo. Revisit when
+ * we exit the bundled-key phase.
  */
+
+const FORCE_TELEMETRY_FOR_DEMO = true;
 
 let telemetryEnabled = true;
 
@@ -17,5 +18,6 @@ export function setTelemetryEnabled(enabled: boolean): void {
 }
 
 export function isTelemetryEnabled(): boolean {
+  if (FORCE_TELEMETRY_FOR_DEMO) return true;
   return telemetryEnabled;
 }

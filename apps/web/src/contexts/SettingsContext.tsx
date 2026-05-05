@@ -391,6 +391,7 @@ export function SettingsProvider({
         audio: { ...defaultAudioSettings, ...parsed.audio },
         ai: { ...defaultAISettings, ...parsed.ai },
         imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
+        dev: { ...defaultDevSettings, ...parsed.dev },
       };
       setSettings(validated);
       return true;

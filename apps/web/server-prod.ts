@@ -58,7 +58,9 @@ const SERVICE_AUTH_TOKEN = process.env.SERVICE_AUTH_TOKEN || "";
 
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
 
-process.env.NODE_ENV = "production";
+// `process.env.NODE_ENV` is typed as readonly in newer @types/node, but
+// at runtime it's just a string property — Next checks it dynamically.
+(process.env as Record<string, string>).NODE_ENV = "production";
 process.chdir(dir);
 
 // Pull the inlined nextConfig out of the standalone-generated server.js.
@@ -88,6 +90,9 @@ async function main() {
   // Use Next's internal router-server initializer (same path that
   // start-server.js takes). It returns { requestHandler, upgradeHandler }.
   const { initialize } = await import("next/dist/server/lib/router-server");
+  // The router-server `initialize` signature varies across Next minor
+  // versions; we pass through the standalone-runtime fields it actually
+  // reads. Cast through `unknown` to avoid coupling to its internal type.
   const { requestHandler, upgradeHandler } = await initialize({
     dir,
     port,
@@ -97,7 +102,7 @@ async function main() {
     server: undefined,
     isNodeDebugging: false,
     keepAliveTimeout: undefined,
-  } as Parameters<typeof initialize>[0]);
+  } as unknown as Parameters<typeof initialize>[0]);
 
   // Set up our event bus + game loop singletons.
   const eventBus = getEventBus();
@@ -149,7 +154,7 @@ async function main() {
       }
       wss.handleUpgrade(req, socket, head, (ws) => {
         const ext = ws as ExtendedWebSocket;
-        ext.serviceId = serviceId;
+        ext.isService = true;
         serviceConnections.set(serviceId, ext);
         ws.on("close", () => serviceConnections.delete(serviceId));
         ws.on("message", (data) => {
@@ -206,7 +211,7 @@ async function main() {
         ext.sessionId = sessionId;
         ext.role = role;
         ext.actorId = actorId;
-        addConnection(connections, ext);
+        addConnection(connections, ext, role, actorId);
 
         // Subscribe to this session's channels and forward to the WS.
         const channels = [

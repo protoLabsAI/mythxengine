@@ -36,7 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
             tagline?: string;
             aesthetic?: { tone?: string; themes?: string[] };
           };
-          archetypes?: Array<{ id: string; name: string; tagline?: string }>;
+          archetypes?: Record<string, { id: string; name: string; tagline?: string }>;
         };
         // Try seed first, fall back to meta (different world pack formats)
         const seed = compiled.seed;

@@ -20,6 +20,8 @@ import { getRuntimeApiKey, getRuntimeModel, getRuntimeBaseUrl } from "@/server/c
 /** Default model for gameplay chat */
 const DEFAULT_MODEL = "claude-sonnet-4-6";
 
+let loggedProvider = false;
+
 /**
  * Resolve Anthropic API credentials using a fallback chain:
  * 1. ANTHROPIC_API_KEY environment variable

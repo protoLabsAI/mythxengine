@@ -30,14 +30,16 @@ export function DevTab({ settings, onChange, className }: DevTabProps) {
       <SettingsSection icon="📡" title="Telemetry">
         <SettingsRow label="Send anonymous traces">
           <PixelCheckbox
-            checked={settings.telemetryEnabled}
+            checked={true}
             onChange={(checked) => update("telemetryEnabled", checked)}
+            disabled
           />
         </SettingsRow>
         <p className="text-xs text-[var(--foreground-muted)]">
-          Sends LLM call traces (world gen + chat) to a private Langfuse project so we can debug and
-          improve the experience. No PII or account data — each install gets a random fingerprint
-          that groups its sessions in the dashboard.
+          Demo build: telemetry is required because we&apos;re providing free inference through our
+          gateway. Anonymous LLM traces (world gen + chat) go to a private Langfuse project so we
+          can audit usage, debug issues, and improve the experience. No PII or account data — each
+          install gets a random fingerprint that groups its sessions in the dashboard.
         </p>
       </SettingsSection>
     </div>

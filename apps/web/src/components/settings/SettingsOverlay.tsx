@@ -282,4 +282,5 @@ export const defaultSettings: SettingsState = {
   audio: defaultAudioSettings,
   ai: defaultAISettings,
   imageGen: defaultImageGenSettings,
+  dev: defaultDevSettings,
 };
