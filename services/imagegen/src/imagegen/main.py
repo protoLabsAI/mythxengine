@@ -5,6 +5,7 @@ No local GPU, no SDXL pipeline — all generation via pixelgen.
 """
 
 import asyncio
+import base64
 import ipaddress
 import logging
 import os
@@ -89,14 +90,23 @@ class ImageGenService:
         self.queue = RequestQueue(max_size=self.config.max_queue_size)
         self.uploader = PayloadUploader(self.config)
 
-        # pixelgen is required — no fallback
-        self._pixelgen_url = os.environ.get("PIXELGEN_URL")
-        if not self._pixelgen_url:
-            raise RuntimeError(
-                "PIXELGEN_URL environment variable is required. "
-                "Set it to the pixelgen microservice URL (e.g. http://localhost:7863)"
+        # Image backend — OpenAI-compat gateway takes priority over direct pixelgen.
+        if self.config.image_api_url:
+            self._image_api_url = self.config.image_api_url
+            self._image_model = self.config.image_model
+            self._image_api_key = self.config.image_api_key
+            self._pixelgen_url = None
+            logger.info(
+                f"Using OpenAI-compat image API: {self._image_api_url} "
+                f"(model={self._image_model})"
             )
-        logger.info(f"Using pixelgen service: {self._pixelgen_url}")
+        else:
+            pixelgen_url = os.environ.get("PIXELGEN_URL", "http://localhost:7863")
+            self._pixelgen_url = pixelgen_url
+            self._image_api_url = None
+            self._image_model = None
+            self._image_api_key = None
+            logger.info(f"Using pixelgen direct: {self._pixelgen_url}")
 
         # Build trusted hostname set from payload_url
         self._trusted_hosts: set[str] = set()
@@ -197,36 +207,47 @@ class ImageGenService:
                 message="Generating via pixelgen...",
             )
 
-            # Build request payload
-            params = {
-                "prompt": payload.prompt,
-                "negative_prompt": payload.negativePrompt,
-                "width": payload.width,
-                "height": payload.height,
-                "steps": payload.steps,
-                "cfg_scale": payload.cfgScale,
-                "seed": payload.seed,
-                "quality": payload.quality.value,
-                "pixel_cleanup": payload.pixelCleanup,
-                "upscale_factor": payload.pixelUpscale,
-            }
-
-            # Call pixelgen microservice
             async with httpx.AsyncClient(timeout=120.0) as client:
-                response = await client.post(
-                    f"{self._pixelgen_url}/generate",
-                    json=params,
-                )
-                response.raise_for_status()
-
-            # Extract metadata from headers
-            seed = int(response.headers.get("X-Seed", payload.seed or 0))
-            generation_time_ms = int(
-                response.headers.get("X-Generation-Time-Ms", 0)
-            )
-
-            # Create PIL Image from response bytes
-            image = Image.open(BytesIO(response.content))
+                if self._image_api_url:
+                    # OpenAI-compatible path (gateway or pixelgen /v1/images/generations)
+                    resp = await client.post(
+                        f"{self._image_api_url}/v1/images/generations",
+                        json={
+                            "model": self._image_model,
+                            "prompt": payload.prompt,
+                            "n": 1,
+                            "size": f"{payload.width}x{payload.height}",
+                            "response_format": "b64_json",
+                        },
+                        headers={"Authorization": f"Bearer {self._image_api_key}"},
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
+                    png_bytes = base64.b64decode(data["data"][0]["b64_json"])
+                    image = Image.open(BytesIO(png_bytes))
+                    seed = int(payload.seed or 0)
+                    generation_time_ms = 0
+                else:
+                    # Direct pixelgen path
+                    resp = await client.post(
+                        f"{self._pixelgen_url}/generate",
+                        json={
+                            "prompt": payload.prompt,
+                            "negative_prompt": payload.negativePrompt,
+                            "width": payload.width,
+                            "height": payload.height,
+                            "steps": payload.steps,
+                            "cfg_scale": payload.cfgScale,
+                            "seed": payload.seed,
+                            "quality": payload.quality.value,
+                            "pixel_cleanup": payload.pixelCleanup,
+                            "upscale_factor": payload.pixelUpscale,
+                        },
+                    )
+                    resp.raise_for_status()
+                    seed = int(resp.headers.get("X-Seed", payload.seed or 0))
+                    generation_time_ms = int(resp.headers.get("X-Generation-Time-Ms", 0))
+                    image = Image.open(BytesIO(resp.content))
 
             # Upload to PayloadCMS
             await self._send_progress(

@@ -4,6 +4,7 @@ Wraps the optimized SDXL + Lightning LoRA + Tiny VAE pipeline with
 pixel art cleanup post-processing.
 """
 
+import base64
 import io
 import logging
 import os
@@ -178,6 +179,48 @@ async def generate_img2img(
         max_colors=max_colors, upscale_factor=upscale_factor,
     )
     return _build_image_response(result_image, result_seed, gen_time_ms, req_proxy)
+
+
+class OpenAIImageRequest(BaseModel):
+    model: str = "pixel-art"
+    prompt: str
+    n: int = 1
+    size: str = "1024x768"
+    quality: str = "standard"
+    style: str = "vivid"
+    response_format: str = "b64_json"
+
+
+@app.post("/images/generations")
+@app.post("/v1/images/generations")
+async def openai_images_generations(req: OpenAIImageRequest):
+    """OpenAI-compatible image generation — drop-in for any client targeting /v1/images/generations."""
+    try:
+        w_str, h_str = req.size.split("x")
+        width, height = int(w_str), int(h_str)
+    except (ValueError, AttributeError):
+        width, height = 1024, 768
+
+    logger.info(f"OpenAI generate: prompt={req.prompt!r}, size={req.size}")
+
+    image, seed, gen_time_ms = pipeline.generate(
+        prompt=req.prompt,
+        negative_prompt=None,
+        width=width,
+        height=height,
+        steps=4,
+        cfg_scale=1.5,
+        seed=None,
+    )
+
+    # Pixel cleanup always on in OpenAI compat mode
+    image, _ = cleanup_pixel_art(image, reduce_palette=True, max_colors=64, upscale_factor=4)
+
+    b64 = base64.b64encode(_image_to_png_bytes(image)).decode()
+    return {
+        "created": int(time.time()),
+        "data": [{"b64_json": b64}],
+    }
 
 
 @app.post("/cleanup")

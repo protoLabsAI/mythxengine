@@ -58,9 +58,21 @@ class Config:
         default_factory=lambda: os.getenv("PAYLOAD_API_KEY", "")
     )
 
-    # Pixelgen microservice
+    # Pixelgen microservice (direct custom API)
     pixelgen_url: str = field(
         default_factory=lambda: os.environ.get("PIXELGEN_URL", "http://localhost:7863")
+    )
+
+    # OpenAI-compatible image API (gateway or any /v1/images/generations endpoint).
+    # When set, overrides pixelgen_url and uses the standard OpenAI image format.
+    image_api_url: str | None = field(
+        default_factory=lambda: os.environ.get("IMAGE_API_URL")
+    )
+    image_model: str = field(
+        default_factory=lambda: os.environ.get("IMAGE_MODEL", "pixel-art")
+    )
+    image_api_key: str = field(
+        default_factory=lambda: os.environ.get("IMAGE_API_KEY", "none")
     )
 
     # Queue settings
