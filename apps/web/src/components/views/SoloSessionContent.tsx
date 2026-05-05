@@ -88,10 +88,17 @@ function HostSessionContent({
   characterId: cookieCharId,
 }: SoloSessionContentProps & { characterId?: string }) {
   const { state } = useGameState();
-  const resolvedWorldId = state.worldPackId ?? worldId ?? "solo";
+  // No string fallback — "solo" used to be the sentinel here and it
+  // leaked into `/api/chat` as a literal worldPackId, breaking
+  // world-summary lookups. If neither the URL (joined-via-/world
+  // route) nor the hydrated session state has it, we render a loader
+  // below until state arrives. The empty-string passed to useRpgAgent
+  // surfaces a validationError, but no chat call ever fires while
+  // we're showing the loader.
+  const resolvedWorldId = state.worldPackId ?? worldId ?? null;
   const { sendMessage, messages, isStreaming, status, stop, addToolOutput } = useRpgAgent(
     sessionId,
-    resolvedWorldId
+    resolvedWorldId ?? ""
   );
   const { publish } = useEventBusContext();
   const [started, setStarted] = useState(false);
@@ -123,6 +130,14 @@ function HostSessionContent({
 
   if (state.isLoading) return <LoadingState message="Loading session..." />;
   if (state.error) return <ErrorState message="Failed to load session" detail={state.error} />;
+  if (!resolvedWorldId) {
+    return (
+      <ErrorState
+        message="Session has no world"
+        detail="This session was created without a world pack. Pick a world before starting."
+      />
+    );
+  }
 
   const playerCharacter = cookieCharId
     ? (state.characters.find((c) => c.id === cookieCharId) ?? state.characters[0])
