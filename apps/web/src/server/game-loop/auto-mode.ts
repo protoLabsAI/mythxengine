@@ -20,6 +20,7 @@ import { getEventBus, Channels, createEvent } from "../eventBus";
 import { getGameLoopContext } from "./context";
 import { getToolRegistry } from "./registry";
 import { getTelemetryConfig } from "@/lib/langfuse";
+import { withSessionSpan } from "@mythxengine/agents";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -224,13 +225,15 @@ export async function decideNextAction(sessionId: string, ctx: ToolContext): Pro
 
   const model = getAnthropicModel();
 
-  const { object } = await generateObject({
-    model,
-    schema: DecisionSchema,
-    prompt,
-    maxOutputTokens: 512,
-    ...getTelemetryConfig("auto-mode", { sessionId }),
-  });
+  const { object } = await withSessionSpan("auto-mode:decide", sessionId, {}, () =>
+    generateObject({
+      model,
+      schema: DecisionSchema,
+      prompt,
+      maxOutputTokens: 512,
+      ...getTelemetryConfig("auto-mode", { sessionId }),
+    })
+  );
 
   // Ensure sessionId is always present in the input
   return {

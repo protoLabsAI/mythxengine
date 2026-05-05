@@ -9,6 +9,7 @@
 import { generateObject } from "ai";
 import { z } from "zod";
 import { getModel } from "@/lib/ai-provider";
+import { withSessionSpan } from "@mythxengine/agents";
 
 export interface CompanionDecisionOptions {
   sessionId: string;
@@ -46,22 +47,33 @@ const CompanionDecisionSchema = z.object({
 export async function getCompanionDecision(
   opts: CompanionDecisionOptions
 ): Promise<CompanionDecision> {
-  const model = getModel("claude-haiku-4-5", "ai-player");
+  // The "ai-player" role maps to the fast tier; let the tier config
+  // choose the model (gateway-friendly).
+  const model = getModel(undefined, "ai-player");
 
   try {
-    const { object } = await generateObject({
-      model,
-      schema: CompanionDecisionSchema,
-      prompt: buildCompanionPrompt(opts),
-      maxOutputTokens: 500,
-      providerOptions: {
-        anthropic: {
-          thinking: { type: "disabled" },
-        },
+    return await withSessionSpan(
+      "ai-companion:decide",
+      opts.sessionId,
+      {
+        "ai_companion.character_id": opts.characterId ?? "",
+        "ai_companion.character_name": opts.characterName ?? "",
       },
-    });
-
-    return object;
+      async () => {
+        const { object } = await generateObject({
+          model,
+          schema: CompanionDecisionSchema,
+          prompt: buildCompanionPrompt(opts),
+          maxOutputTokens: 500,
+          providerOptions: {
+            anthropic: {
+              thinking: { type: "disabled" },
+            },
+          },
+        });
+        return object;
+      }
+    );
   } catch (err) {
     // Fallback: if JSON parse fails (truncated output, malformed response),
     // return a safe default action based on playstyle

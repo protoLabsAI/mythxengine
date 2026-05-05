@@ -6,10 +6,12 @@
 
 let runtimeApiKey: string | null = null;
 let runtimeModel: string | null = null;
+let runtimeBaseUrl: string | null = null;
 
-export function setRuntimeCredentials(apiKey: string, model?: string): void {
+export function setRuntimeCredentials(apiKey: string, model?: string, baseUrl?: string): void {
   runtimeApiKey = apiKey || null;
   runtimeModel = model || null;
+  runtimeBaseUrl = baseUrl || null;
 }
 
 export function getRuntimeApiKey(): string | null {
@@ -18,4 +20,8 @@ export function getRuntimeApiKey(): string | null {
 
 export function getRuntimeModel(): string | null {
   return runtimeModel;
+}
+
+export function getRuntimeBaseUrl(): string | null {
+  return runtimeBaseUrl;
 }

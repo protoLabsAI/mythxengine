@@ -26,6 +26,38 @@
 @source "../../../../packages/mythx-theme/src/**/*.{ts,tsx,js,jsx}";
 
 /* ============================================
+   Tauri window drag regions (macOS WKWebView)
+   ============================================
+   tauri.conf.json sets titleBarStyle: "Overlay" — there's no native
+   title bar to grab, so we declare drag regions in CSS. WKWebView
+   honors `-webkit-app-region` natively (no Tauri IPC needed).
+
+   `.app-drag` — region is a drag handle (mousedown moves the window).
+   `.app-no-drag` — opt-out for interactive children. */
+.app-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.app-no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+/* Interactive elements default to no-drag so they receive clicks even
+   when nested inside a drag region. */
+button,
+a,
+input,
+select,
+textarea,
+[role="button"],
+[role="link"],
+[role="textbox"],
+[contenteditable="true"] {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* ============================================
    Typography Scale (CSS custom properties)
    Defaults to "md" scale. Updated by JS on load.
    ============================================ */

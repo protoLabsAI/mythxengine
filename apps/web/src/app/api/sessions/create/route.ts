@@ -129,7 +129,7 @@ export async function POST(request: Request) {
       gmPlayerId,
       name,
     });
-    setSessionCookie(response, token);
+    setSessionCookie(response, token, request);
     return response;
   } catch (err) {
     console.error("[/api/sessions/create] Error:", err);

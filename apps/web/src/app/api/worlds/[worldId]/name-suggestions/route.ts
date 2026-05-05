@@ -58,9 +58,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           ].filter(Boolean);
           if (parts.length > 0) worldContext = parts.join(", ");
         }
-        // Resolve archetype name if provided
+        // Resolve archetype name if provided. WorldContentPackSchema
+        // stores archetypes as `z.record(...)` (id-keyed object), so a
+        // direct lookup beats Object.values + find.
         if (archetypeId && compiled.archetypes) {
-          const arch = compiled.archetypes.find((a) => a.id === archetypeId);
+          const arch = compiled.archetypes[archetypeId];
           if (arch) {
             archetypeContext = ` The character is a ${arch.name}${arch.tagline ? ` (${arch.tagline})` : ""}.`;
           }
@@ -70,7 +72,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       console.warn(`[name-suggestions] Failed to load world context for ${worldId}:`, e);
     }
 
-    const model = getAnthropicModel("claude-haiku-4-5-20251001");
+    // Let the configured tier (fast) pick the model — works with the
+    // proto-labs gateway and any user-supplied OpenAI-compatible URL.
+    const model = getAnthropicModel();
 
     const { object } = await generateObject({
       model,

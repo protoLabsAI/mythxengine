@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { useHotkey } from "@/hooks/use-hotkey";
-import { useUser } from "@/hooks/use-user";
 import { useSettings } from "@/contexts/SettingsContext";
 import { SettingsOverlay } from "./SettingsOverlay";
 import type { SessionInfo } from "./tabs/SessionTab";
@@ -24,7 +24,7 @@ export interface SettingsHotkeyProviderProps {
 
 interface SettingsHotkeyContextValue {
   /** Open the settings overlay */
-  openSettings: (initialTab?: "display" | "audio" | "session" | "ai" | "imagegen") => void;
+  openSettings: (initialTab?: "display" | "audio" | "session" | "ai" | "imagegen" | "dev") => void;
   /** Close the settings overlay */
   closeSettings: () => void;
   /** Whether settings overlay is open */
@@ -65,25 +65,23 @@ export function SettingsHotkeyProvider({
 }: SettingsHotkeyProviderProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [initialTab, setInitialTab] = React.useState<
-    "display" | "audio" | "session" | "ai" | "imagegen"
+    "display" | "audio" | "session" | "ai" | "imagegen" | "dev"
   >("display");
   const settingsSnapshotRef = React.useRef<typeof settings | null>(null);
-
-  // Get user role
-  const { isAdmin, isLoading: userLoading } = useUser();
 
   // Get settings context
   const { settings, updateSettings, updateDisplay, resetToDefaults } = useSettings();
 
   // Open settings handler — snapshot current settings for Cancel restore
   const openSettings = React.useCallback(
-    (tab?: "display" | "audio" | "session" | "ai" | "imagegen") => {
+    (tab?: "display" | "audio" | "session" | "ai" | "imagegen" | "dev") => {
       if (tab) setInitialTab(tab);
       settingsSnapshotRef.current = {
         display: { ...settings.display },
         audio: { ...settings.audio },
         ai: { ...settings.ai },
         imageGen: { ...settings.imageGen },
+        dev: { ...settings.dev },
       };
       setIsOpen(true);
     },
@@ -105,6 +103,17 @@ export function SettingsHotkeyProvider({
 
   // Escape to close (handled in SettingsOverlay, but also here for safety)
   useHotkey({ key: "Escape", enabled: isOpen }, closeSettings);
+
+  // Escape on non-home pages opens the settings overlay — gives the
+  // user a quick "pause menu" affordance from anywhere in the app.
+  // Home page intentionally skips this so ESC doesn't fight the title
+  // screen's keyboard navigation.
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  useHotkey(
+    { key: "Escape", enabled: !disabled && !isOpen && !isHome },
+    React.useCallback(() => openSettings(), [openSettings])
+  );
 
   // Handle save — clear snapshot so close doesn't restore
   const handleSave = React.useCallback(
@@ -129,16 +138,15 @@ export function SettingsHotkeyProvider({
     onResetDefaults?.();
   }, [resetToDefaults, onResetDefaults]);
 
-  // Determine hidden tabs based on role
-  // Non-admins cannot see AI Config (serious config)
-  const hiddenTabs = React.useMemo(() => {
-    const hidden: Array<"display" | "audio" | "session" | "ai" | "imagegen"> = [];
-    if (!isAdmin && !userLoading) {
-      hidden.push("ai");
-      hidden.push("imagegen");
-    }
-    return hidden;
-  }, [isAdmin, userLoading]);
+  // No role-based gating — the desktop build is the developer surface
+  // (gated by NEXT_PUBLIC_FEATURE_DEV at the menu level), and the
+  // future user-test web variant will rely on the FEATURE_DEV flag
+  // rather than Payload roles. AI Config + Image Gen + Dev are always
+  // visible here; we only honor an explicit `hiddenTabs` override
+  // passed in by the caller.
+  const hiddenTabs = React.useMemo<
+    Array<"display" | "audio" | "session" | "ai" | "imagegen" | "dev">
+  >(() => [], []);
 
   const contextValue = React.useMemo<SettingsHotkeyContextValue>(
     () => ({

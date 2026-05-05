@@ -83,6 +83,23 @@ export interface AISettings {
   apiKey: string;
   /** Model override — empty string means use server default from llm-config.json */
   modelOverride: string;
+  /** Gateway base URL (OpenAI-compatible). Defaults to the proto-labs gateway. */
+  baseUrl: string;
+}
+
+/**
+ * Developer-facing settings — debug toggles, telemetry opt-out, etc.
+ * Lives in its own slot so a future "Reset Dev defaults" button doesn't
+ * touch user-facing settings (display, audio, etc.).
+ */
+export interface DevSettings {
+  /**
+   * Anonymous usage telemetry (Langfuse traces of world gen + chat).
+   * On by default for the demo build. When off, the OTel span filter
+   * rejects every span at export time — no network calls, no spans
+   * cached, no fingerprint sent.
+   */
+  telemetryEnabled: boolean;
 }
 
 /**
@@ -93,6 +110,7 @@ export interface SettingsState {
   audio: AudioSettings;
   ai: AISettings;
   imageGen: ImageGenSettings;
+  dev: DevSettings;
 }
 
 /**
@@ -111,6 +129,8 @@ export interface SettingsContextValue {
   updateAI: (updates: Partial<AISettings>) => void;
   /** Update image generation settings */
   updateImageGen: (updates: Partial<ImageGenSettings>) => void;
+  /** Update developer settings (telemetry toggle, etc.) */
+  updateDev: (updates: Partial<DevSettings>) => void;
   /** Update all settings at once */
   updateSettings: (updates: Partial<SettingsState>) => void;
   /** Reset all settings to defaults */
@@ -149,6 +169,7 @@ export const defaultAISettings: AISettings = {
   agentMode: "assist",
   apiKey: "",
   modelOverride: "",
+  baseUrl: "https://api.proto-labs.ai/v1",
 };
 
 export const defaultImageGenSettings: ImageGenSettings = {
@@ -160,11 +181,16 @@ export const defaultImageGenSettings: ImageGenSettings = {
   upscaleFactor: 4,
 };
 
+export const defaultDevSettings: DevSettings = {
+  telemetryEnabled: true,
+};
+
 export const defaultSettings: SettingsState = {
   display: defaultDisplaySettings,
   audio: defaultAudioSettings,
   ai: defaultAISettings,
   imageGen: defaultImageGenSettings,
+  dev: defaultDevSettings,
 };
 
 // ============================================================================
@@ -187,6 +213,7 @@ function loadFromStorage(): SettingsState | null {
       audio: { ...defaultAudioSettings, ...parsed.audio },
       ai: { ...defaultAISettings, ...parsed.ai },
       imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
+      dev: { ...defaultDevSettings, ...parsed.dev },
     };
   } catch {
     return null;
@@ -245,6 +272,7 @@ export function SettingsProvider({
     audio: { ...defaultAudioSettings, ...initialSettings?.audio },
     ai: { ...defaultAISettings, ...initialSettings?.ai },
     imageGen: { ...defaultImageGenSettings, ...initialSettings?.imageGen },
+    dev: { ...defaultDevSettings, ...initialSettings?.dev },
   }));
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -271,16 +299,16 @@ export function SettingsProvider({
     }
   }, [settings.display.theme, isLoaded, onThemeChange]);
 
-  // Sync API key + model to the local server so ai-provider.ts can use them.
+  // Sync API key + model + baseUrl to the local server so ai-provider.ts can use them.
   useEffect(() => {
     if (!isLoaded) return;
-    const { apiKey, modelOverride } = settings.ai;
+    const { apiKey, modelOverride, baseUrl } = settings.ai;
     fetch("/api/config/credentials", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ apiKey, model: modelOverride }),
+      body: JSON.stringify({ apiKey, model: modelOverride, baseUrl }),
     }).catch(() => {});
-  }, [isLoaded, settings.ai.apiKey, settings.ai.modelOverride]);
+  }, [isLoaded, settings.ai.apiKey, settings.ai.modelOverride, settings.ai.baseUrl]);
 
   // Sync image gen config to the local server so entity-image-gen.ts can use it.
   useEffect(() => {
@@ -291,6 +319,16 @@ export function SettingsProvider({
       body: JSON.stringify(settings.imageGen),
     }).catch(() => {});
   }, [isLoaded, settings.imageGen]);
+
+  // Sync telemetry toggle to the runtime flag the OTel filter reads.
+  useEffect(() => {
+    if (!isLoaded) return;
+    fetch("/api/config/telemetry", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: settings.dev.telemetryEnabled }),
+    }).catch(() => {});
+  }, [isLoaded, settings.dev.telemetryEnabled]);
 
   const updateDisplay = useCallback((updates: Partial<DisplaySettings>) => {
     setSettings((prev) => ({
@@ -320,12 +358,20 @@ export function SettingsProvider({
     }));
   }, []);
 
+  const updateDev = useCallback((updates: Partial<DevSettings>) => {
+    setSettings((prev) => ({
+      ...prev,
+      dev: { ...prev.dev, ...updates },
+    }));
+  }, []);
+
   const updateSettings = useCallback((updates: Partial<SettingsState>) => {
     setSettings((prev) => ({
       display: { ...prev.display, ...updates.display },
       audio: { ...prev.audio, ...updates.audio },
       ai: { ...prev.ai, ...updates.ai },
       imageGen: { ...prev.imageGen, ...updates.imageGen },
+      dev: { ...prev.dev, ...updates.dev },
     }));
   }, []);
 
@@ -361,6 +407,7 @@ export function SettingsProvider({
       updateAudio,
       updateAI,
       updateImageGen,
+      updateDev,
       updateSettings,
       resetToDefaults,
       exportSettings,
@@ -373,6 +420,7 @@ export function SettingsProvider({
       updateAudio,
       updateAI,
       updateImageGen,
+      updateDev,
       updateSettings,
       resetToDefaults,
       exportSettings,

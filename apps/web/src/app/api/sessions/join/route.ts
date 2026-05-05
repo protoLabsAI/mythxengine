@@ -187,7 +187,7 @@ export async function POST(request: Request) {
       name: session.metadata.name,
       ...(characterId ? { characterId } : {}),
     });
-    setSessionCookie(response, token);
+    setSessionCookie(response, token, request);
     return response;
   } catch (err) {
     console.error("[/api/sessions/join] Error:", err);

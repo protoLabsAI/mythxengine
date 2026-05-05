@@ -18,6 +18,7 @@ import type { ToolContext } from "@mythxengine/types";
 import { getAnthropicModel } from "@/lib/ai-provider";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
+import { withSessionSpan } from "@mythxengine/agents";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -247,12 +248,18 @@ async function generateNarrative(
 
   const model = getAnthropicModel();
 
-  const { text } = await generateText({
-    model,
-    prompt,
-    maxOutputTokens: 256,
-    ...getTelemetryConfig("narrator", { sessionId }),
-  });
+  const { text } = await withSessionSpan(
+    "narrator:generate",
+    sessionId,
+    { "narrator.triggered_by": triggeredBy },
+    () =>
+      generateText({
+        model,
+        prompt,
+        maxOutputTokens: 256,
+        ...getTelemetryConfig("narrator", { sessionId }),
+      })
+  );
 
   const narrative = text.trim();
   if (!narrative) {

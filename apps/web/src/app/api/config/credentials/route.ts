@@ -5,6 +5,7 @@ import { setRuntimeCredentials, getRuntimeApiKey, getRuntimeModel } from "@/serv
 const CredentialsSchema = z.object({
   apiKey: z.string(),
   model: z.string(),
+  baseUrl: z.string().optional(),
 });
 
 export async function POST(req: Request) {
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   if (!result.success) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
-  setRuntimeCredentials(result.data.apiKey, result.data.model);
+  setRuntimeCredentials(result.data.apiKey, result.data.model, result.data.baseUrl);
   return NextResponse.json({ ok: true });
 }
 

@@ -260,6 +260,15 @@ export function useGameStateSync(sessionId: string) {
             }
             break;
           }
+          case "TIME_ADVANCED": {
+            const payload = event.payload as
+              | { time?: { day: number; hour: number; minute: number; formatted: string } }
+              | undefined;
+            if (payload?.time) {
+              dispatch({ type: "UPDATE_TIME", payload: payload.time });
+            }
+            break;
+          }
         }
       })
     );

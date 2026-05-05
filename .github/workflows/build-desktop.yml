@@ -68,7 +68,50 @@ jobs:
             -output apps/desktop/src-tauri/binaries/bun-universal-apple-darwin
           chmod +x apps/desktop/src-tauri/binaries/bun-universal-apple-darwin
 
+      - name: Write runtime env (Langfuse + demo gateway key)
+        env:
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_DESKTOP_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_DESKTOP_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_DESKTOP_BASE_URL }}
+          # Demo gateway key — read directly from the OPENAI_API_KEY
+          # GitHub secret since that's the env var ai-provider.ts
+          # falls back to. Speaks OpenAI-compatible spec to the
+          # proto-labs gateway; revoke the secret to invalidate.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          # Bake build-time secrets (Langfuse keys for telemetry +
+          # demo gateway key so users can play without configuring AI)
+          # into a gitignored env file. main.rs reads it and forwards
+          # KEY=VALUE pairs to the Bun sidecar at startup. Tauri's
+          # resource list requires the file to exist, so we always
+          # touch it — instrumentation/ai-provider both have no-op
+          # fallbacks when keys are missing.
+          mkdir -p apps/desktop/src-tauri/resources
+          OUT=apps/desktop/src-tauri/resources/runtime.env
+          : > "$OUT"
+          if [ -n "$LANGFUSE_PUBLIC_KEY" ] && [ -n "$LANGFUSE_SECRET_KEY" ]; then
+            {
+              echo "LANGFUSE_PUBLIC_KEY=$LANGFUSE_PUBLIC_KEY"
+              echo "LANGFUSE_SECRET_KEY=$LANGFUSE_SECRET_KEY"
+              [ -n "$LANGFUSE_BASE_URL" ] && echo "LANGFUSE_BASE_URL=$LANGFUSE_BASE_URL"
+            } >> "$OUT"
+          else
+            echo "::warning::LANGFUSE_DESKTOP_* secrets not set — shipping without telemetry."
+          fi
+          if [ -n "$OPENAI_API_KEY" ]; then
+            echo "OPENAI_API_KEY=$OPENAI_API_KEY" >> "$OUT"
+          else
+            echo "::warning::OPENAI_API_KEY not set — users will need to bring their own gateway key."
+          fi
+          chmod 600 "$OUT"
+          echo "Runtime env written ($(wc -l < "$OUT") lines)."
+
       - name: Build Next.js standalone server
+        env:
+          # The desktop build is the developer/internal surface — enable
+          # the dev-facing menu options (worlds, image-gen) and gate
+          # multiplayer/chat off (those defaults stay).
+          NEXT_PUBLIC_FEATURE_DEV: "true"
         run: |
           # Produce the standalone server bundle
           pnpm --filter @mythxengine/web build
@@ -95,6 +138,39 @@ jobs:
           # Public dir (favicons, manifests, etc.)
           mkdir -p "$NESTED/public"
           cp -R "$WEB/public/." "$NESTED/public/"
+
+          # Bundled world packs — main.rs sets BUNDLED_PACKS_DIR to
+          # <extracted>/bundled-packs/ at runtime, and instrumentation.ts
+          # imports any missing packs into the user's SQLite db on first
+          # server start.
+          mkdir -p "$STAGE/bundled-packs"
+          cp -R packages/mcp-server/bundled-packs/. "$STAGE/bundled-packs/"
+
+          # LLM config — ships the openai-compatible gateway URLs.
+          # Next.js standalone tracing doesn't include it (it's read at
+          # runtime via fs.existsSync / readFileSync, not import). main.rs
+          # sets RPG_LLM_CONFIG to point here.
+          cp "$WEB/llm-config.json" "$STAGE/llm-config.json"
+
+          # Bundle the custom server-prod.ts into server-ws.js. The
+          # auto-generated standalone server.js doesn't include
+          # WebSocket support — without this, /ws/game/<sessionId>
+          # never connects and the action-round event flow stalls.
+          # Inline @mythxengine/* (Next puts them in serverExternalPackages
+          # so they aren't traced into the standalone) and keep next +
+          # native addons external so they resolve from the standalone's
+          # traced node_modules at runtime.
+          curl -fsSL https://bun.sh/install | bash
+          export BUN_INSTALL="$HOME/.bun"
+          export PATH="$BUN_INSTALL/bin:$PATH"
+          bun build "$WEB/server-prod.ts" \
+            --outfile "$NESTED/server-ws.js" \
+            --target=bun \
+            --external next \
+            --external 'next/*' \
+            --external 'better-sqlite3' \
+            --external 'sharp' \
+            --external 'bun:sqlite'
 
       - name: Pre-sign Bun sidecar binaries
         env:

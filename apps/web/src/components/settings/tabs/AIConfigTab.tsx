@@ -81,6 +81,17 @@ export function AIConfigTab({ settings, onChange, className }: AIConfigTabProps)
     <div className={cn("space-y-6", className)}>
       {/* API Key */}
       <SettingsSection icon="🔑" title="Gateway">
+        <SettingsRow label="Base URL">
+          <Input
+            type="url"
+            variant="pixel"
+            value={settings.baseUrl}
+            onChange={(e) => update("baseUrl", e.target.value)}
+            placeholder="https://api.proto-labs.ai/v1"
+            className="w-72 font-mono text-xs"
+            autoComplete="off"
+          />
+        </SettingsRow>
         <SettingsRow label="API Key">
           <div className="flex items-center gap-1">
             <Input
@@ -144,7 +155,12 @@ export function AIConfigTab({ settings, onChange, className }: AIConfigTabProps)
         </p>
       </SettingsSection>
 
-      {/* Agent Mode */}
+      {/* Agent Mode — hidden until AI assist is wired up. The
+          settings.agentMode value still defaults to "assist" via
+          defaultAISettings; nothing reads it yet, but leaving the
+          underlying state intact means we can re-enable this section
+          without a migration. */}
+      {/*
       <SettingsSection icon="🎮" title="Agent Mode">
         <SettingsRow label="Automation level">
           <Select
@@ -164,6 +180,7 @@ export function AIConfigTab({ settings, onChange, className }: AIConfigTabProps)
           {settings.agentMode === "auto" && "AI handles routine actions automatically"}
         </p>
       </SettingsSection>
+      */}
     </div>
   );
 }

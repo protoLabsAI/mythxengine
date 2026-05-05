@@ -15,7 +15,7 @@ import { homedir } from "os";
 
 // Import config resolution from agents package
 import { resolveTierConfig } from "@mythxengine/agents/config";
-import { getRuntimeApiKey, getRuntimeModel } from "@/server/credentials";
+import { getRuntimeApiKey, getRuntimeModel, getRuntimeBaseUrl } from "@/server/credentials";
 
 /** Default model for gameplay chat */
 const DEFAULT_MODEL = "claude-sonnet-4-6";
@@ -98,11 +98,24 @@ export function getModel(modelId?: string, role?: string) {
   const tierConfig = resolveTierConfig(role ?? "orchestrator", "smart");
   const finalModel = modelId || getRuntimeModel() || tierConfig.model || DEFAULT_MODEL;
 
-  if (tierConfig.provider === "openai-compatible") {
+  // The user's settings UI can override the gateway URL. When set, we
+  // always go through the OpenAI-compatible client — that's the shape
+  // the proto-labs gateway and any user-supplied gateway will speak.
+  const runtimeBaseUrl = getRuntimeBaseUrl();
+  const effectiveBaseUrl = runtimeBaseUrl || tierConfig.baseUrl;
+  const useOpenAICompatible = tierConfig.provider === "openai-compatible" || !!runtimeBaseUrl;
+
+  if (useOpenAICompatible) {
     const apiKey = resolveOpenAIKey(role);
+    if (!loggedProvider) {
+      console.log(
+        `[ai-provider] openai-compatible | base=${effectiveBaseUrl ?? "(none)"} | model=${finalModel} | role=${role ?? "default"}`
+      );
+      loggedProvider = true;
+    }
     const openai = createOpenAI({
       apiKey,
-      baseURL: tierConfig.baseUrl,
+      baseURL: effectiveBaseUrl,
       headers: tierConfig.headers,
     });
     // `openai(modelId)` defaults to the new Responses API (`/v1/responses`),

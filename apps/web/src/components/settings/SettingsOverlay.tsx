@@ -11,6 +11,7 @@ import { AudioTab, type AudioSettings, defaultAudioSettings } from "./tabs/Audio
 import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
 import { AIConfigTab, type AISettings, defaultAISettings } from "./tabs/AIConfigTab";
 import { ImageGenTab, type ImageGenSettings, defaultImageGenSettings } from "./tabs/ImageGenTab";
+import { DevTab, type DevSettings, defaultDevSettings } from "./tabs/DevTab";
 
 /**
  * Combined settings state
@@ -20,7 +21,10 @@ export interface SettingsState {
   audio: AudioSettings;
   ai: AISettings;
   imageGen: ImageGenSettings;
+  dev: DevSettings;
 }
+
+export type TabId = "display" | "audio" | "session" | "ai" | "imagegen" | "dev";
 
 export interface SettingsOverlayProps {
   /** Whether the overlay is open */
@@ -28,7 +32,7 @@ export interface SettingsOverlayProps {
   /** Called when the overlay should close */
   onClose: () => void;
   /** Initial tab to show */
-  initialTab?: "display" | "audio" | "session" | "ai" | "imagegen";
+  initialTab?: TabId;
   /** Current settings (for display, audio, ai tabs) */
   settings?: Partial<SettingsState>;
   /** Called when settings are saved */
@@ -42,7 +46,7 @@ export interface SettingsOverlayProps {
   /** Whether audio is available */
   audioAvailable?: boolean;
   /** Tabs to hide (e.g., ["ai"] for non-admin users) */
-  hiddenTabs?: Array<"display" | "audio" | "session" | "ai" | "imagegen">;
+  hiddenTabs?: TabId[];
   /** Called on display setting changes for live preview (theme, effects, etc.) */
   onPreviewDisplay?: (display: DisplaySettings) => void;
   /** Additional CSS classes for the dialog content */
@@ -51,10 +55,11 @@ export interface SettingsOverlayProps {
 
 const TABS = [
   { id: "display", label: "DISPLAY", icon: "🎨" },
-  { id: "audio", label: "AUDIO", icon: "🔊" },
+  // { id: "audio", label: "AUDIO", icon: "🔊" }, // hidden — audio not wired up yet
   { id: "session", label: "SESSION", icon: "💾" },
   { id: "ai", label: "AI CONFIG", icon: "🤖" },
   { id: "imagegen", label: "IMAGE GEN", icon: "🖼️" },
+  { id: "dev", label: "DEV", icon: "🛠️" },
 ] as const;
 
 /**
@@ -108,6 +113,7 @@ export function SettingsOverlay({
     audio: initialSettings?.audio ?? defaultAudioSettings,
     ai: initialSettings?.ai ?? defaultAISettings,
     imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
+    dev: initialSettings?.dev ?? defaultDevSettings,
   });
 
   // Reset local state when settings prop changes
@@ -118,6 +124,7 @@ export function SettingsOverlay({
         audio: initialSettings.audio ?? defaultAudioSettings,
         ai: initialSettings.ai ?? defaultAISettings,
         imageGen: initialSettings.imageGen ?? defaultImageGenSettings,
+        dev: initialSettings.dev ?? defaultDevSettings,
       });
     }
   }, [initialSettings]);
@@ -151,6 +158,7 @@ export function SettingsOverlay({
       audio: initialSettings?.audio ?? defaultAudioSettings,
       ai: initialSettings?.ai ?? defaultAISettings,
       imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
+      dev: initialSettings?.dev ?? defaultDevSettings,
     });
     onClose();
   };
@@ -234,6 +242,15 @@ export function SettingsOverlay({
                 <ImageGenTab
                   settings={localSettings.imageGen}
                   onChange={(imageGen) => setLocalSettings((s) => ({ ...s, imageGen }))}
+                />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("dev") && (
+              <PixelTabPanel id="dev" activeTab={activeTab}>
+                <DevTab
+                  settings={localSettings.dev}
+                  onChange={(dev) => setLocalSettings((s) => ({ ...s, dev }))}
                 />
               </PixelTabPanel>
             )}
