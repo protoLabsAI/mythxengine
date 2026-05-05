@@ -73,6 +73,17 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
   const [oauthSource, setOauthSource] = React.useState<OAuthSource | "">("");
   const [showKey, setShowKey] = React.useState(false);
   const [fetch, setFetch] = React.useState<FetchState>({ status: "idle" });
+  // Fingerprint of the inputs that were live during the last successful
+  // `fetch`. If any provider-defining field changes after a successful
+  // fetch, the live fingerprint diverges from this and Save re-locks —
+  // we don't want users saving a connection whose credentials were never
+  // validated against the new endpoint.
+  const [fetchedFingerprint, setFetchedFingerprint] = React.useState<string | null>(null);
+
+  const fingerprint = React.useMemo(
+    () => `${kind}::${baseUrl.trim()}::${apiKey.trim()}::${oauthSource}`,
+    [kind, baseUrl, apiKey, oauthSource]
+  );
 
   // Reset form whenever the modal opens (or `editing` flips between values).
   React.useEffect(() => {
@@ -94,6 +105,14 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
             }
           : { status: "idle" }
       );
+      // When opening in edit mode, the existing connection's inputs match
+      // its previously-validated state — bless this fingerprint so Save
+      // is enabled without forcing a re-fetch.
+      setFetchedFingerprint(
+        editing.availableModels.length > 0
+          ? `${editing.kind}::${editing.baseUrl ?? ""}::${"apiKey" in editing && editing.apiKey ? editing.apiKey : ""}::${editing.kind === "anthropic-oauth" ? (editing.oauthSource ?? "") : ""}`
+          : null
+      );
     } else {
       setKind("anthropic");
       setName("");
@@ -101,6 +120,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
       setApiKey("");
       setOauthSource("");
       setFetch({ status: "idle" });
+      setFetchedFingerprint(null);
     }
     setShowKey(false);
   }, [open, editing]);
@@ -112,13 +132,17 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
     return baseUrl.trim().length > 0; // openai-compatible needs URL; key optional
   }, [kind, apiKey, baseUrl]);
 
-  // Save is enabled only after a successful model-list fetch — that prevents
-  // the user from creating an unusable connection (no models, bad credential).
+  // Save is enabled only after a successful model-list fetch AND the form
+  // hasn't drifted since that fetch. Without the fingerprint check, the user
+  // could fetch with one apiKey, swap to a different one, and save the
+  // never-validated combo — the resolver would later fail at use-time on
+  // the saved connection.
   const canSave =
     name.trim().length > 0 &&
     fetch.status === "ok" &&
     fetch.models.length > 0 &&
-    (kind !== "openai-compatible" || baseUrl.trim().length > 0);
+    (kind !== "openai-compatible" || baseUrl.trim().length > 0) &&
+    fetchedFingerprint === fingerprint;
 
   const handleFetch = async () => {
     setFetch({ status: "fetching" });
@@ -146,6 +170,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
           status: "error",
           message: "error" in data ? data.error : `HTTP ${res.status}`,
         });
+        setFetchedFingerprint(null);
         return;
       }
       setFetch({
@@ -153,11 +178,13 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         models: data.models,
         capabilities: data.capabilities,
       });
+      setFetchedFingerprint(fingerprint);
     } catch (err) {
       setFetch({
         status: "error",
         message: err instanceof Error ? err.message : "Unknown error",
       });
+      setFetchedFingerprint(null);
     }
   };
 

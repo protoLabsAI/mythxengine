@@ -19,7 +19,7 @@ import {
   type ResolvedModel,
   type RPGAgentRole,
 } from "@mythxengine/agents/config";
-import { getRuntimeApiKey, getRuntimeModel } from "@/server/credentials";
+import { getRuntimeApiKey } from "@/server/credentials";
 
 /**
  * Get a model instance for the given role.
@@ -37,8 +37,13 @@ export function getModel(modelId: string | undefined, role: RPGAgentRole) {
     );
   }
 
+  // The resolver already applies the user's tier/role assignment, so we
+  // honor an explicit `modelId` arg (highest priority) and otherwise trust
+  // the resolved choice. The legacy `getRuntimeModel()` global override
+  // would collapse every role onto the same model — silently breaking the
+  // tier/role assignment UI for anyone with a leftover runtime model set.
   const resolved = resolveModelForRole(role, { modelId });
-  const finalModel = modelId || getRuntimeModel() || resolved.modelId;
+  const finalModel = modelId || resolved.modelId;
   return buildVercelProvider(resolved, finalModel, role);
 }
 

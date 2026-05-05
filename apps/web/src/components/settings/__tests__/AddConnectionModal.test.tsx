@@ -23,28 +23,33 @@ const mockFetch = vi.fn<typeof fetch>();
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
   mockFetch.mockReset();
-  // jsdom polyfill: crypto.randomUUID exists in modern jsdom but pin it for safety
+  // Use vi.stubGlobal so unstubAllGlobals() restores everything in afterEach.
+  // Object.defineProperty + direct property assignment leaked across test
+  // files (vi can't see them to revert).
   if (!globalThis.crypto?.randomUUID) {
-    Object.defineProperty(globalThis, "crypto", {
-      value: { randomUUID: () => "test-uuid-1234" },
-      configurable: true,
-    });
+    vi.stubGlobal("crypto", {
+      ...globalThis.crypto,
+      randomUUID: () => "test-uuid-1234",
+    } as Crypto);
   }
   // PixelDialog uses useReducedMotion which reads window.matchMedia. jsdom
   // doesn't ship one — stub a minimal MediaQueryList that always reports
   // "doesn't match" so the dialog mounts cleanly.
   if (typeof window !== "undefined" && !window.matchMedia) {
-    window.matchMedia = (() =>
-      ({
-        matches: false,
-        media: "",
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
+    vi.stubGlobal(
+      "matchMedia",
+      (() =>
+        ({
+          matches: false,
+          media: "",
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia
+    );
   }
 });
 

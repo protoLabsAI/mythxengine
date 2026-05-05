@@ -134,10 +134,9 @@ describe("fetchModelsForConnection", () => {
           apiKey: "sk-x",
         })
       ).rejects.toMatchObject({ status: 404 });
-      // baseUrl/v1 already → /v1/models is the same as candidate #2
-      // Net unique candidates: 3 (/v1/models, /v1/v1/models, /v1/api/v1/models, /v1/openai/v1/models)
-      // Actually: /v1/models is only equal to itself, so dedup doesn't apply here.
-      // What we're really checking: never more than the listed candidates.
+      // Dedup applies when the baseUrl already ends with one of the suffixes
+      // we'd otherwise append (e.g. trailing slash variants), keeping us at
+      // or under the four candidate paths. Verify we never exceed the cap.
       expect(mockFetch.mock.calls.length).toBeLessThanOrEqual(4);
     });
   });

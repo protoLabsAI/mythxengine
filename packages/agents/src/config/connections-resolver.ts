@@ -16,7 +16,7 @@
  * `resetConnectionsCache()` for tests.
  */
 
-import { readFileSync, existsSync, writeFileSync, mkdirSync, chmodSync } from "fs";
+import { readFileSync, existsSync, writeFileSync, mkdirSync, chmodSync, renameSync } from "fs";
 import { dirname, join } from "path";
 import { execSync } from "child_process";
 import { homedir } from "os";
@@ -102,15 +102,20 @@ export function loadConnectionsConfig(): ConnectionsConfig | null {
 export function saveConnectionsConfig(config: ConnectionsConfig): void {
   const validated = ConnectionsConfigSchema.parse(config);
   const path = configPath();
-  // Mirror file can contain API keys — restrict to owner-only on disk.
-  // mode on writeFileSync only applies on creation; chmodSync ensures it
-  // sticks when overwriting an existing file with looser permissions.
+  // Atomic write: a partial in-place write would leave half-flushed JSON
+  // behind, and the next loadConnectionsConfig() would fail to parse and
+  // act as if the user had no connections. Write to a sibling tmp file in
+  // the same directory (so the rename is on the same filesystem and
+  // therefore atomic), chmod it owner-only, then rename into place.
+  // Mirror file contains API keys — 0o600 / 0o700 perms throughout.
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  writeFileSync(path, JSON.stringify(validated, null, 2), {
+  const tmpPath = `${path}.tmp-${process.pid}-${Date.now()}`;
+  writeFileSync(tmpPath, JSON.stringify(validated, null, 2), {
     encoding: "utf-8",
     mode: 0o600,
   });
-  chmodSync(path, 0o600);
+  chmodSync(tmpPath, 0o600);
+  renameSync(tmpPath, path);
   cachedConfig = validated;
 }
 

@@ -136,19 +136,40 @@ async function fetchAnthropicShape(
   url: string,
   headers: Record<string, string>
 ): Promise<FetchModelsResult> {
-  const res = await fetch(url, {
-    headers,
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
+  // Wrap transport errors the same way the openai-compatible branch does
+  // so the route handler can map upstream status (504 timeout / 502 other)
+  // instead of falling through to a generic 500.
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "TimeoutError") {
+      throw new FetchModelsError(`Timed out fetching ${url}`, 504);
+    }
+    throw new FetchModelsError(
+      `Failed to fetch ${url}: ${err instanceof Error ? err.message : String(err)}`,
+      502
+    );
+  }
   if (!res.ok) {
     throw new FetchModelsError(
       `Anthropic ${url} returned ${res.status}`,
       mapUpstreamStatus(res.status)
     );
   }
-  const data = (await res.json()) as { data?: Array<{ id: string }> };
-  const models = (data.data ?? []).map((m) => m.id).filter(Boolean);
-  return { models, capabilities: detectCapabilitiesForList(models) };
+  try {
+    const data = (await res.json()) as { data?: Array<{ id: string }> };
+    const models = (data.data ?? []).map((m) => m.id).filter(Boolean);
+    return { models, capabilities: detectCapabilitiesForList(models) };
+  } catch (err) {
+    throw new FetchModelsError(
+      `Invalid JSON from ${url}: ${err instanceof Error ? err.message : String(err)}`,
+      502
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------

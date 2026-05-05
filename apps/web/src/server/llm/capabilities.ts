@@ -16,7 +16,10 @@ const CAPABILITY_PATTERNS: Array<{ cap: ModelCapability; rx: RegExp }> = [
   // function_calling / tools
   { cap: "function_calling", rx: /gpt-4|gpt-5|claude-3|claude-4|gemini|qwen|deepseek/i },
   // reasoning
-  { cap: "reasoning", rx: /\bo1-|\bo3-|reasoning|think|deepseek-r1/i },
+  // Match `o1` and `o3` (bare) plus `o1-*` / `o3-*` variants. The previous
+  // form only matched the dash-suffixed variants, so the bare model ids
+  // came back without the reasoning capability.
+  { cap: "reasoning", rx: /\bo1(?:-|$)|\bo3(?:-|$)|reasoning|think|deepseek-r1/i },
   // embeddings
   { cap: "embedding", rx: /^text-embedding|embed|bge-|e5-|jina-|nomic-embed/i },
   // image generation

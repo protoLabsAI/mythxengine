@@ -182,7 +182,7 @@ export function AssignmentTab({
                     onChange={(e) => updateTier(id, e.target.value)}
                   >
                     {options.map((opt) => (
-                      <option key={opt.value || "unset"} value={opt.value}>
+                      <option key={opt.value || "unset"} value={opt.value} disabled={!opt.active}>
                         {opt.label}
                       </option>
                     ))}

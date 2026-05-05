@@ -1,6 +1,6 @@
 # LLM Connections Redesign
 
-**Status:** designed, not implemented
+**Status:** P0 + P1 + P2 shipped (resolver, server endpoints, settings UI for connections + tier/role assignment). Health-check ping and useLocalStorage migration are deferred follow-ups.
 **Author:** kj
 **Last updated:** 2026-05-05
 **Reference:** [AionUi](https://github.com/iOfficeAI/AionUi) — three-process Electron app whose `IProvider` model and connection/MCP/ACP separation we lean on

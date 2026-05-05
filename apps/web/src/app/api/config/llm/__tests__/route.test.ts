@@ -5,7 +5,7 @@
  * Uses a real on-disk file via $RPG_MCP_DATA_DIR pointing at a tmpdir.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, rmSync, existsSync, statSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -15,16 +15,18 @@ import { resetConnectionsCache } from "@mythxengine/agents/config";
 
 describe("/api/config/llm", () => {
   let dataDir: string;
-  const originalEnv = process.env;
 
   beforeEach(() => {
     dataDir = mkdtempSync(join(tmpdir(), "rpg-api-llm-test-"));
-    process.env = { ...originalEnv, RPG_MCP_DATA_DIR: dataDir };
+    // Stub only the env var we care about so vi can restore it cleanly via
+    // unstubAllEnvs(). Replacing the whole process.env reference can leak
+    // mutations across files in shared workers.
+    vi.stubEnv("RPG_MCP_DATA_DIR", dataDir);
     resetConnectionsCache();
   });
 
   afterEach(() => {
-    process.env = originalEnv;
+    vi.unstubAllEnvs();
     resetConnectionsCache();
     rmSync(dataDir, { recursive: true, force: true });
   });

@@ -212,11 +212,25 @@ function buildLangChainModel(
     );
   }
 
+  // @langchain/anthropic v1.3 doesn't expose `authToken` as a top-level
+  // ClientOptions field — only `defaultHeaders` is forwarded reliably to the
+  // underlying Anthropic SDK. Bearer-token OAuth therefore goes via the
+  // header path, matching the @ai-sdk/anthropic side. (This was a real bug
+  // in earlier drafts: `clientOptions.authToken` silently dropped, so the
+  // request went out unauthenticated.)
+  const oauthHeaders =
+    auth.type === "oauthToken"
+      ? {
+          Authorization: `Bearer ${auth.value}`,
+          "anthropic-beta": "oauth-2025-04-20",
+        }
+      : undefined;
+
   const clientOptions = (() => {
     const base: Record<string, unknown> = {};
     if (baseUrl) base.baseURL = baseUrl;
-    if (headers) base.defaultHeaders = headers;
-    if (auth.type === "oauthToken") base.authToken = auth.value;
+    const mergedHeaders = { ...(headers ?? {}), ...(oauthHeaders ?? {}) };
+    if (Object.keys(mergedHeaders).length > 0) base.defaultHeaders = mergedHeaders;
     return Object.keys(base).length > 0 ? base : undefined;
   })();
 
@@ -224,7 +238,8 @@ function buildLangChainModel(
     model: modelName,
     temperature,
     maxTokens,
-    // OAuth path: anthropicApiKey unset; the SDK uses clientOptions.authToken.
+    // anthropicApiKey is set for the apiKey path; for OAuth it's left unset
+    // and the Bearer header in clientOptions.defaultHeaders provides auth.
     ...(auth.type === "apiKey" ? { anthropicApiKey: auth.value } : {}),
     ...(clientOptions ? { clientOptions } : {}),
   });
