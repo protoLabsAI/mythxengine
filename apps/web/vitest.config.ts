@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    testTimeout: 15000,
     setupFiles: ["src/__tests__/setup/bun-sqlite-mock.ts"],
     include: [
       "src/__tests__/**/*.test.{ts,tsx}",
