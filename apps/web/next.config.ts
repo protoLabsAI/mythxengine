@@ -31,6 +31,12 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "@mythxengine/agents",
     "@mythxengine/storage",
+    // @mythxengine/prompts MUST stay external. It uses
+    // `fileURLToPath(import.meta.url)` to locate the bundled
+    // ./raw/*.md files. If Next bundles the package, that resolution
+    // happens at build time and freezes the CI runner path into the
+    // route — every prompt load then ENOENTs on the user's machine.
+    "@mythxengine/prompts",
     "@langchain/openai",
     "@langchain/core",
     "@langchain/langgraph",
