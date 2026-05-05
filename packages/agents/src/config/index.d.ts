@@ -257,3 +257,4 @@ export declare function resolveModelForRole(
 export declare function loadConnectionsConfig(): ConnectionsConfig | null;
 export declare function saveConnectionsConfig(config: ConnectionsConfig): void;
 export declare function resetConnectionsCache(): void;
+export declare function resetOAuthTokenCache(): void;

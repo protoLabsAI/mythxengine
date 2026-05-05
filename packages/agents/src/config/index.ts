@@ -65,4 +65,5 @@ export {
   loadConnectionsConfig,
   saveConnectionsConfig,
   resetConnectionsCache,
+  resetOAuthTokenCache,
 } from "./connections-resolver.js";

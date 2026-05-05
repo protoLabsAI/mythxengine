@@ -11,6 +11,7 @@ import { join } from "path";
 import {
   resolveModelForRole,
   resetConnectionsCache,
+  resetOAuthTokenCache,
   saveConnectionsConfig,
   loadConnectionsConfig,
 } from "../connections-resolver.js";
@@ -26,12 +27,14 @@ describe("connections-resolver", () => {
     process.env = { ...originalEnv, RPG_MCP_DATA_DIR: dataDir };
     resetConnectionsCache();
     resetConfigCache();
+    resetOAuthTokenCache();
   });
 
   afterEach(() => {
     process.env = originalEnv;
     resetConnectionsCache();
     resetConfigCache();
+    resetOAuthTokenCache();
     rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -356,6 +359,32 @@ describe("connections-resolver", () => {
           assignment: { tiers: {}, roles: {} },
         })
       ).toThrow();
+    });
+
+    it("rejects when only apiKeyRef is set (secret store not implemented)", () => {
+      saveConnectionsConfig(
+        ConnectionsConfigSchema.parse({
+          connections: [
+            {
+              id: "ref-only",
+              kind: "anthropic",
+              name: "Ref-only",
+              // apiKeyRef set, apiKey absent — would silently fall back to
+              // ambient env credentials in the buggy version.
+              apiKeyRef: "kr-secret-1",
+              availableModels: ["claude-opus-4-7"],
+              enabled: true,
+            },
+          ],
+          assignment: {
+            tiers: { smart: { connectionId: "ref-only", modelId: "claude-opus-4-7" } },
+            roles: {},
+          },
+        })
+      );
+
+      // Resolver should throw rather than return auth=none.
+      expect(() => resolveModelForRole("orchestrator")).toThrow(/apiKeyRef.*not yet implemented/i);
     });
 
     it("accepts anthropic and anthropic-oauth without baseUrl", () => {

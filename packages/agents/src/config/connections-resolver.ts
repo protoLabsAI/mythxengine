@@ -122,7 +122,43 @@ export function resetConnectionsCache(): void {
 // Auth resolution — finds the actual credential value for a Connection
 // ---------------------------------------------------------------------------
 
+/**
+ * In-memory OAuth token cache. resolveModelForRole runs on every chat /
+ * world-gen request, and the macOS Keychain lookup uses execSync (5 s
+ * timeout) — caching avoids blocking the event loop on each request and
+ * also avoids spamming the Keychain prompt. Claude OAuth tokens rotate
+ * on the order of hours, so a 5-minute TTL is conservative and resets on
+ * process restart anyway. Keyed by source ("" = auto-detect) so a user
+ * with both sources configured doesn't poison one with the other.
+ *
+ * Failures are NOT cached — that way a Keychain that becomes available
+ * later (or a freshly written credentials file) is picked up promptly.
+ */
+const OAUTH_TOKEN_TTL_MS = 5 * 60 * 1000;
+const oauthTokenCache = new Map<string, { value: string; expires: number }>();
+
+export function resetOAuthTokenCache(): void {
+  oauthTokenCache.clear();
+}
+
 function resolveAnthropicOAuth(source?: Connection["oauthSource"]): string | null {
+  const cacheKey = source ?? "";
+  const cached = oauthTokenCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) {
+    return cached.value;
+  }
+
+  const token = readAnthropicOAuthSync(source);
+  if (token) {
+    oauthTokenCache.set(cacheKey, {
+      value: token,
+      expires: Date.now() + OAUTH_TOKEN_TTL_MS,
+    });
+  }
+  return token;
+}
+
+function readAnthropicOAuthSync(source?: Connection["oauthSource"]): string | null {
   // 1. Claude CLI credentials file
   if (!source || source === "claude-cli") {
     try {
@@ -179,11 +215,18 @@ function resolveAuth(connection: Connection): ResolvedModel["auth"] {
   if (connection.apiKey) {
     return { type: "apiKey", value: connection.apiKey };
   }
-  // apiKeyRef indirection — v1 backing store is the same field, so this is
-  // a no-op today. Kept as the seam for a future encrypted store.
+  // apiKeyRef indirection is a documented seam for a future encrypted secret
+  // store. v1 has no implementation, so a connection that relies on it would
+  // silently fall back to ambient env credentials or run unauthenticated —
+  // exactly the kind of footgun the schema is supposed to prevent. Throw
+  // loudly until the secret store ships.
   if (connection.apiKeyRef) {
-    // TODO(P3): look up via secret store
-    return { type: "none" };
+    throw new Error(
+      `[connections] Connection "${connection.name}" (${connection.id}) uses ` +
+        `apiKeyRef "${connection.apiKeyRef}", but the secret store is not yet ` +
+        `implemented in v1. Set apiKey directly on the connection, or wait for ` +
+        `the secret-store rollout.`
+    );
   }
   return { type: "none" };
 }
