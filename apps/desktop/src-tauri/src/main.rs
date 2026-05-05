@@ -102,7 +102,8 @@ fn main() {
             if let tauri::RunEvent::ExitRequested { .. } = event {
                 // Kill the sidecar so it doesn't outlive the app
                 let state = app_handle.state::<Arc<Mutex<SidecarState>>>();
-                if let Ok(mut s) = state.lock() {
+                let arc = Arc::clone(&state);
+                if let Ok(mut s) = arc.lock() {
                     if let Some(child) = s.child.take() {
                         let _ = child.kill();
                     }
