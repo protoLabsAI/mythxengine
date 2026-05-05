@@ -26,7 +26,7 @@
 
 import { streamText, stepCountIs, convertToModelMessages } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
@@ -528,7 +528,7 @@ export async function POST(req: Request) {
     );
 
     // Get the AI model
-    const model = getAnthropicModel();
+    const model = getModel(undefined, "orchestrator");
 
     // Broadcast any client-side tool results (e.g. showDialogue responses) that
     // were resolved between requests. Joiners only see streaming events, so they'd

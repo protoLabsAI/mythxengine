@@ -120,6 +120,7 @@ export function resetConnectionsCache(): void {
 
 // ---------------------------------------------------------------------------
 // Auth resolution — finds the actual credential value for a Connection
+// or, for legacy/fallback paths, falls back to the environment chain.
 // ---------------------------------------------------------------------------
 
 /**
@@ -139,6 +140,25 @@ const oauthTokenCache = new Map<string, { value: string; expires: number }>();
 
 export function resetOAuthTokenCache(): void {
   oauthTokenCache.clear();
+}
+
+function resolveAnthropicEnvAuth(): ResolvedModel["auth"] {
+  if (process.env.ANTHROPIC_API_KEY) {
+    return { type: "apiKey", value: process.env.ANTHROPIC_API_KEY };
+  }
+  const oauth = resolveAnthropicOAuth();
+  if (oauth) return { type: "oauthToken", value: oauth };
+  if (process.env.ANTHROPIC_AUTH_TOKEN) {
+    return { type: "oauthToken", value: process.env.ANTHROPIC_AUTH_TOKEN };
+  }
+  return { type: "none" };
+}
+
+function resolveOpenAICompatEnvAuth(role: RPGAgentRole, tier: TierName): ResolvedModel["auth"] {
+  const roleEnvKey = `RPG_LLM_API_KEY_${role.toUpperCase().replace(/-/g, "_")}`;
+  const tierEnvKey = `RPG_LLM_API_KEY_${tier.toUpperCase()}`;
+  const value = process.env[roleEnvKey] || process.env[tierEnvKey] || process.env.OPENAI_API_KEY;
+  return value ? { type: "apiKey", value } : { type: "none" };
 }
 
 function resolveAnthropicOAuth(source?: Connection["oauthSource"]): string | null {
@@ -280,11 +300,18 @@ function buildResolvedFromLegacyTier(
   const providerKind: ResolvedModel["providerKind"] =
     tierConfig.provider === "openai-compatible" ? "openai-compatible" : "anthropic";
 
+  // Steps 3 + 4 have no Connection — pull credentials from the env chain
+  // so the resolver is the single source of truth for auth. Callers can
+  // assume that if auth.type === "none", no credential exists anywhere.
+  const auth =
+    providerKind === "openai-compatible"
+      ? resolveOpenAICompatEnvAuth(role, tier)
+      : resolveAnthropicEnvAuth();
+
   return {
     modelId,
     providerKind,
-    // Auth left for downstream env-var fallback (matches existing behavior).
-    auth: { type: "none" },
+    auth,
     baseUrl: tierConfig.baseUrl,
     headers: tierConfig.headers,
     temperature: tierConfig.temperature,

@@ -27,7 +27,7 @@ vi.mock("ai", () => ({
 }));
 
 vi.mock("@/lib/ai-provider", () => ({
-  getAnthropicModel: vi.fn(() => "mock-model"),
+  getModel: vi.fn(() => "mock-model"),
 }));
 
 vi.mock("@mythxengine/types", () => ({

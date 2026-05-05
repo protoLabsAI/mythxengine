@@ -2,16 +2,17 @@ import { NextResponse } from "next/server";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { getDb, getWorldCompiled } from "@mythxengine/storage";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { DB_PATH } from "@/lib/data-paths";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
 /**
  * GET /api/worlds/[worldId]/name-suggestions?archetypeId=xxx&count=4
  *
- * Generate thematic character names using a fast AI model (haiku).
- * Pulls world context (genre, setting, tone) and optional archetype
- * to produce names that fit the world and class.
+ * Generate thematic character names. Routes through the world-generator
+ * role so the model follows whichever connection the user has assigned
+ * for world generation. Pulls world context (genre, setting, tone) and
+ * optional archetype to produce names that fit the world and class.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
   const { worldId } = await params;
@@ -70,7 +71,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       console.warn(`[name-suggestions] Failed to load world context for ${worldId}:`, e);
     }
 
-    const model = getAnthropicModel("claude-haiku-4-5-20251001");
+    const model = getModel(undefined, "world-generator");
 
     const { object } = await generateObject({
       model,

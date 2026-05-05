@@ -14,7 +14,6 @@ import { ChatAnthropic } from "@langchain/anthropic";
 import { ChatOpenAI } from "@langchain/openai";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
-import { resolveTierConfig, resolveModelId } from "./llm-config-schema.js";
 import { resolveModelForRole, type ResolvedModel } from "./connections-resolver.js";
 import { isRPGAgentRole } from "./connections-schema.js";
 
@@ -136,37 +135,27 @@ export type ModelOptions = z.infer<typeof ModelOptionsSchema>;
  * ```
  */
 /**
- * Internal — resolve everything both getModelForRole + getModelInfoForRole
- * need. Routes through the new connections layer (user-managed Connections)
- * with the legacy llm-config.json path as a fallback. Keeping a single
- * resolver guarantees the LangChain client and the Langfuse span metadata
- * always agree on modelName + provider.
+ * Internal — single source of truth for both getModelForRole +
+ * getModelInfoForRole. Delegates to the connections resolver, which is
+ * responsible for credentials, modelId, baseUrl, headers, etc. Keeping
+ * one resolver guarantees the LangChain client and Langfuse OTel span
+ * metadata always agree.
  */
 function resolveRoleModelConfig(role: RPGAgentRole, options?: ModelOptions) {
+  if (!isRPGAgentRole(role)) {
+    throw new Error(
+      `[llm-config] getModelForRole called with unknown role "${role}". ` +
+        `Pass a role from RPG_AGENT_ROLES.`
+    );
+  }
   const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
   const roleConfig = RPG_ROLE_DEFAULTS[role];
-  const resolved = isRPGAgentRole(role)
-    ? resolveModelForRole(role, { modelId: validatedOptions?.modelId })
-    : null;
+  const resolved = resolveModelForRole(role, { modelId: validatedOptions?.modelId });
 
-  // Bridge ResolvedModel back to the (provider, modelName) the call sites
-  // and Langfuse OTel reporting expect.
-  const provider: "openai" | "anthropic" = resolved
-    ? resolved.providerKind === "openai-compatible"
-      ? "openai"
-      : "anthropic"
-    : "anthropic";
+  const provider: "openai" | "anthropic" =
+    resolved.providerKind === "openai-compatible" ? "openai" : "anthropic";
 
-  const modelName = resolved
-    ? resolved.modelId
-    : resolveModelId(
-        role,
-        roleConfig.category,
-        resolveTierConfig(role, roleConfig.category),
-        validatedOptions?.modelId
-      );
-
-  return { roleConfig, validatedOptions, modelName, provider, resolved };
+  return { roleConfig, validatedOptions, modelName: resolved.modelId, provider, resolved };
 }
 
 export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): BaseChatModel {
@@ -177,68 +166,36 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
 
   // Merge temperature: options > resolved-tier > role default
   const temperature =
-    validatedOptions?.temperature ?? resolved?.temperature ?? roleConfig.temperature;
+    validatedOptions?.temperature ?? resolved.temperature ?? roleConfig.temperature;
 
   // Merge maxTokens: options > resolved-tier
-  const maxTokens = validatedOptions?.maxTokens ?? resolved?.maxTokens;
+  const maxTokens = validatedOptions?.maxTokens ?? resolved.maxTokens;
 
-  return resolved
-    ? buildLangChainModel(
-        resolved,
-        role,
-        roleConfig.category,
-        modelName,
-        temperature,
-        maxTokens,
-        validatedOptions
-      )
-    : buildLangChainModel(
-        // Defensive — should never happen because every role passes isRPGAgentRole
-        null,
-        role,
-        roleConfig.category,
-        modelName,
-        temperature,
-        maxTokens,
-        validatedOptions
-      );
+  return buildLangChainModel(resolved, role, modelName, temperature, maxTokens);
 }
 
 function buildLangChainModel(
-  resolved: ResolvedModel | null,
+  resolved: ResolvedModel,
   role: RPGAgentRole,
-  category: RPGModelCategory,
   modelName: string,
   temperature: number | undefined,
-  maxTokens: number | undefined,
-  validatedOptions: ModelOptions | undefined
+  maxTokens: number | undefined
 ): BaseChatModel {
-  const providerKind = resolved?.providerKind ?? "anthropic";
-  const baseUrl = resolved?.baseUrl;
-  const headers = resolved?.headers;
-
-  // Env-var fallback chain still applies when the Connection didn't carry
-  // a credential (auth.type === "none") — preserves legacy behavior for
-  // users on env vars without connections-config.
-  const roleApiKeyEnv = `RPG_LLM_API_KEY_${role.toUpperCase().replace(/-/g, "_")}`;
-  const tierApiKeyEnv = `RPG_LLM_API_KEY_${category.toUpperCase()}`;
-  const connectionApiKey = resolved?.auth.type === "apiKey" ? resolved.auth.value : undefined;
-  const connectionAuthToken =
-    resolved?.auth.type === "oauthToken" ? resolved.auth.value : undefined;
+  const { providerKind, baseUrl, headers, auth } = resolved;
 
   if (providerKind === "openai-compatible") {
-    const openAIApiKey =
-      connectionApiKey ||
-      process.env[roleApiKeyEnv] ||
-      process.env[tierApiKeyEnv] ||
-      process.env.OPENAI_API_KEY ||
-      "placeholder";
-
+    if (auth.type !== "apiKey") {
+      throw new Error(
+        `[llm-config] No API key for openai-compatible provider on role "${role}" ` +
+          `(source: ${resolved.source}). Configure a Connection in settings or ` +
+          `set OPENAI_API_KEY / RPG_LLM_API_KEY_${role.toUpperCase().replace(/-/g, "_")}.`
+      );
+    }
     return new ChatOpenAI({
       modelName,
       temperature,
       maxTokens,
-      openAIApiKey,
+      openAIApiKey: auth.value,
       configuration: {
         baseURL: baseUrl,
         defaultHeaders: headers,
@@ -247,18 +204,19 @@ function buildLangChainModel(
   }
 
   // Anthropic — apiKey or OAuth token
-  const anthropicApiKey =
-    connectionApiKey ||
-    process.env[roleApiKeyEnv] ||
-    process.env[tierApiKeyEnv] ||
-    validatedOptions?.apiKey ||
-    process.env.ANTHROPIC_API_KEY;
+  if (auth.type === "none") {
+    throw new Error(
+      `[llm-config] No Anthropic credential for role "${role}" (source: ${resolved.source}). ` +
+        `Configure a Connection in settings, set ANTHROPIC_API_KEY, install Claude CLI, ` +
+        `or set ANTHROPIC_AUTH_TOKEN.`
+    );
+  }
 
   const clientOptions = (() => {
     const base: Record<string, unknown> = {};
     if (baseUrl) base.baseURL = baseUrl;
     if (headers) base.defaultHeaders = headers;
-    if (connectionAuthToken) base.authToken = connectionAuthToken;
+    if (auth.type === "oauthToken") base.authToken = auth.value;
     return Object.keys(base).length > 0 ? base : undefined;
   })();
 
@@ -266,8 +224,8 @@ function buildLangChainModel(
     model: modelName,
     temperature,
     maxTokens,
-    // When OAuth is in play, leave anthropicApiKey unset; the SDK uses authToken.
-    ...(connectionAuthToken ? {} : { anthropicApiKey }),
+    // OAuth path: anthropicApiKey unset; the SDK uses clientOptions.authToken.
+    ...(auth.type === "apiKey" ? { anthropicApiKey: auth.value } : {}),
     ...(clientOptions ? { clientOptions } : {}),
   });
 }

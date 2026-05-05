@@ -6,7 +6,7 @@
  */
 
 import { getActManager } from "@/lib/sqlite-tool-context";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { generateText } from "ai";
 import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
@@ -45,7 +45,7 @@ export async function generateActSummary(
       return;
     }
 
-    const model = getAnthropicModel();
+    const model = getModel(undefined, "scene-framer");
     const { text: summaryJson } = await generateText({
       model,
       system: `You are a narrative summarizer for a tabletop RPG game. Given a transcript of game play, produce a JSON object with:
