@@ -12,6 +12,7 @@ import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
 import { AIConfigTab, type AISettings, defaultAISettings } from "./tabs/AIConfigTab";
 import { ImageGenTab, type ImageGenSettings, defaultImageGenSettings } from "./tabs/ImageGenTab";
 import { ConnectionsTab } from "./tabs/ConnectionsTab";
+import { AssignmentTab } from "./tabs/AssignmentTab";
 import { AddConnectionModal } from "./AddConnectionModal";
 import {
   useLLMConnectionsSettings,
@@ -43,7 +44,7 @@ export interface SettingsOverlayProps {
   /** Called when the overlay should close */
   onClose: () => void;
   /** Initial tab to show */
-  initialTab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections";
+  initialTab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections" | "assignment";
   /** Current settings (for display, audio, ai tabs) */
   settings?: Partial<SettingsState>;
   /** Called when settings are saved */
@@ -57,7 +58,9 @@ export interface SettingsOverlayProps {
   /** Whether audio is available */
   audioAvailable?: boolean;
   /** Tabs to hide (e.g., ["ai"] for non-admin users) */
-  hiddenTabs?: Array<"display" | "audio" | "session" | "ai" | "imagegen" | "connections">;
+  hiddenTabs?: Array<
+    "display" | "audio" | "session" | "ai" | "imagegen" | "connections" | "assignment"
+  >;
   /** Called on display setting changes for live preview (theme, effects, etc.) */
   onPreviewDisplay?: (display: DisplaySettings) => void;
   /** Additional CSS classes for the dialog content */
@@ -67,10 +70,14 @@ export interface SettingsOverlayProps {
 const TABS = [
   { id: "display", label: "DISPLAY", icon: "🎨" },
   { id: "audio", label: "AUDIO", icon: "🔊" },
+  // ASSIGNMENT and CONNECTIONS round out the LLM connections feature
+  // (see docs/llm-connections-redesign.md). Their wiring lives at the
+  // bottom of this file as small bridge components.
   { id: "session", label: "SESSION", icon: "💾" },
   { id: "ai", label: "AI CONFIG", icon: "🤖" },
   { id: "imagegen", label: "IMAGE GEN", icon: "🖼️" },
   { id: "connections", label: "CONNECTIONS", icon: "🔗" },
+  { id: "assignment", label: "ASSIGNMENT", icon: "🎯" },
 ] as const;
 
 /**
@@ -262,6 +269,12 @@ export function SettingsOverlay({
                 <ConnectionsTabContainer />
               </PixelTabPanel>
             )}
+
+            {!hiddenTabs.includes("assignment") && (
+              <PixelTabPanel id="assignment" activeTab={activeTab}>
+                <AssignmentTabContainer />
+              </PixelTabPanel>
+            )}
           </div>
         </ScrollArea>
 
@@ -302,6 +315,22 @@ export const defaultSettings: SettingsState = {
  * Owns the AddConnectionModal state. Submit replaces-or-appends in the
  * connections array; the SettingsContext effect handles the server POST.
  */
+/**
+ * Bridges the assignment slice into AssignmentTab. Same lifecycle pattern
+ * as ConnectionsTabContainer — changes flow straight to setAssignment which
+ * triggers the server-side mirror POST in SettingsContext.
+ */
+function AssignmentTabContainer() {
+  const { llm, setAssignment } = useLLMConnectionsSettings();
+  return (
+    <AssignmentTab
+      connections={llm.connections}
+      assignment={llm.assignment}
+      onChange={setAssignment}
+    />
+  );
+}
+
 function ConnectionsTabContainer() {
   const { llm, setConnections } = useLLMConnectionsSettings();
   const [modalOpen, setModalOpen] = React.useState(false);

@@ -25,7 +25,7 @@ export interface SettingsHotkeyProviderProps {
 interface SettingsHotkeyContextValue {
   /** Open the settings overlay */
   openSettings: (
-    initialTab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections"
+    initialTab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections" | "assignment"
   ) => void;
   /** Close the settings overlay */
   closeSettings: () => void;
@@ -67,7 +67,7 @@ export function SettingsHotkeyProvider({
 }: SettingsHotkeyProviderProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [initialTab, setInitialTab] = React.useState<
-    "display" | "audio" | "session" | "ai" | "imagegen" | "connections"
+    "display" | "audio" | "session" | "ai" | "imagegen" | "connections" | "assignment"
   >("display");
   const settingsSnapshotRef = React.useRef<typeof settings | null>(null);
 
@@ -79,7 +79,7 @@ export function SettingsHotkeyProvider({
 
   // Open settings handler — snapshot current settings for Cancel restore
   const openSettings = React.useCallback(
-    (tab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections") => {
+    (tab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections" | "assignment") => {
       if (tab) setInitialTab(tab);
       settingsSnapshotRef.current = {
         display: { ...settings.display },
