@@ -22,7 +22,11 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 # Install deps (layer cached separately from source)
 COPY pyproject.toml ./
+
+# Install PyTorch with CUDA 12.8 from the PyTorch index FIRST,
+# then the rest of the deps from pyproject.toml
 RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu128 && \
     pip install --no-cache-dir ".[all]" 2>/dev/null || pip install --no-cache-dir .
 
 # Copy source

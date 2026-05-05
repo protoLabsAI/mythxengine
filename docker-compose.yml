@@ -31,6 +31,11 @@ services:
       - WS_URL=ws://localhost:3000/ws/service/imagegen
       - PIXELGEN_URL=${PIXELGEN_URL:-http://localhost:7863}
       - MAX_QUEUE_SIZE=${MAX_QUEUE_SIZE:-5}
+      # Route through LiteLLM gateway for OpenAI-compat image API.
+      # Unset to fall back to direct pixelgen at localhost:7863.
+      - IMAGE_API_URL=${IMAGE_API_URL:-}
+      - IMAGE_MODEL=${IMAGE_MODEL:-pixel-art}
+      - IMAGE_API_KEY=${IMAGE_API_KEY:-}
     depends_on:
       - mongodb
     healthcheck:

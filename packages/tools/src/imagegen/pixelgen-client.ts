@@ -1,14 +1,17 @@
 /**
  * Pixelgen HTTP client — shared by all imagegen tools.
  *
- * Calls the pixelgen microservice directly and returns the image buffer.
- * Used instead of the event bus path for synchronous image generation.
+ * Prefers IMAGE_API_URL (OpenAI-compatible /v1/images/generations endpoint,
+ * e.g. the LiteLLM gateway) when set. Falls back to direct pixelgen custom API.
  */
 
 import { randomUUID } from "crypto";
 import type { IWorldMediaManager, ISessionMediaManager } from "@mythxengine/types";
 
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://ava:7863";
+const IMAGE_API_URL = process.env.IMAGE_API_URL;
+const IMAGE_MODEL = process.env.IMAGE_MODEL || "pixel-art";
+const IMAGE_API_KEY = process.env.IMAGE_API_KEY || "none";
+const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
 
 export interface PixelgenParams {
   prompt: string;
@@ -34,14 +37,43 @@ export interface PixelgenResult {
 }
 
 /**
- * Call pixelgen /generate and return the image buffer + metadata.
- * Throws on failure. 30s timeout.
+ * Call the configured image backend and return the image buffer + metadata.
+ * Uses OpenAI /v1/images/generations when IMAGE_API_URL is set (gateway path),
+ * otherwise falls back to direct pixelgen custom API. Throws on failure. 30s timeout.
  */
 export async function callPixelgen(params: PixelgenParams): Promise<PixelgenResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30_000);
 
   try {
+    if (IMAGE_API_URL) {
+      const response = await fetch(`${IMAGE_API_URL}/v1/images/generations`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${IMAGE_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: IMAGE_MODEL,
+          prompt: params.prompt,
+          n: 1,
+          size: `${params.width}x${params.height}`,
+          response_format: "b64_json",
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => "");
+        throw new Error(`image API HTTP ${response.status}: ${text}`);
+      }
+
+      const data = (await response.json()) as { data: Array<{ b64_json: string }> };
+      const imageBuffer = Buffer.from(data.data[0].b64_json, "base64");
+      return { imageBuffer, seed: params.seed || 0, generationTimeMs: 0 };
+    }
+
+    // Direct pixelgen path
     const response = await fetch(`${PIXELGEN_URL}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
