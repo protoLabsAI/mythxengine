@@ -334,18 +334,25 @@ this would let `openai-compatible` connections silently route to
 `api.openai.com`. The discriminated union shape makes the schema
 boundary fail the request rather than a runtime call.
 
-**No `useLocalStorage` migration in v1.** The project's coding
-guideline calls for `@uidotdev/usehooks`'s `useLocalStorage` for
-cross-tab sync. The hand-rolled `loadFromStorage` / `saveToStorage`
-predates the new slice. Migrating only `llm` would split the
-persistence model in two; migrating all 6 slices is its own PR.
-Tracked in [issue #368](https://github.com/protoLabsAI/mythxengine/issues/368).
+**Hand-rolled `loadFromStorage` / `saveToStorage`, not `useLocalStorage`.**
+The project has two settled persistence patterns (see CLAUDE.md):
+client-only state uses `@uidotdev/usehooks`'s `useLocalStorage`;
+settings that the server has to read at request time use the
+`SettingsContext` hand-rolled flow with an explicit POST to a server
+mirror endpoint. The `llm` slice is firmly in pattern 2 — chat /
+world-gen / etc. resolve through the server-side mirror file, so the
+client → server POST is load-bearing. Migrating to `useLocalStorage`
+would buy free cross-tab sync but at the cost of triggering the POST
+flow on every cross-tab event, which works against the explicit
+hydration flag we use to avoid clobbering the server mirror.
 
 **`baseUrl` not yet normalized to the discovery prefix.** The
 fetch-models flow tries `/v1`, `/api/v1`, `/openai/v1` retries, but
 inference uses the saved baseUrl verbatim. A connection that passes
 discovery via `/v1/models` retry can later fail at chat time. Tracked
-in [issue #369](https://github.com/protoLabsAI/mythxengine/issues/369).
+in [issue #369](https://github.com/protoLabsAI/mythxengine/issues/369);
+the workaround for now is to enter the working full URL (e.g.
+`https://gateway.example/v1`) rather than the host root.
 
 ---
 

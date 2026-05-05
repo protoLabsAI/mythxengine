@@ -599,29 +599,52 @@ useEffect(() => {
 3. **Reset counters on mount** - Don't set reconnect counters to max during cleanup
 4. **Close existing before new** - In `connect()`, close any existing WebSocket first
 
-### Persisting State with useLocalStorage
+### Persisting State
 
-Use `@uidotdev/usehooks`'s `useLocalStorage` for state that should persist across page refreshes and sync across tabs:
+The app has two settled persistence patterns. Pick based on whether the
+server needs to read the value too.
+
+**Pattern 1 — `useLocalStorage` (client-only):** for ephemeral or
+strictly client-side state where there's no reason for the server to
+care. The `@uidotdev/usehooks` hook handles the reactive read/write and
+gives free cross-tab sync via the `storage` event.
 
 ```typescript
 import { useLocalStorage } from "@uidotdev/usehooks";
 
-function useMyHook() {
-  const [persistedState, setPersistedState] = useLocalStorage<MyState | null>("key", null);
+function usePendingImage() {
+  const [pending, setPending] = useLocalStorage<PendingImage | null>("pending-image", null);
 
   // Keep a ref to the setter for use in callbacks without causing re-renders
-  const setPersistedStateRef = useRef(setPersistedState);
-  setPersistedStateRef.current = setPersistedState;
+  const setPendingRef = useRef(setPending);
+  setPendingRef.current = setPending;
 
-  const someCallback = useCallback(() => {
-    // Use the ref to avoid stale closures and unnecessary deps
-    setPersistedStateRef.current({ ...newState });
-  }, []); // No dependency on setPersistedState needed
+  const onResolved = useCallback(() => {
+    setPendingRef.current(null);
+  }, []); // No dependency on setPending needed
 }
 ```
 
-**Use cases:**
+Use cases: pending async operations (e.g. image gen requests), draft
+state that survives a refresh, transient UI state.
 
-- Pending async operations (e.g., image generation requests)
-- User preferences that should sync across tabs
-- Draft state that survives refreshes
+**Pattern 2 — `SettingsContext` slice with server mirror:** for
+settings the server needs at request time (LLM connections, telemetry
+flag, image-gen config, gateway credentials, etc.). The pattern is
+hand-rolled in `apps/web/src/contexts/SettingsContext.tsx`:
+
+- Slice lives on `SettingsState` with a default object.
+- `loadFromStorage` / `saveToStorage` read/write the merged
+  `rpg-mcp-settings` key in localStorage on mount and on every change.
+- A `useEffect` POSTs the slice to a server endpoint
+  (`/api/config/<slice>`) so server-side code (chat / world-gen /
+  imagegen / OTel filter) reads it from disk via the corresponding
+  `getRuntime*` accessor or mirror file.
+- For slices that the server can also write (e.g. the LLM connections
+  mirror), gate the POST behind a hydration flag so the empty initial
+  render doesn't clobber a populated server file.
+
+Don't migrate Pattern 2 slices to `useLocalStorage` — the server mirror
+is the load-bearing piece, and `useLocalStorage`'s built-in cross-tab
+sync would re-fire the POST flow each time. The hand-rolled merge keeps
+control of the round-trip.

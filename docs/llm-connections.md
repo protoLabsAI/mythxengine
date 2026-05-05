@@ -227,9 +227,9 @@ seeing real Keychain access in CI, make sure your test sets
 - **First-run seeding** of a built-in gateway connection. Currently the
   user starts empty; the demo build's gateway flows through the
   legacy `llm-config.json` until they add a Connection.
-- **`useLocalStorage` migration** for cross-tab sync — see issue #368.
 - **`baseUrl` normalization** for openai-compatible discovery — see
-  issue #369.
+  issue #369. Workaround: enter the full URL ending with the working
+  prefix (e.g. `https://gateway.example/v1`) rather than the host root.
 - **MCP / ACP user-config surface** (the AionUi parity). Out of scope.
 
 ---
