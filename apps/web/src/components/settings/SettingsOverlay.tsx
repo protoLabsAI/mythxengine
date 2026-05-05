@@ -11,15 +11,28 @@ import { AudioTab, type AudioSettings, defaultAudioSettings } from "./tabs/Audio
 import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
 import { AIConfigTab, type AISettings, defaultAISettings } from "./tabs/AIConfigTab";
 import { ImageGenTab, type ImageGenSettings, defaultImageGenSettings } from "./tabs/ImageGenTab";
+import { ConnectionsTab } from "./tabs/ConnectionsTab";
+import {
+  useLLMConnectionsSettings,
+  defaultLLMSettings,
+  type LLMConnectionsSettings,
+} from "@/contexts/SettingsContext";
 
 /**
  * Combined settings state
+ *
+ * Matches the shape of SettingsState in @/contexts/SettingsContext so the
+ * onSave / settings props can flow between them without coercion. The `llm`
+ * slice isn't edited via the buffered Save/Cancel tabs (connections sync
+ * directly to the server-side mirror via SettingsContext), but it travels
+ * through here so the type lines up end-to-end.
  */
 export interface SettingsState {
   display: DisplaySettings;
   audio: AudioSettings;
   ai: AISettings;
   imageGen: ImageGenSettings;
+  llm: LLMConnectionsSettings;
 }
 
 export interface SettingsOverlayProps {
@@ -28,7 +41,7 @@ export interface SettingsOverlayProps {
   /** Called when the overlay should close */
   onClose: () => void;
   /** Initial tab to show */
-  initialTab?: "display" | "audio" | "session" | "ai" | "imagegen";
+  initialTab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections";
   /** Current settings (for display, audio, ai tabs) */
   settings?: Partial<SettingsState>;
   /** Called when settings are saved */
@@ -42,7 +55,7 @@ export interface SettingsOverlayProps {
   /** Whether audio is available */
   audioAvailable?: boolean;
   /** Tabs to hide (e.g., ["ai"] for non-admin users) */
-  hiddenTabs?: Array<"display" | "audio" | "session" | "ai" | "imagegen">;
+  hiddenTabs?: Array<"display" | "audio" | "session" | "ai" | "imagegen" | "connections">;
   /** Called on display setting changes for live preview (theme, effects, etc.) */
   onPreviewDisplay?: (display: DisplaySettings) => void;
   /** Additional CSS classes for the dialog content */
@@ -55,6 +68,7 @@ const TABS = [
   { id: "session", label: "SESSION", icon: "💾" },
   { id: "ai", label: "AI CONFIG", icon: "🤖" },
   { id: "imagegen", label: "IMAGE GEN", icon: "🖼️" },
+  { id: "connections", label: "CONNECTIONS", icon: "🔗" },
 ] as const;
 
 /**
@@ -108,6 +122,7 @@ export function SettingsOverlay({
     audio: initialSettings?.audio ?? defaultAudioSettings,
     ai: initialSettings?.ai ?? defaultAISettings,
     imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
+    llm: initialSettings?.llm ?? defaultLLMSettings,
   });
 
   // Reset local state when settings prop changes
@@ -118,6 +133,7 @@ export function SettingsOverlay({
         audio: initialSettings.audio ?? defaultAudioSettings,
         ai: initialSettings.ai ?? defaultAISettings,
         imageGen: initialSettings.imageGen ?? defaultImageGenSettings,
+        llm: initialSettings.llm ?? defaultLLMSettings,
       });
     }
   }, [initialSettings]);
@@ -151,6 +167,7 @@ export function SettingsOverlay({
       audio: initialSettings?.audio ?? defaultAudioSettings,
       ai: initialSettings?.ai ?? defaultAISettings,
       imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
+      llm: initialSettings?.llm ?? defaultLLMSettings,
     });
     onClose();
   };
@@ -237,6 +254,12 @@ export function SettingsOverlay({
                 />
               </PixelTabPanel>
             )}
+
+            {!hiddenTabs.includes("connections") && (
+              <PixelTabPanel id="connections" activeTab={activeTab}>
+                <ConnectionsTabContainer />
+              </PixelTabPanel>
+            )}
           </div>
         </ScrollArea>
 
@@ -265,4 +288,32 @@ export const defaultSettings: SettingsState = {
   audio: defaultAudioSettings,
   ai: defaultAISettings,
   imageGen: defaultImageGenSettings,
+  llm: defaultLLMSettings,
 };
+
+/**
+ * Bridges the connections slice from the global SettingsContext into the
+ * presentational ConnectionsTab. Lives outside SettingsOverlay's `localSettings`
+ * because connections sync directly to the server-side mirror file on every
+ * change — no Save/Cancel buffering. Add/Edit modal lands in the next round;
+ * Delete is wired now since it's trivial.
+ */
+function ConnectionsTabContainer() {
+  const { llm, setConnections } = useLLMConnectionsSettings();
+
+  const handleDelete = React.useCallback(
+    (id: string) => {
+      const next = llm.connections.filter((c) => c.id !== id);
+      setConnections(next);
+    },
+    [llm.connections, setConnections]
+  );
+
+  return (
+    <ConnectionsTab
+      connections={llm.connections}
+      onDelete={handleDelete}
+      // onAdd / onEdit deliberately omitted until the modal lands.
+    />
+  );
+}

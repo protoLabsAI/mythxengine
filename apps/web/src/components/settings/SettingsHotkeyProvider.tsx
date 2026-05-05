@@ -24,7 +24,9 @@ export interface SettingsHotkeyProviderProps {
 
 interface SettingsHotkeyContextValue {
   /** Open the settings overlay */
-  openSettings: (initialTab?: "display" | "audio" | "session" | "ai" | "imagegen") => void;
+  openSettings: (
+    initialTab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections"
+  ) => void;
   /** Close the settings overlay */
   closeSettings: () => void;
   /** Whether settings overlay is open */
@@ -65,7 +67,7 @@ export function SettingsHotkeyProvider({
 }: SettingsHotkeyProviderProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [initialTab, setInitialTab] = React.useState<
-    "display" | "audio" | "session" | "ai" | "imagegen"
+    "display" | "audio" | "session" | "ai" | "imagegen" | "connections"
   >("display");
   const settingsSnapshotRef = React.useRef<typeof settings | null>(null);
 
@@ -77,13 +79,14 @@ export function SettingsHotkeyProvider({
 
   // Open settings handler — snapshot current settings for Cancel restore
   const openSettings = React.useCallback(
-    (tab?: "display" | "audio" | "session" | "ai" | "imagegen") => {
+    (tab?: "display" | "audio" | "session" | "ai" | "imagegen" | "connections") => {
       if (tab) setInitialTab(tab);
       settingsSnapshotRef.current = {
         display: { ...settings.display },
         audio: { ...settings.audio },
         ai: { ...settings.ai },
         imageGen: { ...settings.imageGen },
+        llm: settings.llm,
       };
       setIsOpen(true);
     },
