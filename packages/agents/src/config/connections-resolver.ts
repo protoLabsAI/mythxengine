@@ -134,8 +134,12 @@ function resolveAnthropicOAuth(source?: Connection["oauthSource"]): string | nul
           return creds.claudeAiOauth.accessToken;
         }
       }
-    } catch {
-      // continue
+    } catch (err) {
+      // File missing or unreadable, JSON parse failure, etc. Don't break
+      // the fallback chain — but keep visibility for debugging.
+      if (process.env.DEBUG) {
+        console.debug("[connections] Claude CLI credentials lookup failed:", err);
+      }
     }
   }
 
@@ -151,8 +155,13 @@ function resolveAnthropicOAuth(source?: Connection["oauthSource"]): string | nul
       if (creds.claudeAiOauth?.accessToken) {
         return creds.claudeAiOauth.accessToken;
       }
-    } catch {
-      // not found
+    } catch (err) {
+      // Entry not found, Keychain locked, permission denied, etc.
+      // Distinguishing them isn't load-bearing for the fallback flow,
+      // but a debug log helps when troubleshooting setup issues.
+      if (process.env.DEBUG) {
+        console.debug("[connections] macOS Keychain lookup failed:", err);
+      }
     }
   }
 
@@ -279,16 +288,18 @@ export function resolveModelForRole(role: RPGAgentRole, options?: ResolveOptions
   // Step 3: legacy llm-config.json
   const legacyTier = resolveLegacyTierConfig(role, tier);
   if (legacyTier) {
-    const result = buildResolvedFromLegacyTier(role, tier, legacyTier, "legacy-config");
-    if (options?.modelId) result.modelId = options.modelId;
-    return result;
+    return {
+      ...buildResolvedFromLegacyTier(role, tier, legacyTier, "legacy-config"),
+      ...(options?.modelId ? { modelId: options.modelId } : {}),
+    };
   }
 
   // Step 4: hardcoded fallback
   console.warn(
     `[connections] No config found for role=${role}; using hardcoded fallback (${FALLBACK_TIERS[tier].model})`
   );
-  const result = buildResolvedFromLegacyTier(role, tier, FALLBACK_TIERS[tier], "fallback-default");
-  if (options?.modelId) result.modelId = options.modelId;
-  return result;
+  return {
+    ...buildResolvedFromLegacyTier(role, tier, FALLBACK_TIERS[tier], "fallback-default"),
+    ...(options?.modelId ? { modelId: options.modelId } : {}),
+  };
 }
