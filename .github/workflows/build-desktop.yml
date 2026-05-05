@@ -147,10 +147,31 @@ jobs:
           cp -R packages/mcp-server/bundled-packs/. "$STAGE/bundled-packs/"
 
           # LLM config — ships the openai-compatible gateway URLs.
-          # Next.js standalone tracing doesn't include it (it's read at
-          # runtime via fs.existsSync / readFileSync, not import). main.rs
-          # sets RPG_LLM_CONFIG to point here.
-          cp "$WEB/llm-config.json" "$STAGE/llm-config.json"
+          # The local file is gitignored (users override per-machine);
+          # we materialize the shipping config here so the build is
+          # reproducible and the gateway URL travels with the binary.
+          # main.rs sets RPG_LLM_CONFIG to point at this file.
+          cat > "$STAGE/llm-config.json" <<'JSON'
+          {
+            "tiers": {
+              "fast": {
+                "provider": "openai-compatible",
+                "model": "protolabs/fast",
+                "baseUrl": "https://api.proto-labs.ai/v1"
+              },
+              "smart": {
+                "provider": "openai-compatible",
+                "model": "protolabs/smart",
+                "baseUrl": "https://api.proto-labs.ai/v1"
+              },
+              "creative": {
+                "provider": "openai-compatible",
+                "model": "protolabs/fast",
+                "baseUrl": "https://api.proto-labs.ai/v1"
+              }
+            }
+          }
+          JSON
 
           # Bundle the custom server-prod.ts into server-ws.js. The
           # auto-generated standalone server.js doesn't include
