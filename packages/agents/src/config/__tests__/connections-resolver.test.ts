@@ -230,6 +230,14 @@ describe("connections-resolver", () => {
 
   describe("anthropic-oauth", () => {
     it("emits oauth-2025-04-20 beta header even when token cannot be resolved", () => {
+      // Hermetic OAuth: pin oauthSource to "claude-cli" so the macOS
+      // Keychain isn't probed (skips the `security` execSync), and point
+      // $HOME at the per-test tmpdir so the credentials-file lookup
+      // can't pick up the dev's real ~/.claude/.credentials.json. The
+      // OAuth cache is reset in beforeEach. With both sources sealed
+      // off, auth.type === "none" is the deterministic outcome.
+      process.env.HOME = dataDir;
+
       saveConnectionsConfig(
         ConnectionsConfigSchema.parse({
           connections: [
@@ -237,7 +245,7 @@ describe("connections-resolver", () => {
               id: "claude-oauth",
               kind: "anthropic-oauth",
               name: "Claude Code",
-              // oauthSource intentionally absent — both sources will be probed
+              oauthSource: "claude-cli",
               availableModels: ["claude-opus-4-7"],
               enabled: true,
             },
@@ -252,8 +260,7 @@ describe("connections-resolver", () => {
       const result = resolveModelForRole("orchestrator");
       expect(result.providerKind).toBe("anthropic");
       expect(result.headers?.["anthropic-beta"]).toBe("oauth-2025-04-20");
-      // auth.type may be "oauthToken" or "none" depending on the dev machine —
-      // we just assert the header is right and providerKind dispatches Anthropic.
+      expect(result.auth.type).toBe("none");
     });
   });
 

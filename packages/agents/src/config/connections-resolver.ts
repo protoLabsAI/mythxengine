@@ -302,6 +302,12 @@ export interface ResolveOptions {
   modelId?: string;
 }
 
+// Step 4 (hardcoded fallback) is the steady state for any install that
+// hasn't created a connections-config.json — `console.warn` on every
+// resolve would flood the logs and bury real failures. Track which roles
+// have already been warned and only emit once per role per process.
+const warnedFallbackRoles = new Set<RPGAgentRole>();
+
 export function resolveModelForRole(role: RPGAgentRole, options?: ResolveOptions): ResolvedModel {
   const tier = ROLE_TO_TIER[role];
   const config = loadConnectionsConfig();
@@ -336,9 +342,12 @@ export function resolveModelForRole(role: RPGAgentRole, options?: ResolveOptions
   }
 
   // Step 4: hardcoded fallback
-  console.warn(
-    `[connections] No config found for role=${role}; using hardcoded fallback (${FALLBACK_TIERS[tier].model})`
-  );
+  if (!warnedFallbackRoles.has(role)) {
+    warnedFallbackRoles.add(role);
+    console.warn(
+      `[connections] No config found for role=${role}; using hardcoded fallback (${FALLBACK_TIERS[tier].model})`
+    );
+  }
   const fallback = buildResolvedFromLegacyTier(
     role,
     tier,
@@ -346,4 +355,13 @@ export function resolveModelForRole(role: RPGAgentRole, options?: ResolveOptions
     "fallback-default"
   );
   return { ...fallback, modelId: options?.modelId ?? fallback.modelId };
+}
+
+/**
+ * Test helper — clears the once-per-role warn dedupe so a suite that
+ * exercises the fallback path multiple times can still observe each
+ * emission independently.
+ */
+export function resetFallbackWarnings(): void {
+  warnedFallbackRoles.clear();
 }
