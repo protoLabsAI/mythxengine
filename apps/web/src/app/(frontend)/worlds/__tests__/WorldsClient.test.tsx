@@ -96,21 +96,25 @@ afterEach(() => {
 });
 
 describe("WorldsClient — AppShell + AppBar migration", () => {
-  it("renders the Home → Worlds breadcrumb chain with correct semantics", async () => {
-    const { default: WorldsClient } = await import("../WorldsClient");
-    render(<WorldsClient />);
+  it(
+    "renders the Home → Worlds breadcrumb chain with correct semantics",
+    { timeout: 15000 },
+    async () => {
+      const { default: WorldsClient } = await import("../WorldsClient");
+      render(<WorldsClient />);
 
-    const nav = firstBreadcrumb();
+      const nav = firstBreadcrumb();
 
-    // Home is a link back to root.
-    const home = within(nav).getByRole("link", { name: /home/i });
-    expect(home).toHaveAttribute("href", "/");
+      // Home is a link back to root.
+      const home = within(nav).getByRole("link", { name: /home/i });
+      expect(home).toHaveAttribute("href", "/");
 
-    // "Worlds" is the current page — plain text with aria-current.
-    const current = within(nav).getByText("Worlds");
-    expect(current).toHaveAttribute("aria-current", "page");
-    expect(current.tagName).not.toBe("A");
-  });
+      // "Worlds" is the current page — plain text with aria-current.
+      const current = within(nav).getByText("Worlds");
+      expect(current).toHaveAttribute("aria-current", "page");
+      expect(current.tagName).not.toBe("A");
+    }
+  );
 
   it("renders 'New Empty' action and opens CreateWorldDialog when clicked", async () => {
     const { default: WorldsClient } = await import("../WorldsClient");

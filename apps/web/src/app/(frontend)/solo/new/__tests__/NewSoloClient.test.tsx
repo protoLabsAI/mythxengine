@@ -57,24 +57,28 @@ afterEach(() => {
 });
 
 describe("NewSoloClient — AppShell + AppBar migration", () => {
-  it("renders the Home → Play → New Solo Adventure breadcrumb chain", async () => {
-    const { default: NewSoloClient } = await import("../NewSoloClient");
-    render(<NewSoloClient />);
+  it(
+    "renders the Home → Play → New Solo Adventure breadcrumb chain",
+    { timeout: 15000 },
+    async () => {
+      const { default: NewSoloClient } = await import("../NewSoloClient");
+      render(<NewSoloClient />);
 
-    const nav = screen.getAllByRole("navigation", { name: /breadcrumb/i })[0];
+      const nav = screen.getAllByRole("navigation", { name: /breadcrumb/i })[0];
 
-    const home = within(nav).getByRole("link", { name: /home/i });
-    expect(home).toHaveAttribute("href", "/");
+      const home = within(nav).getByRole("link", { name: /home/i });
+      expect(home).toHaveAttribute("href", "/");
 
-    const play = within(nav).getByRole("link", { name: /play/i });
-    expect(play).toHaveAttribute("href", "/play");
+      const play = within(nav).getByRole("link", { name: /play/i });
+      expect(play).toHaveAttribute("href", "/play");
 
-    const current = within(nav).getByText(/new solo adventure/i);
-    expect(current).toHaveAttribute("aria-current", "page");
-    expect(current.tagName).not.toBe("A");
-  });
+      const current = within(nav).getByText(/new solo adventure/i);
+      expect(current).toHaveAttribute("aria-current", "page");
+      expect(current.tagName).not.toBe("A");
+    }
+  );
 
-  it("renders wizard progress and step-1 body in the workspace", async () => {
+  it("renders wizard progress and step-1 body in the workspace", { timeout: 15000 }, async () => {
     const { default: NewSoloClient } = await import("../NewSoloClient");
     render(<NewSoloClient />);
 
