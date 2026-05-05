@@ -66,6 +66,22 @@ function selectToolPhase(
 }
 
 /**
+ * Pick the canonical world pack id for this turn. Prefer the session's
+ * stored value (set when the session was created); accept the body
+ * only as a backup. Reject the legacy "solo" sentinel that older
+ * clients shipped before SoloSessionContent was patched.
+ */
+function resolveWorldPackId(
+  fromSession: string | null | undefined,
+  fromBody: unknown
+): string | undefined {
+  if (fromSession) return fromSession;
+  if (typeof fromBody !== "string") return undefined;
+  if (fromBody === "" || fromBody === "solo") return undefined;
+  return fromBody;
+}
+
+/**
  * World summary cache, keyed by worldPackId.
  *
  * World packs are immutable mid-session (they're regenerated only by the
@@ -152,7 +168,7 @@ export async function POST(req: Request) {
     const {
       messages,
       sessionId,
-      worldPackId,
+      worldPackId: bodyWorldPackId,
       phase: phaseOverride,
       tone,
       toolPhase: toolPhaseOverride,
@@ -187,6 +203,11 @@ export async function POST(req: Request) {
       console.warn(`[Chat:phase] session load failed for ${sessionId}`, error);
     }
 
+    // Trust the session's stored worldPackId over the body — the body
+    // can race the GameStateContext hydration (and used to send the
+    // literal "solo" sentinel before the client was fixed).
+    const resolvedWorldPackId = resolveWorldPackId(session?.worldPackId, bodyWorldPackId);
+
     // Detect game phase (auto-detect from session state or use override)
     let phase: GamePhase;
     if (phaseOverride) {
@@ -195,9 +216,9 @@ export async function POST(req: Request) {
       const charCount = session ? Object.keys(session.characters).length : 0;
       const playerCount = session?.players ? Object.keys(session.players).length : 0;
       console.log(
-        `[Chat:phase] session=${sessionId} characters=${charCount} players=${playerCount} worldPack=${worldPackId ?? "none"} combat=${session?.combat?.active ?? false}`
+        `[Chat:phase] session=${sessionId} characters=${charCount} players=${playerCount} worldPack=${resolvedWorldPackId ?? "none"} combat=${session?.combat?.active ?? false}`
       );
-      phase = detectGamePhase(session, worldPackId);
+      phase = detectGamePhase(session, resolvedWorldPackId);
     }
 
     // Read play mode from session state
@@ -238,9 +259,9 @@ export async function POST(req: Request) {
         sessionSnapshot = session as unknown as Record<string, unknown>;
       }
 
-      if (worldPackId) {
+      if (resolvedWorldPackId) {
         try {
-          worldSummaryMarkdown = await getWorldSummary(worldPackId, toolContext);
+          worldSummaryMarkdown = await getWorldSummary(resolvedWorldPackId, toolContext);
         } catch {
           // Fall back to agent loading via tools
         }
@@ -422,7 +443,7 @@ export async function POST(req: Request) {
     // every turn so it sits after the cache breakpoint).
     const { staticPart, dynamicPart } = await buildSystemPromptParts({
       sessionId,
-      worldPackId,
+      worldPackId: resolvedWorldPackId,
       phase,
       tone,
       playMode,
@@ -612,7 +633,7 @@ export async function POST(req: Request) {
     // returns the response would orphan the AI SDK's child spans.
     const turnSpan = startChatTurnSpan(sessionId, {
       "chat.phase": phase,
-      ...(worldPackId ? { "chat.world_pack_id": worldPackId } : {}),
+      ...(resolvedWorldPackId ? { "chat.world_pack_id": resolvedWorldPackId } : {}),
       ...(tone ? { "chat.tone": String(tone) } : {}),
     });
 
