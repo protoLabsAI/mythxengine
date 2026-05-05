@@ -1,0 +1,284 @@
+/**
+ * Resolves a role to a concrete model + auth + endpoint.
+ *
+ * Fallback chain (first hit wins):
+ *   1. User assignment role override         (connections-config: roles[role])
+ *   2. User assignment tier                  (connections-config: tiers[ROLE_TO_TIER[role]])
+ *   3. Legacy llm-config.json                (resolveTierConfig from llm-config-schema.ts)
+ *   4. Hardcoded FALLBACK_TIERS              (panic path; emits a warning)
+ *
+ * Steps 1+2 produce a real Connection from the user's config. Steps 3+4
+ * synthesize a minimal Connection so downstream code only ever deals with
+ * one shape.
+ *
+ * Reads from `$RPG_MCP_DATA_DIR/llm-connections.json` (server-side mirror of
+ * client localStorage). Cached for the process lifetime; call
+ * `resetConnectionsCache()` for tests.
+ */
+
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs";
+import { dirname, join } from "path";
+import { execSync } from "child_process";
+import { homedir } from "os";
+
+import {
+  ConnectionsConfigSchema,
+  ROLE_TO_TIER,
+  type Connection,
+  type ConnectionModelRef,
+  type ConnectionsConfig,
+  type RPGAgentRole,
+  type TierName,
+} from "./connections-schema.js";
+import {
+  FALLBACK_TIERS,
+  resolveTierConfig as resolveLegacyTierConfig,
+  resolveModelId as resolveLegacyModelId,
+  type TierConfig,
+} from "./llm-config-schema.js";
+
+// ---------------------------------------------------------------------------
+// ResolvedModel — the unified output shape
+// ---------------------------------------------------------------------------
+
+export interface ResolvedModel {
+  modelId: string;
+  /** "anthropic" implies the Anthropic SDK; "openai-compatible" the OpenAI SDK. */
+  providerKind: "anthropic" | "openai-compatible";
+  auth:
+    | { type: "apiKey"; value: string }
+    | { type: "oauthToken"; value: string }
+    /** No credential resolved. Caller may still try env-var fallback. */
+    | { type: "none" };
+  baseUrl?: string;
+  headers?: Record<string, string>;
+  /** Pass-through tuning, if the source layer specified them. */
+  temperature?: number;
+  maxTokens?: number;
+  /** Telemetry breadcrumb. */
+  source: "user-role-override" | "user-tier" | "legacy-config" | "fallback-default";
+  connectionId?: string;
+  connectionName?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Connections-config IO (server-side mirror of client localStorage)
+// ---------------------------------------------------------------------------
+
+const CONNECTIONS_FILENAME = "llm-connections.json";
+
+let cachedConfig: ConnectionsConfig | null | undefined = undefined;
+
+function configPath(): string {
+  const baseDir = process.env.RPG_MCP_DATA_DIR ?? join(process.cwd(), "data");
+  return join(baseDir, CONNECTIONS_FILENAME);
+}
+
+export function loadConnectionsConfig(): ConnectionsConfig | null {
+  if (cachedConfig !== undefined) return cachedConfig;
+
+  const path = configPath();
+  if (!existsSync(path)) {
+    cachedConfig = null;
+    return null;
+  }
+
+  try {
+    const raw = readFileSync(path, "utf-8");
+    const parsed = JSON.parse(raw);
+    const validated = ConnectionsConfigSchema.parse(parsed);
+    cachedConfig = validated;
+    return validated;
+  } catch (err) {
+    console.warn(`[connections] Invalid config at ${path}:`, err);
+    cachedConfig = null;
+    return null;
+  }
+}
+
+export function saveConnectionsConfig(config: ConnectionsConfig): void {
+  const validated = ConnectionsConfigSchema.parse(config);
+  const path = configPath();
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(validated, null, 2), "utf-8");
+  cachedConfig = validated;
+}
+
+export function resetConnectionsCache(): void {
+  cachedConfig = undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Auth resolution — finds the actual credential value for a Connection
+// ---------------------------------------------------------------------------
+
+function resolveAnthropicOAuth(source?: Connection["oauthSource"]): string | null {
+  // 1. Claude CLI credentials file
+  if (!source || source === "claude-cli") {
+    try {
+      const credPath = join(homedir(), ".claude", ".credentials.json");
+      if (existsSync(credPath)) {
+        const raw = readFileSync(credPath, "utf-8");
+        const creds = JSON.parse(raw);
+        if (creds.claudeAiOauth?.accessToken) {
+          return creds.claudeAiOauth.accessToken;
+        }
+      }
+    } catch {
+      // continue
+    }
+  }
+
+  // 2. macOS Keychain
+  if ((!source || source === "keychain") && process.platform === "darwin") {
+    try {
+      const raw = execSync('security find-generic-password -s "Claude Code-credentials" -w', {
+        encoding: "utf-8",
+        timeout: 5000,
+        stdio: ["pipe", "pipe", "pipe"],
+      }).trim();
+      const creds = JSON.parse(raw);
+      if (creds.claudeAiOauth?.accessToken) {
+        return creds.claudeAiOauth.accessToken;
+      }
+    } catch {
+      // not found
+    }
+  }
+
+  return null;
+}
+
+function resolveAuth(connection: Connection): ResolvedModel["auth"] {
+  if (connection.kind === "anthropic-oauth") {
+    const token = resolveAnthropicOAuth(connection.oauthSource);
+    if (token) return { type: "oauthToken", value: token };
+    return { type: "none" };
+  }
+
+  // anthropic + openai-compatible: API key path
+  if (connection.apiKey) {
+    return { type: "apiKey", value: connection.apiKey };
+  }
+  // apiKeyRef indirection — v1 backing store is the same field, so this is
+  // a no-op today. Kept as the seam for a future encrypted store.
+  if (connection.apiKeyRef) {
+    // TODO(P3): look up via secret store
+    return { type: "none" };
+  }
+  return { type: "none" };
+}
+
+// ---------------------------------------------------------------------------
+// Connection lookup helpers
+// ---------------------------------------------------------------------------
+
+function findConnection(config: ConnectionsConfig, ref: ConnectionModelRef): Connection | null {
+  const conn = config.connections.find((c) => c.id === ref.connectionId);
+  if (!conn || !conn.enabled) return null;
+  return conn;
+}
+
+function buildResolvedFromConnection(
+  conn: Connection,
+  modelId: string,
+  source: "user-role-override" | "user-tier"
+): ResolvedModel {
+  const providerKind: ResolvedModel["providerKind"] =
+    conn.kind === "openai-compatible" ? "openai-compatible" : "anthropic";
+
+  const headers: Record<string, string> = {};
+  if (conn.kind === "anthropic-oauth") {
+    headers["anthropic-beta"] = "oauth-2025-04-20";
+  }
+
+  return {
+    modelId,
+    providerKind,
+    auth: resolveAuth(conn),
+    baseUrl: conn.baseUrl,
+    headers: Object.keys(headers).length > 0 ? headers : undefined,
+    source,
+    connectionId: conn.id,
+    connectionName: conn.name,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Legacy fallback bridge — wrap a TierConfig in a synthetic Connection shape
+// ---------------------------------------------------------------------------
+
+function buildResolvedFromLegacyTier(
+  role: RPGAgentRole,
+  tier: TierName,
+  tierConfig: TierConfig,
+  source: "legacy-config" | "fallback-default"
+): ResolvedModel {
+  const modelId = resolveLegacyModelId(role, tier, tierConfig);
+  const providerKind: ResolvedModel["providerKind"] =
+    tierConfig.provider === "openai-compatible" ? "openai-compatible" : "anthropic";
+
+  return {
+    modelId,
+    providerKind,
+    // Auth left for downstream env-var fallback (matches existing behavior).
+    auth: { type: "none" },
+    baseUrl: tierConfig.baseUrl,
+    headers: tierConfig.headers,
+    temperature: tierConfig.temperature,
+    maxTokens: tierConfig.maxTokens,
+    source,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+export interface ResolveOptions {
+  /** Explicit modelId override (highest priority within the chosen connection). */
+  modelId?: string;
+}
+
+export function resolveModelForRole(role: RPGAgentRole, options?: ResolveOptions): ResolvedModel {
+  const tier = ROLE_TO_TIER[role];
+  const config = loadConnectionsConfig();
+
+  // Step 1: user role override
+  const roleRef = config?.assignment.roles[role];
+  if (roleRef) {
+    const conn = findConnection(config, roleRef);
+    if (conn) {
+      return buildResolvedFromConnection(
+        conn,
+        options?.modelId ?? roleRef.modelId,
+        "user-role-override"
+      );
+    }
+  }
+
+  // Step 2: user tier
+  const tierRef = config?.assignment.tiers[tier];
+  if (tierRef) {
+    const conn = findConnection(config, tierRef);
+    if (conn) {
+      return buildResolvedFromConnection(conn, options?.modelId ?? tierRef.modelId, "user-tier");
+    }
+  }
+
+  // Step 3: legacy llm-config.json
+  const legacyTier = resolveLegacyTierConfig(role, tier);
+  if (legacyTier) {
+    const result = buildResolvedFromLegacyTier(role, tier, legacyTier, "legacy-config");
+    if (options?.modelId) result.modelId = options.modelId;
+    return result;
+  }
+
+  // Step 4: hardcoded fallback
+  console.warn(
+    `[connections] No config found for role=${role}; using hardcoded fallback (${FALLBACK_TIERS[tier].model})`
+  );
+  const result = buildResolvedFromLegacyTier(role, tier, FALLBACK_TIERS[tier], "fallback-default");
+  if (options?.modelId) result.modelId = options.modelId;
+  return result;
+}

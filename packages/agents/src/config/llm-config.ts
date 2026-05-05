@@ -15,6 +15,8 @@ import { ChatOpenAI } from "@langchain/openai";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
 import { resolveTierConfig, resolveModelId } from "./llm-config-schema.js";
+import { resolveModelForRole, type ResolvedModel } from "./connections-resolver.js";
+import { isRPGAgentRole } from "./connections-schema.js";
 
 /**
  * Model category determines capability tier
@@ -135,44 +137,98 @@ export type ModelOptions = z.infer<typeof ModelOptionsSchema>;
  */
 /**
  * Internal — resolve everything both getModelForRole + getModelInfoForRole
- * need. Keeping a single resolver guarantees the LangChain client and the
- * Langfuse span metadata always agree on modelName + provider, even if
- * llm-config.json is reloaded mid-process via resetConfigCache.
+ * need. Routes through the new connections layer (user-managed Connections)
+ * with the legacy llm-config.json path as a fallback. Keeping a single
+ * resolver guarantees the LangChain client and the Langfuse span metadata
+ * always agree on modelName + provider.
  */
 function resolveRoleModelConfig(role: RPGAgentRole, options?: ModelOptions) {
   const validatedOptions = options ? ModelOptionsSchema.parse(options) : undefined;
   const roleConfig = RPG_ROLE_DEFAULTS[role];
-  const tierConfig = resolveTierConfig(role, roleConfig.category);
-  const modelName = resolveModelId(
-    role,
-    roleConfig.category,
-    tierConfig,
-    validatedOptions?.modelId
-  );
-  const provider: "openai" | "anthropic" =
-    tierConfig.provider === "openai-compatible" ? "openai" : "anthropic";
-  return { roleConfig, tierConfig, validatedOptions, modelName, provider };
+  const resolved = isRPGAgentRole(role)
+    ? resolveModelForRole(role, { modelId: validatedOptions?.modelId })
+    : null;
+
+  // Bridge ResolvedModel back to the (provider, modelName) the call sites
+  // and Langfuse OTel reporting expect.
+  const provider: "openai" | "anthropic" = resolved
+    ? resolved.providerKind === "openai-compatible"
+      ? "openai"
+      : "anthropic"
+    : "anthropic";
+
+  const modelName = resolved
+    ? resolved.modelId
+    : resolveModelId(
+        role,
+        roleConfig.category,
+        resolveTierConfig(role, roleConfig.category),
+        validatedOptions?.modelId
+      );
+
+  return { roleConfig, validatedOptions, modelName, provider, resolved };
 }
 
 export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): BaseChatModel {
-  const { roleConfig, tierConfig, validatedOptions, modelName } = resolveRoleModelConfig(
+  const { roleConfig, validatedOptions, modelName, resolved } = resolveRoleModelConfig(
     role,
     options
   );
 
-  // Merge temperature: options > tier config > role default
+  // Merge temperature: options > resolved-tier > role default
   const temperature =
-    validatedOptions?.temperature ?? tierConfig.temperature ?? roleConfig.temperature;
+    validatedOptions?.temperature ?? resolved?.temperature ?? roleConfig.temperature;
 
-  // Merge maxTokens: options > tier config
-  const maxTokens = validatedOptions?.maxTokens ?? tierConfig.maxTokens;
+  // Merge maxTokens: options > resolved-tier
+  const maxTokens = validatedOptions?.maxTokens ?? resolved?.maxTokens;
 
-  // Resolve API key with role > tier > provider default chain
+  return resolved
+    ? buildLangChainModel(
+        resolved,
+        role,
+        roleConfig.category,
+        modelName,
+        temperature,
+        maxTokens,
+        validatedOptions
+      )
+    : buildLangChainModel(
+        // Defensive — should never happen because every role passes isRPGAgentRole
+        null,
+        role,
+        roleConfig.category,
+        modelName,
+        temperature,
+        maxTokens,
+        validatedOptions
+      );
+}
+
+function buildLangChainModel(
+  resolved: ResolvedModel | null,
+  role: RPGAgentRole,
+  category: RPGModelCategory,
+  modelName: string,
+  temperature: number | undefined,
+  maxTokens: number | undefined,
+  validatedOptions: ModelOptions | undefined
+): BaseChatModel {
+  const providerKind = resolved?.providerKind ?? "anthropic";
+  const baseUrl = resolved?.baseUrl;
+  const headers = resolved?.headers;
+
+  // Env-var fallback chain still applies when the Connection didn't carry
+  // a credential (auth.type === "none") — preserves legacy behavior for
+  // users on env vars without connections-config.
   const roleApiKeyEnv = `RPG_LLM_API_KEY_${role.toUpperCase().replace(/-/g, "_")}`;
-  const tierApiKeyEnv = `RPG_LLM_API_KEY_${roleConfig.category.toUpperCase()}`;
+  const tierApiKeyEnv = `RPG_LLM_API_KEY_${category.toUpperCase()}`;
+  const connectionApiKey = resolved?.auth.type === "apiKey" ? resolved.auth.value : undefined;
+  const connectionAuthToken =
+    resolved?.auth.type === "oauthToken" ? resolved.auth.value : undefined;
 
-  if (tierConfig.provider === "openai-compatible") {
+  if (providerKind === "openai-compatible") {
     const openAIApiKey =
+      connectionApiKey ||
       process.env[roleApiKeyEnv] ||
       process.env[tierApiKeyEnv] ||
       process.env.OPENAI_API_KEY ||
@@ -184,32 +240,34 @@ export function getModelForRole(role: RPGAgentRole, options?: ModelOptions): Bas
       maxTokens,
       openAIApiKey,
       configuration: {
-        baseURL: tierConfig.baseUrl,
-        defaultHeaders: tierConfig.headers,
+        baseURL: baseUrl,
+        defaultHeaders: headers,
       },
     });
   }
 
-  // Anthropic provider
+  // Anthropic — apiKey or OAuth token
   const anthropicApiKey =
+    connectionApiKey ||
     process.env[roleApiKeyEnv] ||
     process.env[tierApiKeyEnv] ||
     validatedOptions?.apiKey ||
     process.env.ANTHROPIC_API_KEY;
 
-  const clientOptions =
-    tierConfig.baseUrl || tierConfig.headers
-      ? {
-          ...(tierConfig.baseUrl ? { baseURL: tierConfig.baseUrl } : {}),
-          ...(tierConfig.headers ? { defaultHeaders: tierConfig.headers } : {}),
-        }
-      : undefined;
+  const clientOptions = (() => {
+    const base: Record<string, unknown> = {};
+    if (baseUrl) base.baseURL = baseUrl;
+    if (headers) base.defaultHeaders = headers;
+    if (connectionAuthToken) base.authToken = connectionAuthToken;
+    return Object.keys(base).length > 0 ? base : undefined;
+  })();
 
   return new ChatAnthropic({
     model: modelName,
     temperature,
     maxTokens,
-    anthropicApiKey,
+    // When OAuth is in play, leave anthropicApiKey unset; the SDK uses authToken.
+    ...(connectionAuthToken ? {} : { anthropicApiKey }),
     ...(clientOptions ? { clientOptions } : {}),
   });
 }

@@ -29,3 +29,40 @@ export {
   resolveModelId,
   resolveModelString,
 } from "./llm-config-schema.js";
+
+// New connections layer — user-managed providers + per-tier/role assignment.
+// See docs/llm-connections-redesign.md.
+export {
+  type ConnectionKind,
+  type ModelCapability,
+  type OAuthSource,
+  type ConnectionHealth,
+  type Connection,
+  type TierName,
+  type ConnectionModelRef,
+  type TierRoleAssignment,
+  type ConnectionsConfig,
+  ConnectionKindSchema,
+  ModelCapabilitySchema,
+  OAuthSourceSchema,
+  ConnectionHealthSchema,
+  ConnectionSchema,
+  TierNameSchema,
+  RPGAgentRoleSchema,
+  ConnectionModelRefSchema,
+  TierRoleAssignmentSchema,
+  ConnectionsConfigSchema,
+  TIER_NAMES,
+  RPG_AGENT_ROLES,
+  ROLE_TO_TIER,
+  isRPGAgentRole,
+} from "./connections-schema.js";
+
+export {
+  type ResolvedModel,
+  type ResolveOptions,
+  resolveModelForRole,
+  loadConnectionsConfig,
+  saveConnectionsConfig,
+  resetConnectionsCache,
+} from "./connections-resolver.js";
