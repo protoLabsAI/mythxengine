@@ -32,6 +32,19 @@ export interface FetchModelsRequest {
 export interface FetchModelsResult {
   models: string[];
   capabilities: Record<string, ModelCapability[]>;
+  /**
+   * The base URL that the SDK should hit for inference, derived from
+   * the URL that successfully returned models. For openai-compatible
+   * connections this can differ from the user's input — if the user
+   * pastes `https://gateway.example` and discovery succeeds at
+   * `https://gateway.example/v1/models`, `resolvedBaseUrl` is
+   * `https://gateway.example/v1`. The OpenAI SDK appends `/chat/
+   * completions` itself, so saving the user's bare host would route
+   * inference to the wrong path. For anthropic and anthropic-oauth
+   * the value mirrors the input baseUrl (no path suffix needed —
+   * the Anthropic SDK has its own conventions).
+   */
+  resolvedBaseUrl?: string;
 }
 
 export class FetchModelsError extends Error {
@@ -70,10 +83,12 @@ async function fetchAnthropicModels(
     throw new FetchModelsError("Missing apiKey for anthropic connection", 400);
   }
   const root = (baseUrl ?? "https://api.anthropic.com").replace(/\/+$/, "");
-  return fetchAnthropicShape(`${root}/v1/models`, {
+  const result = await fetchAnthropicShape(`${root}/v1/models`, {
     "x-api-key": apiKey,
     "anthropic-version": "2023-06-01",
   });
+  // Anthropic SDK has its own path convention; saving the host root is fine.
+  return { ...result, resolvedBaseUrl: root };
 }
 
 // ---------------------------------------------------------------------------
@@ -92,11 +107,12 @@ async function fetchAnthropicOAuthModels(
     );
   }
   const root = (baseUrl ?? "https://api.anthropic.com").replace(/\/+$/, "");
-  return fetchAnthropicShape(`${root}/v1/models`, {
+  const result = await fetchAnthropicShape(`${root}/v1/models`, {
     Authorization: `Bearer ${token}`,
     "anthropic-beta": "oauth-2025-04-20",
     "anthropic-version": "2023-06-01",
   });
+  return { ...result, resolvedBaseUrl: root };
 }
 
 function resolveAnthropicOAuth(source?: OAuthSource): string | null {
@@ -208,7 +224,16 @@ async function fetchOpenAICompatibleModels(
       if (res.ok) {
         const data = (await res.json()) as { data?: Array<{ id: string }> };
         const models = (data.data ?? []).map((m) => m.id).filter(Boolean);
-        return { models, capabilities: detectCapabilitiesForList(models) };
+        // The SDK appends `/chat/completions` etc. to whatever baseURL it
+        // gets, so we have to give it the URL whose `/models` path was the
+        // success — not the user's input. Strip the `/models` suffix off
+        // the winning candidate to get the SDK base.
+        const resolvedBaseUrl = url.replace(/\/models$/, "");
+        return {
+          models,
+          capabilities: detectCapabilitiesForList(models),
+          resolvedBaseUrl,
+        };
       }
       // 404/405 → keep trying alternate paths. Anything else is fatal
       // (auth, network, gateway error) — bail with that status.

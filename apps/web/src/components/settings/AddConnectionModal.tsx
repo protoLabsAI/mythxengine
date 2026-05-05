@@ -53,6 +53,11 @@ type FetchState =
       status: "ok";
       models: string[];
       capabilities: Record<string, ModelCapability[]>;
+      // The base URL the SDK should hit. For openai-compatible this can
+      // differ from the user's input — discovery may have succeeded at
+      // `${input}/v1/models` so the SDK base must be `${input}/v1`,
+      // not the bare host.
+      resolvedBaseUrl?: string;
     }
   | { status: "error"; message: string };
 
@@ -163,7 +168,11 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         body: JSON.stringify(body),
       });
       const data = (await res.json()) as
-        | { models: string[]; capabilities: Record<string, ModelCapability[]> }
+        | {
+            models: string[];
+            capabilities: Record<string, ModelCapability[]>;
+            resolvedBaseUrl?: string;
+          }
         | { error: string };
       if (!res.ok || "error" in data) {
         setFetch({
@@ -177,6 +186,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         status: "ok",
         models: data.models,
         capabilities: data.capabilities,
+        resolvedBaseUrl: data.resolvedBaseUrl,
       });
       setFetchedFingerprint(fingerprint);
     } catch (err) {
@@ -210,12 +220,17 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         ...(builtin ? { builtin } : {}),
       };
     } else if (kind === "openai-compatible") {
-      // baseUrl required for this kind; canSave gates this
+      // baseUrl required for this kind; canSave gates this.
+      // Prefer the resolver's `resolvedBaseUrl` over the user's raw input —
+      // discovery may have auto-fixed e.g. `https://gateway.example` →
+      // `https://gateway.example/v1`. Saving the bare host would route
+      // inference to `/chat/completions` instead of `/v1/chat/completions`.
+      const persistedBase = fetch.resolvedBaseUrl ?? trimmedBase ?? "";
       connection = {
         id,
         kind: "openai-compatible",
         name: name.trim(),
-        baseUrl: trimmedBase ?? "",
+        baseUrl: persistedBase,
         apiKey: trimmedKey,
         availableModels: fetch.models,
         modelCapabilities: fetch.capabilities,
