@@ -100,13 +100,12 @@ fn main() {
         .expect("error building MythX Engine")
         .run(|app_handle, event| {
             if let tauri::RunEvent::ExitRequested { .. } = event {
-                // Kill the sidecar so it doesn't outlive the app
-                let state = app_handle.state::<Arc<Mutex<SidecarState>>>();
-                let arc = Arc::clone(&state);
-                if let Ok(mut s) = arc.lock() {
-                    if let Some(child) = s.child.take() {
-                        let _ = child.kill();
-                    }
+                // Kill the sidecar so it doesn't outlive the app.
+                // Use method chaining so the MutexGuard is released
+                // before the Arc binding is dropped (avoids E0597).
+                let arc = Arc::clone(&*app_handle.state::<Arc<Mutex<SidecarState>>>());
+                if let Some(child) = arc.lock().ok().and_then(|mut s| s.child.take()) {
+                    let _ = child.kill();
                 }
             }
         });
