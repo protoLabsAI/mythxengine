@@ -186,7 +186,7 @@ loses state on every server restart.
 
 Regex on model id, AionUi-style (see `reference_aionui.md`):
 
-```
+```text
 text             → gpt | claude | gemini | qwen | llama | mistral | deepseek
 vision           → 4o | claude-3 | gemini-.*-pro | qwen-vl | llava | vision
 function_calling → gpt-4 | claude-3 | gemini | qwen | deepseek

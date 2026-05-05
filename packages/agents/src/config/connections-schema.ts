@@ -36,17 +36,15 @@ export const ConnectionHealthSchema = z.object({
 });
 export type ConnectionHealth = z.infer<typeof ConnectionHealthSchema>;
 
-export const ConnectionSchema = z.object({
+// Discriminated union by `kind`. The shared base lives once; each variant
+// adds its own auth shape. The key constraint: `openai-compatible` REQUIRES
+// `baseUrl` — without it, `@ai-sdk/openai` silently defaults to
+// https://api.openai.com/v1, sending traffic to the wrong service instead
+// of failing at validation. anthropic-oauth has no apiKey field; the
+// credential comes from `oauthSource` resolution at use-time.
+const ConnectionBaseSchema = z.object({
   id: z.string().min(1),
-  kind: ConnectionKindSchema,
   name: z.string().min(1),
-  baseUrl: z.string().url().optional(),
-  /** v1 backing for the API key. Plaintext in localStorage today. */
-  apiKey: z.string().optional(),
-  /** Future indirection. Resolves through a secret store; ignored if apiKey is set. */
-  apiKeyRef: z.string().optional(),
-  /** Only for kind="anthropic-oauth". Selects which OAuth source to read. */
-  oauthSource: OAuthSourceSchema.optional(),
   availableModels: z.array(z.string()).default([]),
   modelCapabilities: z.record(z.string(), z.array(ModelCapabilitySchema)).optional(),
   enabled: z.boolean().default(true),
@@ -54,6 +52,30 @@ export const ConnectionSchema = z.object({
   builtin: z.boolean().optional(),
   health: ConnectionHealthSchema.optional(),
 });
+
+export const ConnectionSchema = z.discriminatedUnion("kind", [
+  ConnectionBaseSchema.extend({
+    kind: z.literal("anthropic"),
+    baseUrl: z.string().url().optional(),
+    /** v1 backing for the API key. Plaintext in localStorage today. */
+    apiKey: z.string().optional(),
+    /** Future indirection. Resolves through a secret store; ignored if apiKey is set. */
+    apiKeyRef: z.string().optional(),
+  }),
+  ConnectionBaseSchema.extend({
+    kind: z.literal("anthropic-oauth"),
+    baseUrl: z.string().url().optional(),
+    /** Selects which OAuth source to read. Both probed if absent. */
+    oauthSource: OAuthSourceSchema.optional(),
+  }),
+  ConnectionBaseSchema.extend({
+    kind: z.literal("openai-compatible"),
+    /** Required: omitting this would silently route to api.openai.com. */
+    baseUrl: z.string().url(),
+    apiKey: z.string().optional(),
+    apiKeyRef: z.string().optional(),
+  }),
+]);
 export type Connection = z.infer<typeof ConnectionSchema>;
 
 // ---------------------------------------------------------------------------

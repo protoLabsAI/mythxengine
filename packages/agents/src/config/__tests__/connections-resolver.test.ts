@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, writeFileSync, rmSync } from "fs";
+import { mkdtempSync, writeFileSync, rmSync, statSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
@@ -282,6 +282,105 @@ describe("connections-resolver", () => {
     it("returns null when file does not exist", () => {
       const loaded = loadConnectionsConfig();
       expect(loaded).toBeNull();
+    });
+
+    it("re-reads disk after a miss when the file is later created", () => {
+      // Fresh process state — no file present yet.
+      expect(loadConnectionsConfig()).toBeNull();
+
+      // File appears (e.g. user just hit save in the settings UI). Use the
+      // public save API which also populates the cache, then reset the cache
+      // to simulate a fresh load and verify the on-disk file is found.
+      saveConnectionsConfig(
+        ConnectionsConfigSchema.parse({
+          connections: [
+            {
+              id: "late",
+              kind: "anthropic",
+              name: "Late",
+              apiKey: "sk-x",
+              availableModels: ["m"],
+              enabled: true,
+            },
+          ],
+          assignment: { tiers: {}, roles: {} },
+        })
+      );
+      resetConnectionsCache();
+      const loaded = loadConnectionsConfig();
+      expect(loaded?.connections[0].id).toBe("late");
+    });
+
+    it("persists with owner-only file permissions (0o600)", () => {
+      saveConnectionsConfig(
+        ConnectionsConfigSchema.parse({
+          connections: [
+            {
+              id: "c1",
+              kind: "anthropic",
+              name: "T",
+              apiKey: "sk-secret",
+              availableModels: ["m"],
+              enabled: true,
+            },
+          ],
+          assignment: { tiers: {}, roles: {} },
+        })
+      );
+      const stat = statSync(join(dataDir, "llm-connections.json"));
+      // mask off the file-type bits, leaving just the permission bits
+      expect(stat.mode & 0o777).toBe(0o600);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Schema validation
+  // -------------------------------------------------------------------------
+
+  describe("schema validation", () => {
+    it("rejects openai-compatible connection without baseUrl", () => {
+      // Missing baseUrl would silently route to api.openai.com — must fail
+      // at validation, not at request time.
+      expect(() =>
+        ConnectionsConfigSchema.parse({
+          connections: [
+            {
+              id: "bad",
+              kind: "openai-compatible",
+              name: "No URL",
+              apiKey: "sk-x",
+              availableModels: ["m"],
+              enabled: true,
+            },
+          ],
+          assignment: { tiers: {}, roles: {} },
+        })
+      ).toThrow();
+    });
+
+    it("accepts anthropic and anthropic-oauth without baseUrl", () => {
+      expect(() =>
+        ConnectionsConfigSchema.parse({
+          connections: [
+            {
+              id: "a1",
+              kind: "anthropic",
+              name: "A",
+              apiKey: "sk-x",
+              availableModels: ["m"],
+              enabled: true,
+            },
+            {
+              id: "a2",
+              kind: "anthropic-oauth",
+              name: "B",
+              availableModels: ["m"],
+              enabled: true,
+            },
+          ],
+          assignment: { tiers: {}, roles: {} },
+        })
+      ).not.toThrow();
     });
   });
 
