@@ -19,7 +19,7 @@
 
 import { streamText, stepCountIs, convertToModelMessages } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
@@ -94,7 +94,7 @@ export async function POST(req: Request) {
     );
 
     // Get the AI model
-    const model = getAnthropicModel();
+    const model = getModel(undefined, "world-generator");
 
     // Stream the response with higher step count for generation workflow
     const result = streamText({

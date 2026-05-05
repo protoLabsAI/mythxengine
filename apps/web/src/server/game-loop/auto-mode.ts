@@ -15,7 +15,7 @@
 import { z } from "zod";
 import { generateObject } from "ai";
 import type { ToolContext } from "@mythxengine/types";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { getGameLoopContext } from "./context";
 import { getToolRegistry } from "./registry";
@@ -223,7 +223,7 @@ export async function decideNextAction(sessionId: string, ctx: ToolContext): Pro
     "Keep the game moving forward. Do not call set_play_mode.",
   ].join("\n");
 
-  const model = getAnthropicModel();
+  const model = getModel(undefined, "orchestrator");
 
   const { object } = await withSessionSpan("auto-mode:decide", sessionId, {}, () =>
     generateObject({

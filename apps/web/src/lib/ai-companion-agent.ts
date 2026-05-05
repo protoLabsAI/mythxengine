@@ -41,14 +41,13 @@ const CompanionDecisionSchema = z.object({
 });
 
 /**
- * Get a decision from an AI companion for an action round.
- * Uses a fast model for speed and cost efficiency.
+ * Get a decision from an AI companion for an action round. The model is
+ * chosen by whichever connection the user has assigned to the `ai-player`
+ * role (smart tier by default; can be overridden per-role in settings).
  */
 export async function getCompanionDecision(
   opts: CompanionDecisionOptions
 ): Promise<CompanionDecision> {
-  // The "ai-player" role maps to the fast tier; let the tier config
-  // choose the model (gateway-friendly).
   const model = getModel(undefined, "ai-player");
 
   try {
