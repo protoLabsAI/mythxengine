@@ -9,6 +9,13 @@ use tauri_plugin_shell::ShellExt;
 
 const SERVER_PORT: u16 = 3571;
 
+fn tar_mtime_to_string(mtime: &std::time::SystemTime) -> String {
+    mtime
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs().to_string())
+        .unwrap_or_else(|_| "0".into())
+}
+
 struct SidecarState {
     child: Option<tauri_plugin_shell::process::CommandChild>,
 }
@@ -21,36 +28,21 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
 
-            // Resolve the bundled server.js path inside the app resource dir.
-            // tauri.conf.json bundles `resources/server/` as an array entry,
-            // which preserves directory structure under
-            // Contents/Resources/resources/server/. Next.js standalone keeps
-            // the monorepo path (apps/web/server.js) so Node's require chain
-            // walks up to the hoisted node_modules.
+            // The Next.js standalone bundle is shipped as a tar.gz inside
+            // the .app's Resources/ because Tauri's resource bundler strips
+            // pnpm symlinks. On first launch we extract it into the user's
+            // app_data_dir; subsequent launches reuse the extracted tree.
             let resource_dir = app
                 .path()
                 .resource_dir()
                 .expect("could not resolve resource dir");
-            let server_js = resource_dir
+            let tar_gz = resource_dir
                 .join("resources")
-                .join("server")
-                .join("apps")
-                .join("web")
-                .join("server.js");
-            if !server_js.is_file() {
-                eprintln!(
-                    "[mythx] bundled server.js missing at {}",
-                    server_js.display()
-                );
-                eprintln!("[mythx] resource_dir = {}", resource_dir.display());
-                if let Ok(entries) = std::fs::read_dir(&resource_dir) {
-                    eprintln!("[mythx] resource_dir contents:");
-                    for e in entries.flatten() {
-                        eprintln!("  - {}", e.path().display());
-                    }
-                }
+                .join("server.tar.gz");
+            if !tar_gz.is_file() {
+                eprintln!("[mythx] bundled server.tar.gz missing at {}", tar_gz.display());
                 return Err(
-                    format!("bundled server entrypoint missing: {}", server_js.display()).into(),
+                    format!("bundled server.tar.gz missing: {}", tar_gz.display()).into(),
                 );
             }
 
@@ -62,6 +54,44 @@ fn main() {
                 .expect("could not resolve app data dir");
             std::fs::create_dir_all(&data_dir)
                 .map_err(|e| format!("failed to create app data dir: {e}"))?;
+
+            // Extract the server tar.gz on first launch (or after upgrade).
+            // We key the extracted tree by tar.gz mtime so a new app version
+            // re-extracts cleanly without leaving stale files behind.
+            let server_root = data_dir.join("server");
+            let extract_marker = data_dir.join(".server-extracted");
+            let tar_mtime = std::fs::metadata(&tar_gz)
+                .and_then(|m| m.modified())
+                .map_err(|e| format!("failed to stat server.tar.gz: {e}"))?;
+            let needs_extract = match std::fs::metadata(&extract_marker)
+                .and_then(|m| m.modified())
+            {
+                Ok(marker_mtime) => marker_mtime < tar_mtime,
+                Err(_) => true,
+            };
+            if needs_extract {
+                eprintln!("[mythx] extracting server bundle to {}", server_root.display());
+                let _ = std::fs::remove_dir_all(&server_root);
+                let f = std::fs::File::open(&tar_gz)
+                    .map_err(|e| format!("failed to open server.tar.gz: {e}"))?;
+                let gz = flate2::read::GzDecoder::new(f);
+                let mut archive = tar::Archive::new(gz);
+                archive
+                    .unpack(&data_dir)
+                    .map_err(|e| format!("failed to extract server.tar.gz: {e}"))?;
+                std::fs::write(&extract_marker, tar_mtime_to_string(&tar_mtime))
+                    .map_err(|e| format!("failed to write extract marker: {e}"))?;
+            }
+
+            let server_js = server_root
+                .join("apps")
+                .join("web")
+                .join("server.js");
+            if !server_js.is_file() {
+                return Err(
+                    format!("server.js missing after extract: {}", server_js.display()).into(),
+                );
+            }
 
             // Spawn the Bun sidecar
             let sidecar = handle

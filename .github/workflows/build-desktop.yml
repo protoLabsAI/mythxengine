@@ -74,25 +74,21 @@ jobs:
           pnpm --filter @mythxengine/web build
 
           WEB=apps/web
-          DEST=apps/desktop/src-tauri/resources/server
-          rm -rf "$DEST"
-          mkdir -p "$DEST"
+          STAGE=apps/desktop/src-tauri/resources/server
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
 
-          # Copy the standalone server output. With outputFileTracingRoot
-          # set to the monorepo root, server.js lives at
-          # .next/standalone/apps/web/server.js — preserve that nesting so
-          # Node's require() walks up to the hoisted node_modules.
-          #
-          # The -L flag dereferences symlinks. Tauri's resources bundler
-          # strips directories that contain only symlinks (which is how
-          # pnpm-managed standalone bundles structure apps/web/node_modules).
-          # Following the symlinks turns them into real directory copies
-          # so the bundled tree is fully self-contained.
-          cp -RL "$WEB/.next/standalone/." "$DEST/"
+          # Copy with -R (preserve symlinks). Next.js standalone uses
+          # pnpm symlinks at apps/web/node_modules/<pkg> →
+          # ../../../node_modules/.pnpm/<pkg>@.../node_modules/<pkg>.
+          # Sibling resolution within .pnpm/<hash>/node_modules/ only
+          # works when the symlinks land in their original tree position;
+          # cp -RL would dereference and break that.
+          cp -R "$WEB/.next/standalone/." "$STAGE/"
 
           # Static assets must live alongside server.js (i.e. inside the
           # nested apps/web/) for Next.js's static handler to find them.
-          NESTED="$DEST/apps/web"
+          NESTED="$STAGE/apps/web"
           mkdir -p "$NESTED/.next/static"
           cp -R "$WEB/.next/static/." "$NESTED/.next/static/"
 
@@ -124,11 +120,10 @@ jobs:
           done
 
           # The Next.js standalone bundle ships native Node addons
-          # (sharp, etc.) and CLI binaries (esbuild). Apple requires
-          # every Mach-O binary inside the .app to be signed with our
-          # Developer ID, the hardened runtime, and a secure timestamp.
-          # tauri-action signs the main app but does not recurse into
-          # Resources/server/, so we pre-sign here.
+          # (sharp, etc.) and CLI binaries (esbuild). They get extracted
+          # by main.rs into app_data_dir at runtime, but their signatures
+          # are preserved through the tar archive — so pre-sign them now,
+          # before the tar.gz is created.
           SERVER_DIR=apps/desktop/src-tauri/resources/server
           find "$SERVER_DIR" \( -name "*.node" -o -name "*.dylib" \) -print0 |
             while IFS= read -r -d '' bin; do
@@ -138,7 +133,6 @@ jobs:
             done
 
           # Mach-O executables that aren't .node/.dylib (e.g. esbuild).
-          # `file` reports them as "Mach-O 64-bit executable".
           find "$SERVER_DIR" -type f -perm +111 -print0 |
             while IFS= read -r -d '' bin; do
               if file -b "$bin" | grep -q "Mach-O"; then
@@ -147,6 +141,21 @@ jobs:
                   --options runtime --timestamp --force "$bin"
               fi
             done
+
+      - name: Archive server bundle as tar.gz
+        run: |
+          # Tauri's resource bundler walks files with walkdir's default
+          # follow_links=false; symlinks-to-dirs get classified as
+          # directories and skipped, so apps/web/node_modules/ ends up
+          # missing in the bundle. Ship the entire tree as a single
+          # tar.gz instead — main.rs extracts it on first launch into
+          # app_data_dir, where pnpm's relative symlinks resolve cleanly.
+          STAGE=apps/desktop/src-tauri/resources/server
+          OUT=apps/desktop/src-tauri/resources/server.tar.gz
+          # macOS bsdtar preserves symlinks by default (no -h flag).
+          tar -C apps/desktop/src-tauri/resources -czf "$OUT" server
+          rm -rf "$STAGE"
+          ls -lh "$OUT"
 
       - name: Decode App Store Connect API key
         env:
