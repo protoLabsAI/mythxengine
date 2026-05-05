@@ -88,18 +88,23 @@ function buildVercelProvider(resolved: ResolvedModel, modelId: string, role: RPG
     return anthropic(modelId);
   }
 
-  if (resolved.auth.type === "apiKey") {
-    const anthropic = createAnthropic({
-      apiKey: resolved.auth.value,
-      headers: resolved.headers,
-      ...(resolved.baseUrl ? { baseURL: resolved.baseUrl } : {}),
-    });
-    return anthropic(modelId);
+  // resolved.auth.type === "apiKey" or "none"
+  // Connection apiKey wins; runtimeKey from /api/config/credentials is the
+  // deprecated override that lets a single user-entered key cover both
+  // openai-compatible and Anthropic until the P2 settings UI replaces it.
+  const anthropicKey =
+    (resolved.auth.type === "apiKey" ? resolved.auth.value : undefined) || runtimeKey;
+  if (!anthropicKey) {
+    throw new Error(
+      `[ai-provider] No Anthropic credential for role "${role}" (source: ${resolved.source}). ` +
+        `Configure a Connection in settings, set ANTHROPIC_API_KEY, install Claude CLI, ` +
+        `or set ANTHROPIC_AUTH_TOKEN.`
+    );
   }
-
-  throw new Error(
-    `[ai-provider] No Anthropic credential for role "${role}" (source: ${resolved.source}). ` +
-      `Configure a Connection in settings, set ANTHROPIC_API_KEY, install Claude CLI, ` +
-      `or set ANTHROPIC_AUTH_TOKEN.`
-  );
+  const anthropic = createAnthropic({
+    apiKey: anthropicKey,
+    headers: resolved.headers,
+    ...(resolved.baseUrl ? { baseURL: resolved.baseUrl } : {}),
+  });
+  return anthropic(modelId);
 }
