@@ -132,14 +132,22 @@ export function GameViewport({
               window (min 960×720) renders inside the frame instead
               of falling back to mobile mode. */}
           <div
-            className={cn("sm:hidden h-full w-full overflow-hidden", frameClasses[frameVariant])}
+            className={cn(
+              "sm:hidden h-full w-full overflow-hidden app-no-drag",
+              frameClasses[frameVariant]
+            )}
           >
             {children}
           </div>
           {/* Desktop (sm+): aspect ratio box technique for fixed ratios */}
           <div style={viewportStyle} className="relative hidden sm:block">
             <div style={{ paddingBottom: aspectPadding }} className="relative w-full">
-              <div className={cn("absolute inset-0 overflow-hidden", frameClasses[frameVariant])}>
+              <div
+                className={cn(
+                  "absolute inset-0 overflow-hidden app-no-drag",
+                  frameClasses[frameVariant]
+                )}
+              >
                 {children}
               </div>
             </div>
@@ -147,7 +155,10 @@ export function GameViewport({
         </>
       ) : (
         // Auto aspect ratio - just constrain dimensions
-        <div style={viewportStyle} className={cn("overflow-hidden", frameClasses[frameVariant])}>
+        <div
+          style={viewportStyle}
+          className={cn("overflow-hidden app-no-drag", frameClasses[frameVariant])}
+        >
           {children}
         </div>
       )}

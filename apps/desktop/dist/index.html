@@ -18,6 +18,12 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        /* Make the entire splash window draggable. Without this the
+           user can't move the window while the Bun sidecar is starting
+           up (titleBarStyle is "Overlay" so there's no native title
+           bar to drag). */
+        -webkit-app-region: drag;
+        app-region: drag;
       }
       .label {
         font-family: ui-monospace, "Cascadia Code", monospace;

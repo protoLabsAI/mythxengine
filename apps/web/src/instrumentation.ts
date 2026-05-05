@@ -17,6 +17,16 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // First-run bundled pack import. Desktop sidecar sets
+    // BUNDLED_PACKS_DIR to the extracted bundle's bundled-packs/ path;
+    // in dev, the env is unset and the call is a no-op.
+    try {
+      const { importBundledPacks } = await import("./lib/bundled-packs-import");
+      await importBundledPacks();
+    } catch (err) {
+      console.warn("[instrumentation] bundled-pack import failed:", err);
+    }
+
     const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
     const secretKey = process.env.LANGFUSE_SECRET_KEY;
 
@@ -24,14 +34,39 @@ export async function register() {
       try {
         const { LangfuseSpanProcessor } = await import("@langfuse/otel");
         const { NodeTracerProvider } = await import("@opentelemetry/sdk-trace-node");
+        const { isTelemetryEnabled } = await import("./server/runtime-telemetry");
+
+        // Per-install fingerprint, set by main.rs. Stamped on every
+        // span as langfuse.user.id so traces from the same install
+        // group together in the Langfuse dashboard without collecting
+        // any PII.
+        const installId = process.env.MYTHX_INSTALL_ID;
 
         const spanProcessor = new LangfuseSpanProcessor({
           publicKey,
           secretKey,
           baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
           shouldExportSpan: ({ otelSpan }) => {
+            // User opt-out — runtime flag, lives in process memory.
+            if (!isTelemetryEnabled()) return false;
+
             const scope = otelSpan.instrumentationScope?.name ?? "";
             const attrs = otelSpan.attributes ?? {};
+
+            // Stamp install fingerprint on every span before emit.
+            // Spans the SDK creates internally already have user.id;
+            // this is a backstop for LangChain / Anthropic / our own
+            // tracers that don't know about the fingerprint.
+            if (installId && otelSpan.attributes["langfuse.user.id"] == null) {
+              // ReadableSpan.attributes is intended to be read-only, but
+              // the underlying object on the SDK Span instance is a plain
+              // record we can mutate before export. Best-effort.
+              try {
+                (otelSpan.attributes as Record<string, unknown>)["langfuse.user.id"] = installId;
+              } catch {
+                // span may be frozen at export time; ignore.
+              }
+            }
 
             // Whitelist our own tracer scopes (world-gen telemetry,
             // future agent telemetry under @mythxengine/*).

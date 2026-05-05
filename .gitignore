@@ -28,6 +28,10 @@ Thumbs.db
 .env.local
 .env.*.local
 llm-config.json
+# Runtime secrets baked into the desktop build (Langfuse keys, demo
+# gateway API key, etc). Local file is written by hand for dev; CI
+# writes it from GitHub secrets.
+apps/desktop/src-tauri/resources/runtime.env
 
 # Turbo
 .turbo/
@@ -74,3 +78,9 @@ apps/web/media/
 .claire/
 .proto/
 **/src-tauri/target/
+
+# Bun sidecar binaries — downloaded fresh in CI, kept locally
+apps/desktop/src-tauri/binaries/
+
+# Server bundle archive — built fresh per build, never committed
+apps/desktop/src-tauri/resources/server.tar.gz

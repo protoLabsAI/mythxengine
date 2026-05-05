@@ -194,6 +194,26 @@ export const advanceTimeTool = defineSharedTool({
 
     await ctx.sessions.save(session);
 
+    const currentSnapshot: TimeSnapshot = {
+      day: session.gameTime.day,
+      hour: session.gameTime.hour,
+      minute: session.gameTime.minute,
+      formatted: formatGameTime(session.gameTime),
+    };
+
+    // Broadcast to the session's state channel so the HUD updates
+    // in real time. Without this, time only changes on the next full
+    // session refetch.
+    ctx.eventBus.publish(`session:${input.sessionId}:state`, {
+      id: crypto.randomUUID(),
+      type: "TIME_ADVANCED",
+      channel: `session:${input.sessionId}:state`,
+      payload: { time: currentSnapshot, advanced: input.minutes },
+      timestamp: Date.now(),
+      source: { type: "tool", id: "advance_time" },
+      sessionId: input.sessionId,
+    });
+
     const result: AdvanceTimeOutput = {
       previous: {
         day: previous.day,
@@ -201,12 +221,7 @@ export const advanceTimeTool = defineSharedTool({
         minute: previous.minute,
         formatted: formatGameTime(previous),
       },
-      current: {
-        day: session.gameTime.day,
-        hour: session.gameTime.hour,
-        minute: session.gameTime.minute,
-        formatted: formatGameTime(session.gameTime),
-      },
+      current: currentSnapshot,
       advanced: input.minutes,
     };
 

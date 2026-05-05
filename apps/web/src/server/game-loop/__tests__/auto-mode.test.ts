@@ -30,9 +30,9 @@ vi.mock("@/lib/ai-provider", () => ({
   getAnthropicModel: vi.fn(() => "mock-model"),
 }));
 
-vi.mock("@mythxengine/types", () => ({
-  // minimal stub — only what auto-mode.ts uses
-}));
+// Don't mock @mythxengine/types: importing @mythxengine/agents (for
+// withSessionSpan) transitively pulls in @mythxengine/engine, which
+// needs the real isSuccessful / isPartialOrWorse / etc. helpers.
 
 vi.mock("@/server/eventBus", () => ({
   getEventBus: vi.fn(() => ({

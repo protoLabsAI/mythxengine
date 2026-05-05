@@ -10,6 +10,7 @@ import { getAnthropicModel } from "@/lib/ai-provider";
 import { generateText } from "ai";
 import { getEventBus } from "@/server/eventBus";
 import { getTelemetryConfig } from "@/lib/langfuse";
+import { withSessionSpan } from "@mythxengine/agents";
 
 interface MessageLike {
   role?: string;
@@ -46,18 +47,24 @@ export async function generateActSummary(
     }
 
     const model = getAnthropicModel();
-    const { text: summaryJson } = await generateText({
-      model,
-      system: `You are a narrative summarizer for a tabletop RPG game. Given a transcript of game play, produce a JSON object with:
+    const { text: summaryJson } = await withSessionSpan(
+      "act-summary:generate",
+      sessionId,
+      { "act.number": actNumber },
+      () =>
+        generateText({
+          model,
+          system: `You are a narrative summarizer for a tabletop RPG game. Given a transcript of game play, produce a JSON object with:
 - "title": A short evocative title for this act (3-6 words)
 - "summary": A 2-3 sentence narrative recap of what happened
 - "keyEvents": An array of 2-5 notable events (e.g., "Met the innkeeper", "Defeated the wolves", "Found the ancient map")
 
 Respond ONLY with valid JSON, no markdown.`,
-      prompt: `Summarize this game session act:\n\n${textContent.slice(0, 8000)}`,
-      maxOutputTokens: 300,
-      ...getTelemetryConfig("act-summary", { sessionId, actNumber }),
-    });
+          prompt: `Summarize this game session act:\n\n${textContent.slice(0, 8000)}`,
+          maxOutputTokens: 300,
+          ...getTelemetryConfig("act-summary", { sessionId, actNumber }),
+        })
+    );
 
     let title: string | undefined;
     let summary = "The story continues...";

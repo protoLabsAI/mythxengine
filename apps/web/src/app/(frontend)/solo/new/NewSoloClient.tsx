@@ -195,47 +195,41 @@ export default function NewSoloClient() {
         }
       }
 
-      // Build all character creation requests in parallel
-      const characterRequests: Promise<Response>[] = [];
-
-      // Player character
-      characterRequests.push(
-        fetch(`/api/sessions/${sessionId}/characters`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: playerName,
-            archetypeId: state.archetypeId,
-            isPlayer: true,
-          }),
-        })
-      );
-
-      // AI party members
-      if (state.aiParty.enabled && state.aiParty.members.length > 0) {
-        for (const member of state.aiParty.members) {
-          const aiName = member.customName?.trim() ?? member.archetypeName;
-          characterRequests.push(
-            fetch(`/api/sessions/${sessionId}/characters`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                name: aiName,
-                archetypeId: member.archetypeId,
-                isPlayer: false,
-                playstyle: member.playstyle || "tactical",
-              }),
-            })
-          );
-        }
-      }
-
-      // Execute all character creations in parallel
-      const results = await Promise.all(characterRequests);
-      const playerResult = results[0];
+      // Character creates MUST be serial. The /characters POST handler
+      // does read-modify-write on session.characters, and concurrent
+      // requests would last-write-wins each other's records — the
+      // wizard would silently land in the session with only one of N
+      // characters present.
+      const playerResult = await fetch(`/api/sessions/${sessionId}/characters`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: playerName,
+          archetypeId: state.archetypeId,
+          isPlayer: true,
+        }),
+      });
       if (!playerResult.ok) {
         const errorData = await playerResult.json().catch(() => ({}));
         throw new Error(errorData.error || "Failed to create character");
+      }
+
+      const partyResults: Array<{ ok: boolean; member: { archetypeName: string } }> = [];
+      if (state.aiParty.enabled && state.aiParty.members.length > 0) {
+        for (const member of state.aiParty.members) {
+          const aiName = member.customName?.trim() ?? member.archetypeName;
+          const res = await fetch(`/api/sessions/${sessionId}/characters`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: aiName,
+              archetypeId: member.archetypeId,
+              isPlayer: false,
+              playstyle: member.playstyle || "tactical",
+            }),
+          });
+          partyResults.push({ ok: res.ok, member });
+        }
       }
 
       // Mint a session cookie so the session page knows we're the host
@@ -251,11 +245,9 @@ export default function NewSoloClient() {
         sessionStorage.setItem(`session:${sessionId}:displayName`, playerName || "Adventurer");
       }
 
-      // Log AI party member failures but don't block
-      for (let i = 1; i < results.length; i++) {
-        if (!results[i].ok) {
-          const member = state.aiParty.members[i - 1];
-          console.error(`Failed to create party member ${member?.archetypeName}`);
+      for (const r of partyResults) {
+        if (!r.ok) {
+          console.error(`Failed to create party member ${r.member.archetypeName}`);
         }
       }
 

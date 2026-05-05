@@ -18,6 +18,14 @@ tauri-plugin-shell = "2"
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-async-persistent", "crypto-rust"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Used to extract the Next.js standalone bundle from the bundled
+# server.tar.gz on first launch. Tauri's resource bundler strips
+# pnpm symlinks (walkdir without follow_links), so we ship the bundle
+# as a single tar.gz and unpack into app_data_dir at runtime.
+tar = "0.4"
+flate2 = "1"
+# Per-install telemetry fingerprint.
+uuid = { version = "1", features = ["v4"] }
 
 [profile.release]
 strip = true

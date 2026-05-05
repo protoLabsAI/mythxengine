@@ -165,7 +165,7 @@ export async function POST(
     });
 
     const response = NextResponse.json({ characterId, name });
-    setSessionCookie(response, token);
+    setSessionCookie(response, token, request);
     return response;
   } catch (err) {
     console.error("[claim-character] Error:", err);

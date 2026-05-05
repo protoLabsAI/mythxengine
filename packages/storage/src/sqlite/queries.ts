@@ -54,7 +54,9 @@ export function getSessionState(db: Database, sessionId: string): string | null 
 
 export function sessionExists(db: Database, sessionId: string): boolean {
   const stmt = db.prepare("SELECT 1 FROM sessions WHERE id = ?");
-  return stmt.get(sessionId) !== undefined;
+  // bun:sqlite returns `null` for "no row" (better-sqlite3 returns
+  // `undefined`). Match both to keep the check correct.
+  return stmt.get(sessionId) != null;
 }
 
 // ============================================================================
@@ -106,7 +108,8 @@ export function getWorldCompiled(db: Database, packId: string): string | null {
 
 export function worldExists(db: Database, packId: string): boolean {
   const stmt = db.prepare("SELECT 1 FROM world_packs WHERE id = ?");
-  return stmt.get(packId) !== undefined;
+  // bun:sqlite returns `null` for "no row"; match both.
+  return stmt.get(packId) != null;
 }
 
 export function createWorldStub(

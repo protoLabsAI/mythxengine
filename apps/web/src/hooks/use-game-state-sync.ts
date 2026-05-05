@@ -260,6 +260,27 @@ export function useGameStateSync(sessionId: string) {
             }
             break;
           }
+          case "TIME_ADVANCED": {
+            // Validate the shape before dispatching — an unchecked cast
+            // can let a malformed event slip through and feed garbage to
+            // UPDATE_TIME, which downstream consumers assume is well-typed.
+            const raw = event.payload as { time?: unknown } | undefined;
+            const t = raw?.time;
+            if (
+              typeof t === "object" &&
+              t !== null &&
+              typeof (t as { day?: unknown }).day === "number" &&
+              typeof (t as { hour?: unknown }).hour === "number" &&
+              typeof (t as { minute?: unknown }).minute === "number" &&
+              typeof (t as { formatted?: unknown }).formatted === "string"
+            ) {
+              dispatch({
+                type: "UPDATE_TIME",
+                payload: t as { day: number; hour: number; minute: number; formatted: string },
+              });
+            }
+            break;
+          }
         }
       })
     );

@@ -259,6 +259,48 @@ export function endChatTurnSpan(span: Span, result: "ok" | unknown): void {
   span.end();
 }
 
+/**
+ * Wrap any LLM-call site that's tied to a play session in a parent
+ * span. All spans the AI SDK auto-instruments inside `fn` nest under
+ * this one and inherit `langfuse.session.id`, so the AI companion's
+ * decision, the GM's narrator turn, the act summary, etc. all surface
+ * under the same Langfuse session as the chat turns. End-to-end view
+ * of a single game in one place.
+ *
+ * Use this for fire-and-forget call sites where you don't already have
+ * a parent span (i.e. anything that isn't `chat:turn`).
+ */
+export async function withSessionSpan<T>(
+  name: string,
+  sessionId: string,
+  attrs: Attributes,
+  fn: () => Promise<T>
+): Promise<T> {
+  const span = tracer.startSpan(name, {
+    attributes: {
+      [LF_OBSERVATION_TYPE]: "span",
+      // Without LF_TRACE_NAME, when this is the root span the trace shows
+      // up nameless in Langfuse — same gotcha withWorldGenSpan and
+      // startChatTurnSpan handle (see top-of-file comment).
+      [LF_TRACE_NAME]: `${name} ${sessionId}`,
+      [LF_TRACE_SESSION_ID_COMPAT]: sessionId,
+      "session.id": sessionId,
+      ...attrs,
+    },
+  });
+  const ctx = trace.setSpan(context.active(), span);
+  try {
+    const result = await context.with(ctx, fn);
+    span.setStatus({ code: SpanStatusCode.OK });
+    return result;
+  } catch (err) {
+    recordError(span, err);
+    throw err;
+  } finally {
+    span.end();
+  }
+}
+
 function recordError(span: Span, err: unknown): void {
   if (err instanceof Error) {
     span.recordException(err);

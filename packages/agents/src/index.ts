@@ -60,6 +60,7 @@ export {
   withLLMSpan,
   startChatTurnSpan,
   endChatTurnSpan,
+  withSessionSpan,
   recordLLMUsage,
   type SpanMetadata,
 } from "./telemetry.js";

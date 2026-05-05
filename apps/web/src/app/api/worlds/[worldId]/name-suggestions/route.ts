@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { getDb, getWorldCompiled } from "@mythxengine/storage";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { DB_PATH } from "@/lib/data-paths";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
@@ -36,7 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
             tagline?: string;
             aesthetic?: { tone?: string; themes?: string[] };
           };
-          archetypes?: Array<{ id: string; name: string; tagline?: string }>;
+          archetypes?: Record<string, { id: string; name: string; tagline?: string }>;
         };
         // Try seed first, fall back to meta (different world pack formats)
         const seed = compiled.seed;
@@ -58,9 +58,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           ].filter(Boolean);
           if (parts.length > 0) worldContext = parts.join(", ");
         }
-        // Resolve archetype name if provided
+        // Resolve archetype name if provided. WorldContentPackSchema
+        // stores archetypes as `z.record(...)` (id-keyed object), so a
+        // direct lookup beats Object.values + find.
         if (archetypeId && compiled.archetypes) {
-          const arch = compiled.archetypes.find((a) => a.id === archetypeId);
+          const arch = compiled.archetypes[archetypeId];
           if (arch) {
             archetypeContext = ` The character is a ${arch.name}${arch.tagline ? ` (${arch.tagline})` : ""}.`;
           }
@@ -70,7 +72,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       console.warn(`[name-suggestions] Failed to load world context for ${worldId}:`, e);
     }
 
-    const model = getAnthropicModel("claude-haiku-4-5-20251001");
+    // Pass the fast-tier role so the model resolver picks the cheap path
+    // for this autocomplete-style endpoint. Without a role, the resolver
+    // defaults to "orchestrator" (smart tier), which regresses latency
+    // and cost on every keystroke.
+    const model = getModel(undefined, "player-researcher");
 
     const { object } = await generateObject({
       model,

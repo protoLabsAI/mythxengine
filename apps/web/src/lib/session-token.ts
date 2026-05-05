@@ -127,15 +127,24 @@ export function setSessionCookie(
   response: Response & {
     cookies: { set: (name: string, value: string, options: Record<string, unknown>) => void };
   },
-  token: string
+  token: string,
+  /**
+   * Optional source request — when provided, `secure` is decided by
+   * the actual transport (HTTPS) rather than NODE_ENV. The desktop
+   * sidecar serves over plain HTTP on 127.0.0.1; without this the
+   * production-baked Next.js bundle would mark the cookie secure and
+   * Chromium/WKWebView would silently drop it.
+   */
+  sourceRequest?: Request
 ): void {
   const opts = getSessionCookieOptions();
+  const secure = sourceRequest != null ? sourceRequest.url.startsWith("https://") : opts.secure;
   response.cookies.set(opts.name, token, {
     maxAge: opts.maxAge,
     httpOnly: opts.httpOnly,
     sameSite: opts.sameSite,
     path: opts.path,
-    secure: opts.secure,
+    secure,
   });
 }
 

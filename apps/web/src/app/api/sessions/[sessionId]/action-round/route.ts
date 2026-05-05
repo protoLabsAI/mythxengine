@@ -55,6 +55,12 @@ interface ActionRound {
   startedAt: number;
   actions: Map<string, SubmittedAction>;
   pendingPlayers: string[];
+  /**
+   * playerId → { characterName, controlType } so the GET handler can
+   * enrich the pending list with names. Without this the client falls
+   * back to rendering raw player IDs.
+   */
+  playerInfo: Map<string, { characterName: string; controlType: string }>;
   complete: boolean;
   timeoutHandle?: ReturnType<typeof setTimeout>;
 }
@@ -185,7 +191,11 @@ export async function GET(
     complete: round.complete,
     submitted: round.actions.size,
     total: round.actions.size + round.pendingPlayers.length,
-    pendingPlayers: round.pendingPlayers,
+    pendingPlayers: round.pendingPlayers.map((id) => ({
+      playerId: id,
+      characterName: round.playerInfo.get(id)?.characterName ?? id,
+      controlType: round.playerInfo.get(id)?.controlType ?? "human",
+    })),
     submittedPlayers,
     actions: round.complete ? serializeActions(round.actions) : undefined,
   });
@@ -243,6 +253,10 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
 
   // Build round state
   const roundId = `round_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const playerInfo = new Map<string, { characterName: string; controlType: string }>();
+  for (const p of targetedPlayers) {
+    playerInfo.set(p.id, { characterName: p.name, controlType: p.controlType });
+  }
   const round: ActionRound = {
     id: roundId,
     sessionId,
@@ -253,6 +267,7 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
     startedAt: Date.now(),
     actions: new Map(),
     pendingPlayers: targetedPlayers.map((p) => p.id),
+    playerInfo,
     complete: false,
   };
 
@@ -385,7 +400,11 @@ async function handleSubmitAction(sessionId: string, data: z.infer<typeof Submit
     complete: false,
     submitted: round.actions.size,
     total: round.actions.size + round.pendingPlayers.length,
-    pendingPlayers: round.pendingPlayers,
+    pendingPlayers: round.pendingPlayers.map((id) => ({
+      playerId: id,
+      characterName: round.playerInfo.get(id)?.characterName ?? id,
+      controlType: round.playerInfo.get(id)?.controlType ?? "human",
+    })),
   });
 }
 
