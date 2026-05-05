@@ -762,7 +762,14 @@ export async function POST(req: Request) {
     console.error("[/api/chat] Error:", error);
 
     const message = error instanceof Error ? error.message : "Unknown error";
-    const status = message.includes("ANTHROPIC_API_KEY") ? 503 : 500;
+    // Map any provider's missing-credential error to 503. ai-provider throws
+    // with a "[ai-provider] No ..." prefix; older code paths may surface
+    // upstream error strings that mention env var names directly.
+    const isCredentialError =
+      message.startsWith("[ai-provider] No ") ||
+      message.includes("ANTHROPIC_API_KEY") ||
+      message.includes("OPENAI_API_KEY");
+    const status = isCredentialError ? 503 : 500;
 
     return new Response(JSON.stringify({ error: message }), {
       status,

@@ -111,7 +111,11 @@ export async function POST(req: Request) {
     console.error("[/api/chat/world-gen] Error:", error);
 
     const message = error instanceof Error ? error.message : "Unknown error";
-    const status = message.includes("ANTHROPIC_API_KEY") ? 503 : 500;
+    const isCredentialError =
+      message.startsWith("[ai-provider] No ") ||
+      message.includes("ANTHROPIC_API_KEY") ||
+      message.includes("OPENAI_API_KEY");
+    const status = isCredentialError ? 503 : 500;
 
     return new Response(JSON.stringify({ error: message }), {
       status,

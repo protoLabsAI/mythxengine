@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { ThemePresetId } from "@mythxengine/mythx-theme";
+import type { Connection, ConnectionsConfig, TierRoleAssignment } from "@mythxengine/agents/config";
 
 // ============================================================================
 // Types
@@ -103,6 +104,16 @@ export interface DevSettings {
 }
 
 /**
+ * LLM connections + per-tier/per-role assignment.
+ * Mirrors `ConnectionsConfig` from @mythxengine/agents/config so the
+ * server-side mirror is a 1:1 persistence of this slice.
+ */
+export interface LLMConnectionsSettings {
+  connections: Connection[];
+  assignment: TierRoleAssignment;
+}
+
+/**
  * Combined settings state
  */
 export interface SettingsState {
@@ -111,6 +122,7 @@ export interface SettingsState {
   ai: AISettings;
   imageGen: ImageGenSettings;
   dev: DevSettings;
+  llm: LLMConnectionsSettings;
 }
 
 /**
@@ -131,6 +143,10 @@ export interface SettingsContextValue {
   updateImageGen: (updates: Partial<ImageGenSettings>) => void;
   /** Update developer settings (telemetry toggle, etc.) */
   updateDev: (updates: Partial<DevSettings>) => void;
+  /** Replace the connections list. */
+  setConnections: (connections: Connection[]) => void;
+  /** Replace the per-tier/role assignment. */
+  setAssignment: (assignment: TierRoleAssignment) => void;
   /** Update all settings at once */
   updateSettings: (updates: Partial<SettingsState>) => void;
   /** Reset all settings to defaults */
@@ -185,12 +201,18 @@ export const defaultDevSettings: DevSettings = {
   telemetryEnabled: true,
 };
 
+export const defaultLLMSettings: LLMConnectionsSettings = {
+  connections: [],
+  assignment: { tiers: {}, roles: {} },
+};
+
 export const defaultSettings: SettingsState = {
   display: defaultDisplaySettings,
   audio: defaultAudioSettings,
   ai: defaultAISettings,
   imageGen: defaultImageGenSettings,
   dev: defaultDevSettings,
+  llm: defaultLLMSettings,
 };
 
 // ============================================================================
@@ -214,6 +236,10 @@ function loadFromStorage(): SettingsState | null {
       ai: { ...defaultAISettings, ...parsed.ai },
       imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
       dev: { ...defaultDevSettings, ...parsed.dev },
+      llm: {
+        connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
+        assignment: parsed.llm?.assignment ?? defaultLLMSettings.assignment,
+      },
     };
   } catch {
     return null;
@@ -273,8 +299,19 @@ export function SettingsProvider({
     ai: { ...defaultAISettings, ...initialSettings?.ai },
     imageGen: { ...defaultImageGenSettings, ...initialSettings?.imageGen },
     dev: { ...defaultDevSettings, ...initialSettings?.dev },
+    llm: {
+      connections: initialSettings?.llm?.connections ?? defaultLLMSettings.connections,
+      assignment: initialSettings?.llm?.assignment ?? defaultLLMSettings.assignment,
+    },
   }));
   const [isLoaded, setIsLoaded] = useState(false);
+  // Separate flag for the LLM-connections server hydration. The POST sync
+  // below runs whenever settings.llm changes; if it fired during the empty
+  // initial render (before GET /api/config/llm comes back) it would clobber
+  // the server mirror with an empty payload. We only POST after this flag
+  // flips, which happens once the GET settles or skips (no server / fetch
+  // failed / already populated).
+  const [llmHydrated, setLlmHydrated] = useState(false);
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -330,6 +367,62 @@ export function SettingsProvider({
     }).catch(() => {});
   }, [isLoaded, settings.dev.telemetryEnabled]);
 
+  // Hydrate LLM connections from server-side mirror on first load if local
+  // has none. Covers fresh install on a new machine where the server already
+  // has llm-connections.json from a prior run. Sets `llmHydrated` to true
+  // when the GET completes (or fails) — the POST-sync effect below waits
+  // on that flag so it can't clobber a populated server mirror with an
+  // empty initial state.
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (settings.llm.connections.length > 0) {
+      setLlmHydrated(true);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/config/llm");
+        if (cancelled) return;
+        if (res.ok) {
+          const cfg = (await res.json()) as ConnectionsConfig | null;
+          if (cancelled) return;
+          if (cfg && (cfg.connections.length > 0 || Object.keys(cfg.assignment.roles).length > 0)) {
+            setSettings((prev) => ({
+              ...prev,
+              llm: { connections: cfg.connections, assignment: cfg.assignment },
+            }));
+          }
+        }
+      } catch {
+        // No server (Storybook, SSR), or fetch failed — stay with the local empty default.
+      } finally {
+        if (!cancelled) setLlmHydrated(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Intentional one-shot: only depend on `isLoaded`.
+  }, [isLoaded]);
+
+  // Sync LLM connections + assignment to the server-side mirror. Gated on
+  // `llmHydrated` so we don't POST the empty initial state during the same
+  // render cycle as the GET hydration — that race could clobber a populated
+  // server mirror with `{ connections: [], roles: {} }`.
+  useEffect(() => {
+    if (!isLoaded || !llmHydrated) return;
+    fetch("/api/config/llm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        version: 1,
+        connections: settings.llm.connections,
+        assignment: settings.llm.assignment,
+      }),
+    }).catch(() => {});
+  }, [isLoaded, llmHydrated, settings.llm.connections, settings.llm.assignment]);
+
   const updateDisplay = useCallback((updates: Partial<DisplaySettings>) => {
     setSettings((prev) => ({
       ...prev,
@@ -365,6 +458,14 @@ export function SettingsProvider({
     }));
   }, []);
 
+  const setConnections = useCallback((connections: Connection[]) => {
+    setSettings((prev) => ({ ...prev, llm: { ...prev.llm, connections } }));
+  }, []);
+
+  const setAssignment = useCallback((assignment: TierRoleAssignment) => {
+    setSettings((prev) => ({ ...prev, llm: { ...prev.llm, assignment } }));
+  }, []);
+
   const updateSettings = useCallback((updates: Partial<SettingsState>) => {
     setSettings((prev) => ({
       display: { ...prev.display, ...updates.display },
@@ -372,6 +473,10 @@ export function SettingsProvider({
       ai: { ...prev.ai, ...updates.ai },
       imageGen: { ...prev.imageGen, ...updates.imageGen },
       dev: { ...prev.dev, ...updates.dev },
+      llm: {
+        connections: updates.llm?.connections ?? prev.llm.connections,
+        assignment: updates.llm?.assignment ?? prev.llm.assignment,
+      },
     }));
   }, []);
 
@@ -392,6 +497,10 @@ export function SettingsProvider({
         ai: { ...defaultAISettings, ...parsed.ai },
         imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
         dev: { ...defaultDevSettings, ...parsed.dev },
+        llm: {
+          connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
+          assignment: parsed.llm?.assignment ?? defaultLLMSettings.assignment,
+        },
       };
       setSettings(validated);
       return true;
@@ -409,6 +518,8 @@ export function SettingsProvider({
       updateAI,
       updateImageGen,
       updateDev,
+      setConnections,
+      setAssignment,
       updateSettings,
       resetToDefaults,
       exportSettings,
@@ -422,6 +533,8 @@ export function SettingsProvider({
       updateAI,
       updateImageGen,
       updateDev,
+      setConnections,
+      setAssignment,
       updateSettings,
       resetToDefaults,
       exportSettings,
@@ -481,4 +594,20 @@ export function useAISettings(): AISettings {
  */
 export function useImageGenSettings(): ImageGenSettings {
   return useSettings().settings.imageGen;
+}
+
+/**
+ * Hook to access LLM connections + assignment with their setters.
+ */
+export function useLLMConnectionsSettings(): {
+  llm: LLMConnectionsSettings;
+  setConnections: (connections: Connection[]) => void;
+  setAssignment: (assignment: TierRoleAssignment) => void;
+} {
+  const ctx = useSettings();
+  return {
+    llm: ctx.settings.llm,
+    setConnections: ctx.setConnections,
+    setAssignment: ctx.setAssignment,
+  };
 }

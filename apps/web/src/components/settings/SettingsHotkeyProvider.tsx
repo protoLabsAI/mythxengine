@@ -82,6 +82,7 @@ export function SettingsHotkeyProvider({
         ai: { ...settings.ai },
         imageGen: { ...settings.imageGen },
         dev: { ...settings.dev },
+        llm: settings.llm,
       };
       setIsOpen(true);
     },

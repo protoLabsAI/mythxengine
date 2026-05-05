@@ -1,0 +1,212 @@
+/**
+ * Tests for AddConnectionModal — covers the form-fetch-save flow without
+ * actually hitting the network (mocks /api/config/llm/fetch-models).
+ *
+ * @vitest-environment jsdom
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { AddConnectionModal } from "../AddConnectionModal";
+import type { Connection } from "@mythxengine/agents/config";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const mockFetch = vi.fn<typeof fetch>();
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", mockFetch);
+  mockFetch.mockReset();
+  // Use vi.stubGlobal so unstubAllGlobals() restores everything in afterEach.
+  // Object.defineProperty + direct property assignment leaked across test
+  // files (vi can't see them to revert).
+  if (!globalThis.crypto?.randomUUID) {
+    vi.stubGlobal("crypto", {
+      ...globalThis.crypto,
+      randomUUID: () => "test-uuid-1234",
+    } as Crypto);
+  }
+  // PixelDialog uses useReducedMotion which reads window.matchMedia. jsdom
+  // doesn't ship one — stub a minimal MediaQueryList that always reports
+  // "doesn't match" so the dialog mounts cleanly.
+  if (typeof window !== "undefined" && !window.matchMedia) {
+    vi.stubGlobal(
+      "matchMedia",
+      (() =>
+        ({
+          matches: false,
+          media: "",
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia
+    );
+  }
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("AddConnectionModal", () => {
+  it("does not render when closed", () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={false} onClose={() => {}} onSubmit={onSubmit} />);
+    expect(screen.queryByText(/add connection/i)).toBeNull();
+  });
+
+  it("Save is disabled until a successful fetch returns models", async () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+
+    // Default kind is anthropic; default form is empty → Save disabled
+    const saveBtn = screen.getByRole("button", { name: /^add$/i });
+    expect(saveBtn).toBeDisabled();
+
+    // Filling name + key still doesn't enable Save without a fetch
+    fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
+      target: { value: "My Test" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/sk-/i), {
+      target: { value: "sk-test" },
+    });
+    expect(saveBtn).toBeDisabled();
+
+    // Mock the fetch-models response
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        models: ["claude-opus-4-7", "claude-haiku-4-5"],
+        capabilities: { "claude-opus-4-7": ["text", "function_calling"] },
+      })
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/2 models found/i)).toBeInTheDocument();
+    });
+    // Save should now be enabled
+    expect(saveBtn).not.toBeDisabled();
+  });
+
+  it("submits an anthropic connection with the fetched model list", async () => {
+    const onSubmit = vi.fn();
+    const onClose = vi.fn();
+    render(<AddConnectionModal open={true} onClose={onClose} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
+      target: { value: "Personal Anthropic" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/sk-/i), {
+      target: { value: "sk-personal" },
+    });
+
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        models: ["claude-opus-4-7"],
+        capabilities: {},
+      })
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+    await waitFor(() => expect(screen.getByText(/1 model found/i)).toBeInTheDocument());
+
+    // Confirm fetch was called with the right body
+    const lastCall = mockFetch.mock.calls.at(-1);
+    expect(lastCall?.[0]).toBe("/api/config/llm/fetch-models");
+    expect(JSON.parse(lastCall?.[1]?.body as string)).toMatchObject({
+      kind: "anthropic",
+      apiKey: "sk-personal",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    const submitted = onSubmit.mock.calls[0][0] as Connection;
+    expect(submitted.kind).toBe("anthropic");
+    expect(submitted.name).toBe("Personal Anthropic");
+    if (submitted.kind === "anthropic") {
+      expect(submitted.apiKey).toBe("sk-personal");
+    }
+    expect(submitted.availableModels).toEqual(["claude-opus-4-7"]);
+    expect(submitted.enabled).toBe(true);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("requires a baseUrl for openai-compatible kind", async () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+
+    // Switch to openai-compatible kind. Default state has only one select
+    // rendered (the kind picker); the oauth-source select only appears for
+    // kind="anthropic-oauth".
+    const kindSelect = screen.getAllByRole("combobox")[0];
+    fireEvent.change(kindSelect, { target: { value: "openai-compatible" } });
+
+    fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
+      target: { value: "Gateway" },
+    });
+
+    // No baseUrl, no apiKey → fetch button should be disabled
+    const fetchBtn = screen.getByRole("button", { name: /test & fetch models/i });
+    expect(fetchBtn).toBeDisabled();
+
+    fireEvent.change(screen.getByPlaceholderText(/api\.proto-labs/i), {
+      target: { value: "https://gateway.example/v1" },
+    });
+    expect(fetchBtn).not.toBeDisabled();
+  });
+
+  it("surfaces upstream errors from the fetch endpoint", async () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
+      target: { value: "Bad" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/sk-/i), {
+      target: { value: "sk-wrong" },
+    });
+
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ error: "Anthropic /v1/models returned 401" }, 401)
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+
+    await waitFor(() => expect(screen.getByText(/anthropic.*401/i)).toBeInTheDocument());
+    // Save remains disabled
+    expect(screen.getByRole("button", { name: /^add$/i })).toBeDisabled();
+  });
+
+  it("pre-fills fields when editing an existing connection", () => {
+    const onSubmit = vi.fn();
+    const existing: Connection = {
+      id: "c1",
+      kind: "openai-compatible",
+      name: "Protolabs",
+      baseUrl: "https://api.proto-labs.ai/v1",
+      apiKey: "sk-existing",
+      availableModels: ["llama-3.3-70b", "qwen-72b"],
+      enabled: true,
+    };
+    render(
+      <AddConnectionModal open={true} onClose={() => {}} editing={existing} onSubmit={onSubmit} />
+    );
+    expect(screen.getByDisplayValue("Protolabs")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("https://api.proto-labs.ai/v1")).toBeInTheDocument();
+    // Existing model count visible without re-fetching
+    expect(screen.getByText(/2 models found/i)).toBeInTheDocument();
+    // Save button label is "Save", not "Add"
+    expect(screen.getByRole("button", { name: /^save$/i })).toBeInTheDocument();
+  });
+});

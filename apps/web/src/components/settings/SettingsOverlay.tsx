@@ -12,6 +12,15 @@ import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
 import { AIConfigTab, type AISettings, defaultAISettings } from "./tabs/AIConfigTab";
 import { ImageGenTab, type ImageGenSettings, defaultImageGenSettings } from "./tabs/ImageGenTab";
 import { DevTab, type DevSettings, defaultDevSettings } from "./tabs/DevTab";
+import { ConnectionsTab } from "./tabs/ConnectionsTab";
+import { AssignmentTab } from "./tabs/AssignmentTab";
+import { AddConnectionModal } from "./AddConnectionModal";
+import {
+  useLLMConnectionsSettings,
+  defaultLLMSettings,
+  type LLMConnectionsSettings,
+} from "@/contexts/SettingsContext";
+import type { Connection } from "@mythxengine/agents/config";
 
 /**
  * Combined settings state
@@ -22,9 +31,18 @@ export interface SettingsState {
   ai: AISettings;
   imageGen: ImageGenSettings;
   dev: DevSettings;
+  llm: LLMConnectionsSettings;
 }
 
-export type TabId = "display" | "audio" | "session" | "ai" | "imagegen" | "dev";
+export type TabId =
+  | "display"
+  | "audio"
+  | "session"
+  | "ai"
+  | "imagegen"
+  | "dev"
+  | "connections"
+  | "assignment";
 
 export interface SettingsOverlayProps {
   /** Whether the overlay is open */
@@ -59,6 +77,8 @@ const TABS = [
   { id: "session", label: "SESSION", icon: "💾" },
   { id: "ai", label: "AI CONFIG", icon: "🤖" },
   { id: "imagegen", label: "IMAGE GEN", icon: "🖼️" },
+  { id: "connections", label: "CONNECTIONS", icon: "🔗" },
+  { id: "assignment", label: "ASSIGNMENT", icon: "🎯" },
   { id: "dev", label: "DEV", icon: "🛠️" },
 ] as const;
 
@@ -114,6 +134,7 @@ export function SettingsOverlay({
     ai: initialSettings?.ai ?? defaultAISettings,
     imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
     dev: initialSettings?.dev ?? defaultDevSettings,
+    llm: initialSettings?.llm ?? defaultLLMSettings,
   });
 
   // Reset local state when settings prop changes
@@ -125,6 +146,7 @@ export function SettingsOverlay({
         ai: initialSettings.ai ?? defaultAISettings,
         imageGen: initialSettings.imageGen ?? defaultImageGenSettings,
         dev: initialSettings.dev ?? defaultDevSettings,
+        llm: initialSettings.llm ?? defaultLLMSettings,
       });
     }
   }, [initialSettings]);
@@ -159,6 +181,7 @@ export function SettingsOverlay({
       ai: initialSettings?.ai ?? defaultAISettings,
       imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
       dev: initialSettings?.dev ?? defaultDevSettings,
+      llm: initialSettings?.llm ?? defaultLLMSettings,
     });
     onClose();
   };
@@ -254,6 +277,18 @@ export function SettingsOverlay({
                 />
               </PixelTabPanel>
             )}
+
+            {!hiddenTabs.includes("connections") && (
+              <PixelTabPanel id="connections" activeTab={activeTab}>
+                <ConnectionsTabContainer />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("assignment") && (
+              <PixelTabPanel id="assignment" activeTab={activeTab}>
+                <AssignmentTabContainer />
+              </PixelTabPanel>
+            )}
           </div>
         </ScrollArea>
 
@@ -283,4 +318,85 @@ export const defaultSettings: SettingsState = {
   ai: defaultAISettings,
   imageGen: defaultImageGenSettings,
   dev: defaultDevSettings,
+  llm: defaultLLMSettings,
 };
+
+/**
+ * Bridges the connections slice from SettingsContext into ConnectionsTab.
+ * Lives outside the buffered Save/Cancel because connections sync directly
+ * to the server-side mirror via SettingsContext.
+ */
+function ConnectionsTabContainer() {
+  const { llm, setConnections } = useLLMConnectionsSettings();
+  const [modalOpen, setModalOpen] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+
+  const editing = React.useMemo(
+    () => (editingId ? (llm.connections.find((c) => c.id === editingId) ?? null) : null),
+    [editingId, llm.connections]
+  );
+
+  const handleAdd = React.useCallback(() => {
+    setEditingId(null);
+    setModalOpen(true);
+  }, []);
+
+  const handleEdit = React.useCallback((id: string) => {
+    setEditingId(id);
+    setModalOpen(true);
+  }, []);
+
+  const handleClose = React.useCallback(() => {
+    setModalOpen(false);
+    setEditingId(null);
+  }, []);
+
+  const handleSubmit = React.useCallback(
+    (connection: Connection) => {
+      const idx = llm.connections.findIndex((c) => c.id === connection.id);
+      const next =
+        idx === -1
+          ? [...llm.connections, connection]
+          : llm.connections.map((c, i) => (i === idx ? connection : c));
+      setConnections(next);
+    },
+    [llm.connections, setConnections]
+  );
+
+  const handleDelete = React.useCallback(
+    (id: string) => {
+      const next = llm.connections.filter((c) => c.id !== id);
+      setConnections(next);
+    },
+    [llm.connections, setConnections]
+  );
+
+  return (
+    <>
+      <ConnectionsTab
+        connections={llm.connections}
+        onAdd={handleAdd}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+      />
+      <AddConnectionModal
+        open={modalOpen}
+        onClose={handleClose}
+        editing={editing}
+        onSubmit={handleSubmit}
+      />
+    </>
+  );
+}
+
+/** Bridges the assignment slice into AssignmentTab. */
+function AssignmentTabContainer() {
+  const { llm, setAssignment } = useLLMConnectionsSettings();
+  return (
+    <AssignmentTab
+      connections={llm.connections}
+      assignment={llm.assignment}
+      onChange={setAssignment}
+    />
+  );
+}
