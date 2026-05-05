@@ -5,21 +5,21 @@
  * Same in-memory cache pattern as FileWorldPackManager.
  */
 
-import type Database from "better-sqlite3";
+import type { Database, Statement } from "bun:sqlite";
 import type { IWorldPackManager } from "@mythxengine/types";
 import type { WorldContentPack } from "@mythxengine/worlds";
 
 export class SqliteWorldPackManager implements IWorldPackManager {
   private cache = new Map<string, WorldContentPack>();
   private stmts: {
-    get: Database.Statement;
-    getSummary: Database.Statement;
-    upsert: Database.Statement;
-    del: Database.Statement;
-    list: Database.Statement;
+    get: Statement;
+    getSummary: Statement;
+    upsert: Statement;
+    del: Statement;
+    list: Statement;
   };
 
-  constructor(db: Database.Database) {
+  constructor(db: Database) {
     this.stmts = {
       get: db.prepare("SELECT compiled FROM world_packs WHERE id = ?"),
       getSummary: db.prepare(

@@ -21,7 +21,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import Database from "better-sqlite3";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -31,7 +31,7 @@ import { join } from "path";
 // `getDb` connection cache (keyed by resolved path) doesn't bleed state.
 let tmpDir: string;
 let dbPath: string;
-let db: Database.Database;
+let db: Database;
 
 const WORLD_ID = "test-world";
 

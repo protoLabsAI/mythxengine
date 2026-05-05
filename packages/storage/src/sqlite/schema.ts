@@ -5,7 +5,7 @@
  * Called once on first connection via initializeSchema().
  */
 
-import type Database from "better-sqlite3";
+import type { Database } from "bun:sqlite";
 
 const SCHEMA_SQL = `
 -- Sessions: game session state
@@ -129,7 +129,7 @@ const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
  * Initialize all tables and indexes.
  * Safe to call multiple times (uses IF NOT EXISTS).
  */
-export function initializeSchema(db: Database.Database): void {
+export function initializeSchema(db: Database): void {
   db.exec(SCHEMA_SQL);
   for (const m of MIGRATIONS) {
     try {

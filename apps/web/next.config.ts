@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { join } from "path";
 import withSerwistInit from "@serwist/next";
 
 // The service worker is compiled by a dedicated post-build script (scripts/build-sw.mjs)
@@ -13,6 +14,12 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
+  // Standalone output bundles the Next.js server + traced deps into
+  // .next/standalone/ for the Tauri desktop sidecar (run via Bun).
+  // outputFileTracingRoot must point at the monorepo root so that
+  // workspace packages (e.g. @mythxengine/storage) are included.
+  output: "standalone",
+  outputFileTracingRoot: join(__dirname, "../../"),
   typescript: {
     // Type checking is run separately via `pnpm typecheck` for faster builds.
     ignoreBuildErrors: true,
@@ -24,28 +31,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "@mythxengine/agents",
     "@mythxengine/storage",
-    "better-sqlite3",
-    "bindings",
-    "file-uri-to-path",
     "@langchain/openai",
     "@langchain/core",
     "@langchain/langgraph",
     "web-push",
   ],
-  webpack: (config, { isServer }) => {
-    if (isServer) {
-      // Force better-sqlite3 and its native deps to be loaded via require()
-      // instead of webpack bundling. The `bindings` package needs __filename
-      // to find .node addons, which webpack rewrites to undefined.
-      config.externals = [
-        ...(Array.isArray(config.externals) ? config.externals : []),
-        "better-sqlite3",
-        "bindings",
-        "file-uri-to-path",
-      ];
-    }
-    return config;
-  },
 };
 
 export default withSerwist(nextConfig);

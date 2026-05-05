@@ -6,7 +6,7 @@
  * list views and filtering.
  */
 
-import type Database from "better-sqlite3";
+import type { Database } from "bun:sqlite";
 
 // ============================================================================
 // Session Queries
@@ -21,7 +21,7 @@ export interface SessionListItem {
 }
 
 export function listSessionsMeta(
-  db: Database.Database,
+  db: Database,
   opts?: { worldPackId?: string; limit?: number }
 ): SessionListItem[] {
   const limit = opts?.limit ?? 100;
@@ -39,20 +39,20 @@ export function listSessionsMeta(
   return stmt.all(limit) as SessionListItem[];
 }
 
-export function getSessionMeta(db: Database.Database, sessionId: string): SessionListItem | null {
+export function getSessionMeta(db: Database, sessionId: string): SessionListItem | null {
   const stmt = db.prepare(
     "SELECT id, name, world_pack_id, created_at, updated_at FROM sessions WHERE id = ?"
   );
   return (stmt.get(sessionId) as SessionListItem) ?? null;
 }
 
-export function getSessionState(db: Database.Database, sessionId: string): string | null {
+export function getSessionState(db: Database, sessionId: string): string | null {
   const stmt = db.prepare("SELECT state FROM sessions WHERE id = ?");
   const row = stmt.get(sessionId) as { state: string } | undefined;
   return row?.state ?? null;
 }
 
-export function sessionExists(db: Database.Database, sessionId: string): boolean {
+export function sessionExists(db: Database, sessionId: string): boolean {
   const stmt = db.prepare("SELECT 1 FROM sessions WHERE id = ?");
   return stmt.get(sessionId) !== undefined;
 }
@@ -72,7 +72,7 @@ export interface WorldListItem {
 }
 
 export function listWorldsMeta(
-  db: Database.Database,
+  db: Database,
   opts?: { status?: string[]; limit?: number }
 ): WorldListItem[] {
   const limit = opts?.limit ?? 100;
@@ -91,26 +91,26 @@ export function listWorldsMeta(
   return stmt.all(limit) as WorldListItem[];
 }
 
-export function getWorldMeta(db: Database.Database, packId: string): WorldListItem | null {
+export function getWorldMeta(db: Database, packId: string): WorldListItem | null {
   const stmt = db.prepare(
     "SELECT id, name, tagline, tier, status, created_at, updated_at FROM world_packs WHERE id = ?"
   );
   return (stmt.get(packId) as WorldListItem) ?? null;
 }
 
-export function getWorldCompiled(db: Database.Database, packId: string): string | null {
+export function getWorldCompiled(db: Database, packId: string): string | null {
   const stmt = db.prepare("SELECT compiled FROM world_packs WHERE id = ?");
   const row = stmt.get(packId) as { compiled: string } | undefined;
   return row?.compiled ?? null;
 }
 
-export function worldExists(db: Database.Database, packId: string): boolean {
+export function worldExists(db: Database, packId: string): boolean {
   const stmt = db.prepare("SELECT 1 FROM world_packs WHERE id = ?");
   return stmt.get(packId) !== undefined;
 }
 
 export function createWorldStub(
-  db: Database.Database,
+  db: Database,
   packId: string,
   name: string,
   opts?: { tier?: string; status?: string; tagline?: string }
@@ -132,7 +132,7 @@ export function createWorldStub(
 }
 
 export function updateWorldGeneration(
-  db: Database.Database,
+  db: Database,
   packId: string,
   updates: { status?: string; compiled?: string }
 ): void {
@@ -161,7 +161,7 @@ export function updateWorldGeneration(
  * If-Match value clients send back.
  */
 export function getWorldVersionInfo(
-  db: Database.Database,
+  db: Database,
   packId: string
 ): { version: number; status: string } | null {
   const stmt = db.prepare(
@@ -183,7 +183,7 @@ export function getWorldVersionInfo(
  * race window between SELECT and UPDATE.
  */
 export function updateWorldGenerationIfVersion(
-  db: Database.Database,
+  db: Database,
   packId: string,
   expectedVersion: number,
   updates: { status?: string; compiled: string }
@@ -222,17 +222,14 @@ export interface PushSubscriptionRow {
 }
 
 export function findPushSubscription(
-  db: Database.Database,
+  db: Database,
   endpointHash: string
 ): PushSubscriptionRow | null {
   const stmt = db.prepare("SELECT * FROM push_subscriptions WHERE endpoint_hash = ?");
   return (stmt.get(endpointHash) as PushSubscriptionRow) ?? null;
 }
 
-export function findPushSubscriptionsByUser(
-  db: Database.Database,
-  userId: string
-): PushSubscriptionRow[] {
+export function findPushSubscriptionsByUser(db: Database, userId: string): PushSubscriptionRow[] {
   const stmt = db.prepare(
     "SELECT * FROM push_subscriptions WHERE user_id = ? AND (expires_at IS NULL OR expires_at > ?)"
   );
@@ -240,7 +237,7 @@ export function findPushSubscriptionsByUser(
 }
 
 export function createPushSubscription(
-  db: Database.Database,
+  db: Database,
   sub: {
     userId: string;
     endpoint: string;
@@ -267,18 +264,18 @@ export function createPushSubscription(
   );
 }
 
-export function updatePushSubscriptionAccess(db: Database.Database, endpointHash: string): void {
+export function updatePushSubscriptionAccess(db: Database, endpointHash: string): void {
   const now = new Date().toISOString();
   const stmt = db.prepare("UPDATE push_subscriptions SET updated_at = ? WHERE endpoint_hash = ?");
   stmt.run(now, endpointHash);
 }
 
-export function deletePushSubscription(db: Database.Database, endpointHash: string): void {
+export function deletePushSubscription(db: Database, endpointHash: string): void {
   const stmt = db.prepare("DELETE FROM push_subscriptions WHERE endpoint_hash = ?");
   stmt.run(endpointHash);
 }
 
-export function deletePushSubscriptionById(db: Database.Database, id: number): void {
+export function deletePushSubscriptionById(db: Database, id: number): void {
   const stmt = db.prepare("DELETE FROM push_subscriptions WHERE id = ?");
   stmt.run(id);
 }
@@ -298,7 +295,7 @@ export interface MessageRow {
 }
 
 export function listMessages(
-  db: Database.Database,
+  db: Database,
   sessionId: string,
   opts?: { limit?: number; offset?: number }
 ): MessageRow[] {
@@ -311,7 +308,7 @@ export function listMessages(
 }
 
 export function createMessage(
-  db: Database.Database,
+  db: Database,
   msg: {
     sessionId: string;
     actorId: string;

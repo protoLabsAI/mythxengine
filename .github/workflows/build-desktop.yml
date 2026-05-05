@@ -44,6 +44,104 @@ jobs:
       - name: Build workspace packages
         run: pnpm build
 
+      - name: Download Bun binaries (arm64 + x64)
+        run: |
+          BUN_VERSION="1.2.13"
+          mkdir -p apps/desktop/src-tauri/binaries
+
+          # arm64
+          curl -fsSL "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-darwin-aarch64.zip" -o bun-arm64.zip
+          unzip -p bun-arm64.zip bun-darwin-aarch64/bun > apps/desktop/src-tauri/binaries/bun-aarch64-apple-darwin
+          chmod +x apps/desktop/src-tauri/binaries/bun-aarch64-apple-darwin
+
+          # x64
+          curl -fsSL "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-darwin-x64.zip" -o bun-x64.zip
+          unzip -p bun-x64.zip bun-darwin-x64/bun > apps/desktop/src-tauri/binaries/bun-x86_64-apple-darwin
+          chmod +x apps/desktop/src-tauri/binaries/bun-x86_64-apple-darwin
+
+          # Universal — Tauri's `--target universal-apple-darwin` looks for
+          # a single `<name>-universal-apple-darwin` binary, not the two
+          # arch-specific ones. Combine via lipo.
+          lipo -create \
+            apps/desktop/src-tauri/binaries/bun-aarch64-apple-darwin \
+            apps/desktop/src-tauri/binaries/bun-x86_64-apple-darwin \
+            -output apps/desktop/src-tauri/binaries/bun-universal-apple-darwin
+          chmod +x apps/desktop/src-tauri/binaries/bun-universal-apple-darwin
+
+      - name: Build Next.js standalone server
+        run: |
+          # Produce the standalone server bundle
+          pnpm --filter @mythxengine/web build
+
+          WEB=apps/web
+          DEST=apps/desktop/src-tauri/resources/server
+          rm -rf "$DEST"
+          mkdir -p "$DEST"
+
+          # Copy the standalone server output. With outputFileTracingRoot
+          # set to the monorepo root, server.js lives at
+          # .next/standalone/apps/web/server.js — preserve that nesting so
+          # Node's require() walks up to the hoisted node_modules.
+          cp -R "$WEB/.next/standalone/." "$DEST/"
+
+          # Static assets must live alongside server.js (i.e. inside the
+          # nested apps/web/) for Next.js's static handler to find them.
+          NESTED="$DEST/apps/web"
+          mkdir -p "$NESTED/.next/static"
+          cp -R "$WEB/.next/static/." "$NESTED/.next/static/"
+
+          # Public dir (favicons, manifests, etc.)
+          mkdir -p "$NESTED/public"
+          cp -R "$WEB/public/." "$NESTED/public/"
+
+      - name: Pre-sign Bun sidecar binaries
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          # Import the certificate so codesign can find it
+          echo "$APPLE_CERTIFICATE" | base64 --decode > /tmp/cert.p12
+          security create-keychain -p "" build.keychain
+          security import /tmp/cert.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security list-keychains -s build.keychain
+          security set-keychain-settings -t 3600 -u build.keychain
+          security unlock-keychain -p "" build.keychain
+          security set-key-partition-list -S apple-tool:,apple: -k "" build.keychain
+
+          for bin in apps/desktop/src-tauri/binaries/bun-*; do
+            codesign --sign "$APPLE_SIGNING_IDENTITY" \
+              --options runtime \
+              --timestamp \
+              --force \
+              "$bin"
+          done
+
+          # The Next.js standalone bundle ships native Node addons
+          # (sharp, etc.) and CLI binaries (esbuild). Apple requires
+          # every Mach-O binary inside the .app to be signed with our
+          # Developer ID, the hardened runtime, and a secure timestamp.
+          # tauri-action signs the main app but does not recurse into
+          # Resources/server/, so we pre-sign here.
+          SERVER_DIR=apps/desktop/src-tauri/resources/server
+          find "$SERVER_DIR" \( -name "*.node" -o -name "*.dylib" \) -print0 |
+            while IFS= read -r -d '' bin; do
+              echo "Signing: $bin"
+              codesign --sign "$APPLE_SIGNING_IDENTITY" \
+                --options runtime --timestamp --force "$bin"
+            done
+
+          # Mach-O executables that aren't .node/.dylib (e.g. esbuild).
+          # `file` reports them as "Mach-O 64-bit executable".
+          find "$SERVER_DIR" -type f -perm +111 -print0 |
+            while IFS= read -r -d '' bin; do
+              if file -b "$bin" | grep -q "Mach-O"; then
+                echo "Signing executable: $bin"
+                codesign --sign "$APPLE_SIGNING_IDENTITY" \
+                  --options runtime --timestamp --force "$bin"
+              fi
+            done
+
       - name: Decode App Store Connect API key
         env:
           APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}

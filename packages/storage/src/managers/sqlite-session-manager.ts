@@ -5,20 +5,20 @@
  * Same in-memory cache pattern as FileSessionManager.
  */
 
-import type Database from "better-sqlite3";
+import type { Database, Statement } from "bun:sqlite";
 import type { SessionState, ISessionManager } from "@mythxengine/types";
 import { createEmptySession } from "@mythxengine/types";
 
 export class SqliteSessionManager implements ISessionManager {
   private cache = new Map<string, SessionState>();
   private stmts: {
-    get: Database.Statement;
-    upsert: Database.Statement;
-    del: Database.Statement;
-    list: Database.Statement;
+    get: Statement;
+    upsert: Statement;
+    del: Statement;
+    list: Statement;
   };
 
-  constructor(db: Database.Database) {
+  constructor(db: Database) {
     this.stmts = {
       get: db.prepare("SELECT state FROM sessions WHERE id = ?"),
       upsert: db.prepare(`

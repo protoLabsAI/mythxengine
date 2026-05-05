@@ -11,7 +11,7 @@
 
 import type { EventBusProvider, BusEvent } from "../types";
 import type { SessionConnections } from "../../websocket/types";
-import type Database from "better-sqlite3";
+import type { Database } from "bun:sqlite";
 
 /**
  * Adapter lifecycle interface
@@ -59,7 +59,7 @@ export interface AdapterContext {
   getSessionConnections?: (sessionId: string) => SessionConnections | undefined;
 
   /** Get shared database connection */
-  getDb?: () => Database.Database;
+  getDb?: () => Database;
 }
 
 /**

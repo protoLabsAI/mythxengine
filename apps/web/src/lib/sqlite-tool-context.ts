@@ -22,12 +22,12 @@ import {
   FileMediaManager,
   ActManager,
 } from "@mythxengine/storage";
-import type Database from "better-sqlite3";
+import type { Database } from "bun:sqlite";
 import { getEventBus } from "../server/eventBus";
 import { DB_PATH, DATA_DIR } from "./data-paths";
 
 // Cached singleton instances
-let _db: Database.Database | null = null;
+let _db: Database | null = null;
 let _sessionManager: SqliteSessionManager | null = null;
 let _worldPackManager: SqliteWorldPackManager | null = null;
 let _worldMediaManager: WorldMediaManager | null = null;
@@ -37,7 +37,7 @@ let _actManager: ActManager | null = null;
 /**
  * Get the shared database connection
  */
-export function getSharedDb(): Database.Database {
+export function getSharedDb(): Database {
   if (!_db) {
     _db = getDb(DB_PATH);
   }

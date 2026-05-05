@@ -5,12 +5,30 @@
  * safe multi-process access (MCP server + web app).
  */
 
-import Database from "better-sqlite3";
+import type { Database } from "bun:sqlite";
+import { createRequire } from "node:module";
 import { mkdirSync } from "fs";
 import { resolve, dirname } from "path";
 import { initializeSchema } from "./schema.js";
 
-const connections = new Map<string, Database.Database>();
+const connections = new Map<string, Database>();
+
+// Lazy-load bun:sqlite via createRequire so this module can be imported
+// in Node.js environments (e.g. during next build or vitest) without
+// immediately failing. The actual Database constructor is resolved only
+// when getDb() is first called.
+//
+// In vitest, a setup file patches Module._load to redirect 'bun:sqlite'
+// to better-sqlite3 before any test runs.
+let _DatabaseClass: (new (path: string) => Database) | undefined;
+function getDbClass(): new (path: string) => Database {
+  if (!_DatabaseClass) {
+    const req = createRequire(import.meta.url);
+    const mod = req("bun:sqlite") as { Database: new (path: string) => Database };
+    _DatabaseClass = mod.Database;
+  }
+  return _DatabaseClass;
+}
 
 /**
  * Get or create a SQLite database connection.
@@ -22,16 +40,17 @@ const connections = new Map<string, Database.Database>();
  *
  * Returns the same instance for the same resolved path.
  */
-export function getDb(dbPath: string): Database.Database {
+export function getDb(dbPath: string): Database {
   const resolved = resolve(dbPath);
   const existing = connections.get(resolved);
   if (existing) return existing;
 
   mkdirSync(dirname(resolved), { recursive: true });
-  const db = new Database(resolved);
-  db.pragma("journal_mode = WAL");
-  db.pragma("busy_timeout = 5000");
-  db.pragma("foreign_keys = ON");
+  const Db = getDbClass();
+  const db = new Db(resolved);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA busy_timeout = 5000");
+  db.exec("PRAGMA foreign_keys = ON");
 
   initializeSchema(db);
 
@@ -48,3 +67,5 @@ export function closeAll(): void {
   }
   connections.clear();
 }
+
+export type { Database };

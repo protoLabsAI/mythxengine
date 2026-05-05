@@ -10,7 +10,7 @@
  * §3.5 for the resend flow.
  */
 
-import type Database from "better-sqlite3";
+import type { Database, Statement } from "bun:sqlite";
 
 export interface LicenseRecord {
   /** Stable license UUID. */
@@ -48,14 +48,14 @@ export interface CreateLicenseInput {
 
 export class LicenseManager {
   private stmts: {
-    insert: Database.Statement;
-    findById: Database.Statement;
-    findByCheckoutSession: Database.Statement;
-    findByEmail: Database.Statement;
-    revoke: Database.Statement;
+    insert: Statement;
+    findById: Statement;
+    findByCheckoutSession: Statement;
+    findByEmail: Statement;
+    revoke: Statement;
   };
 
-  constructor(db: Database.Database) {
+  constructor(db: Database) {
     this.stmts = {
       insert: db.prepare(`
         INSERT INTO licenses

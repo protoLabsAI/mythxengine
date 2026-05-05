@@ -17,7 +17,7 @@
 
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import type Database from "better-sqlite3";
+import type { Database } from "bun:sqlite";
 import type { WorldMediaManager } from "@mythxengine/storage";
 import { getWorldCompiled } from "@mythxengine/storage";
 import { singularOf, type EntityType } from "./world-entities";
@@ -156,7 +156,7 @@ export interface GenerateEntityImageInput {
   worldId: string;
   entityType: EntityType;
   entityId: string;
-  db: Database.Database;
+  db: Database;
   worldMedia: WorldMediaManager;
   /** Pixelgen request timeout in ms. Defaults to 30s. */
   timeoutMs?: number;
@@ -470,7 +470,7 @@ export interface UploadEntityImageInput {
   imageBuffer: Buffer;
   /** MIME type as reported by the upload — must be in ALLOWED_UPLOAD_MIME_TYPES. */
   mimeType: string;
-  db: Database.Database;
+  db: Database;
   worldMedia: WorldMediaManager;
   /**
    * If true, persist the upload as a PENDING preview rather than

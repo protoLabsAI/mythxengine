@@ -7,7 +7,7 @@
  */
 
 import { describe, beforeEach, afterEach, it, expect } from "vitest";
-import Database from "better-sqlite3";
+import { Database } from "bun:sqlite";
 import { initializeSchema } from "../sqlite/schema.js";
 import { LicenseManager, type CreateLicenseInput } from "../managers/license-manager.js";
 
@@ -24,7 +24,7 @@ const exampleInput = (overrides: Partial<CreateLicenseInput> = {}): CreateLicens
 });
 
 describe("LicenseManager", () => {
-  let db: Database.Database;
+  let db: Database;
   let mgr: LicenseManager;
 
   beforeEach(() => {

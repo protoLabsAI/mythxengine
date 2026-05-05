@@ -2,14 +2,14 @@
  * ActManager tests — in-memory SQLite
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import Database from "better-sqlite3";
+import { Database } from "bun:sqlite";
 import { initializeSchema } from "../sqlite/schema.js";
 import { ActManager } from "../managers/act-manager.js";
 
 const SESSION_ID = "session-test-001";
 
 describe("ActManager", () => {
-  let db: Database.Database;
+  let db: Database;
   let manager: ActManager;
 
   beforeEach(() => {

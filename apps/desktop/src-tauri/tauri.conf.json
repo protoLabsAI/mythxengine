@@ -46,6 +46,10 @@
     ],
     "category": "Entertainment",
     "shortDescription": "Local-first TTRPG companion — generate worlds, run sessions.",
+    "externalBin": ["binaries/bun"],
+    "resources": {
+      "resources/server/**/*": "server/"
+    },
     "macOS": {
       "minimumSystemVersion": "11.0",
       "entitlements": "entitlements.plist",
