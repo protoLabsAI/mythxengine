@@ -14,8 +14,12 @@ import { initializeSchema } from "./schema.js";
 const connections = new Map<string, Database>();
 
 // Lazy-load bun:sqlite via createRequire so this module can be imported
-// by Node.js (e.g. during next build) without failing. The actual
-// Database constructor is only resolved when getDb() is first called.
+// in Node.js environments (e.g. during next build or vitest) without
+// immediately failing. The actual Database constructor is resolved only
+// when getDb() is first called.
+//
+// In vitest, a setup file patches Module._load to redirect 'bun:sqlite'
+// to better-sqlite3 before any test runs.
 let _DatabaseClass: (new (path: string) => Database) | undefined;
 function getDbClass(): new (path: string) => Database {
   if (!_DatabaseClass) {
