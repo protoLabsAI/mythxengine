@@ -30,7 +30,14 @@ export function DevTab({ settings, onChange, className }: DevTabProps) {
       <SettingsSection icon="📡" title="Telemetry">
         <SettingsRow label="Send anonymous traces">
           <PixelCheckbox
-            checked={true}
+            // Bind to the actual stored setting, not a literal `true`. The
+            // checkbox stays `disabled` for the demo build so the user
+            // can't change it, but it now reflects what the value would
+            // be once the demo override comes off (e.g. if the user has
+            // imported a saved settings file with telemetry off, this
+            // shows the correct intended state instead of pretending the
+            // user's choice doesn't exist).
+            checked={settings.telemetryEnabled}
             onChange={(checked) => update("telemetryEnabled", checked)}
             disabled
           />

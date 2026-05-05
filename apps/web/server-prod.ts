@@ -130,14 +130,13 @@ async function main() {
 
   function validateServiceToken(req: import("http").IncomingMessage): boolean {
     if (!SERVICE_AUTH_TOKEN) return false;
+    // Header-only — query-string tokens leak into URLs, logs, browser
+    // history, and intermediary telemetry. If a service can't set the
+    // header, it shouldn't be auth'ing here.
     const authHeader = req.headers["authorization"];
-    if (authHeader) {
-      const [scheme, token] = authHeader.split(" ");
-      if (scheme === "Bearer" && token === SERVICE_AUTH_TOKEN) return true;
-    }
-    const { query } = parse(req.url || "", true);
-    if (query.token === SERVICE_AUTH_TOKEN) return true;
-    return false;
+    if (!authHeader) return false;
+    const [scheme, token] = authHeader.split(" ");
+    return scheme === "Bearer" && token === SERVICE_AUTH_TOKEN;
   }
 
   server.on("upgrade", (req, socket, head) => {
@@ -235,23 +234,39 @@ async function main() {
           })
         );
 
+        // Only allow the game socket to publish to channels scoped to its
+        // own session. Without this check a client connected to session A
+        // could publish into session B's channels just by sending a
+        // different `channel` field in the message.
+        // Set is widened to string so .has() accepts the user-supplied
+        // channel field; the runtime check is what enforces scoping.
+        const allowedChannels: Set<string> = new Set(channels);
+
         ws.on("message", (data) => {
           try {
             const msg = ClientMessageSchema.parse(JSON.parse(data.toString()));
-            if (msg.channel) {
-              eventBus.publish(msg.channel, {
-                id: crypto.randomUUID(),
-                type: msg.type,
-                channel: msg.channel,
-                payload: msg.payload,
-                timestamp: Date.now(),
-                source: {
-                  type: "client",
-                  id: actorId ?? "anonymous",
-                  role,
-                },
-              } as BusEvent);
+            if (!msg.channel) return;
+            if (!allowedChannels.has(msg.channel)) {
+              console.warn(
+                `[Game-WS:${sessionId}] dropped publish to out-of-scope channel: ${msg.channel}`
+              );
+              return;
             }
+            // Channel is now confirmed to be one of the session's tagged
+            // template-literal types — narrow the cast for eventBus.publish.
+            const safeChannel = msg.channel as (typeof channels)[number];
+            eventBus.publish(safeChannel, {
+              id: crypto.randomUUID(),
+              type: msg.type,
+              channel: safeChannel,
+              payload: msg.payload,
+              timestamp: Date.now(),
+              source: {
+                type: "client",
+                id: actorId ?? "anonymous",
+                role,
+              },
+            } as BusEvent);
           } catch (err) {
             console.error(`[Game-WS:${sessionId}] message error:`, err);
           }

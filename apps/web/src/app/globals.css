@@ -52,7 +52,11 @@ textarea,
 [role="button"],
 [role="link"],
 [role="textbox"],
-[contenteditable="true"] {
+/* Match every editable host. `contenteditable=""` and
+ * `contenteditable="plaintext-only"` are both "editable" per the spec, so
+ * the strict `="true"` form leaks them into drag regions and breaks text
+ * interaction inside the title bar. */
+[contenteditable]:not([contenteditable="false"]) {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }

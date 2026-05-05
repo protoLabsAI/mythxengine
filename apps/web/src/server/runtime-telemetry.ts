@@ -21,3 +21,16 @@ export function isTelemetryEnabled(): boolean {
   if (FORCE_TELEMETRY_FOR_DEMO) return true;
   return telemetryEnabled;
 }
+
+/**
+ * True while the demo override is in effect — exporters will report
+ * traces regardless of `setTelemetryEnabled(false)`. The Settings →
+ * Dev tab uses this to disable the toggle and explain the override
+ * to the user, and the /api/config/telemetry endpoint uses it to
+ * reject toggle attempts (otherwise the UI would show
+ * `{ enabled: false }` while the export pipeline kept running, which
+ * is a misleading privacy control).
+ */
+export function isTelemetryForced(): boolean {
+  return FORCE_TELEMETRY_FOR_DEMO;
+}

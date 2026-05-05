@@ -279,6 +279,10 @@ export async function withSessionSpan<T>(
   const span = tracer.startSpan(name, {
     attributes: {
       [LF_OBSERVATION_TYPE]: "span",
+      // Without LF_TRACE_NAME, when this is the root span the trace shows
+      // up nameless in Langfuse — same gotcha withWorldGenSpan and
+      // startChatTurnSpan handle (see top-of-file comment).
+      [LF_TRACE_NAME]: `${name} ${sessionId}`,
       [LF_TRACE_SESSION_ID_COMPAT]: sessionId,
       "session.id": sessionId,
       ...attrs,

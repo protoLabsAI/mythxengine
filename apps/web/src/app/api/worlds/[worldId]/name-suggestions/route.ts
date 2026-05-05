@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { getDb, getWorldCompiled } from "@mythxengine/storage";
-import { getAnthropicModel } from "@/lib/ai-provider";
+import { getModel } from "@/lib/ai-provider";
 import { DB_PATH } from "@/lib/data-paths";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
@@ -72,9 +72,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       console.warn(`[name-suggestions] Failed to load world context for ${worldId}:`, e);
     }
 
-    // Let the configured tier (fast) pick the model — works with the
-    // proto-labs gateway and any user-supplied OpenAI-compatible URL.
-    const model = getAnthropicModel();
+    // Pass the fast-tier role so the model resolver picks the cheap path
+    // for this autocomplete-style endpoint. Without a role, the resolver
+    // defaults to "orchestrator" (smart tier), which regresses latency
+    // and cost on every keystroke.
+    const model = getModel(undefined, "player-researcher");
 
     const { object } = await generateObject({
       model,

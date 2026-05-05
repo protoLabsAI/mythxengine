@@ -181,10 +181,19 @@ jobs:
           # so they aren't traced into the standalone) and keep next +
           # native addons external so they resolve from the standalone's
           # traced node_modules at runtime.
-          curl -fsSL https://bun.sh/install | bash
-          export BUN_INSTALL="$HOME/.bun"
-          export PATH="$BUN_INSTALL/bin:$PATH"
-          bun build "$WEB/server-prod.ts" \
+          #
+          # Use the same pinned Bun binary we ship as the sidecar (see the
+          # `Vendor pinned Bun binaries` step above) so the bundler and
+          # the runtime are bit-identical. Otherwise we'd build server-ws
+          # against whatever `bun install` happens to fetch today and ship
+          # it against a year-old pinned runtime, which has bitten us
+          # before with bundler-vs-runtime drift.
+          BUN_BIN="apps/desktop/src-tauri/binaries/bun-universal-apple-darwin"
+          if [ ! -x "$BUN_BIN" ]; then
+            echo "::error::pinned Bun binary not found at $BUN_BIN — earlier vendoring step failed"
+            exit 1
+          fi
+          "$BUN_BIN" build "$WEB/server-prod.ts" \
             --outfile "$NESTED/server-ws.js" \
             --target=bun \
             --external next \

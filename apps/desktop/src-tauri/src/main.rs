@@ -9,13 +9,6 @@ use tauri_plugin_shell::ShellExt;
 
 const SERVER_PORT: u16 = 3571;
 
-fn tar_mtime_to_string(mtime: &std::time::SystemTime) -> String {
-    mtime
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs().to_string())
-        .unwrap_or_else(|_| "0".into())
-}
-
 struct SidecarState {
     child: Option<tauri_plugin_shell::process::CommandChild>,
 }
@@ -65,18 +58,28 @@ fn main() {
 
             // Extract the server tar.gz on first launch (or after upgrade).
             // We key the extracted tree by tar.gz mtime so a new app version
-            // re-extracts cleanly without leaving stale files behind.
+            // re-extracts cleanly without leaving stale files behind. We
+            // also re-extract when the expected entry-point is missing —
+            // because the bundle lives under app_cache_dir, the OS or a
+            // tidying tool can wipe `server/` independently of the marker
+            // and we'd otherwise abort startup on a missing server-ws.js
+            // instead of repairing the cache.
             let server_root = cache_root.join("server");
             let extract_marker = cache_root.join(".server-extracted");
+            let expected_entry = server_root
+                .join("apps")
+                .join("web")
+                .join("server-ws.js");
             let tar_mtime = std::fs::metadata(&tar_gz)
                 .and_then(|m| m.modified())
                 .map_err(|e| format!("failed to stat server.tar.gz: {e}"))?;
-            let needs_extract = match std::fs::metadata(&extract_marker)
+            let marker_stale = match std::fs::metadata(&extract_marker)
                 .and_then(|m| m.modified())
             {
                 Ok(marker_mtime) => marker_mtime < tar_mtime,
                 Err(_) => true,
             };
+            let needs_extract = marker_stale || !expected_entry.is_file();
             if needs_extract {
                 eprintln!("[mythx] extracting server bundle to {}", server_root.display());
                 let _ = std::fs::remove_dir_all(&server_root);
@@ -87,7 +90,10 @@ fn main() {
                 archive
                     .unpack(&cache_root)
                     .map_err(|e| format!("failed to extract server.tar.gz: {e}"))?;
-                std::fs::write(&extract_marker, tar_mtime_to_string(&tar_mtime))
+                // Empty marker — the file's filesystem mtime is what we
+                // compare against tar_mtime above, so the contents are
+                // never read. Just touch.
+                std::fs::write(&extract_marker, "")
                     .map_err(|e| format!("failed to write extract marker: {e}"))?;
             }
 
