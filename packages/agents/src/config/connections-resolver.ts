@@ -16,7 +16,7 @@
  * `resetConnectionsCache()` for tests.
  */
 
-import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs";
+import { readFileSync, existsSync, writeFileSync, mkdirSync, chmodSync } from "fs";
 import { dirname, join } from "path";
 import { execSync } from "child_process";
 import { homedir } from "os";
@@ -75,11 +75,15 @@ function configPath(): string {
 }
 
 export function loadConnectionsConfig(): ConnectionsConfig | null {
-  if (cachedConfig !== undefined) return cachedConfig;
+  // Only the success path populates the cache. A miss or parse failure leaves
+  // cachedConfig untouched so a later resolve will re-stat the disk — that
+  // way a server that booted before the file existed picks it up when
+  // written, and a repaired invalid file becomes live without a process
+  // restart. existsSync on the hot path is cheap.
+  if (cachedConfig) return cachedConfig;
 
   const path = configPath();
   if (!existsSync(path)) {
-    cachedConfig = null;
     return null;
   }
 
@@ -91,7 +95,6 @@ export function loadConnectionsConfig(): ConnectionsConfig | null {
     return validated;
   } catch (err) {
     console.warn(`[connections] Invalid config at ${path}:`, err);
-    cachedConfig = null;
     return null;
   }
 }
@@ -99,8 +102,15 @@ export function loadConnectionsConfig(): ConnectionsConfig | null {
 export function saveConnectionsConfig(config: ConnectionsConfig): void {
   const validated = ConnectionsConfigSchema.parse(config);
   const path = configPath();
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(validated, null, 2), "utf-8");
+  // Mirror file can contain API keys — restrict to owner-only on disk.
+  // mode on writeFileSync only applies on creation; chmodSync ensures it
+  // sticks when overwriting an existing file with looser permissions.
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  writeFileSync(path, JSON.stringify(validated, null, 2), {
+    encoding: "utf-8",
+    mode: 0o600,
+  });
+  chmodSync(path, 0o600);
   cachedConfig = validated;
 }
 

@@ -133,20 +133,40 @@ export interface ConnectionHealth {
   error?: string;
 }
 
-export interface Connection {
+/** Fields shared by every connection kind. */
+export interface ConnectionBase {
   id: string;
-  kind: ConnectionKind;
   name: string;
-  baseUrl?: string;
-  apiKey?: string;
-  apiKeyRef?: string;
-  oauthSource?: OAuthSource;
   availableModels: string[];
   modelCapabilities?: Record<string, ModelCapability[]>;
   enabled: boolean;
   builtin?: boolean;
   health?: ConnectionHealth;
 }
+
+/**
+ * Discriminated by `kind`. `openai-compatible` requires `baseUrl` so a
+ * misconfigured connection fails validation rather than silently routing
+ * to api.openai.com.
+ */
+export type Connection =
+  | (ConnectionBase & {
+      kind: "anthropic";
+      baseUrl?: string;
+      apiKey?: string;
+      apiKeyRef?: string;
+    })
+  | (ConnectionBase & {
+      kind: "anthropic-oauth";
+      baseUrl?: string;
+      oauthSource?: OAuthSource;
+    })
+  | (ConnectionBase & {
+      kind: "openai-compatible";
+      baseUrl: string;
+      apiKey?: string;
+      apiKeyRef?: string;
+    });
 
 export type TierName = "fast" | "smart" | "creative";
 
