@@ -1,0 +1,378 @@
+"use client";
+
+/**
+ * Add/Edit Connection modal — three-kind form for creating or editing a
+ * user-managed LLM provider connection. Hits POST /api/config/llm/fetch-models
+ * to populate availableModels + capability hints; saves via the parent's
+ * onSubmit which appends/replaces in the connections array (server-sync
+ * is handled by SettingsContext).
+ */
+
+import * as React from "react";
+import { PixelDialog } from "@mythxengine/mythx-theme/motion";
+import type {
+  Connection,
+  ConnectionKind,
+  ModelCapability,
+  OAuthSource,
+} from "@mythxengine/agents/config";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+
+const KIND_OPTIONS: Array<{ value: ConnectionKind; label: string; hint: string }> = [
+  {
+    value: "anthropic",
+    label: "Anthropic (API key)",
+    hint: "Direct calls to api.anthropic.com or a compatible mirror.",
+  },
+  {
+    value: "anthropic-oauth",
+    label: "Claude Code OAuth",
+    hint: "Use credentials from the Claude CLI / macOS Keychain — no API key.",
+  },
+  {
+    value: "openai-compatible",
+    label: "OpenAI-compatible (gateway)",
+    hint: "Protolabs gateway, Groq, Ollama, vLLM, LM Studio, etc.",
+  },
+];
+
+const OAUTH_SOURCE_OPTIONS: Array<{ value: OAuthSource | ""; label: string }> = [
+  { value: "", label: "Auto-detect (Claude CLI → Keychain)" },
+  { value: "claude-cli", label: "Claude CLI credentials file" },
+  { value: "keychain", label: "macOS Keychain" },
+];
+
+type FetchState =
+  | { status: "idle" }
+  | { status: "fetching" }
+  | {
+      status: "ok";
+      models: string[];
+      capabilities: Record<string, ModelCapability[]>;
+    }
+  | { status: "error"; message: string };
+
+export interface AddConnectionModalProps {
+  open: boolean;
+  onClose: () => void;
+  /** When provided, renders in edit mode (id and builtin flag are preserved). */
+  editing?: Connection | null;
+  /** Called with the full Connection object when the user clicks Save. */
+  onSubmit: (connection: Connection) => void;
+}
+
+export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConnectionModalProps) {
+  const [kind, setKind] = React.useState<ConnectionKind>("anthropic");
+  const [name, setName] = React.useState("");
+  const [baseUrl, setBaseUrl] = React.useState("");
+  const [apiKey, setApiKey] = React.useState("");
+  const [oauthSource, setOauthSource] = React.useState<OAuthSource | "">("");
+  const [showKey, setShowKey] = React.useState(false);
+  const [fetch, setFetch] = React.useState<FetchState>({ status: "idle" });
+
+  // Reset form whenever the modal opens (or `editing` flips between values).
+  React.useEffect(() => {
+    if (!open) return;
+    if (editing) {
+      setKind(editing.kind);
+      setName(editing.name);
+      setBaseUrl(editing.baseUrl ?? "");
+      setApiKey("apiKey" in editing && editing.apiKey ? editing.apiKey : "");
+      setOauthSource(
+        editing.kind === "anthropic-oauth" && editing.oauthSource ? editing.oauthSource : ""
+      );
+      setFetch(
+        editing.availableModels.length > 0
+          ? {
+              status: "ok",
+              models: editing.availableModels,
+              capabilities: editing.modelCapabilities ?? {},
+            }
+          : { status: "idle" }
+      );
+    } else {
+      setKind("anthropic");
+      setName("");
+      setBaseUrl("");
+      setApiKey("");
+      setOauthSource("");
+      setFetch({ status: "idle" });
+    }
+    setShowKey(false);
+  }, [open, editing]);
+
+  // The set of fields a user must fill in before "Test & fetch" is meaningful.
+  const canFetch = React.useMemo(() => {
+    if (kind === "anthropic") return apiKey.trim().length > 0;
+    if (kind === "anthropic-oauth") return true; // OAuth resolves server-side
+    return baseUrl.trim().length > 0; // openai-compatible needs URL; key optional
+  }, [kind, apiKey, baseUrl]);
+
+  // Save is enabled only after a successful model-list fetch — that prevents
+  // the user from creating an unusable connection (no models, bad credential).
+  const canSave =
+    name.trim().length > 0 &&
+    fetch.status === "ok" &&
+    fetch.models.length > 0 &&
+    (kind !== "openai-compatible" || baseUrl.trim().length > 0);
+
+  const handleFetch = async () => {
+    setFetch({ status: "fetching" });
+    try {
+      const body: Record<string, unknown> = { kind };
+      if (kind === "anthropic" || kind === "openai-compatible") {
+        if (apiKey.trim()) body.apiKey = apiKey.trim();
+      }
+      if (kind === "openai-compatible" || kind === "anthropic") {
+        if (baseUrl.trim()) body.baseUrl = baseUrl.trim();
+      }
+      if (kind === "anthropic-oauth" && oauthSource) {
+        body.oauthSource = oauthSource;
+      }
+      const res = await window.fetch("/api/config/llm/fetch-models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json()) as
+        | { models: string[]; capabilities: Record<string, ModelCapability[]> }
+        | { error: string };
+      if (!res.ok || "error" in data) {
+        setFetch({
+          status: "error",
+          message: "error" in data ? data.error : `HTTP ${res.status}`,
+        });
+        return;
+      }
+      setFetch({
+        status: "ok",
+        models: data.models,
+        capabilities: data.capabilities,
+      });
+    } catch (err) {
+      setFetch({
+        status: "error",
+        message: err instanceof Error ? err.message : "Unknown error",
+      });
+    }
+  };
+
+  const handleSave = () => {
+    if (!canSave || fetch.status !== "ok") return;
+    const id = editing?.id ?? crypto.randomUUID();
+    const builtin = editing?.builtin ?? false;
+    const enabled = editing?.enabled ?? true;
+    const trimmedBase = baseUrl.trim() || undefined;
+    const trimmedKey = apiKey.trim() || undefined;
+
+    let connection: Connection;
+    if (kind === "anthropic-oauth") {
+      connection = {
+        id,
+        kind: "anthropic-oauth",
+        name: name.trim(),
+        baseUrl: trimmedBase,
+        oauthSource: oauthSource || undefined,
+        availableModels: fetch.models,
+        modelCapabilities: fetch.capabilities,
+        enabled,
+        ...(builtin ? { builtin } : {}),
+      };
+    } else if (kind === "openai-compatible") {
+      // baseUrl required for this kind; canSave gates this
+      connection = {
+        id,
+        kind: "openai-compatible",
+        name: name.trim(),
+        baseUrl: trimmedBase ?? "",
+        apiKey: trimmedKey,
+        availableModels: fetch.models,
+        modelCapabilities: fetch.capabilities,
+        enabled,
+        ...(builtin ? { builtin } : {}),
+      };
+    } else {
+      connection = {
+        id,
+        kind: "anthropic",
+        name: name.trim(),
+        baseUrl: trimmedBase,
+        apiKey: trimmedKey,
+        availableModels: fetch.models,
+        modelCapabilities: fetch.capabilities,
+        enabled,
+        ...(builtin ? { builtin } : {}),
+      };
+    }
+
+    onSubmit(connection);
+    onClose();
+  };
+
+  return (
+    <PixelDialog
+      open={open}
+      onClose={onClose}
+      variant="scale"
+      showOverlay={true}
+      closeOnOverlayClick={false}
+      className={cn("top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2", "w-full max-w-md mx-4")}
+    >
+      <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none">
+        <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">
+          <h3 className="text-center font-pixel text-base uppercase tracking-wider">
+            {editing ? "Edit Connection" : "Add Connection"}
+          </h3>
+        </div>
+
+        <div className="p-4 space-y-4 max-h-[60vh] overflow-y-auto">
+          <div className="space-y-1">
+            <Label className="font-pixel text-xs uppercase">Kind</Label>
+            <Select
+              variant="pixel"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as ConnectionKind)}
+              disabled={!!editing}
+            >
+              {KIND_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
+            <p className="text-xs text-[var(--foreground-muted)]">
+              {KIND_OPTIONS.find((o) => o.value === kind)?.hint}
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="font-pixel text-xs uppercase">Name</Label>
+            <Input
+              variant="pixel"
+              placeholder="e.g. My Anthropic"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+
+          {(kind === "anthropic" || kind === "openai-compatible") && (
+            <div className="space-y-1">
+              <Label className="font-pixel text-xs uppercase">
+                Base URL{kind === "openai-compatible" ? " (required)" : " (optional)"}
+              </Label>
+              <Input
+                variant="pixel"
+                placeholder={
+                  kind === "openai-compatible"
+                    ? "https://api.proto-labs.ai/v1"
+                    : "https://api.anthropic.com"
+                }
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+              />
+            </div>
+          )}
+
+          {(kind === "anthropic" || kind === "openai-compatible") && (
+            <div className="space-y-1">
+              <Label className="font-pixel text-xs uppercase">API Key</Label>
+              <div className="flex items-center gap-1">
+                <Input
+                  variant="pixel"
+                  type={showKey ? "text" : "password"}
+                  placeholder="sk-…"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  className="flex-1"
+                />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  pixelFont
+                  type="button"
+                  onClick={() => setShowKey((v) => !v)}
+                >
+                  {showKey ? "Hide" : "Show"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {kind === "anthropic-oauth" && (
+            <div className="space-y-1">
+              <Label className="font-pixel text-xs uppercase">OAuth Source</Label>
+              <Select
+                variant="pixel"
+                value={oauthSource}
+                onChange={(e) => setOauthSource(e.target.value as OAuthSource | "")}
+              >
+                {OAUTH_SOURCE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+
+          {/* Fetch models */}
+          <div className="space-y-2 pt-2 border-t border-[var(--foreground-muted)]/20">
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                variant="default"
+                size="sm"
+                pixelFont
+                type="button"
+                onClick={handleFetch}
+                disabled={!canFetch || fetch.status === "fetching"}
+              >
+                {fetch.status === "fetching" ? "Fetching…" : "Test & fetch models"}
+              </Button>
+              {fetch.status === "ok" && (
+                <span className="text-xs text-[var(--foreground-muted)]">
+                  {fetch.models.length} model{fetch.models.length === 1 ? "" : "s"} found
+                </span>
+              )}
+            </div>
+
+            {fetch.status === "error" && (
+              <p className="text-xs text-red-400 font-pixel break-words">✕ {fetch.message}</p>
+            )}
+
+            {fetch.status === "ok" && fetch.models.length > 0 && (
+              <ul className="text-xs text-[var(--foreground-muted)] max-h-32 overflow-y-auto border border-[var(--foreground-muted)]/20 p-2">
+                {fetch.models.slice(0, 20).map((m) => (
+                  <li key={m} className="truncate">
+                    • {m}
+                    {fetch.capabilities[m]?.length ? (
+                      <span className="ml-1 text-[10px] opacity-60">
+                        [{fetch.capabilities[m].join(", ")}]
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+                {fetch.models.length > 20 && (
+                  <li className="opacity-60">…and {fetch.models.length - 20} more</li>
+                )}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-end gap-2 bg-[var(--background)]/50">
+          <Button variant="secondary" size="sm" pixelFont onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="default" size="sm" pixelFont disabled={!canSave} onClick={handleSave}>
+            {editing ? "Save" : "Add"}
+          </Button>
+        </div>
+      </div>
+    </PixelDialog>
+  );
+}

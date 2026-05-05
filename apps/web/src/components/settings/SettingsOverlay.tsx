@@ -12,11 +12,13 @@ import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
 import { AIConfigTab, type AISettings, defaultAISettings } from "./tabs/AIConfigTab";
 import { ImageGenTab, type ImageGenSettings, defaultImageGenSettings } from "./tabs/ImageGenTab";
 import { ConnectionsTab } from "./tabs/ConnectionsTab";
+import { AddConnectionModal } from "./AddConnectionModal";
 import {
   useLLMConnectionsSettings,
   defaultLLMSettings,
   type LLMConnectionsSettings,
 } from "@/contexts/SettingsContext";
+import type { Connection } from "@mythxengine/agents/config";
 
 /**
  * Combined settings state
@@ -295,11 +297,47 @@ export const defaultSettings: SettingsState = {
  * Bridges the connections slice from the global SettingsContext into the
  * presentational ConnectionsTab. Lives outside SettingsOverlay's `localSettings`
  * because connections sync directly to the server-side mirror file on every
- * change — no Save/Cancel buffering. Add/Edit modal lands in the next round;
- * Delete is wired now since it's trivial.
+ * change — no Save/Cancel buffering.
+ *
+ * Owns the AddConnectionModal state. Submit replaces-or-appends in the
+ * connections array; the SettingsContext effect handles the server POST.
  */
 function ConnectionsTabContainer() {
   const { llm, setConnections } = useLLMConnectionsSettings();
+  const [modalOpen, setModalOpen] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+
+  const editing = React.useMemo(
+    () => (editingId ? (llm.connections.find((c) => c.id === editingId) ?? null) : null),
+    [editingId, llm.connections]
+  );
+
+  const handleAdd = React.useCallback(() => {
+    setEditingId(null);
+    setModalOpen(true);
+  }, []);
+
+  const handleEdit = React.useCallback((id: string) => {
+    setEditingId(id);
+    setModalOpen(true);
+  }, []);
+
+  const handleClose = React.useCallback(() => {
+    setModalOpen(false);
+    setEditingId(null);
+  }, []);
+
+  const handleSubmit = React.useCallback(
+    (connection: Connection) => {
+      const idx = llm.connections.findIndex((c) => c.id === connection.id);
+      const next =
+        idx === -1
+          ? [...llm.connections, connection]
+          : llm.connections.map((c, i) => (i === idx ? connection : c));
+      setConnections(next);
+    },
+    [llm.connections, setConnections]
+  );
 
   const handleDelete = React.useCallback(
     (id: string) => {
@@ -310,10 +348,19 @@ function ConnectionsTabContainer() {
   );
 
   return (
-    <ConnectionsTab
-      connections={llm.connections}
-      onDelete={handleDelete}
-      // onAdd / onEdit deliberately omitted until the modal lands.
-    />
+    <>
+      <ConnectionsTab
+        connections={llm.connections}
+        onAdd={handleAdd}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+      />
+      <AddConnectionModal
+        open={modalOpen}
+        onClose={handleClose}
+        editing={editing}
+        onSubmit={handleSubmit}
+      />
+    </>
   );
 }
