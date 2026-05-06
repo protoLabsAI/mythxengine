@@ -32,7 +32,7 @@ from .ws import (
     ImageGenRequest,
     WebSocketClient,
 )
-from .ws.messages import ErrorCode, GenerationPhase
+from .ws.messages import ErrorCode, GenerationPhase, InboundMessage
 
 # Configure logging
 logging.basicConfig(
@@ -164,17 +164,17 @@ class ImageGenService:
         """Signal the service to stop."""
         self._shutdown_event.set()
 
-    async def _handle_message(self, message: dict) -> None:
+    async def _handle_message(self, message: InboundMessage) -> None:
         """Handle incoming WebSocket messages."""
-        msg_type = message.get("type")
+        msg_type = message.type
 
         if msg_type == "IMAGEGEN_REQUEST":
-            request = ImageGenRequest.from_dict(message)
-            await self.queue.enqueue(request)
+            assert isinstance(message, ImageGenRequest)
+            await self.queue.enqueue(message)
 
         elif msg_type == "IMAGEGEN_CANCEL":
-            cancel = ImageGenCancel.from_dict(message)
-            request_id = cancel.payload.get("requestId")
+            assert isinstance(message, ImageGenCancel)
+            request_id = message.payload.requestId
             if request_id and self.queue.cancel(request_id):
                 await self.ws_client.send(
                     ImageGenError.create(
@@ -245,8 +245,8 @@ class ImageGenService:
                         },
                     )
                     resp.raise_for_status()
-                    seed = int(resp.headers.get("X-Seed", payload.seed or 0))
-                    generation_time_ms = int(resp.headers.get("X-Generation-Time-Ms", 0))
+                    seed = int(float(resp.headers.get("X-Seed", payload.seed or 0)))
+                    generation_time_ms = int(float(resp.headers.get("X-Generation-Time-Ms", 0)))
                     image = Image.open(BytesIO(resp.content))
 
             # Upload to PayloadCMS
@@ -262,19 +262,29 @@ class ImageGenService:
             filename = f"gen_{request_id[:8]}_{seed}.png"
             alt_text = payload.prompt[:200] if payload.prompt else None
 
-            image_url, media_id = await self.uploader.upload(
-                image=image,
-                filename=filename,
-                alt_text=alt_text,
-                session_id=payload.sessionId,
-                character_id=payload.characterId,
-                world_pack_id=payload.worldPackId,
-                entity_type=payload.entityType.value if payload.entityType else None,
-                entity_id=payload.entityId,
-                image_role=payload.imageRole.value if payload.imageRole else None,
-                generation_prompt=payload.prompt,
-                generation_seed=seed,
-            )
+            image_url, media_id = "", ""
+            try:
+                image_url, media_id = await self.uploader.upload(
+                    image=image,
+                    filename=filename,
+                    alt_text=alt_text,
+                    session_id=payload.sessionId,
+                    character_id=payload.characterId,
+                    world_pack_id=payload.worldPackId,
+                    entity_type=payload.entityType.value if payload.entityType else None,
+                    entity_id=payload.entityId,
+                    image_role=payload.imageRole.value if payload.imageRole else None,
+                    generation_prompt=payload.prompt,
+                    generation_seed=seed,
+                )
+            except Exception as upload_err:
+                # Upload unavailable (e.g. no Payload CMS) — fall back to
+                # inline base64 so the completion event still fires.
+                logger.warning(f"Upload failed, falling back to data URL: {upload_err}")
+                buf = BytesIO()
+                image.save(buf, format="PNG")
+                b64 = base64.b64encode(buf.getvalue()).decode()
+                image_url = f"data:image/png;base64,{b64}"
 
             # Send completion
             await self.ws_client.send(

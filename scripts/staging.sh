@@ -2,7 +2,7 @@
 # staging.sh — build and start the local staging stack
 #
 # Usage:
-#   ./scripts/staging.sh                    # web only (http://localhost:3000)
+#   ./scripts/staging.sh                    # web only (http://localhost:3002)
 #   ./scripts/staging.sh --profile tunnel   # + Cloudflare tunnel (demo.mythxengine.com)
 #   ./scripts/staging.sh --profile imagegen # + imagegen sidecar
 #   ./scripts/staging.sh --no-build         # skip docker build (reuse cached image)
@@ -18,7 +18,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
   cp .env.staging.example "$ENV_FILE"
   echo ""
   echo "  Created $ENV_FILE from template."
-  echo "  Open it and set PAYLOAD_SECRET, OPENAI_API_KEY, and SERVICE_AUTH_TOKEN, then re-run."
+  echo "  Open it and set OPENAI_API_KEY and SERVICE_AUTH_TOKEN, then re-run."
   echo ""
   exit 1
 fi
@@ -73,8 +73,19 @@ echo "  Env:    $ENV_FILE"
 echo ""
 
 # ── Run ──────────────────────────────────────────────────────────────────────
+# Honour --no-build: pass --build by default, omit it if the flag was given.
+build_flag="--build"
+filtered_app_args=()
+for arg in "${app_args[@]+"${app_args[@]}"}"; do
+  if [[ "$arg" == "--no-build" ]]; then
+    build_flag=""
+  else
+    filtered_app_args+=("$arg")
+  fi
+done
+
 exec docker compose \
   -f "$COMPOSE_FILE" \
   --env-file "$ENV_FILE" \
   "${compose_args[@]}" \
-  up --build "${app_args[@]}"
+  up ${build_flag} "${filtered_app_args[@]+"${filtered_app_args[@]}"}"
