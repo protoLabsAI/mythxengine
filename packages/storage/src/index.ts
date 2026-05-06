@@ -32,6 +32,10 @@ export { getDb, closeAll as closeSqliteConnections } from "./sqlite/connection.j
 export { initializeSchema } from "./sqlite/schema.js";
 export * from "./sqlite/queries.js";
 
+// Training-data capture (gameplay_events sink + reward reconciler).
+// See docs/finetuning-data-pipeline.md.
+export * from "./training/index.js";
+
 // StorageRoot
 export { createStorageRoot, createSqliteStorageRoot, type StorageRoot } from "./storage-root.js";
 

@@ -67,7 +67,12 @@ import { parse } from "url";
 import next from "next";
 import { WebSocketServer, WebSocket } from "ws";
 import { z } from "zod";
-import { getDb, getSessionMeta } from "@mythxengine/storage";
+import {
+  getDb,
+  getSessionMeta,
+  startGameplayEventSink,
+  createRewardReconciler,
+} from "@mythxengine/storage";
 import { join } from "path";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
@@ -156,6 +161,30 @@ app.prepare().then(async () => {
   // (cloud GPU deployment). Running both simultaneously races on imagegen:requests.
   const stopImageGen =
     process.env.IMAGEGEN_SIDECAR !== "true" ? startImageGenHandler(eventBus) : () => {};
+
+  // Gameplay-events training sink — captures domain events into the
+  // append-only gameplay_events table for fine-tuning data.
+  // Defaults to "anonymous" privacy: free-text + character names hashed
+  // at write time. See docs/finetuning-data-pipeline.md.
+  // MYTHX_TRAINING_CAPTURE=off disables the sink entirely (per-machine
+  // opt-out for users who decline data capture even at the
+  // anonymized/local level).
+  const gameplayDb = getDb(DB_PATH);
+  const trainingPrivacy = (process.env.MYTHX_TRAINING_CAPTURE ?? "anonymous") as
+    | "off"
+    | "anonymous"
+    | "full";
+  const gameplaySink = startGameplayEventSink({
+    db: gameplayDb,
+    psubscribe: (pattern, handler) =>
+      // The eventBus's psubscribe gives `(channel, event)`; the sink
+      // only needs the event itself, so wrap to match its signature.
+      eventBus.psubscribe(pattern, (_channel, event) =>
+        handler(event as Parameters<typeof handler>[0])
+      ),
+    privacy: trainingPrivacy,
+  });
+  const rewardReconciler = createRewardReconciler({ db: gameplayDb });
 
   const server = createServer(async (req, res) => {
     try {
@@ -507,6 +536,13 @@ app.prepare().then(async () => {
 
     // Stop imagegen handler
     stopImageGen();
+
+    // Stop gameplay event sink + flush any pending reward reconciles
+    // before the bus closes (otherwise the last 30s of reward signals
+    // would never land on disk).
+    gameplaySink.stop();
+    rewardReconciler.flush();
+    rewardReconciler.stop();
 
     // Close all WebSocket connections
     wss.clients.forEach((ws) => {

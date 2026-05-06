@@ -107,6 +107,36 @@ CREATE TABLE IF NOT EXISTS licenses (
 );
 CREATE INDEX IF NOT EXISTS idx_licenses_email ON licenses(email COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_licenses_customer ON licenses(stripe_customer_id);
+
+-- Gameplay events: append-only training-data log.
+-- Every domain-level event (dice rolls, combat, narrator output, player
+-- actions, ...) lands here as one row. Reward signals (was_undone,
+-- was_thumbed, caused_crash) are NULLable and back-filled by the
+-- reward reconciler — payload itself is never mutated.
+--
+-- See docs/finetuning-data-pipeline.md §3 for schema rationale.
+-- The table is the canonical training corpus; Langfuse stays for
+-- observability and post-hoc QA.
+CREATE TABLE IF NOT EXISTS gameplay_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  turn_id TEXT,
+  trace_id TEXT,
+  span_id TEXT,
+  event_type TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  actor_id TEXT,
+  payload TEXT NOT NULL,
+  -- Reward signals — NULL until reward-attacher.ts back-fills them
+  was_undone INTEGER,         -- 0/1, NULL = not yet evaluated
+  was_thumbed INTEGER,        -- -1 / 0 / +1, NULL = not rated
+  caused_crash INTEGER,       -- 0/1, NULL = not yet evaluated
+  created_at INTEGER NOT NULL -- epoch ms
+);
+CREATE INDEX IF NOT EXISTS idx_gameplay_events_session ON gameplay_events(session_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_gameplay_events_turn ON gameplay_events(turn_id);
+CREATE INDEX IF NOT EXISTS idx_gameplay_events_trace ON gameplay_events(trace_id);
+CREATE INDEX IF NOT EXISTS idx_gameplay_events_type ON gameplay_events(event_type);
 `;
 
 /**
