@@ -245,8 +245,8 @@ class ImageGenService:
                         },
                     )
                     resp.raise_for_status()
-                    seed = int(resp.headers.get("X-Seed", payload.seed or 0))
-                    generation_time_ms = int(resp.headers.get("X-Generation-Time-Ms", 0))
+                    seed = int(float(resp.headers.get("X-Seed", payload.seed or 0)))
+                    generation_time_ms = int(float(resp.headers.get("X-Generation-Time-Ms", 0)))
                     image = Image.open(BytesIO(resp.content))
 
             # Upload to PayloadCMS
