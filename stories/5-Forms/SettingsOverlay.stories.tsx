@@ -1,10 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
-import {
-  SettingsOverlay,
-  defaultSettings,
-  type SettingsState,
-} from "@/components/settings";
+import { SettingsOverlay, defaultSettings, type SettingsState } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -164,37 +160,6 @@ export const SessionTabEmpty: Story = {
 };
 
 /**
- * Settings overlay with AI Config tab initially active
- */
-export const AIConfigTab: Story = {
-  render: () => {
-    const [open, setOpen] = useState(true);
-    const [settings, setSettings] = useState<SettingsState>(defaultSettings);
-
-    return (
-      <div className="min-h-screen bg-[var(--background)] p-8">
-        <Button onClick={() => setOpen(true)} pixelFont>
-          Open Settings
-        </Button>
-        <SettingsOverlay
-          open={open}
-          onClose={() => setOpen(false)}
-          settings={settings}
-          onSave={setSettings}
-          initialTab="ai"
-          aiModels={[
-            { id: "gpt-4", name: "GPT-4", description: "Most capable model" },
-            { id: "gpt-3.5", name: "GPT-3.5 Turbo", description: "Fast and efficient" },
-            { id: "claude-3", name: "Claude 3 Opus", description: "Balanced performance" },
-            { id: "llama", name: "Llama 3", description: "Open source local model" },
-          ]}
-        />
-      </div>
-    );
-  },
-};
-
-/**
  * Settings with custom initial values
  */
 export const CustomSettings: Story = {
@@ -258,9 +223,7 @@ export const FullIntegration: Story = {
     return (
       <div className="min-h-screen bg-[var(--background)] p-8">
         <div className="max-w-md mx-auto space-y-4">
-          <h1 className="font-pixel text-lg text-[var(--foreground)]">
-            GAME TITLE
-          </h1>
+          <h1 className="font-pixel text-lg text-[var(--foreground)]">GAME TITLE</h1>
 
           <div className="flex gap-2">
             <Button variant="pixel" onClick={() => {}} pixelFont>
@@ -275,9 +238,7 @@ export const FullIntegration: Story = {
           </div>
 
           {savedMessage && (
-            <div className="text-sm text-[var(--primary)] font-pixel">
-              {savedMessage}
-            </div>
+            <div className="text-sm text-[var(--primary)] font-pixel">{savedMessage}</div>
           )}
 
           <div className="mt-8 p-4 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30">
