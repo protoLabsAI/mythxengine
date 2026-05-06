@@ -12,6 +12,7 @@ import {
   type CharacterInventory,
 } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { emitCharacterUpdatedFor } from "../events/character-state.js";
 
 /**
  * Input schema for use_item
@@ -64,7 +65,7 @@ export const useItemTool = defineSharedTool({
   description:
     "Use a consumable item. Applies healing or effects, decrements uses, and removes item when depleted.",
   inputSchema: UseItemInputSchema,
-  emits: [EventTypes.ITEM_USED, EventTypes.ITEM_REMOVED],
+  emits: [EventTypes.ITEM_USED, EventTypes.ITEM_REMOVED, EventTypes.CHARACTER_UPDATED],
 
   handler: async (input, ctx): Promise<UseItemOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -256,6 +257,41 @@ export const useItemTool = defineSharedTool({
       },
       "use_item"
     );
+
+    // Sync the target's HP into the party sidebar — only when the
+    // item actually mutated snapshot-backed state. Healing potions
+    // bump hp.current; narrative `effect` results and "none" don't
+    // touch hp/conditions/stress, so emitting CHARACTER_UPDATED for
+    // them would push a payload that's identical to what the client
+    // already has, and could trigger a bogus character-update card.
+    // Items targeted at session characters always belong to the
+    // player party (target lookup hit `session.characters[targetId]`
+    // above), so no enemy guard needed.
+    //
+    // We deliberately do NOT emit a second snapshot for the source
+    // character when target ≠ source: the source character's mutation
+    // is purely inventory (uses decremented / item removed), and the
+    // CHARACTER_UPDATED snapshot only carries hp/conditions/stress.
+    // Inventory sync stays on its own channel via the ITEM_USED /
+    // ITEM_REMOVED events emitted above; once the sidebar grows an
+    // inventory surface, the right fix is to extend the snapshot
+    // shape, not to re-emit per-character.
+    // See docs/audits/chat-flow-audit.md §2.1 + §7.
+    // Tighter than `type === "healing"` — when the target is already
+    // at max HP, the heal computes `actualHealing = 0` and the
+    // snapshot is byte-for-byte identical to the prior state. Skip
+    // those too so a "drink potion at full HP" doesn't push a no-op
+    // CHARACTER_UPDATED.
+    if (effectResult.type === "healing" && (effectResult.healAmount ?? 0) > 0) {
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        target,
+        session,
+        { itemUsed: item.name, effect: effectResult.type, healAmount: effectResult.healAmount },
+        "use_item"
+      );
+    }
 
     return {
       message: fullyRemoved

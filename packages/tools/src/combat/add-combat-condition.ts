@@ -14,6 +14,7 @@ import {
   createInitialGameTime,
 } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
+import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
 
 /**
  * Effect schema for conditions
@@ -107,7 +108,7 @@ export const addCombatConditionTool = defineSharedTool({
   description:
     "Add a condition to a combatant. Supports advantage/disadvantage and resistance/vulnerability effects.",
   inputSchema: AddCombatConditionInputSchema,
-  emits: [EventTypes.CONDITION_APPLIED],
+  emits: [EventTypes.CONDITION_APPLIED, EventTypes.CHARACTER_UPDATED],
 
   handler: async (input, ctx): Promise<AddCombatConditionOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -144,6 +145,20 @@ export const addCombatConditionTool = defineSharedTool({
 
     target.conditions.push(condition);
     await ctx.sessions.save(session);
+
+    // Sync the new condition into the party sidebar — only for player
+    // characters; enemies have their own combat-card render path.
+    // See docs/audits/chat-flow-audit.md §2.1.
+    if (isPlayerCharacter(session, input.targetId)) {
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        target as Character,
+        session,
+        { addedCondition: condition.name },
+        "add_combat_condition"
+      );
+    }
 
     const result: AddCombatConditionOutput = {
       target: target.name,

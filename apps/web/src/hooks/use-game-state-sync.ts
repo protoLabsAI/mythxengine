@@ -154,11 +154,20 @@ interface TurnChangedPayload {
 
 export function useGameStateSync(sessionId: string) {
   const { subscribe, isConnected } = useEventBusContext();
-  const { dispatch } = useGameState();
+  const { dispatch, refreshState } = useGameState();
   const [turnSnapshot, setTurnSnapshot] = useState<TurnSnapshot | null>(null);
 
   useEffect(() => {
     if (!isConnected || !sessionId) return;
+
+    // Catch-up refetch on (re)connect. The bus is at-most-once: events
+    // emitted while the WS was down are gone, so without this the
+    // sidebar / hud silently drift after a network blip, tab background,
+    // or dev-server restart. Cheap (one /api/sessions GET) and only
+    // fires on the connect edge — the dependency array tracks
+    // isConnected, so a stable connection doesn't refetch repeatedly.
+    // See docs/audits/chat-flow-audit.md §2.3.
+    void refreshState();
 
     const unsubscribes: Array<() => void> = [];
 
@@ -296,7 +305,7 @@ export function useGameStateSync(sessionId: string) {
     return () => {
       unsubscribes.forEach((unsub) => unsub());
     };
-  }, [sessionId, isConnected, subscribe, dispatch]);
+  }, [sessionId, isConnected, subscribe, dispatch, refreshState]);
 
   return { turnSnapshot };
 }
