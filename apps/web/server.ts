@@ -170,10 +170,24 @@ app.prepare().then(async () => {
   // opt-out for users who decline data capture even at the
   // anonymized/local level).
   const gameplayDb = getDb(DB_PATH);
-  const trainingPrivacy = (process.env.MYTHX_TRAINING_CAPTURE ?? "anonymous") as
-    | "off"
-    | "anonymous"
-    | "full";
+  // Validate the env var against the union explicitly — a typo like
+  // `partial` would otherwise pass the type assertion and slip past
+  // the sink's `off` check, running with unintended behavior.
+  type TrainingPrivacy = "off" | "anonymous" | "full";
+  const rawPrivacy = process.env.MYTHX_TRAINING_CAPTURE ?? "anonymous";
+  const isTrainingPrivacy = (s: string): s is TrainingPrivacy =>
+    s === "off" || s === "anonymous" || s === "full";
+  let trainingPrivacy: TrainingPrivacy;
+  if (isTrainingPrivacy(rawPrivacy)) {
+    trainingPrivacy = rawPrivacy;
+  } else {
+    console.warn(
+      `[Server] Invalid MYTHX_TRAINING_CAPTURE='${rawPrivacy}' — falling back to ` +
+        `'anonymous'. Allowed: off | anonymous | full.`
+    );
+    trainingPrivacy = "anonymous";
+  }
+  const rewardReconciler = createRewardReconciler({ db: gameplayDb });
   const gameplaySink = startGameplayEventSink({
     db: gameplayDb,
     psubscribe: (pattern, handler) =>
@@ -183,8 +197,11 @@ app.prepare().then(async () => {
         handler(event as Parameters<typeof handler>[0])
       ),
     privacy: trainingPrivacy,
+    // Wake the reconciler debounced timer on every persisted event so
+    // reward signals (was_undone, was_thumbed) flow during play
+    // instead of waiting for shutdown's flush(). Spec §4.3.
+    onEventInserted: (sessionId) => rewardReconciler.scheduleSession(sessionId),
   });
-  const rewardReconciler = createRewardReconciler({ db: gameplayDb });
 
   const server = createServer(async (req, res) => {
     try {

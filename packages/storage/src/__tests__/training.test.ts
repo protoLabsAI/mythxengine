@@ -272,6 +272,78 @@ describe("startGameplayEventSink", () => {
     sink.stop();
   });
 
+  it("fires onEventInserted after a successful insert with the sessionId", () => {
+    const seen: Array<{ sessionId: string; type: string }> = [];
+    const sink = startGameplayEventSink({
+      db,
+      psubscribe: makeSubscribe(),
+      onEventInserted: (sid, ev) => seen.push({ sessionId: sid, type: ev.type }),
+    });
+    emit(`session:${SESSION_ID}:state`, {
+      id: "ev1",
+      type: "DICE_ROLLED",
+      channel: `session:${SESSION_ID}:state`,
+      timestamp: 1000,
+      sessionId: SESSION_ID,
+      payload: { expression: "1d20", total: 7 },
+      source: { type: "system" },
+    });
+    expect(seen).toEqual([{ sessionId: SESSION_ID, type: "DICE_ROLLED" }]);
+    sink.stop();
+  });
+
+  it("does not fire onEventInserted for unmapped or no-sessionId events", () => {
+    const seen: string[] = [];
+    const sink = startGameplayEventSink({
+      db,
+      psubscribe: makeSubscribe(),
+      onEventInserted: (sid) => seen.push(sid),
+    });
+    emit(`session:${SESSION_ID}:state`, {
+      id: "u1",
+      type: "SOME_UNMAPPED_EVENT",
+      channel: `session:${SESSION_ID}:state`,
+      timestamp: 1000,
+      sessionId: SESSION_ID,
+      payload: {},
+      source: { type: "system" },
+    });
+    emit(`session:other:state`, {
+      id: "u2",
+      type: "DICE_ROLLED",
+      channel: `session:other:state`,
+      timestamp: 1000,
+      payload: {},
+      source: { type: "system" },
+    } as SinkBusEvent);
+    expect(seen).toEqual([]);
+    sink.stop();
+  });
+
+  it("swallows errors from onEventInserted and still persists the row", () => {
+    const sink = startGameplayEventSink({
+      db,
+      psubscribe: makeSubscribe(),
+      onEventInserted: () => {
+        throw new Error("boom");
+      },
+      log: () => {},
+    });
+    expect(() => {
+      emit(`session:${SESSION_ID}:state`, {
+        id: "ev1",
+        type: "DICE_ROLLED",
+        channel: `session:${SESSION_ID}:state`,
+        timestamp: 1000,
+        sessionId: SESSION_ID,
+        payload: {},
+        source: { type: "system" },
+      });
+    }).not.toThrow();
+    expect(listGameplayEventsBySession(db, SESSION_ID)).toHaveLength(1);
+    sink.stop();
+  });
+
   it("becomes a no-op when privacy is off", () => {
     const sink = startGameplayEventSink({
       db,

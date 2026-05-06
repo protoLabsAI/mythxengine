@@ -69,6 +69,19 @@ export interface SinkOptions {
    * propagating.
    */
   log?: (level: "warn" | "error", msg: string, err?: unknown) => void;
+  /**
+   * Optional hook fired AFTER a successful insert. The web server uses
+   * this to wake up the reward reconciler — without it, reward signals
+   * (`was_undone`, `was_thumbed`) would only land on `flush()` at
+   * shutdown. The hook receives the sessionId of the just-inserted
+   * event; consumers typically call
+   * `rewardReconciler.scheduleSession(sessionId)` here to debounce a
+   * follow-up reconcile pass.
+   *
+   * Errors thrown from this hook are swallowed and logged — same
+   * data-loss-over-crash policy as the insert itself.
+   */
+  onEventInserted?: (sessionId: string, event: SinkBusEvent) => void;
 }
 
 /**
@@ -123,6 +136,7 @@ export function startGameplayEventSink(opts: SinkOptions): GameplayEventSink {
     truncateLimit = DEFAULT_TRUNCATE_LIMIT,
     log = (level, msg, err) =>
       console[level === "error" ? "error" : "warn"](`[gameplay-sink] ${msg}`, err ?? ""),
+    onEventInserted,
   } = opts;
 
   if (privacy === "off") {
@@ -151,6 +165,20 @@ export function startGameplayEventSink(opts: SinkOptions): GameplayEventSink {
         createdAt: event.timestamp,
       };
       insertGameplayEvent(db, input);
+      // Fire post-insert hook AFTER the row is durably written so a
+      // failed insert can't trigger a phantom reconcile. Hook errors
+      // are swallowed — same policy as the insert itself.
+      if (onEventInserted) {
+        try {
+          onEventInserted(event.sessionId, event);
+        } catch (hookErr) {
+          log(
+            "warn",
+            `onEventInserted hook threw for ${event.type}: ${describeError(hookErr)}`,
+            hookErr
+          );
+        }
+      }
     } catch (err) {
       // Never crash the bus subscriber — capture logging at the layer
       // boundary. Spec calls this out: data loss is preferable to a
