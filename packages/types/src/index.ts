@@ -18,3 +18,8 @@ export * from "./tools/contract.js";
 
 // Snapshot types (shared between agent and frontend)
 export * from "./snapshots.js";
+
+// LLM tier + agent-role types (shared between the agents config layer and
+// the Connections settings UI; lives here so the UI can import without
+// pulling in LangChain transitively through @mythxengine/agents).
+export * from "./llm-roles.js";

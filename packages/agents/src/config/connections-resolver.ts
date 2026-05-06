@@ -23,13 +23,11 @@ import { homedir } from "os";
 
 import {
   ConnectionsConfigSchema,
-  ROLE_TO_TIER,
   type Connection,
   type ConnectionModelRef,
   type ConnectionsConfig,
-  type RPGAgentRole,
-  type TierName,
 } from "./connections-schema.js";
+import { ROLE_TO_TIER, type RPGAgentRole, type TierName } from "@mythxengine/types";
 import {
   FALLBACK_TIERS,
   resolveTierConfig as resolveLegacyTierConfig,

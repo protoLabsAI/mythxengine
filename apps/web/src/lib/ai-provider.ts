@@ -13,12 +13,8 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 
-import {
-  resolveModelForRole,
-  isRPGAgentRole,
-  type ResolvedModel,
-  type RPGAgentRole,
-} from "@mythxengine/agents/config";
+import { resolveModelForRole, type ResolvedModel } from "@mythxengine/agents/config";
+import { isRPGAgentRole, type RPGAgentRole } from "@mythxengine/types";
 import { getRuntimeApiKey } from "@/server/credentials";
 
 /**

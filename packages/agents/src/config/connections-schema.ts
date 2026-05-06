@@ -7,6 +7,29 @@
  */
 
 import { z } from "zod";
+import {
+  RPG_AGENT_ROLES,
+  RPGAgentRoleSchema,
+  TIER_NAMES,
+  TierNameSchema,
+  ROLE_TO_TIER,
+  isRPGAgentRole,
+  type RPGAgentRole,
+  type TierName,
+} from "@mythxengine/types";
+
+// Re-export the shared role/tier surface so existing
+// `import { RPGAgentRole } from "@mythxengine/agents/config"` callers keep
+// working without forcing them to switch import paths.
+export {
+  RPG_AGENT_ROLES,
+  RPGAgentRoleSchema,
+  TIER_NAMES,
+  TierNameSchema,
+  ROLE_TO_TIER,
+  isRPGAgentRole,
+};
+export type { RPGAgentRole, TierName };
 
 // ---------------------------------------------------------------------------
 // Connection
@@ -82,22 +105,6 @@ export type Connection = z.infer<typeof ConnectionSchema>;
 // Tier + Role assignment
 // ---------------------------------------------------------------------------
 
-export const TIER_NAMES = ["fast", "smart", "creative"] as const;
-export type TierName = (typeof TIER_NAMES)[number];
-export const TierNameSchema = z.enum(TIER_NAMES);
-
-export const RPG_AGENT_ROLES = [
-  "orchestrator",
-  "player-researcher",
-  "world-generator",
-  "deep-roleplay",
-  "ai-player",
-  "combat-narrator",
-  "scene-framer",
-] as const;
-export type RPGAgentRole = (typeof RPG_AGENT_ROLES)[number];
-export const RPGAgentRoleSchema = z.enum(RPG_AGENT_ROLES);
-
 /** A pointer to "model X on connection Y". */
 export const ConnectionModelRefSchema = z.object({
   connectionId: z.string().min(1),
@@ -133,21 +140,5 @@ export const ConnectionsConfigSchema = z.object({
 });
 export type ConnectionsConfig = z.infer<typeof ConnectionsConfigSchema>;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Maps each role to its category (fast/smart/creative) for tier lookup. */
-export const ROLE_TO_TIER: Record<RPGAgentRole, TierName> = {
-  orchestrator: "smart",
-  "player-researcher": "fast",
-  "world-generator": "creative",
-  "deep-roleplay": "creative",
-  "ai-player": "smart",
-  "combat-narrator": "creative",
-  "scene-framer": "creative",
-};
-
-export function isRPGAgentRole(value: string): value is RPGAgentRole {
-  return (RPG_AGENT_ROLES as readonly string[]).includes(value);
-}
+// (Helpers like ROLE_TO_TIER and isRPGAgentRole live in @mythxengine/types
+// and are re-exported at the top of this file for back-compat.)

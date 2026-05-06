@@ -17,10 +17,12 @@ import * as React from "react";
 import type {
   Connection,
   ConnectionModelRef,
-  RPGAgentRole,
-  TierName,
   TierRoleAssignment,
 } from "@mythxengine/agents/config";
+// Role + tier types now live in @mythxengine/types so the UI can import them
+// without taking a transitive dependency on LangChain through the agents
+// package. The agents/config barrel still re-exports them for back-compat.
+import type { RPGAgentRole, TierName } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";

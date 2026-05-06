@@ -15,25 +15,16 @@ import { ChatOpenAI } from "@langchain/openai";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
 import { resolveModelForRole, type ResolvedModel } from "./connections-resolver.js";
-import { isRPGAgentRole } from "./connections-schema.js";
+import { isRPGAgentRole, type RPGAgentRole } from "@mythxengine/types";
+
+// Re-export so existing `import { RPGAgentRole } from ".../llm-config"` paths
+// keep resolving. The single source of truth is now @mythxengine/types.
+export type { RPGAgentRole };
 
 /**
  * Model category determines capability tier
  */
 export type RPGModelCategory = "fast" | "smart" | "creative";
-
-/**
- * Agent roles in the RPG system
- * Note: GM Researcher removed - use quick_research/batch_lookup tools instead
- */
-export type RPGAgentRole =
-  | "orchestrator" // Main GM agent
-  | "player-researcher" // Player-safe lookups (no spoilers)
-  | "world-generator" // Content creation during world gen
-  | "deep-roleplay" // Pivotal NPC moments
-  | "ai-player" // AI companion characters
-  | "combat-narrator" // Combat description generation
-  | "scene-framer"; // Scene opening descriptions
 
 /**
  * Role configuration with category and temperature defaults
