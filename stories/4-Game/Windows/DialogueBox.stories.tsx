@@ -3,8 +3,12 @@ import React, { useState } from "react";
 import { DialogueBox } from "@/components/fantasy/DialogueBox";
 
 /**
- * DialogueBox displays NPC dialogue with a typewriter effect.
+ * DialogueBox displays NPC dialogue with an optional typewriter effect.
  * Classic RPG dialogue box with character portrait and speaker name.
+ *
+ * The typewriter is `instant: true` by default in production — the chat
+ * surface already streams from the LLM, and double-streaming renders wonky.
+ * Stories below pass `instant: false` to opt into the demo typewriter.
  */
 const meta: Meta<typeof DialogueBox> = {
   title: "4 Game/Windows/DialogueBox",
@@ -34,6 +38,7 @@ export const Default: Story = {
     text: "Welcome, brave adventurer. The kingdom needs your help. Dark forces gather in the east, and only you can stop them.",
     typingSpeed: 30,
     showContinue: true,
+    instant: false,
   },
   render: (args) => (
     <div className="w-[500px]">
@@ -68,6 +73,7 @@ export const NoPortrait: Story = {
     speaker: "Mysterious Voice",
     text: "You sense a presence watching you from the shadows...",
     typingSpeed: 40,
+    instant: false,
   },
   render: (args) => (
     <div className="w-[500px]">
@@ -84,6 +90,7 @@ export const NoSpeaker: Story = {
     portrait: "❓",
     text: "A strange symbol glows on the ancient door. It seems to respond to your touch.",
     typingSpeed: 30,
+    instant: false,
   },
   render: (args) => (
     <div className="w-[500px]">
@@ -101,6 +108,7 @@ export const FastTyping: Story = {
     portrait: "👧",
     text: "Oh wow! Are you a real adventurer? Can I see your sword? Do you fight dragons? Have you been to the capital?",
     typingSpeed: 15,
+    instant: false,
   },
   render: (args) => (
     <div className="w-[500px]">
@@ -118,6 +126,7 @@ export const SlowTyping: Story = {
     portrait: "🐉",
     text: "Mortal... you dare enter my domain? Very well... let us see if you are worthy...",
     typingSpeed: 80,
+    instant: false,
   },
   render: (args) => (
     <div className="w-[500px]">
@@ -135,6 +144,7 @@ export const LongText: Story = {
     portrait: "📚",
     text: "Long ago, when the world was young and the gods still walked among mortals, there existed a great kingdom of unparalleled beauty and power. Its towers reached the clouds, and its gardens bloomed with flowers that sang with the voices of angels. But pride and ambition corrupted its rulers, and in their hubris, they sought to challenge the heavens themselves. The gods, in their wrath, struck down the kingdom, and now only ruins remain where once stood the greatest civilization the world has ever known.",
     typingSpeed: 25,
+    instant: false,
   },
   render: (args) => (
     <div className="w-[600px]">
@@ -149,30 +159,10 @@ export const LongText: Story = {
 export const CharacterPortraits: Story = {
   render: () => (
     <div className="w-[500px] space-y-4">
-      <DialogueBox
-        speaker="Knight"
-        portrait="⚔️"
-        text="For honor and glory!"
-        instant
-      />
-      <DialogueBox
-        speaker="Witch"
-        portrait="🧙‍♀️"
-        text="Eye of newt and wing of bat..."
-        instant
-      />
-      <DialogueBox
-        speaker="King"
-        portrait="👑"
-        text="You have served the realm well."
-        instant
-      />
-      <DialogueBox
-        speaker="Goblin"
-        portrait="👺"
-        text="Gib me your shinies!"
-        instant
-      />
+      <DialogueBox speaker="Knight" portrait="⚔️" text="For honor and glory!" instant />
+      <DialogueBox speaker="Witch" portrait="🧙‍♀️" text="Eye of newt and wing of bat..." instant />
+      <DialogueBox speaker="King" portrait="👑" text="You have served the realm well." instant />
+      <DialogueBox speaker="Goblin" portrait="👺" text="Gib me your shinies!" instant />
       <DialogueBox
         speaker="Ghost"
         portrait="👻"
@@ -208,9 +198,21 @@ export const DialogueSequence: Story = {
   render: () => {
     const dialogues = [
       { speaker: "Old Man", portrait: "👴", text: "Ah, a traveler! Please, come closer." },
-      { speaker: "Old Man", portrait: "👴", text: "I have a task that requires someone of your... particular skills." },
-      { speaker: "Old Man", portrait: "👴", text: "There is a cave to the north. Inside lies a treasure beyond imagination." },
-      { speaker: "Old Man", portrait: "👴", text: "But beware! The cave is guarded by a fearsome beast." },
+      {
+        speaker: "Old Man",
+        portrait: "👴",
+        text: "I have a task that requires someone of your... particular skills.",
+      },
+      {
+        speaker: "Old Man",
+        portrait: "👴",
+        text: "There is a cave to the north. Inside lies a treasure beyond imagination.",
+      },
+      {
+        speaker: "Old Man",
+        portrait: "👴",
+        text: "But beware! The cave is guarded by a fearsome beast.",
+      },
       { speaker: "Old Man", portrait: "👴", text: "Will you accept this quest?" },
     ];
 
@@ -232,18 +234,17 @@ export const DialogueSequence: Story = {
       <div className="w-[500px]">
         <div className="text-xs text-gray-500 mb-2">
           Dialogue {currentIndex + 1} of {dialogues.length}
-          {!isTyping && currentIndex < dialogues.length - 1 && " - Click or press Enter to continue"}
+          {!isTyping &&
+            currentIndex < dialogues.length - 1 &&
+            " - Click or press Enter to continue"}
         </div>
-        <button
-          type="button"
-          onClick={handleClick}
-          className="cursor-pointer w-full text-left"
-        >
+        <button type="button" onClick={handleClick} className="cursor-pointer w-full text-left">
           <DialogueBox
             key={currentIndex}
             {...dialogues[currentIndex]}
             onComplete={handleComplete}
             typingSpeed={25}
+            instant={false}
           />
         </button>
       </div>

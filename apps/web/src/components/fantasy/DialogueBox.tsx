@@ -18,7 +18,14 @@ export interface DialogueBoxProps {
   showContinue?: boolean;
   /** Callback when text is fully revealed */
   onComplete?: () => void;
-  /** Skip animation and show full text */
+  /**
+   * Skip the typewriter and show the full `text` prop verbatim. **Defaults
+   * to `true`** — production usage (chat / game loop) feeds this component
+   * with text that's already streaming from the LLM, so a second character-
+   * by-character reveal would race the upstream stream and render wonky.
+   * Storybook stories explicitly pass `instant={false}` to demo the
+   * typewriter effect.
+   */
   instant?: boolean;
   /** Additional class names */
   className?: string;
@@ -48,7 +55,7 @@ export function DialogueBox({
   typingSpeed = 30,
   showContinue = true,
   onComplete,
-  instant = false,
+  instant = true,
   className,
 }: DialogueBoxProps) {
   const safeText = text ?? "";
