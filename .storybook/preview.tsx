@@ -1,7 +1,10 @@
 import type { Preview, Decorator } from "@storybook/react";
 import { withTheme } from "./withTheme";
 
-// Import global styles
+// Import global styles — globals.css carries `@import "tailwindcss"` and the
+// @source directive that scans mythx-theme. Must come before storybook.css so
+// Tailwind base resets don't override our custom properties.
+import "../apps/web/src/app/globals.css";
 import "../stories/storybook.css";
 
 const preview: Preview = {
