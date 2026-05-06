@@ -10,6 +10,11 @@
  * The single source of truth for "which role exists" and "which tier owns
  * which role" is here. Treat additions as schema changes: bump every
  * downstream Record<RPGAgentRole, ...> and matching unit test.
+ *
+ * Every exported registry below is `Object.freeze`d. `as const` only
+ * narrows the TypeScript view — it doesn't actually make the runtime
+ * value immutable. A downstream consumer reaching into ROLE_TO_TIER and
+ * mutating it would silently change behavior process-wide.
  */
 
 import { z } from "zod";
@@ -18,7 +23,7 @@ import { z } from "zod";
 // Tiers
 // ---------------------------------------------------------------------------
 
-export const TIER_NAMES = ["fast", "smart", "creative"] as const;
+export const TIER_NAMES = Object.freeze(["fast", "smart", "creative"] as const);
 export type TierName = (typeof TIER_NAMES)[number];
 export const TierNameSchema = z.enum(TIER_NAMES);
 
@@ -26,7 +31,7 @@ export const TierNameSchema = z.enum(TIER_NAMES);
 // Agent roles
 // ---------------------------------------------------------------------------
 
-export const RPG_AGENT_ROLES = [
+export const RPG_AGENT_ROLES = Object.freeze([
   "orchestrator",
   "player-researcher",
   "world-generator",
@@ -34,7 +39,7 @@ export const RPG_AGENT_ROLES = [
   "ai-player",
   "combat-narrator",
   "scene-framer",
-] as const;
+] as const);
 export type RPGAgentRole = (typeof RPG_AGENT_ROLES)[number];
 export const RPGAgentRoleSchema = z.enum(RPG_AGENT_ROLES);
 
@@ -51,8 +56,12 @@ export function isRPGAgentRole(value: string): value is RPGAgentRole {
  * The connections resolver consults this on every chat / world-gen request,
  * so it must stay exhaustive — adding a role without an entry will hit the
  * "smart" default but lose the categorization signal.
+ *
+ * `satisfies Record<RPGAgentRole, TierName>` enforces exhaustiveness at
+ * compile time. `Object.freeze` makes the runtime object immutable so a
+ * downstream consumer can't accidentally clobber a role's tier.
  */
-export const ROLE_TO_TIER: Record<RPGAgentRole, TierName> = {
+const roleToTierMap = {
   orchestrator: "smart",
   "player-researcher": "fast",
   "world-generator": "creative",
@@ -60,4 +69,6 @@ export const ROLE_TO_TIER: Record<RPGAgentRole, TierName> = {
   "ai-player": "smart",
   "combat-narrator": "creative",
   "scene-framer": "creative",
-};
+} as const satisfies Record<RPGAgentRole, TierName>;
+
+export const ROLE_TO_TIER: Readonly<Record<RPGAgentRole, TierName>> = Object.freeze(roleToTierMap);

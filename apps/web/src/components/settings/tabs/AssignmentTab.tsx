@@ -19,47 +19,62 @@ import type {
   ConnectionModelRef,
   TierRoleAssignment,
 } from "@mythxengine/agents/config";
-// Role + tier types now live in @mythxengine/types so the UI can import them
-// without taking a transitive dependency on LangChain through the agents
-// package. The agents/config barrel still re-exports them for back-compat.
-import type { RPGAgentRole, TierName } from "@mythxengine/types";
+// Role + tier types AND constants live in @mythxengine/types so the UI can
+// derive its display lists from the same source the resolver uses. Adding
+// a new role / changing a tier mapping in one place flows through to this
+// settings UI without a separate edit here.
+import {
+  RPG_AGENT_ROLES,
+  ROLE_TO_TIER,
+  TIER_NAMES,
+  type RPGAgentRole,
+  type TierName,
+} from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SettingsSection } from "../SettingsSection";
 
-// Mirror of TIER_NAMES from the agents package, with display labels + the
-// description that shows under each tier dropdown. Pulled into the UI here
-// so this component stays a pure presentation layer.
-const TIER_DISPLAY: Array<{ id: TierName; label: string; hint: string }> = [
-  {
-    id: "fast",
-    label: "Fast",
-    hint: "Quick responses, low cost. Used for player-researcher and lookups.",
-  },
-  {
-    id: "smart",
-    label: "Smart",
-    hint: "Maximum capability. Used for the orchestrator (main GM) and AI companions.",
-  },
-  {
-    id: "creative",
-    label: "Creative",
-    hint: "Higher temperature. Used for world generation, scene framing, combat narration.",
-  },
-];
+// Display metadata is the only thing this UI owns — the tier id list and
+// the role-to-tier mapping come from @mythxengine/types so they can't drift.
+const TIER_HINTS: Record<TierName, string> = {
+  fast: "Quick responses, low cost. Used for player-researcher and lookups.",
+  smart: "Maximum capability. Used for the orchestrator (main GM) and AI companions.",
+  creative: "Higher temperature. Used for world generation, scene framing, combat narration.",
+};
 
-// Each role's display name + which tier it falls under by default.
-const ROLE_DISPLAY: Array<{ id: RPGAgentRole; label: string; tier: TierName }> = [
-  { id: "orchestrator", label: "Orchestrator (GM)", tier: "smart" },
-  { id: "ai-player", label: "AI Companion", tier: "smart" },
-  { id: "player-researcher", label: "Player Researcher", tier: "fast" },
-  { id: "world-generator", label: "World Generator", tier: "creative" },
-  { id: "deep-roleplay", label: "Deep Roleplay", tier: "creative" },
-  { id: "combat-narrator", label: "Combat Narrator", tier: "creative" },
-  { id: "scene-framer", label: "Scene Framer", tier: "creative" },
-];
+const TIER_LABELS: Record<TierName, string> = {
+  fast: "Fast",
+  smart: "Smart",
+  creative: "Creative",
+};
+
+const TIER_DISPLAY: Array<{ id: TierName; label: string; hint: string }> = TIER_NAMES.map((id) => ({
+  id,
+  label: TIER_LABELS[id],
+  hint: TIER_HINTS[id],
+}));
+
+// Per-role human-readable label. Adding a role to RPG_AGENT_ROLES without
+// adding a label here is a TS error (`satisfies` enforces exhaustiveness)
+// so the UI surfaces every shipped role automatically.
+const ROLE_LABELS = {
+  orchestrator: "Orchestrator (GM)",
+  "ai-player": "AI Companion",
+  "player-researcher": "Player Researcher",
+  "world-generator": "World Generator",
+  "deep-roleplay": "Deep Roleplay",
+  "combat-narrator": "Combat Narrator",
+  "scene-framer": "Scene Framer",
+} satisfies Record<RPGAgentRole, string>;
+
+const ROLE_DISPLAY: Array<{ id: RPGAgentRole; label: string; tier: TierName }> =
+  RPG_AGENT_ROLES.map((id) => ({
+    id,
+    label: ROLE_LABELS[id],
+    tier: ROLE_TO_TIER[id],
+  }));
 
 // "<connectionId>::<modelId>" — the dropdown value format. Empty string =
 // unset / inherit-from-tier.

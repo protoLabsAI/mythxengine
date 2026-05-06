@@ -146,10 +146,10 @@ describe("AddConnectionModal", () => {
     const onSubmit = vi.fn();
     render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
 
-    // Switch to openai-compatible kind. Default state has only one select
-    // rendered (the kind picker); the oauth-source select only appears for
-    // kind="anthropic-oauth".
-    const kindSelect = screen.getAllByRole("combobox")[0];
+    // Switch to openai-compatible kind. In add mode there's a Preset select
+    // at index 0; the kind picker is at index 1. The oauth-source select
+    // only appears for kind="anthropic-oauth".
+    const kindSelect = screen.getAllByRole("combobox")[1];
     fireEvent.change(kindSelect, { target: { value: "openai-compatible" } });
 
     fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
@@ -192,8 +192,8 @@ describe("AddConnectionModal", () => {
     const onSubmit = vi.fn();
     render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
 
-    // Switch to openai-compatible
-    const kindSelect = screen.getAllByRole("combobox")[0];
+    // Switch to openai-compatible. Preset is index 0; kind is index 1.
+    const kindSelect = screen.getAllByRole("combobox")[1];
     fireEvent.change(kindSelect, { target: { value: "openai-compatible" } });
 
     fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
@@ -235,7 +235,8 @@ describe("AddConnectionModal", () => {
     const onSubmit = vi.fn();
     render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
 
-    const kindSelect = screen.getAllByRole("combobox")[0];
+    // Preset is index 0; kind is index 1.
+    const kindSelect = screen.getAllByRole("combobox")[1];
     fireEvent.change(kindSelect, { target: { value: "openai-compatible" } });
 
     fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
@@ -257,6 +258,55 @@ describe("AddConnectionModal", () => {
     if (submitted.kind === "openai-compatible") {
       expect(submitted.baseUrl).toBe("https://gateway.example/v1");
     }
+  });
+
+  it("seeds kind, baseUrl, and name when a preset is chosen in add mode", () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+
+    // The preset dropdown is the FIRST select in add mode (kind is second).
+    const presetSelect = screen.getAllByRole("combobox")[0];
+    fireEvent.change(presetSelect, { target: { value: "groq" } });
+
+    // Name + baseUrl get pre-filled. Querying by placeholder isolates the
+    // input from the select option that also has the text "Groq".
+    expect(screen.getByPlaceholderText(/My Anthropic/i)).toHaveValue("Groq");
+    expect(screen.getByPlaceholderText(/api\.proto-labs/i)).toHaveValue(
+      "https://api.groq.com/openai/v1"
+    );
+  });
+
+  it("clears the form when 'Custom' is re-selected after a preset", () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+
+    const presetSelect = screen.getAllByRole("combobox")[0];
+    fireEvent.change(presetSelect, { target: { value: "ollama-localhost" } });
+    expect(screen.getByPlaceholderText(/My Anthropic/i)).toHaveValue("Ollama");
+
+    fireEvent.change(presetSelect, { target: { value: "custom" } });
+    expect(screen.getByPlaceholderText(/My Anthropic/i)).toHaveValue("");
+    // After Custom resets to anthropic kind, the openai-compatible baseUrl
+    // input is no longer rendered — assert the anthropic baseUrl placeholder
+    // is empty instead.
+    expect(screen.getByPlaceholderText(/api\.anthropic\.com/i)).toHaveValue("");
+  });
+
+  it("hides the preset dropdown in edit mode", () => {
+    const existing: Connection = {
+      id: "c1",
+      kind: "anthropic",
+      name: "Existing",
+      apiKey: "sk-x",
+      availableModels: ["claude-opus-4-7"],
+      enabled: true,
+    };
+    render(
+      <AddConnectionModal open={true} onClose={() => {}} editing={existing} onSubmit={() => {}} />
+    );
+    // No "Preset" label — only Kind and (for anthropic-oauth) OAuth source
+    // labels appear. Calling getByText on a non-matching label would throw.
+    expect(screen.queryByText(/^Preset$/i)).toBeNull();
   });
 
   it("pre-fills fields when editing an existing connection", () => {

@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { CONNECTION_PRESETS, CUSTOM_PRESET_ID, findPreset } from "./connection-presets";
 
 const KIND_OPTIONS: Array<{ value: ConnectionKind; label: string; hint: string }> = [
   {
@@ -83,6 +84,10 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
   // ref-backed connection and clicks Save we must round-trip the value
   // instead of silently stripping it.
   const [editingApiKeyRef, setEditingApiKeyRef] = React.useState<string | undefined>(undefined);
+  // Selected preset id (or "custom" for fresh form). Presets are an
+  // add-time convenience only — once a connection is saved we don't
+  // remember which preset spawned it, so edit mode hides the dropdown.
+  const [presetId, setPresetId] = React.useState<string>(CUSTOM_PRESET_ID);
   // Fingerprint of the inputs that were live during the last successful
   // `fetch`. If any provider-defining field changes after a successful
   // fetch, the live fingerprint diverges from this and Save re-locks —
@@ -135,9 +140,37 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
       setFetch({ status: "idle" });
       setFetchedFingerprint(null);
       setEditingApiKeyRef(undefined);
+      setPresetId(CUSTOM_PRESET_ID);
     }
     setShowKey(false);
   }, [open, editing]);
+
+  // Apply a preset's seed values to the form. "Custom" clears back to the
+  // empty-form defaults. We don't seed the apiKey — provider-specific keys
+  // are user-supplied. Re-applying after the user typed in the form WILL
+  // overwrite their input (intentional: the dropdown is the user's "I want
+  // a clean Groq config" gesture, not a passive hint).
+  const applyPreset = React.useCallback((id: string) => {
+    setPresetId(id);
+    if (id === CUSTOM_PRESET_ID) {
+      setKind("anthropic");
+      setName("");
+      setBaseUrl("");
+      setOauthSource("");
+      setFetch({ status: "idle" });
+      setFetchedFingerprint(null);
+      return;
+    }
+    const preset = findPreset(id);
+    if (!preset) return;
+    setKind(preset.kind);
+    setName(preset.defaultName);
+    setBaseUrl(preset.baseUrl ?? "");
+    setOauthSource(preset.oauthSource ?? "");
+    // Changing kind/baseUrl invalidates any prior fetch result.
+    setFetch({ status: "idle" });
+    setFetchedFingerprint(null);
+  }, []);
 
   // The set of fields a user must fill in before "Test & fetch" is meaningful.
   const canFetch = React.useMemo(() => {
@@ -288,6 +321,29 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         </div>
 
         <div className="p-4 space-y-4 max-h-[60vh] overflow-y-auto">
+          {!editing && (
+            <div className="space-y-1">
+              <Label className="font-pixel text-xs uppercase">Preset</Label>
+              <Select
+                variant="pixel"
+                value={presetId}
+                onChange={(e) => applyPreset(e.target.value)}
+              >
+                <option value={CUSTOM_PRESET_ID}>Custom (start blank)</option>
+                {CONNECTION_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </Select>
+              <p className="text-xs text-[var(--foreground-muted)]">
+                {presetId === CUSTOM_PRESET_ID
+                  ? "Configure each field manually."
+                  : (findPreset(presetId)?.hint ?? "")}
+              </p>
+            </div>
+          )}
+
           <div className="space-y-1">
             <Label className="font-pixel text-xs uppercase">Kind</Label>
             <Select
