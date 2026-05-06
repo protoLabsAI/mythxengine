@@ -1,10 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { SettingsProvider } from "@/contexts/SettingsContext";
-import {
-  SettingsHotkeyProvider,
-  useSettingsHotkey,
-} from "@/components/settings";
+import { SettingsHotkeyProvider, useSettingsHotkey } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -44,31 +41,25 @@ function HotkeyDemo() {
     <div className="min-h-screen bg-[var(--background)] p-8">
       <div className="max-w-md mx-auto space-y-6">
         <div className="text-center space-y-2">
-          <h1 className="font-pixel text-lg text-[var(--foreground)]">
-            SETTINGS HOTKEY DEMO
-          </h1>
+          <h1 className="font-pixel text-lg text-[var(--foreground)]">SETTINGS HOTKEY DEMO</h1>
           <p className="text-sm text-[var(--foreground-muted)]">
-            Press <kbd className="px-2 py-1 bg-[var(--surface)] border border-[var(--foreground-muted)]/30 rounded text-xs font-mono">
+            Press{" "}
+            <kbd className="px-2 py-1 bg-[var(--surface)] border border-[var(--foreground-muted)]/30 rounded text-xs font-mono">
               Cmd+,
-            </kbd> (Mac) or <kbd className="px-2 py-1 bg-[var(--surface)] border border-[var(--foreground-muted)]/30 rounded text-xs font-mono">
+            </kbd>{" "}
+            (Mac) or{" "}
+            <kbd className="px-2 py-1 bg-[var(--surface)] border border-[var(--foreground-muted)]/30 rounded text-xs font-mono">
               Ctrl+,
-            </kbd> (Windows) to open settings
+            </kbd>{" "}
+            (Windows) to open settings
           </p>
         </div>
 
         <div className="flex justify-center gap-4">
-          <Button
-            variant="pixel"
-            onClick={() => openSettings("display")}
-            pixelFont
-          >
+          <Button variant="pixel" onClick={() => openSettings("display")} pixelFont>
             Display Settings
           </Button>
-          <Button
-            variant="pixel"
-            onClick={() => openSettings("audio")}
-            pixelFont
-          >
+          <Button variant="pixel" onClick={() => openSettings("audio")} pixelFont>
             Audio Settings
           </Button>
         </div>
@@ -129,23 +120,6 @@ export const WithSessionInfo: Story = {
 };
 
 /**
- * With AI models - shows model selector in AI Config tab
- */
-export const WithAIModels: Story = {
-  render: () => (
-    <SettingsHotkeyProvider
-      aiModels={[
-        { id: "gpt-4", name: "GPT-4", description: "Most capable model" },
-        { id: "gpt-3.5", name: "GPT-3.5 Turbo", description: "Fast and efficient" },
-        { id: "claude-3", name: "Claude 3 Opus", description: "Balanced performance" },
-      ]}
-    >
-      <HotkeyDemo />
-    </SettingsHotkeyProvider>
-  ),
-};
-
-/**
  * Custom hotkey - uses Cmd+S / Ctrl+S instead
  */
 export const CustomHotkey: Story = {
@@ -157,22 +131,18 @@ export const CustomHotkey: Story = {
         <div className="min-h-screen bg-[var(--background)] p-8">
           <div className="max-w-md mx-auto space-y-6">
             <div className="text-center space-y-2">
-              <h1 className="font-pixel text-lg text-[var(--foreground)]">
-                CUSTOM HOTKEY DEMO
-              </h1>
+              <h1 className="font-pixel text-lg text-[var(--foreground)]">CUSTOM HOTKEY DEMO</h1>
               <p className="text-sm text-[var(--foreground-muted)]">
-                Press <kbd className="px-2 py-1 bg-[var(--surface)] border border-[var(--foreground-muted)]/30 rounded text-xs font-mono">
+                Press{" "}
+                <kbd className="px-2 py-1 bg-[var(--surface)] border border-[var(--foreground-muted)]/30 rounded text-xs font-mono">
                   Ctrl+Shift+S
-                </kbd> to open settings
+                </kbd>{" "}
+                to open settings
               </p>
             </div>
 
             <div className="flex justify-center">
-              <Button
-                variant="pixel"
-                onClick={() => openSettings()}
-                pixelFont
-              >
+              <Button variant="pixel" onClick={() => openSettings()} pixelFont>
                 Open Settings
               </Button>
             </div>
@@ -206,41 +176,19 @@ export const GameMenuIntegration: Story = {
       return (
         <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
           <div className="text-center space-y-8">
-            <h1 className="font-pixel text-2xl text-[var(--primary)]">
-              MYTHIC QUEST
-            </h1>
+            <h1 className="font-pixel text-2xl text-[var(--primary)]">MYTHIC QUEST</h1>
 
             <div className="space-y-3">
-              <Button
-                variant="pixel"
-                className="w-48"
-                onClick={() => {}}
-                pixelFont
-              >
+              <Button variant="pixel" className="w-48" onClick={() => {}} pixelFont>
                 New Game
               </Button>
-              <Button
-                variant="pixel"
-                className="w-48"
-                onClick={() => {}}
-                pixelFont
-              >
+              <Button variant="pixel" className="w-48" onClick={() => {}} pixelFont>
                 Continue
               </Button>
-              <Button
-                variant="pixel"
-                className="w-48"
-                onClick={() => openSettings()}
-                pixelFont
-              >
+              <Button variant="pixel" className="w-48" onClick={() => openSettings()} pixelFont>
                 Settings
               </Button>
-              <Button
-                variant="secondary"
-                className="w-48"
-                onClick={() => {}}
-                pixelFont
-              >
+              <Button variant="secondary" className="w-48" onClick={() => {}} pixelFont>
                 Quit
               </Button>
             </div>
@@ -261,10 +209,6 @@ export const GameMenuIntegration: Story = {
           worldName: "Eldoria",
           lastActivity: new Date(Date.now() - 3600000).toISOString(),
         }}
-        aiModels={[
-          { id: "gpt-4", name: "GPT-4" },
-          { id: "claude-3", name: "Claude 3" },
-        ]}
       >
         <GameMenu />
       </SettingsHotkeyProvider>
