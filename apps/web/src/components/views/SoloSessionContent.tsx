@@ -131,9 +131,7 @@ function HostSessionContent({
         : (state.characters.find((c) => c.isPlayer) ?? state.characters[0]);
 
       if (playerCharacter) {
-        const worldDisplay = resolvedWorldId || "your adventure";
-        const welcomeText = `Welcome to ${worldDisplay}, ${playerCharacter.name}. Your adventure is about to begin...`;
-        setSyntheticWelcome(welcomeText);
+        setSyntheticWelcome(`Welcome, ${playerCharacter.name}. Your adventure is about to begin...`);
       }
     }
 
@@ -166,8 +164,12 @@ function HostSessionContent({
 
   if (!playerCharacter) return <LoadingState message="Loading characters..." />;
 
-  // Build display messages with synthetic welcome prepended (if it exists and no real messages yet)
-  const displayMessages: typeof messages = syntheticWelcome && messages.length === 0
+  // Build display messages: prepend synthetic welcome, filter internal trigger messages
+  const HIDDEN_TRIGGERS = ["Start my adventure.", "Resume my adventure."];
+  const filteredMessages = messages.filter(
+    (m) => !(m.role === "user" && HIDDEN_TRIGGERS.includes(typeof m.content === "string" ? m.content.trim() : ""))
+  );
+  const displayMessages: typeof messages = syntheticWelcome && filteredMessages.length === 0
     ? [
         {
           id: "synthetic-welcome",
@@ -175,9 +177,9 @@ function HostSessionContent({
           content: syntheticWelcome,
           createdAt: new Date(),
         } as UIMessage,
-        ...messages,
+        ...filteredMessages,
       ]
-    : messages;
+    : filteredMessages;
 
   // Pre-game: show start button
   if (messages.length === 0 && !started) {
