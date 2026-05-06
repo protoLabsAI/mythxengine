@@ -1,6 +1,6 @@
 # Fine-Tuning Data Pipeline — Capturing Gameplay for Model Training
 
-**Status:** Spec only. Nothing implemented yet beyond Langfuse trace capture.
+**Status:** **Phase 2 shipped (capture + reward reconciler + emit sites).** Phase 3 (export CLI), Phase 4 (thumbs UI + `player_rated` / `player_regenerated` emits), and Phase 5 (upload pipeline) are not yet started — see §11 below for the pickup brief.
 
 **Audience:** The engineer who's going to wire up post-RC training data collection. Pairs with [`docs/telemetry-system-spec.md`](./telemetry-system-spec.md) (product analytics, separate concern) and the existing OTel/Langfuse setup in `apps/web/src/instrumentation.ts` + `packages/agents/src/telemetry.ts`.
 
@@ -287,25 +287,29 @@ Stratified by signal-to-noise ratio and effort.
 
 Everything below is post-RC, sized as 1-2 day chunks unless noted.
 
-### Phase 2 — Capture (1 week)
+### Phase 2 — Capture (shipped — PR #384 + #385)
 
-- [ ] `gameplay_events` SQLite table + migration.
-- [ ] EventBus → table sink module.
-- [ ] Reward reconciler (regen, crash, session-length).
-- [ ] Privacy filter at write time (Anonymous level).
-- [ ] Unit tests on the sink + reconciler.
+- [x] `gameplay_events` SQLite table + migration → `packages/storage/src/sqlite/schema.ts`
+- [x] EventBus → table sink module → `packages/storage/src/training/sink.ts`
+- [x] Reward reconciler → `packages/storage/src/training/reward-attacher.ts`
+- [x] Privacy filter at write time (Anonymous level — free-text + character-name hashing, 10 KB tool-result truncation)
+- [x] Unit tests on the sink + reconciler (~26 tests in `packages/storage/src/__tests__/training.test.ts`)
+- [x] **PR B emit sites** wired up: `CHAT_TURN_STARTED` + `NARRATOR_GENERATED` (chat route), `SCENE_FRAMED` (frame_scene tool). `SESSION_ENDED` emitter exists, no production emit site yet.
+- [x] Reconciler scheduled on every persisted event via `onEventInserted` hook → debounce kicks in during play, not just on shutdown.
+- [x] `MYTHX_TRAINING_CAPTURE` env var (`off | anonymous | full`) — defaults to `anonymous`. Validates against the union with a fall-through to `anonymous` on typo.
 
-### Phase 3 — Export tooling (3 days)
+### Phase 3 — Export tooling (3 days, NOT STARTED)
 
 - [ ] CLI: `mythx-training export` → JSONL.
 - [ ] Shaper for OpenAI SFT format.
 - [ ] Notebook template that pulls the JSONL and computes basic stats.
 
-### Phase 4 — Explicit signals (3 days)
+### Phase 4 — Explicit signals (3 days, NOT STARTED)
 
 - [ ] ⬆/⬇ on narrator output in the chat UI.
 - [ ] "Bookmark this moment" affordance.
 - [ ] Wire both to `player_rated` events.
+- [ ] Wire `player_regenerated` emit when the user hits regenerate — without it, the reconciler's regen back-fill rules in §4.1 never fire.
 
 ### Phase 5 — Upload pipeline (1 week, gated on user count)
 
@@ -344,3 +348,88 @@ These don't block phase 2 but want answers before phase 5:
 - [`docs/license-system-spec.md`](./license-system-spec.md) — the consent/value-exchange story for opt-in upload.
 - Anthropic — [Claude fine-tuning docs](https://docs.claude.com/en/docs/build-with-claude/fine-tuning) (kept here for the engineer who picks this up).
 - HuggingFace — [TRL library](https://huggingface.co/docs/trl) for SFT/DPO training scripts.
+
+---
+
+## 11. Pickup brief (Phase 3 + 4)
+
+> **You are here.** Phase 2 is fully shipped as of 2026-05-06. The capture path is live in the demo build — every chat turn, narrator output, scene framing, dice roll, combat event, clock tick, time advance, and player action lands in `gameplay_events` with `was_undone` / `was_thumbed` / `caused_crash` reward columns. Reward reconciler debounces 30s-per-session during play and flushes on shutdown.
+
+### Quick verification before you start
+
+```bash
+# Run a session, then:
+sqlite3 ~/.mythxengine/mythx.db "SELECT event_type, actor, was_undone, was_thumbed FROM gameplay_events ORDER BY id DESC LIMIT 20;"
+```
+
+You should see a stream of `chat_turn_started`, `narrator_generated`, `scene_framed`, `dice_rolled`, `player_action` rows. Reward columns will be NULL until Phase 4 wires the explicit signals.
+
+### Phase 3 — Export tooling (~3 days)
+
+Goal: turn the on-device `gameplay_events` table into a portable JSONL ready for fine-tuning.
+
+**Where to land it:**
+
+- New package or top-level CLI script: `packages/training-export/` or `scripts/training-export.ts` (your call — start as a script, promote to package once shapers grow).
+- Reads from `getDb(DB_PATH)` (same connection the web server uses) — no schema migration, just queries.
+- Output one JSONL line per `chat_turn_id`, grouping the events that share a `turn_id`.
+
+**Suggested CLI shape:**
+
+```bash
+mythx-training export --since 2026-04-01 --out raw.jsonl
+mythx-training shape --in raw.jsonl --format openai-sft --out openai-sft.jsonl
+mythx-training shape --in raw.jsonl --format dpo-pairs --out dpo.jsonl
+```
+
+**Canonical intermediate JSONL** (per turn) is documented in §5.2 of this doc — that's the format `export` writes. `shape` consumes it and produces format-specific outputs.
+
+**Shapers in scope:**
+
+- `openai-sft.ts` — `{messages: [{role, content}]}` lines, narrator-only filter.
+- `dpo-pairs.ts` — pair every `was_undone=1` event with its replacement. The replacement is the next event of the same type within the same session and `turn_id`. (Note: this needs Phase 4 to actually work — without `player_regenerated` emits, no rows get marked `was_undone=1`.)
+
+**Don't bother yet:** tool-call SFT shaper. Defer until Phase 6 evaluates whether SFT on tool calls actually improves the gateway model.
+
+### Phase 4 — Explicit signals (~3 days)
+
+Goal: wire the two missing emit sites that the reward reconciler needs.
+
+**Files to touch:**
+
+1. **`apps/web/src/components/chat/AssistantTextBubble.tsx`** (or the GameChatMessages narrator render path) — add a small ⬆/⬇ widget per message. On click, POST to a new `/api/training/rate` endpoint that emits a `PLAYER_RATED` BusEvent with `{ rated_event_id, score: -1|0|1 }` payload. The sink already maps `PLAYER_RATED` → `player_rated`; the reconciler already back-fills `was_thumbed` from these.
+2. **The chat regenerate button** (wherever in the chat UI lets the user retry the last turn) — POST to `/api/training/regenerate` that emits a `PLAYER_REGENERATED` event with `{ regenerated_turn_id }` payload. Reconciler will mark every event in that turn as `was_undone=1`.
+
+**Optional but recommended:**
+
+- A "Bookmark this moment" affordance — same emit shape as a thumbs-up but with a different score signal (`score: 2` could be a "this was great"-grade bookmark). Use as SFT positive example, not for DPO.
+
+**Tests to add:**
+
+- Sink tests for `PLAYER_RATED` and `PLAYER_REGENERATED` mapping (the reconciler tests already cover the back-fill; what's missing is the sink TYPE_MAP entries).
+
+### What's NOT pickup work right now
+
+- **Phase 5 (Upload pipeline)** — gated on having ≥50 users running Phase 2 locally per the spec. We're at zero (RC just shipped). Don't build until the data is worth shipping.
+- **Phase 6 (First fine-tune)** — gated on ≥1k thumbs-positive narrations. Only meaningful after Phase 4 thumbs UI ships.
+- **Tool-call SFT shaper** — defer until simpler narrator-SFT plateaus (per spec §7.3).
+
+### Open questions still relevant before you ship Phase 4
+
+(Same questions as §9, but #1 and #2 specifically affect Phase 4 design):
+
+1. The "explore vs. bad output" disambiguation matters most when wiring the regenerate button. If you ship "Try a different angle" as a separate affordance, those clicks should NOT emit `PLAYER_REGENERATED` — they emit something neutral or get ignored.
+2. The system-prompt-hash partition logic is in the canonical JSONL but no shaper enforces it. Phase 3 export should probably grow a `--prompt-version` filter before Phase 6.
+
+### How to bisect a problem during pickup
+
+If you see no rows in `gameplay_events`:
+
+- Check `MYTHX_TRAINING_CAPTURE` env var — if set to `off`, sink no-ops.
+- Check the dev server log for `[gameplay-sink] failed to persist…` warns.
+- Verify the EventBus is publishing at all — `eventBus.psubscribe("session:*:state", console.log)` from a dev REPL.
+
+If reward columns stay NULL:
+
+- Reconciler runs only when `onEventInserted` fires — that's wired in `apps/web/server.ts`. Crash there silently swallows.
+- The reconciler back-fill rules require specific payload shapes (`regenerated_event_id` / `regenerated_turn_id` / `rated_event_id` + `score`). See `packages/storage/src/training/reward-attacher.ts` for the parser.
