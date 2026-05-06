@@ -117,7 +117,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       });
     }
 
-    // Attach image URLs from world media manifest
+    // Attach image URLs from world media manifest. Storage stores
+    // entityType in singular form ("archetype"); see
+    // packages/storage/src/schemas/media.ts MediaEntrySchema enum and
+    // entity-image-gen.ts → singularOf() conversion before write.
     try {
       const allMedia = await worldMedia.list(worldId);
       for (const arch of archetypes) {
@@ -128,8 +131,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           arch.imageUrl = `/api/media/world/${worldId}/${img.filename}`;
         }
       }
-    } catch {
-      // Media lookup failure is non-fatal
+    } catch (err) {
+      console.warn(`[/api/worlds/${worldId}/archetypes] media lookup failed:`, err);
     }
 
     return NextResponse.json({ archetypes });

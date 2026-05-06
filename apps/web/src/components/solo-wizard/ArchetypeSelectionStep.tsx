@@ -62,7 +62,6 @@ export interface ArchetypeSelectionStepProps {
  */
 export interface ArchetypeCardProps {
   archetype: ArchetypeData;
-  worldId: string;
   selected: boolean;
   onClick: () => void;
 }
@@ -87,7 +86,7 @@ function getModifierColor(value: number): string {
 /**
  * ArchetypeCard - Card displaying archetype details with selection state
  */
-export function ArchetypeCard({ archetype, worldId, selected, onClick }: ArchetypeCardProps) {
+export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardProps) {
   const [expanded, setExpanded] = useState(false);
   const { starting } = archetype;
   const hpPercent = (starting.hp / starting.maxHp) * 100;
@@ -117,12 +116,7 @@ export function ArchetypeCard({ archetype, worldId, selected, onClick }: Archety
       {/* Header */}
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-3">
-          <ArchetypePortrait
-            worldId={worldId}
-            archetypeId={archetype.id}
-            archetypeName={archetype.name}
-            imageUrl={archetype.imageUrl}
-          />
+          <ArchetypePortrait archetypeName={archetype.name} imageUrl={archetype.imageUrl} />
           <div>
             <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--foreground)">
               {archetype.name}
@@ -353,7 +347,6 @@ export function ArchetypeSelectionStep({
             <ArchetypeCard
               key={archetype.id}
               archetype={archetype}
-              worldId={worldId}
               selected={archetype.id === selectedArchetypeId}
               onClick={() => onSelect(archetype.id, archetype.name)}
             />
