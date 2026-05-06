@@ -23,6 +23,13 @@ export interface PixelTabsProps {
   onTabChange: (tabId: string) => void;
   /** Apply pixel font to tab labels */
   pixelFont?: boolean;
+  /**
+   * Layout orientation. Defaults to `horizontal` (top tab bar). Use
+   * `vertical` for sidebar-style nav when the dialog has more than 5–6
+   * sections — horizontal tabs cramp at that point. Vertical also swaps
+   * Arrow{Left,Right} for Arrow{Up,Down} in the keyboard handler.
+   */
+  orientation?: "horizontal" | "vertical";
   /** Additional CSS classes */
   className?: string;
 }
@@ -69,8 +76,10 @@ export function PixelTabs({
   activeTab,
   onTabChange,
   pixelFont = false,
+  orientation = "horizontal",
   className,
 }: PixelTabsProps) {
+  const isVertical = orientation === "vertical";
   const tabRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const enabledTabs = tabs.filter((tab) => !tab.disabled);
@@ -86,7 +95,10 @@ export function PixelTabs({
     const tabIndex = enabledTabs.findIndex((t) => t.id === tabId);
 
     switch (e.key) {
-      case "ArrowLeft": {
+      // Both arrow axes work regardless of orientation — saves users from
+      // having to remember whether the bar is horizontal or vertical.
+      case "ArrowLeft":
+      case "ArrowUp": {
         e.preventDefault();
         const prevIndex = tabIndex > 0 ? tabIndex - 1 : enabledTabs.length - 1;
         const prevTab = enabledTabs[prevIndex];
@@ -95,7 +107,8 @@ export function PixelTabs({
         }
         break;
       }
-      case "ArrowRight": {
+      case "ArrowRight":
+      case "ArrowDown": {
         e.preventDefault();
         const nextIndex = tabIndex < enabledTabs.length - 1 ? tabIndex + 1 : 0;
         const nextTab = enabledTabs[nextIndex];
@@ -132,15 +145,14 @@ export function PixelTabs({
   return (
     <div
       className={cn(
-        "flex",
-        "border-b-2 border-[var(--foreground-muted)]/30",
-        "bg-[var(--surface)]",
-        "overflow-x-auto",
-        "scrollbar-none",
+        "flex bg-[var(--surface)] scrollbar-none",
+        isVertical
+          ? "flex-col border-r-2 border-[var(--foreground-muted)]/30 overflow-y-auto"
+          : "border-b-2 border-[var(--foreground-muted)]/30 overflow-x-auto",
         className
       )}
       role="tablist"
-      aria-orientation="horizontal"
+      aria-orientation={isVertical ? "vertical" : "horizontal"}
     >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
@@ -169,9 +181,13 @@ export function PixelTabs({
             className={cn(
               "px-4 py-3",
               "inline-flex items-center gap-2",
-              "border-b-2 -mb-[2px]",
               "transition-colors duration-100 [transition-timing-function:steps(1,end)]",
               "whitespace-nowrap",
+              // Active-tab indicator lives on the orientation's "outer"
+              // edge — bottom border for top-bar tabs, right border for
+              // sidebar tabs. -m offsets so the border sits flush with the
+              // container's border.
+              isVertical ? "border-r-2 -mr-[2px] justify-start w-full" : "border-b-2 -mb-[2px]",
               pixelFont && "font-pixel text-[length:var(--typo-body)] uppercase tracking-wider",
               !pixelFont && "text-sm font-medium",
               isActive

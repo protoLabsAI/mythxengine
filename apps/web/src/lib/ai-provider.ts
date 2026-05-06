@@ -15,7 +15,6 @@ import { createOpenAI } from "@ai-sdk/openai";
 
 import { resolveModelForRole, type ResolvedModel } from "@mythxengine/agents/config";
 import { isRPGAgentRole, type RPGAgentRole } from "@mythxengine/types";
-import { getRuntimeApiKey } from "@/server/credentials";
 
 /**
  * Get a model instance for the given role.
@@ -35,9 +34,7 @@ export function getModel(modelId: string | undefined, role: RPGAgentRole) {
 
   // The resolver already applies the user's tier/role assignment, so we
   // honor an explicit `modelId` arg (highest priority) and otherwise trust
-  // the resolved choice. The legacy `getRuntimeModel()` global override
-  // would collapse every role onto the same model — silently breaking the
-  // tier/role assignment UI for anyone with a leftover runtime model set.
+  // the resolved choice.
   const resolved = resolveModelForRole(role, { modelId });
   const finalModel = modelId || resolved.modelId;
   return buildVercelProvider(resolved, finalModel, role);
@@ -46,20 +43,19 @@ export function getModel(modelId: string | undefined, role: RPGAgentRole) {
 /**
  * Build a Vercel AI SDK provider from a ResolvedModel.
  *
- * Credential precedence:
- *   1. resolved.auth — set by the resolver (Connection apiKey, OAuth token,
- *      or env-var fallback for legacy/default sources)
- *   2. Runtime API key from `/api/config/credentials` (deprecated override
- *      pattern; kept until the P2 settings UI is wired up)
+ * Credentials come exclusively from `resolved.auth` (Connection apiKey,
+ * OAuth token, or env-var fallback for legacy/default sources). The old
+ * runtime-credentials override path (`/api/config/credentials`) was
+ * removed when AI Config was retired — Connections is now the only
+ * client-side surface for adding credentials.
  *
- * If neither produces a credential, throws.
+ * If `resolved.auth` doesn't produce a credential, throws with a
+ * "configure a Connection in settings" message that the route handlers
+ * map to HTTP 503.
  */
 function buildVercelProvider(resolved: ResolvedModel, modelId: string, role: RPGAgentRole) {
-  const runtimeKey = getRuntimeApiKey();
-
   if (resolved.providerKind === "openai-compatible") {
-    const apiKey =
-      (resolved.auth.type === "apiKey" ? resolved.auth.value : undefined) || runtimeKey;
+    const apiKey = resolved.auth.type === "apiKey" ? resolved.auth.value : undefined;
     if (!apiKey) {
       throw new Error(
         `[ai-provider] No API key for openai-compatible provider on role "${role}" ` +
@@ -90,11 +86,7 @@ function buildVercelProvider(resolved: ResolvedModel, modelId: string, role: RPG
   }
 
   // resolved.auth.type === "apiKey" or "none"
-  // Connection apiKey wins; runtimeKey from /api/config/credentials is the
-  // deprecated override that lets a single user-entered key cover both
-  // openai-compatible and Anthropic until the P2 settings UI replaces it.
-  const anthropicKey =
-    (resolved.auth.type === "apiKey" ? resolved.auth.value : undefined) || runtimeKey;
+  const anthropicKey = resolved.auth.type === "apiKey" ? resolved.auth.value : undefined;
   if (!anthropicKey) {
     throw new Error(
       `[ai-provider] No Anthropic credential for role "${role}" (source: ${resolved.source}). ` +

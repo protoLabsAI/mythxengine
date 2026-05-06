@@ -69,26 +69,6 @@ export interface ImageGenSettings {
 }
 
 /**
- * AI configuration settings
- */
-export interface AISettings {
-  /** Selected model identifier */
-  model: string;
-  /** Temperature for generation (0.0 - 2.0) */
-  temperature: number;
-  /** Maximum tokens for responses */
-  maxTokens: number;
-  /** Agent automation mode */
-  agentMode: "manual" | "assist" | "auto";
-  /** Gateway API key entered by the user (sk-gateway-...) */
-  apiKey: string;
-  /** Model override — empty string means use server default from llm-config.json */
-  modelOverride: string;
-  /** Gateway base URL (OpenAI-compatible). Defaults to the proto-labs gateway. */
-  baseUrl: string;
-}
-
-/**
  * Developer-facing settings — debug toggles, telemetry opt-out, etc.
  * Lives in its own slot so a future "Reset Dev defaults" button doesn't
  * touch user-facing settings (display, audio, etc.).
@@ -119,7 +99,6 @@ export interface LLMConnectionsSettings {
 export interface SettingsState {
   display: DisplaySettings;
   audio: AudioSettings;
-  ai: AISettings;
   imageGen: ImageGenSettings;
   dev: DevSettings;
   llm: LLMConnectionsSettings;
@@ -137,8 +116,6 @@ export interface SettingsContextValue {
   updateDisplay: (updates: Partial<DisplaySettings>) => void;
   /** Update audio settings */
   updateAudio: (updates: Partial<AudioSettings>) => void;
-  /** Update AI settings */
-  updateAI: (updates: Partial<AISettings>) => void;
   /** Update image generation settings */
   updateImageGen: (updates: Partial<ImageGenSettings>) => void;
   /** Update developer settings (telemetry toggle, etc.) */
@@ -184,16 +161,6 @@ export const defaultAudioSettings: AudioSettings = {
   muted: false,
 };
 
-export const defaultAISettings: AISettings = {
-  model: "gpt-4",
-  temperature: 0.7,
-  maxTokens: 2000,
-  agentMode: "assist",
-  apiKey: "",
-  modelOverride: "",
-  baseUrl: "https://api.proto-labs.ai/v1",
-};
-
 export const defaultImageGenSettings: ImageGenSettings = {
   pixelgenUrl: "",
   steps: 4,
@@ -215,7 +182,6 @@ export const defaultLLMSettings: LLMConnectionsSettings = {
 export const defaultSettings: SettingsState = {
   display: defaultDisplaySettings,
   audio: defaultAudioSettings,
-  ai: defaultAISettings,
   imageGen: defaultImageGenSettings,
   dev: defaultDevSettings,
   llm: defaultLLMSettings,
@@ -236,10 +202,11 @@ function loadFromStorage(): SettingsState | null {
 
     const parsed = JSON.parse(stored);
     // Merge with defaults to handle missing fields from older versions
+    // Tolerantly drop the obsolete `parsed.ai` slice if it exists in
+    // older localStorage payloads — Connections + Assignment supersede it.
     return {
       display: { ...defaultDisplaySettings, ...parsed.display },
       audio: { ...defaultAudioSettings, ...parsed.audio },
-      ai: { ...defaultAISettings, ...parsed.ai },
       imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
       dev: { ...defaultDevSettings, ...parsed.dev },
       llm: {
@@ -302,7 +269,6 @@ export function SettingsProvider({
   const [settings, setSettings] = useState<SettingsState>(() => ({
     display: { ...defaultDisplaySettings, ...initialSettings?.display },
     audio: { ...defaultAudioSettings, ...initialSettings?.audio },
-    ai: { ...defaultAISettings, ...initialSettings?.ai },
     imageGen: { ...defaultImageGenSettings, ...initialSettings?.imageGen },
     dev: { ...defaultDevSettings, ...initialSettings?.dev },
     llm: {
@@ -341,17 +307,6 @@ export function SettingsProvider({
       onThemeChange(settings.display.theme);
     }
   }, [settings.display.theme, isLoaded, onThemeChange]);
-
-  // Sync API key + model + baseUrl to the local server so ai-provider.ts can use them.
-  useEffect(() => {
-    if (!isLoaded) return;
-    const { apiKey, modelOverride, baseUrl } = settings.ai;
-    fetch("/api/config/credentials", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ apiKey, model: modelOverride, baseUrl }),
-    }).catch(() => {});
-  }, [isLoaded, settings.ai.apiKey, settings.ai.modelOverride, settings.ai.baseUrl]);
 
   // Sync image gen config to the local server so entity-image-gen.ts can use it.
   useEffect(() => {
@@ -443,13 +398,6 @@ export function SettingsProvider({
     }));
   }, []);
 
-  const updateAI = useCallback((updates: Partial<AISettings>) => {
-    setSettings((prev) => ({
-      ...prev,
-      ai: { ...prev.ai, ...updates },
-    }));
-  }, []);
-
   const updateImageGen = useCallback((updates: Partial<ImageGenSettings>) => {
     setSettings((prev) => ({
       ...prev,
@@ -482,7 +430,6 @@ export function SettingsProvider({
     setSettings((prev) => ({
       display: { ...prev.display, ...updates.display },
       audio: { ...prev.audio, ...updates.audio },
-      ai: { ...prev.ai, ...updates.ai },
       imageGen: { ...prev.imageGen, ...updates.imageGen },
       dev: { ...prev.dev, ...updates.dev },
       llm: {
@@ -506,7 +453,6 @@ export function SettingsProvider({
       const validated: SettingsState = {
         display: { ...defaultDisplaySettings, ...parsed.display },
         audio: { ...defaultAudioSettings, ...parsed.audio },
-        ai: { ...defaultAISettings, ...parsed.ai },
         imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
         dev: { ...defaultDevSettings, ...parsed.dev },
         llm: {
@@ -527,7 +473,6 @@ export function SettingsProvider({
       isLoaded,
       updateDisplay,
       updateAudio,
-      updateAI,
       updateImageGen,
       updateDev,
       setConnections,
@@ -542,7 +487,6 @@ export function SettingsProvider({
       isLoaded,
       updateDisplay,
       updateAudio,
-      updateAI,
       updateImageGen,
       updateDev,
       setConnections,
@@ -592,13 +536,6 @@ export function useDisplaySettings(): DisplaySettings {
  */
 export function useAudioSettings(): AudioSettings {
   return useSettings().settings.audio;
-}
-
-/**
- * Hook to access AI settings only
- */
-export function useAISettings(): AISettings {
-  return useSettings().settings.ai;
 }
 
 /**

@@ -29,9 +29,6 @@ export type { AudioTabProps, AudioSettings } from "./tabs/AudioTab";
 export { SessionTab } from "./tabs/SessionTab";
 export type { SessionTabProps, SessionInfo } from "./tabs/SessionTab";
 
-export { AIConfigTab, defaultAISettings } from "./tabs/AIConfigTab";
-export type { AIConfigTabProps, AISettings, ModelOption } from "./tabs/AIConfigTab";
-
 export { ImageGenTab, defaultImageGenSettings } from "./tabs/ImageGenTab";
 export type { ImageGenTabProps, ImageGenSettings } from "./tabs/ImageGenTab";
 
@@ -42,7 +39,6 @@ export {
   useSettingsValue,
   useDisplaySettings,
   useAudioSettings,
-  useAISettings,
   useImageGenSettings,
   defaultSettings as defaultSettingsState,
 } from "@/contexts/SettingsContext";
@@ -50,5 +46,4 @@ export type {
   SettingsContextValue,
   DisplaySettings as ContextDisplaySettings,
   AudioSettings as ContextAudioSettings,
-  AISettings as ContextAISettings,
 } from "@/contexts/SettingsContext";
