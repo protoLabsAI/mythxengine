@@ -25,7 +25,40 @@ const config: StorybookConfig = {
   async viteFinal(config) {
     const { mergeConfig } = await import("vite");
 
+    // Use @tailwindcss/vite instead of PostCSS. The Vite plugin processes
+    // @source directives without registering scanned files in Vite's module
+    // graph, which avoids "use client" errors from Next.js components that
+    // are transitively imported by story files.
+    const { default: tailwindVite } = await import("@tailwindcss/vite");
+
     return mergeConfig(config, {
+      plugins: [tailwindVite()],
+      // Next.js/webpack inlines process.env.NEXT_PUBLIC_* at build time; Vite
+      // doesn't define process at all. Polyfill the vars used by flags.ts and
+      // any other client-side process.env reads so stories don't crash.
+      define: {
+        "process.env.NODE_ENV": JSON.stringify("development"),
+        "process.env.NEXT_PUBLIC_FEATURE_CHAT": JSON.stringify("true"),
+        "process.env.NEXT_PUBLIC_FEATURE_DEV": JSON.stringify("true"),
+        "process.env.NEXT_PUBLIC_FEATURE_WORLD_GEN": JSON.stringify("true"),
+        "process.env.NEXT_PUBLIC_FEATURE_MULTIPLAYER": JSON.stringify("false"),
+        "process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY": JSON.stringify(""),
+      },
+      // Bind to all interfaces so Tailscale / remote dev boxes can reach the
+      // preview. allowedHosts is gated behind an env var: set
+      // STORYBOOK_ALLOW_ALL_HOSTS=true to open to any hostname (e.g. CI or a
+      // dev box accessed by Tailscale DNS name). Without it, only localhost
+      // and explicit hostnames listed in STORYBOOK_HOSTS (comma-separated)
+      // are allowed — safer default for shared networks.
+      server: {
+        host: "0.0.0.0",
+        allowedHosts:
+          process.env.STORYBOOK_ALLOW_ALL_HOSTS === "true"
+            ? true
+            : process.env.STORYBOOK_HOSTS
+              ? process.env.STORYBOOK_HOSTS.split(",").map((h) => h.trim())
+              : ["localhost"],
+      },
       resolve: {
         alias: {
           // Deduplicate React to avoid hooks errors

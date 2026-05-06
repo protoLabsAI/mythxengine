@@ -1,7 +1,10 @@
 import type { Preview, Decorator } from "@storybook/react";
 import { withTheme } from "./withTheme";
 
-// Import global styles
+// Storybook Tailwind entry: @import "tailwindcss" + all @source directives
+// must live in one file so the scanner is fully configured before it starts.
+// globals.css is imported by storybook.css for CSS variables and custom classes.
+import "./tailwind-storybook.css";
 import "../stories/storybook.css";
 
 const preview: Preview = {

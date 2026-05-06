@@ -1,0 +1,12 @@
+/* Extra @source directives for Storybook.
+ *
+ * @tailwindcss/vite handles @import "tailwindcss" — we just declare
+ * additional source globs so the scanner picks up story files and the
+ * mythx-theme package on top of its auto-detected project sources.
+ *
+ * Using the Vite plugin (not PostCSS) avoids the side-effect where
+ * @source registers files in Vite's module graph, which causes
+ * "use client" errors for Next.js components transitively imported by stories.
+ */
+@source "../stories/**/*.{ts,tsx,js,jsx}";
+@source "../packages/mythx-theme/src/**/*.{ts,tsx,js,jsx}";
