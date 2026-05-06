@@ -9,7 +9,7 @@
 
 ## 1. The pipeline as it stands today
 
-```
+```text
 client                             server                                           bus + clients
 ──────                             ──────                                           ─────────────
 useChat (DefaultChatTransport)
@@ -185,19 +185,19 @@ This is the **P0 patch.** The post-processor in §4.1 is a P2 architectural shif
 
 ### P1 — tool ergonomics (1 week)
 
-4. **Tighten `roll_test` difficulty input** — drop the union, make it `"easy" | "standard" | "hard" | "extreme"` only (lowercase to match the AI's natural casing), with a side helper for callers who genuinely have a numeric DC. Numeric DC is rare; the union is what's tripping the AI.
+1. **Tighten `roll_test` difficulty input** — drop the union, make it `"easy" | "standard" | "hard" | "extreme"` only (lowercase to match the AI's natural casing), with a side helper for callers who genuinely have a numeric DC. Numeric DC is rare; the union is what's tripping the AI.
 
-5. **Split `update_character` into intent-named tools** — `heal_character({ characterId, amount })`, `damage_character({ characterId, amount })`, `apply_condition({ characterId, condition })`, `remove_condition({ characterId, condition })`. Keep `update_character` for power users. Intent-named tools are easier for the AI to pick correctly than a kitchen-sink update.
+2. **Split `update_character` into intent-named tools** — `heal_character({ characterId, amount })`, `damage_character({ characterId, amount })`, `apply_condition({ characterId, condition })`, `remove_condition({ characterId, condition })`. Keep `update_character` for power users. Intent-named tools are easier for the AI to pick correctly than a kitchen-sink update.
 
-6. **Audit dice/test failures from real session data** — run the SQL in §3.4 once gameplay_events has population, ship a focused fix per top-N failure mode.
+3. **Audit dice/test failures from real session data** — run the SQL in §3.4 once gameplay_events has population, ship a focused fix per top-N failure mode.
 
 ### P2 — event-bus-led derivation (multi-week)
 
-7. **Single source of truth for HP/condition cards in chat** — reconcile the two `CharacterUpdateCard` call sites (paths A and B in §1) so they consume the same shape from the same place. Dropping path A in favor of path B is the cleanest version: every state change becomes a bus event the GameEventFeed renders, no tool-result-driven inline cards.
+1. **Single source of truth for HP/condition cards in chat** — reconcile the two `CharacterUpdateCard` call sites (paths A and B in §1) so they consume the same shape from the same place. Dropping path A in favor of path B is the cleanest version: every state change becomes a bus event the GameEventFeed renders, no tool-result-driven inline cards.
 
-8. **Build the post-processor in §4.1.** Start narrow — just HP changes detected from `+N HP` / `-N HP` regex in agent output. Measure with the gameplay_events training data: how often does the AI describe an HP change without calling the tool? If it's >5%, the post-processor is worth it.
+2. **Build the post-processor in §4.1.** Start narrow — just HP changes detected from `+N HP` / `-N HP` regex in agent output. Measure with the gameplay_events training data: how often does the AI describe an HP change without calling the tool? If it's >5%, the post-processor is worth it.
 
-9. **Make `sessionId` and `characterId` implicit.** Today the AI threads them through every call. Inject via `ToolContext` during `toAISDKTools` registration so the AI never has to pass them. Reduces the failure surface by ~half.
+3. **Make `sessionId` and `characterId` implicit.** Today the AI threads them through every call. Inject via `ToolContext` during `toAISDKTools` registration so the AI never has to pass them. Reduces the failure surface by ~half.
 
 ---
 

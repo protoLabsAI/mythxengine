@@ -85,12 +85,17 @@ function createMockSession(id: string): SessionState {
   };
 }
 
+interface PublishedEvent {
+  channel: string;
+  event: BusEvent;
+}
+
 function createMockContext(session: SessionState): {
   ctx: ToolContext;
-  publishedEvents: BusEvent[];
+  publishedEvents: PublishedEvent[];
 } {
   const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
-  const publishedEvents: BusEvent[] = [];
+  const publishedEvents: PublishedEvent[] = [];
 
   const sessionManager: ISessionManager = {
     get: vi.fn(async (id: string) => sessions.get(id) ?? null),
@@ -108,8 +113,8 @@ function createMockContext(session: SessionState): {
     list: vi.fn(async () => []),
   };
   const eventBus: IEventBus = {
-    publish: vi.fn((_channel: string, event: BusEvent) => {
-      publishedEvents.push(event);
+    publish: vi.fn((channel: string, event: BusEvent) => {
+      publishedEvents.push({ channel, event });
     }),
     subscribe: vi.fn(() => () => {}),
     psubscribe: vi.fn(() => () => {}),
@@ -148,9 +153,10 @@ describe("apply_damage CHARACTER_UPDATED emission", () => {
 
     await applyDamageTool.handler({ sessionId: "s1", targetId: "hero", amount: 3 }, ctx);
 
-    const characterUpdated = publishedEvents.find((e) => e.type === "CHARACTER_UPDATED");
+    const characterUpdated = publishedEvents.find((p) => p.event.type === "CHARACTER_UPDATED");
     expect(characterUpdated).toBeDefined();
-    const payload = characterUpdated!.payload as CharacterUpdatedPayload;
+    expect(characterUpdated?.channel).toBe("session:s1:character");
+    const payload = characterUpdated!.event.payload as CharacterUpdatedPayload;
     expect(payload.character?.id).toBe("hero");
     expect(payload.character?.hp).toBe(7);
     expect(payload.character?.maxHp).toBe(10);
@@ -164,10 +170,10 @@ describe("apply_damage CHARACTER_UPDATED emission", () => {
 
     await applyDamageTool.handler({ sessionId: "s1", targetId: "goblin", amount: 3 }, ctx);
 
-    const characterUpdated = publishedEvents.find((e) => e.type === "CHARACTER_UPDATED");
+    const characterUpdated = publishedEvents.find((p) => p.event.type === "CHARACTER_UPDATED");
     expect(characterUpdated).toBeUndefined();
     // The DAMAGE_TAKEN event still fires though.
-    expect(publishedEvents.find((e) => e.type === "DAMAGE_TAKEN")).toBeDefined();
+    expect(publishedEvents.find((p) => p.event.type === "DAMAGE_TAKEN")).toBeDefined();
   });
 });
 
@@ -192,9 +198,10 @@ describe("add_combat_condition CHARACTER_UPDATED emission", () => {
       ctx
     );
 
-    const characterUpdated = publishedEvents.find((e) => e.type === "CHARACTER_UPDATED");
+    const characterUpdated = publishedEvents.find((p) => p.event.type === "CHARACTER_UPDATED");
     expect(characterUpdated).toBeDefined();
-    const payload = characterUpdated!.payload as CharacterUpdatedPayload;
+    expect(characterUpdated?.channel).toBe("session:s1:character");
+    const payload = characterUpdated!.event.payload as CharacterUpdatedPayload;
     expect(payload.character?.conditions).toContain("Wounded");
     expect(payload.changes).toMatchObject({ addedCondition: "Wounded" });
   });
@@ -213,15 +220,16 @@ describe("take_rest CHARACTER_UPDATED emission", () => {
 
     await takeRestTool.handler({ sessionId: "s1", restType: "long" }, ctx);
 
-    const updates = publishedEvents.filter((e) => e.type === "CHARACTER_UPDATED");
+    const updates = publishedEvents.filter((p) => p.event.type === "CHARACTER_UPDATED");
     expect(updates).toHaveLength(2);
-    const ids = updates.map((e) => (e.payload as CharacterUpdatedPayload).character?.id);
+    expect(updates.every((p) => p.channel === "session:s1:character")).toBe(true);
+    const ids = updates.map((p) => (p.event.payload as CharacterUpdatedPayload).character?.id);
     expect(ids).toContain("hero");
     expect(ids).toContain("companion");
     // Hero was at 4/10; long rest = +50% of max = +5 → 9.
     const hero = updates.find(
-      (e) => (e.payload as CharacterUpdatedPayload).character?.id === "hero"
+      (p) => (p.event.payload as CharacterUpdatedPayload).character?.id === "hero"
     )!;
-    expect((hero.payload as CharacterUpdatedPayload).character?.hp).toBe(9);
+    expect((hero.event.payload as CharacterUpdatedPayload).character?.hp).toBe(9);
   });
 });

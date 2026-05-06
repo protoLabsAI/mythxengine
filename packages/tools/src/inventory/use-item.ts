@@ -258,12 +258,12 @@ export const useItemTool = defineSharedTool({
       "use_item"
     );
 
-    // Sync the target's HP into the party sidebar — healing potions
-    // bump hp.current here, but ITEM_USED on the inventory channel
-    // doesn't update `state.characters`. Items targeted at session
-    // characters always belong to the player party (target lookup
-    // hit `session.characters[targetId]` above), so no enemy guard
-    // needed. See docs/audits/chat-flow-audit.md §2.1.
+    // Sync the target's HP/effect into the party sidebar — healing
+    // potions bump hp.current here, but ITEM_USED on the inventory
+    // channel doesn't update `state.characters`. Items targeted at
+    // session characters always belong to the player party (target
+    // lookup hit `session.characters[targetId]` above), so no enemy
+    // guard needed. See docs/audits/chat-flow-audit.md §2.1.
     emitCharacterUpdatedFor(
       ctx.eventBus,
       input.sessionId,
@@ -272,6 +272,22 @@ export const useItemTool = defineSharedTool({
       { itemUsed: item.name, effect: effectResult.type },
       "use_item"
     );
+
+    // When the user heals/buffs a teammate, the SOURCE character's
+    // inventory also mutated (uses decremented, item possibly
+    // removed). Emit a second snapshot so the source's row in the
+    // sidebar reflects the inventory change too. Skip when source
+    // and target are the same to avoid a redundant duplicate event.
+    if (targetId !== input.characterId) {
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        character,
+        session,
+        { itemUsed: item.name, inventoryChanged: true },
+        "use_item"
+      );
+    }
 
     return {
       message: fullyRemoved

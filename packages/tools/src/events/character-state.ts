@@ -19,29 +19,21 @@
  * See docs/audits/chat-flow-audit.md §2.1 + §5 P0.1.
  */
 
-import type { IEventBus } from "@mythxengine/types";
+import type { IEventBus, Character, SessionState } from "@mythxengine/types";
 import { emitCharacterUpdated } from "./emitters.js";
 
 /**
- * Minimal shape of a character we need to build the snapshot.
- * Compatible with both `Character` (from session state) and the
- * enemy type — but callers should only invoke this for characters
- * (sidebar shows player party; enemies have their own rendering).
+ * Subset of `Character` the snapshot builder reads. Derived from the
+ * canonical `@mythxengine/types` model so changes to `Character`
+ * surface here as type errors instead of silent drift.
  */
-export interface CharacterLike {
-  id: string;
-  name: string;
-  hp: { current: number; max: number };
-  conditions?: Array<{ name: string }>;
-  stress?: { current: number; max: number };
-}
+export type CharacterLike = Pick<Character, "id" | "name" | "hp" | "conditions" | "stress">;
 
 /**
- * Minimal shape of the session we need to derive `isPlayer`.
+ * Subset of `SessionState` we need to derive `isPlayer` and to gate
+ * combat targets. Same `Pick<>` rationale as `CharacterLike`.
  */
-export interface SessionLike {
-  players?: Record<string, { characterId?: string }>;
-}
+export type SessionLike = Pick<SessionState, "players" | "characters" | "enemies">;
 
 /**
  * Emit `CHARACTER_UPDATED` with a full character snapshot suitable
@@ -93,7 +85,7 @@ export function emitCharacterUpdatedFor(
  * would create phantom party-sidebar entries.
  */
 export function isPlayerCharacter(
-  session: { characters?: Record<string, unknown>; enemies?: Record<string, unknown> },
+  session: Pick<SessionState, "characters" | "enemies">,
   combatantId: string
 ): boolean {
   return Boolean(session.characters?.[combatantId]) && !session.enemies?.[combatantId];
