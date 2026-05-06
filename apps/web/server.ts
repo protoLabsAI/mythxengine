@@ -13,6 +13,54 @@
 
 import "dotenv/config";
 
+// `@mythxengine/storage` lazy-loads `bun:sqlite` via createRequire.
+// Production runs under the Bun sidecar; vitest patches Module._load.
+// `tsx server.ts` (Node) has neither, so we install the same shim here
+// before any storage import resolves. Mirrors the vitest-only setup at
+// packages/storage/src/__tests__/setup/bun-sqlite-mock.ts.
+//
+// `better-sqlite3` is loaded lazily via createRequire (NOT a top-level
+// import) so that production startup paths shipping with `--production`
+// deps aren't forced to install it. The `start` script runs this file
+// under Node, but environments without devDependencies will simply
+// fail-soft inside the try/catch — Bun (which has bun:sqlite built-in)
+// never even reaches this branch.
+import { Module, createRequire as _createRequire } from "node:module";
+{
+  type _PatchedModule = {
+    _load: (request: unknown, ...rest: unknown[]) => unknown;
+    __bunSqliteShimInstalled__?: boolean;
+  };
+  const _moduleRef = Module as unknown as _PatchedModule;
+  if (!_moduleRef.__bunSqliteShimInstalled__) {
+    let _shim: { Database: unknown } | null = null;
+    try {
+      const _req = _createRequire(import.meta.url);
+      const _bs = _req("better-sqlite3") as unknown;
+      _shim = { Database: _bs };
+    } catch (err) {
+      // No better-sqlite3 in this environment (e.g. production-only
+      // install of `apps/web` deps). Storage calls will fail at
+      // first use with a clear "Cannot find module bun:sqlite" — same
+      // behavior as before this shim, just localized to runtime
+      // instead of crashing import-time.
+      console.warn(
+        "[server] better-sqlite3 not available; bun:sqlite shim disabled. " +
+          "If running under Node, install dev deps:",
+        err instanceof Error ? err.message : err
+      );
+    }
+    if (_shim) {
+      const _original = _moduleRef._load;
+      _moduleRef._load = function (request: unknown, ...rest: unknown[]) {
+        if (request === "bun:sqlite") return _shim;
+        return _original.call(this, request, ...rest);
+      };
+      _moduleRef.__bunSqliteShimInstalled__ = true;
+    }
+  }
+}
+
 import { createServer, IncomingMessage } from "http";
 import { mkdirSync } from "fs";
 import { parse } from "url";
