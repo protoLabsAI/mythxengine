@@ -25,7 +25,6 @@
  * `createWorldStub` so a successful stub guarantees the receipt +
  * hash are also durable, and a failed stub leaves nothing behind.
  */
-import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import {
   getDb,
@@ -43,6 +42,7 @@ import {
   FREE_QUOTAS,
   paymentRequiredResponse,
 } from "@/lib/license/server";
+import { hashStartInput } from "@/lib/license/start-input-hash";
 
 class QuotaRaceLost extends Error {
   readonly isQuotaRace = true as const;
@@ -69,28 +69,6 @@ const StartRequestSchema = z.object({
     })
     .optional(),
 });
-
-type StartInput = z.infer<typeof StartRequestSchema>;
-
-/**
- * Canonical hash of the inputs that drive a generation run. Sorting
- * the JSON keys makes the encoding stable across object-property
- * insertion order so a retry with the same logical inputs always
- * matches even if the client serialized them differently.
- */
-export function hashStartInput(input: Pick<StartInput, "campaignSeed" | "tier" | "settings">) {
-  const settings = input.settings ?? {};
-  const sortedSettings: Record<string, unknown> = {};
-  for (const k of Object.keys(settings).sort()) {
-    sortedSettings[k] = (settings as Record<string, unknown>)[k];
-  }
-  const canonical = JSON.stringify({
-    campaignSeed: input.campaignSeed,
-    tier: input.tier,
-    settings: sortedSettings,
-  });
-  return createHash("sha256").update(canonical).digest("hex");
-}
 
 export async function POST(request: Request) {
   const db = getDb(DB_PATH);

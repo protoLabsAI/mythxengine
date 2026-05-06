@@ -30,7 +30,7 @@ import type { WorldContentPack } from "@mythxengine/worlds";
 import { DB_PATH } from "@/lib/data-paths";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { requireLicense, paymentRequiredResponse } from "@/lib/license/server";
-import { hashStartInput } from "../start/route";
+import { hashStartInput } from "@/lib/license/start-input-hash";
 
 // Request body validation schema
 const RunRequestSchema = z.object({
