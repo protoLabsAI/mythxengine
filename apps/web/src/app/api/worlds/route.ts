@@ -1,38 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import {
-  listWorldsMeta,
-  getWorldCompiled,
-  worldExists,
-  consumeQuota,
-  getQuotaUsed,
-} from "@mythxengine/storage";
+import { listWorldsMeta, getWorldCompiled, worldExists } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
-import {
-  requireLicenseOrQuota,
-  isQuotaPass,
-  FREE_QUOTAS,
-  paymentRequiredResponse,
-} from "@/lib/license/server";
-
-/**
- * Sentinel thrown inside the world-create transaction when the quota
- * race-loses (a concurrent request consumed the slot between gate-time
- * check and txn body). Caught at route boundary, translated to 402.
- *
- * Marker shape (vs. instanceof) is robust across the bun:sqlite shim
- * boundaries used in tests.
- */
-class QuotaRaceLost extends Error {
-  readonly isQuotaRace = true as const;
-  constructor() {
-    super("quota_race_lost");
-  }
-}
-function isQuotaRaceError(err: unknown): err is QuotaRaceLost {
-  return typeof err === "object" && err !== null && (err as QuotaRaceLost).isQuotaRace === true;
-}
+import { requireLicense } from "@/lib/license/server";
 
 const VALID_TIERS = ["small", "medium", "large"] as const;
 type Tier = (typeof VALID_TIERS)[number];
@@ -206,14 +177,13 @@ export async function GET() {
  * routes for non-empty creation.
  */
 export async function POST(request: Request) {
-  // License gate — creating a world (empty or generated) is paid,
-  // except every install gets one free demo slot for `generate_new_world`
-  // (see FREE_QUOTAS in @/lib/license/server). The quota is consumed
-  // AFTER the insert succeeds so a failed write doesn't burn the slot.
-  // See docs/audits/api-license-gating.md + license-system-spec §6.
-  const db = getSharedDb();
-  const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
+  // License gate — creating a blank world is a paid feature on its own
+  // dedicated gate. Demo's free `generate_new_world` slot is reserved
+  // for the actual generation flow at /api/generate/start, not for
+  // empty-pack scaffolding from this route. See license-system-spec §6.
+  const gate = await requireLicense(request, "create_blank_world");
   if (gate instanceof NextResponse) return gate;
+  const db = getSharedDb();
 
   let raw: unknown;
   try {
@@ -266,18 +236,6 @@ export async function POST(request: Request) {
     );
 
     const tryCreate = db.transaction(() => {
-      // If the gate-time check told us the demo had a free slot,
-      // re-verify the slot is STILL available inside this transaction
-      // and consume it atomically with the INSERT. Without the in-txn
-      // re-check, two concurrent demo POSTs could both clear the
-      // gate-time check (await boundaries between gate read and
-      // consume) and land 2 free worlds.
-      if (isQuotaPass(gate)) {
-        const used = getQuotaUsed(db, gate.gate);
-        if (used >= FREE_QUOTAS[gate.gate]) {
-          throw new QuotaRaceLost();
-        }
-      }
       let candidate = baseId;
       let n = 2;
       while (worldExists(db, candidate)) {
@@ -295,12 +253,6 @@ export async function POST(request: Request) {
         now,
         now
       );
-      // Consume INSIDE the transaction so the counter increment is
-      // atomic with the world insert. A failed insert rolls back the
-      // counter; a successful insert guarantees the counter advanced.
-      if (isQuotaPass(gate)) {
-        consumeQuota(db, gate.gate);
-      }
       return candidate;
     });
 
@@ -310,13 +262,6 @@ export async function POST(request: Request) {
         id = tryCreate();
         break;
       } catch (err) {
-        // Quota race — another concurrent request grabbed the demo's
-        // last free slot inside our txn check. 402 with the same body
-        // shape as the gate-time path so client-side error handling
-        // stays uniform.
-        if (isQuotaRaceError(err)) {
-          return paymentRequiredResponse("generate_new_world");
-        }
         // SQLITE_CONSTRAINT_UNIQUE → another writer grabbed our slug;
         // re-roll. Anything else is a real failure.
         const message = err instanceof Error ? err.message : String(err);

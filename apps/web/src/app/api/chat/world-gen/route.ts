@@ -26,19 +26,20 @@ import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { buildWorldGenSystemPrompt } from "@mythxengine/agents/system-prompt";
 import { getTelemetryConfig } from "@/lib/langfuse";
-import { requireLicenseOrQuota } from "@/lib/license/server";
-import { getSharedDb } from "@/lib/sqlite-tool-context";
+import { requireLicense } from "@/lib/license/server";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
-  // License gate — world-gen-specific chat. Paid feature, with one
-  // free `generate_new_world` slot per install. Quota is NOT consumed
-  // here: pack creation happens via tool calls that flow through
-  // /api/generate/start (which consumes). The chat itself only
-  // gates eligibility; spamming chats without producing a pack
-  // doesn't burn the slot.
-  const db = getSharedDb();
-  const gate = await requireLicenseOrQuota(req, "generate_new_world", { db });
+  // License gate — world-gen-specific chat. PAID-ONLY (no quota
+  // fallback) by design: the chat flow drives generation through
+  // tool calls that write packs without going through
+  // /api/generate/start, so the pack-derived quota receipt
+  // (`world_packs.quota_gate`) is never stamped. Letting demo
+  // users in here would let them generate unlimited worlds for
+  // free. Demo's one slot lives at /api/generate/start (the
+  // canonical /generate UX path); chat-driven generation stays
+  // license-only.
+  const gate = await requireLicense(req, "generate_new_world");
   if (gate instanceof NextResponse) return gate;
 
   try {

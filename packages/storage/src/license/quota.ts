@@ -1,90 +1,66 @@
 /**
- * License-quota query helpers.
+ * License-quota query helpers — derived view of the install's free-tier
+ * usage.
  *
- * Tracks "free tier" usage on a per-gate basis for unlicensed installs.
- * The demo gets a small allowance (e.g. one custom-generated world)
- * before the upsell takes over. Counter is lifetime per install —
- * deleting the resulting world pack does NOT refund the slot, by
- * design (otherwise re-rolling the demo is trivial).
+ * The "quota" isn't a counter we maintain. Each free-tier slot is
+ * represented by a row in `world_packs` whose `quota_gate` column
+ * matches the gate id (see migration in
+ * packages/storage/src/sqlite/schema.ts). To decide whether the install
+ * still has a free slot:
  *
- * Schema: see packages/storage/src/sqlite/schema.ts (`license_quota`).
+ *   countQuotaConsumed(db, gate) < FREE_QUOTAS[gate]
+ *
+ * Deleting the pack drops the row, the count goes back down, and the
+ * user has their slot back — no counter reconciliation, no orphaned
+ * state. This was the requested "delete-refunds-the-slot" behavior:
+ * the demo gets one **alive** custom-generated world, not one ever.
+ *
  * Spec: docs/license-system-spec.md §6.
  */
 
 import type { Database } from "bun:sqlite";
 
-export interface QuotaRow {
-  gateId: string;
-  usedCount: number;
-  lastConsumedAt: number | null;
-}
-
-interface QuotaDbRow {
-  gate_id: string;
-  used_count: number;
-  last_consumed_at: number | null;
-}
-
 /**
- * Read current usage for a gate. Returns 0 if no row exists yet —
- * a fresh install has used nothing.
+ * How many alive packs were created against this gate's free-tier
+ * allowance? Used by `requireLicenseOrQuota` to decide whether to
+ * issue a quota pass.
  */
-export function getQuotaUsed(db: Database, gateId: string): number {
-  const row = db.prepare("SELECT used_count FROM license_quota WHERE gate_id = ?").get(gateId) as
-    | { used_count: number }
-    | undefined;
-  return row?.used_count ?? 0;
-}
-
-/**
- * Increment the counter for a gate. Atomic UPSERT — first call
- * creates the row at 1, subsequent calls bump by 1. Returns the
- * post-increment value so callers can log "you have N/M used."
- *
- * Caller decides timing: typically called only after a successful
- * outcome (world pack persisted, etc.), never speculatively at
- * gate-check time, so a failed run doesn't burn the slot.
- */
-export function consumeQuota(db: Database, gateId: string): QuotaRow {
-  const now = Date.now();
-  db.prepare(
-    `INSERT INTO license_quota (gate_id, used_count, last_consumed_at)
-     VALUES (?, 1, ?)
-     ON CONFLICT(gate_id) DO UPDATE SET
-       used_count = used_count + 1,
-       last_consumed_at = excluded.last_consumed_at`
-  ).run(gateId, now);
-
+export function countQuotaConsumed(db: Database, gateId: string): number {
   const row = db
-    .prepare("SELECT gate_id, used_count, last_consumed_at FROM license_quota WHERE gate_id = ?")
-    .get(gateId) as QuotaDbRow;
-  return {
-    gateId: row.gate_id,
-    usedCount: row.used_count,
-    lastConsumedAt: row.last_consumed_at,
-  };
+    .prepare("SELECT COUNT(*) AS c FROM world_packs WHERE quota_gate = ?")
+    .get(gateId) as { c: number } | undefined;
+  return row?.c ?? 0;
 }
 
 /**
- * List all quota rows. Used by `/api/license/quota` to render the
- * front-end's "you've used N of your free worlds" hint.
+ * Stamp a pack as quota-backed for a given gate. Called inside the
+ * same transaction that inserts the pack stub at gate-passing routes
+ * (e.g. /api/generate/start), so a successful insert + stamp is
+ * atomic with the gate decision and a rolled-back insert refunds
+ * the slot automatically.
  */
-export function listQuota(db: Database): QuotaRow[] {
-  const rows = db
-    .prepare("SELECT gate_id, used_count, last_consumed_at FROM license_quota")
-    .all() as QuotaDbRow[];
-  return rows.map((r) => ({
-    gateId: r.gate_id,
-    usedCount: r.used_count,
-    lastConsumedAt: r.last_consumed_at,
-  }));
+export function setPackQuotaGate(db: Database, packId: string, gateId: string): void {
+  db.prepare("UPDATE world_packs SET quota_gate = ? WHERE id = ?").run(gateId, packId);
 }
 
 /**
- * Test/admin helper: reset all quota rows. Not exposed via any HTTP
- * route — only the test suite and a future CLI need this. Re-rolling
- * the demo from the UI would defeat the "one per install" rule.
+ * Stamp a pack with its captured /start input hash. Used at
+ * /api/generate/start so /api/generate/run can later validate that
+ * an unlicensed retry uses the same campaignSeed/tier/settings —
+ * blocks the "burn one quota slot, regenerate forever with new
+ * seeds" loophole.
  */
-export function resetAllQuota(db: Database): void {
-  db.exec("DELETE FROM license_quota");
+export function setPackStartInputHash(db: Database, packId: string, hash: string): void {
+  db.prepare("UPDATE world_packs SET start_input_hash = ? WHERE id = ?").run(hash, packId);
+}
+
+/**
+ * Read the captured input hash for a pack. Returns null if the pack
+ * doesn't exist or wasn't created via /start.
+ */
+export function getPackStartInputHash(db: Database, packId: string): string | null {
+  const row = db.prepare("SELECT start_input_hash FROM world_packs WHERE id = ?").get(packId) as
+    | { start_input_hash: string | null }
+    | undefined;
+  return row?.start_input_hash ?? null;
 }

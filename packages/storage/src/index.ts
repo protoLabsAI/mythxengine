@@ -36,14 +36,15 @@ export * from "./sqlite/queries.js";
 // See docs/finetuning-data-pipeline.md.
 export * from "./training/index.js";
 
-// License quota — per-gate "free tier" counters for unlicensed installs.
-// See docs/license-system-spec.md §6.
+// License quota — derived view of free-tier usage for unlicensed
+// installs. Each consumed slot is represented by a `world_packs` row
+// whose `quota_gate` column matches; deleting the pack refunds the
+// slot. See docs/license-system-spec.md §6.
 export {
-  getQuotaUsed,
-  consumeQuota,
-  listQuota,
-  resetAllQuota,
-  type QuotaRow,
+  countQuotaConsumed,
+  setPackQuotaGate,
+  setPackStartInputHash,
+  getPackStartInputHash,
 } from "./license/quota.js";
 
 // StorageRoot

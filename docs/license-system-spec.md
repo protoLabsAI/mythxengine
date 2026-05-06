@@ -423,9 +423,14 @@ Two flavors, applied differently:
 
 **Free-tier quota** — every install gets a small per-gate allowance before the upsell takes over. Currently:
 
-- `generate_new_world` → **1 free custom world per install** (lifetime; deleting the resulting pack does NOT refund the slot).
+- `generate_new_world` → **1 alive custom-generated world per install** (deleting the resulting pack refunds the slot — see "delete refunds" below).
+- `create_blank_world`, `duplicate_world` → 0 (license-only; demos cannot create blank packs or duplicate existing ones, so they can't accidentally burn their generation slot on either).
 
-The counter lives in SQLite (`license_quota` table) and is read by `requireLicenseOrQuota` in `apps/web/src/lib/license/server.ts`. The free-tier rationale: the headline feature is bespoke world generation, and the demo's value prop is "you get to actually try it once" — not "you watch an upsell where the feature would have been." Spam-protection is built into the offline storage (no re-roll without paying for new install hardware), so there's no fraud surface to manage.
+The "consumed" count is derived from `world_packs.quota_gate` — each alive pack stamped with the gate id counts as one used slot. There's no separate counter table; the pack itself is the receipt. `requireLicenseOrQuota` in `apps/web/src/lib/license/server.ts` reads the count via `countQuotaConsumed` from `@mythxengine/storage`. The free-tier rationale: the headline feature is bespoke world generation, and the demo's value prop is "you get to actually try it once" — not "you watch an upsell where the feature would have been."
+
+**Delete refunds the slot.** When the demo user deletes their quota-backed pack, the `world_packs` row goes away and the count drops, so they can claim a fresh slot for a different generation. This is intentional — bad first attempts shouldn't lock a demo user out of the headline feature forever. The trade-off is that "alive" is the unit, not "ever generated" — but offline single-install installs don't need lifetime caps to prevent abuse (the marginal demo user isn't deleting + regenerating dozens of times for fun).
+
+**Demo regen lockdown.** `/api/generate/start` hashes the (campaignSeed, tier, settings) tuple at quota-consume time and stores it on `world_packs.start_input_hash`. `/api/generate/run` validates incoming inputs against this hash for unlicensed callers — same inputs allow retries (legitimate failure recovery), different inputs 402. This blocks the "burn one slot, then regenerate forever with new seeds" loophole. Paid users always pass the license check first and aren't input-restricted.
 
 `image_generation` stays at quota=0: the demo can use generated images during the one free world IF the user has already configured their own image-gen backend (the engine just calls it), but the in-app image-gen UI controls (entity-image edit modal, regenerate buttons) stay paywalled.
 
@@ -437,15 +442,17 @@ Treat the cap as a **hard cap with a friendly upsell at the boundary**, not a me
 
 ### Concrete gate inventory
 
-| Gate site                           | Type    | Demo behavior                                                       | Where                                                                    |
-| ----------------------------------- | ------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Multiplayer lobby + join            | feature | upsell tile in place of the lobby UI; join links 410 with a message | components/multiplayer/Lobby.tsx                                         |
-| Export world pack (JSON / archive)  | feature | upsell modal on click                                               | components/world-browser/Export.tsx                                      |
-| Import world pack                   | feature | upsell modal on file drop / picker                                  | components/world-library/ImportButton.tsx                                |
-| Generate new world                  | feature | first generation FREE per install; subsequent attempts upsell       | app/(frontend)/worlds/page.tsx                                           |
-| Image gen — scene / portrait / item | feature | upsell on every `show*Image` button + `generate_*_image` MCP call   | components/world-browser/EntityImageEditModal.tsx + image-gen call sites |
-| Session creation, 2nd in same world | content | upsell on the 2nd `create_session` for any bundled world            | api/worlds/[id]/sessions/route.ts                                        |
-| Session creation, demo total > 4    | content | belt-and-suspenders cap: 5th session anywhere also upsells          | same route                                                               |
+| Gate site                             | Type    | Demo behavior                                                           | Where                                                                    |
+| ------------------------------------- | ------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Multiplayer lobby + join              | feature | upsell tile in place of the lobby UI; join links 410 with a message     | components/multiplayer/Lobby.tsx                                         |
+| Export world pack (JSON / archive)    | feature | upsell modal on click                                                   | components/world-browser/Export.tsx                                      |
+| Import world pack                     | feature | upsell modal on file drop / picker                                      | components/world-library/ImportButton.tsx                                |
+| Generate new world                    | feature | one alive generated pack FREE per install; deleting it refunds the slot | app/(frontend)/worlds/page.tsx                                           |
+| Create blank world (POST /api/worlds) | feature | upsell modal on click — does NOT consume the demo's generation slot     | components/world-library/CreateWorldDialog.tsx                           |
+| Duplicate world                       | feature | upsell modal on click — does NOT consume the demo's generation slot     | components/world-library/WorldCardActions.tsx                            |
+| Image gen — scene / portrait / item   | feature | upsell on every `show*Image` button + `generate_*_image` MCP call       | components/world-browser/EntityImageEditModal.tsx + image-gen call sites |
+| Session creation, 2nd in same world   | content | upsell on the 2nd `create_session` for any bundled world                | api/worlds/[id]/sessions/route.ts                                        |
+| Session creation, demo total > 4      | content | belt-and-suspenders cap: 5th session anywhere also upsells              | same route                                                               |
 
 The app ships with the 4 bundled worlds plus a free quota of one custom generation. After the free generation has been claimed, `Generate new world` 402s and the front-end shows the upsell.
 

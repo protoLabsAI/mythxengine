@@ -37,7 +37,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { LicensePayload } from "@mythxengine/license-kit";
 import { verifyLicense } from "@mythxengine/license-kit/verify";
-import { getQuotaUsed } from "@mythxengine/storage";
+import { countQuotaConsumed } from "@mythxengine/storage";
 
 /**
  * Reasons returned in the 402 body. Discriminated union — keeps the
@@ -120,26 +120,33 @@ export type ServerGateId =
   | "export_world_pack"
   | "import_world_pack"
   | "generate_new_world"
+  | "create_blank_world"
+  | "duplicate_world"
   | "edit_world_content"
   | "image_generation";
 
 /**
  * Per-gate free-tier allowance for unlicensed installs. Demo users
- * get this many uses before the upsell takes over. The counter lives
- * in the `license_quota` SQLite table — see
+ * get this many alive uses before the upsell takes over. The "alive"
+ * count is derived from the `world_packs` table: each consumed slot
+ * is represented by a row whose `quota_gate` column matches the gate
+ * id, so deleting that pack naturally refunds the slot — see
  * packages/storage/src/license/quota.ts and spec §6.
  *
  * `generate_new_world` is the only gate with a positive allowance:
- * one full bespoke world per install, so demo users can taste the
- * feature before deciding whether to buy. All other gates stay at 0
- * — image generation, multiplayer, import, export, and edit remain
- * fully paid.
+ * one full bespoke generated world at any given time. Blank-world
+ * creation and duplication are split off onto their own license-only
+ * gates so a demo can't accidentally burn their generation slot on
+ * an empty pack or a copy. Image gen / multiplayer / import / export
+ * / edit_world_content all stay fully paid.
  */
 export const FREE_QUOTAS: Record<ServerGateId, number> = {
   multiplayer: 0,
   export_world_pack: 0,
   import_world_pack: 0,
   generate_new_world: 1,
+  create_blank_world: 0,
+  duplicate_world: 0,
   edit_world_content: 0,
   image_generation: 0,
 };
@@ -306,24 +313,24 @@ export async function requireLicenseOrQuota(
     return result;
   }
 
-  let used: number;
+  let consumed: number;
   try {
-    used = getQuotaUsed(ctx.db, gate);
+    consumed = countQuotaConsumed(ctx.db, gate);
   } catch (err) {
     console.error(`[license-server] quota lookup failed for gate=${gate}:`, err);
-    // Fail closed — if we can't read the counter we can't enforce it,
+    // Fail closed — if we can't read the count we can't enforce it,
     // and silently giving away free slots is worse than a transient 402.
     return result;
   }
 
-  if (used >= free) {
+  if (consumed >= free) {
     return result;
   }
 
   return {
     viaQuota: true,
     gate,
-    remaining: Math.max(0, free - used - 1),
+    remaining: Math.max(0, free - consumed - 1),
   };
 }
 

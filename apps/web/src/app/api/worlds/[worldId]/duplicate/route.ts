@@ -1,29 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import {
-  getWorldCompiled,
-  getWorldMeta,
-  worldExists,
-  consumeQuota,
-  getQuotaUsed,
-} from "@mythxengine/storage";
+import { getWorldCompiled, getWorldMeta, worldExists } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
-import {
-  requireLicenseOrQuota,
-  isQuotaPass,
-  FREE_QUOTAS,
-  paymentRequiredResponse,
-} from "@/lib/license/server";
-
-class QuotaRaceLost extends Error {
-  readonly isQuotaRace = true as const;
-  constructor() {
-    super("quota_race_lost");
-  }
-}
-function isQuotaRaceError(err: unknown): err is QuotaRaceLost {
-  return typeof err === "object" && err !== null && (err as QuotaRaceLost).isQuotaRace === true;
-}
+import { requireLicense } from "@/lib/license/server";
 
 type RouteParams = { params: Promise<{ worldId: string }> };
 
@@ -46,13 +25,14 @@ type RouteParams = { params: Promise<{ worldId: string }> };
  * new pack so downstream consumers see a self-consistent record.
  */
 export async function POST(request: Request, { params }: RouteParams) {
-  // License gate — duplicating a world pack creates a new one, same
-  // gate as `/api/worlds POST`. Demo gets one free `generate_new_world`
-  // slot per install (FREE_QUOTAS); duplicates count against it just
-  // like a fresh generation.
-  const db = getSharedDb();
-  const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
+  // License gate — duplicating a world pack is a paid feature on
+  // its own dedicated gate. Demo's free `generate_new_world` slot is
+  // reserved for the actual generation flow at /api/generate/start;
+  // duplication is a copy operation and stays paid. See
+  // license-system-spec §6.
+  const gate = await requireLicense(request, "duplicate_world");
   if (gate instanceof NextResponse) return gate;
+  const db = getSharedDb();
 
   const { worldId } = await params;
 
@@ -142,14 +122,6 @@ export async function POST(request: Request, { params }: RouteParams) {
     );
 
     const tryDuplicate = db.transaction(() => {
-      // Re-verify quota inside the transaction so check + consume +
-      // INSERT are atomic. See /api/worlds POST for the same pattern.
-      if (isQuotaPass(gate)) {
-        const used = getQuotaUsed(db, gate.gate);
-        if (used >= FREE_QUOTAS[gate.gate]) {
-          throw new QuotaRaceLost();
-        }
-      }
       let candidate = baseId;
       let n = 2;
       while (worldExists(db, candidate)) {
@@ -188,11 +160,6 @@ export async function POST(request: Request, { params }: RouteParams) {
         now,
         now
       );
-      // Consume inside the txn so a rolled-back insert (UNIQUE retry,
-      // unexpected error) also rolls back the counter increment.
-      if (isQuotaPass(gate)) {
-        consumeQuota(db, gate.gate);
-      }
       return candidate;
     });
 
@@ -202,11 +169,6 @@ export async function POST(request: Request, { params }: RouteParams) {
         newId = tryDuplicate();
         break;
       } catch (err) {
-        // In-txn quota race → translate to 402 with the same body
-        // shape as a gate-time rejection.
-        if (isQuotaRaceError(err)) {
-          return paymentRequiredResponse("generate_new_world");
-        }
         const message = err instanceof Error ? err.message : String(err);
         if (!message.includes("UNIQUE")) throw err;
       }

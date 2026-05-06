@@ -130,7 +130,14 @@ export default function WorldsClient() {
   const fetchQuota = useCallback(async (signal?: AbortSignal) => {
     try {
       const response = await fetch("/api/license/quota", { signal });
-      if (!response.ok) return;
+      if (!response.ok) {
+        // 5xx / 4xx → reset to the safe default (0) instead of leaving
+        // a stale `1` in state. Without this, a post-mutation refresh
+        // that fails leaves the Generate CTA enabled even though the
+        // server already 402s on click.
+        if (!signal?.aborted) setGenerateQuotaRemaining(0);
+        return;
+      }
       const json = await response.json();
       const result = QuotaResponseSchema.safeParse(json);
       if (!result.success) {
@@ -143,10 +150,10 @@ export default function WorldsClient() {
       }
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") return;
-      // Quota read failure is non-fatal — fall through to the paid-gate
-      // path. A demo user just sees the upsell, which is the safe
-      // default; we only WIDEN access when we successfully confirm a
-      // free slot.
+      // Network failure → same safe default as a !ok response. The
+      // Generate CTA gates by default; we only widen access when we
+      // successfully confirm a free slot.
+      if (!signal?.aborted) setGenerateQuotaRemaining(0);
       console.warn("[Worlds] Failed to read quota:", err);
     }
   }, []);

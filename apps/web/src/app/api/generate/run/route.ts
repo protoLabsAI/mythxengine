@@ -9,7 +9,13 @@
  * Progress updates are published to the event bus and SQLite.
  */
 import { NextResponse } from "next/server";
-import { getDb, getWorldMeta, updateWorldGeneration, worldExists } from "@mythxengine/storage";
+import {
+  getDb,
+  getWorldMeta,
+  updateWorldGeneration,
+  worldExists,
+  getPackStartInputHash,
+} from "@mythxengine/storage";
 import { z } from "zod";
 import {
   createWorldGenWorkflow,
@@ -23,15 +29,8 @@ import type { WorldContentPack } from "@mythxengine/worlds";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
-// /run does NOT re-check the license/quota gate: that decision was
-// made at /api/generate/start (or /api/worlds POST) when the pack
-// row was created. Re-checking here would 402 the demo user
-// immediately after they consumed their one free slot — they could
-// create a stub but never run it. Authorization here is by pack
-// existence: if the packId is in `world_packs`, this install
-// already paid for it (license OR quota), and re-running the
-// workflow against it (e.g. retry after a transient failure) is
-// allowed.
+import { requireLicense, paymentRequiredResponse } from "@/lib/license/server";
+import { hashStartInput } from "../start/route";
 
 // Request body validation schema
 const RunRequestSchema = z.object({
@@ -334,13 +333,32 @@ export async function POST(request: Request) {
 
     const { packId, campaignSeed, tier, settings } = parseResult.data;
 
-    // Authorize by pack existence. Any pack in `world_packs` was
-    // created by THIS install via a gated entry point (license or
-    // demo quota), so re-running the workflow against it is allowed.
-    // Rejecting unknown packIds prevents an unlicensed caller from
-    // generating worlds without first passing the gate at /start.
     if (!worldExists(db, packId)) {
       return NextResponse.json({ error: `World '${packId}' not found` }, { status: 404 });
+    }
+
+    // License gate. Paid users always pass and can /run with any
+    // inputs (regenerate freely against any pack they own).
+    const license = await requireLicense(request, "generate_new_world");
+    if (license instanceof NextResponse) {
+      // Unlicensed caller. Allow ONLY if the inputs match what was
+      // captured at /api/generate/start — retries with the same
+      // (campaignSeed, tier, settings) tuple work, but a demo can't
+      // turn one quota slot into unlimited regenerations by varying
+      // the seed. This is the second half of the demo regen-lockdown
+      // (the first half is `quota_gate` on world_packs; see PR #387).
+      const storedHash = getPackStartInputHash(db, packId);
+      if (!storedHash) {
+        // Pack wasn't created via /start (e.g. blank, duplicate,
+        // import). Without a stored hash we have nothing to compare,
+        // so a paid license is required to drive generation against it.
+        return license;
+      }
+      const incomingHash = hashStartInput({ campaignSeed, tier, settings });
+      if (incomingHash !== storedHash) {
+        return paymentRequiredResponse("generate_new_world");
+      }
+      // Hash matches — demo retry of the original inputs. Allowed.
     }
 
     // Fire and forget - run in background

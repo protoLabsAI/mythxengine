@@ -1,5 +1,6 @@
 /**
- * Tests for the quota-aware license gate (`requireLicenseOrQuota`).
+ * Tests for the quota-aware license gate (`requireLicenseOrQuota`)
+ * and the pack-derived quota model.
  *
  * Exercises the helper against a real in-memory SQLite database via
  * the bun:sqlite → better-sqlite3 shim configured in
@@ -14,7 +15,14 @@ import { Database } from "bun:sqlite";
 import type { NextRequest } from "next/server";
 import type { LicensePayload } from "@mythxengine/license-kit";
 import { generateKeypair, signLicense } from "@mythxengine/license-kit/sign";
-import { initializeSchema, consumeQuota, getQuotaUsed } from "@mythxengine/storage";
+import {
+  initializeSchema,
+  countQuotaConsumed,
+  setPackQuotaGate,
+  setPackStartInputHash,
+  getPackStartInputHash,
+  createWorldStub,
+} from "@mythxengine/storage";
 import {
   requireLicenseOrQuota,
   isQuotaPass,
@@ -65,6 +73,15 @@ function isLicensePass(r: LicenseGateOrQuotaResult): r is LicenseGatePass {
   return typeof r === "object" && r !== null && "payload" in r;
 }
 
+/**
+ * Simulates what /api/generate/start does: insert a stub and stamp
+ * it as quota-backed. Used by tests to drive the count helper.
+ */
+function consumePackSlot(db: Database, packId: string, gate: string) {
+  createWorldStub(db, packId, "test", { status: "generating" });
+  setPackQuotaGate(db, packId, gate);
+}
+
 describe("requireLicenseOrQuota", () => {
   it("returns full license pass when a valid header is present", async () => {
     const token = await signLicense(examplePayload(), privateKey);
@@ -91,9 +108,9 @@ describe("requireLicenseOrQuota", () => {
     expect(pass.remaining).toBe(0);
   });
 
-  it("returns 402 once the demo's free slot has been consumed", async () => {
-    consumeQuota(db, "generate_new_world");
-    expect(getQuotaUsed(db, "generate_new_world")).toBe(1);
+  it("returns 402 once a quota-backed pack exists", async () => {
+    consumePackSlot(db, "pack-1", "generate_new_world");
+    expect(countQuotaConsumed(db, "generate_new_world")).toBe(1);
 
     const result = await requireLicenseOrQuota(makeReq(), "generate_new_world", { db });
 
@@ -105,9 +122,22 @@ describe("requireLicenseOrQuota", () => {
     expect(body.reason).toBe("missing_license");
   });
 
+  it("refunds the slot when the quota-backed pack is deleted", async () => {
+    consumePackSlot(db, "pack-1", "generate_new_world");
+    expect(countQuotaConsumed(db, "generate_new_world")).toBe(1);
+
+    db.prepare("DELETE FROM world_packs WHERE id = ?").run("pack-1");
+    expect(countQuotaConsumed(db, "generate_new_world")).toBe(0);
+
+    // Demo can claim a fresh slot now that the prior pack is gone.
+    const result = await requireLicenseOrQuota(makeReq(), "generate_new_world", { db });
+    expect(result).not.toBeInstanceOf(Response);
+    expect(isQuotaPass(result as LicenseGateQuotaPass)).toBe(true);
+  });
+
   it("does not give a quota pass for non-quota-eligible gates", async () => {
-    // image_generation has FREE_QUOTAS = 0 — demo always 402s.
-    const result = await requireLicenseOrQuota(makeReq(), "image_generation", { db });
+    // create_blank_world has FREE_QUOTAS = 0 — demo always 402s.
+    const result = await requireLicenseOrQuota(makeReq(), "create_blank_world", { db });
 
     expect(result).toBeInstanceOf(Response);
     if (!(result instanceof Response)) return;
@@ -129,8 +159,9 @@ describe("requireLicenseOrQuota", () => {
     // Should be a verify failure, NOT missing_license — proves we
     // didn't reach the quota fallback.
     expect(body.reason).not.toBe("missing_license");
-    // Demo's free slot is intact — the bad-token attempt didn't burn it.
-    expect(getQuotaUsed(db, "generate_new_world")).toBe(0);
+    // Demo's free slot is intact — the bad-token attempt didn't
+    // create a quota-backed pack.
+    expect(countQuotaConsumed(db, "generate_new_world")).toBe(0);
   });
 
   it("isQuotaPass distinguishes the two pass shapes", () => {
@@ -148,26 +179,27 @@ describe("requireLicenseOrQuota", () => {
   });
 });
 
-describe("storage consumeQuota", () => {
-  it("creates the row on first consume and increments on subsequent", () => {
-    expect(getQuotaUsed(db, "generate_new_world")).toBe(0);
+describe("storage quota helpers", () => {
+  it("counts only packs with quota_gate set to the matching gate", () => {
+    createWorldStub(db, "p-paid", "p-paid", { status: "generating" }); // no quota_gate
+    consumePackSlot(db, "p-demo", "generate_new_world");
+    consumePackSlot(db, "p-blank", "create_blank_world");
 
-    const r1 = consumeQuota(db, "generate_new_world");
-    expect(r1.usedCount).toBe(1);
-    expect(r1.lastConsumedAt).toBeTypeOf("number");
-
-    const r2 = consumeQuota(db, "generate_new_world");
-    expect(r2.usedCount).toBe(2);
-    expect(r2.lastConsumedAt).not.toBeNull();
-    expect(r2.lastConsumedAt!).toBeGreaterThanOrEqual(r1.lastConsumedAt!);
+    expect(countQuotaConsumed(db, "generate_new_world")).toBe(1);
+    expect(countQuotaConsumed(db, "create_blank_world")).toBe(1);
+    // Paid pack (no quota_gate) doesn't show up under any gate.
+    expect(countQuotaConsumed(db, "duplicate_world")).toBe(0);
   });
 
-  it("counters are independent across gate IDs", () => {
-    consumeQuota(db, "generate_new_world");
-    consumeQuota(db, "generate_new_world");
-    consumeQuota(db, "image_generation");
+  it("setPackStartInputHash + getPackStartInputHash round-trip", () => {
+    createWorldStub(db, "p1", "p1", { status: "generating" });
+    expect(getPackStartInputHash(db, "p1")).toBeNull();
 
-    expect(getQuotaUsed(db, "generate_new_world")).toBe(2);
-    expect(getQuotaUsed(db, "image_generation")).toBe(1);
+    setPackStartInputHash(db, "p1", "deadbeef");
+    expect(getPackStartInputHash(db, "p1")).toBe("deadbeef");
+  });
+
+  it("getPackStartInputHash returns null for unknown packId", () => {
+    expect(getPackStartInputHash(db, "missing")).toBeNull();
   });
 });
