@@ -262,19 +262,29 @@ class ImageGenService:
             filename = f"gen_{request_id[:8]}_{seed}.png"
             alt_text = payload.prompt[:200] if payload.prompt else None
 
-            image_url, media_id = await self.uploader.upload(
-                image=image,
-                filename=filename,
-                alt_text=alt_text,
-                session_id=payload.sessionId,
-                character_id=payload.characterId,
-                world_pack_id=payload.worldPackId,
-                entity_type=payload.entityType.value if payload.entityType else None,
-                entity_id=payload.entityId,
-                image_role=payload.imageRole.value if payload.imageRole else None,
-                generation_prompt=payload.prompt,
-                generation_seed=seed,
-            )
+            image_url, media_id = "", ""
+            try:
+                image_url, media_id = await self.uploader.upload(
+                    image=image,
+                    filename=filename,
+                    alt_text=alt_text,
+                    session_id=payload.sessionId,
+                    character_id=payload.characterId,
+                    world_pack_id=payload.worldPackId,
+                    entity_type=payload.entityType.value if payload.entityType else None,
+                    entity_id=payload.entityId,
+                    image_role=payload.imageRole.value if payload.imageRole else None,
+                    generation_prompt=payload.prompt,
+                    generation_seed=seed,
+                )
+            except Exception as upload_err:
+                # Upload unavailable (e.g. no Payload CMS) — fall back to
+                # inline base64 so the completion event still fires.
+                logger.warning(f"Upload failed, falling back to data URL: {upload_err}")
+                buf = BytesIO()
+                image.save(buf, format="PNG")
+                b64 = base64.b64encode(buf.getvalue()).decode()
+                image_url = f"data:image/png;base64,{b64}"
 
             # Send completion
             await self.ws_client.send(
