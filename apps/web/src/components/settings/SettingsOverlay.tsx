@@ -21,6 +21,7 @@ import {
   type LLMConnectionsSettings,
 } from "@/contexts/SettingsContext";
 import type { Connection, ConnectionHealth } from "@mythxengine/agents/config";
+import { applyProbedHealth, probedIdentityFor } from "@/lib/connections/apply-probed-health";
 
 /**
  * Combined settings state
@@ -375,18 +376,21 @@ function ConnectionsTabContainer() {
     async (id: string) => {
       const conn = llm.connections.find((c) => c.id === id);
       if (!conn) return;
-      const body: Record<string, unknown> = { kind: conn.kind };
-      if ("baseUrl" in conn && conn.baseUrl) body.baseUrl = conn.baseUrl;
-      if ("apiKey" in conn && conn.apiKey) body.apiKey = conn.apiKey;
-      if (conn.kind === "anthropic-oauth" && conn.oauthSource) {
-        body.oauthSource = conn.oauthSource;
-      }
-      // All three setConnections calls below use the functional-updater
-      // form so a concurrent edit (or a second in-flight test) can't be
-      // clobbered by the snapshot of `llm.connections` we captured when
-      // this callback was scheduled.
+      // Capture the identity we're about to probe so we can refuse to apply
+      // the result if the user edits any of these fields mid-flight. Without
+      // this, a probe against the OLD endpoint would cheerfully report ✓ on
+      // a row whose baseUrl/apiKey is now something we never tested.
+      const probed = probedIdentityFor(conn);
+      const body: Record<string, unknown> = { kind: probed.kind };
+      if (probed.baseUrl) body.baseUrl = probed.baseUrl;
+      if (probed.apiKey) body.apiKey = probed.apiKey;
+      if (probed.oauthSource) body.oauthSource = probed.oauthSource;
+      // setConnections uses the functional-updater form so concurrent edits
+      // / parallel in-flight tests can't clobber each other's writes.
+      // applyProbedHealth additionally drops the result if the row's probe-
+      // relevant fields no longer match `probed` (the stale-probe guard).
       const writeHealth = (health: ConnectionHealth) => {
-        setConnections((prev) => prev.map((c) => (c.id === id ? { ...c, health } : c)));
+        setConnections((prev) => applyProbedHealth(prev, probed, health));
       };
       try {
         const res = await window.fetch("/api/config/llm/health", {
