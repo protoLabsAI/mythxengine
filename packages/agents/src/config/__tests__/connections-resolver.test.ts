@@ -24,7 +24,10 @@ describe("connections-resolver", () => {
 
   beforeEach(() => {
     dataDir = mkdtempSync(join(tmpdir(), "rpg-conn-test-"));
-    process.env = { ...originalEnv, RPG_MCP_DATA_DIR: dataDir };
+    // Strip ambient API keys so tests that assert "no credentials found" don't
+    // accidentally pick up keys from the developer's shell environment.
+    const { ANTHROPIC_API_KEY: _ak, OPENAI_API_KEY: _ok, ...cleanEnv } = originalEnv;
+    process.env = { ...cleanEnv, RPG_MCP_DATA_DIR: dataDir };
     resetConnectionsCache();
     resetConfigCache();
     resetOAuthTokenCache();

@@ -219,7 +219,10 @@ function readAnthropicOAuthSync(source?: Connection["oauthSource"]): string | nu
   // 1. Claude CLI credentials file
   if (!source || source === "claude-cli") {
     try {
-      const credPath = join(homedir(), ".claude", ".credentials.json");
+      // Prefer process.env.HOME so tests can override the lookup path without
+      // touching the real credentials file (os.homedir() ignores $HOME on Linux).
+      const home = process.env.HOME || homedir();
+      const credPath = join(home, ".claude", ".credentials.json");
       if (existsSync(credPath)) {
         const raw = readFileSync(credPath, "utf-8");
         const creds = JSON.parse(raw);
