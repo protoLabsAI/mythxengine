@@ -32,10 +32,12 @@
  * token that satisfies the server gate. No new key material.
  */
 
+import type { Database } from "bun:sqlite";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { LicensePayload } from "@mythxengine/license-kit";
 import { verifyLicense } from "@mythxengine/license-kit/verify";
+import { countQuotaConsumed } from "@mythxengine/storage";
 
 /**
  * Reasons returned in the 402 body. Discriminated union — keeps the
@@ -118,8 +120,36 @@ export type ServerGateId =
   | "export_world_pack"
   | "import_world_pack"
   | "generate_new_world"
+  | "create_blank_world"
+  | "duplicate_world"
   | "edit_world_content"
   | "image_generation";
+
+/**
+ * Per-gate free-tier allowance for unlicensed installs. Demo users
+ * get this many alive uses before the upsell takes over. The "alive"
+ * count is derived from the `world_packs` table: each consumed slot
+ * is represented by a row whose `quota_gate` column matches the gate
+ * id, so deleting that pack naturally refunds the slot — see
+ * packages/storage/src/license/quota.ts and spec §6.
+ *
+ * `generate_new_world` is the only gate with a positive allowance:
+ * one full bespoke generated world at any given time. Blank-world
+ * creation and duplication are split off onto their own license-only
+ * gates so a demo can't accidentally burn their generation slot on
+ * an empty pack or a copy. Image gen / multiplayer / import / export
+ * / edit_world_content all stay fully paid.
+ */
+export const FREE_QUOTAS = Object.freeze({
+  multiplayer: 0,
+  export_world_pack: 0,
+  import_world_pack: 0,
+  generate_new_world: 1,
+  create_blank_world: 0,
+  duplicate_world: 0,
+  edit_world_content: 0,
+  image_generation: 0,
+} as const satisfies Record<ServerGateId, number>);
 
 const HEADER_NAME = "x-mythx-license";
 
@@ -213,6 +243,130 @@ export async function requireLicense(
   }
 
   return { payload, gate };
+}
+
+/**
+ * "Quota pass" outcome — request was accepted because the install has
+ * a free-tier slot left for this gate. The route handler is expected
+ * to stamp `world_packs.quota_gate` (via `setPackQuotaGate` from
+ * `@mythxengine/storage`) inside the same SQLite transaction that
+ * creates the new pack row. The pack itself is the receipt: a failed
+ * write rolls back the stamp and refunds the slot, and deleting the
+ * pack later naturally refunds it too. Don't burn quota
+ * speculatively at gate-check time — a failed run would lock the
+ * demo user out of their first impression.
+ */
+export interface LicenseGateQuotaPass {
+  readonly viaQuota: true;
+  readonly gate: ServerGateId;
+  /** How many free uses remain AFTER this request (post-consume preview). */
+  readonly remaining: number;
+}
+
+export type LicenseGateOrQuotaResult = LicenseGatePass | LicenseGateQuotaPass | NextResponse;
+
+/**
+ * Type guard — distinguishes a quota pass from a full license pass.
+ * Callers use this to decide whether to call `consumeQuota` after
+ * their gated work succeeds.
+ */
+export function isQuotaPass(
+  result: LicenseGatePass | LicenseGateQuotaPass
+): result is LicenseGateQuotaPass {
+  return "viaQuota" in result && result.viaQuota === true;
+}
+
+/**
+ * Like `requireLicense`, but also accepts requests that fall within
+ * the install's free-tier quota for this gate (see `FREE_QUOTAS`).
+ *
+ * Decision tree:
+ *   1. If a valid license header is present → full license pass.
+ *   2. If no header AND `FREE_QUOTAS[gate] > 0` AND `usedCount < free`
+ *      → quota pass (caller must consumeQuota on success).
+ *   3. Otherwise → 402 Payment Required (same body as requireLicense).
+ *
+ * Other 402 reasons (`bad_signature`, `verify_failed`, etc.) bypass
+ * the quota path entirely — only an honestly-unauthenticated demo
+ * client gets a free slot. A spoofed/expired token doesn't.
+ *
+ * `db` is required so the quota counter can be read. Caller passes
+ * the shared SQLite handle (see `getSharedDb` in apps/web).
+ */
+export async function requireLicenseOrQuota(
+  req: Request,
+  gate: ServerGateId,
+  ctx: { db: Database }
+): Promise<LicenseGateOrQuotaResult> {
+  const result = await requireLicense(req, gate);
+  if (!(result instanceof NextResponse)) {
+    // Full license pass — quota irrelevant.
+    return result;
+  }
+
+  const free = FREE_QUOTAS[gate] ?? 0;
+  if (free <= 0) {
+    return result;
+  }
+
+  // Only accept a quota fallback for the "honest demo" 402 — missing
+  // license header. Bad signatures / verify failures stay rejected.
+  const body = await peekResponseReason(result);
+  if (body !== "missing_license") {
+    return result;
+  }
+
+  let consumed: number;
+  try {
+    consumed = countQuotaConsumed(ctx.db, gate);
+  } catch (err) {
+    console.error(`[license-server] quota lookup failed for gate=${gate}:`, err);
+    // Fail closed — if we can't read the count we can't enforce it,
+    // and silently giving away free slots is worse than a transient 402.
+    return result;
+  }
+
+  if (consumed >= free) {
+    return result;
+  }
+
+  return {
+    viaQuota: true,
+    gate,
+    remaining: Math.max(0, free - consumed - 1),
+  };
+}
+
+/**
+ * Read the structured `reason` from a 402 response we just produced.
+ * The body is small JSON we own (see `paymentRequired`), so we can
+ * safely re-parse it. Returns null if the response isn't shaped like
+ * our 402 body — defensive in case of a future format change.
+ */
+async function peekResponseReason(res: NextResponse): Promise<string | null> {
+  try {
+    // .clone() so the original response body is still consumable by
+    // the caller if they end up returning it.
+    const cloned = res.clone();
+    const json = (await cloned.json()) as { reason?: unknown };
+    return typeof json.reason === "string" ? json.reason : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Build a 402 Payment Required response with the same body shape as
+ * the gate primitives. Exported for routes that detect a quota race
+ * INSIDE their own transaction body (after the gate-time check has
+ * already passed) and need to translate it into the same client-
+ * facing error as a missing-license rejection.
+ */
+export function paymentRequiredResponse(
+  gate: ServerGateId,
+  reason: PaymentRequiredReason = "missing_license"
+): NextResponse {
+  return paymentRequired(gate, reason);
 }
 
 function paymentRequired(gate: ServerGateId, reason: PaymentRequiredReason): NextResponse {

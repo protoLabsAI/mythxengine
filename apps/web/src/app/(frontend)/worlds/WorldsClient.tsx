@@ -43,6 +43,18 @@ const WorldsResponseSchema = z.object({
 });
 
 /**
+ * Schema for `/api/license/quota`. Validated at the boundary so a
+ * malformed response (server-side bug, format change, MITM) falls
+ * back to "no free slot" instead of crashing the gate logic.
+ */
+const QuotaSlotSchema = z.object({
+  used: z.number(),
+  free: z.number(),
+  remaining: z.number(),
+});
+const QuotaResponseSchema = z.record(z.string(), QuotaSlotSchema);
+
+/**
  * WorldsClient — world library page.
  *
  * Wrapped in AppShell + AppBar to match the universal 4:3 chrome
@@ -63,7 +75,12 @@ export default function WorldsClient() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [upsellOpen, setUpsellOpen] = useState(false);
   const license = useLicense();
-  const generationAllowed = isPaid(license);
+  // Free-tier quota: every install gets one custom-generated world
+  // before the upsell takes over (see docs/license-system-spec.md §6).
+  // `null` until the first fetch lands; we treat that as "no quota yet"
+  // so the demo CTA appears only when we've confirmed there's a slot.
+  const [generateQuotaRemaining, setGenerateQuotaRemaining] = useState<number | null>(null);
+  const generationAllowed = isPaid(license) || (generateQuotaRemaining ?? 0) > 0;
 
   // Fetch worlds from API. Extracted so action callbacks (Create,
   // Duplicate, Delete) can refetch the grid after a mutation.
@@ -107,6 +124,46 @@ export default function WorldsClient() {
     return () => controller.abort();
   }, [fetchWorlds]);
 
+  // Read the install's free-tier quota so we know whether to show the
+  // Generate CTA to a demo user. Re-runs after a mutation (the demo's
+  // first generation flips remaining from 1 → 0 and the CTA gates).
+  const fetchQuota = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch("/api/license/quota", { signal });
+      if (!response.ok) {
+        // 5xx / 4xx → reset to the safe default (0) instead of leaving
+        // a stale `1` in state. Without this, a post-mutation refresh
+        // that fails leaves the Generate CTA enabled even though the
+        // server already 402s on click.
+        if (!signal?.aborted) setGenerateQuotaRemaining(0);
+        return;
+      }
+      const json = await response.json();
+      const result = QuotaResponseSchema.safeParse(json);
+      if (!result.success) {
+        console.warn("[Worlds] Quota response failed validation:", result.error.issues);
+        if (!signal?.aborted) setGenerateQuotaRemaining(0);
+        return;
+      }
+      if (!signal?.aborted) {
+        setGenerateQuotaRemaining(result.data.generate_new_world?.remaining ?? 0);
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      // Network failure → same safe default as a !ok response. The
+      // Generate CTA gates by default; we only widen access when we
+      // successfully confirm a free slot.
+      if (!signal?.aborted) setGenerateQuotaRemaining(0);
+      console.warn("[Worlds] Failed to read quota:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchQuota(controller.signal);
+    return () => controller.abort();
+  }, [fetchQuota]);
+
   const handleCreated = useCallback(
     (worldId: string) => {
       // Jump straight into the new world's browser so the user can start
@@ -119,7 +176,11 @@ export default function WorldsClient() {
 
   const handleMutated = useCallback(() => {
     void fetchWorlds();
-  }, [fetchWorlds]);
+    // Mutations can change quota state — most importantly, deleting
+    // a quota-backed generated world refunds the slot. Refetch so the
+    // Generate CTA stays in sync with server state.
+    void fetchQuota();
+  }, [fetchWorlds, fetchQuota]);
 
   // Filter and sort worlds
   const filteredWorlds = useMemo(() => {

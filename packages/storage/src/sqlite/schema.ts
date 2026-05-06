@@ -153,6 +153,36 @@ const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
     description: "world_packs.compiled_version (audit #19 — optimistic concurrency)",
     sql: "ALTER TABLE world_packs ADD COLUMN compiled_version INTEGER NOT NULL DEFAULT 0",
   },
+  {
+    // The "free-tier receipt": when a world pack was created via the
+    // unlicensed quota path (FREE_QUOTAS in apps/web/src/lib/license/server),
+    // this column records the gate id (e.g. 'generate_new_world').
+    // The gate-check counts un-deleted packs with this column set to
+    // decide whether the install still has a free slot — so deleting
+    // the pack naturally refunds the slot, no counter to reconcile.
+    // NULL on every paid-path pack and every pack created before this
+    // column landed.
+    description: "world_packs.quota_gate (PR #387 — quota-via-pack-row)",
+    sql: "ALTER TABLE world_packs ADD COLUMN quota_gate TEXT",
+  },
+  {
+    // Backs `countQuotaConsumed` (called on every gate request that
+    // could quota-pass). Most installs have ≤5 packs so the table
+    // scan is cheap, but the index keeps the cost flat as users
+    // accumulate worlds.
+    description: "idx_world_packs_quota_gate (PR #387 — quota count perf)",
+    sql: "CREATE INDEX IF NOT EXISTS idx_world_packs_quota_gate ON world_packs(quota_gate)",
+  },
+  {
+    // Hash of {campaignSeed, tier, settings} captured at /api/generate/start.
+    // /api/generate/run validates incoming inputs against this hash for
+    // packs created without a paid license, so a demo install can't
+    // turn one quota-backed stub into unlimited regenerations by varying
+    // the seed. NULL on packs created before this column landed and on
+    // packs created via non-/start paths (e.g. POST /api/worlds, import).
+    description: "world_packs.start_input_hash (PR #387 — demo regen lockdown)",
+    sql: "ALTER TABLE world_packs ADD COLUMN start_input_hash TEXT",
+  },
 ];
 
 /**

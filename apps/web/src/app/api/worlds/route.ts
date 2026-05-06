@@ -177,11 +177,13 @@ export async function GET() {
  * routes for non-empty creation.
  */
 export async function POST(request: Request) {
-  // License gate — creating a world (empty or generated) is paid.
-  // Demo plays the four bundled worlds as sourcebooks; authoring is
-  // a paid feature. See docs/audits/api-license-gating.md.
-  const gate = await requireLicense(request, "generate_new_world");
-  if (!("payload" in gate)) return gate;
+  // License gate — creating a blank world is a paid feature on its own
+  // dedicated gate. Demo's free `generate_new_world` slot is reserved
+  // for the actual generation flow at /api/generate/start, not for
+  // empty-pack scaffolding from this route. See license-system-spec §6.
+  const gate = await requireLicense(request, "create_blank_world");
+  if (gate instanceof NextResponse) return gate;
+  const db = getSharedDb();
 
   let raw: unknown;
   try {
@@ -212,8 +214,6 @@ export async function POST(request: Request) {
   const { name, tagline, tier } = parsed.data;
 
   try {
-    const db = getSharedDb();
-
     // Slug derivation. If the name is unsluggable (pure emoji, etc.), we
     // bail before touching the DB — pack ids ship in URLs and storage
     // paths and need to be readable.

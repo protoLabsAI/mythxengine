@@ -25,10 +25,14 @@ type RouteParams = { params: Promise<{ worldId: string }> };
  * new pack so downstream consumers see a self-consistent record.
  */
 export async function POST(request: Request, { params }: RouteParams) {
-  // License gate — duplicating a world pack creates a new one, same gate
-  // as `/api/worlds POST`.
-  const gate = await requireLicense(request, "generate_new_world");
-  if (!("payload" in gate)) return gate;
+  // License gate — duplicating a world pack is a paid feature on
+  // its own dedicated gate. Demo's free `generate_new_world` slot is
+  // reserved for the actual generation flow at /api/generate/start;
+  // duplication is a copy operation and stays paid. See
+  // license-system-spec §6.
+  const gate = await requireLicense(request, "duplicate_world");
+  if (gate instanceof NextResponse) return gate;
+  const db = getSharedDb();
 
   const { worldId } = await params;
 
@@ -53,8 +57,6 @@ export async function POST(request: Request, { params }: RouteParams) {
   }
 
   try {
-    const db = getSharedDb();
-
     if (!worldExists(db, worldId)) {
       return NextResponse.json({ error: `World '${worldId}' not found` }, { status: 404 });
     }
