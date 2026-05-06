@@ -64,6 +64,13 @@ describe("fetchModelsForConnection", () => {
       });
       expect(mockFetch.mock.calls[0][0]).toBe("https://gateway.example.com/v1/models");
     });
+
+    it("returns resolvedBaseUrl as the host root (no path suffix)", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [{ id: "claude-opus-4-7" }] }));
+      const result = await fetchModelsForConnection({ kind: "anthropic", apiKey: "sk-x" });
+      // Anthropic SDK has its own path conventions — host root is correct.
+      expect(result.resolvedBaseUrl).toBe("https://api.anthropic.com");
+    });
   });
 
   describe("openai-compatible (with /v1 auto-fix)", () => {
@@ -76,6 +83,7 @@ describe("fetchModelsForConnection", () => {
       });
       expect(mockFetch.mock.calls[0][0]).toBe("https://gateway.example/v1/models");
       expect(result.models).toEqual(["llama-3.3-70b"]);
+      expect(result.resolvedBaseUrl).toBe("https://gateway.example/v1");
     });
 
     it("retries with /v1/models when /models returns 404", async () => {
@@ -91,6 +99,22 @@ describe("fetchModelsForConnection", () => {
       expect(mockFetch.mock.calls[0][0]).toBe("https://api.example.com/models");
       expect(mockFetch.mock.calls[1][0]).toBe("https://api.example.com/v1/models");
       expect(result.models).toEqual(["model-a"]);
+      // Discovery succeeded at /v1/models — SDK base must be the host + /v1,
+      // not the user's bare host (which would route /chat/completions wrong).
+      expect(result.resolvedBaseUrl).toBe("https://api.example.com/v1");
+    });
+
+    it("returns resolvedBaseUrl pointing at /api/v1 when that path wins", async () => {
+      mockFetch
+        .mockResolvedValueOnce(new Response("not found", { status: 404 }))
+        .mockResolvedValueOnce(new Response("not found", { status: 404 }))
+        .mockResolvedValueOnce(jsonResponse({ data: [{ id: "model-a" }] }));
+      const result = await fetchModelsForConnection({
+        kind: "openai-compatible",
+        baseUrl: "https://api.example.com",
+        apiKey: "sk-x",
+      });
+      expect(result.resolvedBaseUrl).toBe("https://api.example.com/api/v1");
     });
 
     it("bails on first 401 instead of trying alternate paths", async () => {

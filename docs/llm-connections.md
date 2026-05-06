@@ -12,12 +12,12 @@ data flow and code touchpoints, see
 
 The Connections layer lets the user wire any LLM provider into the GM
 agent, world generation, scene framing, etc. — from the settings menu,
-no JSON files, no env vars. A connection is a `{provider kind + endpoint
-
-- credential + model list}` bundle. The user picks which connection
-powers each tier (`fast`/`smart`/`creative`) and, optionally, which
-connection powers a specific role (e.g. pin `world-generator` to a
-  particular creative model).
+no JSON files, no env vars. A connection bundles a provider kind, an
+endpoint, a credential, and the model list discovered from that
+endpoint. The user picks which connection powers each tier
+(`fast`/`smart`/`creative`) and, optionally, which connection powers a
+specific role (e.g. pin `world-generator` to a particular creative
+model).
 
 There are three connection kinds in v1:
 

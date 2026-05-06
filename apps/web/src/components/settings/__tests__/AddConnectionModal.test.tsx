@@ -188,6 +188,77 @@ describe("AddConnectionModal", () => {
     expect(screen.getByRole("button", { name: /^add$/i })).toBeDisabled();
   });
 
+  it("persists resolvedBaseUrl over user input for openai-compatible", async () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+
+    // Switch to openai-compatible
+    const kindSelect = screen.getAllByRole("combobox")[0];
+    fireEvent.change(kindSelect, { target: { value: "openai-compatible" } });
+
+    fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
+      target: { value: "Gateway" },
+    });
+    // User pastes the bare host — discovery will succeed at /v1/models so
+    // the saved baseUrl should be promoted to host + /v1.
+    fireEvent.change(screen.getByPlaceholderText(/api\.proto-labs/i), {
+      target: { value: "https://gateway.example" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/sk-/i), {
+      target: { value: "sk-gw" },
+    });
+
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        models: ["llama-3.3-70b"],
+        capabilities: {},
+        resolvedBaseUrl: "https://gateway.example/v1",
+      })
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+    await waitFor(() => expect(screen.getByText(/1 model found/i)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    const submitted = onSubmit.mock.calls[0][0] as Connection;
+    if (submitted.kind === "openai-compatible") {
+      // The saved baseUrl is the resolver's promoted path, not the user's
+      // raw input — otherwise the OpenAI SDK would route /chat/completions
+      // to the bare host and miss the /v1 prefix.
+      expect(submitted.baseUrl).toBe("https://gateway.example/v1");
+    }
+  });
+
+  it("falls back to user input when no resolvedBaseUrl is returned", async () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+
+    const kindSelect = screen.getAllByRole("combobox")[0];
+    fireEvent.change(kindSelect, { target: { value: "openai-compatible" } });
+
+    fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
+      target: { value: "Gateway" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/api\.proto-labs/i), {
+      target: { value: "https://gateway.example/v1" },
+    });
+
+    // Older server response without resolvedBaseUrl — should keep user input.
+    mockFetch.mockResolvedValueOnce(jsonResponse({ models: ["llama-3.3-70b"], capabilities: {} }));
+
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+    await waitFor(() => expect(screen.getByText(/1 model found/i)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+
+    const submitted = onSubmit.mock.calls[0][0] as Connection;
+    if (submitted.kind === "openai-compatible") {
+      expect(submitted.baseUrl).toBe("https://gateway.example/v1");
+    }
+  });
+
   it("pre-fills fields when editing an existing connection", () => {
     const onSubmit = vi.fn();
     const existing: Connection = {
@@ -208,5 +279,65 @@ describe("AddConnectionModal", () => {
     expect(screen.getByText(/2 models found/i)).toBeInTheDocument();
     // Save button label is "Save", not "Add"
     expect(screen.getByRole("button", { name: /^save$/i })).toBeInTheDocument();
+  });
+
+  it("preserves apiKeyRef when editing a ref-backed connection", () => {
+    const onSubmit = vi.fn();
+    // No plaintext apiKey — credential lives behind apiKeyRef. The schema
+    // allows this for anthropic / openai-compatible. Without preservation
+    // the save path silently drops the ref and persists an unusable conn.
+    const existing: Connection = {
+      id: "c1",
+      kind: "openai-compatible",
+      name: "Vault Gateway",
+      baseUrl: "https://gateway.example/v1",
+      apiKeyRef: "vault://kv/llm/gateway",
+      availableModels: ["llama-3.3-70b"],
+      enabled: true,
+    };
+    render(
+      <AddConnectionModal open={true} onClose={() => {}} editing={existing} onSubmit={onSubmit} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    const submitted = onSubmit.mock.calls[0][0] as Connection;
+    if (submitted.kind === "openai-compatible") {
+      expect(submitted.apiKeyRef).toBe("vault://kv/llm/gateway");
+      expect(submitted.apiKey).toBeUndefined();
+    }
+  });
+
+  it("drops apiKeyRef in favor of a plaintext apiKey entered during edit", async () => {
+    const onSubmit = vi.fn();
+    const existing: Connection = {
+      id: "c1",
+      kind: "anthropic",
+      name: "Vault Anthropic",
+      apiKeyRef: "vault://kv/anthropic",
+      availableModels: ["claude-opus-4-7"],
+      enabled: true,
+    };
+    render(
+      <AddConnectionModal open={true} onClose={() => {}} editing={existing} onSubmit={onSubmit} />
+    );
+
+    // User pastes a plaintext key — schema docs: "ignored if apiKey is set",
+    // so the saved connection should carry apiKey only and drop the ref.
+    fireEvent.change(screen.getByPlaceholderText(/sk-/i), {
+      target: { value: "sk-new" },
+    });
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ models: ["claude-opus-4-7"], capabilities: {} })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+    await waitFor(() => expect(screen.getByText(/1 model found/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    const submitted = onSubmit.mock.calls[0][0] as Connection;
+    if (submitted.kind === "anthropic") {
+      expect(submitted.apiKey).toBe("sk-new");
+      expect(submitted.apiKeyRef).toBeUndefined();
+    }
   });
 });

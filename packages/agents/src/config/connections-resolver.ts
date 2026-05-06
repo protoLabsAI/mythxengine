@@ -108,14 +108,48 @@ export function saveConnectionsConfig(config: ConnectionsConfig): void {
   // the same directory (so the rename is on the same filesystem and
   // therefore atomic), chmod it owner-only, then rename into place.
   // Mirror file contains API keys — 0o600 / 0o700 perms throughout.
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  // The mkdirSync `mode` only applies to directories actually created by
+  // this call. In the common case where RPG_MCP_DATA_DIR already exists
+  // (e.g. the user pre-created it), the file would otherwise live under
+  // whatever permissions that pre-existing dir happened to have. Force
+  // 0o700 on the dir + 0o600 on the file after the rename so the
+  // guarantee holds on every save, not only first-create.
+  const dir = dirname(path);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    chmodSync(dir, 0o700);
+  } catch {
+    // chmod can fail on platforms that don't support POSIX modes (Windows);
+    // tolerate that — the file-level chmod below still gives us the most
+    // important protection.
+  }
   const tmpPath = `${path}.tmp-${process.pid}-${Date.now()}`;
   writeFileSync(tmpPath, JSON.stringify(validated, null, 2), {
     encoding: "utf-8",
     mode: 0o600,
   });
-  chmodSync(tmpPath, 0o600);
+  // writeFileSync above already supplies mode 0o600, but umask can mask
+  // bits off — chmodSync re-asserts the floor. Tolerate failure here so a
+  // non-POSIX FS can't turn permission hardening into a write failure
+  // before the atomic rename even runs.
+  try {
+    chmodSync(tmpPath, 0o600);
+  } catch {
+    // The post-rename chmod below has the same tolerance; either layer
+    // failing only weakens permissions, never integrity.
+  }
   renameSync(tmpPath, path);
+  // renameSync preserves the source's mode, but make this explicit — if
+  // a future writer leaves a different mode on the tmp file, we still
+  // land on 0o600 here. Tolerate failure: the rename has already
+  // committed the data, so a chmod error must NOT make the save look
+  // failed (the cache would also stay stale and diverge from disk).
+  try {
+    chmodSync(path, 0o600);
+  } catch {
+    // non-POSIX FS or chmod-restricted env — data is already atomically
+    // persisted; the worst case is broader-than-intended permissions.
+  }
   cachedConfig = validated;
 }
 

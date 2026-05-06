@@ -9,7 +9,7 @@ rationale and the AionUi-derived `IProvider` model, see
 
 ## High-level shape
 
-```
+```text
                      ┌──────────────────────────┐
                      │ User (settings overlay)  │
                      │ Connections + Assignment │
@@ -140,7 +140,7 @@ throw with a 503-mappable message rather than constructing a dead client.
 
 ## Resolution chain
 
-```
+```text
 resolveModelForRole(role, options?) → ResolvedModel
 │
 ├─ Step 1: assignment.roles[role]
@@ -267,8 +267,9 @@ The same file also has effects for `credentials`, `imagegen`, and
   — fixed during PR #361 review).
 - `auth.type === "none"` → throw with a `[ai-provider] No <provider>
 credential ...` message. The chat / world-gen / etc. routes map any
-  `[ai-provider] No `, `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` mention
-  to HTTP 503 so the client can show a credential-error UI.
+  match against the `[ai-provider] No ...` prefix or `ANTHROPIC_API_KEY`
+  / `OPENAI_API_KEY` mention to HTTP 503 so the client can show a
+  credential-error UI.
 
 ### LangChain — `getModelForRole(role, options?)` in `packages/agents/src/config/llm-config.ts`
 

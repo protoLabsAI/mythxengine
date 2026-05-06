@@ -53,6 +53,11 @@ type FetchState =
       status: "ok";
       models: string[];
       capabilities: Record<string, ModelCapability[]>;
+      // The base URL the SDK should hit. For openai-compatible this can
+      // differ from the user's input — discovery may have succeeded at
+      // `${input}/v1/models` so the SDK base must be `${input}/v1`,
+      // not the bare host.
+      resolvedBaseUrl?: string;
     }
   | { status: "error"; message: string };
 
@@ -73,6 +78,11 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
   const [oauthSource, setOauthSource] = React.useState<OAuthSource | "">("");
   const [showKey, setShowKey] = React.useState(false);
   const [fetch, setFetch] = React.useState<FetchState>({ status: "idle" });
+  // Schema-allowed indirection for credentials. We don't expose this in the
+  // form (no secret-store UI in v1), but if the user opens an existing
+  // ref-backed connection and clicks Save we must round-trip the value
+  // instead of silently stripping it.
+  const [editingApiKeyRef, setEditingApiKeyRef] = React.useState<string | undefined>(undefined);
   // Fingerprint of the inputs that were live during the last successful
   // `fetch`. If any provider-defining field changes after a successful
   // fetch, the live fingerprint diverges from this and Save re-locks —
@@ -95,6 +105,9 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
       setApiKey("apiKey" in editing && editing.apiKey ? editing.apiKey : "");
       setOauthSource(
         editing.kind === "anthropic-oauth" && editing.oauthSource ? editing.oauthSource : ""
+      );
+      setEditingApiKeyRef(
+        "apiKeyRef" in editing && editing.apiKeyRef ? editing.apiKeyRef : undefined
       );
       setFetch(
         editing.availableModels.length > 0
@@ -121,6 +134,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
       setOauthSource("");
       setFetch({ status: "idle" });
       setFetchedFingerprint(null);
+      setEditingApiKeyRef(undefined);
     }
     setShowKey(false);
   }, [open, editing]);
@@ -163,7 +177,11 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         body: JSON.stringify(body),
       });
       const data = (await res.json()) as
-        | { models: string[]; capabilities: Record<string, ModelCapability[]> }
+        | {
+            models: string[];
+            capabilities: Record<string, ModelCapability[]>;
+            resolvedBaseUrl?: string;
+          }
         | { error: string };
       if (!res.ok || "error" in data) {
         setFetch({
@@ -177,6 +195,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         status: "ok",
         models: data.models,
         capabilities: data.capabilities,
+        resolvedBaseUrl: data.resolvedBaseUrl,
       });
       setFetchedFingerprint(fingerprint);
     } catch (err) {
@@ -195,6 +214,11 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
     const enabled = editing?.enabled ?? true;
     const trimmedBase = baseUrl.trim() || undefined;
     const trimmedKey = apiKey.trim() || undefined;
+    // Schema docs: apiKeyRef is "ignored if apiKey is set", so a plaintext
+    // entry takes precedence and we drop the ref. With no plaintext entry,
+    // round-trip the editing value so opening + saving a ref-backed
+    // connection doesn't silently strip its credential.
+    const preservedApiKeyRef = trimmedKey ? undefined : editingApiKeyRef;
 
     let connection: Connection;
     if (kind === "anthropic-oauth") {
@@ -210,13 +234,19 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         ...(builtin ? { builtin } : {}),
       };
     } else if (kind === "openai-compatible") {
-      // baseUrl required for this kind; canSave gates this
+      // baseUrl required for this kind; canSave gates this.
+      // Prefer the resolver's `resolvedBaseUrl` over the user's raw input —
+      // discovery may have auto-fixed e.g. `https://gateway.example` →
+      // `https://gateway.example/v1`. Saving the bare host would route
+      // inference to `/chat/completions` instead of `/v1/chat/completions`.
+      const persistedBase = fetch.resolvedBaseUrl ?? trimmedBase ?? "";
       connection = {
         id,
         kind: "openai-compatible",
         name: name.trim(),
-        baseUrl: trimmedBase ?? "",
+        baseUrl: persistedBase,
         apiKey: trimmedKey,
+        ...(preservedApiKeyRef ? { apiKeyRef: preservedApiKeyRef } : {}),
         availableModels: fetch.models,
         modelCapabilities: fetch.capabilities,
         enabled,
@@ -229,6 +259,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         name: name.trim(),
         baseUrl: trimmedBase,
         apiKey: trimmedKey,
+        ...(preservedApiKeyRef ? { apiKeyRef: preservedApiKeyRef } : {}),
         availableModels: fetch.models,
         modelCapabilities: fetch.capabilities,
         enabled,

@@ -20,6 +20,7 @@
 import { streamText, stepCountIs, convertToModelMessages } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
 import { getModel } from "@/lib/ai-provider";
+import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
@@ -111,11 +112,7 @@ export async function POST(req: Request) {
     console.error("[/api/chat/world-gen] Error:", error);
 
     const message = error instanceof Error ? error.message : "Unknown error";
-    const isCredentialError =
-      message.startsWith("[ai-provider] No ") ||
-      message.includes("ANTHROPIC_API_KEY") ||
-      message.includes("OPENAI_API_KEY");
-    const status = isCredentialError ? 503 : 500;
+    const status = isCredentialResolutionError(message) ? 503 : 500;
 
     return new Response(JSON.stringify({ error: message }), {
       status,

@@ -27,6 +27,7 @@
 import { streamText, stepCountIs, convertToModelMessages } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
 import { getModel } from "@/lib/ai-provider";
+import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
@@ -762,14 +763,9 @@ export async function POST(req: Request) {
     console.error("[/api/chat] Error:", error);
 
     const message = error instanceof Error ? error.message : "Unknown error";
-    // Map any provider's missing-credential error to 503. ai-provider throws
-    // with a "[ai-provider] No ..." prefix; older code paths may surface
-    // upstream error strings that mention env var names directly.
-    const isCredentialError =
-      message.startsWith("[ai-provider] No ") ||
-      message.includes("ANTHROPIC_API_KEY") ||
-      message.includes("OPENAI_API_KEY");
-    const status = isCredentialError ? 503 : 500;
+    // Map any provider's missing-credential error to 503 so the client can
+    // prompt the user to add a Connection. See credential-error.ts.
+    const status = isCredentialResolutionError(message) ? 503 : 500;
 
     return new Response(JSON.stringify({ error: message }), {
       status,
