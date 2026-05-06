@@ -27,6 +27,7 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+.env.staging
 llm-config.json
 # Runtime secrets baked into the desktop build (Langfuse keys, demo
 # gateway API key, etc). Local file is written by hand for dev; CI

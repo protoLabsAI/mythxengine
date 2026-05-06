@@ -1,0 +1,121 @@
+# docker-compose.staging.yml — local production-like staging stack
+#
+# Runs the full application in production mode for pre-ship testing.
+# MongoDB is intentionally omitted — the web app uses SQLite and imagegen
+# uploads via the web app's HTTP API (no direct DB connection).
+#
+# Quick start:
+#   ./scripts/staging.sh
+#
+# Manual:
+#   cp .env.staging.example .env.staging
+#   $EDITOR .env.staging
+#   docker compose -f docker-compose.staging.yml --env-file .env.staging up --build
+#
+# With Cloudflare Tunnel (exposes demo.mythxengine.com):
+#   ./scripts/staging.sh --profile tunnel
+
+version: "3.8"
+
+services:
+  # ── Next.js web app (production build) ──────────────────────────────────────
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mythxengine-web:staging
+    container_name: mythx-staging-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - RPG_MCP_DATA_DIR=/data
+      - MYTHX_DB_PATH=/data/mythx.db
+      - PAYLOAD_SECRET=${PAYLOAD_SECRET}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - SERVICE_AUTH_TOKEN=${SERVICE_AUTH_TOKEN:-staging-service-token}
+      - LANGGRAPH_DEPLOYMENT_URL=${LANGGRAPH_DEPLOYMENT_URL:-}
+      # Imagegen runs as a separate container in staging
+      - IMAGEGEN_SIDECAR=true
+      # LiteLLM gateway (optional — imagegen falls back to direct pixelgen)
+      - IMAGE_API_URL=${IMAGE_API_URL:-}
+      - IMAGE_MODEL=${IMAGE_MODEL:-pixel-art}
+      - IMAGE_API_KEY=${IMAGE_API_KEY:-}
+      # Feature flags
+      - NEXT_PUBLIC_FEATURE_WORLD_GEN=${NEXT_PUBLIC_FEATURE_WORLD_GEN:-true}
+      - NEXT_PUBLIC_FEATURE_CHAT=${NEXT_PUBLIC_FEATURE_CHAT:-true}
+      - NEXT_PUBLIC_FEATURE_DEV=${NEXT_PUBLIC_FEATURE_DEV:-true}
+      - NEXT_PUBLIC_FEATURE_MULTIPLAYER=${NEXT_PUBLIC_FEATURE_MULTIPLAYER:-true}
+    volumes:
+      - staging_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    networks:
+      - staging
+
+  # ── Imagegen sidecar (WebSocket → pixelgen/gateway bridge) ──────────────────
+  # Only needed if you're testing image generation.
+  # Connects back to the web container via the staging bridge network.
+  imagegen:
+    build:
+      context: ./services/imagegen
+      dockerfile: Dockerfile
+    container_name: mythx-staging-imagegen
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_started
+    environment:
+      # Use service name — not localhost — since we're on a bridge network
+      - WS_URL=ws://web:3000/ws/service/imagegen
+      - PAYLOAD_URL=http://web:3000
+      - SERVICE_AUTH_TOKEN=${SERVICE_AUTH_TOKEN:-staging-service-token}
+      - PIXELGEN_URL=${PIXELGEN_URL:-http://localhost:7863}
+      - IMAGE_API_URL=${IMAGE_API_URL:-}
+      - IMAGE_MODEL=${IMAGE_MODEL:-pixel-art}
+      - IMAGE_API_KEY=${IMAGE_API_KEY:-}
+      - MAX_QUEUE_SIZE=${MAX_QUEUE_SIZE:-5}
+    networks:
+      - staging
+    profiles:
+      - imagegen
+
+  # ── Cloudflare Tunnel (demo.mythxengine.com) ─────────────────────────────────
+  # Exposes the staging web app externally, locked behind Cloudflare Access.
+  #
+  # One-time setup in the Cloudflare dashboard:
+  #   1. Zero Trust → Networks → Tunnels → Create tunnel → name: "mythx-staging"
+  #   2. Public hostname: demo.mythxengine.com → Service: http://web:3000
+  #   3. Copy the tunnel token → paste into CLOUDFLARE_TUNNEL_TOKEN in .env.staging
+  #   4. Zero Trust → Access → Applications → Add app → Self-hosted
+  #      Domain: demo.mythxengine.com → Add an email or OTP policy
+  #
+  # Start with: ./scripts/staging.sh --profile tunnel
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: mythx-staging-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      web:
+        condition: service_started
+    networks:
+      - staging
+    profiles:
+      - tunnel
+
+volumes:
+  staging_data:
+
+networks:
+  staging:
+    driver: bridge
