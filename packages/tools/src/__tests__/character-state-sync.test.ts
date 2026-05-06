@@ -312,6 +312,22 @@ describe("use_item CHARACTER_UPDATED emission", () => {
     expect(payload.character?.hp).toBe(8); // 5 + 3 healing
   });
 
+  it("does NOT emit CHARACTER_UPDATED when target is already at max HP", async () => {
+    // Healing potion drunk while at full HP — actualHealing computes
+    // to 0, so the snapshot is identical to current client state.
+    // Emitting CHARACTER_UPDATED would be a pure no-op event.
+    const session = sessionWithHealingPotion();
+    session.characters.hero.hp.current = session.characters.hero.hp.max;
+    const { ctx, publishedEvents } = createMockContext(session);
+
+    await useItemTool.handler({ sessionId: "s1", characterId: "hero", itemId: "potion-1" }, ctx);
+
+    expect(publishedEvents.find((p) => p.event.type === "CHARACTER_UPDATED")).toBeUndefined();
+    // Inventory still mutated — uses decremented, item potentially
+    // removed — so ITEM_USED still fires.
+    expect(publishedEvents.find((p) => p.event.type === "ITEM_USED")).toBeDefined();
+  });
+
   it("does NOT emit CHARACTER_UPDATED for non-healing items (inventory channel only)", async () => {
     const session = createMockSession("s1");
     // Itemized inventory carrying a narrative-effect consumable —

@@ -277,7 +277,12 @@ export const useItemTool = defineSharedTool({
     // inventory surface, the right fix is to extend the snapshot
     // shape, not to re-emit per-character.
     // See docs/audits/chat-flow-audit.md §2.1 + §7.
-    if (effectResult.type === "healing") {
+    // Tighter than `type === "healing"` — when the target is already
+    // at max HP, the heal computes `actualHealing = 0` and the
+    // snapshot is byte-for-byte identical to the prior state. Skip
+    // those too so a "drink potion at full HP" doesn't push a no-op
+    // CHARACTER_UPDATED.
+    if (effectResult.type === "healing" && (effectResult.healAmount ?? 0) > 0) {
       emitCharacterUpdatedFor(
         ctx.eventBus,
         input.sessionId,
