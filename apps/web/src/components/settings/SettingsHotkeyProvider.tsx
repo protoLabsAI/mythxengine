@@ -24,7 +24,9 @@ export interface SettingsHotkeyProviderProps {
 
 interface SettingsHotkeyContextValue {
   /** Open the settings overlay */
-  openSettings: (initialTab?: "display" | "audio" | "session" | "ai" | "imagegen" | "dev") => void;
+  openSettings: (
+    initialTab?: "display" | "audio" | "session" | "imagegen" | "dev" | "connections" | "assignment"
+  ) => void;
   /** Close the settings overlay */
   closeSettings: () => void;
   /** Whether settings overlay is open */
@@ -65,7 +67,7 @@ export function SettingsHotkeyProvider({
 }: SettingsHotkeyProviderProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [initialTab, setInitialTab] = React.useState<
-    "display" | "audio" | "session" | "ai" | "imagegen" | "dev"
+    "display" | "audio" | "session" | "imagegen" | "dev" | "connections" | "assignment"
   >("display");
   const settingsSnapshotRef = React.useRef<typeof settings | null>(null);
 
@@ -74,12 +76,11 @@ export function SettingsHotkeyProvider({
 
   // Open settings handler — snapshot current settings for Cancel restore
   const openSettings = React.useCallback(
-    (tab?: "display" | "audio" | "session" | "ai" | "imagegen" | "dev") => {
+    (tab?: "display" | "audio" | "session" | "imagegen" | "dev" | "connections" | "assignment") => {
       if (tab) setInitialTab(tab);
       settingsSnapshotRef.current = {
         display: { ...settings.display },
         audio: { ...settings.audio },
-        ai: { ...settings.ai },
         imageGen: { ...settings.imageGen },
         dev: { ...settings.dev },
         llm: settings.llm,
@@ -142,11 +143,10 @@ export function SettingsHotkeyProvider({
   // No role-based gating — the desktop build is the developer surface
   // (gated by NEXT_PUBLIC_FEATURE_DEV at the menu level), and the
   // future user-test web variant will rely on the FEATURE_DEV flag
-  // rather than Payload roles. AI Config + Image Gen + Dev are always
-  // visible here; we only honor an explicit `hiddenTabs` override
-  // passed in by the caller.
+  // rather than Payload roles. All sections are visible here; we only
+  // honor an explicit `hiddenTabs` override passed in by the caller.
   const hiddenTabs = React.useMemo<
-    Array<"display" | "audio" | "session" | "ai" | "imagegen" | "dev">
+    Array<"display" | "audio" | "session" | "imagegen" | "dev" | "connections" | "assignment">
   >(() => [], []);
 
   const contextValue = React.useMemo<SettingsHotkeyContextValue>(

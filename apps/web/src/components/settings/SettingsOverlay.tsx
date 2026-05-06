@@ -9,7 +9,6 @@ import { PixelTabs, PixelTabPanel } from "@/components/ui/pixel-tabs";
 import { DisplayTab, type DisplaySettings, defaultDisplaySettings } from "./tabs/DisplayTab";
 import { AudioTab, type AudioSettings, defaultAudioSettings } from "./tabs/AudioTab";
 import { SessionTab, type SessionInfo } from "./tabs/SessionTab";
-import { AIConfigTab, type AISettings, defaultAISettings } from "./tabs/AIConfigTab";
 import { ImageGenTab, type ImageGenSettings, defaultImageGenSettings } from "./tabs/ImageGenTab";
 import { DevTab, type DevSettings, defaultDevSettings } from "./tabs/DevTab";
 import { ConnectionsTab } from "./tabs/ConnectionsTab";
@@ -24,12 +23,13 @@ import type { Connection, ConnectionHealth } from "@mythxengine/agents/config";
 import { applyProbedHealth, probedIdentityFor } from "@/lib/connections/apply-probed-health";
 
 /**
- * Combined settings state
+ * Combined settings state. The legacy `ai` slice (single API key + model
+ * override) is gone — Connections + Assignment cover its functionality
+ * with multi-provider granularity.
  */
 export interface SettingsState {
   display: DisplaySettings;
   audio: AudioSettings;
-  ai: AISettings;
   imageGen: ImageGenSettings;
   dev: DevSettings;
   llm: LLMConnectionsSettings;
@@ -39,11 +39,10 @@ export type TabId =
   | "display"
   | "audio"
   | "session"
-  | "ai"
-  | "imagegen"
-  | "dev"
   | "connections"
-  | "assignment";
+  | "assignment"
+  | "imagegen"
+  | "dev";
 
 export interface SettingsOverlayProps {
   /** Whether the overlay is open */
@@ -52,7 +51,7 @@ export interface SettingsOverlayProps {
   onClose: () => void;
   /** Initial tab to show */
   initialTab?: TabId;
-  /** Current settings (for display, audio, ai tabs) */
+  /** Current settings (for display, audio, imagegen, dev) */
   settings?: Partial<SettingsState>;
   /** Called when settings are saved */
   onSave?: (settings: SettingsState) => void;
@@ -64,7 +63,7 @@ export interface SettingsOverlayProps {
   onResetDefaults?: () => void;
   /** Whether audio is available */
   audioAvailable?: boolean;
-  /** Tabs to hide (e.g., ["ai"] for non-admin users) */
+  /** Tabs to hide */
   hiddenTabs?: TabId[];
   /** Called on display setting changes for live preview (theme, effects, etc.) */
   onPreviewDisplay?: (display: DisplaySettings) => void;
@@ -72,22 +71,21 @@ export interface SettingsOverlayProps {
   className?: string;
 }
 
+// Order grouped: presentation (display, audio, session) → LLM (connections,
+// assignment) → other systems (imagegen) → dev tools last. Audio is hidden
+// until the audio system is wired up.
 const TABS = [
   { id: "display", label: "DISPLAY", icon: "🎨" },
-  // { id: "audio", label: "AUDIO", icon: "🔊" }, // hidden — audio not wired up yet
+  // { id: "audio", label: "AUDIO", icon: "🔊" },
   { id: "session", label: "SESSION", icon: "💾" },
-  { id: "ai", label: "AI CONFIG", icon: "🤖" },
-  { id: "imagegen", label: "IMAGE GEN", icon: "🖼️" },
   { id: "connections", label: "CONNECTIONS", icon: "🔗" },
   { id: "assignment", label: "ASSIGNMENT", icon: "🎯" },
+  { id: "imagegen", label: "IMAGE GEN", icon: "🖼️" },
   { id: "dev", label: "DEV", icon: "🛠️" },
 ] as const;
 
 /**
- * SettingsOverlay - Main settings modal with tabbed navigation
- *
- * A comprehensive settings panel covering display, audio, session management,
- * and AI configuration with pixel-perfect retro game styling.
+ * SettingsOverlay - Main settings modal with vertical sidebar tabs
  *
  * @example
  * ```tsx
@@ -120,19 +118,21 @@ export function SettingsOverlay({
     [hiddenTabs]
   );
 
-  // Ensure initial tab is visible, fallback to first visible tab
+  // Ensure initial tab is actually rendered. Checks visibility in `TABS`
+  // — not just `hiddenTabs` — so a TabId like "audio" (still in the union
+  // but commented out of TABS) falls through to the first visible tab
+  // instead of leaving the sidebar with no selected button.
   const safeInitialTab = React.useMemo(() => {
-    if (hiddenTabs.includes(initialTab)) {
+    if (!visibleTabs.some((t) => t.id === initialTab)) {
       return visibleTabs[0]?.id ?? "display";
     }
     return initialTab;
-  }, [initialTab, hiddenTabs, visibleTabs]);
+  }, [initialTab, visibleTabs]);
 
   const [activeTab, setActiveTab] = React.useState<string>(safeInitialTab);
   const [localSettings, setLocalSettings] = React.useState<SettingsState>({
     display: initialSettings?.display ?? defaultDisplaySettings,
     audio: initialSettings?.audio ?? defaultAudioSettings,
-    ai: initialSettings?.ai ?? defaultAISettings,
     imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
     dev: initialSettings?.dev ?? defaultDevSettings,
     llm: initialSettings?.llm ?? defaultLLMSettings,
@@ -144,7 +144,6 @@ export function SettingsOverlay({
       setLocalSettings({
         display: initialSettings.display ?? defaultDisplaySettings,
         audio: initialSettings.audio ?? defaultAudioSettings,
-        ai: initialSettings.ai ?? defaultAISettings,
         imageGen: initialSettings.imageGen ?? defaultImageGenSettings,
         dev: initialSettings.dev ?? defaultDevSettings,
         llm: initialSettings.llm ?? defaultLLMSettings,
@@ -179,7 +178,6 @@ export function SettingsOverlay({
     setLocalSettings({
       display: initialSettings?.display ?? defaultDisplaySettings,
       audio: initialSettings?.audio ?? defaultAudioSettings,
-      ai: initialSettings?.ai ?? defaultAISettings,
       imageGen: initialSettings?.imageGen ?? defaultImageGenSettings,
       dev: initialSettings?.dev ?? defaultDevSettings,
       llm: initialSettings?.llm ?? defaultLLMSettings,
@@ -196,7 +194,10 @@ export function SettingsOverlay({
       closeOnOverlayClick={false}
       className={cn(
         "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
-        "w-full max-w-lg mx-4",
+        // Wider than the previous max-w-lg — vertical sidebar takes ~160px
+        // and we want at least ~480px of content area for the heaviest
+        // tabs (Connections list, Assignment dropdowns).
+        "w-full max-w-3xl mx-4",
         className
       )}
     >
@@ -208,90 +209,84 @@ export function SettingsOverlay({
           </h2>
         </div>
 
-        {/* Tabs */}
-        <PixelTabs
-          tabs={visibleTabs.map((t) => ({ ...t }))}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          pixelFont
-        />
+        {/* Body — vertical sidebar tabs + scrollable content panel */}
+        <div className="flex h-[480px] max-h-[70vh]">
+          <PixelTabs
+            tabs={visibleTabs.map((t) => ({ ...t }))}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            orientation="vertical"
+            pixelFont
+            className="w-44 shrink-0"
+          />
 
-        {/* Content */}
-        <ScrollArea variant="pixel" className="h-[400px] max-h-[60vh]">
-          <div className="p-4">
-            {!hiddenTabs.includes("display") && (
-              <PixelTabPanel id="display" activeTab={activeTab}>
-                <DisplayTab
-                  settings={localSettings.display}
-                  onChange={(display) => {
-                    setLocalSettings((s) => ({ ...s, display }));
-                    onPreviewDisplay?.(display);
-                  }}
-                />
-              </PixelTabPanel>
-            )}
+          <ScrollArea variant="pixel" className="flex-1 min-w-0">
+            <div className="p-4">
+              {!hiddenTabs.includes("display") && (
+                <PixelTabPanel id="display" activeTab={activeTab}>
+                  <DisplayTab
+                    settings={localSettings.display}
+                    onChange={(display) => {
+                      setLocalSettings((s) => ({ ...s, display }));
+                      onPreviewDisplay?.(display);
+                    }}
+                  />
+                </PixelTabPanel>
+              )}
 
-            {!hiddenTabs.includes("audio") && (
-              <PixelTabPanel id="audio" activeTab={activeTab}>
-                <AudioTab
-                  settings={localSettings.audio}
-                  onChange={(audio) => setLocalSettings((s) => ({ ...s, audio }))}
-                  audioAvailable={audioAvailable}
-                />
-              </PixelTabPanel>
-            )}
+              {!hiddenTabs.includes("audio") && (
+                <PixelTabPanel id="audio" activeTab={activeTab}>
+                  <AudioTab
+                    settings={localSettings.audio}
+                    onChange={(audio) => setLocalSettings((s) => ({ ...s, audio }))}
+                    audioAvailable={audioAvailable}
+                  />
+                </PixelTabPanel>
+              )}
 
-            {!hiddenTabs.includes("session") && (
-              <PixelTabPanel id="session" activeTab={activeTab}>
-                <SessionTab
-                  sessionInfo={sessionInfo}
-                  onClearData={onClearData ?? (() => {})}
-                  onExportData={onExportData ?? (() => {})}
-                  onResetDefaults={onResetDefaults ?? (() => {})}
-                />
-              </PixelTabPanel>
-            )}
+              {!hiddenTabs.includes("session") && (
+                <PixelTabPanel id="session" activeTab={activeTab}>
+                  <SessionTab
+                    sessionInfo={sessionInfo}
+                    onClearData={onClearData ?? (() => {})}
+                    onExportData={onExportData ?? (() => {})}
+                    onResetDefaults={onResetDefaults ?? (() => {})}
+                  />
+                </PixelTabPanel>
+              )}
 
-            {!hiddenTabs.includes("ai") && (
-              <PixelTabPanel id="ai" activeTab={activeTab}>
-                <AIConfigTab
-                  settings={localSettings.ai}
-                  onChange={(ai) => setLocalSettings((s) => ({ ...s, ai }))}
-                />
-              </PixelTabPanel>
-            )}
+              {!hiddenTabs.includes("connections") && (
+                <PixelTabPanel id="connections" activeTab={activeTab}>
+                  <ConnectionsTabContainer />
+                </PixelTabPanel>
+              )}
 
-            {!hiddenTabs.includes("imagegen") && (
-              <PixelTabPanel id="imagegen" activeTab={activeTab}>
-                <ImageGenTab
-                  settings={localSettings.imageGen}
-                  onChange={(imageGen) => setLocalSettings((s) => ({ ...s, imageGen }))}
-                />
-              </PixelTabPanel>
-            )}
+              {!hiddenTabs.includes("assignment") && (
+                <PixelTabPanel id="assignment" activeTab={activeTab}>
+                  <AssignmentTabContainer />
+                </PixelTabPanel>
+              )}
 
-            {!hiddenTabs.includes("dev") && (
-              <PixelTabPanel id="dev" activeTab={activeTab}>
-                <DevTab
-                  settings={localSettings.dev}
-                  onChange={(dev) => setLocalSettings((s) => ({ ...s, dev }))}
-                />
-              </PixelTabPanel>
-            )}
+              {!hiddenTabs.includes("imagegen") && (
+                <PixelTabPanel id="imagegen" activeTab={activeTab}>
+                  <ImageGenTab
+                    settings={localSettings.imageGen}
+                    onChange={(imageGen) => setLocalSettings((s) => ({ ...s, imageGen }))}
+                  />
+                </PixelTabPanel>
+              )}
 
-            {!hiddenTabs.includes("connections") && (
-              <PixelTabPanel id="connections" activeTab={activeTab}>
-                <ConnectionsTabContainer />
-              </PixelTabPanel>
-            )}
-
-            {!hiddenTabs.includes("assignment") && (
-              <PixelTabPanel id="assignment" activeTab={activeTab}>
-                <AssignmentTabContainer />
-              </PixelTabPanel>
-            )}
-          </div>
-        </ScrollArea>
+              {!hiddenTabs.includes("dev") && (
+                <PixelTabPanel id="dev" activeTab={activeTab}>
+                  <DevTab
+                    settings={localSettings.dev}
+                    onChange={(dev) => setLocalSettings((s) => ({ ...s, dev }))}
+                  />
+                </PixelTabPanel>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
 
         {/* Footer */}
         <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-between bg-[var(--background)]/50">
@@ -316,7 +311,6 @@ export function SettingsOverlay({
 export const defaultSettings: SettingsState = {
   display: defaultDisplaySettings,
   audio: defaultAudioSettings,
-  ai: defaultAISettings,
   imageGen: defaultImageGenSettings,
   dev: defaultDevSettings,
   llm: defaultLLMSettings,
