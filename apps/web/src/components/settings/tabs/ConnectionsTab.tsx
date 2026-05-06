@@ -51,7 +51,10 @@ function HealthBadge({ health, testing }: { health?: ConnectionHealth; testing: 
   if (health.status === "fail") {
     return (
       <span
-        className="text-xs text-red-400 font-pixel truncate max-w-[12rem]"
+        // inline-block + align-bottom so max-w-[12rem] + truncate actually
+        // bite — a plain inline span ignores width constraints and would
+        // expand the row instead of falling back to the title tooltip.
+        className="inline-block max-w-[12rem] truncate align-bottom text-xs text-red-400 font-pixel"
         title={health.error ?? undefined}
         aria-label={`Failed: ${health.error ?? "unknown error"}`}
       >

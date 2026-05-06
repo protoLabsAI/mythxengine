@@ -143,8 +143,14 @@ export interface SettingsContextValue {
   updateImageGen: (updates: Partial<ImageGenSettings>) => void;
   /** Update developer settings (telemetry toggle, etc.) */
   updateDev: (updates: Partial<DevSettings>) => void;
-  /** Replace the connections list. */
-  setConnections: (connections: Connection[]) => void;
+  /**
+   * Replace the connections list. Accepts either a new array or a functional
+   * updater. Use the updater form when chaining off the latest state (e.g.
+   * inside an async health-check callback) — closing over `llm.connections`
+   * directly captures a snapshot from when the callback was scheduled and
+   * any concurrent edit gets clobbered when the async work resolves.
+   */
+  setConnections: (next: Connection[] | ((prev: Connection[]) => Connection[])) => void;
   /** Replace the per-tier/role assignment. */
   setAssignment: (assignment: TierRoleAssignment) => void;
   /** Update all settings at once */
@@ -458,9 +464,15 @@ export function SettingsProvider({
     }));
   }, []);
 
-  const setConnections = useCallback((connections: Connection[]) => {
-    setSettings((prev) => ({ ...prev, llm: { ...prev.llm, connections } }));
-  }, []);
+  const setConnections = useCallback(
+    (next: Connection[] | ((prev: Connection[]) => Connection[])) => {
+      setSettings((prev) => {
+        const nextConnections = typeof next === "function" ? next(prev.llm.connections) : next;
+        return { ...prev, llm: { ...prev.llm, connections: nextConnections } };
+      });
+    },
+    []
+  );
 
   const setAssignment = useCallback((assignment: TierRoleAssignment) => {
     setSettings((prev) => ({ ...prev, llm: { ...prev.llm, assignment } }));
@@ -601,7 +613,7 @@ export function useImageGenSettings(): ImageGenSettings {
  */
 export function useLLMConnectionsSettings(): {
   llm: LLMConnectionsSettings;
-  setConnections: (connections: Connection[]) => void;
+  setConnections: (next: Connection[] | ((prev: Connection[]) => Connection[])) => void;
   setAssignment: (assignment: TierRoleAssignment) => void;
 } {
   const ctx = useSettings();

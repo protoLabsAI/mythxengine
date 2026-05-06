@@ -381,48 +381,41 @@ function ConnectionsTabContainer() {
       if (conn.kind === "anthropic-oauth" && conn.oauthSource) {
         body.oauthSource = conn.oauthSource;
       }
+      // All three setConnections calls below use the functional-updater
+      // form so a concurrent edit (or a second in-flight test) can't be
+      // clobbered by the snapshot of `llm.connections` we captured when
+      // this callback was scheduled.
+      const writeHealth = (health: ConnectionHealth) => {
+        setConnections((prev) => prev.map((c) => (c.id === id ? { ...c, health } : c)));
+      };
       try {
         const res = await window.fetch("/api/config/llm/health", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
-        const data = (await res.json()) as ConnectionHealth | { error: string };
-        // The route returns 200 + structured `fail` for unhealthy connections;
-        // a 4xx means the request was malformed (e.g. schema rejected the
-        // body). Treat that as fail too.
-        if (!res.ok || "error" in data) {
-          const message = "error" in data ? data.error : `HTTP ${res.status}`;
-          setConnections(
-            llm.connections.map((c) =>
-              c.id === id
-                ? {
-                    ...c,
-                    health: { status: "fail", error: message, lastCheck: new Date().toISOString() },
-                  }
-                : c
-            )
-          );
+        // The route always returns 200 with a structured ConnectionHealth body
+        // (status: "ok" | "fail") when the probe ran. Non-200 is reserved for
+        // requests the handler couldn't even start (4xx schema rejection,
+        // malformed JSON). Don't conflate the two — a 200 fail body carries
+        // the latency we want to keep.
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+          writeHealth({
+            status: "fail",
+            error: errBody.error ?? `HTTP ${res.status}`,
+            lastCheck: new Date().toISOString(),
+          });
           return;
         }
-        setConnections(
-          llm.connections.map((c) => (c.id === id ? { ...c, health: data as ConnectionHealth } : c))
-        );
+        const health = (await res.json()) as ConnectionHealth;
+        writeHealth(health);
       } catch (err) {
-        setConnections(
-          llm.connections.map((c) =>
-            c.id === id
-              ? {
-                  ...c,
-                  health: {
-                    status: "fail",
-                    error: err instanceof Error ? err.message : String(err),
-                    lastCheck: new Date().toISOString(),
-                  },
-                }
-              : c
-          )
-        );
+        writeHealth({
+          status: "fail",
+          error: err instanceof Error ? err.message : String(err),
+          lastCheck: new Date().toISOString(),
+        });
       }
     },
     [llm.connections, setConnections]

@@ -59,13 +59,17 @@ describe("ConnectionsTab", () => {
   });
 
   it("calls onTest with the row id when the Test button is clicked, and toggles the testing badge", async () => {
-    let resolveOnTest: (() => void) | null = null;
-    const onTest = vi.fn(
-      () =>
-        new Promise<void>((r) => {
-          resolveOnTest = r;
-        })
-    );
+    // Build a manually-resolvable promise so we can hold the in-flight state
+    // open long enough to assert "Testing…" before letting the spinner clear.
+    // A captured-let pattern + optional-chain trips TS2349 in stricter
+    // configs because TS narrows the closure-captured binding to its
+    // initializer type — using an explicit Promise constructor + a typed
+    // resolver reference avoids the ambiguity entirely.
+    let resolveOnTest: () => void = () => {};
+    const pending = new Promise<void>((resolve) => {
+      resolveOnTest = resolve;
+    });
+    const onTest = vi.fn(() => pending);
     render(<ConnectionsTab connections={[makeConnection()]} onTest={onTest} />);
 
     fireEvent.click(screen.getByRole("button", { name: /^test$/i }));
@@ -77,7 +81,7 @@ describe("ConnectionsTab", () => {
     expect(onTest).toHaveBeenCalledWith("c1");
 
     // Resolving the promise clears the in-flight state.
-    resolveOnTest?.();
+    resolveOnTest();
     await waitFor(() => {
       expect(screen.queryByLabelText(/^testing$/i)).toBeNull();
     });
