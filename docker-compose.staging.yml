@@ -44,6 +44,10 @@ services:
       - BUNDLED_PACKS_DIR=/app/packages/mcp-server/bundled-packs
       # Route all LLM calls through the proto-labs gateway (key via OPENAI_API_KEY)
       - RPG_LLM_CONFIG=/app/config/llm-config.staging.json
+      # Langfuse tracing
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
+      - LANGFUSE_BASE_URL=${LANGFUSE_BASE_URL:-https://langfuse.proto-labs.ai}
       # Imagegen runs as a separate container in staging
       - IMAGEGEN_SIDECAR=true
       # LiteLLM gateway (optional — imagegen falls back to direct pixelgen)
