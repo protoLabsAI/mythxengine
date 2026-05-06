@@ -63,7 +63,12 @@ export default function WorldsClient() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [upsellOpen, setUpsellOpen] = useState(false);
   const license = useLicense();
-  const generationAllowed = isPaid(license);
+  // Free-tier quota: every install gets one custom-generated world
+  // before the upsell takes over (see docs/license-system-spec.md §6).
+  // `null` until the first fetch lands; we treat that as "no quota yet"
+  // so the demo CTA appears only when we've confirmed there's a slot.
+  const [generateQuotaRemaining, setGenerateQuotaRemaining] = useState<number | null>(null);
+  const generationAllowed = isPaid(license) || (generateQuotaRemaining ?? 0) > 0;
 
   // Fetch worlds from API. Extracted so action callbacks (Create,
   // Duplicate, Delete) can refetch the grid after a mutation.
@@ -107,6 +112,36 @@ export default function WorldsClient() {
     return () => controller.abort();
   }, [fetchWorlds]);
 
+  // Read the install's free-tier quota so we know whether to show the
+  // Generate CTA to a demo user. Re-runs after a mutation (the demo's
+  // first generation flips remaining from 1 → 0 and the CTA gates).
+  const fetchQuota = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch("/api/license/quota", { signal });
+      if (!response.ok) return;
+      const json = (await response.json()) as Record<
+        string,
+        { used: number; free: number; remaining: number }
+      >;
+      if (!signal?.aborted) {
+        setGenerateQuotaRemaining(json.generate_new_world?.remaining ?? 0);
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      // Quota read failure is non-fatal — fall through to the paid-gate
+      // path. A demo user just sees the upsell, which is the safe
+      // default; we only WIDEN access when we successfully confirm a
+      // free slot.
+      console.warn("[Worlds] Failed to read quota:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchQuota(controller.signal);
+    return () => controller.abort();
+  }, [fetchQuota]);
+
   const handleCreated = useCallback(
     (worldId: string) => {
       // Jump straight into the new world's browser so the user can start
@@ -119,7 +154,11 @@ export default function WorldsClient() {
 
   const handleMutated = useCallback(() => {
     void fetchWorlds();
-  }, [fetchWorlds]);
+    // Mutations may have consumed the free slot (Create / Duplicate
+    // both burn quota for demo users). Refetch so the Generate CTA
+    // gates correctly on next interaction.
+    void fetchQuota();
+  }, [fetchWorlds, fetchQuota]);
 
   // Filter and sort worlds
   const filteredWorlds = useMemo(() => {

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import { getWorldCompiled, getWorldMeta, worldExists } from "@mythxengine/storage";
+import { getWorldCompiled, getWorldMeta, worldExists, consumeQuota } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
-import { requireLicense } from "@/lib/license/server";
+import { requireLicenseOrQuota, isQuotaPass } from "@/lib/license/server";
 
 type RouteParams = { params: Promise<{ worldId: string }> };
 
@@ -25,10 +25,13 @@ type RouteParams = { params: Promise<{ worldId: string }> };
  * new pack so downstream consumers see a self-consistent record.
  */
 export async function POST(request: Request, { params }: RouteParams) {
-  // License gate — duplicating a world pack creates a new one, same gate
-  // as `/api/worlds POST`.
-  const gate = await requireLicense(request, "generate_new_world");
-  if (!("payload" in gate)) return gate;
+  // License gate — duplicating a world pack creates a new one, same
+  // gate as `/api/worlds POST`. Demo gets one free `generate_new_world`
+  // slot per install (FREE_QUOTAS); duplicates count against it just
+  // like a fresh generation.
+  const db = getSharedDb();
+  const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
+  if (gate instanceof NextResponse) return gate;
 
   const { worldId } = await params;
 
@@ -53,8 +56,6 @@ export async function POST(request: Request, { params }: RouteParams) {
   }
 
   try {
-    const db = getSharedDb();
-
     if (!worldExists(db, worldId)) {
       return NextResponse.json({ error: `World '${worldId}' not found` }, { status: 404 });
     }
@@ -173,6 +174,16 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
     if (!newId) {
       throw new Error("could not allocate a unique world id after 5 attempts");
+    }
+
+    // Burn the demo slot only after the duplicate row is durably
+    // written. Failed inserts don't cost the user their free slot.
+    if (isQuotaPass(gate)) {
+      try {
+        consumeQuota(db, gate.gate);
+      } catch (err) {
+        console.error(`[/api/worlds/${worldId}/duplicate] consumeQuota failed:`, err);
+      }
     }
 
     return NextResponse.json(

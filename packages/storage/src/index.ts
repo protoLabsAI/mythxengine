@@ -36,6 +36,16 @@ export * from "./sqlite/queries.js";
 // See docs/finetuning-data-pipeline.md.
 export * from "./training/index.js";
 
+// License quota — per-gate "free tier" counters for unlicensed installs.
+// See docs/license-system-spec.md §6.
+export {
+  getQuotaUsed,
+  consumeQuota,
+  listQuota,
+  resetAllQuota,
+  type QuotaRow,
+} from "./license/quota.js";
+
 // StorageRoot
 export { createStorageRoot, createSqliteStorageRoot, type StorageRoot } from "./storage-root.js";
 

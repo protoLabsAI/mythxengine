@@ -137,6 +137,17 @@ CREATE INDEX IF NOT EXISTS idx_gameplay_events_session ON gameplay_events(sessio
 CREATE INDEX IF NOT EXISTS idx_gameplay_events_turn ON gameplay_events(turn_id);
 CREATE INDEX IF NOT EXISTS idx_gameplay_events_trace ON gameplay_events(trace_id);
 CREATE INDEX IF NOT EXISTS idx_gameplay_events_type ON gameplay_events(event_type);
+
+-- License quota: per-gate "free tier" usage counter for unlicensed
+-- installs. Demo users get a small free allowance per gate (currently
+-- one custom-generated world) before the upsell appears. Counter is
+-- lifetime per install — deleting the resulting pack does NOT refund
+-- the slot. See docs/license-system-spec.md §6.
+CREATE TABLE IF NOT EXISTS license_quota (
+  gate_id TEXT PRIMARY KEY,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  last_consumed_at INTEGER
+);
 `;
 
 /**

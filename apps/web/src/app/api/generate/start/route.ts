@@ -8,11 +8,11 @@
  * which triggers the WebSocket subscription infrastructure.
  */
 import { NextResponse } from "next/server";
-import { getDb, createWorldStub } from "@mythxengine/storage";
+import { getDb, createWorldStub, consumeQuota } from "@mythxengine/storage";
 import { z } from "zod";
 
 import { DB_PATH } from "@/lib/data-paths";
-import { requireLicense } from "@/lib/license/server";
+import { requireLicenseOrQuota, isQuotaPass } from "@/lib/license/server";
 
 // Request body validation schema
 const StartRequestSchema = z.object({
@@ -31,9 +31,13 @@ const StartRequestSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  // License gate — kicks off world generation. Paid feature.
-  const gate = await requireLicense(request, "generate_new_world");
-  if (!("payload" in gate)) return gate;
+  // License gate — kicks off world generation. Paid feature, with one
+  // free `generate_new_world` slot per install (see FREE_QUOTAS). The
+  // quota is consumed after `createWorldStub` succeeds so a failed
+  // stub-write doesn't burn the demo user's only chance.
+  const db = getDb(DB_PATH);
+  const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
+  if (gate instanceof NextResponse) return gate;
 
   try {
     const body = await request.json();
@@ -53,11 +57,21 @@ export async function POST(request: Request) {
     const packId = crypto.randomUUID();
 
     // Create the world_packs row
-    const db = getDb(DB_PATH);
     createWorldStub(db, packId, "Generating...", {
       tier,
       status: "generating",
     });
+
+    // Consume the free slot once the stub is durable. The agent run
+    // happens in /api/generate/run; if THAT fails the user keeps the
+    // stub and can retry against it without re-paying the quota.
+    if (isQuotaPass(gate)) {
+      try {
+        consumeQuota(db, gate.gate);
+      } catch (err) {
+        console.error("[generate/start] consumeQuota failed:", err);
+      }
+    }
 
     console.log(`[generate/start] Created world: ${packId} (seed: ${campaignSeed})`);
 

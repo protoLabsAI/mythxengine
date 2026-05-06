@@ -23,7 +23,7 @@ import type { WorldContentPack } from "@mythxengine/worlds";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
-import { requireLicense } from "@/lib/license/server";
+import { requireLicenseOrQuota } from "@/lib/license/server";
 
 // Request body validation schema
 const RunRequestSchema = z.object({
@@ -300,8 +300,13 @@ async function runWorldGenerationInner(
 
 export async function POST(request: Request) {
   // License gate — runs the actual generation workflow. Heavy LLM op.
-  const gate = await requireLicense(request, "generate_new_world");
-  if (!("payload" in gate)) return gate;
+  // Quota is NOT consumed here: the partner /api/generate/start route
+  // already consumed it when the stub row was created. A demo user
+  // who got past /start has earned the right to drive the workflow
+  // (and to retry the same packId on failure without re-paying).
+  const db = getDb(DB_PATH);
+  const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
+  if (gate instanceof NextResponse) return gate;
 
   try {
     // Check for required API key before doing anything

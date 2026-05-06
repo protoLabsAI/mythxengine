@@ -418,12 +418,20 @@ Two flavors, applied differently:
 
 - **Multiplayer** — lobby button shows an upsell tile, relay endpoints reject demo tokens.
 - **World pack export / import** — export tiles + import drag-target both upsell.
-- **World generation** — the "Generate World" entry on the worlds page upsells; demo users only get the bundled worlds (see content cap below).
+- **World generation** — gated, but every install gets **one free custom-generated world** as a conversion lever (see "Free-tier quota" below). After that single bespoke world has been created, the "Generate World" CTA upsells.
 - **Image generation** — every `generate_*_image` UI affordance upsells. This is the headline feature so the upsell needs to feel honest, not bait-and-switch — show it prominently in the demo onboarding so people know what they'd be paying for.
+
+**Free-tier quota** — every install gets a small per-gate allowance before the upsell takes over. Currently:
+
+- `generate_new_world` → **1 free custom world per install** (lifetime; deleting the resulting pack does NOT refund the slot).
+
+The counter lives in SQLite (`license_quota` table) and is read by `requireLicenseOrQuota` in `apps/web/src/lib/license/server.ts`. The free-tier rationale: the headline feature is bespoke world generation, and the demo's value prop is "you get to actually try it once" — not "you watch an upsell where the feature would have been." Spam-protection is built into the offline storage (no re-roll without paying for new install hardware), so there's no fraud surface to manage.
+
+`image_generation` stays at quota=0: the demo can use generated images during the one free world IF the user has already configured their own image-gen backend (the engine just calls it), but the in-app image-gen UI controls (entity-image edit modal, regenerate buttons) stay paywalled.
 
 **Content cap** — limit on what the demo can do with what's already there.
 
-The app **ships with 4 bundled world packs** (selected to showcase the range — different genres / tones). Demo users can play **a maximum of 1 session per bundled world**, for 4 demo sessions total before they hit the wall. After 4 sessions they're either bought in or bounced.
+The app **ships with 4 bundled world packs** (selected to showcase the range — different genres / tones). Demo users can play **a maximum of 1 session per bundled world**, for 4 demo sessions total before they hit the wall. After 4 sessions (plus their one custom world) they're either bought in or bounced.
 
 Treat the cap as a **hard cap with a friendly upsell at the boundary**, not a meter ticking down. Don't surface "1 session remaining" reminders during play. When the user tries to create a 2nd session in a bundled world (or starts a 5th session anywhere), show the upsell modal with the bundled-worlds reasoning ("you've played each starter world once, the full version unlocks unlimited play").
 
@@ -434,12 +442,12 @@ Treat the cap as a **hard cap with a friendly upsell at the boundary**, not a me
 | Multiplayer lobby + join            | feature | upsell tile in place of the lobby UI; join links 410 with a message | components/multiplayer/Lobby.tsx                                         |
 | Export world pack (JSON / archive)  | feature | upsell modal on click                                               | components/world-browser/Export.tsx                                      |
 | Import world pack                   | feature | upsell modal on file drop / picker                                  | components/world-library/ImportButton.tsx                                |
-| Generate new world                  | feature | upsell tile in place of the "Create World" CTA                      | app/(frontend)/worlds/page.tsx                                           |
+| Generate new world                  | feature | first generation FREE per install; subsequent attempts upsell       | app/(frontend)/worlds/page.tsx                                           |
 | Image gen — scene / portrait / item | feature | upsell on every `show*Image` button + `generate_*_image` MCP call   | components/world-browser/EntityImageEditModal.tsx + image-gen call sites |
 | Session creation, 2nd in same world | content | upsell on the 2nd `create_session` for any bundled world            | api/worlds/[id]/sessions/route.ts                                        |
 | Session creation, demo total > 4    | content | belt-and-suspenders cap: 5th session anywhere also upsells          | same route                                                               |
 
-The app ships only with the 4 bundled worlds and the demo can't generate new ones, so there's no "world count" cap to enforce — `Generate new world` already gates that path.
+The app ships with the 4 bundled worlds plus a free quota of one custom generation. After the free generation has been claimed, `Generate new world` 402s and the front-end shows the upsell.
 
 > Marketing copy should mirror this list verbatim. The "what does the demo NOT include" page on `mythxengine.com/pricing` is just the right column above.
 

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import { listWorldsMeta, getWorldCompiled, worldExists } from "@mythxengine/storage";
+import { listWorldsMeta, getWorldCompiled, worldExists, consumeQuota } from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
-import { requireLicense } from "@/lib/license/server";
+import { requireLicenseOrQuota, isQuotaPass } from "@/lib/license/server";
 
 const VALID_TIERS = ["small", "medium", "large"] as const;
 type Tier = (typeof VALID_TIERS)[number];
@@ -177,11 +177,14 @@ export async function GET() {
  * routes for non-empty creation.
  */
 export async function POST(request: Request) {
-  // License gate — creating a world (empty or generated) is paid.
-  // Demo plays the four bundled worlds as sourcebooks; authoring is
-  // a paid feature. See docs/audits/api-license-gating.md.
-  const gate = await requireLicense(request, "generate_new_world");
-  if (!("payload" in gate)) return gate;
+  // License gate — creating a world (empty or generated) is paid,
+  // except every install gets one free demo slot for `generate_new_world`
+  // (see FREE_QUOTAS in @/lib/license/server). The quota is consumed
+  // AFTER the insert succeeds so a failed write doesn't burn the slot.
+  // See docs/audits/api-license-gating.md + license-system-spec §6.
+  const db = getSharedDb();
+  const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
+  if (gate instanceof NextResponse) return gate;
 
   let raw: unknown;
   try {
@@ -212,8 +215,6 @@ export async function POST(request: Request) {
   const { name, tagline, tier } = parsed.data;
 
   try {
-    const db = getSharedDb();
-
     // Slug derivation. If the name is unsluggable (pure emoji, etc.), we
     // bail before touching the DB — pack ids ship in URLs and storage
     // paths and need to be readable.
@@ -270,6 +271,19 @@ export async function POST(request: Request) {
     }
     if (!id) {
       throw new Error("could not allocate a unique world id after 5 attempts");
+    }
+
+    // Burn the demo slot only AFTER the world row is durably written.
+    // A failed insert doesn't cost the user their one free taste.
+    if (isQuotaPass(gate)) {
+      try {
+        consumeQuota(db, gate.gate);
+      } catch (err) {
+        // Counter write failed, but the world exists — log loudly,
+        // don't roll back the world creation. Worst case the user
+        // gets two free worlds; the user-visible action succeeded.
+        console.error("[/api/worlds] consumeQuota failed:", err);
+      }
     }
 
     return NextResponse.json({ id, name, tagline, tier, status: "draft" }, { status: 201 });

@@ -26,12 +26,20 @@ import { getActiveTools } from "@/lib/active-tools";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { buildWorldGenSystemPrompt } from "@mythxengine/agents/system-prompt";
 import { getTelemetryConfig } from "@/lib/langfuse";
-import { requireLicense } from "@/lib/license/server";
+import { requireLicenseOrQuota } from "@/lib/license/server";
+import { getSharedDb } from "@/lib/sqlite-tool-context";
+import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
-  // License gate — world-gen-specific chat. Paid feature.
-  const gate = await requireLicense(req, "generate_new_world");
-  if (!("payload" in gate)) return gate;
+  // License gate — world-gen-specific chat. Paid feature, with one
+  // free `generate_new_world` slot per install. Quota is NOT consumed
+  // here: pack creation happens via tool calls that flow through
+  // /api/generate/start (which consumes). The chat itself only
+  // gates eligibility; spamming chats without producing a pack
+  // doesn't burn the slot.
+  const db = getSharedDb();
+  const gate = await requireLicenseOrQuota(req, "generate_new_world", { db });
+  if (gate instanceof NextResponse) return gate;
 
   try {
     const body = await req.json();
