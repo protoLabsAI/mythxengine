@@ -26,11 +26,14 @@ const config: StorybookConfig = {
     const { mergeConfig } = await import("vite");
 
     return mergeConfig(config, {
-      // Point PostCSS at the monorepo root so Vite discovers postcss.config.mjs
-      // and runs @tailwindcss/postcss. Without this, Tailwind v4 classes in
-      // globals.css are never compiled and component styles don't render.
+      // Load @tailwindcss/postcss explicitly — the package lives in apps/web's
+      // node_modules, not the root, so relying on Vite's auto-discovery of
+      // postcss.config.mjs fails silently. Importing it directly here ensures
+      // Tailwind v4 processes globals.css and emits CSS for all utility classes.
       css: {
-        postcss: join(__dirname, ".."),
+        postcss: {
+          plugins: [(await import("@tailwindcss/postcss")).default()],
+        },
       },
       // Bind to all interfaces so Tailscale / remote dev boxes can reach the
       // preview. allowedHosts is gated behind an env var: set
