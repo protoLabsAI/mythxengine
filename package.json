@@ -12,7 +12,7 @@
     "clean": "turbo clean && rm -rf node_modules",
     "postinstall": "turbo build --force",
     "prepare": "husky",
-    "storybook": "storybook dev -p 6006 --host 0.0.0.0",
+    "storybook": "STORYBOOK_ALLOW_ALL_HOSTS=true storybook dev -p 6006 --host 0.0.0.0",
     "build-storybook": "storybook build",
     "test-storybook": "vitest --project=storybook",
     "format": "prettier --write \"**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}\" --ignore-path .prettierignore",

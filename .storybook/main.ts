@@ -32,12 +32,20 @@ const config: StorybookConfig = {
       css: {
         postcss: join(__dirname, ".."),
       },
-      // Allow access from any hostname (Tailscale, remote dev boxes, etc.)
-      // allowedHosts: true is the boolean "allow all" — the string "all" is
-      // treated as a literal hostname and does NOT bypass the check.
+      // Bind to all interfaces so Tailscale / remote dev boxes can reach the
+      // preview. allowedHosts is gated behind an env var: set
+      // STORYBOOK_ALLOW_ALL_HOSTS=true to open to any hostname (e.g. CI or a
+      // dev box accessed by Tailscale DNS name). Without it, only localhost
+      // and explicit hostnames listed in STORYBOOK_HOSTS (comma-separated)
+      // are allowed — safer default for shared networks.
       server: {
         host: "0.0.0.0",
-        allowedHosts: true,
+        allowedHosts:
+          process.env.STORYBOOK_ALLOW_ALL_HOSTS === "true"
+            ? true
+            : process.env.STORYBOOK_HOSTS
+              ? process.env.STORYBOOK_HOSTS.split(",").map((h) => h.trim())
+              : ["localhost"],
       },
       resolve: {
         alias: {
