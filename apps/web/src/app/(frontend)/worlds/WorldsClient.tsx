@@ -43,6 +43,18 @@ const WorldsResponseSchema = z.object({
 });
 
 /**
+ * Schema for `/api/license/quota`. Validated at the boundary so a
+ * malformed response (server-side bug, format change, MITM) falls
+ * back to "no free slot" instead of crashing the gate logic.
+ */
+const QuotaSlotSchema = z.object({
+  used: z.number(),
+  free: z.number(),
+  remaining: z.number(),
+});
+const QuotaResponseSchema = z.record(z.string(), QuotaSlotSchema);
+
+/**
  * WorldsClient — world library page.
  *
  * Wrapped in AppShell + AppBar to match the universal 4:3 chrome
@@ -119,12 +131,15 @@ export default function WorldsClient() {
     try {
       const response = await fetch("/api/license/quota", { signal });
       if (!response.ok) return;
-      const json = (await response.json()) as Record<
-        string,
-        { used: number; free: number; remaining: number }
-      >;
+      const json = await response.json();
+      const result = QuotaResponseSchema.safeParse(json);
+      if (!result.success) {
+        console.warn("[Worlds] Quota response failed validation:", result.error.issues);
+        if (!signal?.aborted) setGenerateQuotaRemaining(0);
+        return;
+      }
       if (!signal?.aborted) {
-        setGenerateQuotaRemaining(json.generate_new_world?.remaining ?? 0);
+        setGenerateQuotaRemaining(result.data.generate_new_world?.remaining ?? 0);
       }
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") return;

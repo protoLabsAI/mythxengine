@@ -1,9 +1,38 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import { listWorldsMeta, getWorldCompiled, worldExists, consumeQuota } from "@mythxengine/storage";
+import {
+  listWorldsMeta,
+  getWorldCompiled,
+  worldExists,
+  consumeQuota,
+  getQuotaUsed,
+} from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
-import { requireLicenseOrQuota, isQuotaPass } from "@/lib/license/server";
+import {
+  requireLicenseOrQuota,
+  isQuotaPass,
+  FREE_QUOTAS,
+  paymentRequiredResponse,
+} from "@/lib/license/server";
+
+/**
+ * Sentinel thrown inside the world-create transaction when the quota
+ * race-loses (a concurrent request consumed the slot between gate-time
+ * check and txn body). Caught at route boundary, translated to 402.
+ *
+ * Marker shape (vs. instanceof) is robust across the bun:sqlite shim
+ * boundaries used in tests.
+ */
+class QuotaRaceLost extends Error {
+  readonly isQuotaRace = true as const;
+  constructor() {
+    super("quota_race_lost");
+  }
+}
+function isQuotaRaceError(err: unknown): err is QuotaRaceLost {
+  return typeof err === "object" && err !== null && (err as QuotaRaceLost).isQuotaRace === true;
+}
 
 const VALID_TIERS = ["small", "medium", "large"] as const;
 type Tier = (typeof VALID_TIERS)[number];
@@ -237,6 +266,18 @@ export async function POST(request: Request) {
     );
 
     const tryCreate = db.transaction(() => {
+      // If the gate-time check told us the demo had a free slot,
+      // re-verify the slot is STILL available inside this transaction
+      // and consume it atomically with the INSERT. Without the in-txn
+      // re-check, two concurrent demo POSTs could both clear the
+      // gate-time check (await boundaries between gate read and
+      // consume) and land 2 free worlds.
+      if (isQuotaPass(gate)) {
+        const used = getQuotaUsed(db, gate.gate);
+        if (used >= FREE_QUOTAS[gate.gate]) {
+          throw new QuotaRaceLost();
+        }
+      }
       let candidate = baseId;
       let n = 2;
       while (worldExists(db, candidate)) {
@@ -254,6 +295,12 @@ export async function POST(request: Request) {
         now,
         now
       );
+      // Consume INSIDE the transaction so the counter increment is
+      // atomic with the world insert. A failed insert rolls back the
+      // counter; a successful insert guarantees the counter advanced.
+      if (isQuotaPass(gate)) {
+        consumeQuota(db, gate.gate);
+      }
       return candidate;
     });
 
@@ -263,6 +310,13 @@ export async function POST(request: Request) {
         id = tryCreate();
         break;
       } catch (err) {
+        // Quota race — another concurrent request grabbed the demo's
+        // last free slot inside our txn check. 402 with the same body
+        // shape as the gate-time path so client-side error handling
+        // stays uniform.
+        if (isQuotaRaceError(err)) {
+          return paymentRequiredResponse("generate_new_world");
+        }
         // SQLITE_CONSTRAINT_UNIQUE → another writer grabbed our slug;
         // re-roll. Anything else is a real failure.
         const message = err instanceof Error ? err.message : String(err);
@@ -271,19 +325,6 @@ export async function POST(request: Request) {
     }
     if (!id) {
       throw new Error("could not allocate a unique world id after 5 attempts");
-    }
-
-    // Burn the demo slot only AFTER the world row is durably written.
-    // A failed insert doesn't cost the user their one free taste.
-    if (isQuotaPass(gate)) {
-      try {
-        consumeQuota(db, gate.gate);
-      } catch (err) {
-        // Counter write failed, but the world exists — log loudly,
-        // don't roll back the world creation. Worst case the user
-        // gets two free worlds; the user-visible action succeeded.
-        console.error("[/api/worlds] consumeQuota failed:", err);
-      }
     }
 
     return NextResponse.json({ id, name, tagline, tier, status: "draft" }, { status: 201 });

@@ -1,8 +1,29 @@
 import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import { getWorldCompiled, getWorldMeta, worldExists, consumeQuota } from "@mythxengine/storage";
+import {
+  getWorldCompiled,
+  getWorldMeta,
+  worldExists,
+  consumeQuota,
+  getQuotaUsed,
+} from "@mythxengine/storage";
 import { slugify } from "@/lib/world-entities";
-import { requireLicenseOrQuota, isQuotaPass } from "@/lib/license/server";
+import {
+  requireLicenseOrQuota,
+  isQuotaPass,
+  FREE_QUOTAS,
+  paymentRequiredResponse,
+} from "@/lib/license/server";
+
+class QuotaRaceLost extends Error {
+  readonly isQuotaRace = true as const;
+  constructor() {
+    super("quota_race_lost");
+  }
+}
+function isQuotaRaceError(err: unknown): err is QuotaRaceLost {
+  return typeof err === "object" && err !== null && (err as QuotaRaceLost).isQuotaRace === true;
+}
 
 type RouteParams = { params: Promise<{ worldId: string }> };
 
@@ -121,6 +142,14 @@ export async function POST(request: Request, { params }: RouteParams) {
     );
 
     const tryDuplicate = db.transaction(() => {
+      // Re-verify quota inside the transaction so check + consume +
+      // INSERT are atomic. See /api/worlds POST for the same pattern.
+      if (isQuotaPass(gate)) {
+        const used = getQuotaUsed(db, gate.gate);
+        if (used >= FREE_QUOTAS[gate.gate]) {
+          throw new QuotaRaceLost();
+        }
+      }
       let candidate = baseId;
       let n = 2;
       while (worldExists(db, candidate)) {
@@ -159,6 +188,11 @@ export async function POST(request: Request, { params }: RouteParams) {
         now,
         now
       );
+      // Consume inside the txn so a rolled-back insert (UNIQUE retry,
+      // unexpected error) also rolls back the counter increment.
+      if (isQuotaPass(gate)) {
+        consumeQuota(db, gate.gate);
+      }
       return candidate;
     });
 
@@ -168,22 +202,17 @@ export async function POST(request: Request, { params }: RouteParams) {
         newId = tryDuplicate();
         break;
       } catch (err) {
+        // In-txn quota race → translate to 402 with the same body
+        // shape as a gate-time rejection.
+        if (isQuotaRaceError(err)) {
+          return paymentRequiredResponse("generate_new_world");
+        }
         const message = err instanceof Error ? err.message : String(err);
         if (!message.includes("UNIQUE")) throw err;
       }
     }
     if (!newId) {
       throw new Error("could not allocate a unique world id after 5 attempts");
-    }
-
-    // Burn the demo slot only after the duplicate row is durably
-    // written. Failed inserts don't cost the user their free slot.
-    if (isQuotaPass(gate)) {
-      try {
-        consumeQuota(db, gate.gate);
-      } catch (err) {
-        console.error(`[/api/worlds/${worldId}/duplicate] consumeQuota failed:`, err);
-      }
     }
 
     return NextResponse.json(

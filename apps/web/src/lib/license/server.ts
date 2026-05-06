@@ -345,6 +345,20 @@ async function peekResponseReason(res: NextResponse): Promise<string | null> {
   }
 }
 
+/**
+ * Build a 402 Payment Required response with the same body shape as
+ * the gate primitives. Exported for routes that detect a quota race
+ * INSIDE their own transaction body (after the gate-time check has
+ * already passed) and need to translate it into the same client-
+ * facing error as a missing-license rejection.
+ */
+export function paymentRequiredResponse(
+  gate: ServerGateId,
+  reason: PaymentRequiredReason = "missing_license"
+): NextResponse {
+  return paymentRequired(gate, reason);
+}
+
 function paymentRequired(gate: ServerGateId, reason: PaymentRequiredReason): NextResponse {
   return NextResponse.json(
     {

@@ -8,11 +8,26 @@
  * which triggers the WebSocket subscription infrastructure.
  */
 import { NextResponse } from "next/server";
-import { getDb, createWorldStub, consumeQuota } from "@mythxengine/storage";
+import { getDb, createWorldStub, consumeQuota, getQuotaUsed } from "@mythxengine/storage";
 import { z } from "zod";
 
 import { DB_PATH } from "@/lib/data-paths";
-import { requireLicenseOrQuota, isQuotaPass } from "@/lib/license/server";
+import {
+  requireLicenseOrQuota,
+  isQuotaPass,
+  FREE_QUOTAS,
+  paymentRequiredResponse,
+} from "@/lib/license/server";
+
+class QuotaRaceLost extends Error {
+  readonly isQuotaRace = true as const;
+  constructor() {
+    super("quota_race_lost");
+  }
+}
+function isQuotaRaceError(err: unknown): err is QuotaRaceLost {
+  return typeof err === "object" && err !== null && (err as QuotaRaceLost).isQuotaRace === true;
+}
 
 // Request body validation schema
 const StartRequestSchema = z.object({
@@ -56,21 +71,35 @@ export async function POST(request: Request) {
     // Generate a unique pack ID
     const packId = crypto.randomUUID();
 
-    // Create the world_packs row
-    createWorldStub(db, packId, "Generating...", {
-      tier,
-      status: "generating",
+    // Atomic quota verify + consume + stub write. Re-checking quota
+    // inside the transaction defends against the race where two
+    // concurrent demo POSTs both pass the gate-time check (await
+    // boundaries between gate read and consume) and both create stubs.
+    // The agent run happens in /api/generate/run; if THAT fails the
+    // user keeps the stub and can retry against it without re-paying.
+    const tryStart = db.transaction(() => {
+      if (isQuotaPass(gate)) {
+        const used = getQuotaUsed(db, gate.gate);
+        if (used >= FREE_QUOTAS[gate.gate]) {
+          throw new QuotaRaceLost();
+        }
+      }
+      createWorldStub(db, packId, "Generating...", {
+        tier,
+        status: "generating",
+      });
+      if (isQuotaPass(gate)) {
+        consumeQuota(db, gate.gate);
+      }
     });
 
-    // Consume the free slot once the stub is durable. The agent run
-    // happens in /api/generate/run; if THAT fails the user keeps the
-    // stub and can retry against it without re-paying the quota.
-    if (isQuotaPass(gate)) {
-      try {
-        consumeQuota(db, gate.gate);
-      } catch (err) {
-        console.error("[generate/start] consumeQuota failed:", err);
+    try {
+      tryStart();
+    } catch (err) {
+      if (isQuotaRaceError(err)) {
+        return paymentRequiredResponse("generate_new_world");
       }
+      throw err;
     }
 
     console.log(`[generate/start] Created world: ${packId} (seed: ${campaignSeed})`);

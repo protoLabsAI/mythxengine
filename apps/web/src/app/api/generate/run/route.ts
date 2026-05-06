@@ -9,7 +9,7 @@
  * Progress updates are published to the event bus and SQLite.
  */
 import { NextResponse } from "next/server";
-import { getDb, getWorldMeta, updateWorldGeneration } from "@mythxengine/storage";
+import { getDb, getWorldMeta, updateWorldGeneration, worldExists } from "@mythxengine/storage";
 import { z } from "zod";
 import {
   createWorldGenWorkflow,
@@ -23,7 +23,15 @@ import type { WorldContentPack } from "@mythxengine/worlds";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
-import { requireLicenseOrQuota } from "@/lib/license/server";
+// /run does NOT re-check the license/quota gate: that decision was
+// made at /api/generate/start (or /api/worlds POST) when the pack
+// row was created. Re-checking here would 402 the demo user
+// immediately after they consumed their one free slot — they could
+// create a stub but never run it. Authorization here is by pack
+// existence: if the packId is in `world_packs`, this install
+// already paid for it (license OR quota), and re-running the
+// workflow against it (e.g. retry after a transient failure) is
+// allowed.
 
 // Request body validation schema
 const RunRequestSchema = z.object({
@@ -299,14 +307,7 @@ async function runWorldGenerationInner(
 }
 
 export async function POST(request: Request) {
-  // License gate — runs the actual generation workflow. Heavy LLM op.
-  // Quota is NOT consumed here: the partner /api/generate/start route
-  // already consumed it when the stub row was created. A demo user
-  // who got past /start has earned the right to drive the workflow
-  // (and to retry the same packId on failure without re-paying).
   const db = getDb(DB_PATH);
-  const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
-  if (gate instanceof NextResponse) return gate;
 
   try {
     // Check for required API key before doing anything
@@ -332,6 +333,15 @@ export async function POST(request: Request) {
     }
 
     const { packId, campaignSeed, tier, settings } = parseResult.data;
+
+    // Authorize by pack existence. Any pack in `world_packs` was
+    // created by THIS install via a gated entry point (license or
+    // demo quota), so re-running the workflow against it is allowed.
+    // Rejecting unknown packIds prevents an unlicensed caller from
+    // generating worlds without first passing the gate at /start.
+    if (!worldExists(db, packId)) {
+      return NextResponse.json({ error: `World '${packId}' not found` }, { status: 404 });
+    }
 
     // Fire and forget - run in background
     // We don't await this; the agent updates world_packs row as it progresses
