@@ -41,6 +41,18 @@ const KIND_OPTIONS: Array<{ value: ConnectionKind; label: string; hint: string }
   },
 ];
 
+// Order matters — the inline editor renders checkboxes in this sequence.
+// Mirrors the ModelCapabilitySchema enum but kept as a plain const so the
+// UI doesn't have to introspect the zod schema at render time.
+const ALL_CAPABILITIES: ModelCapability[] = [
+  "text",
+  "vision",
+  "function_calling",
+  "reasoning",
+  "embedding",
+  "image_generation",
+];
+
 const OAUTH_SOURCE_OPTIONS: Array<{ value: OAuthSource | ""; label: string }> = [
   { value: "", label: "Auto-detect (Claude CLI → Keychain)" },
   { value: "claude-cli", label: "Claude CLI credentials file" },
@@ -88,6 +100,15 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
   // add-time convenience only — once a connection is saved we don't
   // remember which preset spawned it, so edit mode hides the dropdown.
   const [presetId, setPresetId] = React.useState<string>(CUSTOM_PRESET_ID);
+  // The effective per-model capability map we'll save. Seeded from the
+  // auto-detect regex on fetch (and from `editing.modelCapabilities` in
+  // edit mode), then mutated by the inline checkbox grid the user can
+  // pop open per row. Saving persists this verbatim — auto-detect output
+  // is a starting point, not a permanent classification.
+  const [modelCaps, setModelCaps] = React.useState<Record<string, ModelCapability[]>>({});
+  // Which model row is showing its capability checkboxes. `null` = none
+  // expanded. Only one at a time; clicking another collapses the prior.
+  const [expandedCapsRow, setExpandedCapsRow] = React.useState<string | null>(null);
   // Fingerprint of the inputs that were live during the last successful
   // `fetch`. If any provider-defining field changes after a successful
   // fetch, the live fingerprint diverges from this and Save re-locks —
@@ -123,6 +144,8 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
             }
           : { status: "idle" }
       );
+      setModelCaps(editing.modelCapabilities ?? {});
+      setExpandedCapsRow(null);
       // When opening in edit mode, the existing connection's inputs match
       // its previously-validated state — bless this fingerprint so Save
       // is enabled without forcing a re-fetch.
@@ -141,6 +164,8 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
       setFetchedFingerprint(null);
       setEditingApiKeyRef(undefined);
       setPresetId(CUSTOM_PRESET_ID);
+      setModelCaps({});
+      setExpandedCapsRow(null);
     }
     setShowKey(false);
   }, [open, editing]);
@@ -159,6 +184,8 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
       setOauthSource("");
       setFetch({ status: "idle" });
       setFetchedFingerprint(null);
+      setModelCaps({});
+      setExpandedCapsRow(null);
       return;
     }
     const preset = findPreset(id);
@@ -170,6 +197,20 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
     // Changing kind/baseUrl invalidates any prior fetch result.
     setFetch({ status: "idle" });
     setFetchedFingerprint(null);
+    setModelCaps({});
+    setExpandedCapsRow(null);
+  }, []);
+
+  // Toggle one capability flag for one model. Empty arrays still get a
+  // map entry so "user explicitly cleared all caps for this model" is
+  // distinguishable from "auto-detect found nothing" — both serialize
+  // the same to the Connection but the override path makes intent clear.
+  const toggleCap = React.useCallback((modelId: string, cap: ModelCapability) => {
+    setModelCaps((prev) => {
+      const current = prev[modelId] ?? [];
+      const next = current.includes(cap) ? current.filter((c) => c !== cap) : [...current, cap];
+      return { ...prev, [modelId]: next };
+    });
   }, []);
 
   // The set of fields a user must fill in before "Test & fetch" is meaningful.
@@ -230,6 +271,11 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         capabilities: data.capabilities,
         resolvedBaseUrl: data.resolvedBaseUrl,
       });
+      // Seed the editable capabilities from auto-detect on a fresh fetch so
+      // the user sees and can adjust the classification before saving.
+      // Re-fetching always resets — auto-detect is the new starting point.
+      setModelCaps(data.capabilities ?? {});
+      setExpandedCapsRow(null);
       setFetchedFingerprint(fingerprint);
     } catch (err) {
       setFetch({
@@ -262,7 +308,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         baseUrl: trimmedBase,
         oauthSource: oauthSource || undefined,
         availableModels: fetch.models,
-        modelCapabilities: fetch.capabilities,
+        modelCapabilities: modelCaps,
         enabled,
         ...(builtin ? { builtin } : {}),
       };
@@ -281,7 +327,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         apiKey: trimmedKey,
         ...(preservedApiKeyRef ? { apiKeyRef: preservedApiKeyRef } : {}),
         availableModels: fetch.models,
-        modelCapabilities: fetch.capabilities,
+        modelCapabilities: modelCaps,
         enabled,
         ...(builtin ? { builtin } : {}),
       };
@@ -294,7 +340,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         apiKey: trimmedKey,
         ...(preservedApiKeyRef ? { apiKeyRef: preservedApiKeyRef } : {}),
         availableModels: fetch.models,
-        modelCapabilities: fetch.capabilities,
+        modelCapabilities: modelCaps,
         enabled,
         ...(builtin ? { builtin } : {}),
       };
@@ -458,17 +504,50 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
             )}
 
             {fetch.status === "ok" && fetch.models.length > 0 && (
-              <ul className="text-xs text-[var(--foreground-muted)] max-h-32 overflow-y-auto border border-[var(--foreground-muted)]/20 p-2">
-                {fetch.models.slice(0, 20).map((m) => (
-                  <li key={m} className="truncate">
-                    • {m}
-                    {fetch.capabilities[m]?.length ? (
-                      <span className="ml-1 text-[10px] opacity-60">
-                        [{fetch.capabilities[m].join(", ")}]
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
+              <ul className="text-xs text-[var(--foreground-muted)] max-h-40 overflow-y-auto border border-[var(--foreground-muted)]/20 p-2 space-y-0.5">
+                {fetch.models.slice(0, 20).map((m) => {
+                  const caps = modelCaps[m] ?? [];
+                  const isExpanded = expandedCapsRow === m;
+                  return (
+                    <li key={m}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate flex-1">• {m}</span>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedCapsRow(isExpanded ? null : m)}
+                          aria-expanded={isExpanded}
+                          aria-label={`Edit capabilities for ${m}`}
+                          className="text-[10px] opacity-60 hover:opacity-100 underline shrink-0"
+                        >
+                          [{caps.length > 0 ? caps.join(", ") : "no caps"}]
+                        </button>
+                      </div>
+                      {isExpanded && (
+                        <div
+                          // Inline checkbox grid for the per-model capability
+                          // overrides. Auto-detect is a heuristic; this is the
+                          // escape hatch for the cases it gets wrong.
+                          className="pl-3 pt-1 pb-1 grid grid-cols-2 gap-x-2 gap-y-0.5"
+                        >
+                          {ALL_CAPABILITIES.map((cap) => (
+                            <label
+                              key={cap}
+                              className="flex items-center gap-1 cursor-pointer text-[var(--foreground)]"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={caps.includes(cap)}
+                                onChange={() => toggleCap(m, cap)}
+                                aria-label={`${cap} for ${m}`}
+                              />
+                              <span>{cap}</span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
                 {fetch.models.length > 20 && (
                   <li className="opacity-60">…and {fetch.models.length - 20} more</li>
                 )}

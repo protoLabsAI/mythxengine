@@ -260,6 +260,74 @@ describe("AddConnectionModal", () => {
     }
   });
 
+  it("exposes per-model capability checkboxes after fetch and persists toggles to the saved connection", async () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByPlaceholderText(/My Anthropic/i), {
+      target: { value: "Claude" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/sk-/i), { target: { value: "sk-x" } });
+
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        models: ["claude-opus-4-7"],
+        capabilities: { "claude-opus-4-7": ["text", "function_calling"] },
+      })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+    await waitFor(() => expect(screen.getByText(/1 model found/i)).toBeInTheDocument());
+
+    // Click the capability summary to expand the inline editor for this row.
+    fireEvent.click(screen.getByRole("button", { name: /edit capabilities for claude-opus-4-7/i }));
+
+    // Vision starts unchecked (auto-detect didn't include it for this id);
+    // toggle it on, and toggle function_calling off.
+    const visionCheckbox = screen.getByRole("checkbox", { name: /vision for claude-opus-4-7/i });
+    const fcCheckbox = screen.getByRole("checkbox", {
+      name: /function_calling for claude-opus-4-7/i,
+    });
+    expect(visionCheckbox).not.toBeChecked();
+    expect(fcCheckbox).toBeChecked();
+
+    fireEvent.click(visionCheckbox);
+    fireEvent.click(fcCheckbox);
+
+    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    const submitted = onSubmit.mock.calls[0][0] as Connection;
+    expect(submitted.modelCapabilities?.["claude-opus-4-7"]).toEqual(
+      expect.arrayContaining(["text", "vision"])
+    );
+    expect(submitted.modelCapabilities?.["claude-opus-4-7"]).not.toContain("function_calling");
+  });
+
+  it("hydrates capability checkboxes from an existing connection's modelCapabilities", () => {
+    const existing: Connection = {
+      id: "c1",
+      kind: "anthropic",
+      name: "Claude",
+      apiKey: "sk-x",
+      availableModels: ["claude-haiku-4-5"],
+      modelCapabilities: { "claude-haiku-4-5": ["text", "reasoning"] },
+      enabled: true,
+    };
+    render(
+      <AddConnectionModal open={true} onClose={() => {}} editing={existing} onSubmit={() => {}} />
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /edit capabilities for claude-haiku-4-5/i })
+    );
+
+    expect(screen.getByRole("checkbox", { name: /text for claude-haiku-4-5/i })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /reasoning for claude-haiku-4-5/i })).toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: /vision for claude-haiku-4-5/i })
+    ).not.toBeChecked();
+  });
+
   it("seeds kind, baseUrl, and name when a preset is chosen in add mode", () => {
     const onSubmit = vi.fn();
     render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
