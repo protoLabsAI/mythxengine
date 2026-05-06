@@ -139,6 +139,16 @@ export const EventTypes = {
   DIALOGUE_STARTED: "DIALOGUE_STARTED",
   DIALOGUE_ADVANCED: "DIALOGUE_ADVANCED",
 
+  // Training-corpus events — emitted at gameplay seams the
+  // gameplay-events sink (see packages/storage/src/training/) needs
+  // to capture, but that no other domain consumer cares about.
+  // Don't add UI subscribers to these; they exist for
+  // post-hoc training-data assembly only.
+  CHAT_TURN_STARTED: "CHAT_TURN_STARTED",
+  NARRATOR_GENERATED: "NARRATOR_GENERATED",
+  SCENE_FRAMED: "SCENE_FRAMED",
+  SESSION_ENDED: "SESSION_ENDED",
+
   // Error events
   ERROR: "ERROR",
 } as const;

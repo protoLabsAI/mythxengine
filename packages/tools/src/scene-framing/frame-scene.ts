@@ -8,6 +8,8 @@ import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import type { GameTime } from "@mythxengine/types";
 import { generateSceneImageTool } from "../imagegen/generate-scene-image.js";
+import { EventTypes } from "../events/channels.js";
+import { emitSceneFramed } from "../events/emitters.js";
 
 /**
  * Input schema for frame_scene
@@ -114,6 +116,7 @@ export const frameSceneTool = defineSharedTool({
   description:
     "Generate an opening description for a new scene. Uses location data and tone to create engaging scene framing.",
   inputSchema: FrameSceneInputSchema,
+  emits: [EventTypes.SCENE_FRAMED],
 
   handler: async (input, ctx): Promise<FrameSceneOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -203,6 +206,32 @@ export const frameSceneTool = defineSharedTool({
       imageUrl = imageResult.imageUrl;
     } catch {
       // Image generation failed — continue without image
+    }
+
+    // Training-corpus emit. Flatten the structured description into
+    // the single text blob the narrator-fine-tune wants. locationId
+    // helps stratify by world geography; tone falls back to the
+    // location's atmosphere when the caller didn't supply a mood.
+    try {
+      const descriptionText = [
+        descriptionTemplate.opening,
+        descriptionTemplate.atmosphere,
+        descriptionTemplate.details,
+        descriptionTemplate.focus,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      emitSceneFramed(ctx.eventBus, input.sessionId, {
+        ...(input.locationId ? { locationId: input.locationId } : {}),
+        description: descriptionText,
+        ...(input.mood
+          ? { tone: input.mood }
+          : location?.atmosphere
+            ? { tone: location.atmosphere }
+            : {}),
+      });
+    } catch {
+      // EventBus unavailable — non-fatal
     }
 
     return {
