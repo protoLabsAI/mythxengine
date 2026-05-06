@@ -306,8 +306,6 @@ async function runWorldGenerationInner(
 }
 
 export async function POST(request: Request) {
-  const db = getDb(DB_PATH);
-
   try {
     // Check for required API key before doing anything
     if (!process.env.ANTHROPIC_API_KEY) {
@@ -332,6 +330,10 @@ export async function POST(request: Request) {
     }
 
     const { packId, campaignSeed, tier, settings } = parseResult.data;
+
+    // Acquire DB only after validation succeeds — no point opening a
+    // connection for a malformed request that 4xxs immediately.
+    const db = getDb(DB_PATH);
 
     if (!worldExists(db, packId)) {
       return NextResponse.json({ error: `World '${packId}' not found` }, { status: 404 });

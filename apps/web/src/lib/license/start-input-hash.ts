@@ -23,16 +23,30 @@ export interface StartHashableInput {
   settings?: Record<string, unknown>;
 }
 
-export function hashStartInput(input: StartHashableInput): string {
-  const settings = input.settings ?? {};
-  const sortedSettings: Record<string, unknown> = {};
-  for (const k of Object.keys(settings).sort()) {
-    sortedSettings[k] = settings[k];
+/**
+ * Recursive canonicalization — sorts object keys at every depth so
+ * `JSON.stringify` produces a deterministic encoding regardless of
+ * insertion order. Today's `settings` schema is flat with primitive
+ * enum values, but the type signature allows nested objects via
+ * `Record<string, unknown>`, and a future schema extension could
+ * silently introduce hash instability without this. Arrays preserve
+ * order (semantically meaningful); primitives and null pass through.
+ */
+function canonicalize(value: unknown): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(canonicalize);
+  const sorted: Record<string, unknown> = {};
+  for (const k of Object.keys(value as Record<string, unknown>).sort()) {
+    sorted[k] = canonicalize((value as Record<string, unknown>)[k]);
   }
+  return sorted;
+}
+
+export function hashStartInput(input: StartHashableInput): string {
   const canonical = JSON.stringify({
     campaignSeed: input.campaignSeed,
     tier: input.tier,
-    settings: sortedSettings,
+    settings: canonicalize(input.settings ?? {}),
   });
   return createHash("sha256").update(canonical).digest("hex");
 }

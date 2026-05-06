@@ -166,6 +166,14 @@ const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
     sql: "ALTER TABLE world_packs ADD COLUMN quota_gate TEXT",
   },
   {
+    // Backs `countQuotaConsumed` (called on every gate request that
+    // could quota-pass). Most installs have ≤5 packs so the table
+    // scan is cheap, but the index keeps the cost flat as users
+    // accumulate worlds.
+    description: "idx_world_packs_quota_gate (PR #387 — quota count perf)",
+    sql: "CREATE INDEX IF NOT EXISTS idx_world_packs_quota_gate ON world_packs(quota_gate)",
+  },
+  {
     // Hash of {campaignSeed, tier, settings} captured at /api/generate/start.
     // /api/generate/run validates incoming inputs against this hash for
     // packs created without a paid license, so a demo install can't

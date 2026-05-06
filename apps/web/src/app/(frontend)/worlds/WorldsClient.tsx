@@ -176,9 +176,9 @@ export default function WorldsClient() {
 
   const handleMutated = useCallback(() => {
     void fetchWorlds();
-    // Mutations may have consumed the free slot (Create / Duplicate
-    // both burn quota for demo users). Refetch so the Generate CTA
-    // gates correctly on next interaction.
+    // Mutations can change quota state — most importantly, deleting
+    // a quota-backed generated world refunds the slot. Refetch so the
+    // Generate CTA stays in sync with server state.
     void fetchQuota();
   }, [fetchWorlds, fetchQuota]);
 

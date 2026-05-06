@@ -140,7 +140,7 @@ export type ServerGateId =
  * an empty pack or a copy. Image gen / multiplayer / import / export
  * / edit_world_content all stay fully paid.
  */
-export const FREE_QUOTAS: Record<ServerGateId, number> = {
+export const FREE_QUOTAS = Object.freeze({
   multiplayer: 0,
   export_world_pack: 0,
   import_world_pack: 0,
@@ -149,7 +149,7 @@ export const FREE_QUOTAS: Record<ServerGateId, number> = {
   duplicate_world: 0,
   edit_world_content: 0,
   image_generation: 0,
-};
+} as const satisfies Record<ServerGateId, number>);
 
 const HEADER_NAME = "x-mythx-license";
 
@@ -248,10 +248,13 @@ export async function requireLicense(
 /**
  * "Quota pass" outcome — request was accepted because the install has
  * a free-tier slot left for this gate. The route handler is expected
- * to call `consumeQuota(db, gate)` from `@mythxengine/storage` AFTER
- * the gated work succeeds (world pack persisted, etc.). Burning the
- * slot speculatively at gate-check time is wrong: a failed run would
- * lock the demo user out of their first impression.
+ * to stamp `world_packs.quota_gate` (via `setPackQuotaGate` from
+ * `@mythxengine/storage`) inside the same SQLite transaction that
+ * creates the new pack row. The pack itself is the receipt: a failed
+ * write rolls back the stamp and refunds the slot, and deleting the
+ * pack later naturally refunds it too. Don't burn quota
+ * speculatively at gate-check time — a failed run would lock the
+ * demo user out of their first impression.
  */
 export interface LicenseGateQuotaPass {
   readonly viaQuota: true;

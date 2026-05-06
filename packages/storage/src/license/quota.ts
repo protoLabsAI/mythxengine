@@ -40,7 +40,15 @@ export function countQuotaConsumed(db: Database, gateId: string): number {
  * the slot automatically.
  */
 export function setPackQuotaGate(db: Database, packId: string, gateId: string): void {
-  db.prepare("UPDATE world_packs SET quota_gate = ? WHERE id = ?").run(gateId, packId);
+  // Throw on no-op UPDATE so a typo in packId can't silently drop the
+  // receipt — a missing stamp would let the demo user generate again
+  // without hitting the quota wall.
+  const result = db
+    .prepare("UPDATE world_packs SET quota_gate = ? WHERE id = ?")
+    .run(gateId, packId);
+  if (result.changes === 0) {
+    throw new Error(`setPackQuotaGate: pack '${packId}' not found`);
+  }
 }
 
 /**
