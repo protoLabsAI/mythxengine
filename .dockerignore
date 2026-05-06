@@ -1,0 +1,46 @@
+.git
+.github
+.claude
+.automaker
+.worktrees
+.beads
+
+# Runtime data (never bake into image)
+data/
+apps/web/media/
+
+# Build artifacts (rebuilt inside Docker)
+node_modules/
+**/node_modules/
+**/.next/
+**/dist/
+**/build/
+**/storybook-static/
+
+# Desktop / Tauri (not needed for web image)
+apps/desktop/release/
+apps/desktop/dist-electron/
+apps/desktop/src-tauri/target/
+
+# Generated media (large, runtime data)
+apps/web/media/
+apps/web/data/
+apps/web/tsconfig.tsbuildinfo
+
+# Python services (separate images)
+services/
+
+# Docs / project tracking
+docs/
+handoffs/
+projects/
+site/
+stories/
+.storybook/
+
+# Misc
+*.log
+*.db
+.env
+.env.*
+!.env.example

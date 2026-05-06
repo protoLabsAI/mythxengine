@@ -15,26 +15,28 @@
 # With Cloudflare Tunnel (exposes demo.mythxengine.com):
 #   ./scripts/staging.sh --profile tunnel
 
-version: "3.8"
-
 services:
   # ── Next.js web app (production build) ──────────────────────────────────────
   web:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_FEATURE_CHAT: "true"
+        NEXT_PUBLIC_FEATURE_DEV: "true"
+        NEXT_PUBLIC_FEATURE_WORLD_GEN: "true"
+        NEXT_PUBLIC_FEATURE_MULTIPLAYER: "false"
     image: mythxengine-web:staging
     container_name: mythx-staging-web
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "3002:3000"
     environment:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
       - RPG_MCP_DATA_DIR=/data
       - MYTHX_DB_PATH=/data/mythx.db
-      - PAYLOAD_SECRET=${PAYLOAD_SECRET}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - SERVICE_AUTH_TOKEN=${SERVICE_AUTH_TOKEN}
       - LANGGRAPH_DEPLOYMENT_URL=${LANGGRAPH_DEPLOYMENT_URL:-}
@@ -99,7 +101,7 @@ services:
   #
   # Start with: ./scripts/staging.sh --profile tunnel
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.3.0
     container_name: mythx-staging-tunnel
     restart: unless-stopped
     command: tunnel --no-autoupdate run

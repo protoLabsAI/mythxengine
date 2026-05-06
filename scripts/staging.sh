@@ -23,10 +23,10 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
-# Warn if still using the placeholder secret
-if grep -q "staging-secret-change-me" "$ENV_FILE"; then
-  echo "  WARNING: PAYLOAD_SECRET in $ENV_FILE is still the example value."
-  echo "  Update it before testing auth-sensitive features."
+# Warn if still using placeholder API key
+if grep -q "sk-gateway-your-key-here" "$ENV_FILE"; then
+  echo "  WARNING: OPENAI_API_KEY in $ENV_FILE is still the example value."
+  echo "  Update it before testing LLM features."
   echo ""
 fi
 
@@ -39,6 +39,10 @@ app_args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile)
+      if [[ $# -lt 2 ]]; then
+        echo "  ERROR: --profile requires a value (e.g. --profile tunnel)" >&2
+        exit 1
+      fi
       compose_args+=("--profile" "$2")
       shift 2
       ;;
