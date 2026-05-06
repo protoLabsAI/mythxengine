@@ -1,0 +1,19 @@
+{
+  "tiers": {
+    "fast": {
+      "provider": "openai-compatible",
+      "model": "protolabs/fast",
+      "baseUrl": "https://api.proto-labs.ai/v1"
+    },
+    "smart": {
+      "provider": "openai-compatible",
+      "model": "protolabs/smart",
+      "baseUrl": "https://api.proto-labs.ai/v1"
+    },
+    "creative": {
+      "provider": "openai-compatible",
+      "model": "protolabs/fast",
+      "baseUrl": "https://api.proto-labs.ai/v1"
+    }
+  }
+}
