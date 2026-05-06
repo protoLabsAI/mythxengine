@@ -45,6 +45,23 @@ describe("isRPGAgentRole", () => {
   });
 });
 
+describe("immutability", () => {
+  it("freezes the exported registries so consumers cannot mutate them", () => {
+    expect(Object.isFrozen(TIER_NAMES)).toBe(true);
+    expect(Object.isFrozen(RPG_AGENT_ROLES)).toBe(true);
+    expect(Object.isFrozen(ROLE_TO_TIER)).toBe(true);
+  });
+
+  it("rejects writes to ROLE_TO_TIER at runtime in strict mode", () => {
+    // ESM is always strict, so a write to a frozen object throws
+    // synchronously. This catches the regression where someone deletes
+    // Object.freeze and only the type-level Readonly<> remains.
+    expect(() => {
+      (ROLE_TO_TIER as unknown as Record<string, string>).orchestrator = "fast";
+    }).toThrow();
+  });
+});
+
 describe("schemas", () => {
   it("RPGAgentRoleSchema accepts canonical roles, rejects others", () => {
     expect(RPGAgentRoleSchema.safeParse("orchestrator").success).toBe(true);

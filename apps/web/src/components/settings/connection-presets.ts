@@ -18,24 +18,41 @@
  * the prefix the SDK should hit (see resolvedBaseUrl normalization).
  */
 
-import type { ConnectionKind, OAuthSource } from "@mythxengine/agents/config";
+import type { OAuthSource } from "@mythxengine/agents/config";
 
-export interface ConnectionPreset {
+interface BasePreset {
   /** Stable identifier; also the dropdown's `value`. */
   id: string;
   /** What the dropdown shows. */
   label: string;
   /** One-line hint shown under the dropdown when this preset is active. */
   hint: string;
-  /** Connection.kind to seed. */
-  kind: ConnectionKind;
-  /** baseUrl to seed. Optional — Anthropic-direct uses the SDK default. */
-  baseUrl?: string;
   /** Default `name` to seed (user can edit before saving). */
   defaultName: string;
-  /** OAuth source to seed for `anthropic-oauth` presets. */
-  oauthSource?: OAuthSource;
 }
+
+/**
+ * Discriminated union mirroring the Connection schema's per-kind shape.
+ * Encoding the invariants (openai-compatible REQUIRES baseUrl,
+ * anthropic-oauth REQUIRES oauthSource) in the type stops invalid presets
+ * from compiling rather than relying on a runtime test sweep.
+ */
+export type ConnectionPreset =
+  | (BasePreset & {
+      kind: "anthropic";
+      baseUrl?: string;
+      oauthSource?: never;
+    })
+  | (BasePreset & {
+      kind: "anthropic-oauth";
+      baseUrl?: string;
+      oauthSource: OAuthSource;
+    })
+  | (BasePreset & {
+      kind: "openai-compatible";
+      baseUrl: string;
+      oauthSource?: never;
+    });
 
 export const CUSTOM_PRESET_ID = "custom";
 
