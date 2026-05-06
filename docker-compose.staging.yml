@@ -22,10 +22,10 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_FEATURE_CHAT: "true"
-        NEXT_PUBLIC_FEATURE_DEV: "true"
-        NEXT_PUBLIC_FEATURE_WORLD_GEN: "true"
-        NEXT_PUBLIC_FEATURE_MULTIPLAYER: "false"
+        NEXT_PUBLIC_FEATURE_CHAT: "${NEXT_PUBLIC_FEATURE_CHAT:-true}"
+        NEXT_PUBLIC_FEATURE_DEV: "${NEXT_PUBLIC_FEATURE_DEV:-true}"
+        NEXT_PUBLIC_FEATURE_WORLD_GEN: "${NEXT_PUBLIC_FEATURE_WORLD_GEN:-true}"
+        NEXT_PUBLIC_FEATURE_MULTIPLAYER: "${NEXT_PUBLIC_FEATURE_MULTIPLAYER:-false}"
     image: mythxengine-web:staging
     container_name: mythx-staging-web
     restart: unless-stopped
