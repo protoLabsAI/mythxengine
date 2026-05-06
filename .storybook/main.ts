@@ -25,15 +25,24 @@ const config: StorybookConfig = {
   async viteFinal(config) {
     const { mergeConfig } = await import("vite");
 
+    // Use @tailwindcss/vite instead of PostCSS. The Vite plugin processes
+    // @source directives without registering scanned files in Vite's module
+    // graph, which avoids "use client" errors from Next.js components that
+    // are transitively imported by story files.
+    const { default: tailwindVite } = await import("@tailwindcss/vite");
+
     return mergeConfig(config, {
-      // Load @tailwindcss/postcss explicitly — the package lives in apps/web's
-      // node_modules, not the root, so relying on Vite's auto-discovery of
-      // postcss.config.mjs fails silently. Importing it directly here ensures
-      // Tailwind v4 processes globals.css and emits CSS for all utility classes.
-      css: {
-        postcss: {
-          plugins: [(await import("@tailwindcss/postcss")).default()],
-        },
+      plugins: [tailwindVite()],
+      // Next.js/webpack inlines process.env.NEXT_PUBLIC_* at build time; Vite
+      // doesn't define process at all. Polyfill the vars used by flags.ts and
+      // any other client-side process.env reads so stories don't crash.
+      define: {
+        "process.env.NODE_ENV": JSON.stringify("development"),
+        "process.env.NEXT_PUBLIC_FEATURE_CHAT": JSON.stringify("true"),
+        "process.env.NEXT_PUBLIC_FEATURE_DEV": JSON.stringify("true"),
+        "process.env.NEXT_PUBLIC_FEATURE_WORLD_GEN": JSON.stringify("true"),
+        "process.env.NEXT_PUBLIC_FEATURE_MULTIPLAYER": JSON.stringify("false"),
+        "process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY": JSON.stringify(""),
       },
       // Bind to all interfaces so Tailscale / remote dev boxes can reach the
       // preview. allowedHosts is gated behind an env var: set

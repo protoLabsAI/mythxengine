@@ -31,6 +31,7 @@
     "@storybook/nextjs-vite": "^10.1.4",
     "@storybook/react-vite": "^10.2.3",
     "@tailwindcss/postcss": "^4",
+    "@tailwindcss/vite": "^4.2.4",
     "@typescript/native-preview": "7.0.0-dev.20260201.1",
     "@vitest/browser-playwright": "^4.0.18",
     "@vitest/coverage-v8": "^4.0.18",

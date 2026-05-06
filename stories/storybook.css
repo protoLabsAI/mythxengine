@@ -1,9 +1,11 @@
 /* Storybook-specific styles */
-/* globals.css already imports tailwindcss */
+/* NOTE: Tailwind is initialised in .storybook/tailwind-storybook.css.
+   We import globals.css here for its CSS variable definitions and custom
+   utility classes. Tailwind skips duplicate @import "tailwindcss". */
 @import "../apps/web/src/app/globals.css";
 
 /* Google Fonts for pixel and terminal fonts */
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Share+Tech+Mono&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Share+Tech+Mono&display=swap");
 
 /* Storybook dark mode overrides */
 .sb-show-main {
