@@ -75,13 +75,13 @@ export interface SettingsOverlayProps {
 // assignment) → other systems (imagegen) → dev tools last. Audio is hidden
 // until the audio system is wired up.
 const TABS = [
-  { id: "display", label: "DISPLAY", icon: "🎨" },
-  // { id: "audio", label: "AUDIO", icon: "🔊" },
-  { id: "session", label: "SESSION", icon: "💾" },
-  { id: "connections", label: "CONNECTIONS", icon: "🔗" },
-  { id: "assignment", label: "ASSIGNMENT", icon: "🎯" },
-  { id: "imagegen", label: "IMAGE GEN", icon: "🖼️" },
-  { id: "dev", label: "DEV", icon: "🛠️" },
+  { id: "display", label: "DISPLAY" },
+  // { id: "audio", label: "AUDIO" },
+  // { id: "session", label: "SESSION" }, // hidden — session management not in scope yet
+  { id: "connections", label: "CONNECTIONS" },
+  { id: "assignment", label: "ASSIGNMENT" },
+  { id: "imagegen", label: "IMAGE GEN" },
+  { id: "dev", label: "DEV" },
 ] as const;
 
 /**
