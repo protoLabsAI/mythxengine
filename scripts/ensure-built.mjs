@@ -24,10 +24,13 @@ const SENTINEL_FILES = [
   "packages/storage/dist/index.js",
   "packages/mythx-theme/dist/index.js",
   // Also check the resolved symlink paths that server.ts actually uses.
-  // Turbo cache-hit can replay logs without restoring dist files.
+  // Turbo cache-hit can replay logs without restoring dist files. Only
+  // include packages that apps/web depends on DIRECTLY — pnpm doesn't
+  // create symlinks for transitive workspace deps in app `node_modules`,
+  // so listing them here would force a never-satisfiable rebuild every
+  // dev start (engine and storage are loaded via tools/agents).
   "apps/web/node_modules/@mythxengine/tools/dist/index.js",
   "apps/web/node_modules/@mythxengine/types/dist/index.js",
-  "apps/web/node_modules/@mythxengine/engine/dist/index.js",
   "apps/web/node_modules/@mythxengine/mythx-theme/dist/index.js",
 ];
 

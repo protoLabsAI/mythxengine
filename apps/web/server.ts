@@ -13,6 +13,30 @@
 
 import "dotenv/config";
 
+// `@mythxengine/storage` lazy-loads `bun:sqlite` via createRequire.
+// Production runs under the Bun sidecar; vitest patches Module._load.
+// `tsx server.ts` (Node) has neither, so we install the same shim here
+// before any storage import resolves. Mirrors the vitest-only setup at
+// packages/storage/src/__tests__/setup/bun-sqlite-mock.ts.
+import { Module } from "node:module";
+import BetterSQLite3 from "better-sqlite3";
+{
+  const _shim = { Database: BetterSQLite3 };
+  type _PatchedModule = {
+    _load: (request: unknown, ...rest: unknown[]) => unknown;
+    __bunSqliteShimInstalled__?: boolean;
+  };
+  const _moduleRef = Module as unknown as _PatchedModule;
+  if (!_moduleRef.__bunSqliteShimInstalled__) {
+    const _original = _moduleRef._load;
+    _moduleRef._load = function (request: unknown, ...rest: unknown[]) {
+      if (request === "bun:sqlite") return _shim;
+      return _original.call(this, request, ...rest);
+    };
+    _moduleRef.__bunSqliteShimInstalled__ = true;
+  }
+}
+
 import { createServer, IncomingMessage } from "http";
 import { mkdirSync } from "fs";
 import { parse } from "url";
