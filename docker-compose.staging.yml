@@ -76,23 +76,20 @@ services:
     depends_on:
       web:
         condition: service_started
-    extra_hosts:
-      # Allows the imagegen bridge to reach services running on the Docker host
-      # (e.g. a local pixelgen GPU container bound to 0.0.0.0:7863)
-      - "host.docker.internal:host-gateway"
     environment:
       # Use service name — not localhost — since we're on a bridge network
       - WS_URL=ws://web:3000/ws/service/imagegen
       - PAYLOAD_URL=http://web:3000
       - SERVICE_AUTH_TOKEN=${SERVICE_AUTH_TOKEN}
-      # pixelgen runs on the host; host.docker.internal resolves via extra_hosts above
-      - PIXELGEN_URL=${PIXELGEN_URL:-http://host.docker.internal:7863}
+      # pixelgen runs in its own compose stack; we join that network below
+      - PIXELGEN_URL=${PIXELGEN_URL:-http://pixelgen:7863}
       - IMAGE_API_URL=${IMAGE_API_URL:-}
       - IMAGE_MODEL=${IMAGE_MODEL:-pixel-art}
       - IMAGE_API_KEY=${IMAGE_API_KEY:-}
       - MAX_QUEUE_SIZE=${MAX_QUEUE_SIZE:-5}
     networks:
       - staging
+      - pixelgen_default
     profiles:
       - imagegen
 
@@ -128,3 +125,7 @@ volumes:
 networks:
   staging:
     driver: bridge
+  # External network created by the pixelgen docker-compose stack.
+  # Joining it lets the imagegen bridge resolve the 'pixelgen' hostname.
+  pixelgen_default:
+    external: true
