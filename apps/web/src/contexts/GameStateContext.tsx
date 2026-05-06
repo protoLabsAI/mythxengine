@@ -315,9 +315,20 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
       return { ...state, characters: action.payload };
 
     case "UPDATE_CHARACTER":
+      // Merge, don't replace. The CHARACTER_UPDATED event payload is
+      // intentionally a partial snapshot (id/name/hp/conditions/stress/
+      // isPlayer) emitted by every state-mutating tool; replacing the
+      // existing character with that thin payload would silently strip
+      // unrelated fields (inventory, trauma, flags, level, traits,
+      // etc.) until the next full /api/sessions refetch. Spread the
+      // incoming patch over the prior value so domain mutations only
+      // touch the fields they actually carry.
+      // See docs/audits/chat-flow-audit.md §2.2.
       return {
         ...state,
-        characters: state.characters.map((c) => (c.id === action.payload.id ? action.payload : c)),
+        characters: state.characters.map((c) =>
+          c.id === action.payload.id ? { ...c, ...action.payload } : c
+        ),
       };
 
     case "UPDATE_CHARACTER_HP":

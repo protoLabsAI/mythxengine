@@ -17,6 +17,7 @@ import {
 import { createRNG, resolveAttack, parseWeapons, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
+import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
 import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
 
 /**
@@ -123,7 +124,7 @@ export const attackTool = defineSharedTool({
   description:
     "Perform an attack against a target. Supports advantage/disadvantage and damage type for resistance/vulnerability.",
   inputSchema: AttackInputSchema,
-  emits: [EventTypes.DAMAGE_DEALT],
+  emits: [EventTypes.DAMAGE_DEALT, EventTypes.CHARACTER_UPDATED],
 
   handler: async (input, ctx): Promise<AttackOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -213,6 +214,21 @@ export const attackTool = defineSharedTool({
         },
         "attack"
       );
+
+      // Sync the defender's HP into the party sidebar — but only when
+      // the defender is a party character. DAMAGE_DEALT alone updates
+      // `state.combat`; the sidebar reads from `state.characters`.
+      // See docs/audits/chat-flow-audit.md §2.1.
+      if (isPlayerCharacter(session, input.defenderId)) {
+        emitCharacterUpdatedFor(
+          ctx.eventBus,
+          input.sessionId,
+          defender as Character,
+          session,
+          { hpDelta: -damageDealt },
+          "attack"
+        );
+      }
     }
 
     // Build roll info with advantage details

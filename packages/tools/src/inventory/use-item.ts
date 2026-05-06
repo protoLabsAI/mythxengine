@@ -12,6 +12,7 @@ import {
   type CharacterInventory,
 } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { emitCharacterUpdatedFor } from "../events/character-state.js";
 
 /**
  * Input schema for use_item
@@ -64,7 +65,7 @@ export const useItemTool = defineSharedTool({
   description:
     "Use a consumable item. Applies healing or effects, decrements uses, and removes item when depleted.",
   inputSchema: UseItemInputSchema,
-  emits: [EventTypes.ITEM_USED, EventTypes.ITEM_REMOVED],
+  emits: [EventTypes.ITEM_USED, EventTypes.ITEM_REMOVED, EventTypes.CHARACTER_UPDATED],
 
   handler: async (input, ctx): Promise<UseItemOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -254,6 +255,21 @@ export const useItemTool = defineSharedTool({
         depleted: fullyRemoved,
         quantity: item.quantity,
       },
+      "use_item"
+    );
+
+    // Sync the target's HP into the party sidebar — healing potions
+    // bump hp.current here, but ITEM_USED on the inventory channel
+    // doesn't update `state.characters`. Items targeted at session
+    // characters always belong to the player party (target lookup
+    // hit `session.characters[targetId]` above), so no enemy guard
+    // needed. See docs/audits/chat-flow-audit.md §2.1.
+    emitCharacterUpdatedFor(
+      ctx.eventBus,
+      input.sessionId,
+      target,
+      session,
+      { itemUsed: item.name, effect: effectResult.type },
       "use_item"
     );
 

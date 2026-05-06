@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
+import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
 import { getCombatant } from "./helpers.js";
 
 /**
@@ -42,7 +43,7 @@ export const applyDamageTool = defineSharedTool({
   name: "apply_damage",
   description: "Apply damage directly to a combatant (bypassing attack roll)",
   inputSchema: ApplyDamageInputSchema,
-  emits: [EventTypes.DAMAGE_TAKEN],
+  emits: [EventTypes.DAMAGE_TAKEN, EventTypes.CHARACTER_UPDATED],
 
   handler: async (input, ctx): Promise<ApplyDamageOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -74,6 +75,21 @@ export const applyDamageTool = defineSharedTool({
       },
       "apply_damage"
     );
+
+    // Also emit CHARACTER_UPDATED with the full snapshot so the web
+    // sync hook can update the party sidebar — DAMAGE_TAKEN alone
+    // only updates `state.combat`. Skip for enemies (sidebar only
+    // shows player party). See docs/audits/chat-flow-audit.md §2.1.
+    if (isPlayerCharacter(session, input.targetId)) {
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        target,
+        session,
+        { hpDelta: -input.amount },
+        "apply_damage"
+      );
+    }
 
     return {
       target: target.name,

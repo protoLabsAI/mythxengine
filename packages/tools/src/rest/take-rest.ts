@@ -9,6 +9,7 @@ import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
+import { emitCharacterUpdatedFor } from "../events/character-state.js";
 
 export const TakeRestInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -55,7 +56,7 @@ export const takeRestTool = defineSharedTool({
   description:
     "Initiate a rest sequence for the party. Recovers HP and stress, advances game time, and optionally clears conditions. Sets the UI stage to 'rest'.",
   inputSchema: TakeRestInputSchema,
-  emits: [EventTypes.PARTY_RESTED],
+  emits: [EventTypes.PARTY_RESTED, EventTypes.CHARACTER_UPDATED],
 
   handler: async (input, ctx): Promise<TakeRestOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -142,6 +143,22 @@ export const takeRestTool = defineSharedTool({
       },
       "take_rest"
     );
+
+    // Sync each character into the party sidebar — rest changes hp,
+    // stress, AND conditions all in one tool call, and the GM-level
+    // PARTY_RESTED event the sidebar's sync hook ignores. Without
+    // these per-character emits the sidebar shows pre-rest state
+    // until the next page load. See docs/audits/chat-flow-audit.md §2.1.
+    for (const character of Object.values(session.characters)) {
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        character,
+        session,
+        { restType: input.restType },
+        "take_rest"
+      );
+    }
 
     const totalHp = results.reduce((s, r) => s + r.hpRecovered, 0);
     const totalStress = results.reduce((s, r) => s + r.stressRecovered, 0);
