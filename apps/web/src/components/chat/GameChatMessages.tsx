@@ -332,7 +332,11 @@ const SERVER_DISPLAY_TOOLS = new Set([
   "roll_test",
   "attack",
   "tick_clock",
-  "update_character",
+  // Intent-named character mutators (replaced `update_character`).
+  "heal_character",
+  "damage_character",
+  "apply_condition",
+  "remove_condition",
   "buy_item",
   "sell_item",
   "take_rest",
@@ -407,21 +411,50 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
         />
       );
     }
-    case "update_character": {
-      const changes = (output.changes ?? []) as string[];
-      const currentState = output.currentState as
-        | {
-            hp?: { current?: number; max?: number };
-            conditions?: string[];
-          }
-        | undefined;
+    case "heal_character": {
+      const hp = output.hp as { previous?: number; current?: number; max?: number } | undefined;
+      const amountHealed = (output.amountHealed as number | undefined) ?? 0;
       return (
         <CharacterUpdateCard
           characterName={output.character as string}
-          changes={changes}
-          currentHp={currentState?.hp?.current}
-          maxHp={currentState?.hp?.max}
-          conditionsAdded={currentState?.conditions ?? []}
+          changes={
+            amountHealed > 0 ? [`Healed ${amountHealed} HP`] : ["No effect (already at max)"]
+          }
+          hpChange={amountHealed}
+          currentHp={hp?.current}
+          maxHp={hp?.max}
+        />
+      );
+    }
+    case "damage_character": {
+      const hp = output.hp as { previous?: number; current?: number; max?: number } | undefined;
+      const amount = (output.amount as number | undefined) ?? 0;
+      return (
+        <CharacterUpdateCard
+          characterName={output.character as string}
+          changes={[`Took ${amount} damage`]}
+          hpChange={-amount}
+          currentHp={hp?.current}
+          maxHp={hp?.max}
+        />
+      );
+    }
+    case "apply_condition": {
+      return (
+        <CharacterUpdateCard
+          characterName={output.character as string}
+          changes={[`Gained ${output.condition as string}`]}
+          conditionsAdded={[output.condition as string]}
+        />
+      );
+    }
+    case "remove_condition": {
+      const removed = output.removed as string | null;
+      return (
+        <CharacterUpdateCard
+          characterName={output.character as string}
+          changes={removed ? [`Lost ${removed}`] : ["Condition not present (no-op)"]}
+          conditionsRemoved={removed ? [removed] : []}
         />
       );
     }

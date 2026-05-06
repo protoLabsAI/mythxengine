@@ -32,8 +32,11 @@ export const RollTestInputSchema = z.object({
     .optional()
     .describe("Ability to use (optional, defaults to skill's ability or WIT)"),
   difficulty: z
-    .union([z.number(), z.enum(["EASY", "STANDARD", "HARD", "EXTREME"])])
-    .describe("Difficulty (number or level: EASY=8, STANDARD=12, HARD=16, EXTREME=20)"),
+    .enum(["easy", "standard", "hard", "extreme"])
+    .default("standard")
+    .describe(
+      "Difficulty level: easy (DC 8), standard (DC 12, default), hard (DC 16), extreme (DC 20). For an exact custom DC, use roll_custom_test instead."
+    ),
   modifiers: z
     .array(
       z.object({
@@ -134,13 +137,12 @@ export const rollTestTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    // Resolve difficulty
-    let difficulty: number;
-    if (typeof input.difficulty === "string") {
-      difficulty = DIFFICULTY[input.difficulty];
-    } else {
-      difficulty = input.difficulty;
-    }
+    // Resolve difficulty. The schema only accepts the lowercase enum
+    // ("easy" | "standard" | "hard" | "extreme") — `roll_custom_test`
+    // is the escape hatch for an exact numeric DC. Mapping uppercases
+    // to hit the canonical `DIFFICULTY` table.
+    const difficulty =
+      DIFFICULTY[input.difficulty.toUpperCase() as keyof typeof DIFFICULTY] ?? DIFFICULTY.STANDARD;
 
     // Load rules context for the session
     const rules = (await ctx.getRules(session)) as RulesContext;

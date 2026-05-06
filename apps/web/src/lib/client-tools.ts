@@ -88,8 +88,9 @@ export function getClientTools(): ToolSet {
 
     // showCharacterUpdate / showStressChange / showClockTick / showRestResult /
     // showInventoryChange were promoted to server-display in PR #318. Their
-    // server tools (update_character / push_roll / resist_consequence /
-    // tick_clock / take_rest / buy_item / sell_item) auto-render the matching
+    // server tools (heal_character / damage_character / apply_condition /
+    // remove_condition / push_roll / resist_consequence / tick_clock /
+    // take_rest / buy_item / sell_item) auto-render the matching
     // card from output via renderServerDisplayTool() in GameChatMessages.tsx.
     // The agent calls one tool instead of two, and the "agent forgot to call
     // show*" failure mode disappears.
