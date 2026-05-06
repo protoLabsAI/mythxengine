@@ -102,8 +102,16 @@ function HostSessionContent({
   );
   const { publish } = useEventBusContext();
   const [started, setStarted] = useState(false);
+  const [syntheticWelcome, setSyntheticWelcome] = useState<string | null>(null);
 
   useGameStateSync(sessionId);
+
+  // Clear synthetic welcome once real messages arrive
+  useEffect(() => {
+    if (syntheticWelcome && messages.length > 0) {
+      setSyntheticWelcome(null);
+    }
+  }, [messages.length, syntheticWelcome]);
 
   const handleStart = useCallback(() => {
     if (started) return;
@@ -116,6 +124,19 @@ function HostSessionContent({
       state.time && (state.time.day > 1 || state.time.hour > 6 || state.time.minute > 0);
     const isContinuation = state.characters.length > 0 && hasProgressed;
 
+    // For new sessions, show synthetic welcome message instantly
+    if (!isContinuation) {
+      const playerCharacter = cookieCharId
+        ? (state.characters.find((c) => c.id === cookieCharId) ?? state.characters[0])
+        : (state.characters.find((c) => c.isPlayer) ?? state.characters[0]);
+
+      if (playerCharacter) {
+        const worldDisplay = resolvedWorldId || "your adventure";
+        const welcomeText = `Welcome to ${worldDisplay}, ${playerCharacter.name}. Your adventure is about to begin...`;
+        setSyntheticWelcome(welcomeText);
+      }
+    }
+
     sendMessage(
       { text: isContinuation ? "Resume my adventure." : "Start my adventure." },
       {
@@ -126,7 +147,7 @@ function HostSessionContent({
         },
       }
     );
-  }, [started, publish, sessionId, state.time, state.characters, sendMessage, resolvedWorldId]);
+  }, [started, publish, sessionId, state.time, state.characters, state.characters.length, sendMessage, resolvedWorldId, cookieCharId]);
 
   if (state.isLoading) return <LoadingState message="Loading session..." />;
   if (state.error) return <ErrorState message="Failed to load session" detail={state.error} />;
@@ -144,6 +165,19 @@ function HostSessionContent({
     : (state.characters.find((c) => c.isPlayer) ?? state.characters[0]);
 
   if (!playerCharacter) return <LoadingState message="Loading characters..." />;
+
+  // Build display messages with synthetic welcome prepended (if it exists and no real messages yet)
+  const displayMessages: typeof messages = syntheticWelcome && messages.length === 0
+    ? [
+        {
+          id: "synthetic-welcome",
+          role: "assistant" as const,
+          content: syntheticWelcome,
+          createdAt: new Date(),
+        } as UIMessage,
+        ...messages,
+      ]
+    : messages;
 
   // Pre-game: show start button
   if (messages.length === 0 && !started) {
@@ -172,7 +206,7 @@ function HostSessionContent({
       <SoloView
         sessionId={sessionId}
         characterId={playerCharacter.id}
-        messages={messages}
+        messages={displayMessages}
         sendMessage={sendMessage}
         isStreaming={isStreaming}
         status={status}
