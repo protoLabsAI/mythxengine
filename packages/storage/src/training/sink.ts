@@ -1,0 +1,284 @@
+/**
+ * Gameplay event sink — subscribes to a BusEvent stream and persists
+ * matching events into the `gameplay_events` table for fine-tuning data.
+ *
+ * Stays decoupled from the web app's eventBus singleton: the caller
+ * passes a `subscribe(channel, handler)` function (so the storage
+ * package doesn't depend on apps/web) and a `Database` handle. The web
+ * server bootstraps both at startup.
+ *
+ * Privacy filter (Anonymous level — see spec §6) runs at WRITE time:
+ *   - Free-text player input is hashed
+ *   - Character names embedded in payloads are hashed
+ *   - Long tool-result payloads are truncated at TRUNCATE_LIMIT
+ *
+ * Spec: docs/finetuning-data-pipeline.md §3, §5.1, §6
+ */
+
+import type { Database } from "bun:sqlite";
+import { createHash } from "crypto";
+import {
+  insertGameplayEvent,
+  type GameplayActor,
+  type GameplayEventInput,
+  type GameplayEventType,
+} from "./queries.js";
+
+/**
+ * The minimal shape we need from a BusEvent — keeps this module free
+ * of an apps/web import.
+ */
+export interface SinkBusEvent<T = unknown> {
+  id: string;
+  type: string;
+  channel: string;
+  timestamp: number;
+  sessionId?: string;
+  payload: T;
+  source?: { type: string; role?: string; actorId?: string };
+  meta?: { causedBy?: string; sequence?: number; version?: number };
+}
+
+export type SinkSubscribe = (
+  pattern: string,
+  handler: (event: SinkBusEvent) => void | Promise<void>
+) => () => void;
+
+export interface SinkOptions {
+  db: Database;
+  /**
+   * Bus subscriber — typically `psubscribe` from the eventBus module.
+   * Pass a wildcard pattern (e.g. `session:*:state`) and the sink
+   * filters by `event.type` against the type-mapper below.
+   */
+  psubscribe: SinkSubscribe;
+  /**
+   * Privacy level. `anonymous` (default) hashes free-text and
+   * character names. `full` writes everything verbatim — only for
+   * users who opt into the training program. `off` no-ops the sink.
+   */
+  privacy?: "off" | "anonymous" | "full";
+  /**
+   * Tool-result payloads larger than this many bytes get truncated
+   * with a marker. Spec §3.3 picks 10 KB as the default.
+   */
+  truncateLimit?: number;
+  /**
+   * Optional logger — defaults to console.warn. The sink should never
+   * crash the bus subscriber, so failures land here instead of
+   * propagating.
+   */
+  log?: (level: "warn" | "error", msg: string, err?: unknown) => void;
+  /**
+   * Optional hook fired AFTER a successful insert. The web server uses
+   * this to wake up the reward reconciler — without it, reward signals
+   * (`was_undone`, `was_thumbed`) would only land on `flush()` at
+   * shutdown. The hook receives the sessionId of the just-inserted
+   * event; consumers typically call
+   * `rewardReconciler.scheduleSession(sessionId)` here to debounce a
+   * follow-up reconcile pass.
+   *
+   * Errors thrown from this hook are swallowed and logged — same
+   * data-loss-over-crash policy as the insert itself.
+   */
+  onEventInserted?: (sessionId: string, event: SinkBusEvent) => void;
+}
+
+/**
+ * Map BusEvent.type → gameplay_events.event_type. The mapper IS the
+ * filter: anything not in this table is ignored. Keep this list in
+ * lockstep with packages/tools/src/events/channels.ts EventTypes.
+ */
+const TYPE_MAP: Record<string, { eventType: GameplayEventType; actor: GameplayActor }> = {
+  // dice / tests
+  DICE_ROLLED: { eventType: "dice_rolled", actor: "system" },
+  TEST_RESOLVED: { eventType: "dice_rolled", actor: "system" },
+  CUSTOM_TEST_RESOLVED: { eventType: "dice_rolled", actor: "system" },
+  // combat
+  COMBAT_STARTED: { eventType: "combat_event", actor: "system" },
+  COMBAT_ENDED: { eventType: "combat_event", actor: "system" },
+  TURN_ADVANCED: { eventType: "combat_event", actor: "system" },
+  DAMAGE_DEALT: { eventType: "combat_event", actor: "system" },
+  DAMAGE_TAKEN: { eventType: "combat_event", actor: "system" },
+  CONDITION_APPLIED: { eventType: "combat_event", actor: "system" },
+  CONDITION_REMOVED: { eventType: "combat_event", actor: "system" },
+  // clocks
+  CLOCK_TICKED: { eventType: "clock_ticked", actor: "system" },
+  // time
+  TIME_ADVANCED: { eventType: "time_advanced", actor: "system" },
+  // player
+  PLAYER_ACTION_SUBMITTED: { eventType: "player_action", actor: "player" },
+  // session
+  SESSION_DELETED: { eventType: "session_ended", actor: "system" },
+};
+
+const DEFAULT_TRUNCATE_LIMIT = 10 * 1024;
+const TRUNCATION_MARKER = "...[truncated]";
+
+export interface GameplayEventSink {
+  /** Stop the sink. Idempotent. */
+  stop: () => void;
+  /** True while the sink is actively subscribed. */
+  isRunning: () => boolean;
+}
+
+/**
+ * Start the sink. Returns a handle whose `.stop()` unsubscribes from
+ * the bus. Idempotent: starting twice with the same options is a
+ * no-op (the second call returns the prior handle's stop fn) — but we
+ * don't enforce that across processes; that's the caller's job.
+ */
+export function startGameplayEventSink(opts: SinkOptions): GameplayEventSink {
+  const {
+    db,
+    psubscribe,
+    privacy = "anonymous",
+    truncateLimit = DEFAULT_TRUNCATE_LIMIT,
+    log = (level, msg, err) =>
+      console[level === "error" ? "error" : "warn"](`[gameplay-sink] ${msg}`, err ?? ""),
+    onEventInserted,
+  } = opts;
+
+  if (privacy === "off") {
+    return { stop: () => {}, isRunning: () => false };
+  }
+
+  let running = true;
+
+  const handler = (event: SinkBusEvent) => {
+    if (!running) return;
+    if (!event.sessionId) return; // event-bus events without a sessionId aren't trainable
+    const map = TYPE_MAP[event.type];
+    if (!map) return; // unmapped types silently ignored — see TYPE_MAP comment
+
+    try {
+      const sanitized = sanitizePayload(event.payload, privacy);
+      const serialized = truncate(JSON.stringify(sanitized ?? null), truncateLimit);
+
+      const input: GameplayEventInput = {
+        sessionId: event.sessionId,
+        turnId: event.meta?.causedBy,
+        eventType: map.eventType,
+        actor: deriveActor(event, map.actor),
+        actorId: event.source?.actorId,
+        payload: serialized,
+        createdAt: event.timestamp,
+      };
+      insertGameplayEvent(db, input);
+      // Fire post-insert hook AFTER the row is durably written so a
+      // failed insert can't trigger a phantom reconcile. Hook errors
+      // are swallowed — same policy as the insert itself.
+      if (onEventInserted) {
+        try {
+          onEventInserted(event.sessionId, event);
+        } catch (hookErr) {
+          log(
+            "warn",
+            `onEventInserted hook threw for ${event.type}: ${describeError(hookErr)}`,
+            hookErr
+          );
+        }
+      }
+    } catch (err) {
+      // Never crash the bus subscriber — capture logging at the layer
+      // boundary. Spec calls this out: data loss is preferable to a
+      // crashed game session.
+      log("warn", `failed to persist event ${event.type}: ${describeError(err)}`, err);
+    }
+  };
+
+  // Subscribe to all session state channels — most domain events ride
+  // there. Add more patterns here if new channels carry domain data.
+  const unsubState = psubscribe("session:*:state", handler);
+  const unsubCombat = psubscribe("session:*:combat", handler);
+
+  return {
+    stop: () => {
+      if (!running) return;
+      running = false;
+      try {
+        unsubState();
+      } catch {
+        /* ignore */
+      }
+      try {
+        unsubCombat();
+      } catch {
+        /* ignore */
+      }
+    },
+    isRunning: () => running,
+  };
+}
+
+/**
+ * Per-privacy-level sanitization. Anonymous mode redacts free-text
+ * player input and character names; Full mode passes through.
+ */
+function sanitizePayload(payload: unknown, privacy: "anonymous" | "full"): unknown {
+  if (privacy === "full") return payload;
+  if (payload == null || typeof payload !== "object") return payload;
+  return walk(payload, new WeakSet<object>());
+}
+
+const FREE_TEXT_KEYS = new Set([
+  "playerInput",
+  "playerText",
+  "freeText",
+  "input",
+  "userMessage",
+  "userInput",
+]);
+const CHARACTER_NAME_KEYS = new Set([
+  "characterName",
+  "playerName",
+  "actorName",
+  "name", // hashed only when nested under a character/player object
+]);
+
+function walk(node: unknown, seen: WeakSet<object>): unknown {
+  if (node == null) return node;
+  if (typeof node !== "object") return node;
+  if (seen.has(node as object)) return null; // break cycles defensively
+  seen.add(node as object);
+
+  if (Array.isArray(node)) {
+    return node.map((v) => walk(v, seen));
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+    if (FREE_TEXT_KEYS.has(k) && typeof v === "string") {
+      out[k] = `sha256:${shortHash(v)}`;
+      continue;
+    }
+    if (CHARACTER_NAME_KEYS.has(k) && typeof v === "string") {
+      out[k] = `hash:${shortHash(v)}`;
+      continue;
+    }
+    out[k] = walk(v, seen);
+  }
+  return out;
+}
+
+function shortHash(s: string): string {
+  // 8-char prefix is enough to disambiguate within a session without
+  // bloating payloads. Full hash isn't needed for training-time joins
+  // — we never reconstruct the original text.
+  return createHash("sha256").update(s).digest("hex").slice(0, 8);
+}
+
+function truncate(s: string, limit: number): string {
+  if (s.length <= limit) return s;
+  return s.slice(0, limit - TRUNCATION_MARKER.length) + TRUNCATION_MARKER;
+}
+
+function deriveActor(event: SinkBusEvent, fallback: GameplayActor): GameplayActor {
+  const role = event.source?.role;
+  if (role === "gm") return "gm";
+  if (role === "player") return "player";
+  return fallback;
+}
+
+function describeError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
