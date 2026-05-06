@@ -167,7 +167,7 @@ The principle: **the AI proposes, the server commits.** Today the AI both propos
 
 ### 4.3 Lighter weight version
 
-Before the full pattern-matching post-processor, a simpler win: **make every tool that mutates a character ALSO emit `CHARACTER_UPDATED`** with a full `CharacterSnapshot`. That fixes 2.1 (the heal-sync bug) without any new infrastructure — `apply_damage`, `take_rest`, `add_combat_condition`, `equip_item`, etc. all gain a final `emitCharacterUpdated()` call alongside their domain event.
+Before the full pattern-matching post-processor, a simpler win: **make every tool that mutates _snapshot-backed_ character state (hp / conditions / stress) also emit `CHARACTER_UPDATED`**. That fixes 2.1 (the heal-sync bug) without any new infrastructure — `apply_damage`, `take_rest`, `add_combat_condition`, and `use_item` (when the effect actually heals) gain a final `emitCharacterUpdatedFor()` call alongside their domain event. Inventory-only tools (`equip_item`, `add_item`, `remove_item`, etc.) deliberately stay on the inventory channel until the `CHARACTER_UPDATED` payload shape (and the sidebar) grow inventory fields — emitting from them today would be a no-op because the snapshot doesn't carry inventory.
 
 This is the **P0 patch.** The post-processor in §4.1 is a P2 architectural shift.
 
@@ -177,7 +177,7 @@ This is the **P0 patch.** The post-processor in §4.1 is a P2 architectural shif
 
 ### P0 — heal-sync fix (1-2 days)
 
-1. **Add `CHARACTER_UPDATED` emission to every state-mutating tool that touches `hp`/`conditions`/`stress`/`inventory`.** Today the only tools that emit it are `update_character`, `flashback`, `push_roll`, `recover_stress`, `resist_consequence`. The list of tools that mutate character but DON'T emit it includes `apply_damage`, `attack`, `take_rest`, `add_combat_condition`, `equip_item`, `unequip_item`, `use_item`, `add_item`, `remove_item`, `transfer_item`, `buy_item`, `sell_item`. Each should call `emitCharacterUpdated(ctx.eventBus, sessionId, { ...full character snapshot... })` after persisting state. (Pattern is already there — copy from `update-character.ts:231`.)
+1. **Add `CHARACTER_UPDATED` emission to every tool that mutates _snapshot-backed_ character state (`hp` / `conditions` / `stress`).** Today the only tools that emit it are `update_character`, `flashback`, `push_roll`, `recover_stress`, `resist_consequence`. Tools that mutate snapshot-backed state but DON'T emit it: `apply_damage`, `attack` (defender side), `take_rest`, `add_combat_condition`, and `use_item` when the effect actually heals. Each should call `emitCharacterUpdatedFor()` after persisting state — pattern in `packages/tools/src/events/character-state.ts`. **Inventory-only tools** (`equip_item`, `unequip_item`, `add_item`, `remove_item`, `transfer_item`, `buy_item`, `sell_item`) deliberately stay on the inventory channel: the snapshot payload doesn't carry inventory, so emitting `CHARACTER_UPDATED` from them would be a no-op for the sidebar and a misleading marker for future readers. Once the snapshot/sidebar grows inventory fields, fold them in.
 
 2. **Switch the `UPDATE_CHARACTER` reducer from replace to merge.** `apps/web/src/contexts/GameStateContext.tsx:317` — change `action.payload` to `{ ...c, ...action.payload }` so partial-update payloads don't strip unrelated fields.
 

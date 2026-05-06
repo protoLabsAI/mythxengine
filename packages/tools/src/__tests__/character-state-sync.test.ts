@@ -311,4 +311,37 @@ describe("use_item CHARACTER_UPDATED emission", () => {
     expect(payload.character?.id).toBe("hero");
     expect(payload.character?.hp).toBe(8); // 5 + 3 healing
   });
+
+  it("does NOT emit CHARACTER_UPDATED for non-healing items (inventory channel only)", async () => {
+    const session = createMockSession("s1");
+    // Itemized inventory carrying a narrative-effect consumable —
+    // no healAmount, just an `effect` string. Triggers the use_item
+    // "effect" branch which does NOT mutate hp/conditions/stress.
+    (session.characters.hero as unknown as { inventory: unknown }).inventory = {
+      mode: "itemized",
+      items: [
+        {
+          id: "smoke-1",
+          name: "Smoke Bomb",
+          type: "consumable",
+          effect: "Creates a cloud of obscuring smoke",
+          uses: 1,
+          maxUses: 1,
+          stackable: false,
+          quantity: 1,
+        },
+      ],
+      equipped: { mainHand: null, offHand: null, armor: null, accessories: [] },
+      capacity: 10,
+      weight: { current: 0, max: 50 },
+    };
+    const { ctx, publishedEvents } = createMockContext(session);
+
+    await useItemTool.handler({ sessionId: "s1", characterId: "hero", itemId: "smoke-1" }, ctx);
+
+    // Snapshot didn't change — no CHARACTER_UPDATED. Inventory channel
+    // still fires so the source-side state path is intact.
+    expect(publishedEvents.find((p) => p.event.type === "CHARACTER_UPDATED")).toBeUndefined();
+    expect(publishedEvents.find((p) => p.event.type === "ITEM_USED")).toBeDefined();
+  });
 });

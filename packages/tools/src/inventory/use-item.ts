@@ -258,32 +258,35 @@ export const useItemTool = defineSharedTool({
       "use_item"
     );
 
-    // Sync the target's HP/effect into the party sidebar — healing
-    // potions bump hp.current here, but ITEM_USED on the inventory
-    // channel doesn't update `state.characters`. Items targeted at
-    // session characters always belong to the player party (target
-    // lookup hit `session.characters[targetId]` above), so no enemy
-    // guard needed.
+    // Sync the target's HP into the party sidebar — only when the
+    // item actually mutated snapshot-backed state. Healing potions
+    // bump hp.current; narrative `effect` results and "none" don't
+    // touch hp/conditions/stress, so emitting CHARACTER_UPDATED for
+    // them would push a payload that's identical to what the client
+    // already has, and could trigger a bogus character-update card.
+    // Items targeted at session characters always belong to the
+    // player party (target lookup hit `session.characters[targetId]`
+    // above), so no enemy guard needed.
     //
     // We deliberately do NOT emit a second snapshot for the source
     // character when target ≠ source: the source character's mutation
     // is purely inventory (uses decremented / item removed), and the
     // CHARACTER_UPDATED snapshot only carries hp/conditions/stress.
-    // Emitting it would be a no-op for the sidebar today and would
-    // mislead future readers into thinking inventory rides the
-    // character channel. Inventory sync stays on its own channel via
-    // the ITEM_USED / ITEM_REMOVED events emitted above; once the
-    // sidebar grows an inventory surface, the right fix is to extend
-    // the snapshot shape, not to re-emit per-character.
+    // Inventory sync stays on its own channel via the ITEM_USED /
+    // ITEM_REMOVED events emitted above; once the sidebar grows an
+    // inventory surface, the right fix is to extend the snapshot
+    // shape, not to re-emit per-character.
     // See docs/audits/chat-flow-audit.md §2.1 + §7.
-    emitCharacterUpdatedFor(
-      ctx.eventBus,
-      input.sessionId,
-      target,
-      session,
-      { itemUsed: item.name, effect: effectResult.type },
-      "use_item"
-    );
+    if (effectResult.type === "healing") {
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        target,
+        session,
+        { itemUsed: item.name, effect: effectResult.type, healAmount: effectResult.healAmount },
+        "use_item"
+      );
+    }
 
     return {
       message: fullyRemoved
