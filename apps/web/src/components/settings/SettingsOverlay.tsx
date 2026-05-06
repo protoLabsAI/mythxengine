@@ -20,7 +20,7 @@ import {
   defaultLLMSettings,
   type LLMConnectionsSettings,
 } from "@/contexts/SettingsContext";
-import type { Connection } from "@mythxengine/agents/config";
+import type { Connection, ConnectionHealth } from "@mythxengine/agents/config";
 
 /**
  * Combined settings state
@@ -371,6 +371,63 @@ function ConnectionsTabContainer() {
     [llm.connections, setConnections]
   );
 
+  const handleTest = React.useCallback(
+    async (id: string) => {
+      const conn = llm.connections.find((c) => c.id === id);
+      if (!conn) return;
+      const body: Record<string, unknown> = { kind: conn.kind };
+      if ("baseUrl" in conn && conn.baseUrl) body.baseUrl = conn.baseUrl;
+      if ("apiKey" in conn && conn.apiKey) body.apiKey = conn.apiKey;
+      if (conn.kind === "anthropic-oauth" && conn.oauthSource) {
+        body.oauthSource = conn.oauthSource;
+      }
+      try {
+        const res = await window.fetch("/api/config/llm/health", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = (await res.json()) as ConnectionHealth | { error: string };
+        // The route returns 200 + structured `fail` for unhealthy connections;
+        // a 4xx means the request was malformed (e.g. schema rejected the
+        // body). Treat that as fail too.
+        if (!res.ok || "error" in data) {
+          const message = "error" in data ? data.error : `HTTP ${res.status}`;
+          setConnections(
+            llm.connections.map((c) =>
+              c.id === id
+                ? {
+                    ...c,
+                    health: { status: "fail", error: message, lastCheck: new Date().toISOString() },
+                  }
+                : c
+            )
+          );
+          return;
+        }
+        setConnections(
+          llm.connections.map((c) => (c.id === id ? { ...c, health: data as ConnectionHealth } : c))
+        );
+      } catch (err) {
+        setConnections(
+          llm.connections.map((c) =>
+            c.id === id
+              ? {
+                  ...c,
+                  health: {
+                    status: "fail",
+                    error: err instanceof Error ? err.message : String(err),
+                    lastCheck: new Date().toISOString(),
+                  },
+                }
+              : c
+          )
+        );
+      }
+    },
+    [llm.connections, setConnections]
+  );
+
   return (
     <>
       <ConnectionsTab
@@ -378,6 +435,7 @@ function ConnectionsTabContainer() {
         onAdd={handleAdd}
         onEdit={handleEdit}
         onDelete={handleDelete}
+        onTest={handleTest}
       />
       <AddConnectionModal
         open={modalOpen}
