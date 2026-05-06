@@ -32,7 +32,7 @@ from .ws import (
     ImageGenRequest,
     WebSocketClient,
 )
-from .ws.messages import ErrorCode, GenerationPhase
+from .ws.messages import ErrorCode, GenerationPhase, InboundMessage
 
 # Configure logging
 logging.basicConfig(
@@ -164,17 +164,17 @@ class ImageGenService:
         """Signal the service to stop."""
         self._shutdown_event.set()
 
-    async def _handle_message(self, message: dict) -> None:
+    async def _handle_message(self, message: InboundMessage) -> None:
         """Handle incoming WebSocket messages."""
-        msg_type = message.get("type")
+        msg_type = message.type
 
         if msg_type == "IMAGEGEN_REQUEST":
-            request = ImageGenRequest.from_dict(message)
-            await self.queue.enqueue(request)
+            assert isinstance(message, ImageGenRequest)
+            await self.queue.enqueue(message)
 
         elif msg_type == "IMAGEGEN_CANCEL":
-            cancel = ImageGenCancel.from_dict(message)
-            request_id = cancel.payload.get("requestId")
+            assert isinstance(message, ImageGenCancel)
+            request_id = message.payload.requestId
             if request_id and self.queue.cancel(request_id):
                 await self.ws_client.send(
                     ImageGenError.create(
