@@ -23,6 +23,7 @@ import type {
 import { applyDamageTool } from "../combat/apply-damage.js";
 import { addCombatConditionTool } from "../combat/add-combat-condition.js";
 import { takeRestTool } from "../rest/take-rest.js";
+import { useItemTool } from "../inventory/use-item.js";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 
 function createMockCharacter(id: string, name: string, isPlayerCharacter = true): Character {
@@ -231,5 +232,83 @@ describe("take_rest CHARACTER_UPDATED emission", () => {
       (p) => (p.event.payload as CharacterUpdatedPayload).character?.id === "hero"
     )!;
     expect((hero.event.payload as CharacterUpdatedPayload).character?.hp).toBe(9);
+  });
+});
+
+describe("use_item CHARACTER_UPDATED emission", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  /**
+   * Build a session with two party characters where the user (hero)
+   * carries one healing potion. Itemized inventory mode is required
+   * by the use_item tool. Target starts wounded so the heal has work.
+   */
+  function sessionWithHealingPotion(): SessionState {
+    const session = createMockSession("s1");
+    session.characters.companion = createMockCharacter("companion", "Companion");
+    session.characters.companion.hp.current = 4;
+    // Itemized inventory on the source so getInventoryItem works.
+    (session.characters.hero as unknown as { inventory: unknown }).inventory = {
+      mode: "itemized",
+      items: [
+        {
+          id: "potion-1",
+          name: "Healing Potion",
+          type: "consumable",
+          healAmount: 3,
+          uses: 1,
+          maxUses: 1,
+          stackable: false,
+          quantity: 1,
+        },
+      ],
+      equipped: { mainHand: null, offHand: null, armor: null, accessories: [] },
+      capacity: 10,
+      weight: { current: 0, max: 50 },
+    };
+    return session;
+  }
+
+  it("emits CHARACTER_UPDATED for the target only, not for the source", async () => {
+    const session = sessionWithHealingPotion();
+    const { ctx, publishedEvents } = createMockContext(session);
+
+    await useItemTool.handler(
+      {
+        sessionId: "s1",
+        characterId: "hero",
+        itemId: "potion-1",
+        targetCharacterId: "companion",
+      },
+      ctx
+    );
+
+    const updates = publishedEvents.filter((p) => p.event.type === "CHARACTER_UPDATED");
+    // Exactly one — the target. The source's inventory mutation rides
+    // the inventory channel (ITEM_USED / ITEM_REMOVED), not the
+    // character channel; emitting a source CHARACTER_UPDATED would
+    // carry a payload that can't actually represent the change.
+    expect(updates).toHaveLength(1);
+    expect(updates[0].channel).toBe("session:s1:character");
+    const payload = updates[0].event.payload as CharacterUpdatedPayload;
+    expect(payload.character?.id).toBe("companion");
+    expect(payload.character?.hp).toBe(7); // 4 + 3 healing
+    expect(payload.changes).toMatchObject({ itemUsed: "Healing Potion", effect: "healing" });
+    // Inventory channel still gets its event for the source side.
+    expect(publishedEvents.find((p) => p.event.type === "ITEM_USED")).toBeDefined();
+  });
+
+  it("emits one CHARACTER_UPDATED when target equals source (self-heal)", async () => {
+    const session = sessionWithHealingPotion();
+    session.characters.hero.hp.current = 5;
+    const { ctx, publishedEvents } = createMockContext(session);
+
+    await useItemTool.handler({ sessionId: "s1", characterId: "hero", itemId: "potion-1" }, ctx);
+
+    const updates = publishedEvents.filter((p) => p.event.type === "CHARACTER_UPDATED");
+    expect(updates).toHaveLength(1);
+    const payload = updates[0].event.payload as CharacterUpdatedPayload;
+    expect(payload.character?.id).toBe("hero");
+    expect(payload.character?.hp).toBe(8); // 5 + 3 healing
   });
 });

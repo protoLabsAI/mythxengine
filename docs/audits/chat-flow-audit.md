@@ -213,7 +213,7 @@ This is the **P0 patch.** The post-processor in §4.1 is a P2 architectural shif
 
 If you're picking this up cold:
 
-1. **Start with P0.1.** Run the test suite in `packages/tools/src/__tests__/`, add `emitCharacterUpdated` to `apply_damage` first, write a test that asserts the event fires with a full snapshot, ship it. That's the heal-sync fix.
+1. **P0.1 has shipped (PR #389).** The shared helper is `emitCharacterUpdatedFor` in `packages/tools/src/events/character-state.ts`; `apply_damage`, `attack`, `take_rest`, `add_combat_condition`, and `use_item` all call it. If you're extending coverage to a new tool, copy the pattern from `apply_damage.ts` and add a regression case to `character-state-sync.test.ts`. Inventory-only tools (`equip_item`, `add_item`, etc.) intentionally don't emit it — the sidebar doesn't read inventory yet, and the snapshot payload doesn't carry inventory fields. That's a follow-up once the sidebar grows that surface.
 
 2. **Read this audit's §3.4 and run the SQL** before P1. The training pipeline (PR #384/385) is what makes data-driven prioritization possible — use it.
 
