@@ -363,3 +363,110 @@ export function emitTraumaGained(
   });
   eventBus.publish(channel, event);
 }
+
+// ---------------------------------------------------------------------------
+// Training-corpus emitters
+//
+// These exist purely so the gameplay-events sink in @mythxengine/storage
+// can tag the right rows. Don't subscribe to them from UI / domain
+// consumers — emit-and-forget for fine-tuning data only. Routing them
+// through the existing `state` channel keeps the sink's wildcard
+// subscribe surface unchanged.
+// ---------------------------------------------------------------------------
+
+/** Emit a chat turn start marker. Pair with NARRATOR_GENERATED on stream finish. */
+export function emitChatTurnStarted(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    /** Stable id so a NARRATOR_GENERATED can reference its origin turn. */
+    turnId: string;
+    /** Hash of the system prompt used. Lets us partition the dataset by prompt version. */
+    systemPromptHash: string;
+    /** UIMessage[] count, plus the model id used (for stratification). */
+    messageCount: number;
+    modelId?: string;
+    role?: string;
+    worldPackId?: string;
+  },
+  sourceId = "chat-route"
+): void {
+  const channel = GameChannels.state(sessionId);
+  const event = createEvent(EventTypes.CHAT_TURN_STARTED, channel, payload, {
+    sessionId,
+    sourceType: "system",
+    sourceId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/** Emit a narrator output. */
+export function emitNarratorGenerated(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    /** Links back to the originating CHAT_TURN_STARTED. */
+    turnId?: string;
+    /** What kicked off the generation — 'chat', 'frame_scene', 'world-gen-narrative', etc. */
+    trigger: string;
+    /** Length in characters; full text is included only when privacy=full at the sink. */
+    text: string;
+    /** Token usage if available. */
+    promptTokens?: number;
+    completionTokens?: number;
+    modelId?: string;
+  },
+  sourceId = "narrative"
+): void {
+  const channel = GameChannels.state(sessionId);
+  const event = createEvent(EventTypes.NARRATOR_GENERATED, channel, payload, {
+    sessionId,
+    sourceType: "system",
+    sourceId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/** Emit a scene-framing output (separate from generic narrator output for stratification). */
+export function emitSceneFramed(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    locationId?: string;
+    /** Description text the LLM produced. */
+    description: string;
+    /** Tone / pacing classification if the tool returns one. */
+    tone?: string;
+  },
+  sourceId = "frame_scene"
+): void {
+  const channel = GameChannels.state(sessionId);
+  const event = createEvent(EventTypes.SCENE_FRAMED, channel, payload, {
+    sessionId,
+    sourceType: "tool",
+    sourceId,
+  });
+  eventBus.publish(channel, event);
+}
+
+/** Emit a session-ended marker. Use SESSION_DELETED for actual deletion. */
+export function emitSessionEnded(
+  eventBus: IEventBus,
+  sessionId: string,
+  payload: {
+    /** "explicit" = user clicked end-game; "abandoned" = no activity for N hours;
+     *  "crashed" = unrecoverable error during play. */
+    reason: "explicit" | "abandoned" | "crashed";
+    durationMs?: number;
+    turnCount?: number;
+  },
+  sourceId = "session-lifecycle"
+): void {
+  const channel = GameChannels.state(sessionId);
+  const event = createEvent(EventTypes.SESSION_ENDED, channel, payload, {
+    sessionId,
+    sourceType: "system",
+    sourceId,
+  });
+  eventBus.publish(channel, event);
+}

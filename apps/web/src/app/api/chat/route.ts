@@ -25,7 +25,8 @@
  */
 
 import { streamText, stepCountIs, convertToModelMessages } from "ai";
-import { allSharedTools } from "@mythxengine/tools";
+import { allSharedTools, EventTypes, GameChannels } from "@mythxengine/tools";
+import { createHash, randomUUID } from "crypto";
 import { getModel } from "@/lib/ai-provider";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { toAISDKTools } from "@/lib/tool-adapter";
@@ -638,6 +639,38 @@ export async function POST(req: Request) {
       ...(tone ? { "chat.tone": String(tone) } : {}),
     });
 
+    // Training-corpus marker — emit at the start of the turn so the
+    // gameplay-events sink can group every downstream event (tool
+    // calls, dice rolls, narrator output) under the same `turnId`.
+    // The system-prompt hash partitions the dataset by prompt version
+    // so a future prompt change doesn't invalidate prior data.
+    const trainingTurnId = randomUUID();
+    const systemPromptHash = `sha256:${createHash("sha256")
+      .update(systemMessages.map((m) => (typeof m === "string" ? m : JSON.stringify(m))).join("\n"))
+      .digest("hex")
+      .slice(0, 16)}`;
+    const stateChannel = GameChannels.state(sessionId);
+    try {
+      const eventBus = getEventBus();
+      eventBus.publish(stateChannel, {
+        id: `chat-turn-started-${trainingTurnId}`,
+        type: EventTypes.CHAT_TURN_STARTED,
+        channel: stateChannel,
+        timestamp: Date.now(),
+        source: { type: "server" },
+        sessionId,
+        payload: {
+          turnId: trainingTurnId,
+          systemPromptHash,
+          messageCount: modelMessages.length,
+          role: "orchestrator",
+          ...(resolvedWorldPackId ? { worldPackId: resolvedWorldPackId } : {}),
+        },
+      });
+    } catch {
+      // EventBus unavailable — non-fatal, training capture is best-effort
+    }
+
     // Stream the response inside the span's active context so AI SDK
     // spans nest under the parent.
     const result = turnSpan.runInContext(() =>
@@ -745,6 +778,36 @@ export async function POST(req: Request) {
               sessionId,
               payload: {},
             });
+          } catch {
+            // non-fatal
+          }
+
+          // Training-corpus emit — concatenate the assistant-text from
+          // every step to capture the full narrator output for the turn.
+          // Tool calls + tool results are already on the bus as their
+          // own events; this is specifically the narration the model
+          // produced for the player.
+          try {
+            const text = steps
+              .map((s) => (typeof s.text === "string" ? s.text : ""))
+              .filter(Boolean)
+              .join("\n\n");
+            if (text.length > 0) {
+              const eventBus = getEventBus();
+              eventBus.publish(stateChannel, {
+                id: `narrator-generated-${trainingTurnId}-${Date.now()}`,
+                type: EventTypes.NARRATOR_GENERATED,
+                channel: stateChannel,
+                timestamp: Date.now(),
+                source: { type: "server" },
+                sessionId,
+                payload: {
+                  turnId: trainingTurnId,
+                  trigger: "chat",
+                  text,
+                },
+              });
+            }
           } catch {
             // non-fatal
           }

@@ -190,6 +190,42 @@ describe("startGameplayEventSink", () => {
     sink.stop();
   });
 
+  it.each([
+    [
+      "CHAT_TURN_STARTED",
+      "chat_turn_started",
+      "gm",
+      { turnId: "abc", systemPromptHash: "sha256:x", messageCount: 5 },
+    ],
+    [
+      "NARRATOR_GENERATED",
+      "narrator_generated",
+      "narrator",
+      { turnId: "abc", trigger: "chat", text: "the world stirs" },
+    ],
+    ["SCENE_FRAMED", "scene_framed", "gm", { locationId: "loc-1", description: "ash drifts down" }],
+    ["SESSION_ENDED", "session_ended", "system", { reason: "explicit" }],
+  ])("maps the new training-corpus event %s → %s", (busType, expectedType, _actor, payload) => {
+    const sink = startGameplayEventSink({
+      db,
+      psubscribe: makeSubscribe(),
+      privacy: "full",
+    });
+    emit(`session:${SESSION_ID}:state`, {
+      id: "ev1",
+      type: busType,
+      channel: `session:${SESSION_ID}:state`,
+      timestamp: 1000,
+      sessionId: SESSION_ID,
+      payload,
+      source: { type: "system" },
+    });
+    const rows = listGameplayEventsBySession(db, SESSION_ID);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].event_type).toBe(expectedType);
+    sink.stop();
+  });
+
   it("ignores event types not in the mapper", () => {
     const sink = startGameplayEventSink({
       db,

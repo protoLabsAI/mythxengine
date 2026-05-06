@@ -108,8 +108,14 @@ const TYPE_MAP: Record<string, { eventType: GameplayEventType; actor: GameplayAc
   TIME_ADVANCED: { eventType: "time_advanced", actor: "system" },
   // player
   PLAYER_ACTION_SUBMITTED: { eventType: "player_action", actor: "player" },
+  // chat / narrator (emitted from /api/chat at turn start + onFinish)
+  CHAT_TURN_STARTED: { eventType: "chat_turn_started", actor: "gm" },
+  NARRATOR_GENERATED: { eventType: "narrator_generated", actor: "narrator" },
+  // scene framing (emitted from frame_scene tool)
+  SCENE_FRAMED: { eventType: "scene_framed", actor: "gm" },
   // session
   SESSION_DELETED: { eventType: "session_ended", actor: "system" },
+  SESSION_ENDED: { eventType: "session_ended", actor: "system" },
 };
 
 const DEFAULT_TRUNCATE_LIMIT = 10 * 1024;

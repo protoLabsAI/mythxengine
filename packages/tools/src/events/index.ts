@@ -18,4 +18,9 @@ export {
   emitInventoryEvent,
   emitImageGenRequest,
   emitImageGenStarted,
+  // Training-corpus emitters — see docs/finetuning-data-pipeline.md
+  emitChatTurnStarted,
+  emitNarratorGenerated,
+  emitSceneFramed,
+  emitSessionEnded,
 } from "./emitters.js";
