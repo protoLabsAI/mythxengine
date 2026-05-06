@@ -33,9 +33,11 @@ const config: StorybookConfig = {
         postcss: join(__dirname, ".."),
       },
       // Allow access from any hostname (Tailscale, remote dev boxes, etc.)
+      // allowedHosts: true is the boolean "allow all" — the string "all" is
+      // treated as a literal hostname and does NOT bypass the check.
       server: {
-        host: true,
-        allowedHosts: "all",
+        host: "0.0.0.0",
+        allowedHosts: true,
       },
       resolve: {
         alias: {
