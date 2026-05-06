@@ -128,7 +128,16 @@ export function saveConnectionsConfig(config: ConnectionsConfig): void {
     encoding: "utf-8",
     mode: 0o600,
   });
-  chmodSync(tmpPath, 0o600);
+  // writeFileSync above already supplies mode 0o600, but umask can mask
+  // bits off — chmodSync re-asserts the floor. Tolerate failure here so a
+  // non-POSIX FS can't turn permission hardening into a write failure
+  // before the atomic rename even runs.
+  try {
+    chmodSync(tmpPath, 0o600);
+  } catch {
+    // The post-rename chmod below has the same tolerance; either layer
+    // failing only weakens permissions, never integrity.
+  }
   renameSync(tmpPath, path);
   // renameSync preserves the source's mode, but make this explicit — if
   // a future writer leaves a different mode on the tmp file, we still
