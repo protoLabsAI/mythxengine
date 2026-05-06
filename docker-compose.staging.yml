@@ -36,7 +36,7 @@ services:
       - MYTHX_DB_PATH=/data/mythx.db
       - PAYLOAD_SECRET=${PAYLOAD_SECRET}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - SERVICE_AUTH_TOKEN=${SERVICE_AUTH_TOKEN:-staging-service-token}
+      - SERVICE_AUTH_TOKEN=${SERVICE_AUTH_TOKEN}
       - LANGGRAPH_DEPLOYMENT_URL=${LANGGRAPH_DEPLOYMENT_URL:-}
       # Imagegen runs as a separate container in staging
       - IMAGEGEN_SIDECAR=true
@@ -76,7 +76,7 @@ services:
       # Use service name — not localhost — since we're on a bridge network
       - WS_URL=ws://web:3000/ws/service/imagegen
       - PAYLOAD_URL=http://web:3000
-      - SERVICE_AUTH_TOKEN=${SERVICE_AUTH_TOKEN:-staging-service-token}
+      - SERVICE_AUTH_TOKEN=${SERVICE_AUTH_TOKEN}
       - PIXELGEN_URL=${PIXELGEN_URL:-http://localhost:7863}
       - IMAGE_API_URL=${IMAGE_API_URL:-}
       - IMAGE_MODEL=${IMAGE_MODEL:-pixel-art}

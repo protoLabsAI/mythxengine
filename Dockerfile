@@ -73,9 +73,14 @@ FROM node:22-alpine AS runner
 ENV NODE_ENV=production
 WORKDIR /app
 
+# Run as non-root for container hardening.
+RUN addgroup -S app && adduser -S app -G app
+
 # The standalone directory is self-contained: Next runtime, traced workspace
 # packages, and our bundled WS server all live here.
-COPY --from=builder /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=app:app /app/apps/web/.next/standalone ./
+
+USER app
 
 EXPOSE 3000
 ENV PORT=3000
