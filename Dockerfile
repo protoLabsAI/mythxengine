@@ -49,14 +49,18 @@ FROM oven/bun:1-alpine AS runner
 ENV NODE_ENV=production
 WORKDIR /app
 
-# Non-root user + pre-create /data so the SQLite volume mount is writable.
-RUN addgroup -S app && adduser -S app -G app && \
-    mkdir -p /data && \
-    chown app:app /data
+# su-exec lets the entrypoint start as root (to chown the volume mount),
+# then drop to a non-root user before exec-ing the server.
+RUN apk add --no-cache su-exec && \
+    addgroup -S app && adduser -S app -G app
 
 COPY --from=builder --chown=app:app /app ./
 
-USER app
+# Docker volume mounts happen after image layers, so Dockerfile chown on /data
+# is stomped at runtime. The entrypoint runs as root, fixes ownership, then
+# drops privileges via su-exec before starting the server.
+RUN printf '#!/bin/sh\nset -e\nmkdir -p /data\nchown -R app:app /data\nexec su-exec app "$@"\n' \
+    > /usr/local/bin/entrypoint.sh && chmod +x /usr/local/bin/entrypoint.sh
 
 WORKDIR /app/apps/web
 
@@ -64,6 +68,5 @@ EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-# bun runs server.ts natively (no tsx needed); NODE_ENV=production means
-# next() initialises in production mode against the compiled .next/ directory.
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["bun", "server.ts"]
