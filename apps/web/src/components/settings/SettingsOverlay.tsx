@@ -118,13 +118,16 @@ export function SettingsOverlay({
     [hiddenTabs]
   );
 
-  // Ensure initial tab is visible, fallback to first visible tab
+  // Ensure initial tab is actually rendered. Checks visibility in `TABS`
+  // — not just `hiddenTabs` — so a TabId like "audio" (still in the union
+  // but commented out of TABS) falls through to the first visible tab
+  // instead of leaving the sidebar with no selected button.
   const safeInitialTab = React.useMemo(() => {
-    if (hiddenTabs.includes(initialTab)) {
+    if (!visibleTabs.some((t) => t.id === initialTab)) {
       return visibleTabs[0]?.id ?? "display";
     }
     return initialTab;
-  }, [initialTab, hiddenTabs, visibleTabs]);
+  }, [initialTab, visibleTabs]);
 
   const [activeTab, setActiveTab] = React.useState<string>(safeInitialTab);
   const [localSettings, setLocalSettings] = React.useState<SettingsState>({
