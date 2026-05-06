@@ -1,0 +1,63 @@
+/**
+ * Shared LLM tier + agent-role types.
+ *
+ * These live in @mythxengine/types so anything that needs them (the agents
+ * config layer, the chat / world-gen routes, the Connections settings UI)
+ * can import without taking on the rest of @mythxengine/agents/config — and
+ * without forcing the UI to transitively depend on LangChain through the
+ * agents package.
+ *
+ * The single source of truth for "which role exists" and "which tier owns
+ * which role" is here. Treat additions as schema changes: bump every
+ * downstream Record<RPGAgentRole, ...> and matching unit test.
+ */
+
+import { z } from "zod";
+
+// ---------------------------------------------------------------------------
+// Tiers
+// ---------------------------------------------------------------------------
+
+export const TIER_NAMES = ["fast", "smart", "creative"] as const;
+export type TierName = (typeof TIER_NAMES)[number];
+export const TierNameSchema = z.enum(TIER_NAMES);
+
+// ---------------------------------------------------------------------------
+// Agent roles
+// ---------------------------------------------------------------------------
+
+export const RPG_AGENT_ROLES = [
+  "orchestrator",
+  "player-researcher",
+  "world-generator",
+  "deep-roleplay",
+  "ai-player",
+  "combat-narrator",
+  "scene-framer",
+] as const;
+export type RPGAgentRole = (typeof RPG_AGENT_ROLES)[number];
+export const RPGAgentRoleSchema = z.enum(RPG_AGENT_ROLES);
+
+export function isRPGAgentRole(value: string): value is RPGAgentRole {
+  return (RPG_AGENT_ROLES as readonly string[]).includes(value);
+}
+
+// ---------------------------------------------------------------------------
+// Role → tier mapping
+// ---------------------------------------------------------------------------
+
+/**
+ * Default tier each role falls back to when no explicit assignment exists.
+ * The connections resolver consults this on every chat / world-gen request,
+ * so it must stay exhaustive — adding a role without an entry will hit the
+ * "smart" default but lose the categorization signal.
+ */
+export const ROLE_TO_TIER: Record<RPGAgentRole, TierName> = {
+  orchestrator: "smart",
+  "player-researcher": "fast",
+  "world-generator": "creative",
+  "deep-roleplay": "creative",
+  "ai-player": "smart",
+  "combat-narrator": "creative",
+  "scene-framer": "creative",
+};

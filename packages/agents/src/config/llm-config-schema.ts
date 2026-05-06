@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
+import { ROLE_TO_TIER, type TierName } from "@mythxengine/types";
 
 // ---------------------------------------------------------------------------
 // Schemas
@@ -55,15 +56,13 @@ export const FALLBACK_TIERS: Record<"fast" | "smart" | "creative", TierConfig> =
   creative: { provider: "anthropic", model: "claude-sonnet-4-6" },
 };
 
-export const ROLE_CATEGORIES: Record<string, "fast" | "smart" | "creative"> = {
-  orchestrator: "smart",
-  "player-researcher": "fast",
-  "world-generator": "creative",
-  "deep-roleplay": "creative",
-  "ai-player": "smart",
-  "combat-narrator": "creative",
-  "scene-framer": "creative",
-};
+/**
+ * @deprecated Use `ROLE_TO_TIER` from `@mythxengine/types` directly. This
+ * alias remains for any external caller still importing the old name; the
+ * underlying mapping is now the single source of truth in
+ * `@mythxengine/types/src/llm-roles.ts`.
+ */
+export const ROLE_CATEGORIES: Record<string, TierName> = ROLE_TO_TIER;
 
 // ---------------------------------------------------------------------------
 // Config loader
