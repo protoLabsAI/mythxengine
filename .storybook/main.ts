@@ -32,6 +32,11 @@ const config: StorybookConfig = {
       css: {
         postcss: join(__dirname, ".."),
       },
+      // Allow access from any hostname (Tailscale, remote dev boxes, etc.)
+      server: {
+        host: true,
+        allowedHosts: "all",
+      },
       resolve: {
         alias: {
           // Deduplicate React to avoid hooks errors
