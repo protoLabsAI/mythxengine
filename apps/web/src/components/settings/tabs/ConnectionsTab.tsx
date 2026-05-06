@@ -3,14 +3,14 @@
 /**
  * Connections tab — list of user-managed LLM provider connections.
  *
- * P1 stub: shows the list (with built-in flag, kind icon, model count) and
- * an "Add Connection" placeholder button. Add/edit/delete modal + fetch-models
- * + health check land in subsequent rounds. The state slice and server-sync
- * are already wired up via SettingsContext.
+ * Rows show kind icon, model count, optional health badge (last test
+ * result + latency), and Test / Edit / Delete actions. Adding triggers
+ * the AddConnectionModal upstream. State + server-sync are owned by
+ * SettingsContext; this component is presentation-only.
  */
 
 import * as React from "react";
-import type { Connection, ConnectionKind } from "@mythxengine/agents/config";
+import type { Connection, ConnectionHealth, ConnectionKind } from "@mythxengine/agents/config";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { SettingsSection } from "../SettingsSection";
@@ -27,11 +27,55 @@ const KIND_ICON: Record<ConnectionKind, string> = {
   "openai-compatible": "🔌",
 };
 
+function HealthBadge({ health, testing }: { health?: ConnectionHealth; testing: boolean }) {
+  if (testing) {
+    return (
+      <span className="text-xs text-[var(--foreground-muted)] font-pixel" aria-label="Testing">
+        … testing
+      </span>
+    );
+  }
+  if (!health) return null;
+  if (health.status === "ok") {
+    const latency = health.latency != null ? `${health.latency}ms` : "ok";
+    return (
+      <span
+        className="text-xs text-green-400 font-pixel"
+        title={health.lastCheck ? `Last check: ${health.lastCheck}` : undefined}
+        aria-label={`Healthy, ${latency}`}
+      >
+        ✓ {latency}
+      </span>
+    );
+  }
+  if (health.status === "fail") {
+    return (
+      <span
+        // inline-block + align-bottom so max-w-[12rem] + truncate actually
+        // bite — a plain inline span ignores width constraints and would
+        // expand the row instead of falling back to the title tooltip.
+        className="inline-block max-w-[12rem] truncate align-bottom text-xs text-red-400 font-pixel"
+        title={health.error ?? undefined}
+        aria-label={`Failed: ${health.error ?? "unknown error"}`}
+      >
+        ✕ {health.error ?? "failed"}
+      </span>
+    );
+  }
+  return (
+    <span className="text-xs text-[var(--foreground-muted)] font-pixel" aria-label="Unknown">
+      ? unknown
+    </span>
+  );
+}
+
 export interface ConnectionsTabProps {
   connections: Connection[];
   onAdd?: () => void;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
+  /** Ping the connection's provider and update its `health` field. */
+  onTest?: (id: string) => void | Promise<void>;
   className?: string;
 }
 
@@ -40,8 +84,33 @@ export function ConnectionsTab({
   onAdd,
   onEdit,
   onDelete,
+  onTest,
   className,
 }: ConnectionsTabProps) {
+  // Track which connection rows have an in-flight test so we can render the
+  // "… testing" badge without forcing the parent to manage it.
+  const [testingIds, setTestingIds] = React.useState<Set<string>>(() => new Set());
+
+  const handleTest = React.useCallback(
+    async (id: string) => {
+      if (!onTest) return;
+      setTestingIds((prev) => {
+        const next = new Set(prev);
+        next.add(id);
+        return next;
+      });
+      try {
+        await onTest(id);
+      } finally {
+        setTestingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      }
+    },
+    [onTest]
+  );
   return (
     <div className={cn("space-y-6", className)}>
       <SettingsSection
@@ -75,14 +144,28 @@ export function ConnectionsTab({
                         </span>
                       ) : null}
                     </div>
-                    <div className="text-xs text-[var(--foreground-muted)] truncate">
-                      {KIND_LABEL[conn.kind]} · {conn.availableModels.length} model
-                      {conn.availableModels.length === 1 ? "" : "s"}
-                      {conn.enabled ? "" : " · disabled"}
+                    <div className="text-xs text-[var(--foreground-muted)] truncate flex items-center gap-2">
+                      <span>
+                        {KIND_LABEL[conn.kind]} · {conn.availableModels.length} model
+                        {conn.availableModels.length === 1 ? "" : "s"}
+                        {conn.enabled ? "" : " · disabled"}
+                      </span>
+                      <HealthBadge health={conn.health} testing={testingIds.has(conn.id)} />
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  {onTest ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      pixelFont
+                      onClick={() => handleTest(conn.id)}
+                      disabled={testingIds.has(conn.id)}
+                    >
+                      {testingIds.has(conn.id) ? "Testing…" : "Test"}
+                    </Button>
+                  ) : null}
                   {onEdit ? (
                     <Button size="sm" variant="secondary" pixelFont onClick={() => onEdit(conn.id)}>
                       Edit

@@ -20,7 +20,8 @@ import {
   defaultLLMSettings,
   type LLMConnectionsSettings,
 } from "@/contexts/SettingsContext";
-import type { Connection } from "@mythxengine/agents/config";
+import type { Connection, ConnectionHealth } from "@mythxengine/agents/config";
+import { applyProbedHealth, probedIdentityFor } from "@/lib/connections/apply-probed-health";
 
 /**
  * Combined settings state
@@ -371,6 +372,59 @@ function ConnectionsTabContainer() {
     [llm.connections, setConnections]
   );
 
+  const handleTest = React.useCallback(
+    async (id: string) => {
+      const conn = llm.connections.find((c) => c.id === id);
+      if (!conn) return;
+      // Capture the identity we're about to probe so we can refuse to apply
+      // the result if the user edits any of these fields mid-flight. Without
+      // this, a probe against the OLD endpoint would cheerfully report ✓ on
+      // a row whose baseUrl/apiKey is now something we never tested.
+      const probed = probedIdentityFor(conn);
+      const body: Record<string, unknown> = { kind: probed.kind };
+      if (probed.baseUrl) body.baseUrl = probed.baseUrl;
+      if (probed.apiKey) body.apiKey = probed.apiKey;
+      if (probed.oauthSource) body.oauthSource = probed.oauthSource;
+      // setConnections uses the functional-updater form so concurrent edits
+      // / parallel in-flight tests can't clobber each other's writes.
+      // applyProbedHealth additionally drops the result if the row's probe-
+      // relevant fields no longer match `probed` (the stale-probe guard).
+      const writeHealth = (health: ConnectionHealth) => {
+        setConnections((prev) => applyProbedHealth(prev, probed, health));
+      };
+      try {
+        const res = await window.fetch("/api/config/llm/health", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        // The route always returns 200 with a structured ConnectionHealth body
+        // (status: "ok" | "fail") when the probe ran. Non-200 is reserved for
+        // requests the handler couldn't even start (4xx schema rejection,
+        // malformed JSON). Don't conflate the two — a 200 fail body carries
+        // the latency we want to keep.
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+          writeHealth({
+            status: "fail",
+            error: errBody.error ?? `HTTP ${res.status}`,
+            lastCheck: new Date().toISOString(),
+          });
+          return;
+        }
+        const health = (await res.json()) as ConnectionHealth;
+        writeHealth(health);
+      } catch (err) {
+        writeHealth({
+          status: "fail",
+          error: err instanceof Error ? err.message : String(err),
+          lastCheck: new Date().toISOString(),
+        });
+      }
+    },
+    [llm.connections, setConnections]
+  );
+
   return (
     <>
       <ConnectionsTab
@@ -378,6 +432,7 @@ function ConnectionsTabContainer() {
         onAdd={handleAdd}
         onEdit={handleEdit}
         onDelete={handleDelete}
+        onTest={handleTest}
       />
       <AddConnectionModal
         open={modalOpen}
