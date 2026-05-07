@@ -8,7 +8,7 @@ import { AppShell } from "@/components/layouts";
  */
 function PlayPageSkeleton() {
   return (
-    <AppShell useSettings>
+    <AppShell withSettings>
       <div className="h-full flex flex-col overflow-hidden">
         {/* Header skeleton */}
         <div className="px-4 py-3 flex items-center justify-between border-b-4 border-[var(--primary)] bg-[var(--surface)]">

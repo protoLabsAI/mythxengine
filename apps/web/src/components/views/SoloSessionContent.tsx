@@ -162,7 +162,6 @@ function HostSessionContent({
     sessionId,
     state.time,
     state.characters,
-    state.characters.length,
     sendMessage,
     resolvedWorldId,
     cookieCharId,

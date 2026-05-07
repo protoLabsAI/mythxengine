@@ -67,13 +67,17 @@ export default tseslint.config(
       "no-restricted-syntax": [
         "warn",
         {
-          selector: "Literal[value=/(?:^|\\s)text-(xs|sm|base|lg|xl|2xl|3xl)(?=\\s|$)/]",
+          // Lookbehind allows `:` so variant prefixes like `hover:text-sm`,
+          // `md:text-lg`, `dark:text-base`, `group-hover:text-xl` are
+          // also caught. Lookahead allows `/` for line-height shorthand
+          // (`text-sm/tight`, `text-sm/5`).
+          selector: "Literal[value=/(?:^|[\\s:])text-(xs|sm|base|lg|xl|2xl|3xl)(?=[\\s/]|$)/]",
           message:
             "Use the typography scale (typo.* helpers from @/lib/styles or text-[length:var(--typo-X)]) instead of raw Tailwind text-* classes — see docs/audits/ui-consistency-audit.md.",
         },
         {
           selector:
-            "TemplateElement[value.raw=/(?:^|\\s)text-(xs|sm|base|lg|xl|2xl|3xl)(?=\\s|$)/]",
+            "TemplateElement[value.raw=/(?:^|[\\s:])text-(xs|sm|base|lg|xl|2xl|3xl)(?=[\\s/]|$)/]",
           message:
             "Use the typography scale (typo.* helpers from @/lib/styles or text-[length:var(--typo-X)]) instead of raw Tailwind text-* classes — see docs/audits/ui-consistency-audit.md.",
         },

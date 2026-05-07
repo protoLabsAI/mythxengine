@@ -46,8 +46,13 @@ export interface AppShellProps {
    * Pages that want the user's Settings → Display choices to actually
    * take effect should opt in. The marketing landing page and any
    * branded / fixed-style page should keep the prop-driven path.
+   *
+   * Named `withSettings` (not `useSettings`) deliberately — the
+   * `use*` prefix is React-hook convention and reading
+   * `<AppShell useSettings>` in JSX would mislead a scanner into
+   * thinking it's calling a hook from the parent component.
    */
-  useSettings?: boolean;
+  withSettings?: boolean;
   /**
    * CRT/vignette overlay. Defaults to "vignette" — subtle, doesn't
    * eat readability the way a full CRT bleed would. Sessions can
@@ -76,14 +81,14 @@ export interface AppShellProps {
 
 export function AppShell({
   children,
-  useSettings = false,
+  withSettings = false,
   effect = "vignette",
   scanlines = false,
   effectsEnabled = true,
   frameVariant = "simple",
   contentClassName,
 }: AppShellProps) {
-  if (useSettings) {
+  if (withSettings) {
     return (
       <AppShellWithSettings contentClassName={contentClassName}>{children}</AppShellWithSettings>
     );
@@ -99,9 +104,10 @@ export function AppShell({
 }
 
 /**
- * Settings-aware variant — separated so `useSettings` is only called
- * when the parent opted in (the prop-driven path may be used in
- * Storybook / non-provider contexts where the hook would throw).
+ * Settings-aware variant — separated so the SettingsContext hook
+ * is only called when the parent opted in (the prop-driven path may
+ * be used in Storybook / non-provider contexts where the hook
+ * would throw).
  */
 function AppShellWithSettings({
   children,

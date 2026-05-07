@@ -66,7 +66,7 @@ export default function WorldClient() {
   const exists = world?.exists !== false;
 
   return (
-    <AppShell useSettings>
+    <AppShell withSettings>
       <AppBar
         breadcrumbs={[
           { label: "Home", href: "/" },

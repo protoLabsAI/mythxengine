@@ -29,7 +29,7 @@ export function ImageGenClient() {
 
   if (!sessionId) {
     return (
-      <AppShell useSettings>
+      <AppShell withSettings>
         <AppBar breadcrumbs={[{ label: "Home", href: "/" }, { label: "Pixel Gen" }]} />
         <main className="flex-1 min-h-0 flex items-center justify-center bg-[var(--background)]">
           <PixelWindow title="CONNECTING" className="w-56">
@@ -46,7 +46,7 @@ export function ImageGenClient() {
   }
 
   return (
-    <AppShell useSettings>
+    <AppShell withSettings>
       <AppBar
         breadcrumbs={[{ label: "Home", href: "/" }, { label: "Pixel Gen" }]}
         actions={
