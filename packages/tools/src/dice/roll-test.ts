@@ -149,15 +149,33 @@ export type RollTestOutput = RollTestEnvelope;
 
 /**
  * One-line headline the agent (and humans) read first.
- * Format: "Test Hero rolled 14 vs DC 12 → success"
+ *
+ * Deliberately diegetic / outcome-tier driven — no DC, modifier, or
+ * raw d20. The agent has the full mechanical block in `result` for
+ * its own decision-making; pulling numbers out of `summary` only
+ * trains the model toward stat-blocky narration. Format examples:
+ *   "Test Hero succeeded at STR (standard, risky)"
+ *   "Test Hero partially succeeded at athletics (hard, desperate)"
+ *   "Test Hero critically failed at stealth (standard, risky)"
  */
 function buildSummary(
   characterName: string,
-  rollTotal: number,
-  difficulty: number,
+  testTarget: string,
+  difficultyLevel: string,
+  position: Position,
   outcome: OutcomeType
 ): string {
-  return `${characterName} rolled ${rollTotal} vs DC ${difficulty} → ${outcome}`;
+  const verb =
+    outcome === "critical_success"
+      ? "critically succeeded"
+      : outcome === "success"
+        ? "succeeded"
+        : outcome === "partial"
+          ? "partially succeeded"
+          : outcome === "critical_failure"
+            ? "critically failed"
+            : "failed";
+  return `${characterName} ${verb} at ${testTarget} (${difficultyLevel}, ${position})`;
 }
 
 /**
@@ -341,7 +359,13 @@ export const rollTestTool = defineSharedTool({
     return {
       status: "ok",
       outcome: result.outcome,
-      summary: buildSummary(character.name, result.roll.total, result.difficulty, result.outcome),
+      summary: buildSummary(
+        character.name,
+        result.skill || result.ability,
+        input.difficulty,
+        position,
+        result.outcome
+      ),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,

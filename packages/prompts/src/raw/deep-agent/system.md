@@ -204,7 +204,7 @@ it from the top down:
 | ---------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
 | `status`         | `"ok"` (or system error)                                                                         | Sanity check                                   |
 | `outcome`        | Five-tier (critical_success / success / partial / …)                                             | **Drive your narration tone**                  |
-| `summary`        | One-line headline (`"Hero rolled 14 vs DC 12 → ..."`)                                            | Quick sanity-check what just happened          |
+| `summary`        | Diegetic one-liner (`"Hero hit Goblin with Sword"`, `"Hero partially succeeded at stealth"`)     | Quick sanity-check what just happened          |
 | `result`         | Mechanical detail (modifiers, advantage, hp, weapon)                                             | Read only when you need a specific number      |
 | `state_delta`    | What changed: `rng_advanced`, `hp_delta`, `clocks_ticked`, `push_available`, `defender_defeated` | Decide combat / clock / push follow-up         |
 | `suggested_next` | `gm_moves[]` + `consequence_guidance`                                                            | On partial/failure, pick a move from this list |
@@ -219,8 +219,8 @@ description: a stagger, a torn cloak, a held breath.
 
 For attacks, `state_delta.defender_defeated: true` means the target is
 down — narrate the kill / collapse without needing to inspect HP.
-`state_delta.hp_delta` is the actual damage applied (graze on partial,
-full damage otherwise).
+`state_delta.hp_delta` is the **HP change** applied to the defender
+(negative on damage, e.g. `-7`; `0` if no damage was dealt).
 
 ### GM Moves (On Partial/Failure)
 

@@ -155,28 +155,38 @@ function getCombatant(
 }
 
 /**
- * One-line headline. Examples:
- * - "Hero hit Goblin with Sword for 7 → success"
- * - "Hero grazed Goblin with Sword for 3 → partial"
- * - "Hero missed Goblin with Sword → failure"
+ * One-line headline.
+ *
+ * Deliberately diegetic / outcome-tier driven — no damage number, raw
+ * d20, or HP. The agent has the full mechanical block in `result`
+ * (and `state_delta.hp_delta` / `defender_defeated` for combat
+ * decisioning); pulling numbers into `summary` only trains the model
+ * toward stat-blocky narration. Format examples:
+ *   "Hero critically hit Goblin with Sword (target down)"
+ *   "Hero hit Goblin with Sword"
+ *   "Hero grazed Goblin with Sword"
+ *   "Hero missed Goblin with Sword"
+ *   "Hero critically missed Goblin with Sword"
  */
 function buildSummary(
   attackerName: string,
   defenderName: string,
   weaponName: string,
   outcome: OutcomeType,
-  damage: number | undefined,
-  grazeDamage: number | undefined
+  defenderDefeated: boolean
 ): string {
-  if (outcome === "critical_success" || outcome === "success") {
-    const dmg = damage ?? 0;
-    return `${attackerName} hit ${defenderName} with ${weaponName} for ${dmg} → ${outcome}`;
-  }
-  if (outcome === "partial") {
-    const dmg = grazeDamage ?? 0;
-    return `${attackerName} grazed ${defenderName} with ${weaponName} for ${dmg} → ${outcome}`;
-  }
-  return `${attackerName} missed ${defenderName} with ${weaponName} → ${outcome}`;
+  const verb =
+    outcome === "critical_success"
+      ? "critically hit"
+      : outcome === "success"
+        ? "hit"
+        : outcome === "partial"
+          ? "grazed"
+          : outcome === "critical_failure"
+            ? "critically missed"
+            : "missed";
+  const tag = defenderDefeated ? " (target down)" : "";
+  return `${attackerName} ${verb} ${defenderName} with ${weaponName}${tag}`;
 }
 
 /**
@@ -380,14 +390,7 @@ export const attackTool = defineSharedTool({
     return {
       status: "ok",
       outcome: result.outcome,
-      summary: buildSummary(
-        attacker.name,
-        defender.name,
-        weapon.name,
-        result.outcome,
-        result.damage,
-        result.grazeDamage
-      ),
+      summary: buildSummary(attacker.name, defender.name, weapon.name, result.outcome, defeated),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,
