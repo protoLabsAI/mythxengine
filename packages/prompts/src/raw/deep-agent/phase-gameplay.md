@@ -64,13 +64,14 @@ breathe when it doesn't.
 - Shifting focus to a new NPC conversation in a different setting
 - Resuming after a time skip
 
-**Hard rule: do not call `frame_scene` for the same `locationId` /
-`locationName` two turns in a row.** If the player is still at the same
-place (still on the overpass, still in the tavern, still talking to
-the same NPC), no new `frame_scene`. The Pre-Loaded Context shows you
-the current location — check it. If it matches the location you'd
-pass, skip the call. Re-framing creates duplicate scene cards and
-breaks the pacing.
+**Hard rule: do not call `frame_scene` for the same location two turns
+in a row.** If the player is still at the same place (still on the
+overpass, still in the tavern, still talking to the same NPC), no new
+`frame_scene`. Before calling, compare the `locationId` / `locationName`
+you'd pass against the **current location shown in Pre-Loaded Context**
+(the location field in the session state, also visible in the status
+line of the previous turn). If they match, skip the call. Re-framing
+the same place creates duplicate scene cards and breaks the pacing.
 
 Prose tells the story between tool calls. Keep it sensory and evocative;
 length should match the moment. Tools render structured events (rolls,
