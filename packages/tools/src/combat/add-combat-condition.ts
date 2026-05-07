@@ -61,8 +61,11 @@ export const AddCombatConditionInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   targetId: z.string().describe("Target combatant ID"),
   condition: z.object({
-    id: z.string(),
-    name: z.string(),
+    // Same non-empty rule as apply_condition — empty strings would
+    // render as blank chips and are almost always a missing-field
+    // hallucination, not real intent.
+    id: z.string().trim().min(1, "condition.id must be non-empty"),
+    name: z.string().trim().min(1, "condition.name must be non-empty"),
     description: z.string(),
     duration: z.union([z.number(), z.literal("permanent"), z.literal("until_rest")]),
     durationMinutes: z

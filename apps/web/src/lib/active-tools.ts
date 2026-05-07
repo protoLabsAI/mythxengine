@@ -32,10 +32,16 @@ const CORE_TOOLS = [
   // Session
   "add_note",
   "search_notes",
-  // Character
+  // Character — intent-named state mutators (PR #389/#XYZ replaced
+  // the kitchen-sink `update_character` with these). For combat-only
+  // condition application use `add_combat_condition` so combat
+  // effects (advantage/disadvantage, modifiers) are picked up.
   "get_character",
-  "update_character",
   "list_characters",
+  "heal_character",
+  "damage_character",
+  "apply_condition",
+  "remove_condition",
   // Lookup — use these instead of individual get_* tools
   "quick_research",
   "batch_lookup",
