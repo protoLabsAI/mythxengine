@@ -226,6 +226,47 @@ describe("startGameplayEventSink", () => {
     sink.stop();
   });
 
+  it.each([
+    [
+      "PLAYER_RATED",
+      "player_rated",
+      "player",
+      `session:${SESSION_ID}:training`,
+      { rated_event_id: "42", score: 1 },
+    ],
+    [
+      "PLAYER_REGENERATED",
+      "player_regenerated",
+      "player",
+      `session:${SESSION_ID}:training`,
+      { regenerated_turn_id: "turn-abc" },
+    ],
+  ])(
+    "maps explicit-feedback event %s → %s on the training channel",
+    (busType, expectedType, expectedActor, channel, payload) => {
+      const sink = startGameplayEventSink({
+        db,
+        psubscribe: makeSubscribe(),
+        privacy: "full",
+      });
+      emit(channel, {
+        id: "ev1",
+        type: busType,
+        channel,
+        timestamp: 1000,
+        sessionId: SESSION_ID,
+        payload,
+        source: { type: "server" },
+      });
+      const rows = listGameplayEventsBySession(db, SESSION_ID);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].event_type).toBe(expectedType);
+      expect(rows[0].actor).toBe(expectedActor);
+      expect(JSON.parse(rows[0].payload)).toEqual(payload);
+      sink.stop();
+    }
+  );
+
   it("ignores event types not in the mapper", () => {
     const sink = startGameplayEventSink({
       db,

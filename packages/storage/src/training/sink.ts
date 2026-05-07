@@ -122,6 +122,9 @@ const TYPE_MAP: Record<string, { eventType: GameplayEventType; actor: GameplayAc
   // session
   SESSION_DELETED: { eventType: "session_ended", actor: "system" },
   SESSION_ENDED: { eventType: "session_ended", actor: "system" },
+  // explicit feedback signals (Phase 4) — from /api/training/rate and /api/training/regenerate
+  PLAYER_RATED: { eventType: "player_rated", actor: "player" },
+  PLAYER_REGENERATED: { eventType: "player_regenerated", actor: "player" },
 };
 
 const DEFAULT_TRUNCATE_LIMIT = 10 * 1024;
@@ -220,6 +223,7 @@ export function startGameplayEventSink(opts: SinkOptions): GameplayEventSink {
     psubscribe("session:*:chat", handler),
     psubscribe("session:*:dice", handler),
     psubscribe("session:*:gm", handler),
+    psubscribe("session:*:training", handler),
   ];
 
   return {

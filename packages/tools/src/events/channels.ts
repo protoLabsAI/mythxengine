@@ -149,6 +149,12 @@ export const EventTypes = {
   SCENE_FRAMED: "SCENE_FRAMED",
   SESSION_ENDED: "SESSION_ENDED",
 
+  // Explicit feedback signals — Phase 4 training pipeline.
+  // Emitted by /api/training/rate and /api/training/regenerate.
+  // Consumed exclusively by the gameplay-events sink; never shown in UI.
+  PLAYER_RATED: "PLAYER_RATED",
+  PLAYER_REGENERATED: "PLAYER_REGENERATED",
+
   // Error events
   ERROR: "ERROR",
 } as const;
