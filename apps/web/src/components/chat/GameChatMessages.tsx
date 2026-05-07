@@ -44,6 +44,7 @@ import type {
 } from "@/components/stage/types";
 import type { InterruptRequest } from "@/components/interrupts/types";
 import { ActionRound } from "@/components/multiplayer/ActionRound";
+import { useGameState } from "@/contexts/GameStateContext";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -890,6 +891,10 @@ function PartyActionsToolPart({
   const [roundError, setRoundError] = useState<string | null>(null);
   const startedRef = useRef(false);
 
+  // Solo detection: solo when fewer than 2 human-role participants
+  const { state: gameState } = useGameState();
+  const isSolo = gameState.participants.filter((p) => p.role === "player").length < 2;
+
   // Read playerId + characterName from session storage.
   // JoinSession writes `session:<id>:playerId` and `session:<id>:displayName`.
   const playerId =
@@ -920,7 +925,7 @@ function PartyActionsToolPart({
             }>
           | undefined,
         allowFreeText: (args.allowFreeText as boolean) ?? true,
-        timeoutSeconds: (args.timeoutSeconds as number) ?? 60,
+        timeoutSeconds: isSolo ? 0 : ((args.timeoutSeconds as number) ?? 60),
       }),
     })
       .then((res) => {
@@ -944,7 +949,7 @@ function PartyActionsToolPart({
     // `options`. The previous dep was a copy-paste leftover; the value
     // was always undefined so the effect didn't actually misbehave, but
     // it papered over real schema drift.
-  }, [sessionId, state, args.prompt, args.playerPrompts, args.allowFreeText, args.timeoutSeconds]);
+  }, [sessionId, state, args.prompt, args.playerPrompts, args.allowFreeText, args.timeoutSeconds, isSolo]);
 
   // If already complete, show summary
   if (isToolComplete(state)) {
@@ -976,6 +981,7 @@ function PartyActionsToolPart({
       sessionId={sessionId}
       playerId={playerId}
       characterName={characterName}
+      showTimer={!isSolo}
       onComplete={(actions) => {
         addToolOutput({
           tool: "requestPartyActions",

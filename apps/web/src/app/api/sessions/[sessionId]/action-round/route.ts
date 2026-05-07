@@ -320,10 +320,12 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
     });
   }
 
-  // Set up timeout
-  round.timeoutHandle = setTimeout(() => {
-    handleTimeout(sessionId);
-  }, data.timeoutSeconds * 1000);
+  // Set up timeout — skip for solo (timeoutSeconds === 0 means no auto-resolution)
+  if (data.timeoutSeconds > 0) {
+    round.timeoutHandle = setTimeout(() => {
+      handleTimeout(sessionId);
+    }, data.timeoutSeconds * 1000);
+  }
 
   const humanPlayers = targetedPlayers.filter((p) => p.controlType === "human");
   return NextResponse.json({
