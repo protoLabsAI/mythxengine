@@ -438,7 +438,9 @@ export function emitSceneFramed(
     /** Tone / pacing classification if the tool returns one. */
     tone?: string;
   },
-  sourceId = "frame_scene"
+  sourceId = "frame_scene",
+  /** Chat-turn id the gameplay-events sink reads to populate `turn_id`. */
+  causedBy?: string
 ): void {
   const channel = GameChannels.state(sessionId);
   const event = createEvent(EventTypes.SCENE_FRAMED, channel, payload, {
@@ -446,6 +448,9 @@ export function emitSceneFramed(
     sourceType: "tool",
     sourceId,
   });
+  if (causedBy) {
+    event.meta = { ...(event.meta ?? {}), causedBy };
+  }
   eventBus.publish(channel, event);
 }
 

@@ -221,15 +221,21 @@ export const frameSceneTool = defineSharedTool({
       ]
         .filter(Boolean)
         .join(" ");
-      emitSceneFramed(ctx.eventBus, input.sessionId, {
-        ...(input.locationId ? { locationId: input.locationId } : {}),
-        description: descriptionText,
-        ...(input.mood
-          ? { tone: input.mood }
-          : location?.atmosphere
-            ? { tone: location.atmosphere }
-            : {}),
-      });
+      emitSceneFramed(
+        ctx.eventBus,
+        input.sessionId,
+        {
+          ...(input.locationId ? { locationId: input.locationId } : {}),
+          description: descriptionText,
+          ...(input.mood
+            ? { tone: input.mood }
+            : location?.atmosphere
+              ? { tone: location.atmosphere }
+              : {}),
+        },
+        "frame_scene",
+        ctx.currentTurnId
+      );
     } catch {
       // EventBus unavailable — non-fatal
     }
