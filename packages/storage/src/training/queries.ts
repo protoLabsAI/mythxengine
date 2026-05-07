@@ -138,6 +138,35 @@ export function listGameplayEventsByType(
 }
 
 /**
+ * Find the latest event row in a given turn — used by
+ * `/api/training/rate` to resolve a `rated_turn_id` (which the
+ * harness / a future "thumb the whole turn" UI knows) into a
+ * specific `rated_event_id` (which the reward reconciler needs).
+ *
+ * Pass `eventType` to narrow the search (e.g. only narrator_generated
+ * rows when rating narrator output). With no type, returns the
+ * latest row of any type in that turn.
+ */
+export function getLatestEventByTurn(
+  db: Database,
+  turnId: string,
+  eventType?: GameplayEventType
+): GameplayEventRow | null {
+  if (eventType) {
+    const row = db
+      .prepare(
+        "SELECT * FROM gameplay_events WHERE turn_id = ? AND event_type = ? ORDER BY id DESC LIMIT 1"
+      )
+      .get(turnId, eventType) as GameplayEventRow | undefined;
+    return row ?? null;
+  }
+  const row = db
+    .prepare("SELECT * FROM gameplay_events WHERE turn_id = ? ORDER BY id DESC LIMIT 1")
+    .get(turnId) as GameplayEventRow | undefined;
+  return row ?? null;
+}
+
+/**
  * Set `was_undone = 1` on the rows preceding a `player_regenerated`
  * event. Idempotent — re-running on a row that's already marked is a
  * no-op.

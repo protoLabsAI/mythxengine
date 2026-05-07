@@ -72,6 +72,17 @@
  *                           harness traffic blends into the training
  *                           corpus by default. Use only for deliberate
  *                           eval baselines / regression suites.
+ *   --rate -1|0|+1          After the turn completes, POST to
+ *                           `/api/training/rate` with this score for
+ *                           the turn's narrator output. Drives the
+ *                           Phase-4 reward reconciler — `was_thumbed`
+ *                           gets back-filled on the rated row. Use
+ *                           +1 to label a "good" run for SFT, -1 for
+ *                           DPO rejected-pair generation.
+ *   --regenerate            After the turn completes, POST to
+ *                           `/api/training/regenerate` so every event
+ *                           in this turn is marked `was_undone=1`.
+ *                           Pairs with a follow-up turn for DPO data.
  *   --name <name>           `start` only — session display name.
  *
  * ─── Telemetry record (per turn) ───────────────────────────────────
@@ -902,6 +913,8 @@ interface ParsedArgs {
   concurrency?: number;
   harnessRunId?: string;
   noHarnessTag?: boolean;
+  rate?: -1 | 0 | 1;
+  regenerate?: boolean;
 }
 
 function parseArgs(args: string[]): ParsedArgs {
@@ -933,6 +946,15 @@ function parseArgs(args: string[]): ParsedArgs {
       out.harnessRunId = args[++i];
     } else if (a === "--no-harness-tag") {
       out.noHarnessTag = true;
+    } else if (a === "--rate" && i + 1 < args.length) {
+      const v = args[++i];
+      const n = v === "+1" ? 1 : Number(v);
+      if (n !== -1 && n !== 0 && n !== 1) {
+        throw new Error(`--rate must be -1|0|1|+1 (got ${v})`);
+      }
+      out.rate = n as -1 | 0 | 1;
+    } else if (a === "--regenerate") {
+      out.regenerate = true;
     } else {
       out.positional.push(a);
     }
@@ -963,12 +985,67 @@ function sessionOptsFrom(parsed: ParsedArgs): {
   };
 }
 
+/**
+ * Programmatically annotate a chat turn for fine-tuning.
+ *
+ * Posts to `/api/training/rate` (thumbs up/down/neutral) or
+ * `/api/training/regenerate` (mark the whole turn `was_undone`)
+ * using the turn id from the chat route's response headers. Lets
+ * the harness gather labeled data without a UI in the loop.
+ */
+async function annotateTurn(
+  sessionId: string,
+  turnId: string,
+  opts: { rate?: -1 | 0 | 1; regenerate?: boolean }
+): Promise<void> {
+  if (opts.rate !== undefined) {
+    const res = await fetch(`${BASE}/api/training/rate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId,
+        rated_turn_id: turnId,
+        score: opts.rate,
+      }),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => "");
+      console.warn(
+        `[harness] /api/training/rate failed: ${res.status} ${res.statusText} ${t.slice(0, 200)}`
+      );
+    } else {
+      const body = (await res.json().catch(() => ({}))) as { rated_event_id?: string };
+      console.log(
+        `[harness] rated turn ${turnId.slice(0, 8)}… score=${opts.rate}` +
+          (body.rated_event_id ? ` (row ${body.rated_event_id})` : "")
+      );
+    }
+  }
+  if (opts.regenerate) {
+    const res = await fetch(`${BASE}/api/training/regenerate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, regenerated_turn_id: turnId }),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => "");
+      console.warn(
+        `[harness] /api/training/regenerate failed: ${res.status} ${res.statusText} ${t.slice(0, 200)}`
+      );
+    } else {
+      console.log(`[harness] marked turn ${turnId.slice(0, 8)}… as regenerated`);
+    }
+  }
+}
+
 async function runTurn(args: string[]): Promise<void> {
   const parsed = parseArgs(args);
   const [sessionId, playerId, ...rest] = parsed.positional;
   if (!sessionId || !playerId || rest.length === 0) {
     console.error(
-      'Usage: turn <sessionId> <playerId> "<message>" [--model <id>] [--auto-tool first|random|skip] [--seed N] [--out-dir <dir>]'
+      'Usage: turn <sessionId> <playerId> "<message>" [--model <id>] [--auto-tool first|random|skip] [--seed N] [--out-dir <dir>] [--rate -1|0|+1] [--regenerate]'
     );
     process.exit(1);
   }
@@ -977,6 +1054,12 @@ async function runTurn(args: string[]): Promise<void> {
   const session = new ChatSession(sessionId, playerId, sessionOptsFrom(parsed));
   const result = await session.turn(message, { modelOverride: parsed.modelOverride });
   printTurn(message, result, result.record.trace ?? null);
+  if ((parsed.rate !== undefined || parsed.regenerate) && result.record.correlation.turnId) {
+    await annotateTurn(sessionId, result.record.correlation.turnId, {
+      rate: parsed.rate,
+      regenerate: parsed.regenerate,
+    });
+  }
 }
 
 async function runScript(args: string[]): Promise<void> {
@@ -998,6 +1081,15 @@ async function runScript(args: string[]): Promise<void> {
     const result = await session.turn(messages[i], { modelOverride: parsed.modelOverride });
     records.push(result.record);
     printTurn(messages[i], result, result.record.trace ?? null);
+    // Apply rate / regenerate annotation to every turn in the script.
+    // Useful for "thumbs up everything in this golden run" or for
+    // generating preference pairs by alternating rate values per turn.
+    if ((parsed.rate !== undefined || parsed.regenerate) && result.record.correlation.turnId) {
+      await annotateTurn(sessionId, result.record.correlation.turnId, {
+        rate: parsed.rate,
+        regenerate: parsed.regenerate,
+      });
+    }
   }
   if (parsed.outDir) {
     const summary = summarizeSession({

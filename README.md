@@ -343,18 +343,20 @@ Prints a tab-separated summary table (model, turns, duration, tokens, cost, erro
 
 ### Flags
 
-| Flag                 | Default   | Description                                                                    |
-| -------------------- | --------- | ------------------------------------------------------------------------------ |
-| `--model <id>`       | resolver  | Per-request model override via `x-mythx-model-override` (dev-only)             |
-| `--models a,b,c`     | —         | Eval mode: comma-separated list of models to fan out across                    |
-| `--auto-tool <s>`    | `first`   | `first` (deterministic) / `random` (seed via `--seed`) / `skip`                |
-| `--seed <N>`         | —         | Mulberry32 seed for `--auto-tool random` (reproducible runs)                   |
-| `--out-dir <dir>`    | —         | Write per-turn `<sid>.turn-NNN.json` and per-session `<sid>.session.json`      |
-| `--repeat <N>`       | 1         | Eval: repeat each model N times                                                |
-| `--concurrency <K>`  | 2         | Eval: max parallel sessions in flight                                          |
-| `--harness-run <id>` | (auto)    | Override the synthetic-traffic tag (see "Relationship to the training corpus") |
-| `--no-harness-tag`   | off       | Disable synthetic tagging — harness traffic blends into the training corpus    |
-| `--name <name>`      | `harness` | `start` only — session display name                                            |
+| Flag                 | Default   | Description                                                                      |
+| -------------------- | --------- | -------------------------------------------------------------------------------- |
+| `--model <id>`       | resolver  | Per-request model override via `x-mythx-model-override` (dev-only)               |
+| `--models a,b,c`     | —         | Eval mode: comma-separated list of models to fan out across                      |
+| `--auto-tool <s>`    | `first`   | `first` (deterministic) / `random` (seed via `--seed`) / `skip`                  |
+| `--seed <N>`         | —         | Mulberry32 seed for `--auto-tool random` (reproducible runs)                     |
+| `--out-dir <dir>`    | —         | Write per-turn `<sid>.turn-NNN.json` and per-session `<sid>.session.json`        |
+| `--repeat <N>`       | 1         | Eval: repeat each model N times                                                  |
+| `--concurrency <K>`  | 2         | Eval: max parallel sessions in flight                                            |
+| `--harness-run <id>` | (auto)    | Override the synthetic-traffic tag (see "Relationship to the training corpus")   |
+| `--no-harness-tag`   | off       | Disable synthetic tagging — harness traffic blends into the training corpus      |
+| `--rate -1\|0\|+1`   | —         | After the turn, POST `/api/training/rate` to thumb the narrator output (Phase 4) |
+| `--regenerate`       | off       | After the turn, POST `/api/training/regenerate` to mark every event `was_undone` |
+| `--name <name>`      | `harness` | `start` only — session display name                                              |
 
 ### Per-turn telemetry record
 
