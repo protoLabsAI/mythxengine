@@ -301,7 +301,8 @@ export const attackTool = defineSharedTool({
       input.autoTickClockIds,
       ctx.eventBus,
       input.sessionId,
-      "attack"
+      "attack",
+      ctx.currentTurnId
     );
 
     if (clocksTicked) {

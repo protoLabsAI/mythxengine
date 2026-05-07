@@ -70,7 +70,8 @@ export const resumeClockTool = defineSharedTool({
         clockId: clock.clockId,
         clockName: clock.name,
       },
-      "resume_clock"
+      "resume_clock",
+      ctx.currentTurnId
     );
 
     return {

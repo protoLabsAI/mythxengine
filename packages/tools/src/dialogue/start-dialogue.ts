@@ -147,7 +147,8 @@ export const startDialogueTool = defineSharedTool({
         narrativeRole,
         context: input.context,
       },
-      "start_dialogue"
+      "start_dialogue",
+      ctx.currentTurnId
     );
 
     return {

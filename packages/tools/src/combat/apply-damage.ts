@@ -73,7 +73,8 @@ export const applyDamageTool = defineSharedTool({
         currentHp: target.hp.current,
         defeated: target.hp.current <= 0,
       },
-      "apply_damage"
+      "apply_damage",
+      ctx.currentTurnId
     );
 
     // Also emit CHARACTER_UPDATED with the full snapshot so the web
@@ -87,7 +88,8 @@ export const applyDamageTool = defineSharedTool({
         target,
         session,
         { hpDelta: -input.amount },
-        "apply_damage"
+        "apply_damage",
+        ctx.currentTurnId
       );
     }
 

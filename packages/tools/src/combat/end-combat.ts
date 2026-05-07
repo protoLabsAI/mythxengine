@@ -75,7 +75,8 @@ export const endCombatTool = defineSharedTool({
         outcome: input.outcome,
         survivorIds: summary.survivors.map((s) => s.id),
       },
-      "end_combat"
+      "end_combat",
+      ctx.currentTurnId
     );
 
     return {

@@ -69,7 +69,8 @@ export const pauseClockTool = defineSharedTool({
         clockId: clock.clockId,
         clockName: clock.name,
       },
-      "pause_clock"
+      "pause_clock",
+      ctx.currentTurnId
     );
 
     return {

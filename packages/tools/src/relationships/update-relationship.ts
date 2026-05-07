@@ -225,7 +225,8 @@ export const updateRelationshipTool = defineSharedTool({
         newAttitude,
         impact: input.impact,
       },
-      "update_relationship"
+      "update_relationship",
+      ctx.currentTurnId
     );
 
     return {

@@ -58,7 +58,8 @@ export const advanceDialogueTool = defineSharedTool({
         text: input.text,
         ended: input.endDialogue,
       },
-      "advance_dialogue"
+      "advance_dialogue",
+      ctx.currentTurnId
     );
 
     return {
