@@ -182,8 +182,7 @@ export function isRollUnder(ctx: RulesContext): boolean {
  * Defensive against partial RulesContext (see `isRollUnder`).
  */
 export function getTestDice(ctx: RulesContext): string {
-  if (ctx.rules?.mechanics?.rollUnder?.enabled) {
-    return ctx.rules.mechanics.rollUnder.dice;
-  }
-  return "d20";
+  return ctx.rules?.mechanics?.rollUnder?.enabled
+    ? (ctx.rules.mechanics.rollUnder.dice ?? "d20")
+    : "d20";
 }
