@@ -195,6 +195,33 @@ Every roll produces one of five outcomes:
 | **Failure**          | No success + GM move                  |
 | **Critical Failure** | Disaster, severe consequences         |
 
+### Reading roll_test / attack Output
+
+Both `roll_test` and `attack` return a **structured envelope** — read
+it from the top down:
+
+| Field            | What it is                                                                                       | Use it for                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `status`         | `"ok"` (or system error)                                                                         | Sanity check                                   |
+| `outcome`        | Five-tier (critical_success / success / partial / …)                                             | **Drive your narration tone**                  |
+| `summary`        | One-line headline (`"Hero rolled 14 vs DC 12 → ..."`)                                            | Quick sanity-check what just happened          |
+| `result`         | Mechanical detail (modifiers, advantage, hp, weapon)                                             | Read only when you need a specific number      |
+| `state_delta`    | What changed: `rng_advanced`, `hp_delta`, `clocks_ticked`, `push_available`, `defender_defeated` | Decide combat / clock / push follow-up         |
+| `suggested_next` | `gm_moves[]` + `consequence_guidance`                                                            | On partial/failure, pick a move from this list |
+
+**Rule of thumb:** narrate from `outcome` + `summary`. Do not quote
+meta numbers (DC, modifier, raw d20, +2 from skill) — those are
+out-of-fiction. Mechanical detail in `result` and `state_delta` is
+for **your** decision-making (which GM move to pick, whether push is
+on the table, what the next beat is), not for the story. The card
+auto-renders the numbers; let it. Your prose is for diegetic
+description: a stagger, a torn cloak, a held breath.
+
+For attacks, `state_delta.defender_defeated: true` means the target is
+down — narrate the kill / collapse without needing to inspect HP.
+`state_delta.hp_delta` is the actual damage applied (graze on partial,
+full damage otherwise).
+
 ### GM Moves (On Partial/Failure)
 
 Choose based on position:
