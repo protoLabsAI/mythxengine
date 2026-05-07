@@ -394,6 +394,7 @@ export async function POST(req: Request) {
     // without these summaries the model loses narrative memory at every
     // act break.
     let actMessageCount: number | undefined;
+    let activeActNumber: number | undefined;
     let priorActs: Array<{
       actNumber: number;
       title?: string;
@@ -408,6 +409,7 @@ export async function POST(req: Request) {
         actManager.getActSummaries(sessionId),
       ]);
       actMessageCount = activeAct?.messageCount;
+      activeActNumber = activeAct?.actNumber;
       // Recent closed acts only, oldest-to-newest, capped at 5.
       // Sort explicitly by actNumber rather than relying on storage-layer
       // ordering — keeps the slice correct even if ActManager's query
@@ -659,6 +661,15 @@ export async function POST(req: Request) {
       .update(systemMessages.map((m) => (typeof m === "string" ? m : JSON.stringify(m))).join("\n"))
       .digest("hex")
       .slice(0, 16)}`;
+    const traceId = turnSpan.span.spanContext().traceId;
+    // Opt-in: synthetic / battle-test traffic from the chat-harness sets
+    // `x-mythx-harness-run` so future training-data export can filter
+    // these out (or include them, deliberately) instead of mixing them
+    // into the SFT corpus by accident. See docs/finetuning-data-pipeline.md.
+    const harnessRunId =
+      process.env.NODE_ENV !== "production"
+        ? req.headers.get("x-mythx-harness-run")?.trim() || undefined
+        : undefined;
     const stateChannel = GameChannels.state(sessionId);
     try {
       const eventBus = getEventBus();
@@ -669,12 +680,20 @@ export async function POST(req: Request) {
         timestamp: Date.now(),
         source: { type: "server" },
         sessionId,
+        // `meta.causedBy = trainingTurnId` is what the gameplay-events
+        // sink reads to populate `gameplay_events.turn_id` (see
+        // packages/storage/src/training/sink.ts:166). Without it,
+        // every chat-route-emitted row goes in with `turn_id = NULL`
+        // and the export pipeline can't group events by turn.
+        meta: { causedBy: trainingTurnId },
         payload: {
           turnId: trainingTurnId,
           systemPromptHash,
           messageCount: modelMessages.length,
           role: "orchestrator",
           ...(resolvedWorldPackId ? { worldPackId: resolvedWorldPackId } : {}),
+          ...(activeActNumber !== undefined ? { activeActNumber } : {}),
+          ...(harnessRunId ? { harnessRunId } : {}),
         },
       });
     } catch {
@@ -811,6 +830,10 @@ export async function POST(req: Request) {
                 timestamp: Date.now(),
                 source: { type: "server" },
                 sessionId,
+                // Group narrator output with its parent turn in
+                // gameplay_events — see causedBy comment on the
+                // CHAT_TURN_STARTED emit above.
+                meta: { causedBy: trainingTurnId },
                 payload: {
                   turnId: trainingTurnId,
                   trigger: "chat",
@@ -831,7 +854,20 @@ export async function POST(req: Request) {
       })
     );
 
-    return result.toUIMessageStreamResponse();
+    // Echo training-corpus correlation IDs in response headers so the
+    // chat-harness (or any introspection tool) can cross-reference its
+    // per-turn record against `gameplay_events` and the Langfuse trace.
+    // These are read-only metadata; nothing in the route depends on the
+    // client doing anything with them.
+    return result.toUIMessageStreamResponse({
+      headers: {
+        "x-mythx-turn-id": trainingTurnId,
+        "x-mythx-system-prompt-hash": systemPromptHash,
+        "x-mythx-trace-id": traceId,
+        ...(activeActNumber !== undefined ? { "x-mythx-active-act": String(activeActNumber) } : {}),
+        ...(harnessRunId ? { "x-mythx-harness-run": harnessRunId } : {}),
+      },
+    });
   } catch (error) {
     console.error("[/api/chat] Error:", error);
 

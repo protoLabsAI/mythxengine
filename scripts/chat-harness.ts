@@ -2,36 +2,167 @@
 /**
  * Chat Harness — UI-faithful battle-test loop for /api/chat.
  *
- * Mirrors what `useChat` + `useGameChat` do in the SoloView:
- *   1. Loads prior messages from `/api/sessions/<id>/acts/active` so the
- *      model sees the full conversation, not just the latest turn.
+ * Mirrors what `useChat` + `useGameChat` do in the SoloView so
+ * battle-tests reflect what real players see (not a worst-case
+ * "no history" approximation):
+ *
+ *   1. Loads prior messages from `/api/sessions/<id>/acts/active` so
+ *      the model sees the full conversation, not just the latest turn.
  *   2. Folds the SSE stream into a real assistant `UIMessage` with
- *      `text` + `tool-<name>` parts (state, input, output) — not a
- *      lossy summary.
- *   3. Auto-responds to client-side interactive tools (showDialogue,
- *      requestPartyActions, showShop, requestCombatAction,
- *      requestConfirmation) using sensible defaults so multi-turn
+ *      `text` + `tool-<name>` parts (state machine: input-streaming →
+ *      input-available → output-available / output-error).
+ *   3. Auto-responds to the five client-side interactive tools
+ *      (`showDialogue`, `showShop`, `requestCombatAction`,
+ *      `requestConfirmation`, `requestPartyActions`) so multi-turn
  *      conversations don't deadlock waiting for player input.
- *   4. Persists the updated message array back to `/acts/active` after
- *      each turn so the next call resumes from the same state — same
- *      contract as the UI's debounced save effect.
+ *      Strategy is configurable via `--auto-tool` (see below).
+ *   4. Persists the updated message array back to `/acts/active`
+ *      after each turn — same contract as the UI's debounced save.
  *
- * Run from repo root:
+ * ─── Commands ──────────────────────────────────────────────────────
  *
- *   pnpm tsx scripts/chat-harness.ts start <worldPackId> [--name "<sessionName>"]
- *   pnpm tsx scripts/chat-harness.ts turn <sessionId> <playerId> "<message>" [--model <id>]
- *   pnpm tsx scripts/chat-harness.ts script <sessionId> <playerId> <script.json> [--model <id>]
- *   pnpm tsx scripts/chat-harness.ts trace <sessionId>
+ *   start <worldPackId> [--name <sessionName>]
+ *     Creates a session + a "Tester" PC + character record. Prints
+ *     `session=<sid>` / `player=<pid>` for downstream commands.
  *
- * Pre-reqs: `pnpm dev` running on localhost:3000 (override with
- * HARNESS_BASE_URL); apps/web/.env with Langfuse keys (already set for
- * proto-labs).
+ *   turn <sessionId> <playerId> "<message>" [flags...]
+ *     One scripted user message; runs the auto-respond loop, prints
+ *     summary + Langfuse trace.
+ *
+ *   script <sessionId> <playerId> <script.json> [flags...]
+ *     Replay a JSON array of player messages against an existing
+ *     session. Per-turn summary printed; full records dumped to
+ *     `--out-dir` if set.
+ *
+ *   eval <worldPackId> <script.json> [flags...]
+ *     Fan out N parallel sessions across multiple models, aggregate
+ *     per-session telemetry. Each session is a fresh start — never
+ *     reuses sessionIds. See "Eval mode" below.
+ *
+ *   trace <sessionId>
+ *     Pull the latest Langfuse trace for a session (URL, tokens,
+ *     cost, latency). Useful when the in-line trace fetch came back
+ *     before Langfuse finalized usage totals.
+ *
+ * ─── Flags ─────────────────────────────────────────────────────────
+ *
+ *   --model <id>            Per-request model override via
+ *                           `x-mythx-model-override` header (dev-only,
+ *                           ignored in prod). Defaults to whatever the
+ *                           orchestrator role is assigned to in the UI.
+ *   --models a,b,c          Eval mode only — comma-separated list of
+ *                           model IDs to fan out across.
+ *   --auto-tool <strategy>  `first` (default, deterministic) | `random`
+ *                           (seed via --seed) | `skip` (don't auto-
+ *                           respond — let the conversation deadlock,
+ *                           useful when the deadlock IS the data point).
+ *   --seed <N>              Mulberry32 seed for `--auto-tool random`.
+ *                           Same seed → same picks across runs.
+ *   --out-dir <dir>         Write per-turn `<sid>.turn-NNN.json` and
+ *                           per-session `<sid>.session.json`. In eval
+ *                           mode, also writes `eval-<ts>.json` with
+ *                           every session summary + records.
+ *   --repeat <N>            Eval mode — run each model N times.
+ *   --concurrency <K>       Eval mode — max parallel sessions in flight
+ *                           (default 2). Cap respects API quota.
+ *   --harness-run <id>      Override the auto-generated synthetic-traffic
+ *                           tag. Useful for grouping multiple eval runs
+ *                           under one ID. Sent as `x-mythx-harness-run`.
+ *   --no-harness-tag        Skip the synthetic-traffic tag entirely —
+ *                           harness traffic blends into the training
+ *                           corpus by default. Use only for deliberate
+ *                           eval baselines / regression suites.
+ *   --name <name>           `start` only — session display name.
+ *
+ * ─── Telemetry record (per turn) ───────────────────────────────────
+ *
+ *   {
+ *     turnNumber, timestamp, userMessage, assistantText,
+ *     toolCalls: [{ name, input, output?, error? }],
+ *     autoResponded: [{ toolName, input, output, strategy }],
+ *     messageCountBefore, messageCountAfter,   // context growth
+ *     durationMs, rawEventCount, errors,
+ *     modelOverride,
+ *     correlation: {
+ *       turnId,                // joins to gameplay_events.turn_id
+ *       systemPromptHash,      // partitions SFT corpus by prompt rev
+ *       traceId,               // OTel/Langfuse trace
+ *       activeActNumber,       // current act when this turn started
+ *       harnessRunId,          // synthetic-traffic tag (see below)
+ *     },
+ *     trace: { id, url, tokensIn?, tokensOut?, totalCost?, latencyMs? }
+ *   }
+ *
+ * `messageCountAfter - messageCountBefore` is the per-turn context
+ * growth — useful for measuring when we're approaching the auto-act-
+ * break thresholds (25 / 37) without explicit `frame_scene` calls.
+ *
+ * The `correlation` block lets eval / debug tooling join harness
+ * records against the canonical `gameplay_events` SQLite corpus
+ * (see `docs/finetuning-data-pipeline.md`) — same `(session_id,
+ * turn_id)` keys, no duplicate writes, no schema fork.
+ *
+ * ─── Synthetic traffic tagging ─────────────────────────────────────
+ *
+ * Every harness invocation auto-generates a `harnessRunId` (UUID-
+ * shaped) and sends it via `x-mythx-harness-run` so the chat route
+ * stamps every `gameplay_events.chat_turn_started` row with it. The
+ * Phase-3 training-export CLI can then filter:
+ *
+ *   -- training corpus (real users only)
+ *   WHERE json_extract(payload, '$.harnessRunId') IS NULL;
+ *   -- harness eval set
+ *   WHERE json_extract(payload, '$.harnessRunId') = '<run-id>';
+ *
+ * Override the run id with `--harness-run <id>` to group multiple
+ * invocations. Disable tagging entirely with `--no-harness-tag` when
+ * you intentionally want the harness's traffic in the training corpus
+ * (eval baselines, regression suites).
+ *
+ * ─── Eval mode ─────────────────────────────────────────────────────
+ *
+ * Fans out a fresh session per (model × repeat) pair and aggregates:
+ *
+ *   tsx scripts/chat-harness.ts eval <world> <script.json> \
+ *     --models protolabs/fast,protolabs/smart \
+ *     --repeat 3 \
+ *     --concurrency 2 \
+ *     --auto-tool first \
+ *     --out-dir ./out
+ *
+ * Output: a tab-separated summary table (model, turns, duration,
+ * tokens, cost, errors, tool counts, auto-respond counts) plus an
+ * `eval-<ts>.json` with the full per-session detail.
+ *
+ * ─── Pre-reqs ──────────────────────────────────────────────────────
+ *
+ *   - `pnpm dev` running on localhost:3000 (override via
+ *     `HARNESS_BASE_URL` env).
+ *   - `apps/web/.env` with Langfuse keys (`LANGFUSE_PUBLIC_KEY`,
+ *     `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`) — already configured
+ *     for proto-labs.
+ *   - For `--model protolabs/*` overrides: the gateway API key in
+ *     `OPENAI_API_KEY` / `OPENAI_BASE_URL` must allow the alias.
+ *
+ * ─── Known limitations ─────────────────────────────────────────────
+ *
+ *   - Langfuse trace usage (`tokensIn` / `tokensOut` / `totalCost`)
+ *     is computed asynchronously after the trace lands. If the
+ *     harness fetches too quickly those fields come back zero. The
+ *     trace URL is always captured; pull final usage post-hoc via
+ *     `trace <sessionId>` if real-time totals matter.
+ *   - The auto-respond loop caps at 5 iterations per turn so a model
+ *     that loops on `requestPartyActions` can't burn the harness.
+ *   - Tool calls (server-side) aren't yet mapped into the
+ *     `gameplay_events` sink — the harness's per-turn JSON has them
+ *     but the canonical training corpus doesn't (Phase 4 work). See
+ *     `docs/finetuning-data-pipeline.md` §11.
  */
 
 /* global process, console */
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
-import { readFileSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync } from "fs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -102,37 +233,71 @@ interface PartyActionsInput {
   }>;
 }
 
+type AutoToolStrategy = "first" | "random" | "skip";
+
+let _seededRng: (() => number) | null = null;
+function getRng(seed: number | null): () => number {
+  if (seed === null) return Math.random;
+  if (_seededRng) return _seededRng;
+  // mulberry32 — matches the engine's RNG; deterministic seeds for
+  // reproducible eval runs.
+  let s = seed >>> 0;
+  _seededRng = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return _seededRng;
+}
+
+function pickIndex<T>(arr: T[], rng: () => number, strategy: AutoToolStrategy): T | undefined {
+  if (arr.length === 0) return undefined;
+  if (strategy === "random") return arr[Math.floor(rng() * arr.length)];
+  return arr[0];
+}
+
 /**
  * Synthesize a plausible output for a paused interactive tool call so
- * the conversation can continue without manual intervention. The
- * battle-test mode picks the first option for each prompt — good enough
- * to drive long conversations and surface tool-call patterns. Override
- * with --auto-tool-strategy later if/when it matters.
+ * the conversation can continue without manual intervention.
+ *
+ * Strategy:
+ *   `first`  — always pick the first option (default; deterministic)
+ *   `random` — pick a random option (seed via HARNESS_RANDOM_SEED for
+ *              reproducible runs)
+ *   `skip`   — caller signals don't auto-respond at all (handled
+ *              upstream; this fn never sees `skip`)
  */
-function defaultToolOutput(toolName: string, input: unknown): unknown {
+function defaultToolOutput(
+  toolName: string,
+  input: unknown,
+  strategy: AutoToolStrategy,
+  rng: () => number
+): unknown {
   switch (toolName) {
     case "showDialogue": {
-      const responses = (input as DialogueInput | null)?.responses;
-      return { selectedResponse: responses?.[0] ?? "(no response)" };
+      const responses = (input as DialogueInput | null)?.responses ?? [];
+      const choice = pickIndex(responses, rng, strategy);
+      return { selectedResponse: choice ?? "(no response)" };
     }
     case "showShop":
       return { action: "leave" };
     case "requestCombatAction":
-      // The form payload is whatever the UI submits; keep it simple.
       return { action: "attack" };
     case "requestConfirmation":
       return true;
     case "requestPartyActions": {
       const prompts = (input as PartyActionsInput | null)?.playerPrompts ?? [];
       return {
-        actions: prompts.map((p) => ({
-          playerId: p.playerId,
-          action: p.options?.[0]?.label ?? "wait",
-        })),
+        actions: prompts.map((p) => {
+          const opts = p.options ?? [];
+          const pick = pickIndex(opts, rng, strategy);
+          return { playerId: p.playerId, action: pick?.label ?? "wait" };
+        }),
       };
     }
     default:
-      // Unknown interactive tool — return empty object so the stream resumes.
       return {};
   }
 }
@@ -171,26 +336,101 @@ async function mintSessionCookie(sessionId: string, playerId: string): Promise<s
 
 // ─── ChatSession — stateful harness primitive ───────────────────────
 
-interface TurnResult {
+interface ToolCallRecord {
+  name: string;
+  input: unknown;
+  output?: unknown;
+  error?: unknown;
+}
+
+interface AutoRespondRecord {
+  toolName: string;
+  input: unknown;
+  output: unknown;
+  strategy: AutoToolStrategy;
+}
+
+/**
+ * Full per-turn record for telemetry / eval / observability. Contains
+ * everything needed to reconstruct what the agent did, what tools it
+ * called, what we synthesized to keep the conversation moving, what
+ * Langfuse saw, and how big context got. Written to disk via
+ * `--out-dir` so eval runs are diff-able post-hoc.
+ */
+/**
+ * Correlation IDs surfaced by the chat route in response headers (see
+ * \`apps/web/src/app/api/chat/route.ts\` and the
+ * \`docs/finetuning-data-pipeline.md\` event log spec). Capturing these
+ * lets the harness's per-turn JSON cross-reference into:
+ *   - \`gameplay_events\` rows (filter by \`turn_id\` or \`trace_id\`)
+ *   - the matching Langfuse trace
+ *   - which prompt version was used (\`systemPromptHash\` partitions
+ *     the SFT corpus across prompt revisions)
+ */
+interface CorrelationIds {
+  turnId?: string;
+  systemPromptHash?: string;
+  traceId?: string;
+  activeActNumber?: number;
+  harnessRunId?: string;
+}
+
+interface TurnRecord {
+  turnNumber: number;
+  timestamp: string;
+  userMessage: string;
   assistantText: string;
-  toolCalls: Array<{ name: string; input: unknown; output?: unknown; error?: unknown }>;
-  autoResponded: string[]; // tool names we synthesized outputs for
+  toolCalls: ToolCallRecord[];
+  autoResponded: AutoRespondRecord[];
   durationMs: number;
   rawEventCount: number;
   errors: string[];
   messageCountBefore: number;
   messageCountAfter: number;
+  modelOverride?: string;
+  /** Correlation IDs for the LATEST /api/chat call in this turn (after
+   *  any auto-respond loops). Earlier round-trips' IDs are dropped — if
+   *  you need them, look in `gameplay_events` filtered by sessionId. */
+  correlation: CorrelationIds;
+  trace?: TraceSummary | null;
+}
+
+/** Compact summary derived from a TurnRecord, for stdout printing. */
+interface TurnResult {
+  assistantText: string;
+  toolCalls: ToolCallRecord[];
+  autoResponded: string[];
+  durationMs: number;
+  rawEventCount: number;
+  errors: string[];
+  messageCountBefore: number;
+  messageCountAfter: number;
+  record: TurnRecord;
 }
 
 class ChatSession {
   private messages: UIMessage[] = [];
   private cookie: string | null = null;
   private historyLoaded = false;
+  private turnCounter = 0;
 
   constructor(
     public readonly sessionId: string,
-    public readonly playerId: string
+    public readonly playerId: string,
+    public readonly opts: {
+      autoTool?: AutoToolStrategy;
+      randomSeed?: number | null;
+      outDir?: string;
+      /** Sent as `x-mythx-harness-run` so the route stamps every
+       *  CHAT_TURN_STARTED with this id. Lets the training-data export
+       *  filter synthetic traffic out of (or into) the SFT corpus. */
+      harnessRunId?: string;
+    } = {}
   ) {}
+
+  get messageCount(): number {
+    return this.messages.length;
+  }
 
   private async ensureCookie(): Promise<string> {
     if (this.cookie) return this.cookie;
@@ -242,16 +482,19 @@ class ChatSession {
   /**
    * One full turn: append user message, send, fold the assistant
    * response into a UIMessage, auto-respond to any blocking interactive
-   * tool, re-call /api/chat as needed, save, return summary.
+   * tool, re-call /api/chat as needed, save, return summary + record.
    */
   async turn(message: string, opts: { modelOverride?: string } = {}): Promise<TurnResult> {
     await this.loadHistory();
     await this.ensureCookie();
 
     const t0 = Date.now();
+    this.turnCounter += 1;
+    const turnNumber = this.turnCounter;
     const before = this.messages.length;
+    const strategy: AutoToolStrategy = this.opts.autoTool ?? "first";
+    const rng = getRng(this.opts.randomSeed ?? null);
 
-    // Append user msg
     this.messages.push({
       id: `harness_user_${Math.random().toString(36).slice(2, 10)}`,
       role: "user",
@@ -260,19 +503,20 @@ class ChatSession {
 
     let totalEventCount = 0;
     const errors: string[] = [];
-    const autoResponded: string[] = [];
+    const autoResponded: AutoRespondRecord[] = [];
+    let lastCorrelation: CorrelationIds = {};
 
     // Drive the conversation forward, auto-responding to interactive tools
-    // until the assistant lands on a "natural" stop (no more pending
-    // interactive tool calls). Cap iterations so a model that loops
-    // can't burn the harness forever.
+    // until either the assistant lands on a "natural" stop or strategy is
+    // `skip`. Cap at 5 auto-respond loops per turn.
     for (let iter = 0; iter < 5; iter++) {
-      const { events, errors: turnErrors } = await this.streamOnce(opts);
+      const { events, errors: turnErrors, correlation } = await this.streamOnce(opts);
       totalEventCount += events;
       errors.push(...turnErrors);
+      lastCorrelation = correlation;
 
-      // Did the just-appended assistant message end with a paused
-      // interactive tool? If so, auto-respond and loop.
+      if (strategy === "skip") break;
+
       const last = this.messages[this.messages.length - 1];
       if (!last || last.role !== "assistant") break;
       const pending = last.parts.find(
@@ -284,14 +528,17 @@ class ChatSession {
       if (!pending) break;
 
       const toolName = pending.type.slice(5);
-      const fakeOutput = defaultToolOutput(toolName, pending.input);
+      const fakeOutput = defaultToolOutput(toolName, pending.input, strategy, rng);
       pending.state = "output-available";
       pending.output = fakeOutput;
-      autoResponded.push(toolName);
-      // Loop will issue another /api/chat with the now-completed tool result.
+      autoResponded.push({
+        toolName,
+        input: pending.input,
+        output: fakeOutput,
+        strategy,
+      });
     }
 
-    // Persist back to the active act so the next turn picks up where we left off.
     await this.save();
 
     // Pull stats out of the latest assistant message
@@ -304,7 +551,7 @@ class ChatSession {
             .join("")
             .trim()
         : "";
-    const toolCalls =
+    const toolCalls: ToolCallRecord[] =
       last && last.role === "assistant"
         ? last.parts
             .filter((p): p is ToolPart => p.type.startsWith("tool-"))
@@ -317,7 +564,14 @@ class ChatSession {
             }))
         : [];
 
-    return {
+    // Langfuse trace fetch (let the OTel batch flush first)
+    await new Promise((r) => setTimeout(r, 1500));
+    const trace = await fetchTrace(this.sessionId);
+
+    const record: TurnRecord = {
+      turnNumber,
+      timestamp: new Date().toISOString(),
+      userMessage: message,
       assistantText,
       toolCalls,
       autoResponded,
@@ -326,23 +580,63 @@ class ChatSession {
       errors,
       messageCountBefore: before,
       messageCountAfter: this.messages.length,
+      modelOverride: opts.modelOverride,
+      correlation: lastCorrelation,
+      trace,
     };
+
+    if (this.opts.outDir) {
+      this.writeTurnRecord(record);
+    }
+
+    return {
+      assistantText,
+      toolCalls,
+      autoResponded: autoResponded.map((a) => a.toolName),
+      durationMs: record.durationMs,
+      rawEventCount: totalEventCount,
+      errors,
+      messageCountBefore: before,
+      messageCountAfter: this.messages.length,
+      record,
+    };
+  }
+
+  private writeTurnRecord(record: TurnRecord): void {
+    if (!this.opts.outDir) return;
+    try {
+      mkdirSync(this.opts.outDir, { recursive: true });
+      const filename = `${this.sessionId}.turn-${String(record.turnNumber).padStart(3, "0")}.json`;
+      writeFileSync(join(this.opts.outDir, filename), JSON.stringify(record, null, 2) + "\n");
+    } catch (err) {
+      console.warn(
+        `[harness] could not write turn record: ${err instanceof Error ? err.message : err}`
+      );
+    }
   }
 
   /**
    * One round-trip to /api/chat. Folds the SSE stream into a fresh
    * assistant UIMessage appended to `this.messages`. Returns event
-   * count + any stream errors.
+   * count, stream errors, and the correlation IDs the chat route
+   * echoed in response headers.
    */
   private async streamOnce(opts: {
     modelOverride?: string;
-  }): Promise<{ events: number; errors: string[] }> {
+  }): Promise<{ events: number; errors: string[]; correlation: CorrelationIds }> {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Cookie: this.cookie!,
     };
     if (opts.modelOverride) {
       headers["x-mythx-model-override"] = opts.modelOverride;
+    }
+    if (this.opts.harnessRunId) {
+      // Marks this traffic as synthetic in the gameplay-events corpus
+      // so training export can filter it out (or include it
+      // deliberately as eval data) instead of it polluting the SFT
+      // corpus by accident.
+      headers["x-mythx-harness-run"] = this.opts.harnessRunId;
     }
 
     const response = await fetch(`${BASE}/api/chat`, {
@@ -357,6 +651,18 @@ class ChatSession {
       throw new Error(
         `POST /api/chat failed: ${response.status} ${response.statusText}\n${text.slice(0, 500)}`
       );
+    }
+
+    const correlation: CorrelationIds = {
+      turnId: response.headers.get("x-mythx-turn-id") ?? undefined,
+      systemPromptHash: response.headers.get("x-mythx-system-prompt-hash") ?? undefined,
+      traceId: response.headers.get("x-mythx-trace-id") ?? undefined,
+      harnessRunId: response.headers.get("x-mythx-harness-run") ?? undefined,
+    };
+    const actNumStr = response.headers.get("x-mythx-active-act");
+    if (actNumStr) {
+      const n = Number(actNumStr);
+      if (!Number.isNaN(n)) correlation.activeActNumber = n;
     }
 
     const assistant: UIMessage = {
@@ -452,7 +758,7 @@ class ChatSession {
       if (done) break;
     }
 
-    return { events, errors };
+    return { events, errors, correlation };
   }
 }
 
@@ -573,57 +879,337 @@ async function runStart(worldPackId: string, name: string): Promise<void> {
   console.log(`worldPack=${worldPackId}`);
 }
 
-function parseTurnArgs(args: string[]): {
+interface ParsedArgs {
   positional: string[];
   modelOverride?: string;
-} {
-  let modelOverride: string | undefined;
-  const positional: string[] = [];
+  autoTool?: AutoToolStrategy;
+  randomSeed?: number;
+  outDir?: string;
+  models?: string[];
+  repeat?: number;
+  concurrency?: number;
+  harnessRunId?: string;
+  noHarnessTag?: boolean;
+}
+
+function parseArgs(args: string[]): ParsedArgs {
+  const out: ParsedArgs = { positional: [] };
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--model" && i + 1 < args.length) {
-      modelOverride = args[i + 1];
-      i += 1;
+    const a = args[i];
+    if (a === "--model" && i + 1 < args.length) {
+      out.modelOverride = args[++i];
+    } else if (a === "--models" && i + 1 < args.length) {
+      out.models = args[++i]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    } else if (a === "--auto-tool" && i + 1 < args.length) {
+      const v = args[++i];
+      if (v !== "first" && v !== "random" && v !== "skip") {
+        throw new Error(`--auto-tool must be first|random|skip (got ${v})`);
+      }
+      out.autoTool = v;
+    } else if (a === "--seed" && i + 1 < args.length) {
+      out.randomSeed = Number(args[++i]);
+    } else if (a === "--out-dir" && i + 1 < args.length) {
+      out.outDir = args[++i];
+    } else if (a === "--repeat" && i + 1 < args.length) {
+      out.repeat = Number(args[++i]);
+    } else if (a === "--concurrency" && i + 1 < args.length) {
+      out.concurrency = Number(args[++i]);
+    } else if (a === "--harness-run" && i + 1 < args.length) {
+      out.harnessRunId = args[++i];
+    } else if (a === "--no-harness-tag") {
+      out.noHarnessTag = true;
     } else {
-      positional.push(args[i]);
+      out.positional.push(a);
     }
   }
-  return { positional, modelOverride };
+  return out;
+}
+
+function sessionOptsFrom(parsed: ParsedArgs): {
+  autoTool?: AutoToolStrategy;
+  randomSeed?: number | null;
+  outDir?: string;
+  harnessRunId?: string;
+} {
+  // Default: every harness invocation tags its traffic with a unique
+  // `harnessRunId` so the training-export pipeline can filter synthetic
+  // turns out of the SFT corpus. Pass `--no-harness-tag` to opt out (e.g.
+  // when you intentionally want the harness's runs to be part of the
+  // training data — for eval baselines).
+  let harnessRunId: string | undefined;
+  if (!parsed.noHarnessTag) {
+    harnessRunId = parsed.harnessRunId ?? `harness-${(globalThis.crypto as Crypto).randomUUID()}`;
+  }
+  return {
+    autoTool: parsed.autoTool ?? "first",
+    randomSeed: parsed.randomSeed ?? null,
+    outDir: parsed.outDir,
+    harnessRunId,
+  };
 }
 
 async function runTurn(args: string[]): Promise<void> {
-  const { positional, modelOverride } = parseTurnArgs(args);
-  const [sessionId, playerId, ...rest] = positional;
+  const parsed = parseArgs(args);
+  const [sessionId, playerId, ...rest] = parsed.positional;
   if (!sessionId || !playerId || rest.length === 0) {
-    console.error('Usage: turn <sessionId> <playerId> "<message>" [--model <id>]');
+    console.error(
+      'Usage: turn <sessionId> <playerId> "<message>" [--model <id>] [--auto-tool first|random|skip] [--seed N] [--out-dir <dir>]'
+    );
     process.exit(1);
   }
   const message = rest.join(" ").trim();
-  if (modelOverride) console.log(`(model override: ${modelOverride})`);
-  const session = new ChatSession(sessionId, playerId);
-  const result = await session.turn(message, { modelOverride });
-  await new Promise((r) => setTimeout(r, 1500)); // Langfuse batch flush
-  const trace = await fetchTrace(sessionId);
-  printTurn(message, result, trace);
+  if (parsed.modelOverride) console.log(`(model override: ${parsed.modelOverride})`);
+  const session = new ChatSession(sessionId, playerId, sessionOptsFrom(parsed));
+  const result = await session.turn(message, { modelOverride: parsed.modelOverride });
+  printTurn(message, result, result.record.trace ?? null);
 }
 
 async function runScript(args: string[]): Promise<void> {
-  const { positional, modelOverride } = parseTurnArgs(args);
-  const [sessionId, playerId, scriptPath] = positional;
+  const parsed = parseArgs(args);
+  const [sessionId, playerId, scriptPath] = parsed.positional;
   if (!sessionId || !playerId || !scriptPath) {
-    console.error("Usage: script <sessionId> <playerId> <script.json> [--model <id>]");
+    console.error(
+      "Usage: script <sessionId> <playerId> <script.json> [--model <id>] [--auto-tool ...] [--out-dir <dir>]"
+    );
     process.exit(1);
   }
-  const raw = readFileSync(scriptPath, "utf8");
-  const messages = JSON.parse(raw) as string[];
+  const messages = JSON.parse(readFileSync(scriptPath, "utf8")) as string[];
   if (!Array.isArray(messages)) throw new Error("script must be a JSON array of strings");
-  if (modelOverride) console.log(`(model override: ${modelOverride})`);
-  const session = new ChatSession(sessionId, playerId);
+  if (parsed.modelOverride) console.log(`(model override: ${parsed.modelOverride})`);
+  const session = new ChatSession(sessionId, playerId, sessionOptsFrom(parsed));
+  const records: TurnRecord[] = [];
   for (let i = 0; i < messages.length; i++) {
     console.log(`\n══════ Turn ${i + 1}/${messages.length} ══════`);
-    const result = await session.turn(messages[i], { modelOverride });
-    await new Promise((r) => setTimeout(r, 1500));
-    const trace = await fetchTrace(sessionId);
-    printTurn(messages[i], result, trace);
+    const result = await session.turn(messages[i], { modelOverride: parsed.modelOverride });
+    records.push(result.record);
+    printTurn(messages[i], result, result.record.trace ?? null);
+  }
+  if (parsed.outDir) {
+    const summary = summarizeSession({
+      sessionId,
+      playerId,
+      modelOverride: parsed.modelOverride,
+      records,
+    });
+    mkdirSync(parsed.outDir, { recursive: true });
+    writeFileSync(
+      join(parsed.outDir, `${sessionId}.session.json`),
+      JSON.stringify(summary, null, 2) + "\n"
+    );
+    console.log(`\n[harness] session record → ${parsed.outDir}/${sessionId}.session.json`);
+  }
+}
+
+// ─── Eval mode — fan out N parallel sessions, diff models ────────────
+
+interface SessionSummary {
+  sessionId: string;
+  playerId: string;
+  modelOverride?: string;
+  turnCount: number;
+  totalDurationMs: number;
+  totalTokensIn: number;
+  totalTokensOut: number;
+  totalCost: number;
+  errorCount: number;
+  toolCallCounts: Record<string, number>;
+  autoRespondCounts: Record<string, number>;
+  records: TurnRecord[];
+}
+
+function summarizeSession(s: {
+  sessionId: string;
+  playerId: string;
+  modelOverride?: string;
+  records: TurnRecord[];
+}): SessionSummary {
+  const toolCallCounts: Record<string, number> = {};
+  const autoRespondCounts: Record<string, number> = {};
+  let totalDurationMs = 0;
+  let totalTokensIn = 0;
+  let totalTokensOut = 0;
+  let totalCost = 0;
+  let errorCount = 0;
+  for (const r of s.records) {
+    totalDurationMs += r.durationMs;
+    totalTokensIn += r.trace?.tokensIn ?? 0;
+    totalTokensOut += r.trace?.tokensOut ?? 0;
+    totalCost += r.trace?.totalCost ?? 0;
+    errorCount += r.errors.length;
+    for (const tc of r.toolCalls) {
+      toolCallCounts[tc.name] = (toolCallCounts[tc.name] ?? 0) + 1;
+    }
+    for (const ar of r.autoResponded) {
+      autoRespondCounts[ar.toolName] = (autoRespondCounts[ar.toolName] ?? 0) + 1;
+    }
+  }
+  return {
+    sessionId: s.sessionId,
+    playerId: s.playerId,
+    modelOverride: s.modelOverride,
+    turnCount: s.records.length,
+    totalDurationMs,
+    totalTokensIn,
+    totalTokensOut,
+    totalCost,
+    errorCount,
+    toolCallCounts,
+    autoRespondCounts,
+    records: s.records,
+  };
+}
+
+async function createEvalSession(
+  worldPackId: string,
+  label: string
+): Promise<{
+  sessionId: string;
+  playerId: string;
+}> {
+  const sessionId = (globalThis.crypto as Crypto).randomUUID();
+  const sRes = await fetch(`${BASE}/api/sessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId, name: label, worldPackId }),
+    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+  });
+  if (!sRes.ok) {
+    const t = await sRes.text().catch(() => "");
+    throw new Error(`session create failed: ${sRes.status} ${t.slice(0, 200)}`);
+  }
+  const cRes = await fetch(`${BASE}/api/sessions/${sessionId}/characters`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Tester",
+      archetypeId: "archetype:scrap-knight",
+      isPlayer: true,
+    }),
+    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+  });
+  if (!cRes.ok) {
+    const t = await cRes.text().catch(() => "");
+    throw new Error(`character create failed: ${cRes.status} ${t.slice(0, 200)}`);
+  }
+  const { characterId } = (await cRes.json()) as { characterId: string };
+  return { sessionId, playerId: characterId };
+}
+
+async function runOneEvalSession(
+  worldPackId: string,
+  scriptMessages: string[],
+  modelOverride: string | undefined,
+  parsed: ParsedArgs,
+  label: string
+): Promise<SessionSummary> {
+  const { sessionId, playerId } = await createEvalSession(worldPackId, label);
+  console.log(`[eval ${label}] session=${sessionId} model=${modelOverride ?? "(default)"}`);
+  const session = new ChatSession(sessionId, playerId, sessionOptsFrom(parsed));
+  const records: TurnRecord[] = [];
+  for (let i = 0; i < scriptMessages.length; i++) {
+    try {
+      const result = await session.turn(scriptMessages[i], { modelOverride });
+      records.push(result.record);
+      console.log(
+        `[eval ${label}] turn ${i + 1}/${scriptMessages.length} ok · ${result.durationMs}ms · ${result.toolCalls.length} tools · ${result.autoResponded.length} auto`
+      );
+    } catch (err) {
+      console.warn(
+        `[eval ${label}] turn ${i + 1} failed: ${err instanceof Error ? err.message : err}`
+      );
+      break;
+    }
+  }
+  return summarizeSession({ sessionId, playerId, modelOverride, records });
+}
+
+async function runEval(args: string[]): Promise<void> {
+  const parsed = parseArgs(args);
+  const [worldPackId, scriptPath] = parsed.positional;
+  if (!worldPackId || !scriptPath) {
+    console.error(
+      "Usage: eval <worldPackId> <script.json> [--models a,b,c] [--repeat N] [--concurrency K] [--auto-tool ...] [--out-dir <dir>]"
+    );
+    process.exit(1);
+  }
+  const messages = JSON.parse(readFileSync(scriptPath, "utf8")) as string[];
+  if (!Array.isArray(messages)) throw new Error("script must be a JSON array of strings");
+
+  const models = parsed.models ?? [parsed.modelOverride ?? ""];
+  const repeat = Math.max(1, parsed.repeat ?? 1);
+  const concurrency = Math.max(1, parsed.concurrency ?? 2);
+
+  // Build the work list (one entry per session to run)
+  type Job = { model: string | undefined; rep: number; label: string };
+  const jobs: Job[] = [];
+  for (const m of models) {
+    for (let r = 0; r < repeat; r++) {
+      const modelStr = m || "default";
+      const label = repeat > 1 ? `${modelStr}#${r + 1}` : modelStr;
+      jobs.push({ model: m || undefined, rep: r + 1, label });
+    }
+  }
+
+  console.log(
+    `[eval] ${jobs.length} sessions across ${models.length} model(s), concurrency=${concurrency}`
+  );
+
+  // Simple concurrency-capped runner.
+  const results: SessionSummary[] = [];
+  let next = 0;
+  async function worker() {
+    for (;;) {
+      const i = next++;
+      if (i >= jobs.length) return;
+      const j = jobs[i];
+      try {
+        const summary = await runOneEvalSession(worldPackId, messages, j.model, parsed, j.label);
+        results.push(summary);
+      } catch (err) {
+        console.warn(
+          `[eval ${j.label}] fatal: ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+  // Summary table
+  console.log(`\n══════ Eval Summary (${results.length} sessions) ══════`);
+  const header = ["model", "turns", "duration", "tokens", "cost", "errors", "tools", "auto"];
+  console.log(header.join("\t"));
+  for (const r of results) {
+    const tools = Object.entries(r.toolCallCounts)
+      .map(([n, c]) => `${n}:${c}`)
+      .join(",");
+    const auto = Object.entries(r.autoRespondCounts)
+      .map(([n, c]) => `${n}:${c}`)
+      .join(",");
+    console.log(
+      [
+        r.modelOverride ?? "default",
+        r.turnCount,
+        `${r.totalDurationMs}ms`,
+        `${r.totalTokensIn}/${r.totalTokensOut}`,
+        r.totalCost.toFixed(4),
+        r.errorCount,
+        tools || "-",
+        auto || "-",
+      ].join("\t")
+    );
+  }
+
+  if (parsed.outDir) {
+    mkdirSync(parsed.outDir, { recursive: true });
+    const evalFilename = `eval-${Date.now()}.json`;
+    writeFileSync(
+      join(parsed.outDir, evalFilename),
+      JSON.stringify({ worldPackId, script: scriptPath, results }, null, 2) + "\n"
+    );
+    console.log(`\n[harness] eval record → ${parsed.outDir}/${evalFilename}`);
   }
 }
 
@@ -640,18 +1226,25 @@ async function runTrace(sessionId: string): Promise<void> {
   if (trace.latencyMs != null) console.log(`Latency: ${trace.latencyMs}ms`);
 }
 
+function printUsage(): void {
+  console.error("Usage:");
+  console.error('  pnpm tsx scripts/chat-harness.ts start <worldPackId> [--name "<name>"]');
+  console.error(
+    '  pnpm tsx scripts/chat-harness.ts turn <sessionId> <playerId> "<message>" [--model <id>] [--auto-tool first|random|skip] [--seed N] [--out-dir <dir>]'
+  );
+  console.error(
+    "  pnpm tsx scripts/chat-harness.ts script <sessionId> <playerId> <script.json> [--model <id>] [--auto-tool ...] [--out-dir <dir>]"
+  );
+  console.error(
+    "  pnpm tsx scripts/chat-harness.ts eval <worldPackId> <script.json> [--models a,b,c] [--repeat N] [--concurrency K] [--out-dir <dir>]"
+  );
+  console.error("  pnpm tsx scripts/chat-harness.ts trace <sessionId>");
+}
+
 async function main() {
   const [, , command, ...args] = process.argv;
   if (!command) {
-    console.error("Usage:");
-    console.error('  pnpm tsx scripts/chat-harness.ts start <worldPackId> [--name "<name>"]');
-    console.error(
-      '  pnpm tsx scripts/chat-harness.ts turn <sessionId> <playerId> "<message>" [--model <id>]'
-    );
-    console.error(
-      "  pnpm tsx scripts/chat-harness.ts script <sessionId> <playerId> <script.json> [--model <id>]"
-    );
-    console.error("  pnpm tsx scripts/chat-harness.ts trace <sessionId>");
+    printUsage();
     process.exit(1);
   }
 
@@ -672,6 +1265,9 @@ async function main() {
       return;
     case "script":
       await runScript(args);
+      return;
+    case "eval":
+      await runEval(args);
       return;
     case "trace": {
       const sessionId = args[0];

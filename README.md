@@ -298,6 +298,119 @@ The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph
 5. **Alexandrian GM Design** -- Three Clue Rule, fail forward, node-based situations
 6. **Chat is the Game** -- All game interactions flow through the conversational interface
 
+## Battle-Testing the Chat — `chat-harness`
+
+`scripts/chat-harness.ts` is a UI-faithful test client for `/api/chat`. It mirrors what `useChat` does in the real SoloView (loads message history from `/acts/active`, posts the full conversation, folds the SSE stream into `UIMessage` parts, auto-responds to client-side blocking tools, persists back to the active act) so battle-tests reflect what production users see, not a worst-case "no history" approximation.
+
+### Pre-reqs
+
+- `pnpm dev` running on `localhost:3000` (override with `HARNESS_BASE_URL`)
+- `apps/web/.env` with Langfuse keys (already configured for proto-labs)
+
+### Quick start
+
+```bash
+# 1. Spin up a session + Tester PC
+$ tsx scripts/chat-harness.ts start <worldPackId> --name battle-test
+session=4a728906-...
+player=3910725d-...
+worldPack=6428c75d-...
+
+# 2. Drive a turn
+$ tsx scripts/chat-harness.ts turn <sid> <pid> "I look around" --model protolabs/smart
+
+# 3. Replay a scripted multi-turn conversation
+$ echo '["I look around", "I ask the driver where we are headed"]' > script.json
+$ tsx scripts/chat-harness.ts script <sid> <pid> script.json --out-dir ./out
+
+# 4. Pull final Langfuse trace (if usage hadn't been computed inline)
+$ tsx scripts/chat-harness.ts trace <sid>
+```
+
+### Eval mode — compare models
+
+Fans out N parallel sessions across multiple models and aggregates per-session telemetry:
+
+```bash
+tsx scripts/chat-harness.ts eval <worldPackId> script.json \
+  --models protolabs/fast,protolabs/smart \
+  --repeat 3 \
+  --concurrency 2 \
+  --out-dir ./out
+```
+
+Prints a tab-separated summary table (model, turns, duration, tokens, cost, errors, per-tool counts, auto-respond counts) and writes `eval-<ts>.json` with the full per-session detail for diffing.
+
+### Flags
+
+| Flag                 | Default   | Description                                                                    |
+| -------------------- | --------- | ------------------------------------------------------------------------------ |
+| `--model <id>`       | resolver  | Per-request model override via `x-mythx-model-override` (dev-only)             |
+| `--models a,b,c`     | —         | Eval mode: comma-separated list of models to fan out across                    |
+| `--auto-tool <s>`    | `first`   | `first` (deterministic) / `random` (seed via `--seed`) / `skip`                |
+| `--seed <N>`         | —         | Mulberry32 seed for `--auto-tool random` (reproducible runs)                   |
+| `--out-dir <dir>`    | —         | Write per-turn `<sid>.turn-NNN.json` and per-session `<sid>.session.json`      |
+| `--repeat <N>`       | 1         | Eval: repeat each model N times                                                |
+| `--concurrency <K>`  | 2         | Eval: max parallel sessions in flight                                          |
+| `--harness-run <id>` | (auto)    | Override the synthetic-traffic tag (see "Relationship to the training corpus") |
+| `--no-harness-tag`   | off       | Disable synthetic tagging — harness traffic blends into the training corpus    |
+| `--name <name>`      | `harness` | `start` only — session display name                                            |
+
+### Per-turn telemetry record
+
+Every turn in `--out-dir` mode writes a JSON record:
+
+```jsonc
+{
+  "turnNumber": 1,
+  "timestamp": "2026-05-07T07:50:54Z",
+  "userMessage": "I look around",
+  "assistantText": "...",
+  "toolCalls": [{ "name": "frame_scene", "input": {...}, "output": {...} }],
+  "autoResponded": [{ "toolName": "showDialogue", "input": {...}, "output": {...}, "strategy": "first" }],
+  "messageCountBefore": 0,
+  "messageCountAfter": 2,
+  "durationMs": 8453,
+  "rawEventCount": 142,
+  "errors": [],
+  "modelOverride": "protolabs/smart",
+  "correlation": {
+    "turnId": "...",                     // joins to gameplay_events.turn_id
+    "systemPromptHash": "sha256:...",    // partitions SFT corpus by prompt rev
+    "traceId": "...",                    // OTel/Langfuse trace
+    "activeActNumber": 1,
+    "harnessRunId": "harness-..."        // synthetic-traffic tag
+  },
+  "trace": { "id": "...", "url": "...", "tokensIn": 4231, "tokensOut": 312, "totalCost": 0.012, "latencyMs": 2841 }
+}
+```
+
+`messageCountAfter - messageCountBefore` is the per-turn context-growth signal — useful for measuring when conversations approach the auto-act-break thresholds (25 / 37) without explicit `frame_scene` calls.
+
+### Relationship to the training corpus
+
+The harness's per-turn JSON files are for **ad-hoc analysis** (eval diffs, regression spots). The canonical training data lives in the on-device `gameplay_events` SQLite table — see [`docs/finetuning-data-pipeline.md`](docs/finetuning-data-pipeline.md) for the full spec.
+
+The two stores cross-reference via `correlation.turnId` (= `gameplay_events.turn_id`). The harness never writes to `gameplay_events` directly — every turn it drives goes through `/api/chat` and the existing event-bus → sink path captures it like any other turn.
+
+**Synthetic-traffic tagging** is on by default: every harness invocation auto-generates a `harnessRunId` (UUID-shaped) and sends it via `x-mythx-harness-run`. The chat route stamps every `chat_turn_started` row with this id. The Phase-3 training-export CLI can then filter:
+
+```sql
+-- training corpus (real users only)
+WHERE json_extract(payload, '$.harnessRunId') IS NULL;
+
+-- harness eval set
+WHERE json_extract(payload, '$.harnessRunId') = '<run-id>';
+```
+
+Override the run id with `--harness-run <id>` to group multiple invocations under one tag. Disable tagging entirely with `--no-harness-tag` when you intentionally want the harness's traffic in the training corpus (eval baselines, regression suites).
+
+### Known limitations
+
+- **Langfuse trace usage is async** — `tokensIn` / `tokensOut` / `totalCost` may come back zero if the harness fetches before Langfuse finalizes. The trace URL is always captured; pull final usage post-hoc via `trace <sessionId>`.
+- **Auto-respond is capped at 5 iterations per turn** — a model that loops on `requestPartyActions` can't burn the harness, but you'll see the cap hit in the `autoResponded` array.
+- **System prompt hash + active act number aren't captured yet** — would need the chat route to emit them in response headers as a follow-up.
+
 ## Cutting a Release
 
 The release pipeline is gated and intentional — only PRs explicitly tagged for release trigger a desktop build. Day-to-day work merges to `main` without ever firing the macOS sign + notarize flow.
