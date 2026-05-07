@@ -343,16 +343,18 @@ Prints a tab-separated summary table (model, turns, duration, tokens, cost, erro
 
 ### Flags
 
-| Flag                | Default   | Description                                                               |
-| ------------------- | --------- | ------------------------------------------------------------------------- |
-| `--model <id>`      | resolver  | Per-request model override via `x-mythx-model-override` (dev-only)        |
-| `--models a,b,c`    | —         | Eval mode: comma-separated list of models to fan out across               |
-| `--auto-tool <s>`   | `first`   | `first` (deterministic) / `random` (seed via `--seed`) / `skip`           |
-| `--seed <N>`        | —         | Mulberry32 seed for `--auto-tool random` (reproducible runs)              |
-| `--out-dir <dir>`   | —         | Write per-turn `<sid>.turn-NNN.json` and per-session `<sid>.session.json` |
-| `--repeat <N>`      | 1         | Eval: repeat each model N times                                           |
-| `--concurrency <K>` | 2         | Eval: max parallel sessions in flight                                     |
-| `--name <name>`     | `harness` | `start` only — session display name                                       |
+| Flag                 | Default   | Description                                                                    |
+| -------------------- | --------- | ------------------------------------------------------------------------------ |
+| `--model <id>`       | resolver  | Per-request model override via `x-mythx-model-override` (dev-only)             |
+| `--models a,b,c`     | —         | Eval mode: comma-separated list of models to fan out across                    |
+| `--auto-tool <s>`    | `first`   | `first` (deterministic) / `random` (seed via `--seed`) / `skip`                |
+| `--seed <N>`         | —         | Mulberry32 seed for `--auto-tool random` (reproducible runs)                   |
+| `--out-dir <dir>`    | —         | Write per-turn `<sid>.turn-NNN.json` and per-session `<sid>.session.json`      |
+| `--repeat <N>`       | 1         | Eval: repeat each model N times                                                |
+| `--concurrency <K>`  | 2         | Eval: max parallel sessions in flight                                          |
+| `--harness-run <id>` | (auto)    | Override the synthetic-traffic tag (see "Relationship to the training corpus") |
+| `--no-harness-tag`   | off       | Disable synthetic tagging — harness traffic blends into the training corpus    |
+| `--name <name>`      | `harness` | `start` only — session display name                                            |
 
 ### Per-turn telemetry record
 
@@ -372,11 +374,36 @@ Every turn in `--out-dir` mode writes a JSON record:
   "rawEventCount": 142,
   "errors": [],
   "modelOverride": "protolabs/smart",
+  "correlation": {
+    "turnId": "...",                     // joins to gameplay_events.turn_id
+    "systemPromptHash": "sha256:...",    // partitions SFT corpus by prompt rev
+    "traceId": "...",                    // OTel/Langfuse trace
+    "activeActNumber": 1,
+    "harnessRunId": "harness-..."        // synthetic-traffic tag
+  },
   "trace": { "id": "...", "url": "...", "tokensIn": 4231, "tokensOut": 312, "totalCost": 0.012, "latencyMs": 2841 }
 }
 ```
 
 `messageCountAfter - messageCountBefore` is the per-turn context-growth signal — useful for measuring when conversations approach the auto-act-break thresholds (25 / 37) without explicit `frame_scene` calls.
+
+### Relationship to the training corpus
+
+The harness's per-turn JSON files are for **ad-hoc analysis** (eval diffs, regression spots). The canonical training data lives in the on-device `gameplay_events` SQLite table — see [`docs/finetuning-data-pipeline.md`](docs/finetuning-data-pipeline.md) for the full spec.
+
+The two stores cross-reference via `correlation.turnId` (= `gameplay_events.turn_id`). The harness never writes to `gameplay_events` directly — every turn it drives goes through `/api/chat` and the existing event-bus → sink path captures it like any other turn.
+
+**Synthetic-traffic tagging** is on by default: every harness invocation auto-generates a `harnessRunId` (UUID-shaped) and sends it via `x-mythx-harness-run`. The chat route stamps every `chat_turn_started` row with this id. The Phase-3 training-export CLI can then filter:
+
+```sql
+-- training corpus (real users only)
+WHERE json_extract(payload, '$.harnessRunId') IS NULL;
+
+-- harness eval set
+WHERE json_extract(payload, '$.harnessRunId') = '<run-id>';
+```
+
+Override the run id with `--harness-run <id>` to group multiple invocations under one tag. Disable tagging entirely with `--no-harness-tag` when you intentionally want the harness's traffic in the training corpus (eval baselines, regression suites).
 
 ### Known limitations
 

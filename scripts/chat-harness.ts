@@ -65,6 +65,13 @@
  *   --repeat <N>            Eval mode — run each model N times.
  *   --concurrency <K>       Eval mode — max parallel sessions in flight
  *                           (default 2). Cap respects API quota.
+ *   --harness-run <id>      Override the auto-generated synthetic-traffic
+ *                           tag. Useful for grouping multiple eval runs
+ *                           under one ID. Sent as `x-mythx-harness-run`.
+ *   --no-harness-tag        Skip the synthetic-traffic tag entirely —
+ *                           harness traffic blends into the training
+ *                           corpus by default. Use only for deliberate
+ *                           eval baselines / regression suites.
  *   --name <name>           `start` only — session display name.
  *
  * ─── Telemetry record (per turn) ───────────────────────────────────
@@ -76,12 +83,41 @@
  *     messageCountBefore, messageCountAfter,   // context growth
  *     durationMs, rawEventCount, errors,
  *     modelOverride,
+ *     correlation: {
+ *       turnId,                // joins to gameplay_events.turn_id
+ *       systemPromptHash,      // partitions SFT corpus by prompt rev
+ *       traceId,               // OTel/Langfuse trace
+ *       activeActNumber,       // current act when this turn started
+ *       harnessRunId,          // synthetic-traffic tag (see below)
+ *     },
  *     trace: { id, url, tokensIn?, tokensOut?, totalCost?, latencyMs? }
  *   }
  *
  * `messageCountAfter - messageCountBefore` is the per-turn context
  * growth — useful for measuring when we're approaching the auto-act-
  * break thresholds (25 / 37) without explicit `frame_scene` calls.
+ *
+ * The `correlation` block lets eval / debug tooling join harness
+ * records against the canonical `gameplay_events` SQLite corpus
+ * (see `docs/finetuning-data-pipeline.md`) — same `(session_id,
+ * turn_id)` keys, no duplicate writes, no schema fork.
+ *
+ * ─── Synthetic traffic tagging ─────────────────────────────────────
+ *
+ * Every harness invocation auto-generates a `harnessRunId` (UUID-
+ * shaped) and sends it via `x-mythx-harness-run` so the chat route
+ * stamps every `gameplay_events.chat_turn_started` row with it. The
+ * Phase-3 training-export CLI can then filter:
+ *
+ *   -- training corpus (real users only)
+ *   WHERE json_extract(payload, '$.harnessRunId') IS NULL;
+ *   -- harness eval set
+ *   WHERE json_extract(payload, '$.harnessRunId') = '<run-id>';
+ *
+ * Override the run id with `--harness-run <id>` to group multiple
+ * invocations. Disable tagging entirely with `--no-harness-tag` when
+ * you intentionally want the harness's traffic in the training corpus
+ * (eval baselines, regression suites).
  *
  * ─── Eval mode ─────────────────────────────────────────────────────
  *
@@ -117,8 +153,10 @@
  *     `trace <sessionId>` if real-time totals matter.
  *   - The auto-respond loop caps at 5 iterations per turn so a model
  *     that loops on `requestPartyActions` can't burn the harness.
- *   - System prompt hash + active act number aren't captured yet —
- *     would need the chat route to emit them in response headers.
+ *   - Tool calls (server-side) aren't yet mapped into the
+ *     `gameplay_events` sink — the harness's per-turn JSON has them
+ *     but the canonical training corpus doesn't (Phase 4 work). See
+ *     `docs/finetuning-data-pipeline.md` §11.
  */
 
 /* global process, console */
@@ -319,6 +357,24 @@ interface AutoRespondRecord {
  * Langfuse saw, and how big context got. Written to disk via
  * `--out-dir` so eval runs are diff-able post-hoc.
  */
+/**
+ * Correlation IDs surfaced by the chat route in response headers (see
+ * \`apps/web/src/app/api/chat/route.ts\` and the
+ * \`docs/finetuning-data-pipeline.md\` event log spec). Capturing these
+ * lets the harness's per-turn JSON cross-reference into:
+ *   - \`gameplay_events\` rows (filter by \`turn_id\` or \`trace_id\`)
+ *   - the matching Langfuse trace
+ *   - which prompt version was used (\`systemPromptHash\` partitions
+ *     the SFT corpus across prompt revisions)
+ */
+interface CorrelationIds {
+  turnId?: string;
+  systemPromptHash?: string;
+  traceId?: string;
+  activeActNumber?: number;
+  harnessRunId?: string;
+}
+
 interface TurnRecord {
   turnNumber: number;
   timestamp: string;
@@ -332,6 +388,10 @@ interface TurnRecord {
   messageCountBefore: number;
   messageCountAfter: number;
   modelOverride?: string;
+  /** Correlation IDs for the LATEST /api/chat call in this turn (after
+   *  any auto-respond loops). Earlier round-trips' IDs are dropped — if
+   *  you need them, look in `gameplay_events` filtered by sessionId. */
+  correlation: CorrelationIds;
   trace?: TraceSummary | null;
 }
 
@@ -361,6 +421,10 @@ class ChatSession {
       autoTool?: AutoToolStrategy;
       randomSeed?: number | null;
       outDir?: string;
+      /** Sent as `x-mythx-harness-run` so the route stamps every
+       *  CHAT_TURN_STARTED with this id. Lets the training-data export
+       *  filter synthetic traffic out of (or into) the SFT corpus. */
+      harnessRunId?: string;
     } = {}
   ) {}
 
@@ -440,14 +504,16 @@ class ChatSession {
     let totalEventCount = 0;
     const errors: string[] = [];
     const autoResponded: AutoRespondRecord[] = [];
+    let lastCorrelation: CorrelationIds = {};
 
     // Drive the conversation forward, auto-responding to interactive tools
     // until either the assistant lands on a "natural" stop or strategy is
     // `skip`. Cap at 5 auto-respond loops per turn.
     for (let iter = 0; iter < 5; iter++) {
-      const { events, errors: turnErrors } = await this.streamOnce(opts);
+      const { events, errors: turnErrors, correlation } = await this.streamOnce(opts);
       totalEventCount += events;
       errors.push(...turnErrors);
+      lastCorrelation = correlation;
 
       if (strategy === "skip") break;
 
@@ -515,6 +581,7 @@ class ChatSession {
       messageCountBefore: before,
       messageCountAfter: this.messages.length,
       modelOverride: opts.modelOverride,
+      correlation: lastCorrelation,
       trace,
     };
 
@@ -551,17 +618,25 @@ class ChatSession {
   /**
    * One round-trip to /api/chat. Folds the SSE stream into a fresh
    * assistant UIMessage appended to `this.messages`. Returns event
-   * count + any stream errors.
+   * count, stream errors, and the correlation IDs the chat route
+   * echoed in response headers.
    */
   private async streamOnce(opts: {
     modelOverride?: string;
-  }): Promise<{ events: number; errors: string[] }> {
+  }): Promise<{ events: number; errors: string[]; correlation: CorrelationIds }> {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Cookie: this.cookie!,
     };
     if (opts.modelOverride) {
       headers["x-mythx-model-override"] = opts.modelOverride;
+    }
+    if (this.opts.harnessRunId) {
+      // Marks this traffic as synthetic in the gameplay-events corpus
+      // so training export can filter it out (or include it
+      // deliberately as eval data) instead of it polluting the SFT
+      // corpus by accident.
+      headers["x-mythx-harness-run"] = this.opts.harnessRunId;
     }
 
     const response = await fetch(`${BASE}/api/chat`, {
@@ -576,6 +651,18 @@ class ChatSession {
       throw new Error(
         `POST /api/chat failed: ${response.status} ${response.statusText}\n${text.slice(0, 500)}`
       );
+    }
+
+    const correlation: CorrelationIds = {
+      turnId: response.headers.get("x-mythx-turn-id") ?? undefined,
+      systemPromptHash: response.headers.get("x-mythx-system-prompt-hash") ?? undefined,
+      traceId: response.headers.get("x-mythx-trace-id") ?? undefined,
+      harnessRunId: response.headers.get("x-mythx-harness-run") ?? undefined,
+    };
+    const actNumStr = response.headers.get("x-mythx-active-act");
+    if (actNumStr) {
+      const n = Number(actNumStr);
+      if (!Number.isNaN(n)) correlation.activeActNumber = n;
     }
 
     const assistant: UIMessage = {
@@ -671,7 +758,7 @@ class ChatSession {
       if (done) break;
     }
 
-    return { events, errors };
+    return { events, errors, correlation };
   }
 }
 
@@ -801,6 +888,8 @@ interface ParsedArgs {
   models?: string[];
   repeat?: number;
   concurrency?: number;
+  harnessRunId?: string;
+  noHarnessTag?: boolean;
 }
 
 function parseArgs(args: string[]): ParsedArgs {
@@ -828,6 +917,10 @@ function parseArgs(args: string[]): ParsedArgs {
       out.repeat = Number(args[++i]);
     } else if (a === "--concurrency" && i + 1 < args.length) {
       out.concurrency = Number(args[++i]);
+    } else if (a === "--harness-run" && i + 1 < args.length) {
+      out.harnessRunId = args[++i];
+    } else if (a === "--no-harness-tag") {
+      out.noHarnessTag = true;
     } else {
       out.positional.push(a);
     }
@@ -839,11 +932,22 @@ function sessionOptsFrom(parsed: ParsedArgs): {
   autoTool?: AutoToolStrategy;
   randomSeed?: number | null;
   outDir?: string;
+  harnessRunId?: string;
 } {
+  // Default: every harness invocation tags its traffic with a unique
+  // `harnessRunId` so the training-export pipeline can filter synthetic
+  // turns out of the SFT corpus. Pass `--no-harness-tag` to opt out (e.g.
+  // when you intentionally want the harness's runs to be part of the
+  // training data — for eval baselines).
+  let harnessRunId: string | undefined;
+  if (!parsed.noHarnessTag) {
+    harnessRunId = parsed.harnessRunId ?? `harness-${(globalThis.crypto as Crypto).randomUUID()}`;
+  }
   return {
     autoTool: parsed.autoTool ?? "first",
     randomSeed: parsed.randomSeed ?? null,
     outDir: parsed.outDir,
+    harnessRunId,
   };
 }
 
