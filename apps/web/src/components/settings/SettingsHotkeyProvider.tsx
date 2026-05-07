@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useSettings } from "@/contexts/SettingsContext";
 import { SettingsOverlay } from "./SettingsOverlay";
+import { ExitConfirmDialog } from "./ExitConfirmDialog";
 import type { SessionInfo } from "./tabs/SessionTab";
 export interface SettingsHotkeyProviderProps {
   children: React.ReactNode;
@@ -113,19 +114,16 @@ export function SettingsHotkeyProvider({
   const pathname = usePathname();
   const isHome = pathname === "/";
   const router = useRouter();
+  const [exitConfirmOpen, setExitConfirmOpen] = React.useState(false);
 
-  // Native confirm — SettingsHotkeyProvider mounts above DialogProvider in the
-  // tree, so useConfirm() isn't available here. window.confirm avoids the
-  // SSR/prerender error and is sufficient for a destructive game-exit prompt.
   const handleExitGame = React.useCallback(() => {
-    if (typeof window === "undefined") return;
-    const confirmed = window.confirm(
-      "Exit Game?\n\nYour progress is saved. You can resume from the home page."
-    );
-    if (confirmed) {
-      setIsOpen(false);
-      router.push("/");
-    }
+    setExitConfirmOpen(true);
+  }, []);
+
+  const handleExitConfirm = React.useCallback(() => {
+    setExitConfirmOpen(false);
+    setIsOpen(false);
+    router.push("/");
   }, [router]);
   useHotkey(
     { key: "Escape", enabled: !disabled && !isOpen && !isHome },
@@ -191,6 +189,11 @@ export function SettingsHotkeyProvider({
         hiddenTabs={hiddenTabs}
         showExitGame={!isHome}
         onExitGame={handleExitGame}
+      />
+      <ExitConfirmDialog
+        open={exitConfirmOpen}
+        onCancel={() => setExitConfirmOpen(false)}
+        onConfirm={handleExitConfirm}
       />
     </SettingsHotkeyContext.Provider>
   );
