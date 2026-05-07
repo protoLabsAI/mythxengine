@@ -20,28 +20,41 @@ export type FontScale = "sm" | "md" | "lg";
 
 export type TypographyToken = "label" | "secondary" | "body" | "heading" | "title";
 
-/** Base sizes in px for each semantic token at each scale */
+/**
+ * Base sizes in px for each semantic token at each scale.
+ *
+ * Bumped 2026-05-07 (audit feedback round 2): the original scale ran
+ * from 8–15px which read as "too small everywhere" — secondary text
+ * at 9px especially was unreadable in inline cards (action option
+ * descriptions, condition chips, badge text). Each tier now starts
+ * higher and the gap between tiers is wider so the picker actually
+ * feels like it's doing something.
+ *
+ *   sm  → "compact" (10–14px). Small but still readable.
+ *   md  → "default" (11–16px). Tailwind text-sm = 14px lives here.
+ *   lg  → "comfortable" (13–18px). Tailwind text-base = 16px lives here.
+ */
 export const FONT_SCALES: Record<FontScale, Record<TypographyToken, number>> = {
   sm: {
-    label: 8,
-    secondary: 8,
-    body: 10,
-    heading: 10,
-    title: 12,
-  },
-  md: {
-    label: 9,
-    secondary: 9,
-    body: 12,
-    heading: 11,
-    title: 13,
-  },
-  lg: {
     label: 10,
     secondary: 10,
-    body: 13,
-    heading: 12,
-    title: 15,
+    body: 12,
+    heading: 11,
+    title: 14,
+  },
+  md: {
+    label: 11,
+    secondary: 11,
+    body: 14,
+    heading: 13,
+    title: 16,
+  },
+  lg: {
+    label: 13,
+    secondary: 13,
+    body: 16,
+    heading: 14,
+    title: 18,
   },
 };
 

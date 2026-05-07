@@ -73,11 +73,11 @@ textarea,
    "One small flash bug".
    ============================================ */
 :root {
-  --typo-label: 9px;
-  --typo-secondary: 9px;
-  --typo-body: 12px;
-  --typo-heading: 11px;
-  --typo-title: 13px;
+  --typo-label: 11px;
+  --typo-secondary: 11px;
+  --typo-body: 14px;
+  --typo-heading: 13px;
+  --typo-title: 16px;
 }
 
 /* ============================================

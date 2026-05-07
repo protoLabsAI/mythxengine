@@ -452,7 +452,7 @@ export function ActionRound({
                           {option.label}
                         </div>
                         {option.description && (
-                          <p className="text-[11px] text-[var(--foreground-muted)] mt-0.5 leading-tight">
+                          <p className="text-[length:var(--typo-body)] text-[var(--foreground-muted)] mt-0.5 leading-snug">
                             {option.description}
                           </p>
                         )}
@@ -491,7 +491,7 @@ export function ActionRound({
                       setSelectedOptionId(null);
                     }}
                     placeholder="What does your character do?"
-                    className="flex-1 text-[length:var(--typo-label)] h-7"
+                    className="flex-1 text-[length:var(--typo-body)]"
                     disabled={submitting || timeExpired}
                   />
                 </div>
@@ -510,7 +510,7 @@ export function ActionRound({
                     (!selectedOptionId && !(showCustom && customText.trim()))
                   }
                   onClick={handleSubmit}
-                  className="h-7 text-[10px] px-4"
+                  className="px-4"
                 >
                   {timeExpired ? "Time's up" : submitting ? "Submitting..." : "Act"}
                 </Button>
