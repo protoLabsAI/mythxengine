@@ -135,8 +135,86 @@ function UserBubble({ content }: { content: string }) {
 
 // ─── Assistant Text ─────────────────────────────────────────────────────────
 
-function AssistantTextBubble({ content }: { content: string }) {
+/**
+ * Thumbs widget for rating a narrator response. Posts to /api/training/rate
+ * which emits PLAYER_RATED → the gameplay-event sink → reward attacher
+ * back-fills `was_thumbed` on the matching row. Only renders when we have
+ * the message id + sessionId to attribute the rating to.
+ *
+ * UX: hover-reveal so it doesn't clutter the chat. Re-clicking the active
+ * thumb clears it (score=0). Clicking the opposite thumb flips. Network
+ * call is fire-and-forget — we don't block the UI on the response.
+ */
+function ThumbsWidget({ messageId, sessionId }: { messageId: string; sessionId: string }) {
+  const [score, setScore] = React.useState<-1 | 0 | 1>(0);
+
+  const rate = React.useCallback(
+    (next: -1 | 1) => {
+      const newScore: -1 | 0 | 1 = score === next ? 0 : next;
+      setScore(newScore);
+      void fetch("/api/training/rate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rated_event_id: messageId,
+          score: newScore,
+          sessionId,
+        }),
+      }).catch(() => {
+        // Best-effort — training signals should never break the UX.
+      });
+    },
+    [score, messageId, sessionId]
+  );
+
+  return (
+    <div className="flex gap-1 mt-2 justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+      <button
+        type="button"
+        onClick={() => rate(1)}
+        title="Good response"
+        aria-label="Thumbs up"
+        aria-pressed={score === 1}
+        className={cn(
+          "font-pixel text-[length:var(--typo-label)] px-1.5 py-0.5 border-2 rounded-none transition-colors",
+          score === 1
+            ? "bg-[var(--success)] text-[var(--success-foreground)] border-[var(--success)]"
+            : "bg-transparent text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 hover:border-[var(--success)] hover:text-[var(--success)]"
+        )}
+      >
+        ▲
+      </button>
+      <button
+        type="button"
+        onClick={() => rate(-1)}
+        title="Poor response"
+        aria-label="Thumbs down"
+        aria-pressed={score === -1}
+        className={cn(
+          "font-pixel text-[length:var(--typo-label)] px-1.5 py-0.5 border-2 rounded-none transition-colors",
+          score === -1
+            ? "bg-[var(--destructive)] text-[var(--destructive-foreground)] border-[var(--destructive)]"
+            : "bg-transparent text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 hover:border-[var(--destructive)] hover:text-[var(--destructive)]"
+        )}
+      >
+        ▼
+      </button>
+    </div>
+  );
+}
+
+function AssistantTextBubble({
+  content,
+  messageId,
+  sessionId,
+}: {
+  content: string;
+  messageId?: string;
+  sessionId?: string;
+}) {
   if (!content.trim()) return null;
+
+  const showThumbs = Boolean(messageId && sessionId);
 
   return (
     <PixelMotion
@@ -144,7 +222,7 @@ function AssistantTextBubble({ content }: { content: string }) {
       animate={{ opacity: 1, y: 0 }}
       className="flex justify-start"
     >
-      <div className="max-w-[85%] border-2 border-[var(--accent)]/30 bg-[var(--surface-elevated)] rounded-none">
+      <div className="max-w-[85%] border-2 border-[var(--accent)]/30 bg-[var(--surface-elevated)] rounded-none group">
         <div
           className={cn(
             typo.label,
@@ -178,6 +256,7 @@ function AssistantTextBubble({ content }: { content: string }) {
           >
             <ReactMarkdown>{content}</ReactMarkdown>
           </div>
+          {showThumbs && <ThumbsWidget messageId={messageId!} sessionId={sessionId!} />}
         </div>
       </div>
     </PixelMotion>
@@ -1260,7 +1339,14 @@ function MessageRenderer({
     if (isTextUIPart(part)) {
       if (part.text.trim()) {
         hasVisibleContent = true;
-        renderedParts.push(<AssistantTextBubble key={`text-${i}`} content={part.text} />);
+        renderedParts.push(
+          <AssistantTextBubble
+            key={`text-${i}`}
+            content={part.text}
+            messageId={message.id}
+            sessionId={sessionId}
+          />
+        );
       }
     } else if (isToolUIPart(part)) {
       // Extract tool info from the part
