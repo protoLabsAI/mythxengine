@@ -16,6 +16,7 @@ node_modules/
 **/dist/
 **/build/
 **/storybook-static/
+**/*.tsbuildinfo
 
 # Desktop / Tauri (not needed for web image)
 apps/desktop/release/
