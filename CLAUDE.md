@@ -648,3 +648,43 @@ Don't migrate Pattern 2 slices to `useLocalStorage` — the server mirror
 is the load-bearing piece, and `useLocalStorage`'s built-in cross-tab
 sync would re-fire the POST flow each time. The hand-rolled merge keeps
 control of the round-trip.
+
+## Git workflow
+
+### Stacked PRs on a squash-merge repo
+
+`main` squash-merges PRs. That keeps history flat but breaks "branch
+off an unmerged feature branch" stacks: when the parent PR squashes,
+its original commit SHA is gone from `main`, so the stacked child
+branch still points at a SHA that doesn't exist upstream. Pushing
+the child PR shows the parent's diff _as well as_ the child's,
+which is wrong.
+
+**Workflow:**
+
+1. **Stacking:** branch off the unmerged parent normally, push as a
+   separate PR. Note in the PR description that it's "stacked on #N".
+2. **When the parent merges:** rebase the child onto the new `main`:
+
+   ```bash
+   git checkout my-stacked-branch
+   git fetch origin main
+   git rebase origin/main
+   git push --force-with-lease origin my-stacked-branch
+   ```
+
+   Git detects the parent's squash-equivalent diff is already in
+   `main` and auto-skips it during the rebase. The remaining commits
+   are just the child's own work. Force-push, PR diff cleans up.
+
+3. **Don't go more than 2 deep.** Each level adds a rebase step;
+   three levels means three force-pushes when the bottom merges.
+
+Graphite (`gt`) automates this loop via `gt sync` after a parent
+merges, but the org's plan is paid and currently expired — the
+manual rebase pattern above is what we use.
+
+> If multiple stacked PRs are in flight and the bottom one merges,
+> rebase from bottom-up — rebase the next-up branch onto `main`
+> first, force-push, then rebase any further-up branches onto _that_
+> branch's new HEAD. The rebase order matches stack order.
