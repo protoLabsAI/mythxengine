@@ -42,7 +42,7 @@ export function DevTab({ settings, onChange, className }: DevTabProps) {
             disabled
           />
         </SettingsRow>
-        <p className="text-xs text-[var(--foreground-muted)]">
+        <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
           Demo build: telemetry is required because we&apos;re providing free inference through our
           gateway. Anonymous LLM traces (world gen + chat) go to a private Langfuse project so we
           can audit usage, debug issues, and improve the experience. No PII or account data — each

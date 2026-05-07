@@ -298,17 +298,14 @@ export function SettingsOverlay({
         <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-between bg-[var(--background)]/50">
           <div className="flex items-center gap-2">
             {showExitGame && (
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={onExitGame}
-                pixelFont
-              >
+              <Button variant="destructive" size="sm" onClick={onExitGame} pixelFont>
                 Exit Game
               </Button>
             )}
             {!showExitGame && (
-              <span className="text-xs text-[var(--foreground-muted)] font-pixel">ESC to cancel</span>
+              <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-pixel">
+                ESC to cancel
+              </span>
             )}
           </div>
           <div className="flex items-center gap-2">

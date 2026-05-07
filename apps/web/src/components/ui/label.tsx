@@ -37,11 +37,12 @@ const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
       <label
         ref={ref}
         className={cn(
-          "text-sm font-medium leading-none",
+          "text-[length:var(--typo-body)] font-medium leading-none",
           "text-[var(--foreground-secondary)]",
           "peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
           // Pixel variant
-          (isPixel || pixelFont) && "font-pixel uppercase tracking-wider text-xs",
+          (isPixel || pixelFont) &&
+            "font-pixel uppercase tracking-wider text-[length:var(--typo-label)]",
           className
         )}
         {...props}

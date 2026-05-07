@@ -361,7 +361,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
     >
       <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none">
         <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">
-          <h3 className="text-center font-pixel text-base uppercase tracking-wider">
+          <h3 className="text-center font-pixel text-[length:var(--typo-title)] uppercase tracking-wider">
             {editing ? "Edit Connection" : "Add Connection"}
           </h3>
         </div>
@@ -369,7 +369,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
         <div className="p-4 space-y-4 max-h-[60vh] overflow-y-auto">
           {!editing && (
             <div className="space-y-1">
-              <Label className="font-pixel text-xs uppercase">Preset</Label>
+              <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Preset</Label>
               <Select
                 variant="pixel"
                 value={presetId}
@@ -382,7 +382,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
                   </option>
                 ))}
               </Select>
-              <p className="text-xs text-[var(--foreground-muted)]">
+              <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
                 {presetId === CUSTOM_PRESET_ID
                   ? "Configure each field manually."
                   : (findPreset(presetId)?.hint ?? "")}
@@ -391,7 +391,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
           )}
 
           <div className="space-y-1">
-            <Label className="font-pixel text-xs uppercase">Kind</Label>
+            <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Kind</Label>
             <Select
               variant="pixel"
               value={kind}
@@ -404,13 +404,13 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
                 </option>
               ))}
             </Select>
-            <p className="text-xs text-[var(--foreground-muted)]">
+            <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
               {KIND_OPTIONS.find((o) => o.value === kind)?.hint}
             </p>
           </div>
 
           <div className="space-y-1">
-            <Label className="font-pixel text-xs uppercase">Name</Label>
+            <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Name</Label>
             <Input
               variant="pixel"
               placeholder="e.g. My Anthropic"
@@ -421,7 +421,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
 
           {(kind === "anthropic" || kind === "openai-compatible") && (
             <div className="space-y-1">
-              <Label className="font-pixel text-xs uppercase">
+              <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
                 Base URL{kind === "openai-compatible" ? " (required)" : " (optional)"}
               </Label>
               <Input
@@ -439,7 +439,9 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
 
           {(kind === "anthropic" || kind === "openai-compatible") && (
             <div className="space-y-1">
-              <Label className="font-pixel text-xs uppercase">API Key</Label>
+              <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
+                API Key
+              </Label>
               <div className="flex items-center gap-1">
                 <Input
                   variant="pixel"
@@ -464,7 +466,9 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
 
           {kind === "anthropic-oauth" && (
             <div className="space-y-1">
-              <Label className="font-pixel text-xs uppercase">OAuth Source</Label>
+              <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
+                OAuth Source
+              </Label>
               <Select
                 variant="pixel"
                 value={oauthSource}
@@ -493,18 +497,20 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
                 {fetch.status === "fetching" ? "Fetching…" : "Test & fetch models"}
               </Button>
               {fetch.status === "ok" && (
-                <span className="text-xs text-[var(--foreground-muted)]">
+                <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
                   {fetch.models.length} model{fetch.models.length === 1 ? "" : "s"} found
                 </span>
               )}
             </div>
 
             {fetch.status === "error" && (
-              <p className="text-xs text-red-400 font-pixel break-words">✕ {fetch.message}</p>
+              <p className="text-[length:var(--typo-label)] text-red-400 font-pixel break-words">
+                ✕ {fetch.message}
+              </p>
             )}
 
             {fetch.status === "ok" && fetch.models.length > 0 && (
-              <ul className="text-xs text-[var(--foreground-muted)] max-h-40 overflow-y-auto border border-[var(--foreground-muted)]/20 p-2 space-y-0.5">
+              <ul className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] max-h-40 overflow-y-auto border border-[var(--foreground-muted)]/20 p-2 space-y-0.5">
                 {fetch.models.slice(0, 20).map((m) => {
                   const caps = modelCaps[m] ?? [];
                   const isExpanded = expandedCapsRow === m;

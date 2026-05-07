@@ -45,9 +45,9 @@ function Badge({
         // Base styles - pixel-perfect with no border-radius
         "inline-flex items-center rounded-none border-2 font-medium",
         // Size variants
-        size === "sm" && "px-1.5 py-0.5 text-[10px]",
-        size === "default" && "px-2 py-0.5 text-xs",
-        size === "lg" && "px-2.5 py-1 text-sm",
+        size === "sm" && "px-1.5 py-0.5 text-[length:var(--typo-label)]",
+        size === "default" && "px-2 py-0.5 text-[length:var(--typo-label)]",
+        size === "lg" && "px-2.5 py-1 text-[length:var(--typo-body)]",
         // Color variants using CSS variables
         variant === "default" && [
           "border-[var(--accent)]/50 bg-[var(--accent)]/10 text-[var(--accent)]",
@@ -64,9 +64,7 @@ function Badge({
         variant === "error" && [
           "border-[var(--error)]/50 bg-[var(--error)]/10 text-[var(--error)]",
         ],
-        variant === "info" && [
-          "border-[var(--info)]/50 bg-[var(--info)]/10 text-[var(--info)]",
-        ],
+        variant === "info" && ["border-[var(--info)]/50 bg-[var(--info)]/10 text-[var(--info)]"],
         variant === "outline" && [
           "border-[var(--foreground-muted)]/50 bg-transparent text-[var(--foreground)]",
         ],

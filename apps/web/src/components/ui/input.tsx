@@ -32,7 +32,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         className={cn(
           // Layout
-          "flex h-9 w-full px-3 py-1 text-sm",
+          "flex h-9 w-full px-3 py-1 text-[length:var(--typo-body)]",
           // Pixel-perfect: no border-radius, 2px borders
           isPixel ? "rounded-none border-2" : "rounded-md border",
           // Colors using CSS variables for theming
@@ -45,7 +45,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--background)]",
           "focus-visible:border-[var(--accent)]",
           // File input styling
-          "file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-[var(--foreground)]",
+          "file:border-0 file:bg-transparent file:text-[length:var(--typo-body)] file:font-medium file:text-[var(--foreground)]",
           // Disabled state
           "disabled:cursor-not-allowed disabled:opacity-50",
           // Pixel font if requested

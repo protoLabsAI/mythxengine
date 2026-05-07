@@ -23,16 +23,12 @@ const Card = React.forwardRef<
       // Base pixel-perfect styles
       "rounded-none border-2",
       // Variant styles
-      variant === "default" && [
-        "border-[var(--foreground-muted)]/30 bg-[var(--surface)]",
-      ],
+      variant === "default" && ["border-[var(--foreground-muted)]/30 bg-[var(--surface)]"],
       variant === "elevated" && [
         "border-[var(--foreground-muted)]/40 bg-[var(--surface-elevated)]",
         "shadow-[4px_4px_0_0_rgba(0,0,0,0.3)]",
       ],
-      variant === "outlined" && [
-        "border-[var(--foreground-muted)]/50 bg-transparent",
-      ],
+      variant === "outlined" && ["border-[var(--foreground-muted)]/50 bg-transparent"],
       className
     )}
     {...props}
@@ -40,20 +36,19 @@ const Card = React.forwardRef<
 ));
 Card.displayName = "Card";
 
-const CardHeader = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "flex flex-col space-y-1.5 p-4",
-      "border-b-2 border-[var(--foreground-muted)]/30",
-      className
-    )}
-    {...props}
-  />
-));
+const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "flex flex-col space-y-1.5 p-4",
+        "border-b-2 border-[var(--foreground-muted)]/30",
+        className
+      )}
+      {...props}
+    />
+  )
+);
 CardHeader.displayName = "CardHeader";
 
 const CardTitle = React.forwardRef<
@@ -66,7 +61,7 @@ const CardTitle = React.forwardRef<
   <h3
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight",
+      "text-[length:var(--typo-title)] font-semibold leading-none tracking-tight",
       "text-[var(--foreground)]",
       pixelFont && "font-pixel",
       className
@@ -82,34 +77,30 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm text-[var(--foreground-muted)]", className)}
+    className={cn("text-[length:var(--typo-body)] text-[var(--foreground-muted)]", className)}
     {...props}
   />
 ));
 CardDescription.displayName = "CardDescription";
 
-const CardContent = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-4", className)} {...props} />
-));
+const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => <div ref={ref} className={cn("p-4", className)} {...props} />
+);
 CardContent.displayName = "CardContent";
 
-const CardFooter = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "flex items-center p-4",
-      "border-t-2 border-[var(--foreground-muted)]/30",
-      className
-    )}
-    {...props}
-  />
-));
+const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "flex items-center p-4",
+        "border-t-2 border-[var(--foreground-muted)]/30",
+        className
+      )}
+      {...props}
+    />
+  )
+);
 CardFooter.displayName = "CardFooter";
 
 export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent };

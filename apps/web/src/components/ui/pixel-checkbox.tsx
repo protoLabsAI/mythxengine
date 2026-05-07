@@ -3,8 +3,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export interface PixelCheckboxProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "type" | "size"> {
+export interface PixelCheckboxProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "onChange" | "type" | "size"
+> {
   /** Checked state */
   checked: boolean;
   /** Callback when checked state changes */
@@ -44,26 +46,31 @@ export interface PixelCheckboxProps
  */
 const PixelCheckbox = React.forwardRef<HTMLInputElement, PixelCheckboxProps>(
   (
-    {
-      className,
-      checked,
-      onChange,
-      disabled,
-      label,
-      pixelFont = false,
-      size = "md",
-      id,
-      ...props
-    },
+    { className, checked, onChange, disabled, label, pixelFont = false, size = "md", id, ...props },
     ref
   ) => {
     const generatedId = React.useId();
     const inputId = id ?? generatedId;
 
     const sizeConfig = {
-      sm: { box: "w-4 h-4", inner: "w-2 h-2", text: "text-xs", gap: "gap-2" },
-      md: { box: "w-5 h-5", inner: "w-2.5 h-2.5", text: "text-sm", gap: "gap-2.5" },
-      lg: { box: "w-6 h-6", inner: "w-3 h-3", text: "text-base", gap: "gap-3" },
+      sm: {
+        box: "w-4 h-4",
+        inner: "w-2 h-2",
+        text: "text-[length:var(--typo-label)]",
+        gap: "gap-2",
+      },
+      md: {
+        box: "w-5 h-5",
+        inner: "w-2.5 h-2.5",
+        text: "text-[length:var(--typo-body)]",
+        gap: "gap-2.5",
+      },
+      lg: {
+        box: "w-6 h-6",
+        inner: "w-3 h-3",
+        text: "text-[length:var(--typo-title)]",
+        gap: "gap-3",
+      },
     };
 
     const sizes = sizeConfig[size];
@@ -129,9 +136,7 @@ const PixelCheckbox = React.forwardRef<HTMLInputElement, PixelCheckboxProps>(
               "rounded-none",
               "transition-all duration-100",
               "[transition-timing-function:steps(4,end)]",
-              checked
-                ? "bg-[var(--primary)] scale-100"
-                : "bg-transparent scale-0"
+              checked ? "bg-[var(--primary)] scale-100" : "bg-transparent scale-0"
             )}
           />
         </div>

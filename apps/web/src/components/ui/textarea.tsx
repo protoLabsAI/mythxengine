@@ -3,8 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export interface TextareaProps
-  extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   /** Apply pixel font to textarea text */
   pixelFont?: boolean;
   /** Variant style */
@@ -34,7 +33,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       <textarea
         className={cn(
           // Layout
-          "flex min-h-[80px] w-full px-3 py-2 text-sm",
+          "flex min-h-[80px] w-full px-3 py-2 text-[length:var(--typo-body)]",
           // Pixel-perfect: no border-radius, 2px borders
           isPixel ? "rounded-none border-2" : "rounded-md border",
           // Colors using CSS variables for theming

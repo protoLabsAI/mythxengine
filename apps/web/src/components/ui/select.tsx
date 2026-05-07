@@ -3,8 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export interface SelectProps
-  extends React.SelectHTMLAttributes<HTMLSelectElement> {
+export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   /** Apply pixel font to select text */
   pixelFont?: boolean;
   /** Variant style */
@@ -40,7 +39,7 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       <select
         className={cn(
           // Layout
-          "flex h-9 w-full px-3 py-1 text-sm",
+          "flex h-9 w-full px-3 py-1 text-[length:var(--typo-body)]",
           // Pixel-perfect: no border-radius, 2px borders
           isPixel ? "rounded-none border-2" : "rounded-md border",
           // Colors using CSS variables for theming

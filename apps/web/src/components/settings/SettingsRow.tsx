@@ -54,39 +54,34 @@ export function SettingsRow({
         {label && (
           <label
             htmlFor={id}
-            className="block text-sm text-[var(--foreground-secondary)]"
+            className="block text-[length:var(--typo-body)] text-[var(--foreground-secondary)]"
           >
             {label}
           </label>
         )}
         <div className="w-full">{children}</div>
         {description && (
-          <p className="text-xs text-[var(--foreground-muted)]">{description}</p>
+          <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+            {description}
+          </p>
         )}
       </div>
     );
   }
 
   return (
-    <div
-      className={cn(
-        "flex items-center justify-between gap-4",
-        className
-      )}
-    >
+    <div className={cn("flex items-center justify-between gap-4", className)}>
       {label && (
         <label
           htmlFor={id}
-          className="text-sm text-[var(--foreground-secondary)] shrink-0"
+          className="text-[length:var(--typo-body)] text-[var(--foreground-secondary)] shrink-0"
         >
           {label}
         </label>
       )}
-      <div className="flex items-center gap-3 flex-1 justify-end">
-        {children}
-      </div>
+      <div className="flex items-center gap-3 flex-1 justify-end">{children}</div>
       {description && (
-        <p className="text-xs text-[var(--foreground-muted)] w-full mt-1">
+        <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] w-full mt-1">
           {description}
         </p>
       )}
@@ -112,7 +107,5 @@ export function SettingsGroup({
   children: React.ReactNode;
   className?: string;
 }) {
-  return (
-    <div className={cn("flex items-center gap-3", className)}>{children}</div>
-  );
+  return <div className={cn("flex items-center gap-3", className)}>{children}</div>;
 }

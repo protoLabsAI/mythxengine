@@ -119,25 +119,17 @@ export function SessionTab({
           <div className="space-y-2">
             <InfoRow label="Name" value={sessionInfo.name} />
             <InfoRow label="ID" value={sessionInfo.id} mono />
-            {sessionInfo.worldName && (
-              <InfoRow label="World" value={sessionInfo.worldName} />
-            )}
-            <InfoRow
-              label="Last Activity"
-              value={formatDate(sessionInfo.lastActivity)}
-            />
+            {sessionInfo.worldName && <InfoRow label="World" value={sessionInfo.worldName} />}
+            <InfoRow label="Last Activity" value={formatDate(sessionInfo.lastActivity)} />
             {sessionInfo.characterCount !== undefined && (
-              <InfoRow
-                label="Characters"
-                value={String(sessionInfo.characterCount)}
-              />
+              <InfoRow label="Characters" value={String(sessionInfo.characterCount)} />
             )}
             {sessionInfo.noteCount !== undefined && (
               <InfoRow label="Notes" value={String(sessionInfo.noteCount)} />
             )}
           </div>
         ) : (
-          <p className="text-sm text-[var(--foreground-muted)] italic">
+          <p className="text-[length:var(--typo-body)] text-[var(--foreground-muted)] italic">
             No active session
           </p>
         )}
@@ -185,7 +177,7 @@ export function SessionTab({
             {confirmReset ? "Confirm Reset" : "Reset Defaults"}
           </Button>
         </SettingsRow>
-        <p className="text-xs text-[var(--foreground-muted)] mt-1">
+        <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mt-1">
           This will reset all settings to their default values.
         </p>
       </SettingsSection>
@@ -196,22 +188,14 @@ export function SessionTab({
 /**
  * Info row for displaying session data
  */
-function InfoRow({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
+function InfoRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex items-center justify-between text-sm">
+    <div className="flex items-center justify-between text-[length:var(--typo-body)]">
       <span className="text-[var(--foreground-muted)]">{label}</span>
       <span
         className={cn(
           "text-[var(--foreground)]",
-          mono && "font-mono text-xs"
+          mono && "font-mono text-[length:var(--typo-label)]"
         )}
       >
         {value}

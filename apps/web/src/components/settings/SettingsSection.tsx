@@ -46,7 +46,7 @@ export function SettingsSection({
         {iconId ? (
           <Icon name={iconId} size="xs" aria-hidden />
         ) : icon ? (
-          <span className="text-base" aria-hidden>
+          <span className="text-[length:var(--typo-title)]" aria-hidden>
             {icon}
           </span>
         ) : null}
@@ -56,7 +56,11 @@ export function SettingsSection({
       </div>
 
       {/* Description */}
-      {description && <p className="text-xs text-[var(--foreground-muted)] -mt-1">{description}</p>}
+      {description && (
+        <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] -mt-1">
+          {description}
+        </p>
+      )}
 
       {/* Controls */}
       <div className="space-y-3 pl-6">{children}</div>
