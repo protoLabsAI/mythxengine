@@ -478,18 +478,22 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
       );
     }
     case "attack": {
-      const defenderHp = output.defenderHp as { current: number; max: number } | undefined;
-      const damage = (output.damage ?? output.grazeDamage ?? 0) as number;
+      // attack returns the v2 envelope: headline `outcome` at the top,
+      // mechanical detail in `result`.
+      const result = output.result as Record<string, unknown> | undefined;
+      if (!result) return null;
+      const defenderHp = result.defenderHp as { current: number; max: number } | undefined;
+      const damage = (result.damage ?? result.grazeDamage ?? 0) as number;
       return (
         <AttackResultCard
-          attackerName={output.attacker as string}
-          defenderName={output.defender as string}
-          hit={output.hit as boolean}
+          attackerName={result.attacker as string}
+          defenderName={result.defender as string}
+          hit={result.hit as boolean}
           damage={damage}
           outcome={output.outcome as AttackResultCardProps["outcome"]}
           defenderHp={defenderHp?.current ?? 0}
           defenderMaxHp={defenderHp?.max ?? 0}
-          defeated={output.defeated as boolean}
+          defeated={result.defeated as boolean}
           status="complete"
         />
       );

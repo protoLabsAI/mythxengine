@@ -7,11 +7,7 @@
 // Shared helpers
 export { getCombatant, type CombatSession } from "./helpers.js";
 
-export {
-  startCombatTool,
-  type StartCombatInput,
-  type StartCombatOutput,
-} from "./start-combat.js";
+export { startCombatTool, type StartCombatInput, type StartCombatOutput } from "./start-combat.js";
 
 export {
   rollInitiativeTool,
@@ -22,14 +18,14 @@ export {
 export {
   attackTool,
   type AttackInput,
+  type AttackEnvelope,
+  type AttackResult,
+  type AttackStateDelta,
+  type AttackSuggestedNext,
   type AttackOutput,
 } from "./attack.js";
 
-export {
-  applyDamageTool,
-  type ApplyDamageInput,
-  type ApplyDamageOutput,
-} from "./apply-damage.js";
+export { applyDamageTool, type ApplyDamageInput, type ApplyDamageOutput } from "./apply-damage.js";
 
 export {
   addCombatConditionTool,
@@ -37,17 +33,9 @@ export {
   type AddCombatConditionOutput,
 } from "./add-combat-condition.js";
 
-export {
-  nextTurnTool,
-  type NextTurnInput,
-  type NextTurnOutput,
-} from "./next-turn.js";
+export { nextTurnTool, type NextTurnInput, type NextTurnOutput } from "./next-turn.js";
 
-export {
-  endCombatTool,
-  type EndCombatInput,
-  type EndCombatOutput,
-} from "./end-combat.js";
+export { endCombatTool, type EndCombatInput, type EndCombatOutput } from "./end-combat.js";
 
 export {
   getCombatStateTool,

@@ -2,6 +2,11 @@
  * Attack Tool (Shared)
  *
  * Perform an attack against a target.
+ *
+ * Returns the v2 structured envelope: agent reads `outcome` + `summary`
+ * as headline, drills into `result` / `state_delta` / `suggested_next`
+ * for mechanical detail. Mirrors `roll_test`. See
+ * docs/context-compaction-architecture.md.
  */
 
 import { z } from "zod";
@@ -66,16 +71,13 @@ export const AttackInputSchema = z.object({
 export type AttackInput = z.infer<typeof AttackInputSchema>;
 
 /**
- * Output type for attack
+ * Mechanical detail block — the inner `result` of the envelope.
  */
-export interface AttackOutput {
+export interface AttackResult {
   attacker: string;
   defender: string;
   weapon: string;
-  /** @deprecated Use outcome instead */
   hit: boolean;
-  /** Five-tier outcome */
-  outcome: OutcomeType;
   advantageState: "advantage" | "disadvantage" | "normal";
   roll: {
     natural: number;
@@ -86,9 +88,7 @@ export interface AttackOutput {
     };
   };
   critical?: "hit" | "miss";
-  /** Full damage on success/critical_success */
   damage?: number;
-  /** Graze damage on partial (50% of full) */
   grazeDamage?: number;
   damageModification?: {
     reason: "resistance" | "vulnerability";
@@ -100,15 +100,46 @@ export interface AttackOutput {
     max: number;
   };
   defeated: boolean;
-  /** Position used for this attack */
   position: Position;
-  /** Suggested GM moves on partial/failure */
-  suggestedMoves?: GMMove[];
-  /** Human-readable consequence guidance */
-  consequenceGuidance?: string;
-  /** Clocks that were auto-ticked due to partial/failure outcome */
-  clocksTicked?: ClockTickResult[];
 }
+
+/**
+ * State changes the resolution caused — RNG always advances; clocks
+ * may tick on partial/failure; HP delta tells consumers the actual
+ * damage applied (graze or full).
+ */
+export interface AttackStateDelta {
+  rng_advanced: true;
+  hp_delta: number;
+  defender_defeated: boolean;
+  clocks_ticked?: ClockTickResult[];
+}
+
+/**
+ * GM-facing follow-up suggestions — only populated on partial/failure.
+ */
+export interface AttackSuggestedNext {
+  gm_moves?: GMMove[];
+  consequence_guidance?: string;
+}
+
+/**
+ * Structured envelope returned by attack. Headline fields
+ * (`status`, `outcome`, `summary`) are sufficient for the agent to
+ * narrate; deeper consumers read `result` / `state_delta` /
+ * `suggested_next` when they need mechanical detail.
+ */
+export interface AttackEnvelope {
+  status: "ok";
+  outcome: OutcomeType;
+  summary: string;
+  result: AttackResult;
+  state_delta: AttackStateDelta;
+  suggested_next: AttackSuggestedNext;
+}
+
+/** @deprecated Use AttackEnvelope. Kept as alias to ease migration of any external readers. */
+export type AttackOutput = AttackEnvelope;
 
 /**
  * Helper to get a combatant by ID
@@ -124,16 +155,41 @@ function getCombatant(
 }
 
 /**
+ * One-line headline. Examples:
+ * - "Hero hit Goblin with Sword for 7 → success"
+ * - "Hero grazed Goblin with Sword for 3 → partial"
+ * - "Hero missed Goblin with Sword → failure"
+ */
+function buildSummary(
+  attackerName: string,
+  defenderName: string,
+  weaponName: string,
+  outcome: OutcomeType,
+  damage: number | undefined,
+  grazeDamage: number | undefined
+): string {
+  if (outcome === "critical_success" || outcome === "success") {
+    const dmg = damage ?? 0;
+    return `${attackerName} hit ${defenderName} with ${weaponName} for ${dmg} → ${outcome}`;
+  }
+  if (outcome === "partial") {
+    const dmg = grazeDamage ?? 0;
+    return `${attackerName} grazed ${defenderName} with ${weaponName} for ${dmg} → ${outcome}`;
+  }
+  return `${attackerName} missed ${defenderName} with ${weaponName} → ${outcome}`;
+}
+
+/**
  * Attack tool definition
  */
 export const attackTool = defineSharedTool({
   name: "attack",
   description:
-    "Perform an attack against a target. Supports advantage/disadvantage and damage type for resistance/vulnerability.",
+    "Perform an attack against a target. Supports advantage/disadvantage and damage type for resistance/vulnerability. Returns an envelope with `outcome` (five-tier) and a one-line `summary` as the headline; mechanical detail is in `result`, follow-up moves in `suggested_next`.",
   inputSchema: AttackInputSchema,
   emits: [EventTypes.DAMAGE_DEALT, EventTypes.CHARACTER_UPDATED],
 
-  handler: async (input, ctx): Promise<AttackOutput> => {
+  handler: async (input, ctx): Promise<AttackEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
@@ -242,7 +298,7 @@ export const attackTool = defineSharedTool({
     }
 
     // Build roll info with advantage details
-    const rollInfo: AttackOutput["roll"] = {
+    const rollInfo: AttackResult["roll"] = {
       natural: result.roll.natural,
       total: result.roll.total,
     };
@@ -265,33 +321,6 @@ export const attackTool = defineSharedTool({
           : "Miss";
     const consequenceGuidance = buildConsequenceGuidance(result.outcome, position, outcomeLabel);
 
-    // Build response
-    const response: AttackOutput = {
-      attacker: attacker.name,
-      defender: defender.name,
-      weapon: weapon.name,
-      hit: result.hit,
-      outcome: result.outcome,
-      advantageState: result.advantageState,
-      roll: rollInfo,
-      critical: result.critical,
-      damage: result.damage,
-      grazeDamage: result.grazeDamage,
-      defenderHp: {
-        current: defender.hp.current,
-        max: defender.hp.max,
-      },
-      defeated: defender.hp.current <= 0,
-      position,
-      suggestedMoves,
-      consequenceGuidance,
-    };
-
-    // Include damage modification info if resistance/vulnerability applied
-    if (result.damageModification) {
-      response.damageModification = result.damageModification;
-    }
-
     // Auto-tick clocks on partial/failure if specified
     const clocksTicked = autoTickClocks(
       session,
@@ -305,9 +334,63 @@ export const attackTool = defineSharedTool({
 
     if (clocksTicked) {
       await ctx.sessions.save(session);
-      response.clocksTicked = clocksTicked;
     }
 
-    return response;
+    const defeated = defender.hp.current <= 0;
+
+    const innerResult: AttackResult = {
+      attacker: attacker.name,
+      defender: defender.name,
+      weapon: weapon.name,
+      hit: result.hit,
+      advantageState: result.advantageState,
+      roll: rollInfo,
+      critical: result.critical,
+      damage: result.damage,
+      grazeDamage: result.grazeDamage,
+      defenderHp: {
+        current: defender.hp.current,
+        max: defender.hp.max,
+      },
+      defeated,
+      position,
+    };
+
+    if (result.damageModification) {
+      innerResult.damageModification = result.damageModification;
+    }
+
+    const stateDelta: AttackStateDelta = {
+      rng_advanced: true,
+      hp_delta: damageDealt && damageDealt > 0 ? -damageDealt : 0,
+      defender_defeated: defeated,
+    };
+    if (clocksTicked) {
+      stateDelta.clocks_ticked = clocksTicked;
+    }
+
+    const suggestedNext: AttackSuggestedNext = {};
+    if (suggestedMoves) {
+      suggestedNext.gm_moves = suggestedMoves;
+    }
+    if (consequenceGuidance) {
+      suggestedNext.consequence_guidance = consequenceGuidance;
+    }
+
+    return {
+      status: "ok",
+      outcome: result.outcome,
+      summary: buildSummary(
+        attacker.name,
+        defender.name,
+        weapon.name,
+        result.outcome,
+        result.damage,
+        result.grazeDamage
+      ),
+      result: innerResult,
+      state_delta: stateDelta,
+      suggested_next: suggestedNext,
+    };
   },
 });
