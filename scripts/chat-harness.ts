@@ -9,7 +9,7 @@
  *
  * Run from repo root:
  *
- *   pnpm tsx scripts/chat-harness.ts turn <sessionId> "<message>"
+ *   pnpm tsx scripts/chat-harness.ts turn <sessionId> <playerId> "<message>"
  *   pnpm tsx scripts/chat-harness.ts trace <sessionId>
  *
  * Pre-reqs:
@@ -19,6 +19,14 @@
  *   - sessionId of an existing session (create via the UI's
  *     /solo/new flow, or use any session with characters + worldPack
  *     already wired)
+ *   - playerId of a player in that session. Quick lookup:
+ *       sqlite3 apps/web/data/mythx.db "SELECT json_extract(state, \
+ *         '\$.players') FROM sessions WHERE session_id = '<sid>';"
+ *     The JSON object keys are the player IDs.
+ *
+ * Auth: `/api/chat` is gated by the `mythx-session` httpOnly cookie.
+ * The harness mints one via POST `/api/sessions/<id>/token` per
+ * invocation and threads the cookie through to the chat call.
  *
  * Notes:
  *   - Each `turn` invocation is a single user message. Multi-turn
@@ -86,9 +94,46 @@ interface AISDKChunk {
  * to completion. Returns a structured summary (final text + tool
  * calls + errors) instead of raw chunks.
  */
-async function turn(sessionId: string, message: string): Promise<TurnSummary> {
+/**
+ * Mint a `mythx-session` cookie via POST /api/sessions/<id>/token.
+ * Returns the raw cookie string ready to forward via `Cookie:` header
+ * on the subsequent /api/chat call. Throws if the session/player
+ * doesn't exist or the server rejects the mint (404/500).
+ */
+async function mintSessionCookie(sessionId: string, playerId: string): Promise<string> {
+  const response = await fetch(`${BASE}/api/sessions/${sessionId}/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId }),
+    signal: AbortSignal.timeout(TRACE_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    const text = await response.text().catch(() => "<no body>");
+    throw new Error(
+      `POST /api/sessions/${sessionId}/token failed: ${response.status} ${response.statusText}\n${text.slice(0, 300)}`
+    );
+  }
+  const setCookie = response.headers.get("set-cookie");
+  if (!setCookie) {
+    throw new Error("Token route returned 200 but no Set-Cookie header");
+  }
+  // Extract just the `mythx-session=<value>` pair (drop attributes).
+  // Set-Cookie often has commas inside Expires=...; can't naively split,
+  // but we only need the first `name=value` portion before the first `;`.
+  const firstAttr = setCookie.split(";")[0]?.trim();
+  if (!firstAttr || !firstAttr.startsWith("mythx-session=")) {
+    throw new Error(`Unexpected Set-Cookie shape: ${setCookie}`);
+  }
+  return firstAttr;
+}
+
+async function turn(sessionId: string, playerId: string, message: string): Promise<TurnSummary> {
   const t0 = Date.now();
   const messageId = `harness_${Math.random().toString(36).slice(2, 10)}`;
+
+  // Mint a session cookie first — the chat route is gated by the
+  // mythx-session middleware (apps/web/src/middleware.ts).
+  const cookie = await mintSessionCookie(sessionId, playerId);
 
   const requestBody = {
     sessionId,
@@ -103,7 +148,10 @@ async function turn(sessionId: string, message: string): Promise<TurnSummary> {
 
   const response = await fetch(`${BASE}/api/chat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookie,
+    },
     body: JSON.stringify(requestBody),
     signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
   });
@@ -300,22 +348,27 @@ function printTurnSummary(summary: TurnSummary, trace: TraceSummary | null) {
 }
 
 async function main() {
-  const [, , command, sessionId, ...rest] = process.argv;
-  if (!command || !sessionId) {
+  const [, , command, ...args] = process.argv;
+  if (!command) {
     console.error("Usage:");
-    console.error('  pnpm tsx scripts/chat-harness.ts turn <sessionId> "<message>"');
+    console.error('  pnpm tsx scripts/chat-harness.ts turn <sessionId> <playerId> "<message>"');
     console.error("  pnpm tsx scripts/chat-harness.ts trace <sessionId>");
     process.exit(1);
   }
 
   if (command === "turn") {
+    const [sessionId, playerId, ...rest] = args;
+    if (!sessionId || !playerId) {
+      console.error('Usage: turn <sessionId> <playerId> "<message>"');
+      process.exit(1);
+    }
     const message = rest.join(" ").trim();
     if (!message) {
       console.error("[harness] turn requires a message");
       process.exit(1);
     }
     console.log(`→ ${message}`);
-    const summary = await turn(sessionId, message);
+    const summary = await turn(sessionId, playerId, message);
 
     // Give the OTel batch processor a beat to flush before we query
     // — Langfuse spans are exported lazily and a too-fast fetch
@@ -327,6 +380,11 @@ async function main() {
   }
 
   if (command === "trace") {
+    const sessionId = args[0];
+    if (!sessionId) {
+      console.error("Usage: trace <sessionId>");
+      process.exit(1);
+    }
     const trace = await fetchTrace(sessionId);
     if (!trace) {
       console.log("(no trace found)");
