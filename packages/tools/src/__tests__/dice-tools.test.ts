@@ -190,7 +190,7 @@ describe("rollTestTool", () => {
     const session = createMockSession("test-session");
     sessions.set("test-session", session);
 
-    const result = await rollTestTool.handler(
+    const envelope = await rollTestTool.handler(
       {
         sessionId: "test-session",
         characterId: "hero",
@@ -202,11 +202,18 @@ describe("rollTestTool", () => {
       ctx
     );
 
+    expect(envelope.status).toBe("ok");
+    expect(typeof envelope.outcome).toBe("string");
+    expect(envelope.summary).toContain("Test Hero");
+    expect(envelope.summary).toContain("DC 12");
+    expect(envelope.state_delta.rng_advanced).toBe(true);
+    expect(typeof envelope.state_delta.push_available).toBe("boolean");
+
+    const result = envelope.result;
     expect(result.character).toBe("Test Hero");
     expect(result.ability).toBe("STR");
     expect(result.difficulty).toBe(12);
     expect(result.modifiers.ability).toBe(2); // STR is 2
-    expect(typeof result.success).toBe("boolean");
     expect(typeof result.margin).toBe("number");
   });
 
@@ -215,7 +222,7 @@ describe("rollTestTool", () => {
     const session = createMockSession("test-session");
     sessions.set("test-session", session);
 
-    const result = await rollTestTool.handler(
+    const envelope = await rollTestTool.handler(
       {
         sessionId: "test-session",
         characterId: "hero",
@@ -227,6 +234,8 @@ describe("rollTestTool", () => {
       ctx
     );
 
+    expect(envelope.status).toBe("ok");
+    const result = envelope.result;
     expect(result.skill).toBe("athletics");
     expect(result.difficulty).toBe(12); // STANDARD = 12
     expect(result.modifiers.skill).toBe(2); // athletics skill bonus is 2
@@ -237,7 +246,7 @@ describe("rollTestTool", () => {
     const session = createMockSession("test-session");
     sessions.set("test-session", session);
 
-    const result = await rollTestTool.handler(
+    const envelope = await rollTestTool.handler(
       {
         sessionId: "test-session",
         characterId: "hero",
@@ -250,6 +259,7 @@ describe("rollTestTool", () => {
       ctx
     );
 
+    const result = envelope.result;
     expect(result.advantageState).toBe("advantage");
     expect(result.roll.advantage).toBeDefined();
     expect(result.roll.advantage?.bothRolls).toHaveLength(2);

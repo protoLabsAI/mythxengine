@@ -8,7 +8,14 @@ export { rollDiceTool, RollDiceInputSchema } from "./roll-dice.js";
 export type { RollDiceInput, RollDiceOutput } from "./roll-dice.js";
 
 export { rollTestTool, RollTestInputSchema } from "./roll-test.js";
-export type { RollTestInput, RollTestOutput } from "./roll-test.js";
+export type {
+  RollTestInput,
+  RollTestEnvelope,
+  RollTestResult,
+  RollTestStateDelta,
+  RollTestSuggestedNext,
+  RollTestOutput,
+} from "./roll-test.js";
 
 export { rollCustomTestTool, RollCustomTestInputSchema } from "./roll-custom-test.js";
 export type { RollCustomTestInput, RollCustomTestOutput } from "./roll-custom-test.js";
