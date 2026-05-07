@@ -830,10 +830,35 @@ async function fetchTrace(sessionId: string): Promise<TraceSummary | null> {
 
 // ─── CLI commands ────────────────────────────────────────────────────
 
+/**
+ * Heuristic: any stream error mentioning "rate limit" (the proto-labs
+ * gateway phrase, but also matches OpenAI / Anthropic wording) means
+ * the model context window or per-key token cap was exhausted. The
+ * turn produces empty / partial output, and a long script will keep
+ * making it worse if we don't stop. Used by `printTurn` for visible
+ * banner + by `runScript` to short-circuit the script loop.
+ */
+function detectRateLimit(errors: string[]): string | null {
+  for (const e of errors) {
+    if (typeof e === "string" && /rate limit/i.test(e)) return e;
+  }
+  return null;
+}
+
 function printTurn(message: string, result: TurnResult, trace: TraceSummary | null) {
   console.log(`\n→ ${message}`);
   console.log(`\n─── GM ───`);
   console.log(result.assistantText || "(no text output)");
+  const rl = detectRateLimit(result.errors);
+  if (rl) {
+    console.log(`\n─── ⚠️  RATE LIMIT ───`);
+    console.log(`  ${rl.slice(0, 300)}`);
+    console.log(
+      `  This turn produced ${result.assistantText.length} chars of output. ` +
+        `Consider --model protolabs/fast for the rest of this run, ` +
+        `or back off until the limit resets.`
+    );
+  }
   if (result.toolCalls.length > 0) {
     console.log(`\n─── Tool calls ───`);
     for (const tc of result.toolCalls) {
@@ -1076,11 +1101,24 @@ async function runScript(args: string[]): Promise<void> {
   if (parsed.modelOverride) console.log(`(model override: ${parsed.modelOverride})`);
   const session = new ChatSession(sessionId, playerId, sessionOptsFrom(parsed));
   const records: TurnRecord[] = [];
+  let rateLimitHit = false;
   for (let i = 0; i < messages.length; i++) {
     console.log(`\n══════ Turn ${i + 1}/${messages.length} ══════`);
     const result = await session.turn(messages[i], { modelOverride: parsed.modelOverride });
     records.push(result.record);
     printTurn(messages[i], result, result.record.trace ?? null);
+    // Stop the script early if a rate limit kicks in. Continuing
+    // would burn through more turns producing empty / partial output
+    // because every retry sends the full message history that just
+    // exhausted the per-key token cap.
+    if (detectRateLimit(result.errors)) {
+      rateLimitHit = true;
+      console.log(
+        `\n[harness] aborting script after turn ${i + 1}/${messages.length} due to rate limit. ` +
+          `Resume with: \`script ${sessionId} ${playerId} <script.json> --model ${parsed.modelOverride ?? "<id>"}\` once the limit resets.`
+      );
+      break;
+    }
     // Apply rate / regenerate annotation to every turn in the script.
     // Useful for "thumbs up everything in this golden run" or for
     // generating preference pairs by alternating rate values per turn.
@@ -1090,6 +1128,9 @@ async function runScript(args: string[]): Promise<void> {
         regenerate: parsed.regenerate,
       });
     }
+  }
+  if (rateLimitHit) {
+    process.exitCode = 2; // distinct from generic failure (1)
   }
   if (parsed.outDir) {
     const summary = summarizeSession({
