@@ -298,6 +298,80 @@ The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph
 5. **Alexandrian GM Design** -- Three Clue Rule, fail forward, node-based situations
 6. **Chat is the Game** -- All game interactions flow through the conversational interface
 
+## Training Data Export
+
+Phase 3 of the [fine-tuning data pipeline](docs/finetuning-data-pipeline.md). Reads the on-device `gameplay_events` SQLite table and emits the canonical intermediate JSONL (one line per chat turn) used by the downstream shapers (OpenAI SFT, DPO pairs, etc.).
+
+### Quick start
+
+```bash
+# Spot-check corpus health
+$ tsx scripts/training-export.ts stats
+total: 11 sessions · 10 real · 1 synthetic (harness-tagged)
+
+session   turns   events   tools   errors   tag
+55d295d4  1       3        0       0        harness-...
+
+# Export the real-user corpus
+$ tsx scripts/training-export.ts export --out ./out/raw.jsonl
+
+# Or just one harness eval run
+$ tsx scripts/training-export.ts export --tag harness-94962a10 --out ./out/eval.jsonl
+
+# Or a single session for debugging
+$ tsx scripts/training-export.ts export --session <sid>
+```
+
+### Flags
+
+| Flag                  | Purpose                                                                 |
+| --------------------- | ----------------------------------------------------------------------- |
+| `--db <path>`         | Override DB path (default: `apps/web/data/mythx.db` or `MYTHX_DB_PATH`) |
+| `--since <ISO>`       | Only sessions with events after this timestamp                          |
+| `--until <ISO>`       | Symmetric upper bound                                                   |
+| `--session <id>`      | Restrict to a single session                                            |
+| `--out <path>`        | Output JSONL path (defaults to stdout)                                  |
+| `--include-synthetic` | Include harness-tagged sessions (default: filter them out)              |
+| `--only-synthetic`    | Inverse — only export harness sessions (eval / regression suites)       |
+| `--tag <id>`          | Filter by harness-run tag (implies `--include-synthetic`)               |
+| `--max-turns <N>`     | Cap each session at the first N turns                                   |
+
+### Output schema
+
+One JSON object per chat turn, per spec [§5.2](docs/finetuning-data-pipeline.md):
+
+```jsonc
+{
+  "turn_id": "...",                    // joins to harness correlation.turnId
+  "session_id": "...",
+  "world_pack_id": "...",
+  "system_prompt_hash": "sha256:...",  // partitions corpus by prompt rev
+  "active_act_number": 1,
+  "harness_run_id": null,              // synthetic-traffic tag (if any)
+  "started_at": 1730000000000,
+  "events": [                          // ordered events for this turn
+    { "id", "type", "actor", "actor_id", "payload", "trace_id", "created_at" }
+  ],
+  "rewards": {
+    "regenerated": false,
+    "thumbed": null,                   // -1 / 0 / 1 / null
+    "caused_crash": false
+  }
+}
+```
+
+### What gets dropped
+
+- Events with `turn_id IS NULL` (older captures from before the chat route set `meta.causedBy`). Logged as a warning total.
+- Sessions with zero turn-grouped events. Logged.
+- Synthetic-traffic sessions unless `--include-synthetic` / `--only-synthetic` / `--tag`.
+
+### Phase 3 status
+
+- ✅ `export` command — canonical JSONL writer
+- ✅ `stats` command — corpus health spot-check
+- ⏳ Format-specific shapers (OpenAI SFT, DPO pairs) — separate follow-up; the canonical JSONL is the stable intermediate
+
 ## Cutting a Release
 
 The release pipeline is gated and intentional — only PRs explicitly tagged for release trigger a desktop build. Day-to-day work merges to `main` without ever firing the macOS sign + notarize flow.
