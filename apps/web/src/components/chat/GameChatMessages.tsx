@@ -906,29 +906,53 @@ function PartyActionsToolPart({
       ? (sessionStorage.getItem(`session:${sessionId}:displayName`) ?? "Adventurer")
       : "Adventurer";
 
-  // Auto-start the action round when tool appears with input available
+  // Auto-start the action round when tool appears with input available.
+  // On rehydrate after Stop was pressed: if the round was recently cancelled,
+  // submit a synthetic cancelled output to free the message thread instead of
+  // starting a new round.
   useEffect(() => {
     if (!sessionId || startedRef.current || isToolComplete(state) || isToolLoading(state)) return;
     startedRef.current = true;
 
-    fetch(`/api/sessions/${sessionId}/action-round`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "start",
-        prompt: args.prompt as string,
-        playerPrompts: args.playerPrompts as
-          | Array<{
-              playerId: string;
-              prompt: string;
-              options?: Array<{ id: string; label: string; description?: string }>;
-            }>
-          | undefined,
-        allowFreeText: (args.allowFreeText as boolean) ?? true,
-        timeoutSeconds: isSolo ? 0 : ((args.timeoutSeconds as number) ?? 60),
-      }),
-    })
-      .then((res) => {
+    const startOrRecover = async () => {
+      // Check if this session had a round recently cancelled (rehydration recovery)
+      try {
+        const checkRes = await fetch(`/api/sessions/${sessionId}/action-round`);
+        if (checkRes.ok) {
+          const checkData = (await checkRes.json()) as { wasCancelled?: boolean };
+          if (checkData.wasCancelled) {
+            // Round was cancelled — resolve the tool call silently so the chat unblocks
+            await addToolOutput({
+              tool: "requestPartyActions",
+              toolCallId,
+              output: { actions: [], cancelled: true },
+            });
+            return;
+          }
+        }
+      } catch {
+        // GET failed — proceed with normal start
+      }
+
+      // Normal start: post to begin a new action round
+      try {
+        const res = await fetch(`/api/sessions/${sessionId}/action-round`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "start",
+            prompt: args.prompt as string,
+            playerPrompts: args.playerPrompts as
+              | Array<{
+                  playerId: string;
+                  prompt: string;
+                  options?: Array<{ id: string; label: string; description?: string }>;
+                }>
+              | undefined,
+            allowFreeText: (args.allowFreeText as boolean) ?? true,
+            timeoutSeconds: isSolo ? 0 : ((args.timeoutSeconds as number) ?? 60),
+          }),
+        });
         if (res.ok || res.status === 409) {
           // Round started by us, or already started (re-render / host beat us)
           setRoundStarted(true);
@@ -936,20 +960,21 @@ function PartyActionsToolPart({
           // Not the host — the host started the round, we just participate
           setRoundStarted(true);
         } else {
-          return res.text().then((text) => {
-            setRoundError(text);
-          });
+          const text = await res.text();
+          setRoundError(text);
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         setRoundError(err instanceof Error ? err.message : "Failed to start action round");
-      });
+      }
+    };
+
+    void startOrRecover();
     // `args.playerPrompts` rather than the older `args.options` —
     // requestPartyActions schema (client-tools.ts) doesn't expose
     // `options`. The previous dep was a copy-paste leftover; the value
     // was always undefined so the effect didn't actually misbehave, but
     // it papered over real schema drift.
-  }, [sessionId, state, args.prompt, args.playerPrompts, args.allowFreeText, args.timeoutSeconds, isSolo]);
+  }, [sessionId, state, args.prompt, args.playerPrompts, args.allowFreeText, args.timeoutSeconds, isSolo, addToolOutput, toolCallId]);
 
   // If already complete, show summary
   if (isToolComplete(state)) {

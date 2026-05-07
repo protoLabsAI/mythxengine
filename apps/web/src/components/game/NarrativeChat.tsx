@@ -12,6 +12,8 @@
 
 import React, { useState, useCallback, useRef } from "react";
 import type { UIMessage, ChatStatus } from "ai";
+import { isToolUIPart, getToolName } from "ai";
+import type { DynamicToolUIPart } from "ai";
 import { GameChatMessages } from "@/components/chat";
 import { ActSummaryCard } from "@/components/chat/ActSummaryCard";
 import { Input } from "@/components/ui/input";
@@ -106,6 +108,40 @@ export function NarrativeChat({
     setInputDisabled(hasActiveInteraction);
   }, []);
 
+  const handleStop = useCallback(() => {
+    stop();
+
+    // Best-effort cancel any in-flight server-side action round
+    if (sessionId) {
+      fetch(`/api/sessions/${sessionId}/action-round`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel" }),
+      }).catch(() => {});
+    }
+
+    // Submit synthetic cancelled output for any pending requestPartyActions tool calls
+    // so the AI SDK message thread isn't left stuck on an unresolved tool call
+    for (const message of messages) {
+      if (message.role !== "assistant") continue;
+      for (const part of message.parts) {
+        if (!isToolUIPart(part)) continue;
+        if (getToolName(part) !== "requestPartyActions") continue;
+        const dynamicPart = part as DynamicToolUIPart;
+        const { state } = dynamicPart;
+        // Skip if already resolved
+        if (state === "output-available" || state === "output-error" || state === "output-denied") {
+          continue;
+        }
+        void addToolOutput({
+          tool: "requestPartyActions",
+          toolCallId: dynamicPart.toolCallId,
+          output: { actions: [], cancelled: true },
+        });
+      }
+    }
+  }, [stop, addToolOutput, sessionId, messages]);
+
   return (
     <div className={cn("flex flex-col h-full", className)}>
       {/* Past acts — collapsed summary cards */}
@@ -170,7 +206,7 @@ export function NarrativeChat({
               className="flex-1 text-sm"
             />
             {isStreaming ? (
-              <Button type="button" variant="pixel" size="sm" pixelFont onClick={stop}>
+              <Button type="button" variant="pixel" size="sm" pixelFont onClick={handleStop}>
                 Stop
               </Button>
             ) : (
