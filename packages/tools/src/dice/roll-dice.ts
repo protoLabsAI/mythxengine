@@ -67,13 +67,20 @@ export const rollDiceTool = defineSharedTool({
       session.rng = rng.getState();
       await ctx.sessions.save(session);
 
-      // Emit event for real-time sync
-      emitDiceRolled(ctx.eventBus, input.sessionId!, {
-        expression: input.expression,
-        rolls: result.rolls,
-        total: result.total,
-        critical: result.critical,
-      });
+      // Emit event for real-time sync — `ctx.currentTurnId` groups
+      // this row under the parent chat turn in gameplay_events.
+      emitDiceRolled(
+        ctx.eventBus,
+        input.sessionId!,
+        {
+          expression: input.expression,
+          rolls: result.rolls,
+          total: result.total,
+          critical: result.critical,
+        },
+        "roll_dice",
+        ctx.currentTurnId
+      );
     }
 
     return {

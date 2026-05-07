@@ -197,17 +197,27 @@ export const rollTestTool = defineSharedTool({
       };
     }
 
-    // Emit event for real-time sync
-    emitTestResolved(ctx.eventBus, input.sessionId, {
-      characterId: input.characterId,
-      characterName: character.name,
-      skill: result.skill || undefined,
-      ability: result.ability,
-      success: result.success,
-      margin: result.margin,
-      roll: result.roll.natural,
-      critical: result.roll.critical,
-    });
+    // Emit event for real-time sync — `ctx.currentTurnId` groups
+    // this row under the parent chat turn in gameplay_events.
+    // Use `character.id` (canonical UUID) rather than `input.characterId`,
+    // which the name-fallback path above may have resolved from a display
+    // name. Consumers expect a stable ID.
+    emitTestResolved(
+      ctx.eventBus,
+      input.sessionId,
+      {
+        characterId: character.id,
+        characterName: character.name,
+        skill: result.skill || undefined,
+        ability: result.ability,
+        success: result.success,
+        margin: result.margin,
+        roll: result.roll.natural,
+        critical: result.roll.critical,
+      },
+      "roll_test",
+      ctx.currentTurnId
+    );
 
     // Determine suggested GM moves for partial/failure outcomes
     const suggestedMoves =
