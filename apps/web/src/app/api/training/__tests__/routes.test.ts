@@ -61,7 +61,10 @@ describe("/api/training/rate", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    // Response now echoes the resolved `rated_event_id` (since the
+    // route also accepts `rated_turn_id` and resolves it server-side).
+    // For the explicit-id form, it's just the same id back.
+    expect(await res.json()).toEqual({ ok: true, rated_event_id: "msg-abc" });
     expect(publish).toHaveBeenCalledTimes(1);
     const [channel, event] = publish.mock.calls[0];
     expect(channel).toBe("session:sess-123:training");
@@ -73,9 +76,7 @@ describe("/api/training/rate", () => {
   it("accepts score=-1 and score=0", async () => {
     for (const score of [-1, 0]) {
       publish.mockClear();
-      const res = await ratePOST(
-        jsonRequest({ rated_event_id: "x", score, sessionId: "s" })
-      );
+      const res = await ratePOST(jsonRequest({ rated_event_id: "x", score, sessionId: "s" }));
       expect(res.status).toBe(200);
       expect(publish).toHaveBeenCalledTimes(1);
       expect(publish.mock.calls[0][1].payload.score).toBe(score);
@@ -83,9 +84,7 @@ describe("/api/training/rate", () => {
   });
 
   it("rejects score outside [-1, 0, 1] with 400", async () => {
-    const res = await ratePOST(
-      jsonRequest({ rated_event_id: "x", score: 2, sessionId: "s" })
-    );
+    const res = await ratePOST(jsonRequest({ rated_event_id: "x", score: 2, sessionId: "s" }));
     expect(res.status).toBe(400);
     expect(publish).not.toHaveBeenCalled();
   });
@@ -138,9 +137,7 @@ describe("/api/training/regenerate", () => {
   });
 
   it("rejects empty regenerated_turn_id with 400", async () => {
-    const res = await regeneratePOST(
-      jsonRequest({ regenerated_turn_id: "", sessionId: "s" })
-    );
+    const res = await regeneratePOST(jsonRequest({ regenerated_turn_id: "", sessionId: "s" }));
     expect(res.status).toBe(400);
     expect(publish).not.toHaveBeenCalled();
   });
