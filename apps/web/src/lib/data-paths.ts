@@ -1,29 +1,51 @@
 /**
- * Centralized data path resolution for the web app.
+ * Centralized data path resolution.
  *
- * Resolves to the SAME path that `apps/web/server.ts` uses for the
- * gameplay-events sink:
- *   1. `RPG_MCP_DATA_DIR` env var (explicit override)
- *   2. `process.cwd()/data`
+ * Single source of truth for `DATA_DIR` and `DB_PATH`. Both the
+ * web server (apps/web/server.ts, the gameplay-events sink writer)
+ * and the route handlers (readers) import from here so they always
+ * agree on which DB file to open.
  *
- * Both server.ts (sink writer) and route handlers (readers) must
- * agree. A previous version of this file walked up to the monorepo
- * root looking for `pnpm-workspace.yaml`, which silently diverged
- * from server.ts's cwd-based path — the sink wrote to
- * `apps/web/data/mythx.db` (turbo runs `pnpm dev` with
- * cwd=apps/web) while routes read from `<repo>/data/mythx.db`
- * (different file). Routes that read gameplay_events (e.g.
- * `/api/training/rate` resolving a turn id) silently saw zero rows.
+ * Resolution order:
+ *   1. `RPG_MCP_DATA_DIR` env var (explicit override — Tauri /
+ *      standalone production sets this)
+ *   2. Walk up from `process.cwd()` looking for `pnpm-workspace.yaml`
+ *      / `turbo.json` (monorepo root) and use `<root>/data`
+ *   3. Fallback: `process.cwd()/data`
  *
- * Tauri / standalone runtimes set their own cwd (or
- * `RPG_MCP_DATA_DIR`), so cwd-based resolution still works there.
+ * Why repo-root walking instead of cwd-based: turbo runs `pnpm dev`
+ * with cwd=apps/web, but the canonical dev DB lives at the repo
+ * root (`<root>/data/mythx.db`). A previous attempt (#433) to
+ * standardize on cwd-based broke because it pointed at an
+ * auto-generated Drizzle-schema DB at `apps/web/data/mythx.db`
+ * that doesn't match the `SqliteSessionManager`'s expected schema.
+ *
+ * Tauri / standalone runtimes don't have pnpm-workspace.yaml on
+ * the path, so they fall through to env or cwd-based — they should
+ * always set `RPG_MCP_DATA_DIR` explicitly.
  */
 
-import { join } from "path";
+import { join, resolve } from "path";
 import { existsSync } from "fs";
 
+function findRepoRoot(): string | null {
+  let dir = process.cwd();
+  for (let i = 0; i < 5; i++) {
+    if (existsSync(join(dir, "pnpm-workspace.yaml")) || existsSync(join(dir, "turbo.json"))) {
+      return dir;
+    }
+    const parent = resolve(dir, "..");
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+const repoRoot = findRepoRoot();
+
 /** The data directory where mythx.db lives */
-export const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
+export const DATA_DIR =
+  process.env.RPG_MCP_DATA_DIR || (repoRoot ? join(repoRoot, "data") : join(process.cwd(), "data"));
 
 /** Path to the SQLite database */
 export const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
