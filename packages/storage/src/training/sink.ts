@@ -111,6 +111,12 @@ const TYPE_MAP: Record<string, { eventType: GameplayEventType; actor: GameplayAc
   // chat / narrator (emitted from /api/chat at turn start + onFinish)
   CHAT_TURN_STARTED: { eventType: "chat_turn_started", actor: "gm" },
   NARRATOR_GENERATED: { eventType: "narrator_generated", actor: "narrator" },
+  // tool calls (emitted from /api/chat onChunk for every server-side tool result).
+  // Mapping `CHAT_STREAM_TOOL_RESULT` (NOT `CHAT_STREAM_TOOL_CALL`) because the
+  // result event carries args + result + toolName in one payload — matches the
+  // doc's `tool_call` shape `{ tool_name, args, result, duration_ms }` without
+  // forcing the export pipeline to stitch two separate rows.
+  CHAT_STREAM_TOOL_RESULT: { eventType: "tool_call", actor: "gm" },
   // scene framing (emitted from frame_scene tool)
   SCENE_FRAMED: { eventType: "scene_framed", actor: "gm" },
   // session
@@ -194,23 +200,23 @@ export function startGameplayEventSink(opts: SinkOptions): GameplayEventSink {
   };
 
   // Subscribe to all session state channels — most domain events ride
-  // there. Add more patterns here if new channels carry domain data.
+  // there. The `chat` channel carries CHAT_STREAM_TOOL_RESULT (the only
+  // type from that channel we map); we filter via TYPE_MAP so the noisy
+  // text-delta/step-done traffic gets dropped at the handler.
   const unsubState = psubscribe("session:*:state", handler);
   const unsubCombat = psubscribe("session:*:combat", handler);
+  const unsubChat = psubscribe("session:*:chat", handler);
 
   return {
     stop: () => {
       if (!running) return;
       running = false;
-      try {
-        unsubState();
-      } catch {
-        /* ignore */
-      }
-      try {
-        unsubCombat();
-      } catch {
-        /* ignore */
+      for (const u of [unsubState, unsubCombat, unsubChat]) {
+        try {
+          u();
+        } catch {
+          /* ignore */
+        }
       }
     },
     isRunning: () => running,

@@ -735,6 +735,7 @@ export async function POST(req: Request) {
                 timestamp: ts,
                 source: { type: "server" },
                 sessionId,
+                meta: { causedBy: trainingTurnId },
                 payload: {
                   toolCallId: chunk.toolCallId,
                   toolName: chunk.toolName,
@@ -742,6 +743,11 @@ export async function POST(req: Request) {
                 },
               });
             } else if (chunk.type === "tool-result") {
+              // CHAT_STREAM_TOOL_RESULT is the row the gameplay-events
+              // sink turns into a `tool_call` row — see TYPE_MAP at
+              // packages/storage/src/training/sink.ts. Args + result +
+              // toolName all in one payload so the export shaper doesn't
+              // have to stitch tool-call + tool-result pairs.
               eventBus.publish(chatChannel, {
                 id: `tool-result-${ts}-${rand}`,
                 type: "CHAT_STREAM_TOOL_RESULT",
@@ -749,6 +755,7 @@ export async function POST(req: Request) {
                 timestamp: ts,
                 source: { type: "server" },
                 sessionId,
+                meta: { causedBy: trainingTurnId },
                 payload: {
                   toolCallId: chunk.toolCallId,
                   toolName: chunk.toolName,
