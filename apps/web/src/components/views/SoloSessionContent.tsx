@@ -107,12 +107,16 @@ function HostSessionContent({
 
   useGameStateSync(sessionId);
 
-  // Clear synthetic welcome once real messages arrive
+  // Clear synthetic welcome once a visible assistant reply arrives.
+  // Don't clear on the hidden user-trigger ("Start my adventure.") — that would
+  // drop the placeholder before the LLM has anything to show, restoring the
+  // empty-UI gap this whole feature is meant to fix.
   useEffect(() => {
-    if (syntheticWelcome && messages.length > 0) {
+    if (!syntheticWelcome) return;
+    if (messages.some((m) => m.role === "assistant")) {
       setSyntheticWelcome(null);
     }
-  }, [messages.length, syntheticWelcome]);
+  }, [messages, syntheticWelcome]);
 
   const handleStart = useCallback(() => {
     if (started) return;
@@ -165,15 +169,18 @@ function HostSessionContent({
 
   if (!playerCharacter) return <LoadingState message="Loading characters..." />;
 
-  // Build display messages: prepend synthetic welcome, filter internal trigger messages
+  // Hide the bootstrap user trigger from the chat — it's an internal LLM cue,
+  // not something the player typed. Suppression is scoped to the FIRST user
+  // turn only, so a player typing "Start my adventure." mid-session still shows.
   const HIDDEN_TRIGGERS = ["Start my adventure.", "Resume my adventure."];
-  const filteredMessages = messages.filter(
-    (m) =>
-      !(
-        m.role === "user" &&
-        m.parts.filter(isTextUIPart).some((p) => HIDDEN_TRIGGERS.includes(p.text.trim()))
-      )
-  );
+  const firstUserIndex = messages.findIndex((m) => m.role === "user");
+  const filteredMessages = messages.filter((m, index) => {
+    if (index !== firstUserIndex) return true;
+    if (m.role !== "user") return true;
+    return !m.parts
+      .filter(isTextUIPart)
+      .some((p) => HIDDEN_TRIGGERS.includes(p.text.trim()));
+  });
   const syntheticMessage: UIMessage = {
     id: "synthetic-welcome",
     role: "assistant",
