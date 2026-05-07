@@ -878,6 +878,13 @@ export async function POST(req: Request) {
         "x-mythx-system-prompt-hash": systemPromptHash,
         "x-mythx-trace-id": traceId,
         ...(activeActNumber !== undefined ? { "x-mythx-active-act": String(activeActNumber) } : {}),
+        // Per-turn act-message-count BEFORE this turn's writes — useful
+        // compaction telemetry for spotting when conversations approach
+        // the auto-act-break thresholds (~25 soft, 37 hard) without an
+        // explicit frame_scene.
+        ...(actMessageCount !== undefined
+          ? { "x-mythx-act-message-count": String(actMessageCount) }
+          : {}),
         ...(harnessRunId ? { "x-mythx-harness-run": harnessRunId } : {}),
       },
     });

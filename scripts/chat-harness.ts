@@ -372,6 +372,13 @@ interface CorrelationIds {
   systemPromptHash?: string;
   traceId?: string;
   activeActNumber?: number;
+  /**
+   * Active-act message count BEFORE this turn's writes. Watch this
+   * grow toward the auto-act-break thresholds (~25 soft, 37 hard)
+   * to spot conversations that should be calling `frame_scene` more
+   * aggressively or letting the auto-break fire.
+   */
+  actMessageCount?: number;
   harnessRunId?: string;
 }
 
@@ -663,6 +670,11 @@ class ChatSession {
     if (actNumStr) {
       const n = Number(actNumStr);
       if (!Number.isNaN(n)) correlation.activeActNumber = n;
+    }
+    const actMsgCountStr = response.headers.get("x-mythx-act-message-count");
+    if (actMsgCountStr) {
+      const n = Number(actMsgCountStr);
+      if (!Number.isNaN(n)) correlation.actMessageCount = n;
     }
 
     const assistant: UIMessage = {
