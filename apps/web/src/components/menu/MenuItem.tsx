@@ -6,7 +6,6 @@ import { MenuCursor } from "./MenuCursor";
 
 interface MenuItemProps {
   label: string;
-  description?: string;
   isSelected: boolean;
   isHovered: boolean;
   onSelect: () => void;
@@ -14,7 +13,7 @@ interface MenuItemProps {
 }
 
 export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(
-  ({ label, description, isSelected, isHovered, onSelect, onHover }, ref) => {
+  ({ label, isSelected, isHovered, onSelect, onHover }, ref) => {
     return (
       <button
         ref={ref}
@@ -31,14 +30,7 @@ export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(
         aria-selected={isSelected}
       >
         <MenuCursor isSelected={isSelected} isHovered={isHovered} />
-        <div>
-          <span className="block">{label}</span>
-          {description && (
-            <span className="block text-[length:var(--typo-label)] text-[var(--foreground-muted)] mt-1">
-              {description}
-            </span>
-          )}
-        </div>
+        <span>{label}</span>
       </button>
     );
   }

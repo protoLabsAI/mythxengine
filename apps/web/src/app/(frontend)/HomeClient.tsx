@@ -15,14 +15,12 @@ export function HomeClient() {
     {
       id: "play",
       label: "PLAY",
-      description: "Start or continue an adventure",
       href: "/play",
       transitionStyle: "scanline",
     },
     {
       id: "rulebook",
       label: "RULEBOOK",
-      description: "Learn how the game plays",
       href: "/rulebook",
       transitionStyle: "fade",
     },
@@ -31,14 +29,12 @@ export function HomeClient() {
           {
             id: "worlds",
             label: "WORLDS",
-            description: "Browse and create world packs",
             href: "/worlds",
             transitionStyle: "wipe" as const,
           },
           {
             id: "image-gen",
             label: "IMAGE GEN",
-            description: "Generate pixel art with AI",
             href: "/image-gen",
             transitionStyle: "fade" as const,
           },
@@ -49,7 +45,6 @@ export function HomeClient() {
           {
             id: "chat",
             label: "CHAT",
-            description: "Talk with your GM Assistant",
             href: "/chat",
             transitionStyle: "fade" as const,
           },
@@ -58,7 +53,6 @@ export function HomeClient() {
     {
       id: "settings",
       label: "SETTINGS",
-      description: "Preferences and configuration",
       onAction: () => setSettingsOpen(true),
     },
   ];
