@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext, useEventListener } from "@/contexts/EventBusContext";
+import { isTextUIPart } from "ai";
 import type { UIMessage } from "ai";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat, useSessionIdentity } from "@/hooks";
 import { SoloView } from "./SoloView";
@@ -167,19 +168,22 @@ function HostSessionContent({
   // Build display messages: prepend synthetic welcome, filter internal trigger messages
   const HIDDEN_TRIGGERS = ["Start my adventure.", "Resume my adventure."];
   const filteredMessages = messages.filter(
-    (m) => !(m.role === "user" && HIDDEN_TRIGGERS.includes(typeof m.content === "string" ? m.content.trim() : ""))
+    (m) =>
+      !(
+        m.role === "user" &&
+        m.parts.filter(isTextUIPart).some((p) => HIDDEN_TRIGGERS.includes(p.text.trim()))
+      )
   );
-  const displayMessages: typeof messages = syntheticWelcome && filteredMessages.length === 0
-    ? [
-        {
-          id: "synthetic-welcome",
-          role: "assistant" as const,
-          content: syntheticWelcome,
-          createdAt: new Date(),
-        } as UIMessage,
-        ...filteredMessages,
-      ]
-    : filteredMessages;
+  const syntheticMessage: UIMessage = {
+    id: "synthetic-welcome",
+    role: "assistant",
+    parts: [{ type: "text", text: syntheticWelcome ?? "" }],
+    createdAt: new Date(),
+  };
+  const displayMessages =
+    syntheticWelcome && filteredMessages.length === 0
+      ? [syntheticMessage, ...filteredMessages]
+      : filteredMessages;
 
   // Pre-game: show start button
   if (messages.length === 0 && !started) {
