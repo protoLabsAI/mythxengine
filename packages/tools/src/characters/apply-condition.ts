@@ -51,8 +51,12 @@ const coerceCondition = z.preprocess(
     }
   },
   z.object({
-    id: z.string(),
-    name: z.string(),
+    // id and name carry into UI (chip labels, log entries) and into
+    // the session pack — empty/whitespace values would render as a
+    // blank chip on the sidebar and are almost always an LLM
+    // hallucination of a missing field rather than a real intent.
+    id: z.string().trim().min(1, "condition.id must be non-empty"),
+    name: z.string().trim().min(1, "condition.name must be non-empty"),
     description: z.string(),
     duration: z.union([z.coerce.number(), z.literal("permanent"), z.literal("until_rest")]),
     stackable: coerceStringBool.optional().default(false),

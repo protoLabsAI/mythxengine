@@ -246,6 +246,51 @@ describe("apply_condition coercion (schema-level)", () => {
     expect(parsed.condition.stackable).toBe(true);
   });
 
+  it.each([
+    ["1", true],
+    ["0", false],
+  ] as const)("treats stackable: %j as %s (numeric strings)", (input, expected) => {
+    const parsed = ApplyConditionInputSchema.parse({
+      sessionId: "s1",
+      characterId: "hero",
+      condition: {
+        id: "wounded",
+        name: "Wounded",
+        description: "Bleeding",
+        duration: "until_rest",
+        stackable: input,
+      },
+    });
+
+    expect(parsed.condition.stackable).toBe(expected);
+  });
+
+  it("rejects empty / whitespace-only condition id and name", () => {
+    const empty = ApplyConditionInputSchema.safeParse({
+      sessionId: "s1",
+      characterId: "hero",
+      condition: {
+        id: "",
+        name: "Wounded",
+        description: "",
+        duration: "until_rest",
+      },
+    });
+    expect(empty.success).toBe(false);
+
+    const whitespace = ApplyConditionInputSchema.safeParse({
+      sessionId: "s1",
+      characterId: "hero",
+      condition: {
+        id: "wounded",
+        name: "   ",
+        description: "",
+        duration: "until_rest",
+      },
+    });
+    expect(whitespace.success).toBe(false);
+  });
+
   it("rejects malformed JSON via Zod (not a SyntaxError)", () => {
     const result = ApplyConditionInputSchema.safeParse({
       sessionId: "s1",
