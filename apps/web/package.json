@@ -30,6 +30,7 @@
     "@mythxengine/mcp-server": "workspace:*",
     "@mythxengine/mythx-theme": "workspace:*",
     "@mythxengine/prompts": "workspace:*",
+    "@mythxengine/rulebook": "workspace:*",
     "@mythxengine/storage": "workspace:*",
     "@mythxengine/tools": "workspace:*",
     "@mythxengine/types": "workspace:*",
