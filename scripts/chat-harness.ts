@@ -48,6 +48,12 @@ const LANGFUSE_BASE = process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL;
 const LANGFUSE_PUBLIC = process.env.LANGFUSE_PUBLIC_KEY;
 const LANGFUSE_SECRET = process.env.LANGFUSE_SECRET_KEY;
 
+// Network timeouts so the harness never hangs forever when the dev
+// server stalls or Langfuse is slow. Both are overridable via env
+// for local debug runs against a slow LLM.
+const CHAT_TIMEOUT_MS = Number(process.env.HARNESS_CHAT_TIMEOUT_MS ?? 120_000);
+const TRACE_TIMEOUT_MS = Number(process.env.HARNESS_TRACE_TIMEOUT_MS ?? 10_000);
+
 interface ToolCall {
   name: string;
   args: unknown;
@@ -99,6 +105,7 @@ async function turn(sessionId: string, message: string): Promise<TurnSummary> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(requestBody),
+    signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
   });
 
   if (!response.ok || !response.body) {
@@ -118,8 +125,17 @@ async function turn(sessionId: string, message: string): Promise<TurnSummary> {
 
   while (true) {
     const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+
+    // On stream end, flush whatever bytes the decoder has buffered
+    // before breaking — without `decoder.decode()` (no args) any
+    // trailing UTF-8 split or final-fragment data sits in the
+    // decoder's internal state and is dropped, occasionally losing
+    // the last SSE event.
+    if (done) {
+      buffer += decoder.decode();
+    } else {
+      buffer += decoder.decode(value, { stream: true });
+    }
 
     // SSE lines are separated by \n; events are `data: <json>` lines.
     let idx;
@@ -175,6 +191,8 @@ async function turn(sessionId: string, message: string): Promise<TurnSummary> {
           break;
       }
     }
+
+    if (done) break;
   }
 
   return {
@@ -214,6 +232,7 @@ async function fetchTrace(sessionId: string): Promise<TraceSummary | null> {
 
   const response = await fetch(url.toString(), {
     headers: { Authorization: `Basic ${auth}` },
+    signal: AbortSignal.timeout(TRACE_TIMEOUT_MS),
   });
   if (!response.ok) {
     console.warn(`[harness] Langfuse fetch failed: ${response.status} ${response.statusText}`);
