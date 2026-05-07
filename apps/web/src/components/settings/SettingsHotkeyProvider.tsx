@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useSettings } from "@/contexts/SettingsContext";
+import { useConfirm } from "@/contexts/DialogContext";
 import { SettingsOverlay } from "./SettingsOverlay";
 import type { SessionInfo } from "./tabs/SessionTab";
 export interface SettingsHotkeyProviderProps {
@@ -112,6 +113,23 @@ export function SettingsHotkeyProvider({
   // screen's keyboard navigation.
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const router = useRouter();
+  const confirm = useConfirm();
+
+  const handleExitGame = React.useCallback(async () => {
+    const confirmed = await confirm(
+      "Your progress is saved. You can resume from the home page.",
+      {
+        title: "Exit Game?",
+        confirmText: "Exit",
+        cancelText: "Cancel",
+      }
+    );
+    if (confirmed) {
+      setIsOpen(false);
+      router.push("/");
+    }
+  }, [confirm, router]);
   useHotkey(
     { key: "Escape", enabled: !disabled && !isOpen && !isHome },
     React.useCallback(() => openSettings(), [openSettings])
@@ -174,6 +192,8 @@ export function SettingsHotkeyProvider({
         onResetDefaults={handleResetDefaults}
         audioAvailable={audioAvailable}
         hiddenTabs={hiddenTabs}
+        showExitGame={!isHome}
+        onExitGame={handleExitGame}
       />
     </SettingsHotkeyContext.Provider>
   );

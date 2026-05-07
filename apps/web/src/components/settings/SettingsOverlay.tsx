@@ -69,6 +69,10 @@ export interface SettingsOverlayProps {
   onPreviewDisplay?: (display: DisplaySettings) => void;
   /** Additional CSS classes for the dialog content */
   className?: string;
+  /** Show the Exit Game button in the footer (only when in an active game session) */
+  showExitGame?: boolean;
+  /** Called when the user confirms Exit Game */
+  onExitGame?: () => void;
 }
 
 // Order grouped: presentation (display, audio, session) → LLM (connections,
@@ -111,6 +115,8 @@ export function SettingsOverlay({
   hiddenTabs = [],
   onPreviewDisplay,
   className,
+  showExitGame = false,
+  onExitGame,
 }: SettingsOverlayProps) {
   // Filter out hidden tabs
   const visibleTabs = React.useMemo(
@@ -290,7 +296,21 @@ export function SettingsOverlay({
 
         {/* Footer */}
         <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-between bg-[var(--background)]/50">
-          <span className="text-xs text-[var(--foreground-muted)] font-pixel">ESC to cancel</span>
+          <div className="flex items-center gap-2">
+            {showExitGame && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={onExitGame}
+                pixelFont
+              >
+                Exit Game
+              </Button>
+            )}
+            {!showExitGame && (
+              <span className="text-xs text-[var(--foreground-muted)] font-pixel">ESC to cancel</span>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" onClick={handleCancel} pixelFont>
               Cancel
