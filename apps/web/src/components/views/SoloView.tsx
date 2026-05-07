@@ -6,6 +6,7 @@ import { useGameState } from "@/contexts/GameStateContext";
 import { HudBar } from "@/components/game/HudBar";
 import { PartyPanel } from "@/components/game/PartyPanel";
 import { GameLogDrawer } from "@/components/game-log";
+import { GameMenuPanel } from "@/components/game-log/GameMenuPanel";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { ToolActivityLog } from "@/components/game-events/ToolActivityLog";
 import { NarrativeChat } from "@/components/game/NarrativeChat";
@@ -84,6 +85,7 @@ export function SoloView({
         <GameLogDrawer
           defaultOpen={false}
           partyContent={<PartyPanel partyMembers={partyMembers} sessionId={sessionId} />}
+          menuContent={<GameMenuPanel />}
         >
           <GameEventFeed sessionId={sessionId} />
           <ToolActivityLog messages={messages} />
