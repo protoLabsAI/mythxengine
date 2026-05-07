@@ -23,7 +23,7 @@ import { useRulebookFilter } from "./RulebookFilterContext";
  * segmented look.
  */
 
-const OPTIONS: { value: Audience; label: string }[] = [
+const options: { value: Audience; label: string }[] = [
   { value: "player", label: "Player" },
   { value: "gm", label: "GM" },
   { value: "both", label: "All" },
@@ -41,7 +41,7 @@ export function AudienceToggle({ className }: { className?: string }) {
         className
       )}
     >
-      {OPTIONS.map((opt, i) => {
+      {options.map((opt, i) => {
         const active = audience === opt.value;
         const inputId = `${groupName}-${opt.value}`;
         return (

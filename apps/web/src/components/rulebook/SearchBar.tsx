@@ -77,7 +77,9 @@ export function SearchBar({ rulebook, className }: SearchBarProps) {
     return () => document.removeEventListener("pointerdown", handler);
   }, [open]);
 
-  const showResults = open && debouncedQuery.trim().length >= 2;
+  // Gate on `query` (not the debounced version) so Escape-to-clear hides
+  // the popover immediately rather than waiting out the debounce window.
+  const showResults = open && query.trim().length >= 2;
 
   return (
     <div ref={containerRef} className={cn("relative", className)}>
