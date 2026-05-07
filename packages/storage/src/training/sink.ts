@@ -199,19 +199,34 @@ export function startGameplayEventSink(opts: SinkOptions): GameplayEventSink {
     }
   };
 
-  // Subscribe to all session state channels — most domain events ride
-  // there. The `chat` channel carries CHAT_STREAM_TOOL_RESULT (the only
-  // type from that channel we map); we filter via TYPE_MAP so the noisy
-  // text-delta/step-done traffic gets dropped at the handler.
-  const unsubState = psubscribe("session:*:state", handler);
-  const unsubCombat = psubscribe("session:*:combat", handler);
-  const unsubChat = psubscribe("session:*:chat", handler);
+  // Subscribe to every session-scoped channel that carries a TYPE_MAP-mapped
+  // event. The mapper is the filter: any unmapped event is silently dropped at
+  // the handler, so subscribing broadly is cheap. Channels:
+  //   - `state`   — CHAT_TURN_STARTED, NARRATOR_GENERATED, SCENE_FRAMED,
+  //                 TIME_ADVANCED, IMAGE_GENERATION_STARTED, etc.
+  //   - `combat`  — COMBAT_STARTED, TURN_ADVANCED, DAMAGE_DEALT, etc.
+  //   - `chat`    — CHAT_STREAM_TOOL_RESULT (server-side tool-call corpus)
+  //   - `dice`    — DICE_ROLLED, TEST_RESOLVED, CUSTOM_TEST_RESOLVED
+  //   - `gm`      — CLOCK_TICKED, LEAD_REVEALED, RELATIONSHIP_UPDATED
+  //   - `character` (future) — CHARACTER_UPDATED, STRESS_CHANGED, etc.
+  //   - `inventory` (future) — ITEM_PURCHASED, ITEM_SOLD, INVENTORY_UPGRADED
+  //
+  // dice + gm specifically were missing pre-#418/#421 — DICE_ROLLED and
+  // CLOCK_TICKED were in TYPE_MAP but never reached the sink because the
+  // emitters fire on `:dice` / `:gm` channels respectively, not state.
+  const subscriptions = [
+    psubscribe("session:*:state", handler),
+    psubscribe("session:*:combat", handler),
+    psubscribe("session:*:chat", handler),
+    psubscribe("session:*:dice", handler),
+    psubscribe("session:*:gm", handler),
+  ];
 
   return {
     stop: () => {
       if (!running) return;
       running = false;
-      for (const u of [unsubState, unsubCombat, unsubChat]) {
+      for (const u of subscriptions) {
         try {
           u();
         } catch {
