@@ -9,7 +9,12 @@ import type { IEventBus, BusEvent } from "@mythxengine/types";
 import { GameChannels, EventTypes } from "./channels.js";
 
 /**
- * Create a standard BusEvent
+ * Create a standard BusEvent.
+ *
+ * Pass `causedBy` to group this event under a chat turn in
+ * `gameplay_events` (the sink reads `event.meta.causedBy` to
+ * populate `gameplay_events.turn_id`). Tools should source it from
+ * `ctx.currentTurnId` — see ToolContext in @mythxengine/types.
  */
 export function createEvent<T>(
   type: string,
@@ -19,9 +24,10 @@ export function createEvent<T>(
     sessionId?: string;
     sourceType?: "tool" | "agent" | "engine" | "system";
     sourceId?: string;
+    causedBy?: string;
   }
 ): BusEvent<T> {
-  return {
+  const event: BusEvent<T> = {
     id: randomUUID(),
     type,
     channel,
@@ -35,6 +41,10 @@ export function createEvent<T>(
         }
       : undefined,
   };
+  if (options?.causedBy) {
+    event.meta = { causedBy: options.causedBy };
+  }
+  return event;
 }
 
 /**
@@ -49,13 +59,16 @@ export function emitDiceRolled(
     total: number;
     critical?: "success" | "failure";
   },
-  toolId = "roll_dice"
+  toolId = "roll_dice",
+  /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */
+  causedBy?: string
 ): void {
   const channel = GameChannels.dice(sessionId);
   const event = createEvent(EventTypes.DICE_ROLLED, channel, payload, {
     sessionId,
     sourceType: "tool",
     sourceId: toolId,
+    causedBy,
   });
   eventBus.publish(channel, event);
 }
@@ -76,13 +89,16 @@ export function emitTestResolved(
     roll: number;
     critical?: "success" | "failure";
   },
-  toolId = "roll_test"
+  toolId = "roll_test",
+  /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */
+  causedBy?: string
 ): void {
   const channel = GameChannels.dice(sessionId);
   const event = createEvent(EventTypes.TEST_RESOLVED, channel, payload, {
     sessionId,
     sourceType: "tool",
     sourceId: toolId,
+    causedBy,
   });
   eventBus.publish(channel, event);
 }
@@ -104,13 +120,16 @@ export function emitCustomTestResolved(
     roll: number;
     target: number;
   },
-  toolId = "roll_custom_test"
+  toolId = "roll_custom_test",
+  /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */
+  causedBy?: string
 ): void {
   const channel = GameChannels.dice(sessionId);
   const event = createEvent(EventTypes.CUSTOM_TEST_RESOLVED, channel, payload, {
     sessionId,
     sourceType: "tool",
     sourceId: toolId,
+    causedBy,
   });
   eventBus.publish(channel, event);
 }
@@ -183,13 +202,16 @@ export function emitCombatEvent(
     | typeof EventTypes.DAMAGE_DEALT
     | typeof EventTypes.DAMAGE_TAKEN,
   payload: unknown,
-  toolId: string
+  toolId: string,
+  /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */
+  causedBy?: string
 ): void {
   const channel = GameChannels.combat(sessionId);
   const event = createEvent(type, channel, payload, {
     sessionId,
     sourceType: "tool",
     sourceId: toolId,
+    causedBy,
   });
   eventBus.publish(channel, event);
 }
@@ -202,13 +224,16 @@ export function emitGMEvent(
   sessionId: string,
   type: string,
   payload: unknown,
-  toolId: string
+  toolId: string,
+  /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */
+  causedBy?: string
 ): void {
   const channel = GameChannels.gm(sessionId);
   const event = createEvent(type, channel, payload, {
     sessionId,
     sourceType: "tool",
     sourceId: toolId,
+    causedBy,
   });
   eventBus.publish(channel, event);
 }

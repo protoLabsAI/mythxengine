@@ -127,18 +127,28 @@ export const rollCustomTestTool = defineSharedTool({
       response.effects = result.effects;
     }
 
-    // Emit event for real-time sync
-    emitCustomTestResolved(ctx.eventBus, input.sessionId, {
-      characterId: input.characterId,
-      characterName: character.name,
-      testId: result.testId,
-      testName: testDef.name,
-      success: result.success,
-      critical: result.critical,
-      outcome: result.outcome.description,
-      roll: result.roll.total,
-      target: result.target,
-    });
+    // Emit event for real-time sync — `ctx.currentTurnId` groups
+    // this row under the parent chat turn in gameplay_events. Use
+    // `character.id` (canonical UUID) — same fix as roll_test, keeps
+    // the published event consistent for consumers expecting a stable
+    // ID even though this tool's lookup is UUID-only today.
+    emitCustomTestResolved(
+      ctx.eventBus,
+      input.sessionId,
+      {
+        characterId: character.id,
+        characterName: character.name,
+        testId: result.testId,
+        testName: testDef.name,
+        success: result.success,
+        critical: result.critical,
+        outcome: result.outcome.description,
+        roll: result.roll.total,
+        target: result.target,
+      },
+      "roll_custom_test",
+      ctx.currentTurnId
+    );
 
     return response;
   },

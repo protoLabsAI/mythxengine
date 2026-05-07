@@ -115,7 +115,8 @@ export const tickClockTool = defineSharedTool({
           type: "countdown" as const,
           doom: true,
         },
-        "tick_clock"
+        "tick_clock",
+        ctx.currentTurnId
       );
 
       return {
@@ -168,7 +169,8 @@ export const tickClockTool = defineSharedTool({
         filled: clock.currentStage + 1,
         type: "countdown" as const,
       },
-      "tick_clock"
+      "tick_clock",
+      ctx.currentTurnId
     );
 
     return {

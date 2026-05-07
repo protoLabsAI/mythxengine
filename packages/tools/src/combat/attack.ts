@@ -212,7 +212,8 @@ export const attackTool = defineSharedTool({
           isGraze: result.outcome === "partial",
           defeated: defender.hp.current <= 0,
         },
-        "attack"
+        "attack",
+        ctx.currentTurnId
       );
 
       // Sync the defender's HP into the party sidebar — but only when
