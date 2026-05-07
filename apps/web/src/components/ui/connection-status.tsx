@@ -5,11 +5,7 @@ import { cn } from "@/lib/utils";
 /**
  * Connection status types
  */
-export type ConnectionState =
-  | "connected"
-  | "connecting"
-  | "disconnected"
-  | "error";
+export type ConnectionState = "connected" | "connecting" | "disconnected" | "error";
 
 /**
  * Props for ConnectionStatus component
@@ -102,7 +98,7 @@ export function ConnectionStatus({
         <span
           className={cn(
             "text-[var(--foreground-muted)]",
-            size === "sm" ? "text-xs" : "text-sm"
+            size === "sm" ? "text-[length:var(--typo-label)]" : "text-[length:var(--typo-body)]"
           )}
         >
           {displayLabel}
@@ -131,7 +127,7 @@ export function ConnectionStatusInline({
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <span className="text-xs text-[var(--foreground-muted)]">
+      <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
         {displayLabel}
       </span>
       <div

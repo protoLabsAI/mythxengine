@@ -79,8 +79,8 @@ export function SidebarHeader({
         <span
           className={cn(
             isPixel
-              ? "font-pixel text-[10px] text-[var(--primary)]"
-              : "text-xs text-[var(--foreground-muted)] uppercase"
+              ? "font-pixel text-[length:var(--typo-label)] text-[var(--primary)]"
+              : "text-[length:var(--typo-label)] text-[var(--foreground-muted)] uppercase"
           )}
         >
           {title}
@@ -96,7 +96,7 @@ export function SidebarHeader({
           <button
             onClick={action.onClick}
             className={cn(
-              "flex items-center gap-1 text-xs",
+              "flex items-center gap-1 text-[length:var(--typo-label)]",
               isPixel
                 ? "font-pixel text-[var(--primary)] hover:text-[var(--primary-hover)]"
                 : "text-[var(--foreground-muted)] hover:text-[var(--foreground-secondary)]"
@@ -106,9 +106,7 @@ export function SidebarHeader({
             <span>{action.label}</span>
           </button>
         )}
-        {connectionStatus && (
-          <ConnectionStatus status={connectionStatus} size="sm" />
-        )}
+        {connectionStatus && <ConnectionStatus status={connectionStatus} size="sm" />}
       </div>
     </div>
   );

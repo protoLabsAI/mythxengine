@@ -34,12 +34,12 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
             value={settings.pixelgenUrl}
             onChange={(e) => update("pixelgenUrl", e.target.value)}
             placeholder="http://ava:7863"
-            className="w-44 font-mono text-xs"
+            className="w-44 font-mono text-[length:var(--typo-label)]"
             autoComplete="off"
             spellCheck={false}
           />
         </SettingsRow>
-        <p className="text-xs text-[var(--foreground-muted)]">
+        <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
           {settings.pixelgenUrl
             ? `Using: ${settings.pixelgenUrl}`
             : "Leave blank to use PIXELGEN_URL env var (default: http://ava:7863)"}
@@ -72,7 +72,7 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
               const v = parseInt(e.target.value, 10);
               if (!isNaN(v) && v >= 1 && v <= 50) update("steps", v);
             }}
-            className="w-20 font-mono text-xs"
+            className="w-20 font-mono text-[length:var(--typo-label)]"
           />
         </SettingsRow>
 
@@ -88,11 +88,11 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
               const v = parseFloat(e.target.value);
               if (!isNaN(v) && v >= 0.1 && v <= 20) update("cfgScale", v);
             }}
-            className="w-20 font-mono text-xs"
+            className="w-20 font-mono text-[length:var(--typo-label)]"
           />
         </SettingsRow>
 
-        <p className="text-xs text-[var(--foreground-muted)]">
+        <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
           Lightning mode uses 4 steps + CFG 1.5 for fast generation. Raise steps and CFG for higher
           fidelity at the cost of speed.
         </p>
@@ -131,7 +131,7 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
           </Select>
         </SettingsRow>
 
-        <p className="text-xs text-[var(--foreground-muted)]">
+        <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
           Pixel cleanup sharpens pixel edges. Upscale uses nearest-neighbor to enlarge without
           blurring.
         </p>

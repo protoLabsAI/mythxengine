@@ -182,7 +182,7 @@ export function AssignmentTab({
         description="Pick which Connection + model powers each tier. The GM agent and other roles inherit from their default tier unless you override per-role below."
       >
         {!hasConnections ? (
-          <div className="text-center py-4 text-[var(--foreground-muted)] font-pixel text-sm">
+          <div className="text-center py-4 text-[var(--foreground-muted)] font-pixel text-[length:var(--typo-body)]">
             Add a Connection in the CONNECTIONS tab first.
           </div>
         ) : (
@@ -192,7 +192,9 @@ export function AssignmentTab({
               const options = buildOptions(connections, ref);
               return (
                 <div key={id} className="space-y-1">
-                  <Label className="font-pixel text-xs uppercase">{label}</Label>
+                  <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
+                    {label}
+                  </Label>
                   <Select
                     variant="pixel"
                     value={refToValue(ref)}
@@ -204,7 +206,9 @@ export function AssignmentTab({
                       </option>
                     ))}
                   </Select>
-                  <p className="text-xs text-[var(--foreground-muted)]">{hint}</p>
+                  <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+                    {hint}
+                  </p>
                 </div>
               );
             })}
@@ -236,7 +240,7 @@ export function AssignmentTab({
                 const options = buildOptions(connections, ref);
                 return (
                   <div key={id} className="space-y-1">
-                    <Label className="font-pixel text-xs uppercase">
+                    <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
                       {label}
                       <span className="ml-2 text-[10px] text-[var(--foreground-muted)] normal-case">
                         defaults to {tier}

@@ -45,16 +45,8 @@ export interface AudioTabProps {
  * />
  * ```
  */
-export function AudioTab({
-  settings,
-  onChange,
-  audioAvailable = false,
-  className,
-}: AudioTabProps) {
-  const updateSetting = <K extends keyof AudioSettings>(
-    key: K,
-    value: AudioSettings[K]
-  ) => {
+export function AudioTab({ settings, onChange, audioAvailable = false, className }: AudioTabProps) {
+  const updateSetting = <K extends keyof AudioSettings>(key: K, value: AudioSettings[K]) => {
     onChange({ ...settings, [key]: value });
   };
 
@@ -63,10 +55,10 @@ export function AudioTab({
       <div className={cn("space-y-6", className)}>
         <SettingsSection icon="🔊" title="Audio">
           <div className="py-8 text-center">
-            <p className="text-[var(--foreground-muted)] text-sm mb-2">
+            <p className="text-[var(--foreground-muted)] text-[length:var(--typo-body)] mb-2">
               Audio features coming soon
             </p>
-            <p className="text-[var(--foreground-muted)]/60 text-xs">
+            <p className="text-[var(--foreground-muted)]/60 text-[length:var(--typo-label)]">
               Sound effects, music, and ambient audio support will be available in a future update.
             </p>
           </div>

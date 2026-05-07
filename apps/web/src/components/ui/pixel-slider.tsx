@@ -94,8 +94,8 @@ const PixelSlider = React.forwardRef<HTMLInputElement, PixelSliderProps>(
           <label
             htmlFor={inputId}
             className={cn(
-              "text-sm text-[var(--foreground-secondary)]",
-              pixelFont && "font-pixel uppercase tracking-wider text-xs"
+              "text-[length:var(--typo-body)] text-[var(--foreground-secondary)]",
+              pixelFont && "font-pixel uppercase tracking-wider text-[length:var(--typo-label)]"
             )}
           >
             {label}
@@ -167,7 +167,7 @@ const PixelSlider = React.forwardRef<HTMLInputElement, PixelSliderProps>(
           {showValue && (
             <span
               className={cn(
-                "min-w-[3ch] text-right text-sm",
+                "min-w-[3ch] text-right text-[length:var(--typo-body)]",
                 "text-[var(--foreground)]",
                 pixelFont && "font-pixel text-[length:var(--typo-body)]"
               )}

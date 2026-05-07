@@ -189,7 +189,7 @@ export function PixelTabs({
               // container's border.
               isVertical ? "border-r-2 -mr-[2px] justify-start w-full" : "border-b-2 -mb-[2px]",
               pixelFont && "font-pixel text-[length:var(--typo-body)] uppercase tracking-wider",
-              !pixelFont && "text-sm font-medium",
+              !pixelFont && "text-[length:var(--typo-body)] font-medium",
               isActive
                 ? [
                     "border-[var(--primary)]",
@@ -207,7 +207,7 @@ export function PixelTabs({
             )}
           >
             {tab.icon && (
-              <span className="text-base" aria-hidden>
+              <span className="text-[length:var(--typo-title)]" aria-hidden>
                 {tab.icon}
               </span>
             )}

@@ -30,7 +30,10 @@ const KIND_ICON: Record<ConnectionKind, string> = {
 function HealthBadge({ health, testing }: { health?: ConnectionHealth; testing: boolean }) {
   if (testing) {
     return (
-      <span className="text-xs text-[var(--foreground-muted)] font-pixel" aria-label="Testing">
+      <span
+        className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-pixel"
+        aria-label="Testing"
+      >
         … testing
       </span>
     );
@@ -40,7 +43,7 @@ function HealthBadge({ health, testing }: { health?: ConnectionHealth; testing: 
     const latency = health.latency != null ? `${health.latency}ms` : "ok";
     return (
       <span
-        className="text-xs text-green-400 font-pixel"
+        className="text-[length:var(--typo-label)] text-green-400 font-pixel"
         title={health.lastCheck ? `Last check: ${health.lastCheck}` : undefined}
         aria-label={`Healthy, ${latency}`}
       >
@@ -54,7 +57,7 @@ function HealthBadge({ health, testing }: { health?: ConnectionHealth; testing: 
         // inline-block + align-bottom so max-w-[12rem] + truncate actually
         // bite — a plain inline span ignores width constraints and would
         // expand the row instead of falling back to the title tooltip.
-        className="inline-block max-w-[12rem] truncate align-bottom text-xs text-red-400 font-pixel"
+        className="inline-block max-w-[12rem] truncate align-bottom text-[length:var(--typo-label)] text-red-400 font-pixel"
         title={health.error ?? undefined}
         aria-label={`Failed: ${health.error ?? "unknown error"}`}
       >
@@ -63,7 +66,10 @@ function HealthBadge({ health, testing }: { health?: ConnectionHealth; testing: 
     );
   }
   return (
-    <span className="text-xs text-[var(--foreground-muted)] font-pixel" aria-label="Unknown">
+    <span
+      className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-pixel"
+      aria-label="Unknown"
+    >
       ? unknown
     </span>
   );
@@ -119,7 +125,7 @@ export function ConnectionsTab({
         description="LLM provider connections used by chat, world generation, and AI companions. Each connection's models can be assigned to a tier or role under AI Config."
       >
         {connections.length === 0 ? (
-          <div className="text-center py-6 text-[var(--foreground-muted)] font-pixel text-sm">
+          <div className="text-center py-6 text-[var(--foreground-muted)] font-pixel text-[length:var(--typo-body)]">
             No connections yet. Add one to get started.
           </div>
         ) : (
@@ -136,15 +142,15 @@ export function ConnectionsTab({
                 <div className="flex items-center gap-2 min-w-0">
                   <span aria-hidden>{KIND_ICON[conn.kind]}</span>
                   <div className="min-w-0">
-                    <div className="font-pixel text-sm truncate">
+                    <div className="font-pixel text-[length:var(--typo-body)] truncate">
                       {conn.name}
                       {conn.builtin ? (
-                        <span className="ml-2 text-xs text-[var(--foreground-muted)]">
+                        <span className="ml-2 text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
                           [built-in]
                         </span>
                       ) : null}
                     </div>
-                    <div className="text-xs text-[var(--foreground-muted)] truncate flex items-center gap-2">
+                    <div className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] truncate flex items-center gap-2">
                       <span>
                         {KIND_LABEL[conn.kind]} · {conn.availableModels.length} model
                         {conn.availableModels.length === 1 ? "" : "s"}
