@@ -62,6 +62,11 @@ export interface ActionRoundProps {
   ) => void;
   /** Called when the round starts (to disable other input) */
   onStart?: () => void;
+  /**
+   * Whether to show the countdown timer bar and {N}s text.
+   * Default true (multiplayer). Pass false for solo play to remove artificial urgency.
+   */
+  showTimer?: boolean;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -72,6 +77,7 @@ export function ActionRound({
   characterName,
   onComplete,
   onStart,
+  showTimer = true,
 }: ActionRoundProps) {
   const [roundState, setRoundState] = useState<ActionRoundState | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -132,11 +138,13 @@ export function ActionRound({
         setSelectedOptionId(null);
         setCustomText("");
         setShowCustom(false);
-        // Estimate remaining time from server startedAt
-        const elapsed = Math.floor((Date.now() - data.startedAt) / 1000);
-        const remaining = Math.max(0, data.timeoutSeconds - elapsed);
-        setTimeRemaining(remaining);
-        setTimeExpired(remaining <= 0);
+        // Estimate remaining time from server startedAt (only when timer is enabled)
+        if (showTimer) {
+          const elapsed = Math.floor((Date.now() - data.startedAt) / 1000);
+          const remaining = Math.max(0, data.timeoutSeconds - elapsed);
+          setTimeRemaining(remaining);
+          setTimeExpired(remaining <= 0);
+        }
         onStartRef.current?.();
       })
       .catch(() => {});
@@ -144,7 +152,7 @@ export function ActionRound({
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [sessionId, showTimer]);
 
   // ── Subscribe to action round events ─────────────────────────────────────
 
@@ -163,7 +171,9 @@ export function ActionRound({
         setSelectedOptionId(null);
         setCustomText("");
         setShowCustom(false);
-        setTimeRemaining(payload.timeoutSeconds);
+        if (showTimer) {
+          setTimeRemaining(payload.timeoutSeconds);
+        }
         setTimeExpired(false);
         onStartRef.current?.();
       } else if (event.type === EventTypes.ACTION_SUBMITTED) {
@@ -200,7 +210,7 @@ export function ActionRound({
     });
 
     return unsubscribe;
-  }, [sessionId, subscribe]);
+  }, [sessionId, subscribe, showTimer]);
 
   // ── Countdown timer ──────────────────────────────────────────────────────
 
@@ -326,20 +336,22 @@ export function ActionRound({
   return (
     <PixelMotion initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="my-3">
       <div className={cn(pixelSurface, "border-[var(--primary)]/60 overflow-hidden")}>
-        {/* Timer bar */}
-        <div className="h-1 bg-[var(--surface-elevated)]">
-          <div
-            className={cn(
-              "h-full transition-all duration-1000 ease-linear",
-              timerPercent > 30
-                ? "bg-[var(--primary)]"
-                : timerPercent > 10
-                  ? "bg-[var(--warning)]"
-                  : "bg-[var(--error)]"
-            )}
-            style={{ width: `${timerPercent}%` }}
-          />
-        </div>
+        {/* Timer bar — hidden in solo mode */}
+        {showTimer && (
+          <div className="h-1 bg-[var(--surface-elevated)]">
+            <div
+              className={cn(
+                "h-full transition-all duration-1000 ease-linear",
+                timerPercent > 30
+                  ? "bg-[var(--primary)]"
+                  : timerPercent > 10
+                    ? "bg-[var(--warning)]"
+                    : "bg-[var(--error)]"
+              )}
+              style={{ width: `${timerPercent}%` }}
+            />
+          </div>
+        )}
 
         <div className="p-4">
           {/* Header */}
@@ -347,7 +359,7 @@ export function ActionRound({
             <span className={cn(typo.label, "tracking-wider text-[var(--primary)]")}>
               Party Action
             </span>
-            {timeRemaining !== null && (
+            {showTimer && timeRemaining !== null && (
               <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
                 {timeRemaining}s
               </span>
