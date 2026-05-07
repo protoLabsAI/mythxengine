@@ -27,11 +27,17 @@ jobs:
           # Pick the previous semver tag by version order, not creation date —
           # a hotfix tag created later but with a lower version must NOT be
           # treated as the predecessor of a higher-version release.
-          PREV="$(git tag --list 'v*.*.*' \
+          #
+          # Uses `sort -V` for true semver ordering (string compare via awk
+          # would mis-rank v0.10.0 vs v0.9.0). `grep -B1 ${TAG}` then prints
+          # the immediate predecessor in that sorted list. If TAG is the
+          # very first release, `grep -B1` outputs only TAG itself, so we
+          # clear PREV to an empty string.
+          SORTED="$(git tag --list 'v*.*.*' \
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-            | grep -v "^${TAG}$" \
-            | sort -V \
-            | awk -v t="$TAG" '$0 < t { last = $0 } END { print last }')"
+            | sort -V)"
+          PREV="$(printf '%s\n' "$SORTED" | grep -B1 "^${TAG}$" | head -n1)"
+          if [ "$PREV" = "$TAG" ]; then PREV=""; fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "prev=$PREV" >> "$GITHUB_OUTPUT"
 
@@ -52,6 +58,11 @@ jobs:
           echo "::warning::Release not found after waiting. Will continue and let release-tools handle it."
 
       - name: Generate + post release notes
+        # Skip when there's no predecessor tag (first-ever release) — the
+        # release-tools action diff requires both endpoints. Build artifacts
+        # still ship via build-desktop.yml; only the polished notes step is
+        # gated here.
+        if: steps.ver.outputs.prev != ''
         uses: protoLabsAI/release-tools@v1
         continue-on-error: true
         with:
