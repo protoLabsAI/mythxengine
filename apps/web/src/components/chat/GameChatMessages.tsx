@@ -124,7 +124,7 @@ function UserBubble({ content }: { content: string }) {
           You
         </div>
         <div className="px-3 py-2">
-          <p className="text-sm leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
+          <p className="text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
             {content}
           </p>
         </div>
@@ -154,7 +154,28 @@ function AssistantTextBubble({ content }: { content: string }) {
           Game Master
         </div>
         <div className="px-3 py-2">
-          <div className="text-sm leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)] [&_h1]:text-base [&_h1]:font-pixel [&_h1]:text-[var(--accent)] [&_h1]:mb-2 [&_h2]:text-sm [&_h2]:font-pixel [&_h2]:text-[var(--accent)] [&_h2]:mb-1 [&_h3]:text-xs [&_h3]:font-pixel [&_h3]:text-[var(--accent)] [&_hr]:border-[var(--primary)]/30 [&_hr]:my-3 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:mb-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--accent)]/40 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:bg-[var(--surface)]/50 [&_code]:px-1 [&_code]:font-pixel [&_code]:text-[10px]">
+          <div
+            className={cn(
+              // Body text — respects the user's font scale.
+              "text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)]",
+              // Paragraph spacing.
+              "[&_p]:mb-2 [&_p:last-child]:mb-0",
+              // Inline emphasis.
+              "[&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)]",
+              // Heading scale — `text-[length:var(--typo-X)]` so each heading
+              // size also reacts to the S/M/L picker. Headings stay
+              // mixed-case (no `typo.heading` helper, which would
+              // uppercase agent-written titles like "Outside the Tavern").
+              "[&_h1]:text-[length:var(--typo-title)] [&_h1]:font-pixel [&_h1]:text-[var(--accent)] [&_h1]:mb-2",
+              "[&_h2]:text-[length:var(--typo-heading)] [&_h2]:font-pixel [&_h2]:text-[var(--accent)] [&_h2]:mb-1",
+              "[&_h3]:text-[length:var(--typo-label)] [&_h3]:font-pixel [&_h3]:text-[var(--accent)]",
+              // Block elements.
+              "[&_hr]:border-[var(--primary)]/30 [&_hr]:my-3",
+              "[&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:mb-1",
+              "[&_blockquote]:border-l-2 [&_blockquote]:border-[var(--accent)]/40 [&_blockquote]:pl-3 [&_blockquote]:italic",
+              "[&_code]:bg-[var(--surface)]/50 [&_code]:px-1 [&_code]:font-pixel [&_code]:text-[length:var(--typo-label)]"
+            )}
+          >
             <ReactMarkdown>{content}</ReactMarkdown>
           </div>
         </div>
@@ -974,7 +995,17 @@ function PartyActionsToolPart({
     // `options`. The previous dep was a copy-paste leftover; the value
     // was always undefined so the effect didn't actually misbehave, but
     // it papered over real schema drift.
-  }, [sessionId, state, args.prompt, args.playerPrompts, args.allowFreeText, args.timeoutSeconds, isSolo, addToolOutput, toolCallId]);
+  }, [
+    sessionId,
+    state,
+    args.prompt,
+    args.playerPrompts,
+    args.allowFreeText,
+    args.timeoutSeconds,
+    isSolo,
+    addToolOutput,
+    toolCallId,
+  ]);
 
   // If already complete, show summary
   if (isToolComplete(state)) {
@@ -1097,7 +1128,7 @@ function ToolPartRenderer({
   if (INTERACTIVE_TOOLS.has(toolName) && !isTargetedPC && !isToolComplete(state)) {
     return (
       <div className="my-2 px-3 py-2 bg-[var(--surface)] border border-[var(--foreground-muted)]/20 rounded-none">
-        <span className="text-xs text-[var(--foreground-muted)] italic">
+        <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] italic">
           Waiting for another player...
         </span>
       </div>
@@ -1212,7 +1243,9 @@ function MessageRenderer({
     if (!text.trim()) return null;
     return (
       <div className="my-2 px-3 py-2 bg-[var(--surface)] border border-[var(--foreground-muted)]/20 rounded-none">
-        <span className="text-xs text-[var(--foreground-muted)] italic">{text}</span>
+        <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] italic">
+          {text}
+        </span>
       </div>
     );
   }
@@ -1564,7 +1597,10 @@ function EmptyState() {
         <div className={cn(typo.heading, "mb-3")} style={{ color: "var(--accent)" }}>
           Adventure Awaits
         </div>
-        <p className="text-sm max-w-[300px]" style={{ color: "var(--foreground-muted)" }}>
+        <p
+          className="text-[length:var(--typo-body)] max-w-[300px]"
+          style={{ color: "var(--foreground-muted)" }}
+        >
           The adventure awaits...
         </p>
       </div>

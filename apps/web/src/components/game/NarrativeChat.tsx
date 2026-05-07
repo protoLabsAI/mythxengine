@@ -203,7 +203,7 @@ export function NarrativeChat({
                     : "What do you do?"
               }
               disabled={inputDisabled || isStreaming}
-              className="flex-1 text-sm"
+              className="flex-1 text-[length:var(--typo-body)]"
             />
             {isStreaming ? (
               <Button type="button" variant="pixel" size="sm" pixelFont onClick={handleStop}>

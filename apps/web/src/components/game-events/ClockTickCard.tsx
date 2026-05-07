@@ -122,7 +122,9 @@ export function ClockTickCard({
 
       {/* Reason if provided */}
       {reason && (
-        <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">{reason}</div>
+        <div className="text-[length:var(--typo-body)] text-[var(--foreground-secondary)] mb-3 italic">
+          {reason}
+        </div>
       )}
 
       {/* Before/After display */}
@@ -131,7 +133,7 @@ export function ClockTickCard({
           <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
             Before
           </div>
-          <div className="text-lg font-mono text-[var(--foreground-secondary)]">
+          <div className="text-[length:var(--typo-title)] font-mono text-[var(--foreground-secondary)]">
             {previousFilled}/{totalSegments}
           </div>
         </div>
@@ -142,7 +144,7 @@ export function ClockTickCard({
           </div>
           <div
             className={cn(
-              "text-lg font-mono font-bold",
+              "text-[length:var(--typo-title)] font-mono font-bold",
               completed && type === "countdown" && "text-[var(--error)]",
               completed && type === "progress" && "text-[var(--success)]",
               !completed && "text-[var(--warning)]"
@@ -174,7 +176,9 @@ export function ClockTickCard({
               type === "countdown" ? "text-[var(--error)]" : "text-[var(--success)]"
             )}
           >
-            <span className="text-lg">{type === "countdown" ? "!" : "+"}</span>
+            <span className="text-[length:var(--typo-title)] font-pixel">
+              {type === "countdown" ? "!" : "+"}
+            </span>
             <div>
               <div className="text-[length:var(--typo-heading)] font-pixel font-bold">
                 {type === "countdown" ? "TIME'S UP!" : "CLOCK COMPLETE"}

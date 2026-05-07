@@ -120,7 +120,7 @@ export function AttackResultCard({
             <PixelMotion
               initial={{ scale: 1.5 }}
               animate={{ scale: 1 }}
-              className="text-2xl font-pixel font-bold text-[var(--destructive)]"
+              className="text-[length:var(--typo-title)] font-pixel font-bold text-[var(--destructive)]"
             >
               {damage}
             </PixelMotion>
@@ -134,7 +134,7 @@ export function AttackResultCard({
           <span className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)]">
             {defenderName}&apos;s HP
           </span>
-          <span className="text-xs font-mono text-[var(--foreground-secondary)]">
+          <span className="text-[length:var(--typo-label)] font-mono text-[var(--foreground-secondary)]">
             {defenderHp}/{defenderMaxHp}
           </span>
         </div>

@@ -3,6 +3,7 @@
 import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { HPBar } from "@/components/game/HPBar";
 import { cn } from "@/lib/utils";
+import { typo } from "@/lib/styles";
 
 /**
  * Props for CharacterUpdateCard component
@@ -136,7 +137,10 @@ export function CharacterUpdateCard({
             {changes.map((change) => (
               <li
                 key={change}
-                className="text-sm text-[var(--foreground-secondary)] flex items-start gap-2"
+                className={cn(
+                  typo.body,
+                  "text-[var(--foreground-secondary)] flex items-start gap-2"
+                )}
               >
                 <span className="text-[var(--accent)]">&bull;</span>
                 {change}
