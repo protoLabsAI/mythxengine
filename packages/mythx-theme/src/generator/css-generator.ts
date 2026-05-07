@@ -84,6 +84,29 @@ export function generateThemeCSS(
     }
   }
 
+  // Singular aliases — must match the generateCSSVariables runtime
+  // path below. Components consume `var(--primary)`, `var(--surface)`,
+  // etc. far more than the indexed forms; without these emissions
+  // anything reading via `generateFullStylesheet()` (e.g. SSR'd
+  // stylesheets, Storybook themes) would render with theme-toggle
+  // visibly broken even after the runtime fix landed.
+  lines.push(`  --primary: ${colors.primary["500"]};`);
+  lines.push(`  --accent: ${colors.accent["500"]};`);
+  lines.push(`  --background: ${colors.background.primary};`);
+  if (colors.foreground) {
+    lines.push(`  --foreground: ${colors.foreground.primary};`);
+  }
+  if (colors.surface) {
+    lines.push(`  --surface: ${colors.surface.primary};`);
+  }
+  if (colors.error) {
+    lines.push(`  --error: ${colors.error["500"]};`);
+    lines.push(`  --destructive: ${colors.error["500"]};`);
+  }
+  if (colors.success) lines.push(`  --success: ${colors.success["500"]};`);
+  if (colors.warning) lines.push(`  --warning: ${colors.warning["500"]};`);
+  if (colors.info) lines.push(`  --info: ${colors.info["500"]};`);
+
   // Clearance levels (for Paranoia)
   if (theme.clearanceLevels) {
     Object.entries(theme.clearanceLevels).forEach(([level, color]) => {

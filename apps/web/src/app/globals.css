@@ -258,6 +258,9 @@ textarea,
   --secondary: #3d2944;
   --success: #4a8b2a;
   --error: #8b2942;
+  /* Legacy alias mirroring --error — components using `var(--destructive)`
+   * (shadcn-style) would otherwise resolve to unset before hydration. */
+  --destructive: #8b2942;
   --warning: #d4a72c;
   --info: #6686ab;
 }

@@ -14,7 +14,7 @@ The theme bug is a focused fix (one file in `packages/mythx-theme/`); the size p
 
 ## 1. The system (already in place)
 
-```
+```text
 apps/web/src/lib/typography.ts
   ├─ FONT_SCALES: Record<FontScale, Record<TypographyToken, number>>
   │   sm   md   lg
@@ -148,23 +148,23 @@ The user's mental model is "S/M/L = small/medium/large everything." Today it's c
 
 ### P1 — the settings tree + ui/\* primitives (3-5 days)
 
-4. **Audit `components/ui/*` primitives.** `button`, `card`, `input`, `select`, `textarea`, `pixel-tabs`, `pixel-slider`, `pixel-checkbox`, `connection-status`, `sidebar-header`. Each gets a sweep replacing Tailwind size defaults with the appropriate `typo.*` helper. Highest blast radius — every form in the app benefits.
+1. **Audit `components/ui/*` primitives.** `button`, `card`, `input`, `select`, `textarea`, `pixel-tabs`, `pixel-slider`, `pixel-checkbox`, `connection-status`, `sidebar-header`. Each gets a sweep replacing Tailwind size defaults with the appropriate `typo.*` helper. Highest blast radius — every form in the app benefits.
 
-5. **Migrate `components/settings/*`.** `SettingsOverlay`, `SettingsRow`, `SettingsSection`, every `tabs/*Tab.tsx`. Once `ui/*` is migrated this gets simpler since most settings UI delegates to those primitives.
+2. **Migrate `components/settings/*`.** `SettingsOverlay`, `SettingsRow`, `SettingsSection`, every `tabs/*Tab.tsx`. Once `ui/*` is migrated this gets simpler since most settings UI delegates to those primitives.
 
 ### P2 — long tail (1 week, can be progressive)
 
-6. **Sweep `components/game/*` ad-hoc panels.** `AISuggestionsPanel`, `CombatView`, `ClockDisplay`, `ScenePanel`, `CharacterCard`, `CharacterDetailPanel`. Lower priority since most ARE partially compliant — the key surfaces (HP, name, status) already react.
+1. **Sweep `components/game/*` ad-hoc panels.** `AISuggestionsPanel`, `CombatView`, `ClockDisplay`, `ScenePanel`, `CharacterCard`, `CharacterDetailPanel`. Lower priority since most ARE partially compliant — the key surfaces (HP, name, status) already react.
 
-7. **Multiplayer + debug.** `ChorusChannel`, `MultiplayerDebugPanel`. These are visible only to multiplayer players and devs; defer.
+2. **Multiplayer + debug.** `ChorusChannel`, `MultiplayerDebugPanel`. These are visible only to multiplayer players and devs; defer.
 
-8. **Add an ESLint rule (or codemod)** that flags raw `text-{xs,sm,base,lg,xl}` and `text-[Npx]` outside an allow-list, so future violations don't accumulate. ~30 lines of custom rule. Even a "discouraged" warning catches drift in PR review.
+3. **Add an ESLint rule (or codemod)** that flags raw `text-{xs,sm,base,lg,xl}` and `text-[Npx]` outside an allow-list, so future violations don't accumulate. ~30 lines of custom rule. Even a "discouraged" warning catches drift in PR review.
 
 ### P3 — refinements (when bored / on signal)
 
-9. **Reconsider the `sm` scale's body=10px.** It's identical to current `:root` defaults, which means users on `sm` see no change from "no choice yet" — making the picker feel like a no-op for first-time touchers. Consider sm=9 (or rename "sm" to "compact" / "default" and add an even-smaller "tiny" option below).
+1. **Reconsider the `sm` scale's body=10px.** It's identical to current `:root` defaults, which means users on `sm` see no change from "no choice yet" — making the picker feel like a no-op for first-time touchers. Consider sm=9 (or rename "sm" to "compact" / "default" and add an even-smaller "tiny" option below).
 
-10. **Document the `typo.*` helpers in a Storybook story.** The system is good but undiscoverable — new contributors keep reaching for `text-sm` because that's what their muscle memory does. A one-page "Typography" Storybook entry with do/don't side-by-side fixes the muscle memory.
+2. **Document the `typo.*` helpers in a Storybook story.** The system is good but undiscoverable — new contributors keep reaching for `text-sm` because that's what their muscle memory does. A one-page "Typography" Storybook entry with do/don't side-by-side fixes the muscle memory.
 
 ---
 
@@ -172,7 +172,7 @@ The user's mental model is "S/M/L = small/medium/large everything." Today it's c
 
 ### 6.1 The wiring (correct)
 
-```
+```text
 apps/web/src/app/(frontend)/SettingsProviders.tsx
   └─ ThemeProvider (themes=themeRegistry, storageKey="mythx-theme")
        └─ SettingsProvider (onThemeChange={setTheme})
