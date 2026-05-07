@@ -1,7 +1,12 @@
 language: en-US
 reviews:
   profile: assertive
-  request_changes_workflow: true
+  # Submit reviews as comments rather than CHANGES_REQUESTED. The
+  # `CodeRabbit` required status check still ensures every PR is
+  # reviewed before it can merge, but CR's nit-level findings won't
+  # permanently block merging — we triage and address inline comments
+  # case-by-case rather than treating every assertive nit as a gate.
+  request_changes_workflow: false
   high_level_summary: true
   poem: false
   review_status: true
