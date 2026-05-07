@@ -2,30 +2,123 @@
 /**
  * Chat Harness — UI-faithful battle-test loop for /api/chat.
  *
- * Mirrors what `useChat` + `useGameChat` do in the SoloView:
- *   1. Loads prior messages from `/api/sessions/<id>/acts/active` so the
- *      model sees the full conversation, not just the latest turn.
+ * Mirrors what `useChat` + `useGameChat` do in the SoloView so
+ * battle-tests reflect what real players see (not a worst-case
+ * "no history" approximation):
+ *
+ *   1. Loads prior messages from `/api/sessions/<id>/acts/active` so
+ *      the model sees the full conversation, not just the latest turn.
  *   2. Folds the SSE stream into a real assistant `UIMessage` with
- *      `text` + `tool-<name>` parts (state, input, output) — not a
- *      lossy summary.
- *   3. Auto-responds to client-side interactive tools (showDialogue,
- *      requestPartyActions, showShop, requestCombatAction,
- *      requestConfirmation) using sensible defaults so multi-turn
+ *      `text` + `tool-<name>` parts (state machine: input-streaming →
+ *      input-available → output-available / output-error).
+ *   3. Auto-responds to the five client-side interactive tools
+ *      (`showDialogue`, `showShop`, `requestCombatAction`,
+ *      `requestConfirmation`, `requestPartyActions`) so multi-turn
  *      conversations don't deadlock waiting for player input.
- *   4. Persists the updated message array back to `/acts/active` after
- *      each turn so the next call resumes from the same state — same
- *      contract as the UI's debounced save effect.
+ *      Strategy is configurable via `--auto-tool` (see below).
+ *   4. Persists the updated message array back to `/acts/active`
+ *      after each turn — same contract as the UI's debounced save.
  *
- * Run from repo root:
+ * ─── Commands ──────────────────────────────────────────────────────
  *
- *   pnpm tsx scripts/chat-harness.ts start <worldPackId> [--name "<sessionName>"]
- *   pnpm tsx scripts/chat-harness.ts turn <sessionId> <playerId> "<message>" [--model <id>]
- *   pnpm tsx scripts/chat-harness.ts script <sessionId> <playerId> <script.json> [--model <id>]
- *   pnpm tsx scripts/chat-harness.ts trace <sessionId>
+ *   start <worldPackId> [--name <sessionName>]
+ *     Creates a session + a "Tester" PC + character record. Prints
+ *     `session=<sid>` / `player=<pid>` for downstream commands.
  *
- * Pre-reqs: `pnpm dev` running on localhost:3000 (override with
- * HARNESS_BASE_URL); apps/web/.env with Langfuse keys (already set for
- * proto-labs).
+ *   turn <sessionId> <playerId> "<message>" [flags...]
+ *     One scripted user message; runs the auto-respond loop, prints
+ *     summary + Langfuse trace.
+ *
+ *   script <sessionId> <playerId> <script.json> [flags...]
+ *     Replay a JSON array of player messages against an existing
+ *     session. Per-turn summary printed; full records dumped to
+ *     `--out-dir` if set.
+ *
+ *   eval <worldPackId> <script.json> [flags...]
+ *     Fan out N parallel sessions across multiple models, aggregate
+ *     per-session telemetry. Each session is a fresh start — never
+ *     reuses sessionIds. See "Eval mode" below.
+ *
+ *   trace <sessionId>
+ *     Pull the latest Langfuse trace for a session (URL, tokens,
+ *     cost, latency). Useful when the in-line trace fetch came back
+ *     before Langfuse finalized usage totals.
+ *
+ * ─── Flags ─────────────────────────────────────────────────────────
+ *
+ *   --model <id>            Per-request model override via
+ *                           `x-mythx-model-override` header (dev-only,
+ *                           ignored in prod). Defaults to whatever the
+ *                           orchestrator role is assigned to in the UI.
+ *   --models a,b,c          Eval mode only — comma-separated list of
+ *                           model IDs to fan out across.
+ *   --auto-tool <strategy>  `first` (default, deterministic) | `random`
+ *                           (seed via --seed) | `skip` (don't auto-
+ *                           respond — let the conversation deadlock,
+ *                           useful when the deadlock IS the data point).
+ *   --seed <N>              Mulberry32 seed for `--auto-tool random`.
+ *                           Same seed → same picks across runs.
+ *   --out-dir <dir>         Write per-turn `<sid>.turn-NNN.json` and
+ *                           per-session `<sid>.session.json`. In eval
+ *                           mode, also writes `eval-<ts>.json` with
+ *                           every session summary + records.
+ *   --repeat <N>            Eval mode — run each model N times.
+ *   --concurrency <K>       Eval mode — max parallel sessions in flight
+ *                           (default 2). Cap respects API quota.
+ *   --name <name>           `start` only — session display name.
+ *
+ * ─── Telemetry record (per turn) ───────────────────────────────────
+ *
+ *   {
+ *     turnNumber, timestamp, userMessage, assistantText,
+ *     toolCalls: [{ name, input, output?, error? }],
+ *     autoResponded: [{ toolName, input, output, strategy }],
+ *     messageCountBefore, messageCountAfter,   // context growth
+ *     durationMs, rawEventCount, errors,
+ *     modelOverride,
+ *     trace: { id, url, tokensIn?, tokensOut?, totalCost?, latencyMs? }
+ *   }
+ *
+ * `messageCountAfter - messageCountBefore` is the per-turn context
+ * growth — useful for measuring when we're approaching the auto-act-
+ * break thresholds (25 / 37) without explicit `frame_scene` calls.
+ *
+ * ─── Eval mode ─────────────────────────────────────────────────────
+ *
+ * Fans out a fresh session per (model × repeat) pair and aggregates:
+ *
+ *   tsx scripts/chat-harness.ts eval <world> <script.json> \
+ *     --models protolabs/fast,protolabs/smart \
+ *     --repeat 3 \
+ *     --concurrency 2 \
+ *     --auto-tool first \
+ *     --out-dir ./out
+ *
+ * Output: a tab-separated summary table (model, turns, duration,
+ * tokens, cost, errors, tool counts, auto-respond counts) plus an
+ * `eval-<ts>.json` with the full per-session detail.
+ *
+ * ─── Pre-reqs ──────────────────────────────────────────────────────
+ *
+ *   - `pnpm dev` running on localhost:3000 (override via
+ *     `HARNESS_BASE_URL` env).
+ *   - `apps/web/.env` with Langfuse keys (`LANGFUSE_PUBLIC_KEY`,
+ *     `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`) — already configured
+ *     for proto-labs.
+ *   - For `--model protolabs/*` overrides: the gateway API key in
+ *     `OPENAI_API_KEY` / `OPENAI_BASE_URL` must allow the alias.
+ *
+ * ─── Known limitations ─────────────────────────────────────────────
+ *
+ *   - Langfuse trace usage (`tokensIn` / `tokensOut` / `totalCost`)
+ *     is computed asynchronously after the trace lands. If the
+ *     harness fetches too quickly those fields come back zero. The
+ *     trace URL is always captured; pull final usage post-hoc via
+ *     `trace <sessionId>` if real-time totals matter.
+ *   - The auto-respond loop caps at 5 iterations per turn so a model
+ *     that loops on `requestPartyActions` can't burn the harness.
+ *   - System prompt hash + active act number aren't captured yet —
+ *     would need the chat route to emit them in response headers.
  */
 
 /* global process, console */
