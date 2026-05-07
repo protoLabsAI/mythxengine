@@ -204,6 +204,12 @@ export const advanceTimeTool = defineSharedTool({
     // Broadcast to the session's state channel so the HUD updates
     // in real time. Without this, time only changes on the next full
     // session refetch.
+    //
+    // `meta.causedBy` lets the gameplay-events sink group this row
+    // under the parent chat turn — see ToolContext.currentTurnId in
+    // packages/types/src/tools/shared.ts. Was missed in the
+    // causedBy-threading sweep (#427) because this is a raw inline
+    // emit, not a call into an emitX helper.
     ctx.eventBus.publish(`session:${input.sessionId}:state`, {
       id: crypto.randomUUID(),
       type: "TIME_ADVANCED",
@@ -212,6 +218,7 @@ export const advanceTimeTool = defineSharedTool({
       timestamp: Date.now(),
       source: { type: "tool", id: "advance_time" },
       sessionId: input.sessionId,
+      ...(ctx.currentTurnId ? { meta: { causedBy: ctx.currentTurnId } } : {}),
     });
 
     const result: AdvanceTimeOutput = {
