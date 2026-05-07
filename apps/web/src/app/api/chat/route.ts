@@ -538,6 +538,61 @@ export async function POST(req: Request) {
       }
     }
 
+    // Patch dangling tool_use blocks: every tool_use in an assistant
+    // message must have a matching tool_result somewhere later in the
+    // conversation, otherwise the chat-completion API rejects with
+    // "Tool result is missing for tool call X" — observed in the v2
+    // battle test turn 7 after the auto-respond loop hit its cap.
+    //
+    // The harness's `sanitizeOrphanToolParts` (#440) flips the
+    // UIMessage tool part to `output-error`, but `convertToModelMessages`
+    // can leave the resulting tool_use block without an emitted tool
+    // result depending on the part shape — so we synthesize the missing
+    // results here as a defensive fallback. This is what we'd want even
+    // in production: a stranded tool_use becomes a recorded error
+    // result rather than a request-level rejection.
+    {
+      const seenResults = new Set<string>();
+      for (const msg of modelMessages) {
+        if (!Array.isArray(msg.content)) continue;
+        if (msg.role === "tool") {
+          for (const block of msg.content as Array<Record<string, unknown>>) {
+            const id = block?.toolCallId ?? block?.tool_use_id;
+            if (typeof id === "string") seenResults.add(id);
+          }
+        }
+      }
+      const orphans: Array<{ toolCallId: string; toolName: string }> = [];
+      for (const msg of modelMessages) {
+        if (msg.role !== "assistant" || !Array.isArray(msg.content)) continue;
+        for (const block of msg.content as Array<Record<string, unknown>>) {
+          if (block.type !== "tool_use" && block.type !== "tool-call") continue;
+          const id = (block.toolCallId ?? block.tool_use_id ?? block.id) as string | undefined;
+          const name = (block.toolName ?? block.name) as string | undefined;
+          if (typeof id !== "string" || !name) continue;
+          if (!seenResults.has(id)) orphans.push({ toolCallId: id, toolName: name });
+        }
+      }
+      if (orphans.length > 0) {
+        console.warn(
+          `[/api/chat] synthesizing ${orphans.length} missing tool_result(s) for orphaned tool_use blocks: ${orphans.map((o) => `${o.toolName}#${o.toolCallId.slice(-8)}`).join(", ")}`
+        );
+        modelMessages.push({
+          role: "tool",
+          content: orphans.map((o) => ({
+            type: "tool-result" as const,
+            toolCallId: o.toolCallId,
+            toolName: o.toolName,
+            output: {
+              type: "error-text" as const,
+              value:
+                "Tool call did not complete — auto-respond loop cap or stream step cap was hit. Treat as failed and continue.",
+            },
+          })),
+        });
+      }
+    }
+
     // Anthropic requires conversations to end with a user message.
     // If the conversation ends with assistant/tool messages (e.g. after a tool
     // call loop or restored history), append a continuation prompt instead of
