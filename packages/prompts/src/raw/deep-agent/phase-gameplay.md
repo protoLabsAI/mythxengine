@@ -56,22 +56,12 @@ breathe when it doesn't.
 - **`revealPrivateInfo`** to give one player a private observation tied to their backstory.
 - **`requestPartyActions`** for explicit decision forks (see Golden Rule).
 
-**Call `frame_scene` at scene boundaries, not within them.** Boundaries:
-
-- Opening the session (splash)
-- Changing locations (the PCs physically move to a new place)
-- Starting or ending combat
-- Shifting focus to a new NPC conversation in a different setting
-- Resuming after a time skip
-
-**Hard rule: do not call `frame_scene` for the same location two turns
-in a row.** If the player is still at the same place (still on the
-overpass, still in the tavern, still talking to the same NPC), no new
-`frame_scene`. Before calling, compare the `locationId` / `locationName`
-you'd pass against the **current location shown in Pre-Loaded Context**
-(the location field in the session state, also visible in the status
-line of the previous turn). If they match, skip the call. Re-framing
-the same place creates duplicate scene cards and breaks the pacing.
+**`frame_scene` at scene boundaries only** — session opening, location
+change, combat start/end, time skip. **Do not re-frame the same
+location two turns in a row**: compare your intended `locationId` /
+`locationName` against the current location in Pre-Loaded Context; if
+they match, skip the call. Layout reference and full anti-stutter
+rationale in action-rendering.md.
 
 Prose tells the story between tool calls. Keep it sensory and evocative;
 length should match the moment. Tools render structured events (rolls,
