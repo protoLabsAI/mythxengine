@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/dev/crates/tauri-config-schema/schema.json",
   "productName": "MythX Engine",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "studio.protolabs.mythx",
   "build": {
     "frontendDist": "../dist",
@@ -46,8 +46,13 @@
     ],
     "category": "Entertainment",
     "shortDescription": "Local-first TTRPG companion — generate worlds, run sessions.",
-    "externalBin": ["binaries/bun"],
-    "resources": ["resources/server.tar.gz", "resources/runtime.env"],
+    "externalBin": [
+      "binaries/bun"
+    ],
+    "resources": [
+      "resources/server.tar.gz",
+      "resources/runtime.env"
+    ],
     "macOS": {
       "minimumSystemVersion": "11.0",
       "entitlements": "entitlements.plist",
@@ -57,7 +62,9 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["mythxengine"]
+        "schemes": [
+          "mythxengine"
+        ]
       }
     }
   }
