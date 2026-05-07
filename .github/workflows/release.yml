@@ -24,7 +24,14 @@ jobs:
         id: ver
         run: |
           TAG="${GITHUB_REF_NAME}"
-          PREV="$(git tag --sort=-creatordate | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -v "^${TAG}$" | head -n1 || true)"
+          # Pick the previous semver tag by version order, not creation date —
+          # a hotfix tag created later but with a lower version must NOT be
+          # treated as the predecessor of a higher-version release.
+          PREV="$(git tag --list 'v*.*.*' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | grep -v "^${TAG}$" \
+            | sort -V \
+            | awk -v t="$TAG" '$0 < t { last = $0 } END { print last }')"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "prev=$PREV" >> "$GITHUB_OUTPUT"
 

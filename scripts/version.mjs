@@ -32,8 +32,10 @@ function writeJson(path, obj) {
   writeFileSync(path, JSON.stringify(obj, null, 2) + "\n");
 }
 
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/;
+
 function bumpSemver(current, kind) {
-  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(current);
+  const m = SEMVER_RE.exec(current);
   if (!m) throw new Error(`Cannot parse version: ${current}`);
   let [, major, minor, patch] = m.map(Number);
   if (kind === "major") {
@@ -56,7 +58,7 @@ const tauri = readJson(TAURI_CONF);
 const desktop = readJson(DESKTOP_PKG);
 const current = tauri.version;
 
-const explicit = /^\d+\.\d+\.\d+/.test(arg);
+const explicit = SEMVER_RE.test(arg);
 const next = explicit ? arg : bumpSemver(current, arg);
 
 tauri.version = next;

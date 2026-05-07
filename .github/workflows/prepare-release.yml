@@ -44,8 +44,10 @@ jobs:
 
       - name: Bump version
         id: bump
+        env:
+          BUMP: ${{ inputs.bump }}
         run: |
-          NEW_VERSION="$(node scripts/version.mjs '${{ inputs.bump }}')"
+          NEW_VERSION="$(node scripts/version.mjs "$BUMP")"
           echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$NEW_VERSION" >> "$GITHUB_OUTPUT"
           echo "branch=prepare-release/v$NEW_VERSION" >> "$GITHUB_OUTPUT"
@@ -75,24 +77,30 @@ jobs:
       - name: Wait for merge, then tag
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
+          BRANCH: ${{ steps.bump.outputs.branch }}
+          TAG: ${{ steps.bump.outputs.tag }}
         run: |
           # Poll until the PR is merged. CI required-checks may delay this; cap at ~30 min.
+          STATE=""
+          MERGE_SHA=""
           for i in $(seq 1 60); do
-            STATE="$(gh pr view "${{ steps.bump.outputs.branch }}" --json state --jq .state)"
-            if [ "$STATE" = "MERGED" ]; then
-              echo "PR merged."
+            DATA="$(gh pr view "$BRANCH" --json state,mergeCommit --jq '{state: .state, sha: (.mergeCommit.oid // "")}')"
+            STATE="$(echo "$DATA" | python3 -c 'import json,sys;print(json.load(sys.stdin)["state"])')"
+            MERGE_SHA="$(echo "$DATA" | python3 -c 'import json,sys;print(json.load(sys.stdin)["sha"])')"
+            if [ "$STATE" = "MERGED" ] && [ -n "$MERGE_SHA" ]; then
+              echo "PR merged at $MERGE_SHA"
               break
             fi
             echo "Waiting for merge... (state=$STATE, attempt $i/60)"
             sleep 30
           done
-          if [ "$STATE" != "MERGED" ]; then
+          if [ "$STATE" != "MERGED" ] || [ -z "$MERGE_SHA" ]; then
             echo "::error::Release PR did not merge within timeout."
             exit 1
           fi
 
-          git fetch origin main
-          git checkout main
-          git pull --ff-only
-          git tag -a "${{ steps.bump.outputs.tag }}" -m "Release ${{ steps.bump.outputs.tag }}"
-          git push origin "${{ steps.bump.outputs.tag }}"
+          # Tag the exact commit that the squash-merge produced, NOT main HEAD —
+          # another PR may have merged between our merge and now.
+          git fetch origin "$MERGE_SHA"
+          git tag -a "$TAG" -m "Release $TAG" "$MERGE_SHA"
+          git push origin "$TAG"
