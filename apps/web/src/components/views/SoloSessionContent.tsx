@@ -178,7 +178,6 @@ function HostSessionContent({
     id: "synthetic-welcome",
     role: "assistant",
     parts: [{ type: "text", text: syntheticWelcome ?? "" }],
-    createdAt: new Date(),
   };
   const displayMessages =
     syntheticWelcome && filteredMessages.length === 0
