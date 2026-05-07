@@ -9,7 +9,6 @@ import { usePixelTransition } from "@/hooks/use-pixel-transition";
 export interface MenuOption {
   id: string;
   label: string;
-  description?: string;
   href?: string;
   transitionStyle?: "scanline" | "fade" | "wipe";
   /** Open link in new tab (skips view transitions) */
@@ -109,7 +108,6 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
               itemRefs.current[index] = el;
             }}
             label={option.label}
-            description={option.description}
             isSelected={selectedIndex === index}
             isHovered={hoveredIndex === index}
             onSelect={() => handleSelect(index)}
