@@ -213,7 +213,7 @@ function OffAudienceBanner({ entryAudience }: { entryAudience: Audience }) {
       <button
         type="button"
         onClick={() => setAudience("both")}
-        className="flex-shrink-0 border border-(--accent) bg-(--accent)/10 px-2 py-0.5 font-pixel text-[length:var(--typo-caption)] uppercase tracking-wider text-(--accent) transition-none hover:bg-(--accent) hover:text-(--accent-foreground)"
+        className="flex-shrink-0 border border-(--accent) bg-(--accent)/10 px-2 py-0.5 font-pixel text-[length:var(--typo-caption)] uppercase tracking-wider text-(--accent) transition-none hover:bg-(--accent) hover:text-(--accent-foreground) focus:outline-none focus-visible:ring-1 focus-visible:ring-(--accent) focus-visible:ring-offset-1"
       >
         Show all
       </button>

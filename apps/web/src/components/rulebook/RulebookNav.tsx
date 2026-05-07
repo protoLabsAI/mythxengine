@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Icon } from "@mythxengine/mythx-theme";
-import type { Chapter, Rulebook } from "@mythxengine/rulebook";
+import type { Audience, Chapter, Rulebook } from "@mythxengine/rulebook";
 import { cn } from "@/lib/utils";
 import { chapterHref, entryHref } from "./href";
 import { useRulebookFilter } from "./RulebookFilterContext";
@@ -67,7 +67,7 @@ function ChapterNode({
   chapter: Chapter;
   isOpen: boolean;
   currentEntryId?: string;
-  matches: (audience: import("@mythxengine/rulebook").Audience) => boolean;
+  matches: (audience: Audience) => boolean;
 }) {
   const totalEntries = chapter.sections.reduce((sum, section) => sum + section.entries.length, 0);
   const matchingEntries = chapter.sections.reduce(
@@ -144,7 +144,7 @@ function ChapterNode({
   );
 }
 
-function audienceLabel(a: import("@mythxengine/rulebook").Audience): string {
+function audienceLabel(a: Audience): string {
   if (a === "player") return "players";
   if (a === "gm") return "the GM";
   return "everyone";

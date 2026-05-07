@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import type { Audience } from "@mythxengine/rulebook";
 import { cn } from "@/lib/utils";
 import { useRulebookFilter } from "./RulebookFilterContext";
@@ -13,23 +14,27 @@ import { useRulebookFilter } from "./RulebookFilterContext";
  * sessions via the rulebook filter context (which is backed by
  * localStorage).
  *
- * Visual: three buttons in a single bordered group, the active one
- * in the accent token's filled style. Compact — reads as a control,
- * not a navigation element.
+ * Built on native `<input type="radio">` so we get the WAI-ARIA
+ * radiogroup keyboard pattern for free: a single tab stop into the
+ * group lands on the checked option; arrow keys move focus and
+ * selection between options. The visual chrome is a `<label>`
+ * wrapping each input, with the input itself `sr-only` so screen
+ * readers see it but it doesn't interfere with the pixel-style
+ * segmented look.
  */
 
-const OPTIONS: { value: Audience; label: string; aria: string }[] = [
-  { value: "player", label: "Player", aria: "Show player-facing entries" },
-  { value: "gm", label: "GM", aria: "Show GM-facing entries" },
-  { value: "both", label: "All", aria: "Show all entries" },
+const OPTIONS: { value: Audience; label: string }[] = [
+  { value: "player", label: "Player" },
+  { value: "gm", label: "GM" },
+  { value: "both", label: "All" },
 ];
 
 export function AudienceToggle({ className }: { className?: string }) {
   const { audience, setAudience } = useRulebookFilter();
+  const groupName = useId();
 
   return (
-    <div
-      role="radiogroup"
+    <fieldset
       aria-label="Audience filter"
       className={cn(
         "inline-flex border-2 border-(--foreground-muted)/40 bg-(--surface)/40",
@@ -38,26 +43,33 @@ export function AudienceToggle({ className }: { className?: string }) {
     >
       {OPTIONS.map((opt, i) => {
         const active = audience === opt.value;
+        const inputId = `${groupName}-${opt.value}`;
         return (
-          <button
+          <label
             key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            aria-label={opt.aria}
-            onClick={() => setAudience(opt.value)}
+            htmlFor={inputId}
             className={cn(
-              "px-3 py-1 font-pixel text-[length:var(--typo-caption)] uppercase tracking-wider transition-none",
+              "cursor-pointer px-3 py-1 font-pixel text-[length:var(--typo-caption)] uppercase tracking-wider transition-none",
+              "has-[:focus-visible]:outline has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-(--accent) has-[:focus-visible]:outline-offset-1",
               i > 0 && "border-l-2 border-(--foreground-muted)/40",
               active
                 ? "bg-(--accent) text-(--accent-foreground)"
                 : "text-(--foreground-muted) hover:bg-(--accent)/10 hover:text-(--foreground)"
             )}
           >
+            <input
+              id={inputId}
+              type="radio"
+              name={groupName}
+              value={opt.value}
+              checked={active}
+              onChange={() => setAudience(opt.value)}
+              className="sr-only"
+            />
             {opt.label}
-          </button>
+          </label>
         );
       })}
-    </div>
+    </fieldset>
   );
 }

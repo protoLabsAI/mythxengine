@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useDebounce } from "@uidotdev/usehooks";
 import { Icon } from "@mythxengine/mythx-theme";
@@ -39,6 +39,7 @@ export function SearchBar({ rulebook, className }: SearchBarProps) {
   const debouncedQuery = useDebounce(query, 150);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listboxId = useId();
 
   const index = useMemo(() => buildRulebookIndex(rulebook), [rulebook]);
 
@@ -110,6 +111,11 @@ export function SearchBar({ rulebook, className }: SearchBarProps) {
           }}
           placeholder="Search rulebook…"
           aria-label="Search rulebook"
+          role="combobox"
+          aria-expanded={showResults}
+          aria-controls={showResults ? listboxId : undefined}
+          aria-haspopup="listbox"
+          aria-autocomplete="list"
           className={cn(
             "w-48 bg-transparent px-1 py-1 outline-none",
             "font-pixel text-[length:var(--typo-caption)] text-(--foreground)",
@@ -128,6 +134,7 @@ export function SearchBar({ rulebook, className }: SearchBarProps) {
 
       {showResults && (
         <div
+          id={listboxId}
           role="listbox"
           aria-label="Search results"
           className="absolute right-0 top-full z-50 mt-1 w-80 max-w-[80vw] border-2 border-(--accent)/40 bg-(--surface) shadow-lg"
@@ -145,7 +152,7 @@ export function SearchBar({ rulebook, className }: SearchBarProps) {
             </div>
           ) : (
             <ul className="max-h-96 overflow-y-auto py-1">
-              {results.map(({ location, score, matchedIn }) => (
+              {results.map(({ location, matchedIn }) => (
                 <li key={location.entry.id} role="option" aria-selected={false}>
                   <Link
                     href={entryHref(location.chapter.id, location.entry.id)}
@@ -157,7 +164,7 @@ export function SearchBar({ rulebook, className }: SearchBarProps) {
                     <div className="flex items-baseline justify-between gap-2 font-pixel text-[length:var(--typo-body)]">
                       <span className="truncate text-(--foreground)">{location.entry.title}</span>
                       <span className="flex-shrink-0 text-[length:var(--typo-caption)] text-(--foreground-muted)">
-                        {location.chapter.number}.{location.chapter.title}
+                        {location.chapter.number}. {location.chapter.title}
                       </span>
                     </div>
                     <div className="mt-0.5 truncate font-pixel text-[length:var(--typo-caption)] text-(--foreground-muted)">
@@ -168,7 +175,6 @@ export function SearchBar({ rulebook, className }: SearchBarProps) {
                         {matchedIn.map((field) => (
                           <span key={field}>·{field}</span>
                         ))}
-                        <span className="ml-auto text-(--foreground-muted)">score {score}</span>
                       </div>
                     )}
                   </Link>
