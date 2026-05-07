@@ -135,8 +135,51 @@ function UserBubble({ content }: { content: string }) {
 
 // ─── Assistant Text ─────────────────────────────────────────────────────────
 
-function AssistantTextBubble({ content }: { content: string }) {
+function AssistantTextBubble({
+  content,
+  sessionId,
+  turnId,
+  isLast,
+}: {
+  content: string;
+  sessionId?: string;
+  turnId?: string;
+  isLast?: boolean;
+}) {
+  const [ratingState, setRatingState] = useState<-1 | 0 | 1 | 2 | null>(null);
+  const [regenSent, setRegenSent] = useState(false);
+
   if (!content.trim()) return null;
+
+  const handleRate = async (score: -1 | 1 | 2) => {
+    if (!sessionId || !turnId) return;
+    setRatingState(score);
+    try {
+      await fetch("/api/training/rate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, rated_turn_id: turnId, score }),
+      });
+    } catch {
+      // best-effort — don't surface a UI error for a training signal
+    }
+  };
+
+  const handleRegenerate = async () => {
+    if (!sessionId || !turnId || regenSent) return;
+    setRegenSent(true);
+    try {
+      await fetch("/api/training/regenerate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, regenerated_turn_id: turnId }),
+      });
+    } catch {
+      // best-effort
+    }
+  };
+
+  const canRate = Boolean(sessionId && turnId);
 
   return (
     <PixelMotion
@@ -179,6 +222,65 @@ function AssistantTextBubble({ content }: { content: string }) {
             <ReactMarkdown>{content}</ReactMarkdown>
           </div>
         </div>
+        {canRate && (
+          <div className="px-3 pb-2 pt-1 border-t border-[var(--accent)]/10 flex items-center gap-2">
+            <button
+              type="button"
+              title="Good response"
+              onClick={() => handleRate(1)}
+              className={cn(
+                "font-pixel text-[8px] px-1.5 py-0.5 border rounded-none transition-colors",
+                ratingState === 1
+                  ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10"
+                  : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--accent)]/60 hover:text-[var(--accent)]"
+              )}
+            >
+              ▲
+            </button>
+            <button
+              type="button"
+              title="Poor response"
+              onClick={() => handleRate(-1)}
+              className={cn(
+                "font-pixel text-[8px] px-1.5 py-0.5 border rounded-none transition-colors",
+                ratingState === -1
+                  ? "border-[var(--error)] text-[var(--error)] bg-[var(--error)]/10"
+                  : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--error)]/60 hover:text-[var(--error)]"
+              )}
+            >
+              ▼
+            </button>
+            <button
+              type="button"
+              title="Bookmark this moment"
+              onClick={() => handleRate(2)}
+              className={cn(
+                "font-pixel text-[8px] px-1.5 py-0.5 border rounded-none transition-colors",
+                ratingState === 2
+                  ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/10"
+                  : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--primary)]/60 hover:text-[var(--primary)]"
+              )}
+            >
+              ★
+            </button>
+            {isLast && (
+              <button
+                type="button"
+                title="Regenerate this response"
+                onClick={handleRegenerate}
+                disabled={regenSent}
+                className={cn(
+                  "font-pixel text-[8px] px-1.5 py-0.5 border rounded-none ml-auto transition-colors",
+                  regenSent
+                    ? "border-[var(--foreground-muted)]/20 text-[var(--foreground-muted)]/40 cursor-default"
+                    : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--primary)]/60 hover:text-[var(--primary)]"
+                )}
+              >
+                ↺
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </PixelMotion>
   );
@@ -1202,6 +1304,7 @@ const MemoizedMessageRenderer = React.memo(MessageRenderer, (prev, next) => {
   // Only re-render if message content changed (by reference or parts length)
   if (prev.readOnly !== next.readOnly) return false;
   if (prev.sessionId !== next.sessionId) return false;
+  if (prev.isLastAssistantMessage !== next.isLastAssistantMessage) return false;
   if (prev.message === next.message) return true;
   if (prev.message.id !== next.message.id) return false;
   if (prev.message.parts.length !== next.message.parts.length) return false;
@@ -1220,11 +1323,13 @@ function MessageRenderer({
   addToolOutput,
   readOnly,
   sessionId,
+  isLastAssistantMessage,
 }: {
   message: UIMessage;
   addToolOutput: GameChatMessagesProps["addToolOutput"];
   readOnly?: boolean;
   sessionId?: string;
+  isLastAssistantMessage?: boolean;
 }) {
   if (message.role === "user") {
     const text = message.parts
@@ -1260,7 +1365,15 @@ function MessageRenderer({
     if (isTextUIPart(part)) {
       if (part.text.trim()) {
         hasVisibleContent = true;
-        renderedParts.push(<AssistantTextBubble key={`text-${i}`} content={part.text} />);
+        renderedParts.push(
+          <AssistantTextBubble
+            key={`text-${i}`}
+            content={part.text}
+            sessionId={sessionId}
+            turnId={message.id}
+            isLast={isLastAssistantMessage}
+          />
+        );
       }
     } else if (isToolUIPart(part)) {
       // Extract tool info from the part
@@ -1546,6 +1659,13 @@ export function GameChatMessages({
       ? sessionStorage.getItem(`session:${sessionId}:playerId`)
       : null;
 
+  // Index of the last assistant message — used to show the regenerate button
+  // only on the most recent narrator response.
+  const lastAssistantIdx = messages.reduce(
+    (last, msg, i) => (msg.role === "assistant" ? i : last),
+    -1
+  );
+
   return (
     <div ref={scrollRef} className="flex-1 min-h-0 overflow-auto relative">
       <div className="p-3 space-y-3">
@@ -1566,6 +1686,9 @@ export function GameChatMessages({
                 addToolOutput={addToolOutput}
                 readOnly={readOnly}
                 sessionId={sessionId}
+                isLastAssistantMessage={
+                  !isStreaming && message.role === "assistant" && index === lastAssistantIdx
+                }
               />
             </div>
           ))

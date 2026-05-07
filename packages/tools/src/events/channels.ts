@@ -148,6 +148,11 @@ export const EventTypes = {
   NARRATOR_GENERATED: "NARRATOR_GENERATED",
   SCENE_FRAMED: "SCENE_FRAMED",
   SESSION_ENDED: "SESSION_ENDED",
+  // Explicit feedback signals — emitted from /api/training/* endpoints
+  // when the player rates a narrator message or requests regeneration.
+  // Reward reconciler back-fills was_thumbed / was_undone on receipt.
+  PLAYER_RATED: "PLAYER_RATED",
+  PLAYER_REGENERATED: "PLAYER_REGENERATED",
 
   // Error events
   ERROR: "ERROR",

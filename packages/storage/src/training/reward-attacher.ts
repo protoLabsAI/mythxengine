@@ -66,11 +66,28 @@ export function reconcileSessionRewards(db: Database, sessionId: string): Reconc
       }
     }
     if (ev.event_type === "player_rated") {
-      const targetRowId = parsePositiveInt(getField(ev.payload, "rated_event_id"));
       const score = parseRatingScore(getField(ev.payload, "score"));
-      if (targetRowId != null && score != null) {
+      if (score == null) continue;
+
+      // Integer row-ID path (explicit rated_event_id).
+      const targetRowId = parsePositiveInt(getField(ev.payload, "rated_event_id"));
+      if (targetRowId != null && targetRowId !== ev.id) {
         markEventThumbed(db, targetRowId, score);
         markedThumbed++;
+        continue;
+      }
+
+      // Turn-ID path: find the narrator_generated row whose turn_id
+      // matches the rated_turn_id string.
+      const ratedTurnId = getField(ev.payload, "rated_turn_id");
+      if (typeof ratedTurnId === "string") {
+        for (const row of events) {
+          if (row.turn_id === ratedTurnId && row.id !== ev.id) {
+            markEventThumbed(db, row.id, score);
+            markedThumbed++;
+            break; // one narrator event per turn
+          }
+        }
       }
     }
   }

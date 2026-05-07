@@ -811,6 +811,11 @@ export async function POST(req: Request) {
                 timestamp: Date.now(),
                 source: { type: "server" },
                 sessionId,
+                // causedBy links to trainingTurnId so the sink stores
+                // turn_id = trainingTurnId on the narrator_generated row,
+                // enabling the reward reconciler to back-fill was_thumbed
+                // when the client rates using this turn's message.id.
+                meta: { causedBy: trainingTurnId },
                 payload: {
                   turnId: trainingTurnId,
                   trigger: "chat",
@@ -831,7 +836,10 @@ export async function POST(req: Request) {
       })
     );
 
-    return result.toUIMessageStreamResponse();
+    // generateMessageId pins the AI SDK assistant message.id to
+    // trainingTurnId so the client can pass message.id as rated_turn_id
+    // to /api/training/rate without needing a separate correlation step.
+    return result.toUIMessageStreamResponse({ generateMessageId: () => trainingTurnId });
   } catch (error) {
     console.error("[/api/chat] Error:", error);
 

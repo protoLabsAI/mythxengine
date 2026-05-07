@@ -205,6 +205,18 @@ describe("startGameplayEventSink", () => {
     ],
     ["SCENE_FRAMED", "scene_framed", "gm", { locationId: "loc-1", description: "ash drifts down" }],
     ["SESSION_ENDED", "session_ended", "system", { reason: "explicit" }],
+    [
+      "PLAYER_RATED",
+      "player_rated",
+      "player",
+      { rated_turn_id: "turn-abc", score: 1 },
+    ],
+    [
+      "PLAYER_REGENERATED",
+      "player_regenerated",
+      "player",
+      { regenerated_turn_id: "turn-abc" },
+    ],
   ])("maps the new training-corpus event %s → %s", (busType, expectedType, _actor, payload) => {
     const sink = startGameplayEventSink({
       db,
@@ -520,6 +532,26 @@ describe("reconcileSessionRewards", () => {
     reconcileSessionRewards(db, SESSION_ID);
     const target = listGameplayEventsBySession(db, SESSION_ID).find((r) => r.id === targetId);
     expect(target?.was_thumbed).toBe(1);
+  });
+
+  it("sets was_thumbed from player_rated using rated_turn_id (string turn_id match)", () => {
+    const targetId = insertGameplayEvent(db, {
+      sessionId: SESSION_ID,
+      turnId: "turn-xyz",
+      eventType: "narrator_generated",
+      actor: "narrator",
+      payload: "{}",
+    });
+    insertGameplayEvent(db, {
+      sessionId: SESSION_ID,
+      eventType: "player_rated",
+      actor: "player",
+      payload: JSON.stringify({ rated_turn_id: "turn-xyz", score: -1 }),
+    });
+
+    reconcileSessionRewards(db, SESSION_ID);
+    const target = listGameplayEventsBySession(db, SESSION_ID).find((r) => r.id === targetId);
+    expect(target?.was_thumbed).toBe(-1);
   });
 
   it("is idempotent — repeat calls produce the same result", () => {

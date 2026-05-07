@@ -116,6 +116,9 @@ const TYPE_MAP: Record<string, { eventType: GameplayEventType; actor: GameplayAc
   // session
   SESSION_DELETED: { eventType: "session_ended", actor: "system" },
   SESSION_ENDED: { eventType: "session_ended", actor: "system" },
+  // explicit feedback signals
+  PLAYER_RATED: { eventType: "player_rated", actor: "player" },
+  PLAYER_REGENERATED: { eventType: "player_regenerated", actor: "player" },
 };
 
 const DEFAULT_TRUNCATE_LIMIT = 10 * 1024;
