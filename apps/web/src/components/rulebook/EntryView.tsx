@@ -14,6 +14,7 @@ import Link from "next/link";
 import { ContentBlockView } from "./ContentBlocks";
 import { entryHref } from "./href";
 import { InlineMarkdown } from "./InlineMarkdown";
+import { useRulebookFilter } from "./RulebookFilterContext";
 
 /**
  * EntryView — full rendering of a single rulebook entry.
@@ -50,9 +51,13 @@ const audienceLabels: Record<Audience, string> = {
 
 export function EntryView({ index, chapter, section, entry, entryHrefs }: EntryViewProps) {
   const backlinks = backlinksTo(index, entry.id);
+  const { matches } = useRulebookFilter();
+  const offAudience = !matches(entry.audience);
 
   return (
     <article className="mx-auto max-w-3xl space-y-6 p-6">
+      {offAudience && <OffAudienceBanner entryAudience={entry.audience} />}
+
       {/* Header */}
       <header className="space-y-3 border-b-2 border-(--foreground-muted)/20 pb-4">
         <div className="font-pixel text-[length:var(--typo-caption)] uppercase tracking-wider text-(--foreground-muted)">
@@ -181,6 +186,38 @@ export function EntryView({ index, chapter, section, entry, entryHrefs }: EntryV
         </footer>
       )}
     </article>
+  );
+}
+
+/**
+ * OffAudienceBanner — surfaces when a user lands on an entry that
+ * doesn't match their current audience filter. Common case: someone
+ * follows a deep link to a GM-only entry while in player view. The
+ * "switch view" action flips the filter to `both` so the entry stops
+ * being dimmed in the nav rail going forward.
+ */
+function OffAudienceBanner({ entryAudience }: { entryAudience: Audience }) {
+  const { setAudience } = useRulebookFilter();
+  const targetLabel =
+    entryAudience === "gm" ? "the GM" : entryAudience === "player" ? "players" : "everyone";
+  return (
+    <aside
+      role="note"
+      className="flex items-start gap-3 border-2 border-(--accent)/40 bg-(--accent)/5 p-3"
+    >
+      <Icon name="ui-info" size="xs" aria-hidden className="mt-0.5 text-(--accent)" />
+      <div className="flex-1 font-pixel text-[length:var(--typo-caption)] text-(--foreground)/80">
+        This entry is for <span className="text-(--foreground)">{targetLabel}</span>. It's outside
+        your current view filter.
+      </div>
+      <button
+        type="button"
+        onClick={() => setAudience("both")}
+        className="flex-shrink-0 border border-(--accent) bg-(--accent)/10 px-2 py-0.5 font-pixel text-[length:var(--typo-caption)] uppercase tracking-wider text-(--accent) transition-none hover:bg-(--accent) hover:text-(--accent-foreground) focus:outline-none focus-visible:ring-1 focus-visible:ring-(--accent) focus-visible:ring-offset-1"
+      >
+        Show all
+      </button>
+    </aside>
   );
 }
 
