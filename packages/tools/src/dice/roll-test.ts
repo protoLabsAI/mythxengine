@@ -2,6 +2,12 @@
  * Roll Test Tool (Shared)
  *
  * Perform skill/ability tests against difficulty.
+ *
+ * Returns a structured envelope rather than a flat result blob: the
+ * agent reads `outcome` + `summary` to decide what to do next, and
+ * only drills into `result` / `state_delta` / `suggested_next` when
+ * it needs the mechanical detail. See docs/context-compaction-architecture.md
+ * for the v2 envelope rationale.
  */
 
 import { z } from "zod";
@@ -76,9 +82,9 @@ export const RollTestInputSchema = z.object({
 export type RollTestInput = z.infer<typeof RollTestInputSchema>;
 
 /**
- * Output type for roll_test
+ * Mechanical detail block — the inner `result` of the envelope.
  */
-export interface RollTestOutput {
+export interface RollTestResult {
   character: string;
   skill: string | null;
   ability: string;
@@ -99,24 +105,59 @@ export interface RollTestOutput {
     other: number;
     total: number;
   };
-  /** @deprecated Use outcome instead */
-  success: boolean;
   margin: number;
   critical: boolean;
-  /** Five-tier outcome */
-  outcome: OutcomeType;
-  /** Position used for this test */
   position: Position;
-  /** Effect level for this test */
   effectLevel: EffectLevel;
-  /** Suggested GM moves on partial/failure */
-  suggestedMoves?: GMMove[];
-  /** Human-readable consequence guidance */
-  consequenceGuidance?: string;
-  /** Whether push is available (failure/partial outcome) */
-  pushAvailable: boolean;
-  /** Clocks that were auto-ticked due to partial/failure outcome */
-  clocksTicked?: ClockTickResult[];
+}
+
+/**
+ * State changes the resolution caused — RNG always advances, clocks
+ * may tick, and push availability tracks the FitD meta-currency gate.
+ */
+export interface RollTestStateDelta {
+  rng_advanced: true;
+  clocks_ticked?: ClockTickResult[];
+  push_available: boolean;
+}
+
+/**
+ * GM-facing follow-up suggestions — only populated on partial/failure.
+ */
+export interface RollTestSuggestedNext {
+  gm_moves?: GMMove[];
+  consequence_guidance?: string;
+}
+
+/**
+ * Structured envelope returned by roll_test. The headline fields
+ * (`status`, `outcome`, `summary`) are sufficient for the agent to
+ * narrate; deeper consumers read `result` / `state_delta` /
+ * `suggested_next` when they need mechanical detail.
+ */
+export interface RollTestEnvelope {
+  status: "ok";
+  outcome: OutcomeType;
+  summary: string;
+  result: RollTestResult;
+  state_delta: RollTestStateDelta;
+  suggested_next: RollTestSuggestedNext;
+}
+
+/** @deprecated Use RollTestEnvelope. Kept as alias to ease migration of any external readers. */
+export type RollTestOutput = RollTestEnvelope;
+
+/**
+ * One-line headline the agent (and humans) read first.
+ * Format: "Test Hero rolled 14 vs DC 12 → success"
+ */
+function buildSummary(
+  characterName: string,
+  rollTotal: number,
+  difficulty: number,
+  outcome: OutcomeType
+): string {
+  return `${characterName} rolled ${rollTotal} vs DC ${difficulty} → ${outcome}`;
 }
 
 /**
@@ -125,11 +166,11 @@ export interface RollTestOutput {
 export const rollTestTool = defineSharedTool({
   name: "roll_test",
   description:
-    "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty. Supports advantage/disadvantage.",
+    "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty. Supports advantage/disadvantage. Returns an envelope with `outcome` (five-tier) and a one-line `summary` as the headline; mechanical detail is in `result`, follow-up moves in `suggested_next`.",
   inputSchema: RollTestInputSchema,
   emits: [EventTypes.TEST_RESOLVED],
 
-  handler: async (input, ctx): Promise<RollTestOutput> => {
+  handler: async (input, ctx): Promise<RollTestEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
@@ -196,7 +237,7 @@ export const rollTestTool = defineSharedTool({
     const criticalDiscriminator = criticalFromOutcome(result.outcome);
 
     // Build roll info with advantage details
-    const rollInfo: RollTestOutput["roll"] = {
+    const rollInfo: RollTestResult["roll"] = {
       natural: result.roll.natural,
       total: result.roll.total,
       critical: criticalDiscriminator,
@@ -233,6 +274,7 @@ export const rollTestTool = defineSharedTool({
     // GM moves + consequence-guidance composition lives in @mythxengine/types
     // (single source of truth — the gate is inside getGMMoves itself).
     const position = result.position ?? "risky";
+    const effectLevel = result.effectLevel ?? "standard";
     const suggestedMoves = getGMMoves(result.outcome, position);
     const outcomeLabel =
       result.outcome === "partial"
@@ -261,7 +303,7 @@ export const rollTestTool = defineSharedTool({
       await ctx.sessions.save(session);
     }
 
-    return {
+    const innerResult: RollTestResult = {
       character: character.name,
       skill: result.skill || null,
       ability: result.ability,
@@ -274,17 +316,35 @@ export const rollTestTool = defineSharedTool({
         other: result.otherMods,
         total: result.totalMod,
       },
-      success: result.success,
       margin: result.margin,
       critical: result.critical,
-      // Three-tier outcome fields
+      position,
+      effectLevel,
+    };
+
+    const stateDelta: RollTestStateDelta = {
+      rng_advanced: true,
+      push_available: pushAvailable,
+    };
+    if (clocksTicked) {
+      stateDelta.clocks_ticked = clocksTicked;
+    }
+
+    const suggestedNext: RollTestSuggestedNext = {};
+    if (suggestedMoves) {
+      suggestedNext.gm_moves = suggestedMoves;
+    }
+    if (consequenceGuidance) {
+      suggestedNext.consequence_guidance = consequenceGuidance;
+    }
+
+    return {
+      status: "ok",
       outcome: result.outcome,
-      position: result.position ?? "risky",
-      effectLevel: result.effectLevel ?? "standard",
-      suggestedMoves,
-      consequenceGuidance,
-      pushAvailable,
-      clocksTicked,
+      summary: buildSummary(character.name, result.roll.total, result.difficulty, result.outcome),
+      result: innerResult,
+      state_delta: stateDelta,
+      suggested_next: suggestedNext,
     };
   },
 });

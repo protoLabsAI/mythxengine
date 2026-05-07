@@ -454,20 +454,25 @@ const SERVER_DISPLAY_TOOLS = new Set([
 function renderServerDisplayTool(toolName: string, output: ToolArgs): React.ReactNode {
   switch (toolName) {
     case "roll_test": {
-      const roll = output.roll as { natural: number } | undefined;
-      const skill = output.skill as string | null;
-      const ability = output.ability as string;
+      // roll_test returns the v2 envelope: headline `outcome` at the top,
+      // mechanical detail in `result`, gm moves in `suggested_next`.
+      const result = output.result as Record<string, unknown> | undefined;
+      const suggested = output.suggested_next as Record<string, unknown> | undefined;
+      if (!result) return null;
+      const roll = result.roll as { natural: number } | undefined;
+      const skill = result.skill as string | null;
+      const ability = result.ability as string;
       return (
         <TestOutcomeCard
-          characterName={output.character as string}
+          characterName={result.character as string}
           skill={skill ? `${skill} (${ability})` : ability}
           outcome={output.outcome as TestOutcomeCardProps["outcome"]}
-          margin={output.margin as number}
-          position={output.position as TestOutcomeCardProps["position"]}
-          effect={output.effectLevel as TestOutcomeCardProps["effect"]}
-          suggestedMoves={output.suggestedMoves as string[] | undefined}
+          margin={result.margin as number}
+          position={result.position as TestOutcomeCardProps["position"]}
+          effect={result.effectLevel as TestOutcomeCardProps["effect"]}
+          suggestedMoves={suggested?.gm_moves as string[] | undefined}
           roll={roll?.natural}
-          difficulty={output.difficulty as number}
+          difficulty={result.difficulty as number}
           status="complete"
         />
       );
