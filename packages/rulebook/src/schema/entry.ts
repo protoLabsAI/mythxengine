@@ -94,7 +94,11 @@ export type Extensibility = z.infer<typeof ExtensibilitySchema>;
  */
 export const NumberCitationSchema = z.object({
   name: z.string(),
-  /** Allow primitives + simple structures so tables can be cited too. */
+  /**
+   * Primitive value of the cited default. The defaults sidebar renders
+   * each citation on a single line; structured values (tables, arrays)
+   * belong in a `TableBlock` in the entry body, not here.
+   */
   value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
   source: z.string(),
 });

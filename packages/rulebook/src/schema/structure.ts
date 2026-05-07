@@ -54,11 +54,26 @@ export type Chapter = z.infer<typeof ChapterSchema>;
 /**
  * The full rulebook — top-level container.
  */
+/**
+ * Semantic-version pattern: `MAJOR.MINOR.PATCH` with optional
+ * pre-release / build metadata suffixes (`1.0.0-beta.1`, `1.0.0+build.5`).
+ * Trimmed from the canonical semver.org regex to what we actually use.
+ */
+const SEMVER_REGEX =
+  /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
 export const RulebookSchema = z.object({
   /** Display title, e.g. "MythxEngine Rulebook". */
   title: z.string().min(1),
-  /** Semantic version of the rulebook content (independent of code). */
-  version: z.string(),
+  /**
+   * Semantic version of the rulebook content (independent of the
+   * package's npm version). Bumped manually when authored content
+   * changes meaningfully — readers see this in the UI footer, so a
+   * malformed string would surface there.
+   */
+  version: z.string().regex(SEMVER_REGEX, {
+    message: "Rulebook version must be a semver string (e.g. 1.0.0)",
+  }),
   /** Ordered chapters. */
   chapters: z.array(ChapterSchema),
 });

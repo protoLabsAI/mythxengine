@@ -225,7 +225,7 @@ function ExtensibilityCard({ entry }: { entry: Entry }) {
         <div className="text-(--foreground)">
           World-overridable
           {!entry.extensibility.fullySupported && (
-            <span className="ml-2 text-yellow-500">(partial)</span>
+            <span className="ml-2 text-(--warning)">(partial)</span>
           )}
         </div>
         <code className="block font-mono text-(--accent)">{entry.extensibility.configPath}</code>

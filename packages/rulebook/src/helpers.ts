@@ -197,7 +197,11 @@ export function searchRulebook(
     return a.location.entry.id.localeCompare(b.location.entry.id);
   });
 
-  return opts.limit ? results.slice(0, opts.limit) : results;
+  if (opts.limit === undefined) return results;
+  // Treat 0 as "no results" (caller asked for none) and clamp negatives;
+  // a truthy check would have silently turned 0 into "no limit" and
+  // sliced from the end on negatives.
+  return results.slice(0, Math.max(0, opts.limit));
 }
 
 /**

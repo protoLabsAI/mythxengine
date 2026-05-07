@@ -158,13 +158,13 @@ const calloutToneStyles: Record<
     icon: "ui-zap",
   },
   warning: {
-    border: "border-yellow-500/60",
-    iconBg: "bg-yellow-500/15 text-yellow-500",
+    border: "border-(--warning)/60",
+    iconBg: "bg-(--warning)/15 text-(--warning)",
     icon: "ui-warning",
   },
   danger: {
-    border: "border-red-500/60",
-    iconBg: "bg-red-500/15 text-red-500",
+    border: "border-(--error)/60",
+    iconBg: "bg-(--error)/15 text-(--error)",
     icon: "ui-warning",
   },
   example: {
