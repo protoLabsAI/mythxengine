@@ -498,6 +498,43 @@ class ChatSession {
   }
 
   /**
+   * Walk every assistant message and flip any `input-available` tool
+   * part to `output-error` with a synthetic explanation. Returns the
+   * tool names that were touched.
+   *
+   * A tool part stuck in `input-available` means the model started
+   * a tool call that never got its result paired up — common causes:
+   *   - Auto-respond loop hit the iteration cap (5) before the model
+   *     stopped requesting interactive tools
+   *   - streamText hit its `stepCountIs(20)` cap mid-server-tool
+   *   - The chat connection died between input-available and
+   *     output-available (network blip)
+   *
+   * Saving the array as-is poisons every future turn — when we POST
+   * the messages back to /api/chat, the AI SDK / provider sees a
+   * dangling tool_use without tool_result and rejects the whole
+   * history (observed: "Tool result is missing for tool call
+   * chatcmpl-tool-…"). After turn 7 of a 12-turn battle test,
+   * turns 8-12 all 404'd in 1.7s on this exact failure.
+   */
+  private sanitizeOrphanToolParts(): string[] {
+    const sanitized: string[] = [];
+    for (const msg of this.messages) {
+      if (msg.role !== "assistant") continue;
+      for (const part of msg.parts) {
+        if (part.type.startsWith("tool-") && (part as ToolPart).state === "input-available") {
+          const tp = part as ToolPart;
+          tp.state = "output-error";
+          tp.errorText =
+            "Tool call did not complete — auto-respond loop cap or step cap hit. Treat as failed.";
+          sanitized.push(tp.type.slice(5));
+        }
+      }
+    }
+    return sanitized;
+  }
+
+  /**
    * One full turn: append user message, send, fold the assistant
    * response into a UIMessage, auto-respond to any blocking interactive
    * tool, re-call /api/chat as needed, save, return summary + record.
@@ -555,6 +592,22 @@ class ChatSession {
         output: fakeOutput,
         strategy,
       });
+    }
+
+    // Defensive cleanup: if any tool part is still `input-available`
+    // (e.g. the auto-respond loop hit its cap and left an interactive
+    // tool stranded, OR streamText hit its step cap mid-server-tool),
+    // saving as-is poisons every future turn — the model sees a
+    // dangling tool_use and rejects the entire history with "tool
+    // result missing for tool call …". Synthesize an `output-error`
+    // for any orphan so the message array is internally consistent.
+    // This is what we'd want even in production: the next turn sees
+    // "this tool call errored" rather than rejecting the request.
+    const sanitized = this.sanitizeOrphanToolParts();
+    if (sanitized.length > 0) {
+      console.warn(
+        `[harness] sanitized ${sanitized.length} orphan tool part(s) before save: ${sanitized.join(", ")}`
+      );
     }
 
     await this.save();
