@@ -4,7 +4,6 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useSettings } from "@/contexts/SettingsContext";
-import { useConfirm } from "@/contexts/DialogContext";
 import { SettingsOverlay } from "./SettingsOverlay";
 import type { SessionInfo } from "./tabs/SessionTab";
 export interface SettingsHotkeyProviderProps {
@@ -114,22 +113,20 @@ export function SettingsHotkeyProvider({
   const pathname = usePathname();
   const isHome = pathname === "/";
   const router = useRouter();
-  const confirm = useConfirm();
 
-  const handleExitGame = React.useCallback(async () => {
-    const confirmed = await confirm(
-      "Your progress is saved. You can resume from the home page.",
-      {
-        title: "Exit Game?",
-        confirmText: "Exit",
-        cancelText: "Cancel",
-      }
+  // Native confirm — SettingsHotkeyProvider mounts above DialogProvider in the
+  // tree, so useConfirm() isn't available here. window.confirm avoids the
+  // SSR/prerender error and is sufficient for a destructive game-exit prompt.
+  const handleExitGame = React.useCallback(() => {
+    if (typeof window === "undefined") return;
+    const confirmed = window.confirm(
+      "Exit Game?\n\nYour progress is saved. You can resume from the home page."
     );
     if (confirmed) {
       setIsOpen(false);
       router.push("/");
     }
-  }, [confirm, router]);
+  }, [router]);
   useHotkey(
     { key: "Escape", enabled: !disabled && !isOpen && !isHome },
     React.useCallback(() => openSettings(), [openSettings])
