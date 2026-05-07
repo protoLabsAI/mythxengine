@@ -550,8 +550,18 @@ export async function POST(req: Request) {
       `[/api/chat] Session: ${sessionId}, Phase: ${phase}, Tools: ${Object.keys(tools).length}, UIMessages: ${filteredUIMessages.length}, ModelMessages: ${modelMessages.length}`
     );
 
-    // Get the AI model
-    const model = getModel(undefined, "orchestrator");
+    // Dev-only escape hatch: chat-harness can pass `x-mythx-model-override`
+    // to test a specific model without changing the user's UI assignments.
+    // Honored only outside production so prod traffic always uses the
+    // resolver's choice.
+    const modelOverride =
+      process.env.NODE_ENV !== "production"
+        ? req.headers.get("x-mythx-model-override")?.trim() || undefined
+        : undefined;
+    if (modelOverride) {
+      console.log(`[/api/chat] model override (dev): ${modelOverride}`);
+    }
+    const model = getModel(modelOverride, "orchestrator");
 
     // Broadcast any client-side tool results (e.g. showDialogue responses) that
     // were resolved between requests. Joiners only see streaming events, so they'd
