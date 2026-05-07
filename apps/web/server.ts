@@ -73,15 +73,27 @@ import {
   startGameplayEventSink,
   createRewardReconciler,
 } from "@mythxengine/storage";
-import { join } from "path";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
 import { verifySessionToken } from "./src/lib/session-token";
 
-// Shared SQLite database
-const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
-const DB_PATH = process.env.MYTHX_DB_PATH || join(DATA_DIR, "mythx.db");
+// Shared SQLite database — single source of truth in
+// src/lib/data-paths.ts so the gameplay-events sink writer (here)
+// and the route handlers (readers) always agree on which file.
+//
+// We also stamp `RPG_MCP_DATA_DIR` from the resolved DATA_DIR so any
+// downstream package that uses its own resolution (e.g.
+// `packages/agents/src/config/connections-resolver.ts` reads
+// `llm-connections.json` from `$RPG_MCP_DATA_DIR/data` or
+// `cwd()/data`) lands on the same canonical path. Without this the
+// agents resolver would default to `apps/web/data/llm-connections.json`
+// from cwd-based, while sessions live at `<repo>/data/` — the same
+// dual-path bug that motivated #433/#436.
+import { DATA_DIR, DB_PATH } from "./src/lib/data-paths";
+if (!process.env.RPG_MCP_DATA_DIR) {
+  process.env.RPG_MCP_DATA_DIR = DATA_DIR;
+}
 import {
   type ExtendedWebSocket,
   type SessionConnections,
