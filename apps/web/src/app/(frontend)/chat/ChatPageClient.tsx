@@ -11,7 +11,7 @@ import { ChatPage } from "@/components/chat";
  */
 export function ChatPageClient() {
   return (
-    <GameSessionLayout preset="retro" frameVariant="simple">
+    <GameSessionLayout useSettings>
       <ChatPage />
     </GameSessionLayout>
   );

@@ -224,7 +224,7 @@ export default function WorldsClient() {
   }, [worlds, filters]);
 
   return (
-    <AppShell>
+    <AppShell useSettings>
       <AppBar
         breadcrumbs={[{ label: "Home", href: "/" }, { label: "Worlds" }]}
         actions={

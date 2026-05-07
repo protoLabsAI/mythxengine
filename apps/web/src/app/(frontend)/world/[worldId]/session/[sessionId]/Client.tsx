@@ -61,7 +61,7 @@ export default function GameSessionClient() {
   const { sessionId, worldId } = validated;
 
   return (
-    <GameSessionLayout preset="retro" frameVariant="simple" scanlines>
+    <GameSessionLayout useSettings>
       <EventBusProvider sessionId={sessionId}>
         <GameStateProvider sessionId={sessionId}>
           <SoloSessionContent sessionId={sessionId} worldId={worldId} />

@@ -56,7 +56,7 @@ export default function SoloSessionClient() {
   const { sessionId } = validated;
 
   return (
-    <GameSessionLayout preset="retro" frameVariant="simple" scanlines>
+    <GameSessionLayout useSettings>
       <EventBusProvider sessionId={sessionId}>
         <GameStateProvider sessionId={sessionId}>
           <SoloSessionContent sessionId={sessionId} />

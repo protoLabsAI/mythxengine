@@ -518,6 +518,18 @@ export function useSettings(): SettingsContextValue {
 }
 
 /**
+ * Non-throwing variant. Returns `null` when no SettingsProvider is
+ * in the tree — used by display-shell components (AppShell,
+ * GameSessionLayout) so vitest cases that render those without
+ * setting up a provider still work. Real pages always have the
+ * provider via `(frontend)/SettingsProviders.tsx`, so they get a
+ * populated value.
+ */
+export function useSettingsOptional(): SettingsContextValue | null {
+  return useContext(SettingsContext);
+}
+
+/**
  * Hook to access just the settings value (no actions)
  */
 export function useSettingsValue(): SettingsState {

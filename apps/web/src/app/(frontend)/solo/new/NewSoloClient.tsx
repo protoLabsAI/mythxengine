@@ -269,7 +269,7 @@ export default function NewSoloClient() {
   const isLastStep = state.step === 4;
 
   return (
-    <AppShell>
+    <AppShell useSettings>
       <AppBar
         breadcrumbs={[
           { label: "Home", href: "/" },

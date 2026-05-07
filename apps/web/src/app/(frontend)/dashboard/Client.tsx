@@ -213,7 +213,7 @@ export function DashboardClient() {
   const recentSession = sessions[0];
 
   return (
-    <AppShell>
+    <AppShell useSettings>
       <AppBar
         breadcrumbs={[{ label: "Home", href: "/" }, { label: "Dashboard" }]}
         actions={

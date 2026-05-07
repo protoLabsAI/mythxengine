@@ -30,12 +30,24 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useAppliedDisplaySettings } from "@/hooks/use-display-settings";
 import { GameViewport, viewportPresets } from "./GameViewport";
 import { ScreenFrame, type ScreenEffect } from "./ScreenFrame";
 
 export interface AppShellProps {
   /** Page content. Typically `<AppBar />` followed by the route's view. */
   children: ReactNode;
+  /**
+   * When true, the visual props (effect / scanlines / effectsEnabled
+   * / frameVariant / viewport size / centerOnPage) are read from
+   * `SettingsContext` via `useAppliedDisplaySettings()`. Other prop
+   * values are ignored when this is set. Default: false.
+   *
+   * Pages that want the user's Settings → Display choices to actually
+   * take effect should opt in. The marketing landing page and any
+   * branded / fixed-style page should keep the prop-driven path.
+   */
+  useSettings?: boolean;
   /**
    * CRT/vignette overlay. Defaults to "vignette" — subtle, doesn't
    * eat readability the way a full CRT bleed would. Sessions can
@@ -64,15 +76,54 @@ export interface AppShellProps {
 
 export function AppShell({
   children,
+  useSettings = false,
   effect = "vignette",
   scanlines = false,
   effectsEnabled = true,
   frameVariant = "simple",
   contentClassName,
 }: AppShellProps) {
+  if (useSettings) {
+    return (
+      <AppShellWithSettings contentClassName={contentClassName}>{children}</AppShellWithSettings>
+    );
+  }
+
   return (
     <GameViewport {...viewportPresets.retro} frameVariant={frameVariant}>
       <ScreenFrame effect={effect} scanlines={scanlines} effectsEnabled={effectsEnabled}>
+        <div className={cn("flex h-full w-full flex-col", contentClassName)}>{children}</div>
+      </ScreenFrame>
+    </GameViewport>
+  );
+}
+
+/**
+ * Settings-aware variant — separated so `useSettings` is only called
+ * when the parent opted in (the prop-driven path may be used in
+ * Storybook / non-provider contexts where the hook would throw).
+ */
+function AppShellWithSettings({
+  children,
+  contentClassName,
+}: {
+  children: ReactNode;
+  contentClassName?: string;
+}) {
+  const settingsProps = useAppliedDisplaySettings();
+  return (
+    <GameViewport
+      maxWidth={settingsProps.viewport.maxWidth}
+      maxHeight={settingsProps.viewport.maxHeight}
+      aspectRatio={settingsProps.viewport.aspectRatio}
+      frameVariant={settingsProps.viewport.frameVariant}
+      centerOnPage={settingsProps.viewport.centerOnPage}
+    >
+      <ScreenFrame
+        effect={settingsProps.screenFrame.effect}
+        scanlines={settingsProps.screenFrame.scanlines}
+        effectsEnabled={settingsProps.screenFrame.effectsEnabled}
+      >
         <div className={cn("flex h-full w-full flex-col", contentClassName)}>{children}</div>
       </ScreenFrame>
     </GameViewport>

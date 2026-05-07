@@ -197,7 +197,7 @@ export default function GeneratePageClient() {
       progress.phase !== "complete");
 
   return (
-    <AppShell>
+    <AppShell useSettings>
       <AppBar
         breadcrumbs={[
           { label: "Home", href: "/" },
