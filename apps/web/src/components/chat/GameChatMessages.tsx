@@ -135,7 +135,74 @@ function UserBubble({ content }: { content: string }) {
 
 // ─── Assistant Text ─────────────────────────────────────────────────────────
 
-function AssistantTextBubble({ content }: { content: string }) {
+function ThumbsWidget({
+  chatTurnId,
+  sessionId,
+}: {
+  chatTurnId: string;
+  sessionId: string | undefined;
+}) {
+  const [score, setScore] = React.useState<1 | -1 | 0>(0);
+
+  const handleRate = (newScore: 1 | -1) => {
+    const next = score === newScore ? 0 : newScore;
+    setScore(next);
+    fetch("/api/training/rate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rated_event_id: chatTurnId,
+        score: next,
+        sessionId,
+      }),
+    }).catch(() => {});
+  };
+
+  return (
+    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-100 mt-1 justify-end">
+      <button
+        type="button"
+        onClick={() => handleRate(1)}
+        className={cn(
+          "font-pixel text-[8px] px-1.5 py-0.5 border rounded-none transition-colors",
+          score === 1
+            ? "bg-[var(--success)] text-[var(--success-foreground)] border-[var(--success)]"
+            : "bg-transparent text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 hover:border-[var(--success)] hover:text-[var(--success)]"
+        )}
+        title="Good response"
+        aria-label="Thumbs up"
+        aria-pressed={score === 1}
+      >
+        ▲
+      </button>
+      <button
+        type="button"
+        onClick={() => handleRate(-1)}
+        className={cn(
+          "font-pixel text-[8px] px-1.5 py-0.5 border rounded-none transition-colors",
+          score === -1
+            ? "bg-[var(--destructive)] text-[var(--destructive-foreground)] border-[var(--destructive)]"
+            : "bg-transparent text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 hover:border-[var(--destructive)] hover:text-[var(--destructive)]"
+        )}
+        title="Poor response"
+        aria-label="Thumbs down"
+        aria-pressed={score === -1}
+      >
+        ▼
+      </button>
+    </div>
+  );
+}
+
+function AssistantTextBubble({
+  content,
+  chatTurnId,
+  sessionId,
+}: {
+  content: string;
+  chatTurnId?: string;
+  sessionId?: string;
+}) {
   if (!content.trim()) return null;
 
   return (
@@ -144,7 +211,7 @@ function AssistantTextBubble({ content }: { content: string }) {
       animate={{ opacity: 1, y: 0 }}
       className="flex justify-start"
     >
-      <div className="max-w-[85%] border-2 border-[var(--accent)]/30 bg-[var(--surface-elevated)] rounded-none">
+      <div className="max-w-[85%] border-2 border-[var(--accent)]/30 bg-[var(--surface-elevated)] rounded-none group">
         <div
           className={cn(
             typo.label,
@@ -178,6 +245,9 @@ function AssistantTextBubble({ content }: { content: string }) {
           >
             <ReactMarkdown>{content}</ReactMarkdown>
           </div>
+          {chatTurnId && (
+            <ThumbsWidget chatTurnId={chatTurnId} sessionId={sessionId} />
+          )}
         </div>
       </div>
     </PixelMotion>
