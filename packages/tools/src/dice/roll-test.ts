@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   defineSharedTool,
   DIFFICULTY,
+  type Character,
   type Modifier,
   type Position,
   type EffectLevel,
@@ -132,7 +133,23 @@ export const rollTestTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    const character = session.characters[input.characterId];
+    // Resolve characterId: the schema asks for the UUID, but agents
+    // routinely pass the character's display name instead. Fall back
+    // to a case-insensitive name match before throwing — the mistake
+    // is consistent enough that hard-failing wastes a turn round-trip
+    // and the agent keeps re-trying with the same wrong arg.
+    const characters = session.characters ?? {};
+    let character: Character | undefined = characters[input.characterId];
+    if (!character) {
+      const lookup = input.characterId.trim().toLowerCase();
+      const matches = Object.values(characters).filter((c) => c.name.toLowerCase() === lookup);
+      if (matches.length > 1) {
+        throw new Error(
+          `Ambiguous character name "${input.characterId}" matches ${matches.length} characters; pass the character UUID instead.`
+        );
+      }
+      character = matches[0];
+    }
     if (!character) {
       throw new Error(`Character not found: ${input.characterId}`);
     }

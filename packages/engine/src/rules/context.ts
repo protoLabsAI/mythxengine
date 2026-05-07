@@ -166,18 +166,23 @@ export function getVulnerabilityMultiplier(ctx: RulesContext): number {
 }
 
 /**
- * Check if this is a roll-under system
+ * Check if this is a roll-under system.
+ * Defensive: a malformed RulesContext (missing `mechanics`) returns
+ * the default-system answer (false) instead of crashing — see
+ * docs/audits/chat-flow-audit.md and the chat-harness battle-test
+ * that surfaced this with a "Cannot read properties of undefined
+ * (reading 'rollUnder')" stack from the chat agent.
  */
 export function isRollUnder(ctx: RulesContext): boolean {
-  return ctx.rules.mechanics.rollUnder?.enabled ?? false;
+  return ctx.rules?.mechanics?.rollUnder?.enabled ?? false;
 }
 
 /**
- * Get the dice to use for tests (d20 or d100 for roll-under)
+ * Get the dice to use for tests (d20 or d100 for roll-under).
+ * Defensive against partial RulesContext (see `isRollUnder`).
  */
 export function getTestDice(ctx: RulesContext): string {
-  if (ctx.rules.mechanics.rollUnder?.enabled) {
-    return ctx.rules.mechanics.rollUnder.dice;
-  }
-  return "d20";
+  return ctx.rules?.mechanics?.rollUnder?.enabled
+    ? (ctx.rules.mechanics.rollUnder.dice ?? "d20")
+    : "d20";
 }

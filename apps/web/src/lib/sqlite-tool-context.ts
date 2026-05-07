@@ -23,6 +23,7 @@ import {
   ActManager,
 } from "@mythxengine/storage";
 import type { Database } from "bun:sqlite";
+import { getDefaultRulesContext } from "@mythxengine/engine";
 import { getEventBus } from "../server/eventBus";
 import { DB_PATH, DATA_DIR } from "./data-paths";
 
@@ -131,11 +132,17 @@ function createEventBusAdapter(): IEventBus {
 }
 
 /**
- * Default rules getter (returns empty rules)
+ * Default rules getter — returns the engine's full default
+ * `RulesContext` so consumers like `roll_test` can read
+ * `rules.mechanics.criticals` etc. without null-checking. The
+ * previous implementation returned `{ rules: {} }` (empty) which
+ * crashed every roll with "Cannot read properties of undefined
+ * (reading 'rollUnder')" once the engine looked at mechanics.
+ *
+ * Sessions whose world pack carries its own `rules` block can pass
+ * a custom `getRules` via `createSqliteToolContext({ getRules })`.
  */
-const defaultGetRules: GetRulesFunction = async () => ({
-  rules: {},
-});
+const defaultGetRules: GetRulesFunction = async () => getDefaultRulesContext();
 
 /**
  * Create a ToolContext backed by SQLite
