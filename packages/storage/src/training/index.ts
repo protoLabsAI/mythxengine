@@ -30,6 +30,7 @@ export {
   insertGameplayEvent,
   listGameplayEventsBySession,
   listGameplayEventsByType,
+  getLatestEventByTurn,
   markEventUndone,
   markEventCausedCrash,
   markEventThumbed,
