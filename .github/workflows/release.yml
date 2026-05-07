@@ -1,0 +1,57 @@
+name: Release Notes
+
+# Triggered on tag push (alongside build-desktop.yml). Generates polished
+# release notes via the proto-labs gateway and posts to Discord.
+# Build artifacts (signed/notarized .dmg) are produced separately by
+# build-desktop.yml, which creates the GH release as a draft.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version + previous tag
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PREV="$(git tag --sort=-creatordate | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -v "^${TAG}$" | head -n1 || true)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prev=$PREV" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for draft release to exist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # build-desktop.yml runs in parallel and creates the release as a
+          # draft once tauri-action finishes. Poll until it shows up.
+          for i in $(seq 1 60); do
+            if gh release view "${{ steps.ver.outputs.tag }}" --json tagName >/dev/null 2>&1; then
+              echo "Release exists."
+              exit 0
+            fi
+            echo "Waiting for release... (attempt $i/60)"
+            sleep 30
+          done
+          echo "::warning::Release not found after waiting. Will continue and let release-tools handle it."
+
+      - name: Generate + post release notes
+        uses: protoLabsAI/release-tools@v1
+        continue-on-error: true
+        with:
+          version: ${{ steps.ver.outputs.tag }}
+          previous-version: ${{ steps.ver.outputs.prev }}
+        env:
+          GATEWAY_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
