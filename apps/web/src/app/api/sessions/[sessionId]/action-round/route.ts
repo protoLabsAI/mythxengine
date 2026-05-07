@@ -69,14 +69,28 @@ interface ActionRound {
 
 // Use process-level storage to survive Next.js module re-evaluations
 const ROUNDS_KEY = "__rpg_action_rounds__";
-const globalStore = process as unknown as Record<string, Map<string, ActionRound> | undefined>;
+const CANCELLED_KEY = "__rpg_cancelled_rounds__";
+const globalStore = process as unknown as Record<
+  string,
+  Map<string, ActionRound> | Map<string, number> | undefined
+>;
 
 function getActiveRounds(): Map<string, ActionRound> {
   if (!globalStore[ROUNDS_KEY]) {
     globalStore[ROUNDS_KEY] = new Map();
   }
-  return globalStore[ROUNDS_KEY];
+  return globalStore[ROUNDS_KEY] as Map<string, ActionRound>;
 }
+
+/** Tracks recently cancelled sessions (sessionId → timestamp) for rehydration recovery */
+function getCancelledSessions(): Map<string, number> {
+  if (!globalStore[CANCELLED_KEY]) {
+    globalStore[CANCELLED_KEY] = new Map();
+  }
+  return globalStore[CANCELLED_KEY] as Map<string, number>;
+}
+
+const CANCELLED_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 // ── Validation Schemas ───────────────────────────────────────────────────────
 
@@ -104,7 +118,15 @@ const SubmitActionSchema = z.object({
   optionId: z.string().optional(),
 });
 
-const ActionBodySchema = z.discriminatedUnion("action", [StartRoundSchema, SubmitActionSchema]);
+const CancelRoundSchema = z.object({
+  action: z.literal("cancel"),
+});
+
+const ActionBodySchema = z.discriminatedUnion("action", [
+  StartRoundSchema,
+  SubmitActionSchema,
+  CancelRoundSchema,
+]);
 
 // ── POST Handler ─────────────────────────────────────────────────────────────
 
@@ -134,6 +156,11 @@ export async function POST(
       const auth = await requireHost(request, sessionId);
       if ("response" in auth) return auth.response;
       return handleStartRound(sessionId, data);
+    } else if (data.action === "cancel") {
+      // Any session member can cancel (e.g., host clicking Stop)
+      const auth = await requireSession(request, sessionId);
+      if ("response" in auth) return auth.response;
+      return handleCancelRound(sessionId);
     } else {
       // Any session player can submit their action
       const auth = await requireSession(request, sessionId);
@@ -162,7 +189,11 @@ export async function GET(
 
   const round = getActiveRounds().get(sessionId);
   if (!round) {
-    return NextResponse.json({ active: false });
+    // Check if this session had a round recently cancelled (for rehydration recovery)
+    const cancelledAt = getCancelledSessions().get(sessionId);
+    const wasCancelled =
+      cancelledAt !== undefined && Date.now() - cancelledAt < CANCELLED_TTL_MS;
+    return NextResponse.json({ active: false, wasCancelled });
   }
 
   // Build submitted list for UI badges (non-complete rounds only show who submitted, not what)
@@ -216,6 +247,9 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
       );
     }
   }
+
+  // Clear any stale "cancelled" flag so the new round starts fresh
+  getCancelledSessions().delete(sessionId);
 
   // Read session to get player list
   const sessionManager = getSessionManager();
@@ -335,6 +369,27 @@ async function handleStartRound(sessionId: string, data: z.infer<typeof StartRou
     aiPlayers: aiPlayers.length,
     humanPlayers: humanPlayers.length,
   });
+}
+
+// ── Cancel Round Logic ───────────────────────────────────────────────────────
+
+function handleCancelRound(sessionId: string) {
+  const activeRounds = getActiveRounds();
+  const round = activeRounds.get(sessionId);
+
+  if (round) {
+    // Clear timeout to prevent auto-resolution after cancel
+    if (round.timeoutHandle !== undefined) {
+      clearTimeout(round.timeoutHandle);
+      round.timeoutHandle = undefined;
+    }
+    activeRounds.delete(sessionId);
+  }
+
+  // Mark session as recently cancelled for rehydration recovery
+  getCancelledSessions().set(sessionId, Date.now());
+
+  return NextResponse.json({ cancelled: true });
 }
 
 // ── Submit Action Logic ──────────────────────────────────────────────────────
