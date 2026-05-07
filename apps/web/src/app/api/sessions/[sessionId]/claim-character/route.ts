@@ -113,7 +113,7 @@ export async function POST(
       },
       conditions: [],
       flags: [],
-      skills: {},
+      skills: [],
       specialAbilities: [],
       equipment: { worn: {}, carried: [] },
       personality: {},

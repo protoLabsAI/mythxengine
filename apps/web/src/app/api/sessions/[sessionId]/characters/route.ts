@@ -178,7 +178,13 @@ export async function POST(
       },
       conditions: [],
       flags: [],
-      skills: {},
+      // Engine's resolveTest does `character.skills.find(...)`; an
+      // empty object would crash with `skills.find is not a function`
+      // every time the AI rolls a skill check (battle-tested via
+      // chat-harness — see scripts/chat-harness.ts trace inspection).
+      // Archetype-driven skill seeding is a follow-up; defaulting to
+      // [] just unblocks rolls.
+      skills: [],
       specialAbilities: [],
       equipment: { worn: {}, carried: [] },
       personality: {},
