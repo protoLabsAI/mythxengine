@@ -203,6 +203,9 @@ importers:
       '@mythxengine/prompts':
         specifier: workspace:*
         version: link:../../packages/prompts
+      '@mythxengine/rulebook':
+        specifier: workspace:*
+        version: link:../../packages/rulebook
       '@mythxengine/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -566,6 +569,31 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
+        version: 2.1.9(@types/node@22.19.11)(@vitest/browser@4.0.18(bufferutil@4.1.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(utf-8-validate@6.0.6)(vite@6.4.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.32.0)(sass@1.77.4)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))(vitest@4.0.18))(jsdom@29.0.0)(lightningcss@1.32.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(sass@1.77.4)(terser@5.46.0)
+
+  packages/rulebook:
+    dependencies:
+      '@mythxengine/types':
+        specifier: workspace:*
+        version: link:../types
+      '@mythxengine/worlds':
+        specifier: workspace:*
+        version: link:../worlds
+      zod:
+        specifier: ^3.23.0
+        version: 3.25.76
+    devDependencies:
+      '@types/node':
+        specifier: ^22
+        version: 22.19.11
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@2.6.1)(postcss@8.5.6)(tsx@4.21.0)(typescript@5.9.3)(yaml@2.8.2)
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
         version: 2.1.9(@types/node@22.19.11)(@vitest/browser@4.0.18(bufferutil@4.1.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(utf-8-validate@6.0.6)(vite@6.4.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.32.0)(sass@1.77.4)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))(vitest@4.0.18))(jsdom@29.0.0)(lightningcss@1.32.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(sass@1.77.4)(terser@5.46.0)
 
   packages/storage:

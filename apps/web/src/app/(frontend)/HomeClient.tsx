@@ -19,6 +19,13 @@ export function HomeClient() {
       href: "/play",
       transitionStyle: "scanline",
     },
+    {
+      id: "rulebook",
+      label: "RULEBOOK",
+      description: "Learn how the game plays",
+      href: "/rulebook",
+      transitionStyle: "fade",
+    },
     ...(flags.dev
       ? [
           {
