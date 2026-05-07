@@ -73,6 +73,17 @@ export interface BusEvent<T = unknown> {
   };
   /** If set, only these players should see this event (client-side filtering) */
   targetPlayerIds?: string[];
+  /**
+   * Free-form correlation metadata. The gameplay-events sink reads
+   * `meta.causedBy` to populate `gameplay_events.turn_id`, grouping
+   * tool emits under the parent chat turn — see
+   * `packages/storage/src/training/sink.ts:166`.
+   */
+  meta?: {
+    causedBy?: string;
+    sequence?: number;
+    version?: number;
+  };
 }
 
 /**
@@ -165,6 +176,18 @@ export interface ToolContext {
   worldMedia?: IWorldMediaManager;
   /** Session media storage (optional — for runtime image saves) */
   sessionMedia?: ISessionMediaManager;
+  /**
+   * Current chat turn ID — when set by the chat route, every tool that
+   * publishes a BusEvent should pass this as `meta.causedBy` so the
+   * gameplay-events sink can group the resulting row under the same
+   * `turn_id` as the parent `chat_turn_started` row. Without this,
+   * events emitted from tools (e.g. SCENE_FRAMED from frame_scene)
+   * land in `gameplay_events` with `turn_id = NULL` and the
+   * training-export pipeline can't reconstruct what happened in that
+   * turn. Optional because non-chat callers (MCP server, agent
+   * scripts) don't have a turn concept.
+   */
+  currentTurnId?: string;
   /** Optional callback for image generation tracing (Langfuse, logging, etc.) */
   onImageGenerated?: (meta: {
     type: "portrait" | "scene" | "item";

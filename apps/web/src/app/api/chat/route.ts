@@ -655,6 +655,12 @@ export async function POST(req: Request) {
     // The system-prompt hash partitions the dataset by prompt version
     // so a future prompt change doesn't invalidate prior data.
     const trainingTurnId = randomUUID();
+    // Stamp the toolContext so any tool that emits a BusEvent (e.g.
+    // frame_scene → SCENE_FRAMED, future emit sites) can pass
+    // `meta.causedBy = trainingTurnId` and group its row under this
+    // turn in `gameplay_events`. See ToolContext.currentTurnId in
+    // packages/types/src/tools/shared.ts.
+    toolContext.currentTurnId = trainingTurnId;
     const systemPromptHash = `sha256:${createHash("sha256")
       .update(systemMessages.map((m) => (typeof m === "string" ? m : JSON.stringify(m))).join("\n"))
       .digest("hex")
