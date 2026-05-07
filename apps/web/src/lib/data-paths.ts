@@ -30,15 +30,19 @@ import { existsSync } from "fs";
 
 function findRepoRoot(): string | null {
   let dir = process.cwd();
-  for (let i = 0; i < 5; i++) {
+  // Walk parents until we hit the filesystem root. The previous fixed
+  // 5-iteration cap silently missed the monorepo root when scripts ran
+  // from a deeply nested cwd (e.g. apps/web/src/components/.../*) — by
+  // the time the loop exhausted we'd return null and silently fall
+  // through to `cwd()/data` instead of `<root>/data`.
+  for (;;) {
     if (existsSync(join(dir, "pnpm-workspace.yaml")) || existsSync(join(dir, "turbo.json"))) {
       return dir;
     }
     const parent = resolve(dir, "..");
-    if (parent === dir) break;
+    if (parent === dir) return null; // hit filesystem root, no marker found
     dir = parent;
   }
-  return null;
 }
 
 const repoRoot = findRepoRoot();
