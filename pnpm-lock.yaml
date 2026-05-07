@@ -188,6 +188,9 @@ importers:
       '@mythxengine/agents':
         specifier: workspace:*
         version: link:../../packages/agents
+      '@mythxengine/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@mythxengine/license-kit':
         specifier: workspace:*
         version: link:../../packages/license-kit
