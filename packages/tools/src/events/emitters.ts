@@ -178,13 +178,16 @@ export function emitCharacterUpdated(
       stress?: { current: number; max: number };
     };
   },
-  toolId: string
+  toolId: string,
+  /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */
+  causedBy?: string
 ): void {
   const channel = GameChannels.character(sessionId);
   const event = createEvent(EventTypes.CHARACTER_UPDATED, channel, payload, {
     sessionId,
     sourceType: "tool",
     sourceId: toolId,
+    causedBy,
   });
   eventBus.publish(channel, event);
 }

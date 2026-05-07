@@ -34,6 +34,9 @@ export interface ClockTickResult {
  * @param eventBus - Event bus for emitting clock events
  * @param sessionId - Session ID for events
  * @param source - Source tool for events
+ * @param causedBy - Optional chat-turn id (`ctx.currentTurnId`) so the
+ *   gameplay-events sink groups the resulting `clock_ticked` rows under
+ *   the parent chat turn.
  * @returns Array of tick results, or undefined if no ticking occurred
  */
 export function autoTickClocks(
@@ -42,7 +45,8 @@ export function autoTickClocks(
   clockIds: string[] | undefined,
   eventBus: IEventBus,
   sessionId: string,
-  source: string
+  source: string,
+  causedBy?: string
 ): ClockTickResult[] | undefined {
   // Check if outcome warrants ticking
   if (!outcomeShouldTickClock(outcome)) {
@@ -117,7 +121,8 @@ export function autoTickClocks(
           autoTicked: true,
           triggerOutcome: outcome,
         },
-        source
+        source,
+        causedBy
       );
 
       results.push({
@@ -168,7 +173,8 @@ export function autoTickClocks(
           autoTicked: true,
           triggerOutcome: outcome,
         },
-        source
+        source,
+        causedBy
       );
 
       results.push({

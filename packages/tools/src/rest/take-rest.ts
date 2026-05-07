@@ -141,7 +141,8 @@ export const takeRestTool = defineSharedTool({
         durationHours: config.durationHours,
         results,
       },
-      "take_rest"
+      "take_rest",
+      ctx.currentTurnId
     );
 
     // Sync each character into the party sidebar — rest changes hp,
@@ -156,7 +157,8 @@ export const takeRestTool = defineSharedTool({
         character,
         session,
         { restType: input.restType },
-        "take_rest"
+        "take_rest",
+        ctx.currentTurnId
       );
     }
 

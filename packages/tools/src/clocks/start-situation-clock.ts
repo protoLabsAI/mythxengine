@@ -165,7 +165,8 @@ export const startSituationClockTool = defineSharedTool({
         doom: clock.doom,
         situationId: input.situationId,
       },
-      "start_situation_clock"
+      "start_situation_clock",
+      ctx.currentTurnId
     );
 
     return {

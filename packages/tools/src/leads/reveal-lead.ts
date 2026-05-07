@@ -117,7 +117,8 @@ export const revealLeadTool = defineSharedTool({
         targetSituationId: lead.targetSituationId,
         discoveryMethod: input.discoveryMethod,
       },
-      "reveal_lead"
+      "reveal_lead",
+      ctx.currentTurnId
     );
 
     return {

@@ -255,7 +255,8 @@ export const rollTestTool = defineSharedTool({
       input.autoTickClockIds,
       ctx.eventBus,
       input.sessionId,
-      "roll_test"
+      "roll_test",
+      ctx.currentTurnId
     );
 
     // Save session again if clocks were ticked

@@ -158,7 +158,8 @@ export const startCombatTool = defineSharedTool({
         characterIds: input.characterIds,
         enemyIds: allEnemyIds,
       },
-      "start_combat"
+      "start_combat",
+      ctx.currentTurnId
     );
 
     return {

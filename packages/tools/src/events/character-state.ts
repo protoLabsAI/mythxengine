@@ -52,7 +52,9 @@ export function emitCharacterUpdatedFor(
   character: CharacterLike,
   session: SessionLike,
   changes: Record<string, unknown>,
-  toolId: string
+  toolId: string,
+  /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */
+  causedBy?: string
 ): void {
   const isPlayer = Object.values(session.players ?? {}).some((p) => p.characterId === character.id);
   emitCharacterUpdated(
@@ -74,7 +76,8 @@ export function emitCharacterUpdatedFor(
           : undefined,
       },
     },
-    toolId
+    toolId,
+    causedBy
   );
 }
 

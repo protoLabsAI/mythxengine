@@ -107,7 +107,8 @@ export const nextTurnTool = defineSharedTool({
         currentTurnId: session.combat.currentTurnId,
         currentTurnName: currentCombatant?.name ?? session.combat.currentTurnId,
       },
-      "next_turn"
+      "next_turn",
+      ctx.currentTurnId
     );
 
     return {
