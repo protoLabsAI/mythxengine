@@ -1,13 +1,13 @@
 name: Release Notes
 
-# Triggered on tag push (alongside build-desktop.yml). Generates polished
-# release notes via the proto-labs gateway and posts to Discord.
+# Triggered on `release-v*` tag push (alongside build-desktop.yml). Generates
+# polished release notes via the proto-labs gateway and posts to Discord.
 # Build artifacts (signed/notarized .dmg) are produced separately by
 # build-desktop.yml, which creates the GH release as a draft.
 
 on:
   push:
-    tags: ["v*.*.*"]
+    tags: ["release-v*.*.*"]
 
 permissions:
   contents: write
@@ -24,31 +24,34 @@ jobs:
         id: ver
         run: |
           TAG="${GITHUB_REF_NAME}"
-          # Pick the previous semver tag by version order, not creation date —
-          # a hotfix tag created later but with a lower version must NOT be
-          # treated as the predecessor of a higher-version release.
-          #
-          # Uses `sort -V` for true semver ordering (string compare via awk
-          # would mis-rank v0.10.0 vs v0.9.0). `grep -B1 ${TAG}` then prints
-          # the immediate predecessor in that sorted list. If TAG is the
-          # very first release, `grep -B1` outputs only TAG itself, so we
-          # clear PREV to an empty string.
-          SORTED="$(git tag --list 'v*.*.*' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+          # Strip the `release-` prefix when handing off to release-tools —
+          # its prompts and links want the bare `vX.Y.Z`. Internally we keep
+          # the full tag for `gh release view` lookups.
+          BARE="${TAG#release-}"
+          # Pick the previous release tag by semver order, not creation date.
+          # `sort -V` handles the embedded `release-v` prefix correctly.
+          SORTED="$(git tag --list 'release-v*.*.*' \
+            | grep -E '^release-v[0-9]+\.[0-9]+\.[0-9]+$' \
             | sort -V)"
-          PREV="$(printf '%s\n' "$SORTED" | grep -B1 "^${TAG}$" | head -n1)"
-          if [ "$PREV" = "$TAG" ]; then PREV=""; fi
+          PREV_FULL="$(printf '%s\n' "$SORTED" | grep -B1 "^${TAG}$" | head -n1)"
+          if [ "$PREV_FULL" = "$TAG" ] || [ -z "$PREV_FULL" ]; then
+            PREV_BARE=""
+          else
+            PREV_BARE="${PREV_FULL#release-}"
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "prev=$PREV" >> "$GITHUB_OUTPUT"
+          echo "bare=$BARE" >> "$GITHUB_OUTPUT"
+          echo "prev=$PREV_BARE" >> "$GITHUB_OUTPUT"
 
       - name: Wait for draft release to exist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
         run: |
           # build-desktop.yml runs in parallel and creates the release as a
           # draft once tauri-action finishes. Poll until it shows up.
           for i in $(seq 1 60); do
-            if gh release view "${{ steps.ver.outputs.tag }}" --json tagName >/dev/null 2>&1; then
+            if gh release view "$TAG" --json tagName >/dev/null 2>&1; then
               echo "Release exists."
               exit 0
             fi
@@ -58,15 +61,13 @@ jobs:
           echo "::warning::Release not found after waiting. Will continue and let release-tools handle it."
 
       - name: Generate + post release notes
-        # Skip when there's no predecessor tag (first-ever release) — the
-        # release-tools action diff requires both endpoints. Build artifacts
-        # still ship via build-desktop.yml; only the polished notes step is
-        # gated here.
+        # Skip when there's no predecessor (first-ever release) — release-tools
+        # needs both endpoints for the diff.
         if: steps.ver.outputs.prev != ''
         uses: protoLabsAI/release-tools@v1
         continue-on-error: true
         with:
-          version: ${{ steps.ver.outputs.tag }}
+          version: ${{ steps.ver.outputs.bare }}
           previous-version: ${{ steps.ver.outputs.prev }}
         env:
           GATEWAY_API_KEY: ${{ secrets.OPENAI_API_KEY }}
