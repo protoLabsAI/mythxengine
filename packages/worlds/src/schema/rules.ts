@@ -164,13 +164,36 @@ export const AdvantageConfigSchema = z.object({
 export type AdvantageConfig = z.infer<typeof AdvantageConfigSchema>;
 
 /**
- * Outcome thresholds for the five-tier system
+ * Outcome thresholds — base shape (without ordering refinement).
+ *
+ * Kept as a plain `ZodObject` so callers can still apply `.partial()` to
+ * it inside the larger MechanicsConfig (Zod's `.partial()` is only
+ * available on `ZodObject`, not `ZodEffects`). The refined version
+ * below is the one to use when validating a fully-specified config at
+ * the world-input boundary.
  */
-export const OutcomeThresholdsConfigSchema = z.object({
+const OutcomeThresholdsConfigBaseSchema = z.object({
   criticalSuccess: z.number().int(),
   success: z.number().int(),
   partial: z.number().int(),
 });
+
+/**
+ * Outcome thresholds for the five-tier system.
+ *
+ * Order matters: a margin >= criticalSuccess is a crit, >= success is a
+ * full success, >= partial is a partial, otherwise failure. If the
+ * inequalities aren't strictly descending (criticalSuccess >= success
+ * >= partial) the resolver short-circuits in the wrong tier and the
+ * five-tier ladder collapses, so we reject inverted ladders here.
+ */
+export const OutcomeThresholdsConfigSchema = OutcomeThresholdsConfigBaseSchema.refine(
+  ({ criticalSuccess, success, partial }) => criticalSuccess >= success && success >= partial,
+  {
+    message: "Thresholds must satisfy criticalSuccess >= success >= partial",
+    path: ["criticalSuccess"],
+  }
+);
 
 export type OutcomeThresholdsConfig = z.infer<typeof OutcomeThresholdsConfigSchema>;
 
@@ -218,7 +241,11 @@ export const MechanicsConfigSchema = z.object({
   advantage: AdvantageConfigSchema.partial().optional(),
   resistanceMultiplier: z.number().positive().optional(),
   vulnerabilityMultiplier: z.number().positive().optional(),
-  outcomeThresholds: OutcomeThresholdsConfigSchema.partial().optional(),
+  // Partial thresholds skip the ordering refinement (a partial override
+  // gets merged with ordered defaults at resolve time, so the merged
+  // result stays well-formed). Fully-specified threshold objects should
+  // still validate via `OutcomeThresholdsConfigSchema` directly.
+  outcomeThresholds: OutcomeThresholdsConfigBaseSchema.partial().optional(),
   stressConfig: StressConfigSchema.partial().optional(),
   equipmentParsing: EquipmentParsingConfigSchema.partial().optional(),
 });

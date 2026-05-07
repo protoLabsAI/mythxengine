@@ -5,6 +5,12 @@
  */
 
 import type { GameTime, Deadline } from "@mythxengine/types";
+import { advanceGameTime, createInitialGameTime } from "@mythxengine/types";
+
+// Re-export the GameTime constructors/transitions from types so consumers
+// can pull every time helper from `@mythxengine/engine` (single import
+// surface; matches the audit's "pick one origin" rule for time math).
+export { advanceGameTime, createInitialGameTime };
 
 /**
  * Total minutes in a game day
@@ -54,11 +60,15 @@ export function minutesUntil(current: GameTime, target: GameTime): number {
 
 /**
  * Format a duration in minutes as a human-readable string
- * (e.g. "2 hours 30 minutes", "expired", "now").
+ * (e.g. "2 hours 30 minutes", "expired").
+ *
+ * The 0-minute boundary is treated as expired, matching
+ * {@link getTimeUntil} / {@link formatTimeRemaining} and the
+ * deadline-fire predicate used by `advance_time` (which fires
+ * deadlines on `compareGameTime(...) >= 0`).
  */
 export function formatDuration(minutes: number): string {
-  if (minutes < 0) return "expired";
-  if (minutes === 0) return "now";
+  if (minutes <= 0) return "expired";
 
   const hours = Math.floor(minutes / 60);
   const mins = minutes % 60;

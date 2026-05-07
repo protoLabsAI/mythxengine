@@ -255,8 +255,7 @@ describe("executeFlashback", () => {
     const result = executeFlashback({ character });
 
     expect(result.stressCost).toBe(BASE_STRESS.flashbackCost);
-    expect(result.stressCost).toBe(2);
-    expect(result.newStress).toBe(2);
+    expect(result.newStress).toBe(BASE_STRESS.flashbackCost);
   });
 
   it("honors a world-supplied flashbackCost override", () => {

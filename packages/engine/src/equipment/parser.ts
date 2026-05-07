@@ -4,7 +4,7 @@
  * Pure functions for parsing weapon and armor strings into structured objects.
  */
 
-import type { AbilityName, Weapon } from "@mythxengine/types";
+import type { Weapon } from "@mythxengine/types";
 import { BASE_EQUIPMENT_PARSING } from "@mythxengine/types";
 
 /**
@@ -21,18 +21,22 @@ export interface ParsedArmor {
  * The keyword sets and defaults are world-overridable via
  * `MechanicsConfig.equipmentParsing`. Use {@link getWeaponParseOptions}
  * to derive these from a {@link RulesContext}.
+ *
+ * Ability ids are typed as `string` (not the legacy `AbilityName` core
+ * union) so worlds with custom abilities — e.g. `"INT"`, `"SPD"`,
+ * `"STRESS"` — can declare them as weapon defaults / keyword targets.
  */
 export interface WeaponParseOptions {
-  /** Default ability for melee weapons when none is explicit */
-  defaultAbility?: AbilityName;
-  /** Default ability for ranged weapons when none is explicit */
-  defaultRangedAbility?: AbilityName;
+  /** Default ability id for melee weapons when none is explicit */
+  defaultAbility?: string;
+  /** Default ability id for ranged weapons when none is explicit */
+  defaultRangedAbility?: string;
   /** Default damage if none can be parsed */
   defaultDamage?: string;
   /** Property keywords flagging a ranged weapon */
   rangedKeywords?: string[];
   /** Property word → ability id mapping for explicit ability overrides */
-  abilityKeywords?: Record<string, AbilityName>;
+  abilityKeywords?: Record<string, string>;
 }
 
 /**
@@ -51,15 +55,12 @@ export interface WeaponParseOptions {
  * @returns Parsed Weapon object
  */
 export function parseWeaponString(weaponStr: string, options: WeaponParseOptions = {}): Weapon {
-  const defaultAbility =
-    options.defaultAbility ?? (BASE_EQUIPMENT_PARSING.defaultMeleeAbility as AbilityName);
+  const defaultAbility = options.defaultAbility ?? BASE_EQUIPMENT_PARSING.defaultMeleeAbility;
   const defaultRangedAbility =
-    options.defaultRangedAbility ?? (BASE_EQUIPMENT_PARSING.defaultRangedAbility as AbilityName);
+    options.defaultRangedAbility ?? BASE_EQUIPMENT_PARSING.defaultRangedAbility;
   const defaultDamage = options.defaultDamage ?? BASE_EQUIPMENT_PARSING.defaultDamage;
   const rangedKeywords = options.rangedKeywords ?? BASE_EQUIPMENT_PARSING.rangedKeywords;
-  const abilityKeywords =
-    options.abilityKeywords ??
-    (BASE_EQUIPMENT_PARSING.abilityKeywords as Record<string, AbilityName>);
+  const abilityKeywords = options.abilityKeywords ?? BASE_EQUIPMENT_PARSING.abilityKeywords;
 
   // Trim whitespace
   const trimmed = weaponStr.trim();
@@ -96,7 +97,7 @@ export function parseWeaponString(weaponStr: string, options: WeaponParseOptions
   }
 
   // Check for explicit ability override first
-  let explicitAbility: AbilityName | null = null;
+  let explicitAbility: string | null = null;
   for (const prop of props) {
     const abilityMatch = abilityKeywords[prop];
     if (abilityMatch) {
@@ -106,7 +107,7 @@ export function parseWeaponString(weaponStr: string, options: WeaponParseOptions
   }
 
   // Determine final ability: explicit > ranged inference > default
-  let ability: AbilityName;
+  let ability: string;
   if (explicitAbility) {
     ability = explicitAbility;
   } else {

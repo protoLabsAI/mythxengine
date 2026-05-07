@@ -11,7 +11,6 @@ import {
   type CriticalsConfig,
   type DamageConfig,
   type AbilityDefinition,
-  type AbilityName,
   type WorldRulesConfig,
   resolveRules,
   validateRulesConfig,
@@ -205,15 +204,16 @@ export function getTestDice(ctx: RulesContext): string {
 /**
  * Build {@link WeaponParseOptions} from a rules context. Use this when
  * calling the equipment parser so worlds can override keyword sets and
- * defaults via `MechanicsConfig.equipmentParsing`.
+ * defaults via `MechanicsConfig.equipmentParsing`. Ability ids stay as
+ * `string` end-to-end so worlds with custom abilities work correctly.
  */
 export function getWeaponParseOptions(ctx: RulesContext): WeaponParseOptions {
   const cfg = ctx.rules.mechanics.equipmentParsing;
   return {
     rangedKeywords: cfg.rangedKeywords,
-    abilityKeywords: cfg.abilityKeywords as Record<string, AbilityName>,
-    defaultAbility: cfg.defaultMeleeAbility as AbilityName,
-    defaultRangedAbility: cfg.defaultRangedAbility as AbilityName,
+    abilityKeywords: cfg.abilityKeywords,
+    defaultAbility: cfg.defaultMeleeAbility,
+    defaultRangedAbility: cfg.defaultRangedAbility,
     defaultDamage: cfg.defaultDamage,
   };
 }

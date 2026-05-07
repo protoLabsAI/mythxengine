@@ -277,26 +277,23 @@ with one canonical answer.
 ### 1.3 Roll-under vs. roll-over
 
 - **Canonical source:**
-  `packages/types/src/rules/mechanics.ts:61-70`
-  (`RollUnderConfig`),
-  `packages/engine/src/rules/context.ts:176-188`
-  (`isRollUnder`, `getTestDice`),
-  `packages/engine/src/rules/custom-test.ts:74-94`
+  `packages/types/src/rules/mechanics.ts` (`RollUnderConfig`),
+  `packages/engine/src/rules/context.ts` (`isRollUnder`, `getTestDice`),
+  `packages/engine/src/resolution/test.ts` (margin flip),
+  `packages/engine/src/rules/custom-test.ts` (custom-test comparator)
 - **Current behavior:** Default is roll-over d20; world packs can
   enable roll-under by setting
   `mechanics.rollUnder = { enabled: true, dice: "d100" }`.
-  - `resolveTest` picks dice via `getTestDice()` but its
-    margin-based outcome math still applies — i.e. only the dice
-    swap, not the success comparator. Custom tests are the only
-    place the under-the-target comparator is implemented
-    (`custom-test.ts:88`).
-- **Drift:** `resolveTest()` does not actually flip its
-  comparator for roll-under — it just rolls a different die and
-  computes margin in roll-over fashion. So a world pack enabling
-  `rollUnder` for tests but using `roll_test` will produce nonsense.
-  Roll-under is currently _only_ well-defined for `roll_custom_test`.
-- **Extensibility:** ✓ — full `RollUnderConfig`. ❌ — not yet
-  honored by `resolveTest`.
+  - `resolveTest` picks dice via `getTestDice()` and flips the
+    margin to `difficulty - total` when `rollUnder.enabled`, so the
+    same five-tier ladder applies (positive margin = succeeded by
+    that much).
+  - Custom tests still use the explicit under-the-target comparator
+    when `roll.underAbility` is set (`custom-test.ts`).
+- **Drift:** None — the comparator-flip in `resolveTest` matches
+  the custom-test path; both honor `RollUnderConfig`.
+- **Extensibility:** ✓ — full `RollUnderConfig`, honored by both
+  `resolveTest` and `resolveCustomTest`.
 
 ---
 
@@ -419,24 +416,28 @@ desperate`. Set per-call on `roll_test` and `attack`. Default
 modifiers?, advantageSources, disadvantageSources, position?,
 effectLevel?, rules?`.
   - Resolution: dice = `getTestDice(rules)` (default `d20`);
-    rolled with advantage state; `total = natural + abilityMod
-    - skillBonus + otherMods + conditionMods`; `margin = total −
-      difficulty`; outcome from `determineOutcomeFromConfig`.
+    rolled with advantage state;
+    `total = natural + abilityMod + skillBonus + otherMods + conditionMods`;
+    `margin = total − difficulty`; outcome from
+    `determineOutcomeFromConfig`. (For roll-under systems the margin
+    flips to `difficulty − total` — see §1.3.)
   - If skill is provided but no ability, the skill's ability is
     used; otherwise default ability is `WIT`.
 - **Tools surface:** `roll_test`
-  (`packages/tools/src/dice/roll-test.ts`) wraps it; difficulty
-  is an enum (`easy=8, standard=12, hard=16, extreme=20`) from
-  `packages/types/src/game/dice.ts:107-112` (`DIFFICULTY`).
-  Custom DCs require `roll_custom_test`.
-- **Drift:** `DIFFICULTY` enum in `dice.ts` and `BASE_DIFFICULTIES`
-  in `packages/types/src/rules/abilities.ts` (the difficulties
-  module) are duplicated representations. The latter is
-  per-world overridable; the former is hard-coded and is what
-  the MCP tool actually uses. World-pack overrides of
-  difficulties have no effect on `roll_test`.
-- **Extensibility:** ✓ structurally (`DifficultiesConfig`) but
-  ❌ effectively (the tool ignores it).
+  (`packages/tools/src/dice/roll-test.ts`) wraps it. Input
+  accepts the lowercase enum (`"easy" | "standard" | "hard" |
+"extreme"`); the tool resolves the target by looking the id
+  up in `ResolvedRules.difficultyMap` first, falling back to
+  the hard-coded `DIFFICULTY` enum (`packages/types/src/game/dice.ts`)
+  only if the world hasn't defined that level. Custom numeric
+  DCs require `roll_custom_test`.
+- **Drift:** None functionally. `DIFFICULTY` and
+  `BASE_DIFFICULTIES` (`packages/types/src/rules/difficulties.ts`)
+  still both exist — the former as a fallback, the latter as the
+  per-world overridable source — but world overrides via
+  `difficulties.replace` / `add` now actually take effect on
+  `roll_test`.
+- **Extensibility:** ✓ — `DifficultiesConfig` is honored.
 
 ### 4.2 Custom tests (panic, sanity, …)
 
@@ -953,35 +954,32 @@ What `WorldRulesConfig`
 (`packages/worlds/src/schema/rules.ts:395-402`) actually lets a
 world tune today, mapped to whether the engine respects it:
 
-| Knob                                                                                                                | Where defined           | Engine respects                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `abilities.replace / add / override`                                                                                | `rules/abilities.ts`    | ✓ via `ResolvedRules.abilityMap` (custom-test resolver, defense calc) — but `parseDice` does not (Ch.1.1) and `initiative` does not (Ch.6.1)                                       |
-| `difficulties.replace / add`                                                                                        | `rules/difficulties.ts` | ❌ — `roll_test` ignores it (Ch.4.1); only available as data                                                                                                                       |
-| `mechanics.defense.base / ability / formula`                                                                        | `rules/mechanics.ts`    | ✓ (base + ability); ❌ `formula` template is parsed but unused                                                                                                                     |
-| `mechanics.damage.addAbility / subtractArmor / minimumDamage`                                                       | same                    | ✓ (in `calculateDamage`)                                                                                                                                                           |
-| `mechanics.criticals.successOn / failureOn / damageMultiplier / autoSuccess / autoFailure`                          | same                    | ✓                                                                                                                                                                                  |
-| `mechanics.rollUnder.enabled / dice / criticalSuccessRange / criticalFailureRange`                                  | same                    | ⚠️ partial — dice swap in `getTestDice`, comparator only flipped in `resolveCustomTest`; `criticalSuccessRange / Failure` are not consumed                                         |
-| `mechanics.advantage.dice / advantageMethod / bonusAmount`                                                          | same                    | ⚠️ only `best_of_two` implemented                                                                                                                                                  |
-| `mechanics.resistanceMultiplier / vulnerabilityMultiplier`                                                          | same                    | ✓ (combat damage path)                                                                                                                                                             |
-| `mechanics.outcomeThresholds.criticalSuccess / success / partial`                                                   | same                    | ✓                                                                                                                                                                                  |
-| `mechanics.stressConfig.maxStress / pushCost / pushBonus / resistCost / recoveryPerShortRest / recoveryPerLongRest` | same                    | ⚠️ — `maxStress`, `pushCost`, `pushBonus`, recovery used by engine; `resistCost` defined but unused (engine uses inline severity table); `take_rest` tool does not use this at all |
-| `customTests.tests[]`                                                                                               | `rules/custom-tests.ts` | ✓ for manual invocation; ❌ for trigger automation                                                                                                                                 |
+| Knob                                                                                                                                                           | Where defined           | Engine respects                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `abilities.replace / add / override`                                                                                                                           | `rules/abilities.ts`    | ✓ via `ResolvedRules.abilityMap` (custom-test resolver, defense calc); `initiative` now honors it (Ch.6.1) |
+| `difficulties.replace / add`                                                                                                                                   | `rules/difficulties.ts` | ✓ — `roll_test` resolves via `difficultyMap` (Ch.4.1)                                                      |
+| `mechanics.defense.base / ability`                                                                                                                             | `rules/mechanics.ts`    | ✓ (`formula` was removed as it was never honored)                                                          |
+| `mechanics.damage.addAbility / subtractArmor / minimumDamage / grazeMultiplier`                                                                                | same                    | ✓ (in `calculateDamage` and combat resolver)                                                               |
+| `mechanics.criticals.successOn / failureOn / damageMultiplier / autoSuccess / autoFailure`                                                                     | same                    | ✓                                                                                                          |
+| `mechanics.rollUnder.enabled / dice`                                                                                                                           | same                    | ✓ — `resolveTest` now flips margin to `difficulty - total` when enabled; `resolveCustomTest` already did   |
+| `mechanics.advantage.dice`                                                                                                                                     | same                    | ✓ (best-of-two on the configured dice)                                                                     |
+| `mechanics.resistanceMultiplier / vulnerabilityMultiplier`                                                                                                     | same                    | ✓ (combat damage path)                                                                                     |
+| `mechanics.outcomeThresholds.criticalSuccess / success / partial`                                                                                              | same                    | ✓ — schema also enforces `criticalSuccess >= success >= partial`                                           |
+| `mechanics.stressConfig.maxStress / pushCost / pushBonus / flashbackCost / resistSeverityCosts / resistThreshold / recoveryPerShortRest / recoveryPerLongRest` | same                    | ✓ — `take_rest`, `resist_consequence`, and flashback all read from the world's stressConfig                |
+| `mechanics.equipmentParsing.rangedKeywords / abilityKeywords / defaultMeleeAbility / defaultRangedAbility / defaultDamage`                                     | same                    | ✓ — `attack` and `start_combat` thread these through `parseWeapons`                                        |
+| `customTests.tests[]`                                                                                                                                          | `rules/custom-tests.ts` | ✓ for manual invocation; ❌ for trigger automation (still aspirational)                                    |
 
-**Not in `WorldRulesConfig` today (but probably should be):**
+**Not in `WorldRulesConfig` today (deferred — would change the type
+system significantly):**
 
-- Position labels (controlled/risky/desperate are baked in)
-- Effect-level labels (limited/standard/great are baked in)
-- GM move catalog and matrix (entirely fixed)
+- Position labels (controlled/risky/desperate are baked in as a string-literal union)
+- Effect-level labels (limited/standard/great are baked in similarly)
+- GM move catalog and matrix (entirely fixed in `types/game/gm-moves.ts`)
 - Common condition catalog (`COMMON_CONDITIONS`)
-- Equipment-parser keyword sets (ranged/ability keywords)
-- Graze damage multiplier (50%)
-- Resist threshold (5)
-- Severity → resist-cost table (1/2/3)
 - Trauma name pool
 - Itemized inventory rarity, type, damage-type, slot enums
 - Encumbrance thresholds
-- Difficulty mapping for `roll_test` (the
-  `easy/standard/hard/extreme` enum)
+- Custom-test trigger automation (data exists but no runtime trigger system)
 
 ---
 
