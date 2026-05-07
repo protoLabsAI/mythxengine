@@ -5,6 +5,7 @@ import { Icon } from "@mythxengine/mythx-theme";
 import type { Chapter, Rulebook } from "@mythxengine/rulebook";
 import { cn } from "@/lib/utils";
 import { chapterHref, entryHref } from "./href";
+import { useRulebookFilter } from "./RulebookFilterContext";
 
 /**
  * RulebookNav — left-rail table of contents.
@@ -33,6 +34,7 @@ export function RulebookNav({
   currentEntryId,
   className,
 }: RulebookNavProps) {
+  const { matches } = useRulebookFilter();
   return (
     <nav
       aria-label="Rulebook navigation"
@@ -48,6 +50,7 @@ export function RulebookNav({
             chapter={chapter}
             isOpen={chapter.id === currentChapterId}
             currentEntryId={currentEntryId}
+            matches={matches}
           />
         ))}
       </ol>
@@ -59,12 +62,22 @@ function ChapterNode({
   chapter,
   isOpen,
   currentEntryId,
+  matches,
 }: {
   chapter: Chapter;
   isOpen: boolean;
   currentEntryId?: string;
+  matches: (audience: import("@mythxengine/rulebook").Audience) => boolean;
 }) {
   const totalEntries = chapter.sections.reduce((sum, section) => sum + section.entries.length, 0);
+  const matchingEntries = chapter.sections.reduce(
+    (sum, section) => sum + section.entries.filter((e) => matches(e.audience)).length,
+    0
+  );
+  // Show "matching / total" when a filter is active and any entries
+  // would be hidden; otherwise just the total.
+  const countLabel =
+    matchingEntries < totalEntries ? `${matchingEntries}/${totalEntries}` : `${totalEntries}`;
 
   return (
     <li>
@@ -83,7 +96,7 @@ function ChapterNode({
           </span>
         </span>
         <span className="flex-shrink-0 text-[length:var(--typo-caption)] text-(--foreground-muted)">
-          {totalEntries}
+          {countLabel}
         </span>
       </Link>
 
@@ -96,26 +109,43 @@ function ChapterNode({
                   {section.title}
                 </div>
               )}
-              {section.entries.map((entry) => (
-                <Link
-                  key={entry.id}
-                  href={entryHref(chapter.id, entry.id)}
-                  className={cn(
-                    "block truncate px-2 py-1 transition-none",
-                    "hover:bg-(--accent)/10 focus:outline-none focus:ring-1 focus:ring-(--accent)/50",
-                    entry.id === currentEntryId
-                      ? "border-l-2 border-(--accent) bg-(--accent)/15 pl-1.5 text-(--accent)"
-                      : "text-(--foreground)/80"
-                  )}
-                  aria-current={entry.id === currentEntryId ? "page" : undefined}
-                >
-                  {entry.title}
-                </Link>
-              ))}
+              {section.entries.map((entry) => {
+                const isMatch = matches(entry.audience);
+                const isCurrent = entry.id === currentEntryId;
+                return (
+                  <Link
+                    key={entry.id}
+                    href={entryHref(chapter.id, entry.id)}
+                    aria-current={isCurrent ? "page" : undefined}
+                    title={
+                      !isMatch
+                        ? `For ${audienceLabel(entry.audience)} — switch view to see this entry highlighted.`
+                        : undefined
+                    }
+                    className={cn(
+                      "block truncate px-2 py-1 transition-none",
+                      "hover:bg-(--accent)/10 focus:outline-none focus:ring-1 focus:ring-(--accent)/50",
+                      isCurrent
+                        ? "border-l-2 border-(--accent) bg-(--accent)/15 pl-1.5 text-(--accent)"
+                        : isMatch
+                          ? "text-(--foreground)/80"
+                          : "text-(--foreground-muted)/50"
+                    )}
+                  >
+                    {entry.title}
+                  </Link>
+                );
+              })}
             </li>
           ))}
         </ol>
       )}
     </li>
   );
+}
+
+function audienceLabel(a: import("@mythxengine/rulebook").Audience): string {
+  if (a === "player") return "players";
+  if (a === "gm") return "the GM";
+  return "everyone";
 }
