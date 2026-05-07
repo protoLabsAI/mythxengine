@@ -47,7 +47,7 @@ export function PixelUserMessage({ message }: UserMessageProps) {
 
         {/* Message content */}
         <div className="px-3 py-2">
-          <p className="text-sm leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
+          <p className="text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
             {content}
           </p>
         </div>

@@ -152,7 +152,7 @@ export function TurnIndicator({
                 steps={2}
                 duration="fast"
                 animate={{ x: [0, 3, 0] }}
-                className="text-[var(--warning)] text-xs flex-shrink-0"
+                className="text-[var(--warning)] text-[length:var(--typo-label)] flex-shrink-0"
               >
                 &#9654;
               </PixelMotion>

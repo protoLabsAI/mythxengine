@@ -33,7 +33,11 @@ function ErrorState({ message, detail }: { message: string; detail?: string }) {
         <span className="text-[var(--destructive)] text-[length:var(--typo-heading)] font-pixel">
           {message}
         </span>
-        {detail && <span className="text-[var(--foreground-muted)] text-xs">{detail}</span>}
+        {detail && (
+          <span className="text-[var(--foreground-muted)] text-[length:var(--typo-label)]">
+            {detail}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -136,7 +140,9 @@ function HostSessionContent({
         : (state.characters.find((c) => c.isPlayer) ?? state.characters[0]);
 
       if (playerCharacter) {
-        setSyntheticWelcome(`Welcome, ${playerCharacter.name}. Your adventure is about to begin...`);
+        setSyntheticWelcome(
+          `Welcome, ${playerCharacter.name}. Your adventure is about to begin...`
+        );
       }
     }
 
@@ -150,7 +156,16 @@ function HostSessionContent({
         },
       }
     );
-  }, [started, publish, sessionId, state.time, state.characters, state.characters.length, sendMessage, resolvedWorldId, cookieCharId]);
+  }, [
+    started,
+    publish,
+    sessionId,
+    state.time,
+    state.characters,
+    sendMessage,
+    resolvedWorldId,
+    cookieCharId,
+  ]);
 
   if (state.isLoading) return <LoadingState message="Loading session..." />;
   if (state.error) return <ErrorState message="Failed to load session" detail={state.error} />;
@@ -177,9 +192,7 @@ function HostSessionContent({
   const filteredMessages = messages.filter((m, index) => {
     if (index !== firstUserIndex) return true;
     if (m.role !== "user") return true;
-    return !m.parts
-      .filter(isTextUIPart)
-      .some((p) => HIDDEN_TRIGGERS.includes(p.text.trim()));
+    return !m.parts.filter(isTextUIPart).some((p) => HIDDEN_TRIGGERS.includes(p.text.trim()));
   });
   const syntheticMessage: UIMessage = {
     id: "synthetic-welcome",

@@ -141,7 +141,7 @@ export function CharacterNameStep({
   return (
     <div className={cn("space-y-4 max-w-md mx-auto", className)}>
       {/* Description */}
-      <p className="text-xs text-(--foreground-muted) text-center">
+      <p className="text-[length:var(--typo-label)] text-(--foreground-muted) text-center">
         What shall your hero be called?
       </p>
 
@@ -198,7 +198,7 @@ export function CharacterNameStep({
             variant="pixel"
             pixelFont
             className={cn(
-              "w-full text-base",
+              "w-full text-[length:var(--typo-title)]",
               validationError && "border-(--destructive) focus-visible:ring-(--destructive)"
             )}
             aria-invalid={!!validationError}

@@ -11,8 +11,12 @@ import { ScreenFrame, type ScreenEffect } from "./ScreenFrame";
 export interface GameSessionLayoutProps {
   /** Child content to render within the session layout */
   children: React.ReactNode;
-  /** Use display settings from SettingsContext (overrides other props) */
-  useSettings?: boolean;
+  /**
+   * Use display settings from SettingsContext (overrides other props).
+   * Named `withSettings` (not `useSettings`) — `use*` is React-hook
+   * convention and would mislead JSX scanners.
+   */
+  withSettings?: boolean;
   /** Viewport preset configuration */
   preset?: keyof typeof viewportPresets;
   /** Screen effect overlay */
@@ -55,12 +59,7 @@ function GameSessionLayoutWithSettings({
         scanlines={settingsProps.screenFrame.scanlines}
         effectsEnabled={settingsProps.screenFrame.effectsEnabled}
       >
-        <div
-          className={cn(
-            "h-full w-full flex flex-col bg-[var(--background)]",
-            className
-          )}
-        >
+        <div className={cn("h-full w-full flex flex-col bg-[var(--background)]", className)}>
           {children}
         </div>
       </ScreenFrame>
@@ -86,7 +85,7 @@ function GameSessionLayoutWithSettings({
  * @example
  * ```tsx
  * // Using global settings (requires SettingsProvider ancestor)
- * <GameSessionLayout useSettings>
+ * <GameSessionLayout withSettings>
  *   <SplitLayout ... />
  * </GameSessionLayout>
  *
@@ -98,7 +97,7 @@ function GameSessionLayoutWithSettings({
  */
 export function GameSessionLayout({
   children,
-  useSettings: useSettingsFromContext = false,
+  withSettings = false,
   preset = "retro",
   screenEffect = "none",
   scanlines = false,
@@ -107,9 +106,10 @@ export function GameSessionLayout({
   centerOnPage = true,
   className,
 }: GameSessionLayoutProps) {
-  // When useSettings is true, delegate to the settings-aware inner component
-  // which calls useAppliedDisplaySettings() (requires SettingsProvider)
-  if (useSettingsFromContext) {
+  // When withSettings is true, delegate to the settings-aware inner
+  // component which calls useAppliedDisplaySettings() (requires
+  // SettingsProvider).
+  if (withSettings) {
     return (
       <GameSessionLayoutWithSettings className={className}>
         {children}
@@ -128,17 +128,8 @@ export function GameSessionLayout({
       frameVariant={frameVariant}
       centerOnPage={centerOnPage}
     >
-      <ScreenFrame
-        effect={screenEffect}
-        scanlines={scanlines}
-        effectsEnabled={effectsEnabled}
-      >
-        <div
-          className={cn(
-            "h-full w-full flex flex-col bg-[var(--background)]",
-            className
-          )}
-        >
+      <ScreenFrame effect={screenEffect} scanlines={scanlines} effectsEnabled={effectsEnabled}>
+        <div className={cn("h-full w-full flex flex-col bg-[var(--background)]", className)}>
           {children}
         </div>
       </ScreenFrame>

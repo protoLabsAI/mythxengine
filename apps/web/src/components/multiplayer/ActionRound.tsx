@@ -310,7 +310,7 @@ export function ActionRound({
             {roundState.prompt}
           </span>
           <div className="mt-3 flex items-center gap-2">
-            <span className="text-lg">{"\u23F3"}</span>
+            <span className="text-[length:var(--typo-title)]">{"\u23F3"}</span>
             <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
               Waiting for other party members to act...
             </span>
@@ -367,10 +367,10 @@ export function ActionRound({
           </div>
 
           {/* Scene context + personal prompt */}
-          <div className="text-sm leading-relaxed text-[var(--foreground-muted)] mb-2 italic">
+          <div className="text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground-muted)] mb-2 italic">
             {roundState.prompt}
           </div>
-          <div className="text-sm leading-relaxed text-[var(--foreground)] mb-4">
+          <div className="text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)] mb-4">
             {displayPrompt}
           </div>
 
@@ -389,7 +389,9 @@ export function ActionRound({
                       : "border-[var(--foreground-muted)]/20 bg-[var(--surface)]"
                   )}
                 >
-                  <span className="text-xs">{hasSubmitted ? "\u2713" : "\u23F3"}</span>
+                  <span className="text-[length:var(--typo-label)]">
+                    {hasSubmitted ? "\u2713" : "\u23F3"}
+                  </span>
                   <span
                     className={cn(
                       typo.secondary,
@@ -446,11 +448,11 @@ export function ActionRound({
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-sm text-[var(--foreground)] leading-snug">
+                        <div className="text-[length:var(--typo-body)] text-[var(--foreground)] leading-snug">
                           {option.label}
                         </div>
                         {option.description && (
-                          <p className="text-[11px] text-[var(--foreground-muted)] mt-0.5 leading-tight">
+                          <p className="text-[length:var(--typo-body)] text-[var(--foreground-muted)] mt-0.5 leading-snug">
                             {option.description}
                           </p>
                         )}
@@ -463,7 +465,7 @@ export function ActionRound({
               {/* Free text input */}
               {roundState.allowFreeText && (
                 <div className="space-y-1">
-                  <div className="text-sm text-[var(--foreground)] leading-snug px-1">
+                  <div className="text-[length:var(--typo-body)] text-[var(--foreground)] leading-snug px-1">
                     Type your own action
                   </div>
                   <Input
@@ -489,7 +491,7 @@ export function ActionRound({
                       setSelectedOptionId(null);
                     }}
                     placeholder="What does your character do?"
-                    className="flex-1 text-xs h-7"
+                    className="flex-1 text-[length:var(--typo-body)]"
                     disabled={submitting || timeExpired}
                   />
                 </div>
@@ -508,7 +510,7 @@ export function ActionRound({
                     (!selectedOptionId && !(showCustom && customText.trim()))
                   }
                   onClick={handleSubmit}
-                  className="h-7 text-[10px] px-4"
+                  className="px-4"
                 >
                   {timeExpired ? "Time's up" : submitting ? "Submitting..." : "Act"}
                 </Button>

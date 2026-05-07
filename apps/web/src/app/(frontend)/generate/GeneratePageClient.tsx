@@ -197,7 +197,7 @@ export default function GeneratePageClient() {
       progress.phase !== "complete");
 
   return (
-    <AppShell>
+    <AppShell withSettings>
       <AppBar
         breadcrumbs={[
           { label: "Home", href: "/" },
@@ -218,7 +218,7 @@ export default function GeneratePageClient() {
             {!isGenerating && (
               <>
                 <div className="text-center mb-8">
-                  <h1 className="font-pixel text-2xl text-[var(--accent)] mb-2">
+                  <h1 className="font-pixel text-[length:var(--typo-title)] text-[var(--accent)] mb-2">
                     Create a New World
                   </h1>
                   <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]")}>

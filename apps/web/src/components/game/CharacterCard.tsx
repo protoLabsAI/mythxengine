@@ -108,7 +108,7 @@ export function CharacterCard({
           >
             {name}
           </span>
-          <span className="text-xs font-mono text-[var(--foreground-secondary)]">
+          <span className="text-[length:var(--typo-label)] font-mono text-[var(--foreground-secondary)]">
             {hp}/{maxHp}
           </span>
         </div>

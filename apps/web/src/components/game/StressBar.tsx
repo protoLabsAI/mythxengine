@@ -87,7 +87,7 @@ export function StressBar({
 }: StressBarProps) {
   // Size variants
   const sizeConfig = {
-    default: { segment: "w-4 h-4", gap: "gap-1", text: "text-xs" },
+    default: { segment: "w-4 h-4", gap: "gap-1", text: "text-[length:var(--typo-label)]" },
     compact: { segment: "w-3 h-3", gap: "gap-0.5", text: "text-[10px]" },
     mini: { segment: "w-2 h-2", gap: "gap-0.5", text: "text-[8px]" },
   };

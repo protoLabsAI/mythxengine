@@ -43,22 +43,22 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
       >
         <div className="text-center mb-4">
           <div className="text-[var(--error)] font-pixel font-medium mb-2">Generation Failed</div>
-          <div className="text-[var(--error)] text-sm">{status.message}</div>
+          <div className="text-[var(--error)] text-[length:var(--typo-body)]">{status.message}</div>
         </div>
 
         {isServiceUnavailable && (
           <div className="bg-[var(--surface)] rounded-none border-2 border-[var(--foreground-muted)]/30 p-4 mb-4">
-            <p className="text-[var(--foreground)] text-sm mb-2">
+            <p className="text-[var(--foreground)] text-[length:var(--typo-body)] mb-2">
               To generate worlds, you need to start the LangGraph agent server:
             </p>
-            <code className="block bg-[var(--background)] text-[var(--success)] p-2 rounded-none border border-[var(--foreground-muted)]/20 text-xs font-mono">
+            <code className="block bg-[var(--background)] text-[var(--success)] p-2 rounded-none border border-[var(--foreground-muted)]/20 text-[length:var(--typo-label)] font-mono">
               cd apps/agent && pnpm dev
             </code>
           </div>
         )}
 
         {status.error && !isServiceUnavailable && (
-          <div className="text-[var(--foreground-secondary)] text-xs mb-4 text-center">
+          <div className="text-[var(--foreground-secondary)] text-[length:var(--typo-label)] mb-4 text-center">
             {status.error}
           </div>
         )}
@@ -95,7 +95,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
           </span>
         </div>
         {status.progress !== undefined && (
-          <div className="text-sm font-mono text-[var(--foreground-muted)]">
+          <div className="text-[length:var(--typo-body)] font-mono text-[var(--foreground-muted)]">
             {Math.round(status.progress)}% complete
           </div>
         )}
@@ -166,7 +166,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
                 >
                   {phase.label}
                 </div>
-                <div className="text-xs text-[var(--foreground-muted)] truncate">
+                <div className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] truncate">
                   {phase.description}
                 </div>
               </div>
@@ -185,7 +185,7 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
           <div className="text-[var(--success)] font-pixel font-medium mb-2">
             World Created Successfully!
           </div>
-          <div className="text-sm text-[var(--foreground-secondary)]">
+          <div className="text-[length:var(--typo-body)] text-[var(--foreground-secondary)]">
             Redirecting to your new world...
           </div>
         </PixelMotion>

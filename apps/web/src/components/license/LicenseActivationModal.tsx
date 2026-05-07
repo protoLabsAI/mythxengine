@@ -163,7 +163,7 @@ export function LicenseActivationModal({
             <SuccessPanel info={status.info} onClose={onClose} />
           ) : (
             <>
-              <p className="text-sm text-[var(--foreground)] leading-relaxed">
+              <p className="text-[length:var(--typo-body)] text-[var(--foreground)] leading-relaxed">
                 Paste the license token from your purchase email below.
               </p>
 

@@ -73,7 +73,7 @@ function ScenePlaceholder({ locationName }: { locationName?: string | null }) {
       }}
     >
       <div className="text-center px-4">
-        <div className="text-3xl mb-2 opacity-40">&#127759;</div>
+        <div className="text-[length:var(--typo-title)] mb-2 opacity-40">&#127759;</div>
         <div className="font-pixel text-[9px] uppercase tracking-wider text-[var(--foreground-muted)]">
           {locationName ?? "Unknown Location"}
         </div>

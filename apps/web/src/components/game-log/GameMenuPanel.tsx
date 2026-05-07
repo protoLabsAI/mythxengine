@@ -13,14 +13,11 @@ export function GameMenuPanel() {
   const confirm = useConfirm();
 
   const handleExitToHome = useCallback(async () => {
-    const confirmed = await confirm(
-      "Your progress is saved. You can resume from the home page.",
-      {
-        title: "Exit Game?",
-        confirmText: "Exit",
-        cancelText: "Cancel",
-      }
-    );
+    const confirmed = await confirm("Your progress is saved. You can resume from the home page.", {
+      title: "Exit Game?",
+      confirmText: "Exit",
+      cancelText: "Cancel",
+    });
     if (confirmed) {
       router.push("/");
     }
@@ -31,7 +28,7 @@ export function GameMenuPanel() {
       <button
         type="button"
         onClick={handleExitToHome}
-        className="w-full px-4 py-2 font-pixel text-xs tracking-wider text-left"
+        className="w-full px-4 py-2 font-pixel text-[length:var(--typo-label)] tracking-wider text-left"
         style={{
           background: "var(--destructive, #991b1b)",
           color: "var(--destructive-foreground, #fff)",

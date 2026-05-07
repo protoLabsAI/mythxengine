@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useSettings } from "@/contexts/SettingsContext";
+import { useSettingsOptional } from "@/contexts/SettingsContext";
 import { viewportPresets, type GameViewportProps } from "@/components/layouts/GameViewport";
 import type { ScreenEffect } from "@/components/layouts/ScreenFrame";
 
@@ -59,13 +59,35 @@ export interface AppliedDisplaySettings {
  * ```
  */
 export function useAppliedDisplaySettings(): AppliedDisplaySettings {
-  const { settings, isLoaded } = useSettings();
-  const display = settings.display;
+  // Optional read so callers (AppShell, GameSessionLayout) can opt
+  // into "useSettings" without forcing every test fixture to wrap
+  // in a SettingsProvider. When the provider is missing we fall
+  // back to a sensible default that matches the unsettings'd shell:
+  // retro viewport, simple frame, vignette + effects on, no
+  // scanlines.
+  const ctx = useSettingsOptional();
 
   return useMemo(() => {
-    // Get viewport preset values
+    if (!ctx) {
+      const preset = viewportPresets.retro;
+      return {
+        viewport: {
+          maxWidth: preset.maxWidth,
+          maxHeight: preset.maxHeight,
+          aspectRatio: preset.aspectRatio,
+          frameVariant: "simple",
+          centerOnPage: true,
+        },
+        screenFrame: {
+          effect: "vignette",
+          scanlines: false,
+          effectsEnabled: true,
+        },
+        isLoaded: false,
+      };
+    }
+    const display = ctx.settings.display;
     const preset = viewportPresets[display.viewport] ?? viewportPresets.standard;
-
     return {
       viewport: {
         maxWidth: preset.maxWidth,
@@ -79,9 +101,9 @@ export function useAppliedDisplaySettings(): AppliedDisplaySettings {
         scanlines: display.scanlinesEnabled,
         effectsEnabled: display.effectsEnabled,
       },
-      isLoaded,
+      isLoaded: ctx.isLoaded,
     };
-  }, [display, isLoaded]);
+  }, [ctx]);
 }
 
 /**

@@ -257,7 +257,7 @@ export function WorldSelectionStep({
   return (
     <div className={cn("space-y-4", className)}>
       {/* Description */}
-      <p className="text-xs text-(--foreground-muted) text-center">
+      <p className="text-[length:var(--typo-label)] text-(--foreground-muted) text-center">
         Select a world pack for your solo adventure
       </p>
 

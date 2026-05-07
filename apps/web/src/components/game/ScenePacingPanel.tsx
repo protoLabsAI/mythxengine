@@ -141,7 +141,7 @@ export function ScenePacingPanel({ pacing, className }: ScenePacingPanelProps) {
 
         {/* Timer */}
         <span
-          className="ml-auto text-sm font-mono text-[var(--foreground-primary)]"
+          className="ml-auto text-[length:var(--typo-body)] font-mono text-[var(--foreground-primary)]"
           title="Time in scene"
         >
           {formatTimer(minutesInScene)}

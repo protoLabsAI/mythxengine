@@ -39,9 +39,9 @@ const sizeClasses: Record<ItemSlotSize, string> = {
 };
 
 const iconSizes: Record<ItemSlotSize, string> = {
-  sm: "text-xl",
-  md: "text-2xl",
-  lg: "text-3xl",
+  sm: "text-[length:var(--typo-title)]",
+  md: "text-[length:var(--typo-title)]",
+  lg: "text-[length:var(--typo-title)]",
 };
 
 /**
@@ -160,14 +160,20 @@ export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function It
 
       {/* Empty slot indicator */}
       {isEmpty && !isLocked && (
-        <span className="text-[var(--foreground-muted)]/30 text-lg" aria-hidden="true">
+        <span
+          className="text-[var(--foreground-muted)]/30 text-[length:var(--typo-title)]"
+          aria-hidden="true"
+        >
           +
         </span>
       )}
 
       {/* Lock indicator */}
       {isLocked && (
-        <span className="text-[var(--foreground-muted)] text-sm" aria-hidden="true">
+        <span
+          className="text-[var(--foreground-muted)] text-[length:var(--typo-body)]"
+          aria-hidden="true"
+        >
           🔒
         </span>
       )}

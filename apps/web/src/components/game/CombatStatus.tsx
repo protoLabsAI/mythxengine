@@ -55,7 +55,7 @@ function CombatantRow({ combatant, isCurrentTurn, isSelected, onClick }: Combata
       )}
     >
       {/* Initiative */}
-      <span className="w-6 text-center text-xs text-[var(--foreground-muted)] font-mono">
+      <span className="w-6 text-center text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-mono">
         {initiative}
       </span>
 

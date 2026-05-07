@@ -159,7 +159,7 @@ export function ConditionBadge({
       className={cn(
         // rounded-none: GlyphKit pixel-perfect — no border-radius
         "inline-flex items-center gap-1 rounded-none",
-        "text-white text-xs font-medium",
+        "text-white text-[length:var(--typo-label)] font-medium",
         onClick && "cursor-pointer",
         color,
         variant === "default" ? "px-2 py-1" : "px-1.5 py-0.5",

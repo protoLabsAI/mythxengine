@@ -53,7 +53,7 @@ export class ImageGenErrorBoundary extends React.Component<
               {/* Error icon */}
               <div className="flex justify-center">
                 <div
-                  className="w-16 h-16 flex items-center justify-center text-3xl border-4 border-[var(--error)]"
+                  className="w-16 h-16 flex items-center justify-center text-[length:var(--typo-title)] border-4 border-[var(--error)]"
                   style={{ color: "var(--error)" }}
                 >
                   X
@@ -65,7 +65,7 @@ export class ImageGenErrorBoundary extends React.Component<
                 <p className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--error)]">
                   COMPONENT CRASHED
                 </p>
-                <p className="text-sm text-[var(--foreground-muted)] mt-2">
+                <p className="text-[length:var(--typo-body)] text-[var(--foreground-muted)] mt-2">
                   {this.state.error?.message || "An unexpected error occurred"}
                 </p>
               </div>

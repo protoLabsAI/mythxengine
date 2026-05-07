@@ -37,7 +37,7 @@ function UserBubble({ content }: { content: string }) {
           You
         </div>
         <div className="px-3 py-2">
-          <p className="text-sm leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
+          <p className="text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
             {content}
           </p>
         </div>
@@ -65,7 +65,7 @@ function AssistantBubble({ content }: { content: string }) {
           Assistant
         </div>
         <div className="px-3 py-2">
-          <div className="text-sm leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)] [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-4 [&_ol]:mb-2 [&_li]:mb-1 [&_h1]:font-pixel [&_h1]:text-base [&_h1]:text-[var(--accent)] [&_h1]:mb-2 [&_h2]:font-pixel [&_h2]:text-sm [&_h2]:text-[var(--accent)] [&_h2]:mb-2 [&_h3]:font-pixel [&_h3]:text-xs [&_h3]:text-[var(--accent)] [&_h3]:mb-1 [&_code]:bg-[var(--surface)] [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[var(--primary)] [&_code]:text-xs [&_pre]:bg-[var(--surface)] [&_pre]:p-3 [&_pre]:mb-2 [&_pre]:overflow-x-auto [&_pre]:border-2 [&_pre]:border-[var(--foreground-muted)]/20 [&_blockquote]:border-l-4 [&_blockquote]:border-[var(--accent)]/30 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-[var(--foreground-secondary)]">
+          <div className="text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)] [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-4 [&_ol]:mb-2 [&_li]:mb-1 [&_h1]:font-pixel [&_h1]:text-[length:var(--typo-title)] [&_h1]:text-[var(--accent)] [&_h1]:mb-2 [&_h2]:font-pixel [&_h2]:text-[length:var(--typo-body)] [&_h2]:text-[var(--accent)] [&_h2]:mb-2 [&_h3]:font-pixel [&_h3]:text-[length:var(--typo-label)] [&_h3]:text-[var(--accent)] [&_h3]:mb-1 [&_code]:bg-[var(--surface)] [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[var(--primary)] [&_code]:text-[length:var(--typo-label)] [&_pre]:bg-[var(--surface)] [&_pre]:p-3 [&_pre]:mb-2 [&_pre]:overflow-x-auto [&_pre]:border-2 [&_pre]:border-[var(--foreground-muted)]/20 [&_blockquote]:border-l-4 [&_blockquote]:border-[var(--accent)]/30 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-[var(--foreground-secondary)]">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
           </div>
         </div>
@@ -105,7 +105,10 @@ function ChatEmptyState() {
         <div className={cn(typo.heading, "mb-3")} style={{ color: "var(--accent)" }}>
           Mythx Chat
         </div>
-        <p className="text-sm max-w-[300px]" style={{ color: "var(--foreground-muted)" }}>
+        <p
+          className="text-[length:var(--typo-body)] max-w-[300px]"
+          style={{ color: "var(--foreground-muted)" }}
+        >
           Ask about world-building, rules, NPCs, encounters, or anything TTRPG.
         </p>
       </div>
@@ -337,7 +340,7 @@ export function ChatPage({ className }: ChatPageProps) {
                 onKeyDown={handleKeyDown}
                 placeholder={isStreaming ? "Waiting for response..." : "Type a message..."}
                 disabled={isStreaming}
-                className="flex-1 text-sm"
+                className="flex-1 text-[length:var(--typo-body)]"
               />
               {isStreaming ? (
                 <Button type="button" variant="pixel" size="sm" pixelFont onClick={stop}>

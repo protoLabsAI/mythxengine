@@ -126,13 +126,15 @@ export function TimeTracker({
           <span className="text-[var(--foreground-muted)] text-[length:var(--typo-body)] font-pixel uppercase">
             Day
           </span>
-          <span className="text-xl font-bold font-mono text-[var(--foreground)]">{day}</span>
+          <span className="text-[length:var(--typo-title)] font-bold font-mono text-[var(--foreground)]">
+            {day}
+          </span>
         </div>
 
         {/* Time display */}
         <div className="flex items-center justify-center gap-2 mb-2">
-          <span className="text-3xl">{period.icon}</span>
-          <span className="text-2xl font-mono text-[var(--foreground)]">
+          <span className="text-[length:var(--typo-title)]">{period.icon}</span>
+          <span className="text-[length:var(--typo-title)] font-mono text-[var(--foreground)]">
             {formatTime(hour, minute)}
           </span>
         </div>
@@ -162,12 +164,12 @@ export function TimeTracker({
       )}
     >
       {/* Period icon */}
-      <div className="text-2xl">{period.icon}</div>
+      <div className="text-[length:var(--typo-title)]">{period.icon}</div>
 
       {/* Time info */}
       <div className="flex flex-col">
         <div className="flex items-baseline gap-2">
-          <span className="text-lg font-mono text-[var(--foreground)]">
+          <span className="text-[length:var(--typo-title)] font-mono text-[var(--foreground)]">
             {formatTime(hour, minute)}
           </span>
           {/* Period colors are semantic (time of day) */}

@@ -393,7 +393,7 @@ export function PartyConfigStep({
   return (
     <div className={cn("space-y-4", className)}>
       {/* Description */}
-      <p className="text-xs text-(--foreground-muted) text-center">
+      <p className="text-[length:var(--typo-label)] text-(--foreground-muted) text-center">
         Add AI companions to join your adventure (optional)
       </p>
 

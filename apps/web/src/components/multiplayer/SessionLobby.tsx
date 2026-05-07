@@ -102,7 +102,9 @@ export function SessionLobby({
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="font-pixel text-base text-[var(--foreground)]">{sessionName}</h2>
+            <h2 className="font-pixel text-[length:var(--typo-title)] text-[var(--foreground)]">
+              {sessionName}
+            </h2>
             <p className="text-[10px] font-pixel text-[var(--foreground-muted)] mt-0.5">
               Session Lobby
             </p>
@@ -127,7 +129,7 @@ export function SessionLobby({
             Session Code
           </p>
           <div className="flex items-center gap-3">
-            <span className="font-pixel text-xl tracking-[0.3em] text-[var(--primary)]">
+            <span className="font-pixel text-[length:var(--typo-title)] tracking-[0.3em] text-[var(--primary)]">
               {joinCode}
             </span>
             <PixelMotion

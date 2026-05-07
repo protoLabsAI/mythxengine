@@ -38,11 +38,7 @@ export interface SharedViewProps {
  * - Right sidebar with public outcomes
  * - No interrupt handling
  */
-export function SharedView({
-  sessionId,
-  narrativeComponent,
-  className,
-}: SharedViewProps) {
+export function SharedView({ sessionId, narrativeComponent, className }: SharedViewProps) {
   const { state } = useGameState();
   const { isConnected } = useEventBusContext();
 
@@ -66,7 +62,7 @@ export function SharedView({
           {/* Combat status */}
           {combat && combat.active && (
             <section>
-              <h3 className="text-sm font-medium text-[var(--foreground-muted)] mb-3">
+              <h3 className="text-[length:var(--typo-body)] font-medium text-[var(--foreground-muted)] mb-3">
                 Combat
               </h3>
               <CombatStatus combat={combat} variant="default" />
@@ -75,7 +71,7 @@ export function SharedView({
 
           {/* Active characters (no stress shown - private) */}
           <section>
-            <h3 className="text-sm font-medium text-[var(--foreground-muted)] mb-3">
+            <h3 className="text-[length:var(--typo-body)] font-medium text-[var(--foreground-muted)] mb-3">
               Heroes
             </h3>
             <CharacterCardList
@@ -89,7 +85,7 @@ export function SharedView({
           {/* NPCs (if any visible, no stress shown) */}
           {npcCharacters.length > 0 && (
             <section>
-              <h3 className="text-sm font-medium text-[var(--foreground-muted)] mb-3">
+              <h3 className="text-[length:var(--typo-body)] font-medium text-[var(--foreground-muted)] mb-3">
                 Other Characters
               </h3>
               <CharacterCardList
@@ -104,7 +100,7 @@ export function SharedView({
           {/* Clocks */}
           {clocks.length > 0 && (
             <section>
-              <h3 className="text-sm font-medium text-[var(--foreground-muted)] mb-3">
+              <h3 className="text-[length:var(--typo-body)] font-medium text-[var(--foreground-muted)] mb-3">
                 Clocks
               </h3>
               <ClockList clocks={clocks} variant="compact" />
@@ -114,7 +110,9 @@ export function SharedView({
 
         {/* Connection status footer */}
         <div className="p-3 border-t border-[var(--foreground-muted)]/30 flex items-center justify-between">
-          <span className="text-xs text-[var(--foreground-muted)]">Shared Display</span>
+          <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+            Shared Display
+          </span>
           <ConnectionStatusInline
             status={isConnected ? "connected" : "disconnected"}
             label={isConnected ? "Live" : "Disconnected"}
@@ -128,8 +126,8 @@ export function SharedView({
           <div className="flex-1 flex items-center justify-center">
             <div className="text-center text-[var(--foreground-muted)]">
               <div className="text-6xl mb-4">sword</div>
-              <div className="text-xl">Adventure Awaits</div>
-              <div className="text-sm mt-2">
+              <div className="text-[length:var(--typo-title)]">Adventure Awaits</div>
+              <div className="text-[length:var(--typo-body)] mt-2">
                 Waiting for the story to begin...
               </div>
             </div>
@@ -139,12 +137,7 @@ export function SharedView({
 
       {/* Right sidebar - Public outcomes */}
       <aside className="w-80 bg-[var(--surface)] border-l border-[var(--foreground-muted)]/30 flex flex-col overflow-hidden">
-        <OutcomePanel
-          sessionId={sessionId}
-          mode="shared"
-          maxOutcomes={5}
-          className="flex-1"
-        />
+        <OutcomePanel sessionId={sessionId} mode="shared" maxOutcomes={5} className="flex-1" />
       </aside>
     </div>
   );

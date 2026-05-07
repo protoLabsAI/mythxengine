@@ -100,10 +100,10 @@ export default function ImageGenTestPage() {
         {/* Header */}
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="font-pixel text-[length:var(--typo-heading)] md:text-lg text-[var(--foreground)] uppercase tracking-wider">
+            <h1 className="font-pixel text-[length:var(--typo-heading)] md:text-[length:var(--typo-title)] text-[var(--foreground)] uppercase tracking-wider">
               IMAGE GENERATION TEST
             </h1>
-            <p className="text-xs text-[var(--foreground-muted)] mt-1 break-all">
+            <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mt-1 break-all">
               Session: <code className="text-[var(--accent)] text-[10px]">{sessionId}</code>
             </p>
           </div>
@@ -124,16 +124,16 @@ export default function ImageGenTestPage() {
           <h2 className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)] mb-3">
             SETUP INSTRUCTIONS
           </h2>
-          <ol className="text-sm text-[var(--foreground-muted)] space-y-3 list-decimal list-inside">
+          <ol className="text-[length:var(--typo-body)] text-[var(--foreground-muted)] space-y-3 list-decimal list-inside">
             <li>
               Start the imagegen Docker service:
-              <code className="block mt-1 ml-4 text-[var(--accent)] text-xs bg-[var(--background)] p-2 border border-[var(--foreground-muted)]/20">
+              <code className="block mt-1 ml-4 text-[var(--accent)] text-[length:var(--typo-label)] bg-[var(--background)] p-2 border border-[var(--foreground-muted)]/20">
                 docker compose up imagegen
               </code>
             </li>
             <li>
               Ensure the web server is running with WebSocket support:
-              <code className="block mt-1 ml-4 text-[var(--accent)] text-xs bg-[var(--background)] p-2 border border-[var(--foreground-muted)]/20">
+              <code className="block mt-1 ml-4 text-[var(--accent)] text-[length:var(--typo-label)] bg-[var(--background)] p-2 border border-[var(--foreground-muted)]/20">
                 pnpm dev
               </code>
             </li>
@@ -150,10 +150,10 @@ export default function ImageGenTestPage() {
           <h2 className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)] mb-3">
             SERVICE STATUS CHECK
           </h2>
-          <code className="block text-[var(--accent)] text-xs bg-[var(--background)] p-2 border border-[var(--foreground-muted)]/20">
+          <code className="block text-[var(--accent)] text-[length:var(--typo-label)] bg-[var(--background)] p-2 border border-[var(--foreground-muted)]/20">
             docker compose ps
           </code>
-          <p className="text-xs text-[var(--foreground-muted)] mt-2">
+          <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mt-2">
             The <code>imagegen</code> service should show as{" "}
             <span className="text-[var(--success)]">running</span>
           </p>

@@ -107,7 +107,7 @@ export function AISuggestionsPanel({
     <Card className={cn("p-3 border-[var(--accent)]/30 bg-[var(--accent)]/5", className)}>
       {/* Header */}
       <div className="flex items-center gap-2 mb-2">
-        <span className="text-sm">✨</span>
+        <span className="text-[length:var(--typo-body)]">✨</span>
         <Label variant="pixel" className="text-[var(--accent)] font-semibold">
           AI Suggestions
         </Label>
@@ -189,19 +189,21 @@ function SuggestionCard({ suggestion, onAccept, onModify }: SuggestionCardProps)
     <Card className="p-2 bg-[var(--surface)]/30">
       {/* Action text or edit input */}
       <div className="flex items-start gap-2">
-        <span className="text-sm">{categoryIcon}</span>
+        <span className="text-[length:var(--typo-body)]">{categoryIcon}</span>
         {isEditing ? (
           <Textarea
             value={editedAction}
             onChange={(e) => setEditedAction(e.target.value)}
             onKeyDown={handleKeyDown}
             variant="pixel"
-            className="flex-1 text-sm min-h-[50px]"
+            className="flex-1 text-[length:var(--typo-body)] min-h-[50px]"
             rows={2}
             autoFocus
           />
         ) : (
-          <p className="flex-1 text-sm text-[var(--foreground)]">{suggestion.action}</p>
+          <p className="flex-1 text-[length:var(--typo-body)] text-[var(--foreground)]">
+            {suggestion.action}
+          </p>
         )}
       </div>
 

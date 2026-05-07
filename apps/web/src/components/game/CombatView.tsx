@@ -129,7 +129,7 @@ function ActionButton({
           : "bg-[var(--surface)] border-[var(--foreground-muted)]/30 text-[var(--foreground)] hover:border-[var(--accent)]/50 hover:bg-[var(--accent)]/5"
       )}
     >
-      <span className="text-base flex-shrink-0" aria-hidden>
+      <span className="text-[length:var(--typo-title)] flex-shrink-0" aria-hidden>
         {action.emoji}
       </span>
       <div className="min-w-0">

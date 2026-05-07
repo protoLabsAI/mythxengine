@@ -107,13 +107,13 @@ function extractEntriesFromMessages(messages: UIMessage[]): LogEntry[] {
 // ============================================================================
 
 const markdownStyles = cn(
-  "text-sm leading-relaxed text-[var(--foreground)]",
+  "text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)]",
   "[&_p]:mb-2 [&_p:last-child]:mb-0",
   "[&_strong]:text-[var(--accent)]",
   "[&_em]:text-[var(--foreground-secondary)]",
-  "[&_h1]:text-base [&_h1]:font-pixel [&_h1]:text-[var(--accent)] [&_h1]:mb-2",
-  "[&_h2]:text-sm [&_h2]:font-pixel [&_h2]:text-[var(--accent)] [&_h2]:mb-1",
-  "[&_h3]:text-xs [&_h3]:font-pixel [&_h3]:text-[var(--accent)]",
+  "[&_h1]:text-[length:var(--typo-title)] [&_h1]:font-pixel [&_h1]:text-[var(--accent)] [&_h1]:mb-2",
+  "[&_h2]:text-[length:var(--typo-body)] [&_h2]:font-pixel [&_h2]:text-[var(--accent)] [&_h2]:mb-1",
+  "[&_h3]:text-[length:var(--typo-label)] [&_h3]:font-pixel [&_h3]:text-[var(--accent)]",
   "[&_hr]:border-[var(--primary)]/30 [&_hr]:my-3",
   "[&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:mb-1",
   "[&_blockquote]:border-l-2 [&_blockquote]:border-[var(--accent)]/40 [&_blockquote]:pl-3 [&_blockquote]:italic",
@@ -142,7 +142,7 @@ function PlayerBubble({ text }: { text: string }) {
     <div className="flex justify-end">
       <div className="max-w-[85%] border-2 border-[var(--primary)]/40 bg-[var(--primary)]/10 rounded-none">
         <div className="px-3 py-2">
-          <p className="text-sm leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
+          <p className="text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
             {text}
           </p>
         </div>
@@ -330,7 +330,7 @@ export function NarrativeLog({
           onKeyDown={handleKeyDown}
           placeholder="What do you do?"
           disabled={isStreaming}
-          className="flex-1 text-xs h-7"
+          className="flex-1 text-[length:var(--typo-label)] h-7"
         />
         {isStreaming ? (
           <Button
