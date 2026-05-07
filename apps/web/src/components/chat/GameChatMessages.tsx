@@ -1333,18 +1333,29 @@ function MessageRenderer({
   const renderedParts: React.ReactNode[] = [];
   let hasVisibleContent = false;
 
+  // Only show the thumbs widget on the LAST non-empty text part of an
+  // assistant message — they all share the same message.id, so rendering
+  // multiple widgets per message would diverge in visual state while only
+  // posting one rating to the same rated_event_id.
+  let lastNonEmptyTextIndex = -1;
+  for (let i = 0; i < message.parts.length; i++) {
+    const p = message.parts[i];
+    if (isTextUIPart(p) && p.text.trim()) lastNonEmptyTextIndex = i;
+  }
+
   for (let i = 0; i < message.parts.length; i++) {
     const part = message.parts[i];
 
     if (isTextUIPart(part)) {
       if (part.text.trim()) {
         hasVisibleContent = true;
+        const showThumbs = i === lastNonEmptyTextIndex;
         renderedParts.push(
           <AssistantTextBubble
             key={`text-${i}`}
             content={part.text}
-            messageId={message.id}
-            sessionId={sessionId}
+            messageId={showThumbs ? message.id : undefined}
+            sessionId={showThumbs ? sessionId : undefined}
           />
         );
       }
