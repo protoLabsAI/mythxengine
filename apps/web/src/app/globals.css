@@ -63,14 +63,21 @@ textarea,
 
 /* ============================================
    Typography Scale (CSS custom properties)
-   Defaults to "md" scale. Updated by JS on load.
+   Defaults match `FONT_SCALES.md` from
+   apps/web/src/lib/typography.ts so first paint
+   matches what `useFontScale()` will write on
+   hydration. Without this alignment, every page
+   load briefly flashed text at sm-scale (10px
+   body) before bumping to md-scale (12px).
+   See docs/audits/ui-consistency-audit.md §1
+   "One small flash bug".
    ============================================ */
 :root {
-  --typo-label: 8px;
-  --typo-secondary: 8px;
-  --typo-body: 10px;
-  --typo-heading: 10px;
-  --typo-title: 11px;
+  --typo-label: 9px;
+  --typo-secondary: 9px;
+  --typo-body: 12px;
+  --typo-heading: 11px;
+  --typo-title: 13px;
 }
 
 /* ============================================

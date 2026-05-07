@@ -103,7 +103,9 @@ export function RestResultCard({
 
       {/* Flavor message */}
       {message && (
-        <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">{message}</div>
+        <div className="text-[length:var(--typo-body)] text-[var(--foreground-secondary)] mb-3 italic">
+          {message}
+        </div>
       )}
 
       {/* Per-character results */}

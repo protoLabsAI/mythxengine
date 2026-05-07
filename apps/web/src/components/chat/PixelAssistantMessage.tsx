@@ -84,7 +84,7 @@ export function PixelAssistantMessage({
         {/* Message content */}
         <div className="px-3 py-2">
           {hasContent && (
-            <div className="text-sm leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)]">
+            <div className="text-[length:var(--typo-body)] leading-relaxed text-[var(--foreground)] [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:text-[var(--accent)] [&_em]:text-[var(--foreground-secondary)]">
               <ReactMarkdown>{content}</ReactMarkdown>
             </div>
           )}

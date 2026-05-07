@@ -91,7 +91,7 @@ export function InventoryChangeCard({
 
       {/* Item */}
       <div className="flex items-center gap-2 mb-2">
-        <span className="text-sm text-[var(--foreground)]">
+        <span className="text-[length:var(--typo-body)] text-[var(--foreground)]">
           {acquired ? "+" : "-"}
           {quantity > 1 ? `${quantity}x ` : ""}
           {itemName}
@@ -100,7 +100,7 @@ export function InventoryChangeCard({
 
       {/* Gold change */}
       {goldChange !== undefined && goldChange !== 0 && (
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex items-center justify-between text-[length:var(--typo-label)]">
           <PixelMotion
             initial={{ scale: 1.5 }}
             animate={{ scale: 1 }}

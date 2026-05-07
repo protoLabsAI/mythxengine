@@ -103,11 +103,13 @@ export function StressChangeCard({
       </div>
 
       {/* Reason */}
-      <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">{reason}</div>
+      <div className="text-[length:var(--typo-body)] text-[var(--foreground-secondary)] mb-3 italic">
+        {reason}
+      </div>
 
       {/* Stress bar with before/after */}
       <div className="space-y-2">
-        <div className="flex items-center gap-2 text-xs text-[var(--foreground-muted)]">
+        <div className="flex items-center gap-2 text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
           <span className="font-pixel w-12">Before:</span>
           <span className="font-mono">
             {previousStress}/{maxStress}
@@ -120,7 +122,7 @@ export function StressChangeCard({
           stressed={isGaining}
           traumaTriggered={traumaTriggered}
         />
-        <div className="flex items-center gap-2 text-xs text-[var(--foreground-muted)]">
+        <div className="flex items-center gap-2 text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
           <span className="font-pixel w-12">After:</span>
           <span
             className={cn(
@@ -143,7 +145,7 @@ export function StressChangeCard({
           className="mt-4 p-3 bg-[var(--error)]/10 rounded-none border-2 border-[var(--error)]/30"
         >
           <div className="flex items-center gap-2 text-[var(--error)]">
-            <span className="text-lg">!</span>
+            <span className="text-[length:var(--typo-title)] font-pixel">!</span>
             <div>
               <div className="text-[length:var(--typo-heading)] font-pixel font-bold">
                 TRAUMA TRIGGERED
