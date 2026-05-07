@@ -97,7 +97,7 @@ function StatModifier({ stat, value, type }: ItemStatModifier) {
   return (
     <span
       className={cn(
-        "font-mono text-xs",
+        "font-mono text-[length:var(--typo-label)]",
         isPositive ? "text-[var(--success)]" : "text-[var(--error)]"
       )}
     >
@@ -164,7 +164,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
         style={{ borderColor: rarityColors[rarity] }}
       >
         <div className="flex items-center gap-2 mb-1">
-          <span className="text-lg">{item.icon ?? "📦"}</span>
+          <span className="text-[length:var(--typo-title)]">{item.icon ?? "📦"}</span>
           <span
             className={cn(
               "font-pixel text-[length:var(--typo-heading)]",
@@ -174,7 +174,9 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
             {item.name}
           </span>
         </div>
-        <p className="text-xs text-[var(--foreground-muted)] line-clamp-2">{item.description}</p>
+        <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] line-clamp-2">
+          {item.description}
+        </p>
       </div>
     );
   }
@@ -191,7 +193,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
         style={{ borderColor: rarityColors[rarity] }}
       >
         <div className="flex items-center gap-2">
-          <span className="text-lg shrink-0">{item.icon ?? "📦"}</span>
+          <span className="text-[length:var(--typo-title)] shrink-0">{item.icon ?? "📦"}</span>
           <span
             className={cn(
               "font-pixel text-[length:var(--typo-heading)] truncate flex-1",
@@ -201,17 +203,17 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
             {item.name}
           </span>
           {item.quantity > 1 && (
-            <span className="text-xs text-[var(--foreground-muted)] font-mono">
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-mono">
               x{item.quantity}
             </span>
           )}
           {isWeapon && (
-            <span className="text-xs text-[var(--foreground-secondary)] font-mono">
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground-secondary)] font-mono">
               {(item as WeaponItem).damage}
             </span>
           )}
           {isArmor && (
-            <span className="text-xs text-[var(--foreground-secondary)] font-mono">
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground-secondary)] font-mono">
               🛡 {(item as ArmorItem).armorValue}
             </span>
           )}
@@ -232,7 +234,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
     >
       {/* Header */}
       <div className="flex items-start gap-3 mb-2">
-        <span className="text-3xl shrink-0">{item.icon ?? "📦"}</span>
+        <span className="text-[length:var(--typo-title)] shrink-0">{item.icon ?? "📦"}</span>
         <div className="flex-1 min-w-0">
           <h3
             className={cn(
@@ -242,35 +244,47 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
           >
             {item.name}
           </h3>
-          <div className="flex items-center gap-2 text-xs text-[var(--foreground-muted)]">
+          <div className="flex items-center gap-2 text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
             <span className={rarityTextClasses[rarity]}>{rarityNames[rarity]}</span>
             <span>•</span>
             <span>{typeNames[item.type]}</span>
           </div>
         </div>
         {item.quantity > 1 && (
-          <span className="text-sm text-[var(--foreground-muted)] font-mono">x{item.quantity}</span>
+          <span className="text-[length:var(--typo-body)] text-[var(--foreground-muted)] font-mono">
+            x{item.quantity}
+          </span>
         )}
       </div>
 
       {/* Description */}
-      <p className="text-sm text-[var(--foreground-secondary)] mb-3">{item.description}</p>
+      <p className="text-[length:var(--typo-body)] text-[var(--foreground-secondary)] mb-3">
+        {item.description}
+      </p>
 
       {/* Weapon stats */}
       {isWeapon && (
         <div className="space-y-1 mb-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[var(--foreground-muted)]">Damage</span>
-            <span className="font-mono text-sm text-[var(--error)]">
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+              Damage
+            </span>
+            <span className="font-mono text-[length:var(--typo-body)] text-[var(--error)]">
               {(item as WeaponItem).damage}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[var(--foreground-muted)]">Type</span>
-            <span className="text-xs capitalize">{(item as WeaponItem).damageType}</span>
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+              Type
+            </span>
+            <span className="text-[length:var(--typo-label)] capitalize">
+              {(item as WeaponItem).damageType}
+            </span>
           </div>
           {(item as WeaponItem).twoHanded && (
-            <span className="text-xs text-[var(--warning)]">Two-Handed</span>
+            <span className="text-[length:var(--typo-label)] text-[var(--warning)]">
+              Two-Handed
+            </span>
           )}
         </div>
       )}
@@ -279,8 +293,10 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
       {isArmor && (
         <div className="space-y-1 mb-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[var(--foreground-muted)]">Armor</span>
-            <span className="font-mono text-sm text-[var(--info)]">
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+              Armor
+            </span>
+            <span className="font-mono text-[length:var(--typo-body)] text-[var(--info)]">
               🛡 {(item as ArmorItem).armorValue}
             </span>
           </div>
@@ -292,15 +308,19 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
         <div className="space-y-1 mb-3">
           {(item as ConsumableItem).healAmount && (
             <div className="flex items-center justify-between">
-              <span className="text-xs text-[var(--foreground-muted)]">Heals</span>
-              <span className="font-mono text-sm text-[var(--success)]">
+              <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+                Heals
+              </span>
+              <span className="font-mono text-[length:var(--typo-body)] text-[var(--success)]">
                 +{(item as ConsumableItem).healAmount} HP
               </span>
             </div>
           )}
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[var(--foreground-muted)]">Uses</span>
-            <span className="font-mono text-xs">
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+              Uses
+            </span>
+            <span className="font-mono text-[length:var(--typo-label)]">
               {(item as ConsumableItem).uses}/{(item as ConsumableItem).maxUses}
             </span>
           </div>
@@ -322,11 +342,15 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
       {/* Comparison arrows */}
       {comparison && comparison.length > 0 && (
         <div className="border-t border-[var(--foreground-muted)]/20 pt-2 mt-2">
-          <p className="text-xs text-[var(--foreground-muted)] mb-1">vs. Equipped:</p>
+          <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mb-1">
+            vs. Equipped:
+          </p>
           <div className="flex flex-wrap gap-3">
             {comparison.map((c) => (
               <div key={c.stat} className="flex items-center gap-1">
-                <span className="text-xs text-[var(--foreground-muted)]">{c.stat}:</span>
+                <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+                  {c.stat}:
+                </span>
                 <ComparisonArrow current={c.current} equipped={c.equipped} />
               </div>
             ))}
@@ -337,10 +361,12 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
       {/* Footer - value & weight */}
       <div className="flex items-center justify-between mt-3 pt-2 border-t border-[var(--foreground-muted)]/20">
         {item.value > 0 && (
-          <span className="text-xs text-[var(--warning)] font-mono">💰 {item.value}g</span>
+          <span className="text-[length:var(--typo-label)] text-[var(--warning)] font-mono">
+            💰 {item.value}g
+          </span>
         )}
         {item.weight > 0 && (
-          <span className="text-xs text-[var(--foreground-muted)] font-mono">
+          <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-mono">
             ⚖ {item.weight}lb
           </span>
         )}

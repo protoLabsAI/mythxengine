@@ -38,7 +38,7 @@ export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormPr
 
   if (options.length === 0) {
     return (
-      <div className="text-center text-[var(--foreground-muted)] text-xs py-2">
+      <div className="text-center text-[var(--foreground-muted)] text-[length:var(--typo-label)] py-2">
         No options available
       </div>
     );
@@ -79,7 +79,9 @@ export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormPr
 
             {/* Label + description */}
             <div className="flex-1 min-w-0">
-              <div className="text-sm text-[var(--foreground)] leading-snug">{option.label}</div>
+              <div className="text-[length:var(--typo-body)] text-[var(--foreground)] leading-snug">
+                {option.label}
+              </div>
               {option.description && (
                 <p className="text-[11px] text-[var(--foreground-muted)] mt-0.5 leading-tight">
                   {option.description}
@@ -92,7 +94,7 @@ export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormPr
 
       {/* Custom text input — always visible */}
       <div className="space-y-1">
-        <div className="text-sm text-[var(--foreground)] leading-snug px-3">
+        <div className="text-[length:var(--typo-body)] text-[var(--foreground)] leading-snug px-3">
           Type your own action
         </div>
         <Input
@@ -119,7 +121,7 @@ export function SelectionForm({ interrupt, onSubmit, onCancel }: InterruptFormPr
             setSelectedId(null);
           }}
           placeholder="Type your own action..."
-          className="flex-1 text-xs h-7"
+          className="flex-1 text-[length:var(--typo-label)] h-7"
         />
       </div>
 

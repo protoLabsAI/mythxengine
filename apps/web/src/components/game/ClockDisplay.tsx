@@ -230,7 +230,7 @@ export function ClockDisplay({
         >
           {name}
         </span>
-        <span className="text-xs font-mono text-[var(--foreground-muted)]">
+        <span className="text-[length:var(--typo-label)] font-mono text-[var(--foreground-muted)]">
           {filled}/{segments}
         </span>
       </div>

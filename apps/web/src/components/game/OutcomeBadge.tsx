@@ -107,9 +107,9 @@ export function OutcomeBadge({
   if (!config) return null;
 
   const sizeClasses = {
-    large: "px-4 py-2 text-lg",
-    default: "px-3 py-1.5 text-sm",
-    compact: "px-2 py-1 text-xs",
+    large: "px-4 py-2 text-[length:var(--typo-title)]",
+    default: "px-3 py-1.5 text-[length:var(--typo-body)]",
+    compact: "px-2 py-1 text-[length:var(--typo-label)]",
     mini: "px-1.5 py-0.5 text-[10px]",
   };
 
@@ -205,7 +205,9 @@ export function PositionBadge({ position, variant = "default", className }: Posi
       className={cn(
         // rounded-none: GlyphKit pixel-perfect — no border-radius (overrides shadcn default)
         "inline-flex items-center font-medium rounded-none border",
-        variant === "default" ? "px-2 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]",
+        variant === "default"
+          ? "px-2 py-1 text-[length:var(--typo-label)]"
+          : "px-1.5 py-0.5 text-[10px]",
         config.color,
         config.bg,
         className
@@ -258,7 +260,9 @@ export function EffectBadge({ effect, variant = "default", className }: EffectBa
       className={cn(
         // rounded-none: GlyphKit pixel-perfect — no border-radius (overrides shadcn default)
         "inline-flex items-center font-medium rounded-none border",
-        variant === "default" ? "px-2 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]",
+        variant === "default"
+          ? "px-2 py-1 text-[length:var(--typo-label)]"
+          : "px-1.5 py-0.5 text-[10px]",
         config.color,
         config.bg,
         className

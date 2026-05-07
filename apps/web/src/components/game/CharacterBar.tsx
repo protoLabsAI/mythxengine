@@ -56,7 +56,9 @@ function PortraitPlaceholder({
 }) {
   const sizeClasses = size === "large" ? "w-16 h-16" : "w-10 h-10";
   const textClasses =
-    size === "large" ? "text-xl font-pixel" : "text-[length:var(--typo-heading)] font-pixel";
+    size === "large"
+      ? "text-[length:var(--typo-title)] font-pixel"
+      : "text-[length:var(--typo-heading)] font-pixel";
 
   return (
     <div

@@ -379,7 +379,7 @@ export function EntityImageEditModal({
 
         {/* Footer — discard / cancel / promote */}
         <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-between bg-[var(--background)]/50">
-          <span className="text-xs text-[var(--foreground-muted)] font-pixel">
+          <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-pixel">
             {pending ? "Preview ready — accept to replace current" : "ESC to close"}
           </span>
           <div className="flex items-center gap-2">

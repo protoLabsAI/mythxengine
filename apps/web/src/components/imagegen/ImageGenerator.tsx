@@ -249,7 +249,7 @@ export function ImageGenerator({
             />
           ) : (
             <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
-              <div className="text-3xl">&#128444;</div>
+              <div className="text-[length:var(--typo-title)]">&#128444;</div>
               <span className="font-pixel text-[10px] uppercase tracking-wider">NO IMAGE</span>
             </div>
           )}
@@ -343,7 +343,7 @@ export function ImageGenerator({
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Describe the image..."
             rows={3}
-            className="text-sm"
+            className="text-[length:var(--typo-body)]"
           />
         </div>
 
@@ -409,7 +409,7 @@ export function ImageGenerator({
             value={promptSuffix}
             onChange={(e) => setPromptSuffix(e.target.value)}
             placeholder="e.g. pixel art style, 16-bit"
-            className="text-sm"
+            className="text-[length:var(--typo-body)]"
           />
           <p className="font-pixel text-[8px] text-[var(--foreground-muted)]">
             Added to all prompts automatically
@@ -427,7 +427,7 @@ export function ImageGenerator({
             onChange={(e) => setNegativePrompt(e.target.value)}
             placeholder="What to avoid..."
             rows={2}
-            className="text-sm"
+            className="text-[length:var(--typo-body)]"
           />
         </div>
 

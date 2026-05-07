@@ -152,13 +152,13 @@ The user's mental model is "S/M/L = small/medium/large everything." Today it's c
 
 2. **Migrate `components/settings/*`.** `SettingsOverlay`, `SettingsRow`, `SettingsSection`, every `tabs/*Tab.tsx`. Once `ui/*` is migrated this gets simpler since most settings UI delegates to those primitives.
 
-### P2 — long tail (1 week, can be progressive)
+### P2 — long tail (shipped)
 
-1. **Sweep `components/game/*` ad-hoc panels.** `AISuggestionsPanel`, `CombatView`, `ClockDisplay`, `ScenePanel`, `CharacterCard`, `CharacterDetailPanel`. Lower priority since most ARE partially compliant — the key surfaces (HP, name, status) already react.
+1. **~~Sweep `components/game/*` ad-hoc panels~~ (shipped).** All 21 files in `components/game/*` migrated. Ditto every other `apps/web/src` tsx file (35+ additional files across frontend pages, license modal, solo-wizard, inventory, multiplayer, debug, etc.) — full repo sweep rather than scoped, since the perl one-liner was the same regardless.
 
-2. **Multiplayer + debug.** `ChorusChannel`, `MultiplayerDebugPanel`. These are visible only to multiplayer players and devs; defer.
+2. **~~Multiplayer + debug~~ (shipped).** Folded into the repo-wide sweep above; deferring them was the original plan but the marginal cost was zero.
 
-3. **Add an ESLint rule (or codemod)** that flags raw `text-{xs,sm,base,lg,xl}` and `text-[Npx]` outside an allow-list, so future violations don't accumulate. ~30 lines of custom rule. Even a "discouraged" warning catches drift in PR review.
+3. **~~Add an ESLint rule~~ (shipped).** `no-restricted-syntax` rule in `eslint.config.mjs` (`apps/web/**` block) flags raw `text-{xs,sm,base,lg,xl,2xl,3xl}` in both string literals and template-literal segments. Warn-level (not error) so a stray addition doesn't block CI but shows up in editors / PR review. The `text-[Npx]` pixel-literal escape hatch is intentionally left in place for now — small handful of legitimate cases in image-rendered icons; flagging them would make the rule too noisy. Mop up in P3 if/when a clear policy lands.
 
 ### P3 — refinements (when bored / on signal)
 

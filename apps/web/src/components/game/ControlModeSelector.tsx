@@ -113,7 +113,7 @@ export function ControlModeSelector({
             title={`${mode.label}: ${mode.description}`}
             className={cn(
               "flex items-center gap-1 rounded-none border transition-none font-pixel",
-              isCompact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-xs",
+              isCompact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-[length:var(--typo-label)]",
               colorClasses,
               !canChangeMode && "opacity-50 cursor-not-allowed"
             )}

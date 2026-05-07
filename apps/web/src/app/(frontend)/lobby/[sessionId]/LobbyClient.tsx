@@ -289,7 +289,9 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
                 )}
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-lg">{ready ? "\u2713" : "\u23F3"}</span>
+                  <span className="text-[length:var(--typo-title)]">
+                    {ready ? "\u2713" : "\u23F3"}
+                  </span>
                   <div>
                     <span
                       className={cn(

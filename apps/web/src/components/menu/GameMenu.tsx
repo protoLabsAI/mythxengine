@@ -96,7 +96,11 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
       role="menu"
       aria-label={title ?? "Game menu"}
     >
-      {title && <h2 className="font-pixel text-xl text-[var(--foreground)] mb-4 px-4">{title}</h2>}
+      {title && (
+        <h2 className="font-pixel text-[length:var(--typo-title)] text-[var(--foreground)] mb-4 px-4">
+          {title}
+        </h2>
+      )}
       <div className="space-y-1">
         {options.map((option, index) => (
           <MenuItem

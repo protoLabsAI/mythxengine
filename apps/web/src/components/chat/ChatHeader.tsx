@@ -127,7 +127,7 @@ export function ChatHeader({
         <div className="flex-1 flex items-center justify-center gap-2 min-w-0 px-4">
           {sessionTitle && (
             <span
-              className="text-xs truncate max-w-[240px]"
+              className="text-[length:var(--typo-label)] truncate max-w-[240px]"
               style={{ color: "var(--primary-foreground)" }}
               title={sessionTitle}
             >

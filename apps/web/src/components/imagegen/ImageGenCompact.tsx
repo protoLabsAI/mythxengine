@@ -305,7 +305,7 @@ export function ImageGenCompact({
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="a spaceship flying in space"
                 rows={3}
-                className="text-xs"
+                className="text-[length:var(--typo-label)]"
               />
             </div>
 

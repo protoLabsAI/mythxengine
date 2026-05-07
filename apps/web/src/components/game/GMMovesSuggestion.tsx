@@ -143,7 +143,9 @@ export function GMMoveBadge({ move, variant = "default", className }: GMMoveBadg
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-none border-2 font-pixel",
-        variant === "default" ? "px-2 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]",
+        variant === "default"
+          ? "px-2 py-1 text-[length:var(--typo-label)]"
+          : "px-1.5 py-0.5 text-[10px]",
         severityColors[config.severity],
         className
       )}
@@ -240,7 +242,7 @@ export function GMMovesSuggestion({
                 <div className="font-medium font-pixel text-[length:var(--typo-heading)] text-[var(--foreground)]">
                   {config.label}
                 </div>
-                <div className="text-xs text-[var(--foreground-secondary)] mt-1">
+                <div className="text-[length:var(--typo-label)] text-[var(--foreground-secondary)] mt-1">
                   {config.description}
                 </div>
               </PixelMotion>
@@ -300,7 +302,7 @@ export function GMGuidancePanel({ outcome, position, guidance, className }: GMGu
         className
       )}
     >
-      <div className="text-sm text-[var(--foreground)] mb-3">
+      <div className="text-[length:var(--typo-body)] text-[var(--foreground)] mb-3">
         {guidance ?? defaultGuidance[outcome]}
       </div>
       {moves.length > 0 && (

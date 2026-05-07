@@ -71,7 +71,7 @@ export function CharacterSummary({ character }: { character: CharacterSnapshot }
         : "text-[var(--error)]";
 
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex items-center gap-2 text-[length:var(--typo-label)]">
       <span className="text-[var(--foreground-secondary)]">{character.name}</span>
       <span className={hpColor}>
         {character.hp}/{character.maxHp} HP

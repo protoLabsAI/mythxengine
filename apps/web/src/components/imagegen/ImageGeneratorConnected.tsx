@@ -56,7 +56,7 @@ function ConnectionOverlay({
           {/* Spinner or error icon */}
           {isError ? (
             <div
-              className="w-10 h-10 flex items-center justify-center text-xl border-2 border-[var(--error)]"
+              className="w-10 h-10 flex items-center justify-center text-[length:var(--typo-title)] border-2 border-[var(--error)]"
               style={{ color: "var(--error)" }}
             >
               !

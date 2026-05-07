@@ -81,7 +81,7 @@ export function ShopStage({ content, onBuy, onSell, onLeave, className }: ShopSt
                   style={{ imageRendering: "pixelated" }}
                 />
               ) : (
-                <span className="text-3xl">{shopkeeperPortrait}</span>
+                <span className="text-[length:var(--typo-title)]">{shopkeeperPortrait}</span>
               ))}
             <div>
               <div className="font-pixel text-[12px]" style={{ color: "var(--accent)" }}>

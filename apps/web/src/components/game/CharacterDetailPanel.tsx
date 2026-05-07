@@ -59,13 +59,13 @@ export function CharacterDetailPanel({
         <h2
           className={cn(
             "font-medium text-[var(--foreground)]",
-            isCompact ? "text-base" : "text-lg"
+            isCompact ? "text-[length:var(--typo-title)]" : "text-[length:var(--typo-title)]"
           )}
         >
           {character.name}
         </h2>
         {isMyTurn && (
-          <span className="text-xs bg-[var(--warning)]/20 text-[var(--warning)] px-2 py-1 rounded-none animate-pixel-pulse">
+          <span className="text-[length:var(--typo-label)] bg-[var(--warning)]/20 text-[var(--warning)] px-2 py-1 rounded-none animate-pixel-pulse">
             YOUR TURN
           </span>
         )}
@@ -73,14 +73,18 @@ export function CharacterDetailPanel({
 
       {/* HP */}
       <div className={isCompact ? "mb-2" : "mb-3"}>
-        <div className="text-xs text-[var(--foreground-muted)] mb-1">Health</div>
+        <div className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mb-1">
+          Health
+        </div>
         <HPBar current={character.hp} max={character.maxHp} />
       </div>
 
       {/* Stress (own character only) */}
       {showStress && character.stress && (
         <div className={isCompact ? "mb-2" : "mb-3"}>
-          <div className="text-xs text-[var(--foreground-muted)] mb-1">Stress</div>
+          <div className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mb-1">
+            Stress
+          </div>
           <StressBarCompact current={character.stress.current} max={character.stress.max} />
         </div>
       )}
@@ -88,7 +92,9 @@ export function CharacterDetailPanel({
       {/* Conditions */}
       {character.conditions.length > 0 && (
         <div>
-          <div className="text-xs text-[var(--foreground-muted)] mb-1">Conditions</div>
+          <div className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mb-1">
+            Conditions
+          </div>
           <ConditionList conditions={character.conditions} />
         </div>
       )}

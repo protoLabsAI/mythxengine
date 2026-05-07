@@ -88,7 +88,10 @@ export function PositionSelector({
             variant={value === option.value ? "pixel" : "ghost"}
             disabled={disabled}
             onClick={() => onChange(option.value)}
-            className={cn("px-3 py-1.5 text-sm", value === option.value && option.activeColor)}
+            className={cn(
+              "px-3 py-1.5 text-[length:var(--typo-body)]",
+              value === option.value && option.activeColor
+            )}
           >
             {option.label}
           </PixelButton>
@@ -136,7 +139,9 @@ export function PositionSelector({
         >
           <div className="font-pixel font-medium">{option.label}</div>
           {showDescriptions && (
-            <div className="text-xs text-[var(--foreground-muted)] mt-1">{option.description}</div>
+            <div className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mt-1">
+              {option.description}
+            </div>
           )}
         </button>
       ))}
@@ -229,7 +234,10 @@ export function EffectSelector({
             variant={value === option.value ? "pixel" : "ghost"}
             disabled={disabled}
             onClick={() => onChange(option.value)}
-            className={cn("px-3 py-1.5 text-sm", value === option.value && option.activeColor)}
+            className={cn(
+              "px-3 py-1.5 text-[length:var(--typo-body)]",
+              value === option.value && option.activeColor
+            )}
           >
             {option.label}
           </PixelButton>
@@ -250,7 +258,7 @@ export function EffectSelector({
             className={cn(
               // rounded-none: GlyphKit pixel-perfect — no border-radius
               // transition-none: GlyphKit pixel-step — no smooth transitions
-              "px-2 py-1 text-xs font-medium rounded-none border transition-none",
+              "px-2 py-1 text-[length:var(--typo-label)] font-medium rounded-none border transition-none",
               value === option.value ? option.activeColor : cn("bg-transparent", option.color),
               disabled && "opacity-50 cursor-not-allowed"
             )}
@@ -280,7 +288,9 @@ export function EffectSelector({
         >
           <div className="font-pixel font-medium">{option.label}</div>
           {showDescriptions && (
-            <div className="text-xs text-[var(--foreground-muted)] mt-1">{option.description}</div>
+            <div className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mt-1">
+              {option.description}
+            </div>
           )}
         </button>
       ))}

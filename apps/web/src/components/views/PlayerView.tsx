@@ -54,7 +54,9 @@ function PartyPanel({
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs text-[var(--foreground-muted)] uppercase">Party</h3>
+      <h3 className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] uppercase">
+        Party
+      </h3>
       {partyMembers.map((character) => (
         <CharacterCard
           key={character.id}
@@ -161,7 +163,7 @@ export function PlayerView({
           {ownCharacter ? (
             <CharacterDetailPanel character={ownCharacter} isMyTurn={isMyTurn} showStress={true} />
           ) : (
-            <div className="text-center py-4 text-[var(--foreground-muted)] text-sm">
+            <div className="text-center py-4 text-[var(--foreground-muted)] text-[length:var(--typo-body)]">
               No character assigned
             </div>
           )}

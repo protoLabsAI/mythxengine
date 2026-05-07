@@ -85,7 +85,7 @@ function PortraitPlaceholder() {
       style={{ background: "var(--surface-elevated)", minHeight: 100, maxHeight: 160 }}
     >
       <div className="text-center">
-        <div className="text-2xl mb-1">👤</div>
+        <div className="text-[length:var(--typo-title)] mb-1">👤</div>
         <div className="font-pixel text-[8px] uppercase tracking-wider text-[var(--foreground-muted)]">
           Portrait
         </div>
@@ -108,7 +108,7 @@ function ScenePlaceholder() {
       }}
     >
       <div className="text-center">
-        <div className="text-2xl mb-1">🏔</div>
+        <div className="text-[length:var(--typo-title)] mb-1">🏔</div>
         <div className="font-pixel text-[8px] uppercase tracking-wider text-[var(--foreground-muted)]">
           Scene
         </div>
@@ -169,7 +169,7 @@ function InventorySection({
             className="flex items-center justify-between px-2 py-1 border border-[var(--foreground-muted)]/20"
             style={{ background: "var(--surface-elevated)" }}
           >
-            <span className="text-xs text-[var(--foreground)] truncate max-w-[70%]">
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground)] truncate max-w-[70%]">
               {change.itemName}
             </span>
             <span

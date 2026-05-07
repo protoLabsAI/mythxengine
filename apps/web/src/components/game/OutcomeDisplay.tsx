@@ -113,7 +113,7 @@ export function OutcomeDisplay({
           <DiceRollInline expression={outcome.roll.expression} total={outcome.roll.total} />
         )}
         {outcome.difficulty !== undefined && outcome.margin !== undefined && (
-          <span className="text-xs font-mono text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-label)] font-mono text-[var(--foreground-muted)]">
             vs {outcome.difficulty} ({outcome.margin >= 0 ? "+" : ""}
             {outcome.margin})
           </span>
@@ -154,14 +154,14 @@ export function OutcomeDisplay({
             <DiceRollInline
               expression={outcome.roll.expression}
               total={outcome.roll.total}
-              className="text-lg"
+              className="text-[length:var(--typo-title)]"
             />
           </div>
           <div className="text-center">
             <div className="text-[length:var(--typo-body)] font-pixel text-[var(--foreground-muted)] mb-1">
               vs
             </div>
-            <div className="text-lg font-bold font-mono text-[var(--foreground-secondary)]">
+            <div className="text-[length:var(--typo-title)] font-bold font-mono text-[var(--foreground-secondary)]">
               {outcome.difficulty}
             </div>
           </div>
@@ -172,7 +172,7 @@ export function OutcomeDisplay({
             {/* Margin colors are semantic - indicate outcome tier */}
             <div
               className={cn(
-                "text-lg font-bold font-mono",
+                "text-[length:var(--typo-title)] font-bold font-mono",
                 outcome.margin >= 10
                   ? "text-[var(--warning)]"
                   : outcome.margin >= 0
@@ -191,7 +191,7 @@ export function OutcomeDisplay({
 
       {/* Context if provided */}
       {outcome.context && (
-        <div className="text-sm text-[var(--foreground-secondary)] mb-3 italic">
+        <div className="text-[length:var(--typo-body)] text-[var(--foreground-secondary)] mb-3 italic">
           {outcome.context}
         </div>
       )}
@@ -258,7 +258,7 @@ export function OutcomeDisplayInline({
       {/* Margin colors are semantic */}
       <span
         className={cn(
-          "text-xs font-mono",
+          "text-[length:var(--typo-label)] font-mono",
           margin >= 0 ? "text-[var(--success)]" : "text-[var(--error)]"
         )}
       >

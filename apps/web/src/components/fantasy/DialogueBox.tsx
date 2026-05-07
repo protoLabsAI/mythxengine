@@ -113,7 +113,7 @@ export function DialogueBox({
                 style={{ imageRendering: "pixelated" }}
               />
             ) : (
-              <span className="text-3xl">{portrait}</span>
+              <span className="text-[length:var(--typo-title)]">{portrait}</span>
             )}
           </div>
         )}
@@ -131,7 +131,10 @@ export function DialogueBox({
           )}
 
           {/* Dialogue text */}
-          <div className="text-sm leading-relaxed" style={{ color: "var(--foreground)" }}>
+          <div
+            className="text-[length:var(--typo-body)] leading-relaxed"
+            style={{ color: "var(--foreground)" }}
+          >
             {displayedText}
             {!isComplete && (
               <span

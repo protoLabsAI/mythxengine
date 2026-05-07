@@ -88,7 +88,7 @@ function SessionItem({
           <div className="flex-1 min-w-0">
             <div
               className={cn(
-                "text-xs font-medium truncate",
+                "text-[length:var(--typo-label)] font-medium truncate",
                 isActive ? "text-[var(--accent)]" : "text-[var(--foreground)]"
               )}
             >
@@ -139,7 +139,7 @@ function EmptyState() {
         >
           No conversations yet
         </div>
-        <p className="text-xs" style={{ color: "var(--foreground-muted)" }}>
+        <p className="text-[length:var(--typo-label)]" style={{ color: "var(--foreground-muted)" }}>
           Start a new chat to begin
         </p>
       </div>

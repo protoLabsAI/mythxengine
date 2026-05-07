@@ -708,7 +708,7 @@ export function ImageGenTest({
 
               {/* Result metadata */}
               {result && (
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-2 gap-2 text-[length:var(--typo-label)]">
                   <div className="p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30">
                     <span className="font-pixel text-[var(--foreground-muted)]">SIZE: </span>
                     <span className="font-pixel text-[var(--foreground)]">

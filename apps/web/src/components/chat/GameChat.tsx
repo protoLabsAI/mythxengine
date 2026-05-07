@@ -85,9 +85,9 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         <div className="px-3 py-2">
           <p
             className={cn(
-              "text-sm leading-relaxed whitespace-pre-wrap",
+              "text-[length:var(--typo-body)] leading-relaxed whitespace-pre-wrap",
               isSystem
-                ? "text-[var(--foreground-muted)] text-xs italic"
+                ? "text-[var(--foreground-muted)] text-[length:var(--typo-label)] italic"
                 : "text-[var(--foreground)]"
             )}
           >
@@ -136,7 +136,10 @@ function EmptyState({ message }: { message: string }) {
         >
           ⚔ Adventure Awaits ⚔
         </div>
-        <p className="text-sm max-w-[300px]" style={{ color: "var(--foreground-muted)" }}>
+        <p
+          className="text-[length:var(--typo-body)] max-w-[300px]"
+          style={{ color: "var(--foreground-muted)" }}
+        >
           {message}
         </p>
       </div>
@@ -297,7 +300,7 @@ export function GameChat({
             onKeyDown={handleKeyDown}
             placeholder={effectivePlaceholder}
             disabled={effectiveDisabled || isLoading}
-            className="flex-1 text-sm"
+            className="flex-1 text-[length:var(--typo-body)]"
           />
           <Button
             type="submit"

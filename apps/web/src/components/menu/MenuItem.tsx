@@ -34,7 +34,9 @@ export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(
         <div>
           <span className="block">{label}</span>
           {description && (
-            <span className="block text-xs text-[var(--foreground-muted)] mt-1">{description}</span>
+            <span className="block text-[length:var(--typo-label)] text-[var(--foreground-muted)] mt-1">
+              {description}
+            </span>
           )}
         </div>
       </button>

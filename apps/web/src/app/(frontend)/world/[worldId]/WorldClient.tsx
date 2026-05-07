@@ -120,7 +120,7 @@ function WorldNotReady({ error, onCreate }: { error: string | null; onCreate: ()
         <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive) mb-2">
           World Not Ready
         </p>
-        <p className="text-xs text-(--foreground-muted) mb-4">
+        <p className="text-[length:var(--typo-label)] text-(--foreground-muted) mb-4">
           {error ?? "This world pack has not been created yet."}
         </p>
         <PixelButton

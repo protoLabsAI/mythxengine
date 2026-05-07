@@ -56,7 +56,7 @@ export function PixelChatInput({ inProgress, onSend, onStop }: InputProps) {
           onKeyDown={handleKeyDown}
           placeholder={inProgress ? "Awaiting response..." : "What do you do?"}
           disabled={inProgress}
-          className="flex-1 text-sm"
+          className="flex-1 text-[length:var(--typo-body)]"
         />
         {inProgress ? (
           <Button type="button" variant="pixel" size="sm" pixelFont onClick={onStop}>

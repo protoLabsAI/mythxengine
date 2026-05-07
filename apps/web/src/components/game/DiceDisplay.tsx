@@ -161,8 +161,8 @@ export function DiceDisplay({
   };
 
   const totalClasses = {
-    default: "text-2xl",
-    compact: "text-lg",
+    default: "text-[length:var(--typo-title)]",
+    compact: "text-[length:var(--typo-title)]",
     large: "text-4xl",
   };
 
@@ -243,7 +243,7 @@ export function DiceRollInline({
     <span
       className={cn(
         "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none",
-        "bg-[var(--surface-elevated)] text-sm font-mono border border-[var(--foreground-muted)]/20",
+        "bg-[var(--surface-elevated)] text-[length:var(--typo-body)] font-mono border border-[var(--foreground-muted)]/20",
         className
       )}
     >

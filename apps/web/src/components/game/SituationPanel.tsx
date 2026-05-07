@@ -155,7 +155,10 @@ export function SituationPanel({
       {/* Active Clocks */}
       {hasActiveClocks && (
         <div className={cn(pixelSurface, "rounded-none p-3")}>
-          <Label variant="pixel" className="text-xs text-[var(--foreground-muted)] mb-2 block">
+          <Label
+            variant="pixel"
+            className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mb-2 block"
+          >
             Active Clocks
           </Label>
           <div className="flex flex-col gap-2">
@@ -174,10 +177,13 @@ export function SituationPanel({
       {/* Scene Summary */}
       {sceneSummary && (
         <div className={cn(pixelSurface, "rounded-none p-3")}>
-          <Label variant="pixel" className="text-xs text-[var(--foreground-muted)] mb-2 block">
+          <Label
+            variant="pixel"
+            className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] mb-2 block"
+          >
             Scene
           </Label>
-          <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed">
+          <p className="text-[length:var(--typo-label)] text-[var(--foreground-secondary)] leading-relaxed">
             {sceneSummary}
           </p>
         </div>
@@ -187,7 +193,7 @@ export function SituationPanel({
       {!hasActiveCombat && !hasActiveClocks && !sceneSummary && location && (
         <div
           className={cn(
-            "text-[var(--foreground-muted)] text-xs text-center py-3",
+            "text-[var(--foreground-muted)] text-[length:var(--typo-label)] text-center py-3",
             pixelSurface,
             "rounded-none"
           )}

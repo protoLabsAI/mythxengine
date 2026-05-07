@@ -60,7 +60,7 @@ function ActionIcon({ type }: { type: string }) {
     hands: "hands",
   };
 
-  return <span className="text-2xl">{iconMap[type] || type}</span>;
+  return <span className="text-[length:var(--typo-title)]">{iconMap[type] || type}</span>;
 }
 
 /**
@@ -113,7 +113,9 @@ export function CombatActionForm({ interrupt, onSubmit, onCancel }: InterruptFor
               </span>
             </div>
             {action.description && (
-              <p className="text-xs text-[var(--foreground-muted)]">{action.description}</p>
+              <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+                {action.description}
+              </p>
             )}
           </PixelCard>
         ))}
