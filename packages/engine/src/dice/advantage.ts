@@ -126,20 +126,12 @@ export function rollWithAdvantage(
   // Calculate total
   const total = natural + modifier;
 
-  // Check for critical (only on d20)
-  let critical: "success" | "failure" | undefined;
-  if (isD20Roll) {
-    if (natural === 20) critical = "success";
-    if (natural === 1) critical = "failure";
-  }
-
   return {
     expression,
     rolls,
     modifier,
     total,
     natural,
-    critical,
     advantage: advantageInfo,
   };
 }

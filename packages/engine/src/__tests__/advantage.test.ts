@@ -115,33 +115,8 @@ describe("rollWithAdvantage", () => {
     expect(result.total).toBe(result.natural + 5);
   });
 
-  it("detects critical success on nat 20", () => {
-    // Find a seed that gives a nat 20
-    let rng = createRNG(1);
-    let result;
-    for (let seed = 1; seed < 10000; seed++) {
-      rng = createRNG(seed);
-      result = rollWithAdvantage("d20", rng, "normal");
-      if (result.natural === 20) break;
-    }
-
-    expect(result!.natural).toBe(20);
-    expect(result!.critical).toBe("success");
-  });
-
-  it("detects critical failure on nat 1", () => {
-    // Find a seed that gives a nat 1
-    let rng = createRNG(1);
-    let result;
-    for (let seed = 1; seed < 10000; seed++) {
-      rng = createRNG(seed);
-      result = rollWithAdvantage("d20", rng, "normal");
-      if (result.natural === 1) break;
-    }
-
-    expect(result!.natural).toBe(1);
-    expect(result!.critical).toBe("failure");
-  });
+  // Critical detection is a resolution-layer concern (see CriticalsConfig);
+  // the dice layer only reports natural values.
 });
 
 describe("advantage integration with abilities", () => {

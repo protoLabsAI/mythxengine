@@ -44,10 +44,9 @@ export const AbilityDefinitionBaseSchema = z.object({
 export const AbilityDefinitionSchema = AbilityDefinitionBaseSchema.refine(
   (data) => data.minValue < data.maxValue,
   { message: "minValue must be less than maxValue" }
-).refine(
-  (data) => data.defaultValue >= data.minValue && data.defaultValue <= data.maxValue,
-  { message: "defaultValue must be between minValue and maxValue" }
-);
+).refine((data) => data.defaultValue >= data.minValue && data.defaultValue <= data.maxValue, {
+  message: "defaultValue must be between minValue and maxValue",
+});
 
 export type AbilityDefinition = z.infer<typeof AbilityDefinitionSchema>;
 
@@ -61,20 +60,22 @@ export type AbilityOverride = z.infer<typeof AbilityOverrideSchema>;
 /**
  * Configuration for abilities in a world pack
  */
-export const AbilitiesConfigSchema = z.object({
-  replace: z.array(AbilityDefinitionSchema).optional(),
-  add: z.array(AbilityDefinitionSchema).optional(),
-  override: z.record(z.string(), AbilityOverrideSchema).optional(),
-}).refine(
-  (data) => {
-    // Can't use both replace and add/override
-    if (data.replace && (data.add || data.override)) {
-      return false;
-    }
-    return true;
-  },
-  { message: "Cannot use 'replace' together with 'add' or 'override'" }
-);
+export const AbilitiesConfigSchema = z
+  .object({
+    replace: z.array(AbilityDefinitionSchema).optional(),
+    add: z.array(AbilityDefinitionSchema).optional(),
+    override: z.record(z.string(), AbilityOverrideSchema).optional(),
+  })
+  .refine(
+    (data) => {
+      // Can't use both replace and add/override
+      if (data.replace && (data.add || data.override)) {
+        return false;
+      }
+      return true;
+    },
+    { message: "Cannot use 'replace' together with 'add' or 'override'" }
+  );
 
 export type AbilitiesConfig = z.infer<typeof AbilitiesConfigSchema>;
 
@@ -114,7 +115,6 @@ export type DifficultiesConfig = z.infer<typeof DifficultiesConfigSchema>;
 export const DefenseConfigSchema = z.object({
   base: z.number().int(),
   ability: z.string().optional(),
-  formula: z.string().optional(),
 });
 
 export type DefenseConfig = z.infer<typeof DefenseConfigSchema>;
@@ -126,6 +126,7 @@ export const DamageConfigSchema = z.object({
   addAbility: z.boolean(),
   subtractArmor: z.boolean(),
   minimumDamage: z.number().int().min(0),
+  grazeMultiplier: z.number().min(0).max(1),
 });
 
 export type DamageConfig = z.infer<typeof DamageConfigSchema>;
@@ -149,8 +150,6 @@ export type CriticalsConfig = z.infer<typeof CriticalsConfigSchema>;
 export const RollUnderConfigSchema = z.object({
   enabled: z.boolean(),
   dice: z.string(),
-  criticalSuccessRange: z.tuple([z.number().int(), z.number().int()]).optional(),
-  criticalFailureRange: z.tuple([z.number().int(), z.number().int()]).optional(),
 });
 
 export type RollUnderConfig = z.infer<typeof RollUnderConfigSchema>;
@@ -160,11 +159,53 @@ export type RollUnderConfig = z.infer<typeof RollUnderConfigSchema>;
  */
 export const AdvantageConfigSchema = z.object({
   dice: z.string(),
-  advantageMethod: z.enum(["best_of_two", "reroll_failures", "bonus"]),
-  bonusAmount: z.number().int().optional(),
 });
 
 export type AdvantageConfig = z.infer<typeof AdvantageConfigSchema>;
+
+/**
+ * Outcome thresholds for the five-tier system
+ */
+export const OutcomeThresholdsConfigSchema = z.object({
+  criticalSuccess: z.number().int(),
+  success: z.number().int(),
+  partial: z.number().int(),
+});
+
+export type OutcomeThresholdsConfig = z.infer<typeof OutcomeThresholdsConfigSchema>;
+
+/**
+ * Stress mechanics configuration
+ */
+export const StressConfigSchema = z.object({
+  maxStress: z.number().int().min(1),
+  pushCost: z.number().int().min(0),
+  pushBonus: z.string(),
+  flashbackCost: z.number().int().min(0),
+  resistSeverityCosts: z.object({
+    minor: z.number().int().min(0),
+    moderate: z.number().int().min(0),
+    severe: z.number().int().min(0),
+  }),
+  resistThreshold: z.number().int(),
+  recoveryPerShortRest: z.number().int().min(0),
+  recoveryPerLongRest: z.union([z.literal("all"), z.number().int().min(0)]),
+});
+
+export type StressConfig = z.infer<typeof StressConfigSchema>;
+
+/**
+ * Equipment-string parser configuration
+ */
+export const EquipmentParsingConfigSchema = z.object({
+  rangedKeywords: z.array(z.string()),
+  abilityKeywords: z.record(z.string(), z.string()),
+  defaultMeleeAbility: z.string(),
+  defaultRangedAbility: z.string(),
+  defaultDamage: z.string(),
+});
+
+export type EquipmentParsingConfig = z.infer<typeof EquipmentParsingConfigSchema>;
 
 /**
  * Full mechanics configuration
@@ -177,6 +218,9 @@ export const MechanicsConfigSchema = z.object({
   advantage: AdvantageConfigSchema.partial().optional(),
   resistanceMultiplier: z.number().positive().optional(),
   vulnerabilityMultiplier: z.number().positive().optional(),
+  outcomeThresholds: OutcomeThresholdsConfigSchema.partial().optional(),
+  stressConfig: StressConfigSchema.partial().optional(),
+  equipmentParsing: EquipmentParsingConfigSchema.partial().optional(),
 });
 
 export type MechanicsConfig = z.infer<typeof MechanicsConfigSchema>;
@@ -219,50 +263,6 @@ const ModifySkillEffectSchema = z.object({
   amount: z.number(),
 });
 
-const ModifyHpEffectSchema = z.object({
-  type: z.literal("MODIFY_HP"),
-  amount: z.number(),
-});
-
-const ModifyDefenseEffectSchema = z.object({
-  type: z.literal("MODIFY_DEFENSE"),
-  amount: z.number(),
-});
-
-const AddConditionEffectSchema = z.object({
-  type: z.literal("ADD_CONDITION"),
-  conditionId: z.string(),
-});
-
-const RemoveConditionEffectSchema = z.object({
-  type: z.literal("REMOVE_CONDITION"),
-  conditionId: z.string(),
-});
-
-const SetFlagEffectSchema = z.object({
-  type: z.literal("SET_FLAG"),
-  flag: z.string(),
-  value: z.boolean(),
-});
-
-const DealDamageEffectSchema = z.object({
-  type: z.literal("DEAL_DAMAGE"),
-  targetId: z.string(),
-  amount: z.union([z.number(), z.string()]),
-  damageType: z.string(),
-});
-
-const HealEffectSchema = z.object({
-  type: z.literal("HEAL"),
-  targetId: z.string(),
-  amount: z.union([z.number(), z.string()]),
-});
-
-const NarrativeEffectSchema = z.object({
-  type: z.literal("NARRATIVE"),
-  text: z.string(),
-});
-
 const GrantAdvantageEffectSchema = z.object({
   type: z.literal("GRANT_ADVANTAGE"),
   scope: AdvantageScopeSchema,
@@ -293,14 +293,6 @@ const VulnerabilityEffectSchema = z.object({
 export const EffectSchema = z.discriminatedUnion("type", [
   ModifyAbilityEffectSchema,
   ModifySkillEffectSchema,
-  ModifyHpEffectSchema,
-  ModifyDefenseEffectSchema,
-  AddConditionEffectSchema,
-  RemoveConditionEffectSchema,
-  SetFlagEffectSchema,
-  DealDamageEffectSchema,
-  HealEffectSchema,
-  NarrativeEffectSchema,
   GrantAdvantageEffectSchema,
   GrantDisadvantageEffectSchema,
   ResistanceEffectSchema,
@@ -354,25 +346,26 @@ export type ThresholdTrigger = z.infer<typeof ThresholdTriggerSchema>;
 /**
  * Full definition of a custom test type
  */
-export const CustomTestDefinitionSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  description: z.string(),
-  triggers: z.array(z.string()),
-  thresholdTrigger: ThresholdTriggerSchema.optional(),
-  roll: CustomTestRollSchema,
-  outcomes: z.object({
-    criticalSuccess: CustomTestOutcomeSchema.optional(),
-    success: CustomTestOutcomeSchema.optional(),
-    failure: CustomTestOutcomeSchema.optional(),
-    criticalFailure: CustomTestOutcomeSchema.optional(),
-  }),
-  retryable: z.boolean().optional(),
-  cooldownMinutes: z.number().int().positive().optional(),
-}).refine(
-  (data) => data.outcomes.success || data.outcomes.failure,
-  { message: "At least success or failure outcome is required" }
-);
+export const CustomTestDefinitionSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    description: z.string(),
+    triggers: z.array(z.string()),
+    thresholdTrigger: ThresholdTriggerSchema.optional(),
+    roll: CustomTestRollSchema,
+    outcomes: z.object({
+      criticalSuccess: CustomTestOutcomeSchema.optional(),
+      success: CustomTestOutcomeSchema.optional(),
+      failure: CustomTestOutcomeSchema.optional(),
+      criticalFailure: CustomTestOutcomeSchema.optional(),
+    }),
+    retryable: z.boolean().optional(),
+    cooldownMinutes: z.number().int().positive().optional(),
+  })
+  .refine((data) => data.outcomes.success || data.outcomes.failure, {
+    message: "At least success or failure outcome is required",
+  });
 
 export type CustomTestDefinition = z.infer<typeof CustomTestDefinitionSchema>;
 

@@ -6,7 +6,12 @@
 
 import { z } from "zod";
 import { defineSharedTool, type Character, type Enemy } from "@mythxengine/types";
-import { createRNG, rollInitiativeDetailed } from "@mythxengine/engine";
+import {
+  createRNG,
+  rollInitiativeDetailed,
+  getInitiativeAbility,
+  type RulesContext,
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 
 /**
@@ -72,7 +77,9 @@ export const rollInitiativeTool = defineSharedTool({
       .filter((c): c is Character | Enemy => c !== null);
 
     const rng = createRNG(session.rng);
-    const results = rollInitiativeDetailed(combatants, rng);
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const initiativeAbility = getInitiativeAbility(rules);
+    const results = rollInitiativeDetailed(combatants, rng, rules);
 
     // Update turn order
     session.combat.turnOrder = results.map((r) => r.characterId);
@@ -93,7 +100,7 @@ export const rollInitiativeTool = defineSharedTool({
           id: r.characterId,
           name: combatant?.name ?? r.characterId,
           roll: r.roll.natural,
-          modifier: combatant?.abilities.AGI ?? 0,
+          modifier: combatant?.abilities[initiativeAbility] ?? 0,
           total: r.total,
         };
       }),

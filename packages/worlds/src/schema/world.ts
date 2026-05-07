@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { WorldRulesConfigSchema } from "./rules.js";
+import { WorldRulesConfigSchema, EffectSchema } from "./rules.js";
 
 // ============================================================================
 // IMAGE REFERENCES
@@ -750,40 +750,55 @@ export type WorldFaction = z.infer<typeof WorldFactionSchema>;
 // ============================================================================
 
 /**
- * A condition effect in a world
+ * A condition effect in a world.
+ *
+ * Aligned with the runtime {@link Condition} type so a world-pack
+ * condition can be applied to a character at runtime without an
+ * intermediate translation layer:
+ *
+ *  - `effects: Effect[]` — discriminated union of mechanical effects
+ *    the engine actually consumes. Same shape as runtime conditions.
+ *  - `duration: number | "permanent" | "until_rest"` — same as runtime.
+ *  - `stackable: boolean` — same as runtime.
+ *
+ * Lore-only fields (severity / cure / sources / mechanicsText) are
+ * optional metadata for UI / sourcebook display; the engine never reads
+ * them, so they're free-text.
  */
 export const WorldConditionSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
 
-  /** Mechanical effect (e.g., -2 to AGI checks, d4 damage per round) */
-  mechanics: z.string(),
+  // === Mechanical fields (engine-consumed) ===
 
-  /** Duration type */
-  duration: z.enum(["rounds", "minutes", "hours", "permanent", "until-cured"]),
+  /** Mechanical effects applied while the condition is active. */
+  effects: z.array(EffectSchema),
 
-  /** How severe the condition is */
-  severity: z.enum(["minor", "moderate", "severe"]),
+  /**
+   * Duration. Numeric values are round-counted (decremented by
+   * `tickConditionDurations`); `"until_rest"` is cleared by long/camp
+   * rest; `"permanent"` is never auto-cleared.
+   */
+  duration: z.union([
+    z.number().int().nonnegative(),
+    z.literal("permanent"),
+    z.literal("until_rest"),
+  ]),
 
-  /** How to remove the condition */
-  cure: z.string(),
+  /** Whether multiple instances can stack on the same target. */
+  stackable: z.boolean(),
 
-  /** Entity IDs that inflict or cause this condition */
-  sources: z.array(z.string()),
+  // === Lore / sourcebook fields (display-only) ===
 
-  /** Legacy fields for backwards compatibility */
-  effects: z
-    .array(
-      z.object({
-        type: z.string(),
-        target: z.string().optional(),
-        amount: z.number().optional(),
-        description: z.string().optional(),
-      })
-    )
-    .optional(),
-  stackable: z.boolean().optional(),
+  /** Human-readable mechanical summary, e.g. "-2 to AGI checks". */
+  mechanicsText: z.string().optional(),
+  /** How severe the condition is, for sourcebook tagging. */
+  severity: z.enum(["minor", "moderate", "severe"]).optional(),
+  /** How to remove the condition (in-fiction). */
+  cure: z.string().optional(),
+  /** Entity ids that inflict or cause this condition. */
+  sources: z.array(z.string()).optional(),
 });
 
 export type WorldCondition = z.infer<typeof WorldConditionSchema>;

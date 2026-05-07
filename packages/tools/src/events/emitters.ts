@@ -57,7 +57,6 @@ export function emitDiceRolled(
     expression: string;
     rolls: number[];
     total: number;
-    critical?: "success" | "failure";
   },
   toolId = "roll_dice",
   /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */

@@ -11,12 +11,14 @@ import {
   type CriticalsConfig,
   type DamageConfig,
   type AbilityDefinition,
+  type AbilityName,
   type WorldRulesConfig,
   resolveRules,
   validateRulesConfig,
   isCriticalSuccess,
   isCriticalFailure,
 } from "@mythxengine/types";
+import type { WeaponParseOptions } from "../equipment/parser.js";
 
 /**
  * Rules context for engine functions
@@ -125,6 +127,19 @@ export function getDefenseAbility(ctx: RulesContext): string {
 }
 
 /**
+ * Get the initiative ability id.
+ *
+ * Resolution order:
+ *  1. The first ability whose `usage.initiative === true` (per
+ *     {@link AbilityDefinition}).
+ *  2. Fall back to "AGI" so that the default ability set still works.
+ */
+export function getInitiativeAbility(ctx: RulesContext): string {
+  const flagged = ctx.rules.abilities.find((a) => a.usage?.initiative === true);
+  return flagged?.id ?? "AGI";
+}
+
+/**
  * Get the base defense value
  */
 export function getBaseDefense(ctx: RulesContext): number {
@@ -185,4 +200,20 @@ export function getTestDice(ctx: RulesContext): string {
   return ctx.rules?.mechanics?.rollUnder?.enabled
     ? (ctx.rules.mechanics.rollUnder.dice ?? "d20")
     : "d20";
+}
+
+/**
+ * Build {@link WeaponParseOptions} from a rules context. Use this when
+ * calling the equipment parser so worlds can override keyword sets and
+ * defaults via `MechanicsConfig.equipmentParsing`.
+ */
+export function getWeaponParseOptions(ctx: RulesContext): WeaponParseOptions {
+  const cfg = ctx.rules.mechanics.equipmentParsing;
+  return {
+    rangedKeywords: cfg.rangedKeywords,
+    abilityKeywords: cfg.abilityKeywords as Record<string, AbilityName>,
+    defaultAbility: cfg.defaultMeleeAbility as AbilityName,
+    defaultRangedAbility: cfg.defaultRangedAbility as AbilityName,
+    defaultDamage: cfg.defaultDamage,
+  };
 }

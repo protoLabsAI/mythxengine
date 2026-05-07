@@ -25,24 +25,18 @@ export interface Condition {
 export type AdvantageScope = "attacks" | "defense" | "skill_tests" | "all";
 
 /**
- * An effect that modifies game state
+ * An effect that modifies game state.
+ *
+ * Only the variants the engine actually consumes live here. Earlier
+ * drafts had `MODIFY_HP`, `MODIFY_DEFENSE`, `ADD_CONDITION`,
+ * `REMOVE_CONDITION`, `SET_FLAG`, `DEAL_DAMAGE`, `HEAL`, and `NARRATIVE`
+ * variants as well, but none had a runtime consumer (engine or tools)
+ * — they were intent-carriers for a system that never landed. If we
+ * need them, add them back together with the consumer that reads them.
  */
 export type Effect =
   | { type: "MODIFY_ABILITY"; ability: AbilityName; amount: number }
   | { type: "MODIFY_SKILL"; skillId: string; amount: number }
-  | { type: "MODIFY_HP"; amount: number }
-  | { type: "MODIFY_DEFENSE"; amount: number }
-  | { type: "ADD_CONDITION"; conditionId: string }
-  | { type: "REMOVE_CONDITION"; conditionId: string }
-  | { type: "SET_FLAG"; flag: string; value: boolean }
-  | {
-      type: "DEAL_DAMAGE";
-      targetId: string;
-      amount: number | string;
-      damageType: string;
-    }
-  | { type: "HEAL"; targetId: string; amount: number | string }
-  | { type: "NARRATIVE"; text: string }
   | { type: "GRANT_ADVANTAGE"; scope: AdvantageScope; skills?: string[] }
   | { type: "GRANT_DISADVANTAGE"; scope: AdvantageScope; skills?: string[] }
   | { type: "RESISTANCE"; damageType: string; multiplier?: number }

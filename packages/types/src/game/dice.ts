@@ -28,7 +28,13 @@ export interface AdvantageInfo {
 }
 
 /**
- * Result of a dice roll
+ * Result of a dice roll.
+ *
+ * Note: this is the raw mechanical dice result. It deliberately does **not**
+ * carry a critical-success/failure flag — that determination requires a
+ * world's `CriticalsConfig` and is made at the resolution layer. Use the
+ * `outcome` field on {@link TestResult} / {@link AttackResult} (or its
+ * helpers) to derive critical status.
  */
 export interface DiceResult {
   /** Original expression, e.g., "2d6+3" */
@@ -41,8 +47,6 @@ export interface DiceResult {
   total: number;
   /** Sum before modifier */
   natural: number;
-  /** Critical status */
-  critical?: "success" | "failure";
   /** Advantage/disadvantage info if applicable */
   advantage?: AdvantageInfo;
 }

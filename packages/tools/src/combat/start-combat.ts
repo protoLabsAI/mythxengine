@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool, createDefaultAbilities } from "@mythxengine/types";
+import { parseWeaponString, getWeaponParseOptions, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { getCombatant } from "./helpers.js";
@@ -94,6 +95,10 @@ export const startCombatTool = defineSharedTool({
       if (!session.enemies) {
         session.enemies = {};
       }
+      // Use the world's equipment-parser config so attack strings honor
+      // its keyword sets and default abilities (sci-fi worlds, etc.).
+      const rules = (await ctx.getRules(session)) as RulesContext;
+      const parseOpts = getWeaponParseOptions(rules);
       for (const e of input.enemies) {
         if (session.enemies[e.id]) {
           // Enemy with this ID already exists — skip
@@ -110,17 +115,14 @@ export const startCombatTool = defineSharedTool({
           armor: e.armor || 0,
           conditions: [],
           attacks: e.attacks.map((a) => {
-            const match = a.match(/^(.+?)\s*\((\w+)\)$/);
-            if (match) {
-              return {
-                name: match[1].trim(),
-                damage: match[2],
-                ability: "STR" as const,
-                properties: [],
-                flavor: "",
-              };
-            }
-            return { name: a, damage: "d6", ability: "STR" as const, properties: [], flavor: "" };
+            const w = parseWeaponString(a, parseOpts);
+            return {
+              name: w.name,
+              damage: w.damage,
+              ability: w.ability,
+              properties: w.properties ?? [],
+              flavor: "",
+            };
           }),
         };
         inlineEnemyIds.push(e.id);

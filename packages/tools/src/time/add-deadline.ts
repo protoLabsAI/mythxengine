@@ -9,11 +9,10 @@ import {
   defineSharedTool,
   createInitialGameTime,
   advanceGameTime,
-  minutesUntil,
-  formatDuration,
   type GameTime,
   type Deadline,
 } from "@mythxengine/types";
+import { minutesUntil, formatDuration } from "@mythxengine/engine";
 
 /**
  * Input schema for add_deadline

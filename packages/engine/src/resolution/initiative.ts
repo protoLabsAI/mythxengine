@@ -5,22 +5,34 @@
 import type { Character, Enemy, InitiativeResult } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
+import type { RulesContext } from "../rules/context.js";
+import { getDefaultRulesContext, getInitiativeAbility } from "../rules/context.js";
 
 type Combatant = Character | Enemy;
 
 /**
- * Roll initiative for all combatants
+ * Roll initiative for all combatants.
  *
- * Initiative = d20 + AGI
- * Returns array of IDs in order (highest first)
+ * Initiative formula: `d20 + abilities[initiativeAbility]`, where the
+ * initiative ability is resolved from the world's rules (the first
+ * ability flagged `usage.initiative: true`, defaulting to AGI).
+ *
+ * Ties are broken by the same ability mod, descending.
+ *
+ * Returns the combatant ids in turn order (highest first).
  */
-export function rollInitiative(combatants: readonly Combatant[], rng: RNG): string[] {
+export function rollInitiative(
+  combatants: readonly Combatant[],
+  rng: RNG,
+  rules: RulesContext = getDefaultRulesContext()
+): string[] {
+  const ability = getInitiativeAbility(rules);
   const results: InitiativeResult[] = [];
 
   for (const combatant of combatants) {
     const roll = rollDice("d20", rng);
-    const agiMod = combatant.abilities.AGI;
-    const total = roll.total + agiMod;
+    const mod = combatant.abilities[ability] ?? 0;
+    const total = roll.total + mod;
 
     results.push({
       characterId: combatant.id,
@@ -29,35 +41,33 @@ export function rollInitiative(combatants: readonly Combatant[], rng: RNG): stri
     });
   }
 
-  // Sort by total (descending), then by AGI (descending) for ties
   results.sort((a, b) => {
     if (b.total !== a.total) return b.total - a.total;
-
-    // Find combatants for tie-breaking by AGI
     const combatantA = combatants.find((c) => c.id === a.characterId);
     const combatantB = combatants.find((c) => c.id === b.characterId);
-    const agiA = combatantA?.abilities.AGI ?? 0;
-    const agiB = combatantB?.abilities.AGI ?? 0;
-
-    return agiB - agiA;
+    const modA = combatantA?.abilities[ability] ?? 0;
+    const modB = combatantB?.abilities[ability] ?? 0;
+    return modB - modA;
   });
 
   return results.map((r) => r.characterId);
 }
 
 /**
- * Get initiative results with full details
+ * Get initiative results with full details.
  */
 export function rollInitiativeDetailed(
   combatants: readonly Combatant[],
-  rng: RNG
+  rng: RNG,
+  rules: RulesContext = getDefaultRulesContext()
 ): InitiativeResult[] {
+  const ability = getInitiativeAbility(rules);
   const results: InitiativeResult[] = [];
 
   for (const combatant of combatants) {
     const roll = rollDice("d20", rng);
-    const agiMod = combatant.abilities.AGI;
-    const total = roll.total + agiMod;
+    const mod = combatant.abilities[ability] ?? 0;
+    const total = roll.total + mod;
 
     results.push({
       characterId: combatant.id,
@@ -66,7 +76,6 @@ export function rollInitiativeDetailed(
     });
   }
 
-  // Sort by total (descending)
   results.sort((a, b) => b.total - a.total);
 
   return results;

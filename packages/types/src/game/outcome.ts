@@ -151,3 +151,15 @@ export function outcomeSeverity(outcome: OutcomeType): number {
   };
   return severityMap[outcome];
 }
+
+/**
+ * Derive the critical-roll discriminator (`"success" | "failure" | undefined`)
+ * from a five-tier outcome. The dice layer no longer carries a critical flag —
+ * critical status is a function of the world's {@link CriticalsConfig} and
+ * the resolved outcome.
+ */
+export function criticalFromOutcome(outcome: OutcomeType): "success" | "failure" | undefined {
+  if (outcome === "critical_success") return "success";
+  if (outcome === "critical_failure") return "failure";
+  return undefined;
+}

@@ -27,9 +27,6 @@ import {
 } from "../rules/context.js";
 import { determineOutcomeFromConfig } from "./outcome.js";
 
-/** Graze damage multiplier for partial hits (50%) */
-const GRAZE_DAMAGE_MULTIPLIER = 0.5;
-
 export interface AttackOptions {
   attacker: Character | Enemy;
   defender: Character | Enemy;
@@ -305,9 +302,9 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     };
   }
 
-  // Handle partial hit (graze damage = 50% of full)
+  // Handle partial hit (graze damage from rules.damage.grazeMultiplier)
   if (outcome === "partial") {
-    const grazeDamage = Math.floor(baseDamage * GRAZE_DAMAGE_MULTIPLIER);
+    const grazeDamage = Math.floor(baseDamage * rules.rules.mechanics.damage.grazeMultiplier);
     const defenderHpRemaining = defender.hp.current - grazeDamage;
 
     return {

@@ -122,32 +122,9 @@ describe("rollDice", () => {
     expect(result.modifier).toBe(2);
   });
 
-  it("detects critical success on natural 20", () => {
-    // Find a seed that produces a natural 20
-    for (let seed = 0; seed < 10000; seed++) {
-      const rng = createRNG(seed);
-      const result = rollDice("d20", rng);
-      if (result.natural === 20) {
-        expect(result.critical).toBe("success");
-        return;
-      }
-    }
-    // If we get here, we didn't find a nat 20 (extremely unlikely)
-    expect(true).toBe(false);
-  });
-
-  it("detects critical failure on natural 1", () => {
-    // Find a seed that produces a natural 1
-    for (let seed = 0; seed < 10000; seed++) {
-      const rng = createRNG(seed);
-      const result = rollDice("d20", rng);
-      if (result.natural === 1) {
-        expect(result.critical).toBe("failure");
-        return;
-      }
-    }
-    expect(true).toBe(false);
-  });
+  // Critical detection is intentionally NOT a dice-layer concern — it
+  // depends on a world's CriticalsConfig and lives at the resolution
+  // layer. See resolveTest / resolveAttack tests for crit coverage.
 });
 
 describe("rollDie", () => {
