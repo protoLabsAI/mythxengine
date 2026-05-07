@@ -111,6 +111,14 @@ function createEventBusAdapter(): IEventBus {
         source: { type: "server" },
         sessionId: event.sessionId,
         payload: event.payload,
+        // Preserve correlation metadata. The gameplay-events sink reads
+        // `meta.causedBy` to populate `gameplay_events.turn_id`, and
+        // `targetPlayerIds` is used for client-side filtering of
+        // private events. Both were silently dropped before this fix —
+        // see the docs on ToolContext.currentTurnId in
+        // packages/types/src/tools/shared.ts.
+        ...(event.meta !== undefined ? { meta: event.meta } : {}),
+        ...(event.targetPlayerIds !== undefined ? { targetPlayerIds: event.targetPlayerIds } : {}),
       });
     },
 
