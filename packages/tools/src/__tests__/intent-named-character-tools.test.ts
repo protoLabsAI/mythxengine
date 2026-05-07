@@ -23,6 +23,7 @@ import {
   applyConditionTool,
   removeConditionTool,
 } from "../characters/index.js";
+import { ApplyConditionInputSchema } from "../characters/apply-condition.js";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 
 function createMockCharacter(id: string, name: string): Character {
@@ -186,6 +187,78 @@ describe("damage_character", () => {
     await damageCharacterTool.handler({ sessionId: "s1", characterId: "hero", amount: 3 }, ctx);
 
     expect(publishedEvents.find((p) => p.event.type === "CHARACTER_UPDATED")).toBeUndefined();
+  });
+});
+
+describe("apply_condition coercion (schema-level)", () => {
+  // Coercion runs at the adapter layer (toAISDKTools / toMCPTools)
+  // before the handler sees input, so these tests exercise the
+  // schema directly — same way real callers' input passes through.
+  // Two footguns guarded: malformed JSON must not bubble up as a
+  // SyntaxError, and `stackable: "false"` must not coerce to true.
+
+  it("parses a JSON-string condition", () => {
+    const parsed = ApplyConditionInputSchema.parse({
+      sessionId: "s1",
+      characterId: "hero",
+      condition: JSON.stringify({
+        id: "wounded",
+        name: "Wounded",
+        description: "Bleeding",
+        duration: "until_rest",
+        stackable: false,
+      }),
+    });
+
+    expect(parsed.condition.name).toBe("Wounded");
+    expect(parsed.condition.stackable).toBe(false);
+  });
+
+  it("treats stackable: 'false' as false (not truthy)", () => {
+    const parsed = ApplyConditionInputSchema.parse({
+      sessionId: "s1",
+      characterId: "hero",
+      condition: {
+        id: "wounded",
+        name: "Wounded",
+        description: "Bleeding",
+        duration: "until_rest",
+        stackable: "false",
+      },
+    });
+
+    expect(parsed.condition.stackable).toBe(false);
+  });
+
+  it("treats stackable: 'true' as true", () => {
+    const parsed = ApplyConditionInputSchema.parse({
+      sessionId: "s1",
+      characterId: "hero",
+      condition: {
+        id: "wounded",
+        name: "Wounded",
+        description: "Bleeding",
+        duration: "until_rest",
+        stackable: "true",
+      },
+    });
+
+    expect(parsed.condition.stackable).toBe(true);
+  });
+
+  it("rejects malformed JSON via Zod (not a SyntaxError)", () => {
+    const result = ApplyConditionInputSchema.safeParse({
+      sessionId: "s1",
+      characterId: "hero",
+      condition: "{ this is not json",
+    });
+
+    expect(result.success).toBe(false);
+    // Anything Zod-shaped — not the raw SyntaxError that would
+    // escape if JSON.parse weren't wrapped.
+    if (!result.success) {
+      expect(result.error.name).toBe("ZodError");
+    }
   });
 });
 

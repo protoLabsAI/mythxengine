@@ -16,17 +16,46 @@ import { EventTypes } from "../events/channels.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
 
 /**
- * Same coercion as add_combat_condition — LLMs occasionally pass the
- * condition object as a JSON string instead of structured input.
+ * Coerces the `condition` argument from the two shapes the LLM
+ * actually emits in practice: a structured object, or a JSON string.
+ *
+ * Two footguns we explicitly avoid:
+ *   1. `JSON.parse` throws `SyntaxError` on malformed input. We wrap
+ *      it and pass the raw value through on failure so the caller
+ *      sees a normal Zod validation error instead of a crash that
+ *      bypasses the schema layer.
+ *   2. `z.coerce.boolean()` is JS `Boolean(value)` semantics: any
+ *      non-empty string is `true`, including `"false"`. The LLM
+ *      sends `"false"` as a string surprisingly often. We
+ *      pre-normalize "true" / "false" / "1" / "0" before letting
+ *      `z.boolean()` validate.
  */
+const coerceStringBool = z.preprocess((v) => {
+  if (typeof v === "string") {
+    const s = v.trim().toLowerCase();
+    if (s === "true" || s === "1") return true;
+    if (s === "false" || s === "0") return false;
+  }
+  return v;
+}, z.boolean());
+
 const coerceCondition = z.preprocess(
-  (val) => (typeof val === "string" ? JSON.parse(val) : val),
+  (val) => {
+    if (typeof val !== "string") return val;
+    try {
+      return JSON.parse(val);
+    } catch {
+      // Pass through so Zod surfaces a normal validation error
+      // instead of leaking a SyntaxError at the route boundary.
+      return val;
+    }
+  },
   z.object({
     id: z.string(),
     name: z.string(),
     description: z.string(),
     duration: z.union([z.coerce.number(), z.literal("permanent"), z.literal("until_rest")]),
-    stackable: z.coerce.boolean().optional().default(false),
+    stackable: coerceStringBool.optional().default(false),
   })
 );
 
