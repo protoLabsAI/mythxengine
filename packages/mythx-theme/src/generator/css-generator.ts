@@ -84,6 +84,29 @@ export function generateThemeCSS(
     }
   }
 
+  // Singular aliases — must match the generateCSSVariables runtime
+  // path below. Components consume `var(--primary)`, `var(--surface)`,
+  // etc. far more than the indexed forms; without these emissions
+  // anything reading via `generateFullStylesheet()` (e.g. SSR'd
+  // stylesheets, Storybook themes) would render with theme-toggle
+  // visibly broken even after the runtime fix landed.
+  lines.push(`  --primary: ${colors.primary["500"]};`);
+  lines.push(`  --accent: ${colors.accent["500"]};`);
+  lines.push(`  --background: ${colors.background.primary};`);
+  if (colors.foreground) {
+    lines.push(`  --foreground: ${colors.foreground.primary};`);
+  }
+  if (colors.surface) {
+    lines.push(`  --surface: ${colors.surface.primary};`);
+  }
+  if (colors.error) {
+    lines.push(`  --error: ${colors.error["500"]};`);
+    lines.push(`  --destructive: ${colors.error["500"]};`);
+  }
+  if (colors.success) lines.push(`  --success: ${colors.success["500"]};`);
+  if (colors.warning) lines.push(`  --warning: ${colors.warning["500"]};`);
+  if (colors.info) lines.push(`  --info: ${colors.info["500"]};`);
+
   // Clearance levels (for Paranoia)
   if (theme.clearanceLevels) {
     Object.entries(theme.clearanceLevels).forEach(([level, color]) => {
@@ -313,8 +336,56 @@ export function generateCSSVariables(
   if (colors.warning) addColorScale("warning", colors.warning);
   if (colors.info) addColorScale("info", colors.info);
 
-  // Background
+  // Indexed aliases for the foreground/surface scales — kept in sync
+  // with the line-based output path above so consumers that reach
+  // for `var(--surface-elevated)` etc. still resolve.
   vars["--background-primary"] = colors.background.primary;
+  if (colors.background.secondary) vars["--background-secondary"] = colors.background.secondary;
+  if (colors.background.tertiary) vars["--background-tertiary"] = colors.background.tertiary;
+  if (colors.foreground) {
+    vars["--foreground-primary"] = colors.foreground.primary;
+    if (colors.foreground.secondary) vars["--foreground-secondary"] = colors.foreground.secondary;
+    if (colors.foreground.muted) vars["--foreground-muted"] = colors.foreground.muted;
+  }
+  if (colors.surface) {
+    vars["--surface-primary"] = colors.surface.primary;
+    if (colors.surface.elevated) vars["--surface-elevated"] = colors.surface.elevated;
+    if (colors.surface.overlay) vars["--surface-overlay"] = colors.surface.overlay;
+  }
+
+  // ─── Singular aliases ─────────────────────────────────────────────
+  //
+  // Components consume these forms (`var(--primary)`, `var(--surface)`,
+  // `var(--foreground)`, etc.) far more than the indexed
+  // `var(--color-primary-500)` form. Without these emissions, theme
+  // toggle was a no-op visually — `globals.css` defined static
+  // defaults for the singular vars and the runtime never overwrote
+  // them. See docs/audits/ui-consistency-audit.md §6.
+  //
+  // Convention: singular = the 500 shade of the matching scale, or
+  // the canonical entry of the surface/foreground/background blocks.
+  // Static fallbacks in `globals.css` should be deleted (or kept only
+  // as a first-paint SSR shim aligned with the configured default
+  // theme — currently shadow-realm).
+  vars["--primary"] = colors.primary["500"];
+  vars["--accent"] = colors.accent["500"];
+  vars["--background"] = colors.background.primary;
+  if (colors.foreground) {
+    vars["--foreground"] = colors.foreground.primary;
+  }
+  if (colors.surface) {
+    vars["--surface"] = colors.surface.primary;
+  }
+  // `--destructive` is the legacy alias most components use; alias it
+  // and `--error` to the same scale so consumers don't have to know
+  // which one is canonical.
+  if (colors.error) {
+    vars["--error"] = colors.error["500"];
+    vars["--destructive"] = colors.error["500"];
+  }
+  if (colors.success) vars["--success"] = colors.success["500"];
+  if (colors.warning) vars["--warning"] = colors.warning["500"];
+  if (colors.info) vars["--info"] = colors.info["500"];
 
   // Theme metadata
   vars["--theme-name"] = theme.name;
