@@ -639,6 +639,28 @@ importers:
         specifier: ^2.1.0
         version: 2.1.9(@types/node@22.19.11)(@vitest/browser@4.0.18(bufferutil@4.1.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(utf-8-validate@6.0.6)(vite@6.4.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.32.0)(sass@1.77.4)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))(vitest@4.0.18))(jsdom@29.0.0)(lightningcss@1.32.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(sass@1.77.4)(terser@5.46.0)
 
+  packages/training-export:
+    dependencies:
+      '@mythxengine/storage':
+        specifier: workspace:*
+        version: link:../storage
+    devDependencies:
+      '@types/better-sqlite3':
+        specifier: ^7.6.13
+        version: 7.6.13
+      '@types/node':
+        specifier: ^22
+        version: 22.19.11
+      better-sqlite3:
+        specifier: ^12.8.0
+        version: 12.9.0
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.19.11)(@vitest/browser@4.0.18(bufferutil@4.1.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(utf-8-validate@6.0.6)(vite@6.4.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.32.0)(sass@1.77.4)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))(vitest@4.0.18))(jsdom@29.0.0)(lightningcss@1.32.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(sass@1.77.4)(terser@5.46.0)
+
   packages/types:
     dependencies:
       zod:
