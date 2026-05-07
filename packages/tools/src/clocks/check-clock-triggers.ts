@@ -5,7 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, gameTimeToMinutes, formatDuration } from "@mythxengine/types";
+import { defineSharedTool } from "@mythxengine/types";
+import { gameTimeToMinutes, formatDuration } from "@mythxengine/engine";
 import { formatGameTime } from "./helpers.js";
 
 /**

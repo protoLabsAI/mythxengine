@@ -30,8 +30,22 @@ describe("Abilities", () => {
 
     it("replaces all abilities when replace is provided", () => {
       const customAbilities: AbilityDefinition[] = [
-        { id: "STR", name: "Strength", description: "Physical", minValue: 10, maxValue: 80, defaultValue: 30 },
-        { id: "SPD", name: "Speed", description: "Quickness", minValue: 10, maxValue: 80, defaultValue: 30 },
+        {
+          id: "STR",
+          name: "Strength",
+          description: "Physical",
+          minValue: 10,
+          maxValue: 80,
+          defaultValue: 30,
+        },
+        {
+          id: "SPD",
+          name: "Speed",
+          description: "Quickness",
+          minValue: 10,
+          maxValue: 80,
+          defaultValue: 30,
+        },
       ];
 
       const abilities = resolveAbilities({ replace: customAbilities });
@@ -76,8 +90,22 @@ describe("Abilities", () => {
 
     it("respects custom default values", () => {
       const abilities: AbilityDefinition[] = [
-        { id: "STR", name: "Strength", description: "", minValue: 10, maxValue: 80, defaultValue: 30 },
-        { id: "STRESS", name: "Stress", description: "", minValue: 0, maxValue: 20, defaultValue: 2 },
+        {
+          id: "STR",
+          name: "Strength",
+          description: "",
+          minValue: 10,
+          maxValue: 80,
+          defaultValue: 30,
+        },
+        {
+          id: "STRESS",
+          name: "Stress",
+          description: "",
+          minValue: 0,
+          maxValue: 20,
+          defaultValue: 2,
+        },
       ];
       const record = createDefaultAbilitiesRecord(abilities);
       expect(record).toEqual({ STR: 30, STRESS: 2 });
@@ -152,8 +180,6 @@ describe("Mechanics", () => {
         rollUnder: {
           enabled: true,
           dice: "d100",
-          criticalSuccessRange: [1, 5],
-          criticalFailureRange: [96, 100],
         },
       });
       expect(mechanics.rollUnder?.enabled).toBe(true);
@@ -177,12 +203,54 @@ describe("Full Rules Resolution", () => {
       const config: WorldRulesConfig = {
         abilities: {
           replace: [
-            { id: "STR", name: "Strength", description: "", minValue: 10, maxValue: 80, defaultValue: 30 },
-            { id: "SPD", name: "Speed", description: "", minValue: 10, maxValue: 80, defaultValue: 30 },
-            { id: "INT", name: "Intellect", description: "", minValue: 10, maxValue: 80, defaultValue: 30 },
-            { id: "CMB", name: "Combat", description: "", minValue: 10, maxValue: 80, defaultValue: 30 },
-            { id: "SAN", name: "Sanity", description: "", minValue: 0, maxValue: 100, defaultValue: 30 },
-            { id: "STRESS", name: "Stress", description: "", minValue: 0, maxValue: 20, defaultValue: 2 },
+            {
+              id: "STR",
+              name: "Strength",
+              description: "",
+              minValue: 10,
+              maxValue: 80,
+              defaultValue: 30,
+            },
+            {
+              id: "SPD",
+              name: "Speed",
+              description: "",
+              minValue: 10,
+              maxValue: 80,
+              defaultValue: 30,
+            },
+            {
+              id: "INT",
+              name: "Intellect",
+              description: "",
+              minValue: 10,
+              maxValue: 80,
+              defaultValue: 30,
+            },
+            {
+              id: "CMB",
+              name: "Combat",
+              description: "",
+              minValue: 10,
+              maxValue: 80,
+              defaultValue: 30,
+            },
+            {
+              id: "SAN",
+              name: "Sanity",
+              description: "",
+              minValue: 0,
+              maxValue: 100,
+              defaultValue: 30,
+            },
+            {
+              id: "STRESS",
+              name: "Stress",
+              description: "",
+              minValue: 0,
+              maxValue: 20,
+              defaultValue: 2,
+            },
           ],
         },
         mechanics: {
@@ -218,7 +286,16 @@ describe("Full Rules Resolution", () => {
     it("returns no errors for valid config", () => {
       const errors = validateRulesConfig({
         abilities: {
-          add: [{ id: "STRESS", name: "Stress", description: "", minValue: 0, maxValue: 20, defaultValue: 2 }],
+          add: [
+            {
+              id: "STRESS",
+              name: "Stress",
+              description: "",
+              minValue: 0,
+              maxValue: 20,
+              defaultValue: 2,
+            },
+          ],
         },
       });
       expect(errors).toEqual([]);
@@ -228,8 +305,22 @@ describe("Full Rules Resolution", () => {
       const errors = validateRulesConfig({
         abilities: {
           replace: [
-            { id: "STR", name: "Strength", description: "", minValue: -3, maxValue: 3, defaultValue: 0 },
-            { id: "STR", name: "Strength2", description: "", minValue: -3, maxValue: 3, defaultValue: 0 },
+            {
+              id: "STR",
+              name: "Strength",
+              description: "",
+              minValue: -3,
+              maxValue: 3,
+              defaultValue: 0,
+            },
+            {
+              id: "STR",
+              name: "Strength2",
+              description: "",
+              minValue: -3,
+              maxValue: 3,
+              defaultValue: 0,
+            },
           ],
         },
       });
@@ -281,15 +372,32 @@ describe("Full Rules Resolution", () => {
   describe("helper functions", () => {
     it("isRollUnderSystem detects roll-under", () => {
       expect(isRollUnderSystem()).toBe(false);
-      expect(isRollUnderSystem({ mechanics: { rollUnder: { enabled: true, dice: "d100" } } })).toBe(true);
-      expect(isRollUnderSystem({ mechanics: { rollUnder: { enabled: false, dice: "d100" } } })).toBe(false);
+      expect(isRollUnderSystem({ mechanics: { rollUnder: { enabled: true, dice: "d100" } } })).toBe(
+        true
+      );
+      expect(
+        isRollUnderSystem({ mechanics: { rollUnder: { enabled: false, dice: "d100" } } })
+      ).toBe(false);
     });
 
     it("getAbilityIds returns IDs", () => {
       expect(getAbilityIds()).toEqual(["STR", "AGI", "WIT", "CON"]);
-      expect(getAbilityIds({
-        abilities: { add: [{ id: "STRESS", name: "Stress", description: "", minValue: 0, maxValue: 20, defaultValue: 2 }] },
-      })).toEqual(["STR", "AGI", "WIT", "CON", "STRESS"]);
+      expect(
+        getAbilityIds({
+          abilities: {
+            add: [
+              {
+                id: "STRESS",
+                name: "Stress",
+                description: "",
+                minValue: 0,
+                maxValue: 20,
+                defaultValue: 2,
+              },
+            ],
+          },
+        })
+      ).toEqual(["STR", "AGI", "WIT", "CON", "STRESS"]);
     });
   });
 });

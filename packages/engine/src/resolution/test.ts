@@ -19,6 +19,7 @@ import {
   checkCriticalSuccess,
   checkCriticalFailure,
   getTestDice,
+  isRollUnder,
 } from "../rules/context.js";
 import { determineOutcomeFromConfig, isSuccessful } from "./outcome.js";
 
@@ -187,8 +188,11 @@ export function resolveTest(options: TestOptions): TestResult {
   const isCritSuccess = checkCriticalSuccess(rules, roll.natural);
   const isCritFail = checkCriticalFailure(rules, roll.natural);
 
-  // Calculate margin
-  const margin = total - difficulty;
+  // Calculate margin. In a roll-under system success means total ≤ target,
+  // so the margin is flipped: positive margin = succeeded by N. Margin
+  // semantics (≥ 0 = success, ≥ criticalSuccess threshold = crit) stay
+  // identical, so determineOutcomeFromConfig works without further changes.
+  const margin = isRollUnder(rules) ? difficulty - total : total - difficulty;
 
   // Determine three-tier outcome
   const { criticals, outcomeThresholds } = rules.rules.mechanics;
@@ -208,7 +212,6 @@ export function resolveTest(options: TestOptions): TestResult {
     roll: {
       ...roll,
       total,
-      critical: isCritSuccess ? "success" : isCritFail ? "failure" : undefined,
     },
     success,
     margin,

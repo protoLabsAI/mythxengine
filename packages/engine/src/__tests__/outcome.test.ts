@@ -12,7 +12,7 @@ import {
   outcomeToHit,
   outcomeShouldTickClock,
   outcomeSeverity,
-  DEFAULT_THRESHOLDS,
+  DEFAULT_OUTCOME_THRESHOLDS,
 } from "../resolution/outcome.js";
 import { resolveTest } from "../resolution/test.js";
 import { resolveAttack } from "../resolution/combat.js";
@@ -69,41 +69,57 @@ function createTestEnemy() {
 describe("determineOutcome", () => {
   describe("margin-based outcomes", () => {
     it("returns critical_success for margin >= 10", () => {
-      expect(determineOutcome(10, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe(
+      expect(determineOutcome(10, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
         "critical_success"
       );
-      expect(determineOutcome(15, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe(
+      expect(determineOutcome(15, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
         "critical_success"
       );
     });
 
     it("returns success for margin >= 0 and < 10", () => {
-      expect(determineOutcome(0, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe("success");
-      expect(determineOutcome(5, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe("success");
-      expect(determineOutcome(9, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe("success");
+      expect(determineOutcome(0, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
+        "success"
+      );
+      expect(determineOutcome(5, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
+        "success"
+      );
+      expect(determineOutcome(9, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
+        "success"
+      );
     });
 
     it("returns partial for margin >= -4 and < 0", () => {
-      expect(determineOutcome(-1, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe("partial");
-      expect(determineOutcome(-2, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe("partial");
-      expect(determineOutcome(-4, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe("partial");
+      expect(determineOutcome(-1, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
+        "partial"
+      );
+      expect(determineOutcome(-2, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
+        "partial"
+      );
+      expect(determineOutcome(-4, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
+        "partial"
+      );
     });
 
     it("returns failure for margin < -4", () => {
-      expect(determineOutcome(-5, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe("failure");
-      expect(determineOutcome(-10, 15, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe("failure");
+      expect(determineOutcome(-5, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
+        "failure"
+      );
+      expect(determineOutcome(-10, 15, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
+        "failure"
+      );
     });
   });
 
   describe("critical roll overrides", () => {
     it("returns critical_success on natural 20 regardless of margin", () => {
-      expect(determineOutcome(-10, 20, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe(
+      expect(determineOutcome(-10, 20, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
         "critical_success"
       );
     });
 
     it("returns critical_failure on natural 1 regardless of margin", () => {
-      expect(determineOutcome(15, 1, DEFAULT_THRESHOLDS, defaultCriticalRolls)).toBe(
+      expect(determineOutcome(15, 1, DEFAULT_OUTCOME_THRESHOLDS, defaultCriticalRolls)).toBe(
         "critical_failure"
       );
     });
@@ -114,10 +130,10 @@ describe("determineOutcome", () => {
         failure: [1, 2], // 1-2 is crit fail
       };
 
-      expect(determineOutcome(-5, 19, DEFAULT_THRESHOLDS, customCriticalRolls)).toBe(
+      expect(determineOutcome(-5, 19, DEFAULT_OUTCOME_THRESHOLDS, customCriticalRolls)).toBe(
         "critical_success"
       );
-      expect(determineOutcome(10, 2, DEFAULT_THRESHOLDS, customCriticalRolls)).toBe(
+      expect(determineOutcome(10, 2, DEFAULT_OUTCOME_THRESHOLDS, customCriticalRolls)).toBe(
         "critical_failure"
       );
     });

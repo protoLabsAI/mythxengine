@@ -125,12 +125,17 @@ export interface Character {
 }
 
 /**
- * A weapon for combat
+ * A weapon for combat.
+ *
+ * `ability` is a string ability id (looked up against the world's resolved
+ * abilities — `Abilities` has a string index signature), not the legacy
+ * narrow {@link AbilityName} type, so worlds with custom abilities can
+ * declare weapons that use them.
  */
 export interface Weapon {
   name: string;
   damage: string; // Dice expression, e.g., "d8"
-  ability: AbilityName; // Which ability for attack rolls
+  ability: string; // Which ability for attack rolls (e.g. "STR", or a custom id like "INT")
   skill?: string; // Associated skill
   properties?: string[];
 }

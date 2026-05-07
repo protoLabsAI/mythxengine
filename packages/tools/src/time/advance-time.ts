@@ -9,12 +9,10 @@ import {
   defineSharedTool,
   createInitialGameTime,
   advanceGameTime,
-  compareGameTime,
-  minutesUntil,
-  formatDuration,
   type GameTime,
   type Deadline,
 } from "@mythxengine/types";
+import { compareGameTime, minutesUntil, formatDuration } from "@mythxengine/engine";
 
 /**
  * Input schema for advance_time

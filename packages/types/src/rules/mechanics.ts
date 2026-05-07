@@ -4,7 +4,7 @@
  * Allows world packs to customize fundamental game mechanics.
  */
 
-import { OutcomeThresholds } from "../game/outcome.js";
+import { OutcomeThresholds, DEFAULT_OUTCOME_THRESHOLDS } from "../game/outcome.js";
 
 /**
  * Alias for OutcomeThresholds (for backwards compatibility)
@@ -19,12 +19,6 @@ export interface DefenseConfig {
   base: number;
   /** Which ability adds to defense (default: "AGI") */
   ability?: string;
-  /**
-   * Advanced: Custom formula using template syntax.
-   * Available variables: {base}, {ability_id}, {armor}
-   * Example: "{base} + {AGI} + {armor}"
-   */
-  formula?: string;
 }
 
 /**
@@ -37,6 +31,8 @@ export interface DamageConfig {
   subtractArmor: boolean;
   /** Minimum damage after all modifiers (default: 0) */
   minimumDamage: number;
+  /** Multiplier applied to damage on a partial-hit / graze (default: 0.5) */
+  grazeMultiplier: number;
 }
 
 /**
@@ -56,32 +52,67 @@ export interface CriticalsConfig {
 }
 
 /**
- * Roll-under system configuration (for d100 systems like Mothership)
+ * Roll-under system configuration (for d100 systems like Mothership).
+ *
+ * Critical-roll ranges live on {@link CriticalsConfig.successOn} /
+ * `failureOn` — those arrays apply uniformly to roll-over and roll-under
+ * systems, so there's no need for a separate range field here.
  */
 export interface RollUnderConfig {
   /** Enable roll-under mechanics (default: false) */
   enabled: boolean;
   /** Dice to use for roll-under tests (default: "d100") */
   dice: string;
-  /** Critical success range (e.g., [1, 5] means 1-5 is critical) */
-  criticalSuccessRange?: [number, number];
-  /** Critical failure range (e.g., [96, 100]) */
-  criticalFailureRange?: [number, number];
 }
 
 /**
- * Advantage/disadvantage configuration
+ * Advantage/disadvantage configuration.
+ *
+ * The engine implements the standard 5e-style "best of two" / "worst of
+ * two" mechanic on the configured dice. Other methods (reroll failures,
+ * flat bonus, …) were declared in earlier drafts but never implemented;
+ * if a world needs them they can be added back as a discriminated
+ * union with real engine support.
  */
 export interface AdvantageConfig {
   /** Dice to roll for advantage/disadvantage (default: "d20") */
   dice: string;
-  /** How advantage works (default: "best_of_two") */
-  advantageMethod: "best_of_two" | "reroll_failures" | "bonus";
-  /** If bonus method, the bonus amount */
-  bonusAmount?: number;
 }
 
 // OutcomeThresholdsConfig is imported from game/outcome.ts and re-exported above
+
+/**
+ * Stress cost per consequence severity for the resist mechanic.
+ */
+export interface ResistSeverityCosts {
+  minor: number;
+  moderate: number;
+  severe: number;
+}
+
+/**
+ * World-overridable keyword sets and defaults for the equipment-string
+ * parser. The default set is fantasy-leaning ("bow", "crossbow", …);
+ * sci-fi or non-English worlds can replace it.
+ */
+export interface EquipmentParsingConfig {
+  /**
+   * Property keywords that flag a weapon as ranged. Matching is case-
+   * insensitive substring (e.g. "longbow" matches keyword "bow").
+   */
+  rangedKeywords: string[];
+  /**
+   * Mapping from a property word (lowercased) to an ability id. Used to
+   * recognise explicit ability overrides like "(d6, WIT)".
+   */
+  abilityKeywords: Record<string, string>;
+  /** Ability used for melee weapons when no explicit ability is given. */
+  defaultMeleeAbility: string;
+  /** Ability used for ranged weapons when no explicit ability is given. */
+  defaultRangedAbility: string;
+  /** Damage expression used when no dice can be parsed from the props. */
+  defaultDamage: string;
+}
 
 /**
  * Stress mechanics configuration (FitD style)
@@ -93,23 +124,20 @@ export interface StressConfig {
   pushCost: number;
   /** Dice to roll for push bonus (default: "1d6") */
   pushBonus: string;
-  /** Base stress cost to resist a consequence (default: 2) */
-  resistCost: number;
+  /** Stress cost to flashback / retroactively prepare (default: 2) */
+  flashbackCost: number;
+  /** Stress cost per severity for resisting a consequence (default 1/2/3) */
+  resistSeverityCosts: ResistSeverityCosts;
+  /**
+   * Resistance roll threshold — if d6 + ability ≥ this, base cost is reduced
+   * by 1 (floor 1). (default: 5)
+   */
+  resistThreshold: number;
   /** Stress recovered per short rest (default: 2) */
   recoveryPerShortRest: number;
   /** Stress recovered per long rest (default: "all") */
   recoveryPerLongRest: "all" | number;
 }
-
-/**
- * Base outcome thresholds
- * Partial range of -4 to -1 means ~20% of failures become partial
- */
-export const BASE_OUTCOME_THRESHOLDS: OutcomeThresholdsConfig = {
-  criticalSuccess: 10,
-  success: 0,
-  partial: -4,
-};
 
 /**
  * Base stress configuration (Blades in the Dark defaults)
@@ -118,7 +146,9 @@ export const BASE_STRESS: StressConfig = {
   maxStress: 9,
   pushCost: 2,
   pushBonus: "1d6",
-  resistCost: 2,
+  flashbackCost: 2,
+  resistSeverityCosts: { minor: 1, moderate: 2, severe: 3 },
+  resistThreshold: 5,
   recoveryPerShortRest: 2,
   recoveryPerLongRest: "all",
 };
@@ -145,6 +175,8 @@ export interface MechanicsConfig {
   outcomeThresholds?: Partial<OutcomeThresholdsConfig>;
   /** Stress mechanics configuration */
   stressConfig?: Partial<StressConfig>;
+  /** Equipment-string parser tables and defaults */
+  equipmentParsing?: Partial<EquipmentParsingConfig>;
 }
 
 /**
@@ -162,6 +194,7 @@ export const BASE_DAMAGE: DamageConfig = {
   addAbility: true,
   subtractArmor: true,
   minimumDamage: 0,
+  grazeMultiplier: 0.5,
 };
 
 /**
@@ -180,7 +213,26 @@ export const BASE_CRITICALS: CriticalsConfig = {
  */
 export const BASE_ADVANTAGE: AdvantageConfig = {
   dice: "d20",
-  advantageMethod: "best_of_two",
+};
+
+/**
+ * Base equipment-parsing configuration (fantasy-leaning English defaults).
+ */
+export const BASE_EQUIPMENT_PARSING: EquipmentParsingConfig = {
+  rangedKeywords: ["ranged", "thrown", "bow", "crossbow", "sling"],
+  abilityKeywords: {
+    str: "STR",
+    agi: "AGI",
+    wit: "WIT",
+    con: "CON",
+    strength: "STR",
+    agility: "AGI",
+    dexterity: "AGI",
+    dex: "AGI",
+  },
+  defaultMeleeAbility: "STR",
+  defaultRangedAbility: "AGI",
+  defaultDamage: "d4",
 };
 
 /**
@@ -196,6 +248,7 @@ export interface ResolvedMechanics {
   vulnerabilityMultiplier: number;
   outcomeThresholds: OutcomeThresholdsConfig;
   stressConfig: StressConfig;
+  equipmentParsing: EquipmentParsingConfig;
 }
 
 /**
@@ -210,27 +263,22 @@ export function resolveMechanics(config?: MechanicsConfig): ResolvedMechanics {
     advantage: { ...BASE_ADVANTAGE, ...config?.advantage },
     resistanceMultiplier: config?.resistanceMultiplier ?? 0.5,
     vulnerabilityMultiplier: config?.vulnerabilityMultiplier ?? 2.0,
-    outcomeThresholds: { ...BASE_OUTCOME_THRESHOLDS, ...config?.outcomeThresholds },
+    outcomeThresholds: { ...DEFAULT_OUTCOME_THRESHOLDS, ...config?.outcomeThresholds },
     stressConfig: { ...BASE_STRESS, ...config?.stressConfig },
+    equipmentParsing: { ...BASE_EQUIPMENT_PARSING, ...config?.equipmentParsing },
   };
 }
 
 /**
  * Check if a natural roll is a critical success
  */
-export function isCriticalSuccess(
-  natural: number,
-  criticals: CriticalsConfig
-): boolean {
+export function isCriticalSuccess(natural: number, criticals: CriticalsConfig): boolean {
   return criticals.successOn.includes(natural);
 }
 
 /**
  * Check if a natural roll is a critical failure
  */
-export function isCriticalFailure(
-  natural: number,
-  criticals: CriticalsConfig
-): boolean {
+export function isCriticalFailure(natural: number, criticals: CriticalsConfig): boolean {
   return criticals.failureOn.includes(natural);
 }

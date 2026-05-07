@@ -30,44 +30,52 @@ const makeDeadline = (overrides: Partial<Deadline> = {}): Deadline => ({
   ...overrides,
 });
 
+// Day numbering is 1-based: { day: 1, hour: 0, minute: 0 } is the epoch and
+// converts to 0 minutes (matches createInitialGameTime which starts at day 1).
+
 describe("gameTimeToMinutes", () => {
-  it("converts day 0, hour 0, minute 0", () => {
-    expect(gameTimeToMinutes({ day: 0, hour: 0, minute: 0 })).toBe(0);
+  it("converts day 1, hour 0, minute 0 (epoch)", () => {
+    expect(gameTimeToMinutes({ day: 1, hour: 0, minute: 0 })).toBe(0);
   });
 
   it("converts minutes correctly", () => {
-    expect(gameTimeToMinutes({ day: 0, hour: 0, minute: 30 })).toBe(30);
+    expect(gameTimeToMinutes({ day: 1, hour: 0, minute: 30 })).toBe(30);
   });
 
   it("converts hours correctly", () => {
-    expect(gameTimeToMinutes({ day: 0, hour: 2, minute: 0 })).toBe(120);
+    expect(gameTimeToMinutes({ day: 1, hour: 2, minute: 0 })).toBe(120);
   });
 
   it("converts days correctly", () => {
-    expect(gameTimeToMinutes({ day: 1, hour: 0, minute: 0 })).toBe(1440);
+    expect(gameTimeToMinutes({ day: 2, hour: 0, minute: 0 })).toBe(1440);
   });
 
   it("converts combined time", () => {
-    // Day 1, hour 2, minute 30 = 1440 + 120 + 30 = 1590
-    expect(gameTimeToMinutes({ day: 1, hour: 2, minute: 30 })).toBe(1590);
+    // Day 2, hour 2, minute 30 = 1440 + 120 + 30 = 1590
+    expect(gameTimeToMinutes({ day: 2, hour: 2, minute: 30 })).toBe(1590);
   });
 });
 
 describe("minutesToGameTime", () => {
-  it("converts 0 minutes", () => {
-    expect(minutesToGameTime(0)).toEqual({ day: 0, hour: 0, minute: 0 });
+  it("converts 0 minutes (epoch)", () => {
+    expect(minutesToGameTime(0)).toEqual({ day: 1, hour: 0, minute: 0 });
   });
 
   it("converts minutes within an hour", () => {
-    expect(minutesToGameTime(30)).toEqual({ day: 0, hour: 0, minute: 30 });
+    expect(minutesToGameTime(30)).toEqual({ day: 1, hour: 0, minute: 30 });
   });
 
   it("converts hours within a day", () => {
-    expect(minutesToGameTime(150)).toEqual({ day: 0, hour: 2, minute: 30 });
+    expect(minutesToGameTime(150)).toEqual({ day: 1, hour: 2, minute: 30 });
   });
 
   it("converts multiple days", () => {
-    expect(minutesToGameTime(1590)).toEqual({ day: 1, hour: 2, minute: 30 });
+    expect(minutesToGameTime(1590)).toEqual({ day: 2, hour: 2, minute: 30 });
+  });
+
+  it("round-trips with gameTimeToMinutes", () => {
+    const time: GameTime = { day: 5, hour: 13, minute: 47 };
+    expect(minutesToGameTime(gameTimeToMinutes(time))).toEqual(time);
   });
 });
 
@@ -202,9 +210,9 @@ describe("addMinutes/addHours/addDays", () => {
     expect(addMinutes(base, 840)).toEqual({ day: 2, hour: 0, minute: 30 });
   });
 
-  it("addMinutes handles negative (clamps to 0)", () => {
-    const result = addMinutes({ day: 0, hour: 0, minute: 10 }, -20);
-    expect(result).toEqual({ day: 0, hour: 0, minute: 0 });
+  it("addMinutes handles negative (clamps to epoch)", () => {
+    const result = addMinutes({ day: 1, hour: 0, minute: 10 }, -20);
+    expect(result).toEqual({ day: 1, hour: 0, minute: 0 });
   });
 
   it("addHours adds correctly", () => {

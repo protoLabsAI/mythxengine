@@ -8,6 +8,7 @@ import {
   isPartialOrWorse as isPartialOrWorseType,
   outcomeAllowsEffect as outcomeAllowsEffectType,
   outcomeSeverity as outcomeSeverityType,
+  DEFAULT_OUTCOME_THRESHOLDS,
 } from "@mythxengine/types";
 
 // Re-export type utilities for convenience
@@ -15,15 +16,7 @@ export const isSuccessful = isSuccessfulType;
 export const isPartialOrWorse = isPartialOrWorseType;
 export const outcomeAllowsEffect = outcomeAllowsEffectType;
 export const outcomeSeverity = outcomeSeverityType;
-
-/**
- * Default outcome thresholds
- */
-export const DEFAULT_THRESHOLDS: OutcomeThresholdsConfig = {
-  criticalSuccess: 10,
-  success: 0,
-  partial: -4,
-};
+export { DEFAULT_OUTCOME_THRESHOLDS };
 
 /**
  * Determine the outcome based on margin and critical rolls

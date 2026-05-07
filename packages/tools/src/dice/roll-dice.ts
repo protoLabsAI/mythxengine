@@ -24,7 +24,12 @@ export const RollDiceInputSchema = z.object({
 export type RollDiceInput = z.infer<typeof RollDiceInputSchema>;
 
 /**
- * Output type for roll_dice
+ * Output type for roll_dice.
+ *
+ * Note: this raw-dice tool intentionally does not return a critical
+ * discriminator — that's a function of a world's CriticalsConfig and
+ * lives at the resolution layer. Use `roll_test` / `attack` for any
+ * roll where critical status matters.
  */
 export interface RollDiceOutput {
   expression: string;
@@ -32,7 +37,6 @@ export interface RollDiceOutput {
   modifier: number;
   natural: number;
   total: number;
-  critical?: "success" | "failure";
 }
 
 /**
@@ -76,7 +80,6 @@ export const rollDiceTool = defineSharedTool({
           expression: input.expression,
           rolls: result.rolls,
           total: result.total,
-          critical: result.critical,
         },
         "roll_dice",
         ctx.currentTurnId
@@ -89,7 +92,6 @@ export const rollDiceTool = defineSharedTool({
       modifier: result.modifier,
       natural: result.natural,
       total: result.total,
-      critical: result.critical,
     };
   },
 });

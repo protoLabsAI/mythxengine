@@ -18,7 +18,7 @@ export {
   isPartialOrWorse,
   outcomeAllowsEffect,
   outcomeSeverity,
-  DEFAULT_THRESHOLDS,
+  DEFAULT_OUTCOME_THRESHOLDS,
 } from "./outcome.js";
 
 // Stress mechanics
@@ -29,7 +29,6 @@ export {
   executeFlashback,
   ensureStressTracker,
   canAffordStress,
-  FLASHBACK_COST,
   type PushResult,
   type ResistResult,
   type RecoveryResult,

@@ -10,7 +10,6 @@ import {
   createRNG,
   resistConsequence as engineResist,
   ensureStressTracker,
-  type ConsequenceSeverity,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
@@ -80,14 +79,7 @@ export const resistConsequenceTool = defineSharedTool({
     // Create RNG from session state
     const rng = createRNG(session.rng);
 
-    // Calculate base cost for reference
-    const baseCosts: Record<ConsequenceSeverity, number> = {
-      minor: 1,
-      moderate: 2,
-      severe: 3,
-    };
-
-    // Execute resist using engine function
+    // Execute resist using engine function (returns baseCost from world config)
     const result = engineResist({
       character,
       resistAbility: input.resistAbility,
@@ -156,7 +148,7 @@ export const resistConsequenceTool = defineSharedTool({
     // Generate human-readable guidance
     let guidance: string;
     if (result.reduced) {
-      guidance = `${character.name} resisted the ${input.severity} consequence. The ${input.resistAbility} roll reduced the stress cost from ${baseCosts[input.severity]} to ${result.stressCost}.`;
+      guidance = `${character.name} resisted the ${input.severity} consequence. The ${input.resistAbility} roll reduced the stress cost from ${result.baseCost} to ${result.stressCost}.`;
     } else {
       guidance = `${character.name} took ${result.stressCost} stress to resist the ${input.severity} consequence.`;
     }

@@ -35,20 +35,12 @@ export function rollDice(expression: string, rng: RNG, abilities?: Abilities): D
   // Calculate total
   const total = natural + modifier;
 
-  // Check for critical (only on d20)
-  let critical: "success" | "failure" | undefined;
-  if (parsed.count === 1 && parsed.sides === 20) {
-    if (natural === 20) critical = "success";
-    if (natural === 1) critical = "failure";
-  }
-
   return {
     expression,
     rolls,
     modifier,
     total,
     natural,
-    critical,
   };
 }
 

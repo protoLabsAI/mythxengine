@@ -5,6 +5,12 @@
  */
 
 import type { GameTime, Deadline } from "@mythxengine/types";
+import { advanceGameTime, createInitialGameTime } from "@mythxengine/types";
+
+// Re-export the GameTime constructors/transitions from types so consumers
+// can pull every time helper from `@mythxengine/engine` (single import
+// surface; matches the audit's "pick one origin" rule for time math).
+export { advanceGameTime, createInitialGameTime };
 
 /**
  * Total minutes in a game day
@@ -12,25 +18,23 @@ import type { GameTime, Deadline } from "@mythxengine/types";
 const MINUTES_PER_DAY = 24 * 60;
 
 /**
- * Convert GameTime to total minutes since day 0
+ * Convert GameTime to total minutes since the start of day 1.
  *
- * @param time - Game time to convert
- * @returns Total minutes
+ * Day numbering is 1-based (matching {@link createInitialGameTime}, which
+ * returns `{ day: 1, hour: 6, minute: 0 }`), so `{ day: 1, hour: 0, minute: 0 }`
+ * is the canonical epoch and returns `0`.
  */
 export function gameTimeToMinutes(time: GameTime): number {
-  return time.day * MINUTES_PER_DAY + time.hour * 60 + time.minute;
+  return (time.day - 1) * MINUTES_PER_DAY + time.hour * 60 + time.minute;
 }
 
 /**
- * Convert total minutes to GameTime
- *
- * @param totalMinutes - Total minutes since day 0
- * @returns Game time
+ * Convert total minutes (since the start of day 1) back to GameTime.
  */
 export function minutesToGameTime(totalMinutes: number): GameTime {
-  // Clamp negative values to 0
+  // Clamp negative values to 0 (day 1, 00:00)
   const clamped = Math.max(0, totalMinutes);
-  const day = Math.floor(clamped / MINUTES_PER_DAY);
+  const day = Math.floor(clamped / MINUTES_PER_DAY) + 1;
   const remaining = clamped % MINUTES_PER_DAY;
   const hour = Math.floor(remaining / 60);
   const minute = remaining % 60;
@@ -45,6 +49,35 @@ export function minutesToGameTime(totalMinutes: number): GameTime {
  */
 export function compareGameTime(a: GameTime, b: GameTime): number {
   return gameTimeToMinutes(a) - gameTimeToMinutes(b);
+}
+
+/**
+ * Calculate minutes remaining until a target time (negative if passed).
+ */
+export function minutesUntil(current: GameTime, target: GameTime): number {
+  return gameTimeToMinutes(target) - gameTimeToMinutes(current);
+}
+
+/**
+ * Format a duration in minutes as a human-readable string
+ * (e.g. "2 hours 30 minutes", "expired").
+ *
+ * The 0-minute boundary is treated as expired, matching
+ * {@link getTimeUntil} / {@link formatTimeRemaining} and the
+ * deadline-fire predicate used by `advance_time` (which fires
+ * deadlines on `compareGameTime(...) >= 0`).
+ */
+export function formatDuration(minutes: number): string {
+  if (minutes <= 0) return "expired";
+
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+
+  const parts: string[] = [];
+  if (hours > 0) parts.push(`${hours} hour${hours !== 1 ? "s" : ""}`);
+  if (mins > 0) parts.push(`${mins} minute${mins !== 1 ? "s" : ""}`);
+
+  return parts.join(" ");
 }
 
 /**

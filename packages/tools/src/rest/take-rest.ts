@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
+import { advanceGameTime, recoverStress, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
@@ -45,10 +46,36 @@ export interface TakeRestOutput {
   timeAdvanced: number;
 }
 
+/**
+ * Per-rest-type policy that lives in the tool layer (HP %, duration,
+ * whether to clear conditions, which engine rest semantics to apply).
+ * Stress recovery is *not* set here — it comes from the world's
+ * `MechanicsConfig.stressConfig` via the engine's `recoverStress`.
+ *
+ * `engineRestType` maps tool-level rest names to the engine's two-tier
+ * rest model: a `"camp"` is mechanically a long rest with the bonus
+ * that it always recovers all stress (per the engine's
+ * `recoveryPerLongRest: "all"` default).
+ */
 const REST_CONFIG = {
-  short: { durationHours: 1, hpPercent: 0.25, stressRecover: 1, clearConditions: false },
-  long: { durationHours: 8, hpPercent: 0.5, stressRecover: 2, clearConditions: true },
-  camp: { durationHours: 12, hpPercent: 1.0, stressRecover: 9, clearConditions: true },
+  short: {
+    durationHours: 1,
+    hpPercent: 0.25,
+    clearConditions: false,
+    engineRestType: "short" as const,
+  },
+  long: {
+    durationHours: 8,
+    hpPercent: 0.5,
+    clearConditions: true,
+    engineRestType: "long" as const,
+  },
+  camp: {
+    durationHours: 12,
+    hpPercent: 1.0,
+    clearConditions: true,
+    engineRestType: "long" as const,
+  },
 } as const;
 
 export const takeRestTool = defineSharedTool({
@@ -67,6 +94,10 @@ export const takeRestTool = defineSharedTool({
     const config = REST_CONFIG[input.restType];
     const results: CharacterRestResult[] = [];
 
+    // Resolve world rules so stress recovery honors `MechanicsConfig.stressConfig`.
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const stressConfig = rules.rules.mechanics.stressConfig;
+
     // Process each character
     for (const character of Object.values(session.characters)) {
       const hpBefore = character.hp.current;
@@ -77,14 +108,20 @@ export const takeRestTool = defineSharedTool({
       // Apply HP recovery
       character.hp.current = hpAfter;
 
-      // Apply stress recovery
+      // Apply stress recovery via engine — pulls amount from world's
+      // StressConfig.recoveryPerShortRest / recoveryPerLongRest.
       let stressBefore = 0;
       let stressAfter = 0;
       let stressRecovered = 0;
       if (character.stress) {
         stressBefore = character.stress.current;
-        stressRecovered = Math.min(stressBefore, config.stressRecover);
-        stressAfter = stressBefore - stressRecovered;
+        const recovery = recoverStress({
+          character,
+          restType: config.engineRestType,
+          config: stressConfig,
+        });
+        stressRecovered = recovery.recovered;
+        stressAfter = recovery.newStress;
         character.stress.current = stressAfter;
       }
 
@@ -114,19 +151,10 @@ export const takeRestTool = defineSharedTool({
       });
     }
 
-    // Advance game time
+    // Advance game time using the canonical helper.
     const minutesToAdvance = config.durationHours * 60;
     if (session.gameTime) {
-      let totalMinutes =
-        session.gameTime.day * 24 * 60 +
-        session.gameTime.hour * 60 +
-        session.gameTime.minute +
-        minutesToAdvance;
-
-      session.gameTime.day = Math.floor(totalMinutes / (24 * 60));
-      totalMinutes %= 24 * 60;
-      session.gameTime.hour = Math.floor(totalMinutes / 60);
-      session.gameTime.minute = totalMinutes % 60;
+      session.gameTime = advanceGameTime(session.gameTime, minutesToAdvance);
     }
 
     await ctx.sessions.save(session);

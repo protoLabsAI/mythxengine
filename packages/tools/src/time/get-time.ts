@@ -8,11 +8,10 @@ import { z } from "zod";
 import {
   defineSharedTool,
   createInitialGameTime,
-  minutesUntil,
-  formatDuration,
   type GameTime,
   type Deadline,
 } from "@mythxengine/types";
+import { minutesUntil, formatDuration } from "@mythxengine/engine";
 
 /**
  * Input schema for get_time

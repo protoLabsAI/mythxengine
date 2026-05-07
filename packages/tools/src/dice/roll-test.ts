@@ -15,6 +15,8 @@ import {
   type OutcomeType,
   type GMMove,
   getGMMoves,
+  buildConsequenceGuidance,
+  criticalFromOutcome,
 } from "@mythxengine/types";
 import { createRNG, resolveTest, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
@@ -154,15 +156,20 @@ export const rollTestTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    // Resolve difficulty. The schema only accepts the lowercase enum
-    // ("easy" | "standard" | "hard" | "extreme") — `roll_custom_test`
-    // is the escape hatch for an exact numeric DC. Mapping uppercases
-    // to hit the canonical `DIFFICULTY` table.
-    const difficulty =
-      DIFFICULTY[input.difficulty.toUpperCase() as keyof typeof DIFFICULTY] ?? DIFFICULTY.STANDARD;
-
-    // Load rules context for the session
+    // Load rules context for the session — needed both to resolve the
+    // difficulty target (worlds may replace/override the EASY/STANDARD/…
+    // table) and by resolveTest itself.
     const rules = (await ctx.getRules(session)) as RulesContext;
+
+    // Resolve difficulty against the world's difficulty table. Falls
+    // back to the hard-coded DIFFICULTY enum only when the world
+    // doesn't define the requested level. `roll_custom_test` is the
+    // escape hatch for an exact numeric DC.
+    const difficultyId = input.difficulty.toUpperCase();
+    const difficulty =
+      rules.rules.difficultyMap.get(difficultyId)?.target ??
+      DIFFICULTY[difficultyId as keyof typeof DIFFICULTY] ??
+      DIFFICULTY.STANDARD;
 
     const rng = createRNG(session.rng);
 
@@ -184,11 +191,15 @@ export const rollTestTool = defineSharedTool({
     session.rng = rng.getState();
     await ctx.sessions.save(session);
 
+    // Critical status is derived from the rules-aware outcome, not the
+    // raw dice roll (a world's CriticalsConfig may differ from nat 20/1).
+    const criticalDiscriminator = criticalFromOutcome(result.outcome);
+
     // Build roll info with advantage details
     const rollInfo: RollTestOutput["roll"] = {
       natural: result.roll.natural,
       total: result.roll.total,
-      critical: result.roll.critical,
+      critical: criticalDiscriminator,
     };
     if (result.roll.advantage) {
       rollInfo.advantage = {
@@ -213,37 +224,23 @@ export const rollTestTool = defineSharedTool({
         success: result.success,
         margin: result.margin,
         roll: result.roll.natural,
-        critical: result.roll.critical,
+        critical: criticalDiscriminator,
       },
       "roll_test",
       ctx.currentTurnId
     );
 
-    // Determine suggested GM moves for partial/failure outcomes
-    const suggestedMoves =
-      result.outcome === "partial" ||
-      result.outcome === "failure" ||
-      result.outcome === "critical_failure"
-        ? getGMMoves(result.outcome, result.position)
-        : undefined;
-
-    // Generate human-readable consequence guidance
-    let consequenceGuidance: string | undefined;
-    if (suggestedMoves && suggestedMoves.length > 0) {
-      const positionDesc =
-        result.position === "controlled"
-          ? "minor"
-          : result.position === "risky"
-            ? "moderate"
-            : "severe";
-      const outcomeDesc =
-        result.outcome === "partial"
-          ? "Partial success"
-          : result.outcome === "critical_failure"
-            ? "Critical failure"
-            : "Failure";
-      consequenceGuidance = `${outcomeDesc} at ${result.position} position. Apply a ${positionDesc} consequence: ${suggestedMoves.slice(0, 2).join(" or ")}.`;
-    }
+    // GM moves + consequence-guidance composition lives in @mythxengine/types
+    // (single source of truth — the gate is inside getGMMoves itself).
+    const position = result.position ?? "risky";
+    const suggestedMoves = getGMMoves(result.outcome, position);
+    const outcomeLabel =
+      result.outcome === "partial"
+        ? "Partial success"
+        : result.outcome === "critical_failure"
+          ? "Critical failure"
+          : "Failure";
+    const consequenceGuidance = buildConsequenceGuidance(result.outcome, position, outcomeLabel);
 
     // Push is available for failure and partial outcomes
     const pushAvailable = result.outcome === "failure" || result.outcome === "partial";

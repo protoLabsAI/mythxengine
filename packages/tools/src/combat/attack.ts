@@ -13,8 +13,15 @@ import {
   type GMMove,
   type Position,
   getGMMoves,
+  buildConsequenceGuidance,
 } from "@mythxengine/types";
-import { createRNG, resolveAttack, parseWeapons, type RulesContext } from "@mythxengine/engine";
+import {
+  createRNG,
+  resolveAttack,
+  parseWeapons,
+  getWeaponParseOptions,
+  type RulesContext,
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
@@ -142,10 +149,15 @@ export const attackTool = defineSharedTool({
       throw new Error(`Defender not found: ${input.defenderId}`);
     }
 
+    // Resolve rules early — used both for weapon parsing (so worlds can
+    // override the equipment-parser keyword sets) and for resolveAttack.
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const parseOpts = getWeaponParseOptions(rules);
+
     // Get weapon
     const weapons = "attacks" in attacker ? attacker.attacks : [];
     const weaponFromEquipment =
-      "equipment" in attacker ? parseWeapons(attacker.equipment.weapons) : [];
+      "equipment" in attacker ? parseWeapons(attacker.equipment.weapons, parseOpts) : [];
 
     const allWeapons = [...weapons, ...weaponFromEquipment];
     const weapon = allWeapons[input.weaponIndex];
@@ -162,9 +174,6 @@ export const attackTool = defineSharedTool({
         `No weapon at index ${input.weaponIndex} for ${attacker.name}. Available: ${available}.`
       );
     }
-
-    // Load rules context
-    const rules = (await ctx.getRules(session)) as RulesContext;
 
     const rng = createRNG(session.rng);
     const result = resolveAttack({
@@ -244,28 +253,17 @@ export const attackTool = defineSharedTool({
       };
     }
 
-    // Determine suggested GM moves for partial/failure outcomes
+    // GM moves + consequence-guidance composition lives in @mythxengine/types
+    // (single source of truth — the gate is inside getGMMoves itself).
     const position = input.position ?? "risky";
-    const suggestedMoves =
-      result.outcome === "partial" ||
-      result.outcome === "failure" ||
-      result.outcome === "critical_failure"
-        ? getGMMoves(result.outcome, position)
-        : undefined;
-
-    // Generate human-readable consequence guidance
-    let consequenceGuidance: string | undefined;
-    if (suggestedMoves && suggestedMoves.length > 0) {
-      const positionDesc =
-        position === "controlled" ? "minor" : position === "risky" ? "moderate" : "severe";
-      const outcomeDesc =
-        result.outcome === "partial"
-          ? "Partial hit (graze)"
-          : result.outcome === "critical_failure"
-            ? "Critical miss"
-            : "Miss";
-      consequenceGuidance = `${outcomeDesc} at ${position} position. Apply a ${positionDesc} consequence: ${suggestedMoves.slice(0, 2).join(" or ")}.`;
-    }
+    const suggestedMoves = getGMMoves(result.outcome, position);
+    const outcomeLabel =
+      result.outcome === "partial"
+        ? "Partial hit (graze)"
+        : result.outcome === "critical_failure"
+          ? "Critical miss"
+          : "Miss";
+    const consequenceGuidance = buildConsequenceGuidance(result.outcome, position, outcomeLabel);
 
     // Build response
     const response: AttackOutput = {

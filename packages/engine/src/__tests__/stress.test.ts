@@ -10,8 +10,8 @@ import {
   executeFlashback,
   ensureStressTracker,
   canAffordStress,
-  FLASHBACK_COST,
 } from "../resolution/stress.js";
+import { BASE_STRESS } from "@mythxengine/types";
 import { createRNG } from "../rng/index.js";
 import type { Character } from "@mythxengine/types";
 
@@ -249,14 +249,22 @@ describe("recoverStress", () => {
 });
 
 describe("executeFlashback", () => {
-  it("costs exactly 2 stress (fixed cost per design decision)", () => {
+  it("costs BASE_STRESS.flashbackCost (default 2) when no override is supplied", () => {
     const character = createTestCharacter({ stress: { current: 0, max: 9 } });
 
     const result = executeFlashback({ character });
 
-    expect(result.stressCost).toBe(FLASHBACK_COST);
-    expect(result.stressCost).toBe(2);
-    expect(result.newStress).toBe(2);
+    expect(result.stressCost).toBe(BASE_STRESS.flashbackCost);
+    expect(result.newStress).toBe(BASE_STRESS.flashbackCost);
+  });
+
+  it("honors a world-supplied flashbackCost override", () => {
+    const character = createTestCharacter({ stress: { current: 0, max: 9 } });
+
+    const result = executeFlashback({ character, config: { flashbackCost: 3 } });
+
+    expect(result.stressCost).toBe(3);
+    expect(result.newStress).toBe(3);
   });
 
   it("triggers trauma when stress exceeds max", () => {
@@ -330,11 +338,5 @@ describe("canAffordStress", () => {
     // Should use defaults: current=0, max=9
     expect(canAffordStress(character, 2)).toBe(true);
     expect(canAffordStress(character, 10)).toBe(false);
-  });
-});
-
-describe("FLASHBACK_COST constant", () => {
-  it("is 2 (per design decision)", () => {
-    expect(FLASHBACK_COST).toBe(2);
   });
 });

@@ -30,8 +30,6 @@ const EffectSchema = z.discriminatedUnion("type", [
     skillId: z.string(),
     amount: z.number(),
   }),
-  z.object({ type: z.literal("MODIFY_HP"), amount: z.number() }),
-  z.object({ type: z.literal("MODIFY_DEFENSE"), amount: z.number() }),
   z.object({
     type: z.literal("GRANT_ADVANTAGE"),
     scope: z.enum(["attacks", "defense", "skill_tests", "all"]),

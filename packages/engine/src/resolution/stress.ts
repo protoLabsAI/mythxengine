@@ -2,10 +2,18 @@
  * Stress mechanics for FitD-style push/resist
  */
 
-import type { Character, AbilityName, StressConfig, StressTracker } from "@mythxengine/types";
+import type {
+  Character,
+  AbilityName,
+  StressConfig,
+  StressTracker,
+  ConsequenceSeverity,
+} from "@mythxengine/types";
 import { BASE_STRESS } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
+
+export type { ConsequenceSeverity };
 
 /**
  * Result of pushing a roll
@@ -38,6 +46,8 @@ export interface ResistResult {
     total: number;
     abilityMod: number;
   };
+  /** Base cost from severity table (before reduction) */
+  baseCost: number;
   /** Actual stress cost paid */
   stressCost: number;
   /** Updated stress value */
@@ -92,11 +102,6 @@ export function pushRoll(options: PushOptions): PushResult {
 }
 
 /**
- * Severity levels for consequences
- */
-export type ConsequenceSeverity = "minor" | "moderate" | "severe";
-
-/**
  * Options for resisting a consequence
  */
 export interface ResistOptions {
@@ -104,49 +109,28 @@ export interface ResistOptions {
   resistAbility: AbilityName;
   severity: ConsequenceSeverity;
   rng: RNG;
-  config?: Partial<StressConfig> & {
-    /** Threshold for resistance roll reduction (default: 5) */
-    resistThreshold?: number;
-  };
+  config?: Partial<StressConfig>;
 }
 
 /**
- * Default threshold for resistance roll reduction
- */
-export const DEFAULT_RESIST_THRESHOLD = 5;
-
-/**
- * Resist a consequence by spending stress
+ * Resist a consequence by spending stress.
  *
- * Roll ability to potentially reduce stress cost.
- * Base cost scales with severity: minor=1, moderate=2, severe=3
- *
- * @param options - Resist options
- * @returns Resist result with cost and new stress
+ * Roll d6 + ability to potentially reduce stress cost. The base cost,
+ * threshold, and reduction floor all come from {@link StressConfig}.
  */
 export function resistConsequence(options: ResistOptions): ResistResult {
   const config = { ...BASE_STRESS, ...options.config };
 
-  // Severity determines base cost
-  const severityCost: Record<ConsequenceSeverity, number> = {
-    minor: 1,
-    moderate: 2,
-    severe: 3,
-  };
-  const baseCost = severityCost[options.severity];
+  const baseCost = config.resistSeverityCosts[options.severity];
 
-  // Get current stress (initialize if needed)
   const currentStress = options.character.stress?.current ?? 0;
   const maxStress = options.character.stress?.max ?? config.maxStress;
 
-  // Roll ability to potentially reduce cost
   const abilityMod = options.character.abilities[options.resistAbility] ?? 0;
   const rollResult = rollDice("d6", options.rng);
   const resistTotal = rollResult.total + abilityMod;
 
-  // Reduce cost if roll >= threshold (configurable, default 5)
-  const resistThreshold = options.config?.resistThreshold ?? DEFAULT_RESIST_THRESHOLD;
-  const reduced = resistTotal >= resistThreshold;
+  const reduced = resistTotal >= config.resistThreshold;
   const finalCost = reduced ? Math.max(1, baseCost - 1) : baseCost;
 
   const newStress = currentStress + finalCost;
@@ -158,6 +142,7 @@ export function resistConsequence(options: ResistOptions): ResistResult {
       total: resistTotal,
       abilityMod,
     },
+    baseCost,
     stressCost: finalCost,
     newStress: Math.min(newStress, maxStress),
     traumaTriggered,
@@ -205,11 +190,6 @@ export function recoverStress(options: RecoveryOptions): RecoveryResult {
 }
 
 /**
- * Flashback cost (fixed at 2 stress per design decision)
- */
-export const FLASHBACK_COST = 2;
-
-/**
  * Result of a flashback
  */
 export interface FlashbackResult {
@@ -230,23 +210,20 @@ export interface FlashbackOptions {
 }
 
 /**
- * Execute a flashback (retroactive preparation)
+ * Execute a flashback (retroactive preparation).
  *
- * Fixed cost of 2 stress (per design decision)
- *
- * @param options - Flashback options
- * @returns Flashback result with cost and new stress
+ * Cost comes from {@link StressConfig.flashbackCost} (default 2).
  */
 export function executeFlashback(options: FlashbackOptions): FlashbackResult {
+  const config = { ...BASE_STRESS, ...options.config };
   const currentStress = options.character.stress?.current ?? 0;
-  const maxStress =
-    options.character.stress?.max ?? options.config?.maxStress ?? BASE_STRESS.maxStress;
+  const maxStress = options.character.stress?.max ?? config.maxStress;
 
-  const newStress = currentStress + FLASHBACK_COST;
+  const newStress = currentStress + config.flashbackCost;
   const traumaTriggered = newStress > maxStress;
 
   return {
-    stressCost: FLASHBACK_COST,
+    stressCost: config.flashbackCost,
     newStress: Math.min(newStress, maxStress),
     traumaTriggered,
   };

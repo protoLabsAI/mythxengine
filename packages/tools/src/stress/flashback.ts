@@ -5,12 +5,8 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Trauma } from "@mythxengine/types";
-import {
-  executeFlashback as engineFlashback,
-  ensureStressTracker,
-  FLASHBACK_COST,
-} from "@mythxengine/engine";
+import { defineSharedTool, type Trauma, BASE_STRESS } from "@mythxengine/types";
+import { executeFlashback as engineFlashback, ensureStressTracker } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 
@@ -47,7 +43,7 @@ export interface FlashbackOutput {
  */
 export const flashbackTool = defineSharedTool({
   name: "flashback",
-  description: `Execute a flashback to establish retroactive preparation. Fixed cost of ${FLASHBACK_COST} stress.`,
+  description: `Execute a flashback to establish retroactive preparation. Costs ${BASE_STRESS.flashbackCost} stress (default; world-overridable).`,
   inputSchema: FlashbackInputSchema,
   emits: [EventTypes.STRESS_CHANGED, EventTypes.TRAUMA_GAINED],
 

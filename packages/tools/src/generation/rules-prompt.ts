@@ -176,20 +176,12 @@ function buildMechanicsSection(rules: WorldRulesConfig): string {
   lines.push(`- Critical Success: Natural ${critSuccessOn} (${autoSuccess}, ${critMult}x damage)`);
   lines.push(`- Critical Failure: Natural ${critFailOn} (${autoFail})`);
 
-  // Roll-under (if enabled)
+  // Roll-under (if enabled). Critical ranges live on `criticals.successOn`
+  // / `failureOn` (uniform across roll-over and roll-under) — already
+  // surfaced in the criticals section above.
   if (mechanics?.rollUnder?.enabled) {
     const rollUnder = mechanics.rollUnder;
     lines.push(`- Roll-Under System: Roll ${rollUnder.dice} under ability score to succeed`);
-    if (rollUnder.criticalSuccessRange) {
-      lines.push(
-        `  - Critical Success: Roll ${rollUnder.criticalSuccessRange[0]}-${rollUnder.criticalSuccessRange[1]}`
-      );
-    }
-    if (rollUnder.criticalFailureRange) {
-      lines.push(
-        `  - Critical Failure: Roll ${rollUnder.criticalFailureRange[0]}-${rollUnder.criticalFailureRange[1]}`
-      );
-    }
   }
 
   // Damage
