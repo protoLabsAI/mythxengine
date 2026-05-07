@@ -220,28 +220,44 @@ textarea,
   --duration-very-slow: 800ms;
 }
 
-/* Dark mode colors (default) */
+/* Dark mode colors — first-paint defaults.
+ *
+ * These are overwritten by ThemeProvider's runtime CSS-var emit
+ * (packages/mythx-theme/src/generator/css-generator.ts → generateCSSVariables)
+ * on every theme load. The static block exists as a no-JS / pre-hydration
+ * fallback only.
+ *
+ * Aligned with `shadow-realm` (the configured `defaultTheme` in
+ * apps/web/src/app/(frontend)/SettingsProviders.tsx) so first-paint
+ * matches what the runtime will write a moment later — without this
+ * alignment, every page load briefly flashes the kingdom-quest palette.
+ *
+ * If you change the configured default theme, update these values to
+ * match the new theme's `colors.dark` block. See
+ * docs/audits/ui-consistency-audit.md §6.
+ */
 :root,
 .dark,
 [data-color-scheme="dark"] {
-  --background: #0a0a0c;
-  --background-secondary: #12121a;
-  --background-tertiary: #1a1a24;
-  --foreground: #f0f0f5;
-  --foreground-secondary: #c0c0d0;
-  --foreground-muted: #808090;
-  --surface: #16161e;
-  --surface-elevated: #1e1e28;
-  --surface-overlay: rgba(10, 10, 12, 0.9);
+  /* shadow-realm: near-black with red tint */
+  --background: #0a0808;
+  --background-secondary: #0f0c0c;
+  --background-tertiary: #141010;
+  --foreground: #e0d8d8;
+  --foreground-secondary: #a09090;
+  --foreground-muted: #605858;
+  --surface: #0e0a0a;
+  --surface-elevated: #161212;
+  --surface-overlay: rgba(10, 8, 8, 0.95);
 
-  /* Default to fantasy theme colors */
-  --primary: #9686ab;
-  --primary-foreground: #0a0a0c;
-  --accent: #d4a72c;
-  --accent-foreground: #0a0a0c;
-  --secondary: #8b6914;
-  --success: #2d7a30;
-  --error: #c73030;
+  /* shadow-realm: crimson primary, sickly-green accent */
+  --primary: #8b2942;
+  --primary-foreground: #e0d8d8;
+  --accent: #4a8b2a;
+  --accent-foreground: #0a0808;
+  --secondary: #3d2944;
+  --success: #4a8b2a;
+  --error: #8b2942;
   --warning: #d4a72c;
   --info: #6686ab;
 }
