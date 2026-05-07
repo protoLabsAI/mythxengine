@@ -1,8 +1,13 @@
 name: Build Desktop App
 
+# Fires on `release-v*` tags only — those are produced exclusively by
+# `prepare-release.yml`, which is itself gated behind a `release` PR
+# label or manual workflow_dispatch. Ad-hoc `v*` tags from manual work
+# do NOT trigger a build.
+
 on:
   push:
-    tags: ["v*"]
+    tags: ["release-v*.*.*"]
   workflow_dispatch:
     inputs:
       draft:
@@ -273,6 +278,17 @@ jobs:
           echo "APPLE_API_KEY_PATH=$HOME/.private_keys/AuthKey_${{ secrets.APPLE_API_KEY }}.p8" \
             >> "$GITHUB_ENV"
 
+      - name: Resolve display version
+        id: display
+        # The git tag is `release-vX.Y.Z`. Strip the `release-` prefix for
+        # the human-readable release name. Falls back to the raw ref_name
+        # for non-tag dispatches (workflow_dispatch).
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          DISPLAY="${REF_NAME#release-}"
+          echo "version=$DISPLAY" >> "$GITHUB_OUTPUT"
+
       - name: Build + sign + notarize (universal DMG)
         uses: tauri-apps/tauri-action@fce9c6108b31ea247710505d3aaaa893ee6768d4 # v0
         env:
@@ -292,9 +308,14 @@ jobs:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
           args: --target universal-apple-darwin
-          # Only create/update a GitHub release on actual tag pushes
+          # Only create/update a GitHub release on actual tag pushes.
+          # `tagName` keeps the full git tag (`release-v0.2.0`) so the GH
+          # release attaches to the right ref. The displayed `releaseName`
+          # uses the bare version computed in the `display` step so the
+          # release shows "MythX Engine v0.2.0" not the noisy
+          # "MythX Engine release-v0.2.0".
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: ${{ github.ref_type == 'tag' && format('MythX Engine {0}', github.ref_name) || '' }}
+          releaseName: ${{ github.ref_type == 'tag' && format('MythX Engine {0}', steps.display.outputs.version) || '' }}
           # Always draft on push; respect the input on workflow_dispatch
           releaseDraft: ${{ inputs.draft != 'false' }}
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') }}

@@ -298,6 +298,58 @@ The MCP adapter automatically converts Zod schemas to JSON Schema. The LangGraph
 5. **Alexandrian GM Design** -- Three Clue Rule, fail forward, node-based situations
 6. **Chat is the Game** -- All game interactions flow through the conversational interface
 
+## Cutting a Release
+
+The release pipeline is gated and intentional — only PRs explicitly tagged for release trigger a desktop build. Day-to-day work merges to `main` without ever firing the macOS sign + notarize flow.
+
+### Tag patterns
+
+| Tag pattern          | Triggers                                                            |
+| -------------------- | ------------------------------------------------------------------- |
+| `release-vX.Y.Z`     | `build-desktop.yml` (signed `.dmg`) + `release.yml` (Discord notes) |
+| `vX.Y.Z` (any other) | Nothing. Ad-hoc tags are inert.                                     |
+
+The `release-v` prefix is the trigger contract. Only `prepare-release.yml` produces these tags; manual tags should not use this prefix.
+
+### Standard flow — release a PR
+
+1. Open a PR as normal.
+2. When the PR is ready to ship, add the **`release`** label. Optionally add `release:patch` (default) / `release:minor` / `release:major` to control the bump kind.
+3. Merge the PR. `prepare-release.yml` fires automatically:
+   - Bumps `apps/desktop/src-tauri/tauri.conf.json` + `apps/desktop/package.json` from `max(tauri.version, latest release-v* tag)`.
+   - Opens a `chore: release release-vX.Y.Z` PR, auto-merges it.
+   - Tags the merge commit `release-vX.Y.Z` (using `GH_PAT`, not `GITHUB_TOKEN`, so downstream workflows fire).
+4. The tag fires `build-desktop.yml` (universal macOS build, signed + notarized, draft GH release with `.dmg`) and `release.yml` (gateway-polished notes via `protoLabsAI/release-tools@v1`, posted to Discord and the GH release body).
+5. Manually un-draft the GH release once you've verified the build.
+
+### Emergency / recovery flow
+
+If the auto-fire path is broken or you need to cut a release outside the PR cycle:
+
+```
+gh workflow run prepare-release.yml --field bump=patch
+```
+
+Same chain runs, just kicked off manually.
+
+### Required secrets
+
+| Secret                       | Where | Purpose                                           |
+| ---------------------------- | ----- | ------------------------------------------------- |
+| `GH_PAT`                     | repo  | Tag pushes that need to fire downstream workflows |
+| `OPENAI_API_KEY`             | repo  | Aliased as `GATEWAY_API_KEY` for `release-tools`  |
+| `OPENAI_BASE_URL`            | repo  | proto-labs gateway endpoint                       |
+| `DISCORD_RELEASE_WEBHOOK`    | repo  | Posts polished notes to Discord                   |
+| `APPLE_*`, `TAURI_SIGNING_*` | org   | macOS notarization + Tauri updater signing        |
+
+### What does NOT trigger a release
+
+- Pushing a `v*` tag manually
+- Merging a PR without the `release` label
+- Pushing directly to `main`
+
+This is intentional — alpha-stage, no release should be automatic without an explicit human signal.
+
 ## Documentation
 
 | Document                                                          | Description                         |
