@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext, useEventListener } from "@/contexts/EventBusContext";
+import { isTextUIPart } from "ai";
 import type { UIMessage } from "ai";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat, useSessionIdentity } from "@/hooks";
 import { SoloView } from "./SoloView";
@@ -102,8 +103,20 @@ function HostSessionContent({
   );
   const { publish } = useEventBusContext();
   const [started, setStarted] = useState(false);
+  const [syntheticWelcome, setSyntheticWelcome] = useState<string | null>(null);
 
   useGameStateSync(sessionId);
+
+  // Clear synthetic welcome once a visible assistant reply arrives.
+  // Don't clear on the hidden user-trigger ("Start my adventure.") — that would
+  // drop the placeholder before the LLM has anything to show, restoring the
+  // empty-UI gap this whole feature is meant to fix.
+  useEffect(() => {
+    if (!syntheticWelcome) return;
+    if (messages.some((m) => m.role === "assistant")) {
+      setSyntheticWelcome(null);
+    }
+  }, [messages, syntheticWelcome]);
 
   const handleStart = useCallback(() => {
     if (started) return;
@@ -116,6 +129,17 @@ function HostSessionContent({
       state.time && (state.time.day > 1 || state.time.hour > 6 || state.time.minute > 0);
     const isContinuation = state.characters.length > 0 && hasProgressed;
 
+    // For new sessions, show synthetic welcome message instantly
+    if (!isContinuation) {
+      const playerCharacter = cookieCharId
+        ? (state.characters.find((c) => c.id === cookieCharId) ?? state.characters[0])
+        : (state.characters.find((c) => c.isPlayer) ?? state.characters[0]);
+
+      if (playerCharacter) {
+        setSyntheticWelcome(`Welcome, ${playerCharacter.name}. Your adventure is about to begin...`);
+      }
+    }
+
     sendMessage(
       { text: isContinuation ? "Resume my adventure." : "Start my adventure." },
       {
@@ -126,7 +150,7 @@ function HostSessionContent({
         },
       }
     );
-  }, [started, publish, sessionId, state.time, state.characters, sendMessage, resolvedWorldId]);
+  }, [started, publish, sessionId, state.time, state.characters, state.characters.length, sendMessage, resolvedWorldId, cookieCharId]);
 
   if (state.isLoading) return <LoadingState message="Loading session..." />;
   if (state.error) return <ErrorState message="Failed to load session" detail={state.error} />;
@@ -144,6 +168,28 @@ function HostSessionContent({
     : (state.characters.find((c) => c.isPlayer) ?? state.characters[0]);
 
   if (!playerCharacter) return <LoadingState message="Loading characters..." />;
+
+  // Hide the bootstrap user trigger from the chat — it's an internal LLM cue,
+  // not something the player typed. Suppression is scoped to the FIRST user
+  // turn only, so a player typing "Start my adventure." mid-session still shows.
+  const HIDDEN_TRIGGERS = ["Start my adventure.", "Resume my adventure."];
+  const firstUserIndex = messages.findIndex((m) => m.role === "user");
+  const filteredMessages = messages.filter((m, index) => {
+    if (index !== firstUserIndex) return true;
+    if (m.role !== "user") return true;
+    return !m.parts
+      .filter(isTextUIPart)
+      .some((p) => HIDDEN_TRIGGERS.includes(p.text.trim()));
+  });
+  const syntheticMessage: UIMessage = {
+    id: "synthetic-welcome",
+    role: "assistant",
+    parts: [{ type: "text", text: syntheticWelcome ?? "" }],
+  };
+  const displayMessages =
+    syntheticWelcome && filteredMessages.length === 0
+      ? [syntheticMessage, ...filteredMessages]
+      : filteredMessages;
 
   // Pre-game: show start button
   if (messages.length === 0 && !started) {
@@ -172,7 +218,7 @@ function HostSessionContent({
       <SoloView
         sessionId={sessionId}
         characterId={playerCharacter.id}
-        messages={messages}
+        messages={displayMessages}
         sendMessage={sendMessage}
         isStreaming={isStreaming}
         status={status}
