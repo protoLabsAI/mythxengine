@@ -127,7 +127,12 @@ async function mintSessionCookie(sessionId: string, playerId: string): Promise<s
   return firstAttr;
 }
 
-async function turn(sessionId: string, playerId: string, message: string): Promise<TurnSummary> {
+async function turn(
+  sessionId: string,
+  playerId: string,
+  message: string,
+  modelOverride?: string
+): Promise<TurnSummary> {
   const t0 = Date.now();
   const messageId = `harness_${Math.random().toString(36).slice(2, 10)}`;
 
@@ -146,12 +151,18 @@ async function turn(sessionId: string, playerId: string, message: string): Promi
     ],
   };
 
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Cookie: cookie,
+  };
+  if (modelOverride) {
+    // Dev-only override; the chat route ignores this in production.
+    headers["x-mythx-model-override"] = modelOverride;
+  }
+
   const response = await fetch(`${BASE}/api/chat`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Cookie: cookie,
-    },
+    headers,
     body: JSON.stringify(requestBody),
     signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
   });
@@ -357,9 +368,20 @@ async function main() {
   }
 
   if (command === "turn") {
-    const [sessionId, playerId, ...rest] = args;
+    // Optional --model <id> may appear anywhere in args.
+    let modelOverride: string | undefined;
+    const positional: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === "--model" && i + 1 < args.length) {
+        modelOverride = args[i + 1];
+        i += 1;
+      } else {
+        positional.push(args[i]);
+      }
+    }
+    const [sessionId, playerId, ...rest] = positional;
     if (!sessionId || !playerId) {
-      console.error('Usage: turn <sessionId> <playerId> "<message>"');
+      console.error('Usage: turn <sessionId> <playerId> "<message>" [--model <model-id>]');
       process.exit(1);
     }
     const message = rest.join(" ").trim();
@@ -367,8 +389,11 @@ async function main() {
       console.error("[harness] turn requires a message");
       process.exit(1);
     }
+    if (modelOverride) {
+      console.log(`(model override: ${modelOverride})`);
+    }
     console.log(`→ ${message}`);
-    const summary = await turn(sessionId, playerId, message);
+    const summary = await turn(sessionId, playerId, message, modelOverride);
 
     // Give the OTel batch processor a beat to flush before we query
     // — Langfuse spans are exported lazily and a too-fast fetch
