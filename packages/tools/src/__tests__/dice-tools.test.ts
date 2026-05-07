@@ -205,7 +205,11 @@ describe("rollTestTool", () => {
     expect(envelope.status).toBe("ok");
     expect(typeof envelope.outcome).toBe("string");
     expect(envelope.summary).toContain("Test Hero");
-    expect(envelope.summary).toContain("DC 12");
+    // Summary is intentionally diegetic — no DC / modifier / raw d20.
+    expect(envelope.summary).not.toMatch(/DC\s*\d|d20/i);
+    expect(envelope.summary).toContain("STR");
+    expect(envelope.summary).toContain("standard");
+    expect(envelope.summary).toContain("risky");
     expect(envelope.state_delta.rng_advanced).toBe(true);
     expect(typeof envelope.state_delta.push_available).toBe("boolean");
 
