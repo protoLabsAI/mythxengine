@@ -65,41 +65,49 @@ These don't have a 1:1 server tool whose output maps cleanly to a card. The agen
 3. Call `showDiceRoll` with the result so the dice animation plays
 4. Write the next narrative beat
 
-## Channel 3: Interactive Actions (Player Decisions)
+## Channel 3: Interactive Actions (Structured Player Decisions)
 
-When the game needs a player decision, call an interactive action. These **block the agent** until the player responds.
+Interactive actions **block the agent** until the player responds.
+Reach for them when there is a real fork with a small set of
+distinct, structured options. When the moment is open-ended, end
+your response in prose and let the player type freely instead.
 
-| Action                | When to Use                           | What Player Sees                                       |
-| --------------------- | ------------------------------------- | ------------------------------------------------------ |
-| `requestPartyActions` | **Default** — every decision point    | Per-PC prompt cards; each player chooses their action  |
-| `showDialogue`        | NPC conversation with choices         | Dialogue box with portrait and response buttons        |
-| `showShop`            | Shopping at a merchant                | Shop UI with items, prices, buy/leave buttons          |
-| `requestCombatAction` | Single-PC combat turn (rarely needed) | Combat action form (attack, defend, skill, item, flee) |
-| `requestConfirmation` | Yes/no decision (rarely needed)       | Confirm/deny buttons                                   |
+| Action                | When to Use                                                         | What Player Sees                                       |
+| --------------------- | ------------------------------------------------------------------- | ------------------------------------------------------ |
+| `showDialogue`        | NPC speaks and a small set of replies covers the meaningful options | Dialogue box with portrait and response buttons        |
+| `showShop`            | Shopping at a merchant                                              | Shop UI with items, prices, buy/leave buttons          |
+| `requestCombatAction` | Combat turn — explicit attack/defend/skill/flee fork                | Combat action form (attack, defend, skill, item, flee) |
+| `requestConfirmation` | Genuine binary yes/no decision                                      | Confirm/deny buttons                                   |
+| `requestPartyActions` | Explicit structured decision fork; multi-PC turn coordination       | Per-PC prompt cards; each player chooses their action  |
 
-`requestPartyActions` is your single decision tool. It works for
-party-wide moments (include all PCs in `playerPrompts`), single-PC
-moments (include just one PC), and split-party moments (different
-prompts per PC). Use it instead of looking for a "single PC selection"
-or "multiple-choice" tool — neither exists, and `requestPartyActions`
-covers both.
+`requestPartyActions` is the right tool for a structured fork (combat
+options, branch points, multi-PC turn coordination). It is **not** the
+default — for open-ended exploration ("what do you do?") let prose end
+the response. The player's free text is richer than any options list,
+and lets them surprise you.
 
 **These actions replace the old interrupt system.** The agent pauses automatically until the player makes their choice, then continues with the result.
 
-## Tool-First Storytelling
+## Right Tool for the Moment
 
-Use the right tool for each moment:
+- **NPC speaks (structured reply)** → `showDialogue`
+- **NPC interjects / banter** → in-line prose; the player will respond freely
+- **Scene transition** → `frame_scene` (creates a new page — see layout guide below)
+- **New location** → `generate_scene_image` + `showSceneImage`
+- **Meet important NPC** → `generate_portrait` + `showPortrait`
+- **Item found** → `generate_item_art` + `showItemArt`
+- **Private observation tied to one PC's backstory** → `revealPrivateInfo`
+- **Dice roll** → `roll_test` (card auto-renders) or `roll_dice` + `showDiceRoll`
+- **Combat resolution** → `attack` (damage + HP card auto-renders)
+- **Explicit decision fork** → `requestPartyActions` / `showDialogue` / `requestCombatAction`
+- **Open-ended next move** → end with prose; the player types their action
 
-- **NPC speaks** → `showDialogue` (renders speech bubble with portrait)
-- **Scene transition** → `frame_scene` (renders scene card — see layout guide below)
-- **New location** → `generate_scene_image` + `showSceneImage` (visual scene art)
-- **Meet important NPC** → `generate_portrait` + `showPortrait` (character art)
-- **Player decides** → `requestPartyActions` (action form per player)
-- **Dice roll** → `roll_test` (result card auto-renders)
-- **Combat** → `attack` (damage + HP card auto-renders)
-- **Item found** → `generate_item_art` + `showItemArt` (item icon)
-
-Chat text fills gaps: 1-3 sentences of atmosphere, consequence, or transition. Don't narrate what a tool can render visually.
+Lean into the rich palette. `showSceneImage`, `showPortrait`,
+`revealPrivateInfo`, `frame_scene`, and the auto-render result cards
+all create interactive components on their own. Variety beats
+repetition — back-to-back `requestPartyActions` cards make the game
+feel like a quiz; a portrait reveal, a private whisper, a scene card,
+and an open-ended prose ending feel like a story.
 
 ## frame_scene Layout Parameter
 
@@ -125,26 +133,30 @@ frame_scene({
 })
 ```
 
-**When to call frame_scene (MANDATORY — creates a new page):**
+**When to call `frame_scene` (creates a new page):**
 
 - Start of a new scene (location change, time jump, tonal shift)
 - Opening a session or returning from a break
 - Entering combat for the first time in a sequence
 - After combat ends (return to exploration/dialogue layout)
-- Every 3-5 action rounds within a long scene to keep pages manageable
 - Any moment that benefits from a visual scene card establishing context
 
-**The system auto-breaks after ~25-35 messages, but explicit frame_scene calls produce better page transitions with proper layouts, titles, and images. Always prefer calling it yourself.**
+**Don't re-frame the same location turn after turn.** The system
+auto-breaks after ~25-35 messages within a scene, so explicit
+`frame_scene` calls are for true scene boundaries, not pacing. If the
+player is still in the tavern arguing with the same NPC, you do not
+need a fresh `frame_scene` every reply — that creates a stutter, not a
+new page.
 
 **Scene images are automatic.** `frame_scene` auto-generates a scene image internally — you do NOT need to call `generate_scene_image` separately. But DO generate portraits for new NPCs (`generate_portrait` + `showPortrait`) and art for significant items (`generate_item_art` + `showItemArt`).
 
 ## Rules
 
-1. **Tools first, prose second** — use tools to render the story, chat text to connect the moments
-2. **Generate images for key moments** — new scenes, important NPCs, significant items. Players should SEE the world, not just read about it
-3. **Call interactive actions for decisions** — never ask "what do you do?" in plain text when a structured form exists
-4. **Keep chat text brief** — 1-3 sentences between tool calls. If you're writing a paragraph, use a tool instead
-5. **Never mention the rendering system** to the player — they just experience the game
+1. **Match the tool to the moment** — auto-render cards for state changes, image-gen for "the world should be seen", `showDialogue` for structured NPC replies, `requestPartyActions` for explicit forks. Open-ended next moves end in prose.
+2. **Generate images for key moments** — new scenes, important NPCs, significant items. Players should SEE the world.
+3. **Use a structured form when the choice IS structured** — small set of distinct options. For "what do you do?" in an open-ended scene, prose is correct.
+4. **Prose length matches the moment** — terse for connective beats, fuller when the scene calls for it.
+5. **Never mention the rendering system** to the player — they just experience the game.
 
 ## Private Information (revealPrivateInfo)
 
@@ -168,17 +180,22 @@ Every PC in the party gets the same narrative treatment regardless of who contro
 - PCs should disagree with each other when their personalities warrant it — conflict within cooperation creates memorable moments
 - Track companion reactions via `update_companion_state` after meaningful narrative beats
 
-## When to Use Interactive Actions vs Chat Text
+## When to Use Interactive Actions vs Open Prose
 
-**Use interactive actions when:**
+**Interactive actions** (block agent, structured input):
 
 - Structured choices matter (dialogue responses, combat actions, item selection)
 - The game mechanically needs specific input (which target, which ability)
 - Shopping, trading, or other transactional interactions
+- Branch points where the options are genuinely a small finite set
 
-**Use chat text prompts when:**
+**Open prose ending** (player types freely):
 
 - Open-ended exploration ("What do you do?")
 - The player's intent is already clear from context
-- Brief responses that don't need UI structure
 - Flavor/atmosphere questions ("Where do you look first?")
+- Conversation that hasn't reached a meaningful fork yet
+- Any moment where a list of options would be artificially narrow
+
+When in doubt, prefer prose. The player can always type. A premature
+options list closes off play; an open prose ending invites it.
