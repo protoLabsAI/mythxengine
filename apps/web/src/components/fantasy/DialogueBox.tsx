@@ -8,7 +8,13 @@ export interface DialogueBoxProps {
   speaker?: string;
   /** Dialogue text */
   text: string;
-  /** Speaker portrait (emoji or image URL) */
+  /**
+   * Speaker portrait image URL. Image-only — emoji / glyph fallbacks
+   * were removed because dialogue cards in chat are meant to render
+   * the speaker's pack-bundled portrait image alongside the prose, not
+   * a generic placeholder. If no URL is provided the portrait box is
+   * omitted entirely.
+   */
   portrait?: string;
   /** Which side to show the portrait on (default: "left") */
   portraitSide?: "left" | "right";
@@ -96,25 +102,24 @@ export function DialogueBox({
       }}
     >
       <div className={cn("flex gap-4 p-4", portraitSide === "right" && "flex-row-reverse")}>
-        {/* Portrait */}
-        {portrait && (
+        {/* Portrait — image only. Accepts absolute URLs (https://…) and
+            site-relative URLs (/api/media/…) emitted by the world-pack
+            media manifest. Non-URL strings are ignored to avoid
+            rendering stray emoji fallbacks. */}
+        {portrait && (portrait.startsWith("http") || portrait.startsWith("/")) && (
           <div
-            className="w-16 h-16 flex items-center justify-center border-2 flex-shrink-0"
+            className="w-16 h-16 flex items-center justify-center border-2 flex-shrink-0 overflow-hidden"
             style={{
               background: "var(--surface-elevated)",
               borderColor: "var(--primary)",
             }}
           >
-            {portrait.startsWith("http") ? (
-              <img
-                src={portrait}
-                alt={speaker || "Speaker"}
-                className="w-full h-full object-cover"
-                style={{ imageRendering: "pixelated" }}
-              />
-            ) : (
-              <span className="text-[length:var(--typo-title)]">{portrait}</span>
-            )}
+            <img
+              src={portrait}
+              alt={speaker || "Speaker"}
+              className="w-full h-full object-cover"
+              style={{ imageRendering: "pixelated" }}
+            />
           </div>
         )}
 

@@ -13,7 +13,7 @@ export interface DialogueContent {
   npcId: string;
   /** Display name of the NPC */
   npcName: string;
-  /** Portrait image URL or emoji */
+  /** Portrait image URL (image-only — emoji fallbacks were removed). */
   portrait?: string;
   /** Dialogue text */
   text: string;

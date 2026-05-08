@@ -45,6 +45,7 @@ import type {
 import type { InterruptRequest } from "@/components/interrupts/types";
 import { ActionRound } from "@/components/multiplayer/ActionRound";
 import { useGameState } from "@/contexts/GameStateContext";
+import { useNpcPortrait } from "@/hooks/useNpcPortrait";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -779,10 +780,26 @@ function DialogueToolPart({
       ? (((output as Record<string, unknown>).selectedResponse as string) ?? null)
       : null);
 
+  // Pull the NPC's pack-bundled portrait. The agent's `args.portrait`
+  // takes precedence (it can override per-line for cinematic poses),
+  // but most calls don't pass it — falling back to the pack means we
+  // get a portrait without forcing the agent to remember to plumb the
+  // URL on every dialogue tool invocation.
+  const { state: gameStateForDialogue } = useGameState();
+  const argsPortrait = args.portrait as string | undefined;
+  const { imageUrl: npcPackPortrait } = useNpcPortrait(
+    gameStateForDialogue.worldPackId,
+    args.npcId as string | undefined
+  );
+  const resolvedPortrait =
+    argsPortrait && (argsPortrait.startsWith("http") || argsPortrait.startsWith("/"))
+      ? argsPortrait
+      : (npcPackPortrait ?? undefined);
+
   const content: DialogueContent = {
     npcId: args.npcId as string,
     npcName: args.npcName as string,
-    portrait: args.portrait as string | undefined,
+    portrait: resolvedPortrait,
     text: args.text as string,
     // Show choices only if this PC is the target and hasn't responded yet
     responses:
