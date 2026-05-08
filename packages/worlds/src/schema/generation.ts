@@ -260,31 +260,15 @@ export const ExpandedArchetypeSchema = WorldArchetypeSchema.extend({
 export type ExpandedArchetype = z.infer<typeof ExpandedArchetypeSchema>;
 
 /**
- * Expanded NPC with additional detail
+ * Expanded NPC with additional detail.
+ *
+ * `combatStats` is inherited from `WorldNPCSchema` (now the canonical
+ * source) — no need to redeclare. ExpandedNPC adds backstory, quest
+ * hooks, and inventory on top.
  */
 export const ExpandedNPCSchema = WorldNPCSchema.extend({
   /** Detailed backstory */
   backstory: z.string().optional(),
-
-  /** Combat stats if relevant */
-  combatStats: z
-    .object({
-      hp: z.number(),
-      armor: z.number(),
-      abilities: z.object({
-        STR: z.number(),
-        AGI: z.number(),
-        WIT: z.number(),
-        CON: z.number(),
-      }),
-      attacks: z.array(
-        z.object({
-          name: z.string(),
-          damage: z.string(),
-        })
-      ),
-    })
-    .optional(),
 
   /** Quest hooks this NPC can provide */
   questHooks: z.array(z.string()).optional(),
