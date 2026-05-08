@@ -202,6 +202,15 @@ export const resistConsequenceTool = defineSharedTool({
     };
     if (traumaName) stateDelta.trauma_gained = { name: traumaName };
 
+    // Why hardcoded guidance instead of getGMMoves / buildConsequenceGuidance:
+    // those helpers are keyed on the 5-tier outcome + position model used by
+    // resolution tools (roll_test, attack) — partial/failure/critical_failure ×
+    // controlled/risky/desperate. resist_consequence has its own categorical
+    // outcome enum ('reduced' / 'absorbed' / 'trauma_gained') that doesn't
+    // map onto that grid. Trauma in particular is a scene-warping beat, not
+    // a categorical GM move — narrative guidance fits where a move suggestion
+    // wouldn't. push_roll handles the same situation identically; if you
+    // change one, change both.
     const suggestedNext: ResistConsequenceSuggestedNext = {};
     if (traumaName) {
       suggestedNext.consequence_guidance =

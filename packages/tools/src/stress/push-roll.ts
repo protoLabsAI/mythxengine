@@ -185,6 +185,15 @@ export const pushRollTool = defineSharedTool({
     };
     if (traumaName) stateDelta.trauma_gained = { name: traumaName };
 
+    // Why hardcoded guidance instead of getGMMoves / buildConsequenceGuidance:
+    // those helpers are keyed on the 5-tier outcome + position model used by
+    // resolution tools (roll_test, attack) — partial/failure/critical_failure ×
+    // controlled/risky/desperate. push_roll has its own categorical outcome
+    // enum ('pushed' / 'trauma_gained') that doesn't map onto that grid.
+    // Trauma in particular is a scene-warping beat, not a categorical GM
+    // move — narrative guidance fits where a move suggestion wouldn't.
+    // resist_consequence handles the same situation identically; if you
+    // change one, change both.
     const suggestedNext: PushRollSuggestedNext = {};
     if (traumaName) {
       suggestedNext.consequence_guidance =
