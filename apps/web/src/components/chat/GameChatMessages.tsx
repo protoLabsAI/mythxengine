@@ -692,7 +692,6 @@ function renderServerDisplayTool(
         <SceneFrameCard
           locationName={locationName}
           timeContext={framing?.timeContext as string | undefined}
-          atmosphere={framing?.atmosphere as string | undefined}
           opening={description?.opening as string | undefined}
           layout={output.layout as SceneFrameCardProps["layout"] | undefined}
           imageUrl={output.imageUrl as string | undefined}

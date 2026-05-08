@@ -8,7 +8,6 @@ import { typo } from "@/lib/styles";
 export interface SceneFrameCardProps {
   locationName: string;
   timeContext?: string;
-  atmosphere?: string;
   opening?: string;
   layout?: "splash" | "exploration" | "dialogue" | "combat" | "transition";
   imageUrl?: string;
@@ -27,7 +26,6 @@ const LAYOUT_ACCENT: Record<NonNullable<SceneFrameCardProps["layout"]>, string> 
 export function SceneFrameCard({
   locationName,
   timeContext,
-  atmosphere,
   opening,
   layout = "exploration",
   imageUrl,
@@ -83,10 +81,9 @@ export function SceneFrameCard({
             {locationName}
           </span>
         </div>
-        {(timeContext || atmosphere) && (
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[length:var(--typo-body)] font-pixel text-(--foreground-muted)">
-            {timeContext && <span>{timeContext}</span>}
-            {atmosphere && <span className="italic">{atmosphere}</span>}
+        {timeContext && (
+          <div className="mt-1 text-[length:var(--typo-body)] font-pixel text-(--foreground-muted)">
+            {timeContext}
           </div>
         )}
         {opening && (
