@@ -8,3 +8,4 @@
 export * from "./entity-resolver.js";
 export * from "./formatter.js";
 export * from "./research-tool.js";
+export * from "./rule-lookup.js";

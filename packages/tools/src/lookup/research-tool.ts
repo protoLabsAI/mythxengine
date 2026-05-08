@@ -259,4 +259,5 @@ export const batchLookupTool = defineSharedTool({
 /**
  * Export research tools array
  */
-export const researchTools = [quickResearchTool, batchLookupTool];
+import { lookupRuleTool } from "./rule-lookup.js";
+export const researchTools = [quickResearchTool, batchLookupTool, lookupRuleTool];

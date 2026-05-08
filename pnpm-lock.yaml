@@ -632,6 +632,9 @@ importers:
       '@mythxengine/engine':
         specifier: workspace:*
         version: link:../engine
+      '@mythxengine/rulebook':
+        specifier: workspace:*
+        version: link:../rulebook
       '@mythxengine/types':
         specifier: workspace:*
         version: link:../types

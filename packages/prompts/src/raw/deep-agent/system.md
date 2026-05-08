@@ -155,6 +155,15 @@ The world data is pre-loaded in your context. When you need entity details:
 
 **Never call `get_npc`, `get_location`, `get_archetype`, `get_monster`, etc. individually.** Those tools are not available during gameplay. Use `quick_research` or `batch_lookup` instead — they return compact summaries and cost one tool call regardless of how many entities you look up.
 
+### Rulebook lookup — `lookup_rule`
+
+The system prompt below carries the player-facing layer (5-tier outcomes, GM moves, position/effect, basic stress). For deeper engine mechanics — roll-under math, the full conditions catalog, trauma details, the combat damage formula, situation-clock structure, world-override config paths, etc. — call `lookup_rule`:
+
+- **By id (drill-in):** `lookup_rule({ entryId: "5.6-trauma" })` → full markdown of that entry, including formulas, defaults, and cross-refs
+- **By tag (discover):** `lookup_rule({ tag: "stress" })` → list of `{entryId, title, summary}` you can then drill into
+
+Available tags: `combat`, `determinism`, `dice`, `equipment`, `foundations`, `gm-support`, `meta-currency` (push/resist/stress/trauma), `time`, `world-overrides`. Cheap (~1ms, no LLM call) — call freely whenever you need engine-level precision instead of guessing. The `not-found` response includes the live tag list so you don't have to memorize.
+
 ---
 
 ## Resolution Guidelines
