@@ -19,14 +19,17 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}\" --ignore-path .prettierignore",
     "bundle:gen": "tsx scripts/generate-bundled-packs.ts",
     "chat:turn": "tsx scripts/chat-harness.ts turn",
-    "chat:trace": "tsx scripts/chat-harness.ts trace"
+    "chat:trace": "tsx scripts/chat-harness.ts trace",
+    "engine:stress": "tsx scripts/engine-stress.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@langchain/langgraph-cli": "^1.0.4",
     "@mythxengine/agents": "workspace:*",
+    "@mythxengine/engine": "workspace:*",
     "@mythxengine/storage": "workspace:*",
     "@mythxengine/tools": "workspace:*",
+    "@mythxengine/types": "workspace:*",
     "@storybook/addon-a11y": "^10.2.3",
     "@storybook/addon-docs": "^10.2.3",
     "@storybook/addon-vitest": "^10.2.4",
