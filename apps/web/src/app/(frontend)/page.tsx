@@ -51,9 +51,11 @@ export default function HomePage() {
           </Suspense>
         </div>
 
-        {/* Version */}
+        {/* Version — resolved at build time from apps/desktop/package.json
+            via next.config.ts. Falls back to "dev" when running in a
+            worktree without the desktop app present. */}
         <p className="font-pixel text-[10px] text-[var(--foreground-muted)] mt-12 absolute bottom-6 right-6">
-          v0.1.0
+          v{process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}
         </p>
       </div>
     </AppShell>
