@@ -40,39 +40,50 @@ function buildPreloadedContext(opts: BuildSystemPromptOptions): string {
 function buildCompanionStates(opts: BuildSystemPromptOptions): string {
   if (!opts.companionStates || opts.companionStates.length === 0) return "";
 
-  let block = "### PC Internal States (GM Notes — hidden from players)\n\n";
-  block +=
-    "These are your GM notes about each PC's inner world. Use them to write authentic character-specific prompts, reveal private observations, and create meaningful narrative moments.\n\n";
+  // Companion fields (characterName, grievances, disagreements, trigger
+  // condition strings) carry user-authored content that can drift toward
+  // prompt-injection attempts. Build the dynamic data inside a fenced
+  // block via toPromptDataBlock — same hardening as preloaded session
+  // state — and keep the surrounding directive text outside the fence
+  // so it can't be subverted by anything inside.
+  const dataLines: string[] = [];
   for (const c of opts.companionStates) {
-    block += `**${c.characterName}** (${c.playstyle})\n`;
-    block += `- Loyalty to party: ${c.loyalty}/100\n`;
-    block += `- Mood: ${c.mood}\n`;
+    dataLines.push(`**${c.characterName}** (${c.playstyle})`);
+    dataLines.push(`- Loyalty to party: ${c.loyalty}/100`);
+    dataLines.push(`- Mood: ${c.mood}`);
     if (c.grievances.length > 0) {
-      block += `- Grievances: ${c.grievances.join("; ")}\n`;
+      dataLines.push(`- Grievances: ${c.grievances.join("; ")}`);
     }
     if (c.disagreements.length > 0) {
-      block += `- Disagreements: ${c.disagreements.join("; ")}\n`;
+      dataLines.push(`- Disagreements: ${c.disagreements.join("; ")}`);
     }
-    block += `- Likely behavior: ${c.behaviorHint}\n`;
+    dataLines.push(`- Likely behavior: ${c.behaviorHint}`);
     const pendingTriggers = (c.loyaltyTriggers ?? []).filter((t) => !t.fired);
     const activeBetrayals = (c.loyaltyTriggers ?? []).filter(
       (t) => t.fired && t.effect === "betray"
     );
     if (pendingTriggers.length > 0) {
-      block += `- Loyalty Triggers (evaluate after each narrative beat):\n`;
+      dataLines.push(`- Loyalty Triggers (evaluate after each narrative beat):`);
       for (const trigger of pendingTriggers) {
-        block += `  - [${trigger.condition}] → ${trigger.effect} (magnitude: ${trigger.magnitude}) — call \`update_companion_state\` with sessionId, characterId: "${c.characterId}", fireTrigger: "${trigger.id}"\n`;
+        dataLines.push(
+          `  - [${trigger.condition}] → ${trigger.effect} (magnitude: ${trigger.magnitude}) — call \`update_companion_state\` with sessionId, characterId: "${c.characterId}", fireTrigger: "${trigger.id}"`
+        );
       }
-      block += `  Betrayals should be subtle and build over multiple scenes.\n`;
+      dataLines.push(`  Betrayals should be subtle and build over multiple scenes.`);
     }
     if (activeBetrayals.length > 0) {
-      block += `- Active Betrayals (in progress):\n`;
+      dataLines.push(`- Active Betrayals (in progress):`);
       for (const trigger of activeBetrayals) {
-        block += `  - [${trigger.condition}] — pursuing hidden agenda\n`;
+        dataLines.push(`  - [${trigger.condition}] — pursuing hidden agenda`);
       }
     }
-    block += "\n";
+    dataLines.push("");
   }
+
+  let block = "### PC Internal States (GM Notes — hidden from players)\n\n";
+  block +=
+    "These are your GM notes about each PC's inner world. Use them to write authentic character-specific prompts, reveal private observations, and create meaningful narrative moments.\n\n";
+  block += toPromptDataBlock("Companion States", dataLines.join("\n"));
   block += `Reflect these internal states when writing prompts for each PC. Use \`update_companion_state\` after events that would shift loyalty or opinions.\n`;
 
   return block;
@@ -82,10 +93,15 @@ function buildPacingState(opts: BuildSystemPromptOptions): string {
   if (!opts.pacingState || opts.phase !== "gameplay") return "";
 
   const ps = opts.pacingState;
-  let block = "## Narrative Pacing\n";
-  block += `Current phase: ${ps.currentPhase.toUpperCase()}\n`;
-  block += `Tension: ${ps.tensionLevel}/100\n`;
-  block += `Scene beats: ${ps.sceneBeatCount}\n`;
+
+  // Player names (from sessionSnapshot.players) are user-authored. Same
+  // injection-mitigation pattern as buildCompanionStates: render the
+  // dynamic data inside a fenced block, keep directives outside.
+  const dataLines: string[] = [
+    `Current phase: ${ps.currentPhase.toUpperCase()}`,
+    `Tension: ${ps.tensionLevel}/100`,
+    `Scene beats: ${ps.sceneBeatCount}`,
+  ];
 
   // Find spotlight deficit — ALL PCs (human + AI) with fewest beats
   const players = opts.sessionSnapshot?.players as
@@ -107,7 +123,9 @@ function buildPacingState(opts: BuildSystemPromptOptions): string {
 
       const leastSpotlit = sorted[0];
       if (leastSpotlit) {
-        block += `Spotlight deficit: ${leastSpotlit.name} (${leastSpotlit.beats} beats — needs more screen time)\n`;
+        dataLines.push(
+          `Spotlight deficit: ${leastSpotlit.name} (${leastSpotlit.beats} beats — needs more screen time)`
+        );
       }
     }
   }
@@ -119,6 +137,9 @@ function buildPacingState(opts: BuildSystemPromptOptions): string {
     resolution: "Let consequences land and give characters room to breathe and reflect",
     decompression: "Wind down — celebrate victories, acknowledge losses, set up future threads",
   };
+
+  let block = "## Narrative Pacing\n\n";
+  block += toPromptDataBlock("Pacing State", dataLines.join("\n"));
   block += `Pacing guidance: ${phaseGuidance[ps.currentPhase] ?? "Follow the story's natural rhythm"}\n`;
   block += `\nAfter each narrative beat, call \`update_pacing_state\` to track tension and spotlight.\n`;
 

@@ -16,11 +16,12 @@
 export type GamePhase = "session-selection" | "world-creation" | "gameplay";
 
 /**
- * The subset of `GamePhase` that `detectGamePhase` can actually return.
- * `character-creation` stays in the broader type for explicit-pass callers
- * but never falls out of detection — character creation runs silently
- * inside the gameplay phase via tool calls. Narrowing here lets consumers
- * skip unreachable branches without losing the broader compat union.
+ * Type alias preserved as a separate name so call sites can express
+ * intent ("this is the runtime-detected phase, not an arbitrary one").
+ * Currently equal to `GamePhase` — the historical `character-creation`
+ * branch was removed before this module was split out, leaving the
+ * `Exclude` a no-op. If `GamePhase` ever widens to include phases the
+ * detector can't return, this alias narrows back to the detectable set.
  */
 export type DetectedGamePhase = Exclude<GamePhase, "character-creation">;
 
