@@ -26,6 +26,7 @@ export {
 
 export {
   attackTool,
+  AttackInputSchema,
   type AttackInput,
   type AttackEnvelope,
   type AttackResult,

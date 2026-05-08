@@ -25,12 +25,18 @@ importers:
       '@mythxengine/agents':
         specifier: workspace:*
         version: link:packages/agents
+      '@mythxengine/engine':
+        specifier: workspace:*
+        version: link:packages/engine
       '@mythxengine/storage':
         specifier: workspace:*
         version: link:packages/storage
       '@mythxengine/tools':
         specifier: workspace:*
         version: link:packages/tools
+      '@mythxengine/types':
+        specifier: workspace:*
+        version: link:packages/types
       '@storybook/addon-a11y':
         specifier: ^10.2.3
         version: 10.2.3(storybook@10.2.3(@testing-library/dom@10.4.1)(bufferutil@4.1.0)(prettier@3.8.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(utf-8-validate@6.0.6))
