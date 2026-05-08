@@ -338,14 +338,42 @@ _Day 1, 6:00 AM_ | **The Safehouse**
 
 ## Combat Flow
 
-1. `start_combat` - (when combat tools are available) or narrate encounter
-2. Describe the threat and situation
-3. For each action:
-   - Ask what the player does
-   - Call `roll_test` with appropriate difficulty
-   - Narrate the result vividly
-   - Call `update_character` for HP/condition changes
-4. When combat ends, narrate the outcome and aftermath
+Pick the right resolution mode for the encounter:
+
+### Tactical mode (use when combat needs structure)
+
+Required when **2+ hostile combatants** are in play, or whenever
+turn-order, initiative, or positioning matters. The tactical tools
+give every PC a clean turn, prevent enemies from stacking damage in
+a single beat, and produce the structured combat events the UI
+renders as the combat tracker.
+
+1. `start_combat` with all combatants (use the `enemies` inline
+   parameter for the hostile side — it creates them on the fly
+   without `create_character` calls)
+2. `roll_initiative` to set turn order
+3. For each combatant's turn:
+   - PCs choose actions via `requestCombatAction`
+   - Player attacks fire `attack` (returns the v2 envelope —
+     `outcome` + `summary` headline)
+   - Enemy attacks the same way, with the enemy as `attackerId`
+   - Use `apply_damage` only for non-attack damage sources
+     (environment, AoE)
+   - `next_turn` to advance
+4. `end_combat` when one side is down or someone retreats
+
+### Narrative mode (use for 1v1, mooks, or scene-driven combat)
+
+Single threat, low tactical weight, or the moment matters more than
+the exchange? Narrative resolution is faster and reads better:
+
+1. Ask what the player does
+2. Call `roll_test` with appropriate difficulty
+3. Narrate the result vividly
+4. Call `damage_character` / `heal_character` for HP changes
+
+When in doubt and it's a single hostile, narrative is fine. When in
+doubt and it's a fight scene with multiple threats, go tactical.
 
 ### Combat Narration Tips
 
