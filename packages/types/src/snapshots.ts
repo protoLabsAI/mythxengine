@@ -94,6 +94,23 @@ export type TimeSnapshot = z.infer<typeof TimeSnapshotSchema>;
 // ============================================================================
 
 /**
+ * Compact deadline view for the HUD. Mirrors `Deadline` from
+ * `@mythxengine/types/game/state`, with the absolute `expiresAt`
+ * pre-projected into a `minutesRemaining` field so the client doesn't
+ * have to recompute against current time on every render.
+ */
+export const DeadlineSnapshotSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().default(""),
+  /** Negative = already past (engine prunes these but UI shouldn't crash). */
+  minutesRemaining: z.number(),
+  /** Render-style hint for the UI. */
+  warnOnApproach: z.boolean().default(true),
+});
+export type DeadlineSnapshot = z.infer<typeof DeadlineSnapshotSchema>;
+
+/**
  * Denormalized game state for frontend sync
  * Updated after each agent execution
  */
@@ -110,6 +127,12 @@ export const GameSnapshotSchema = z.object({
   characters: z.array(CharacterSnapshotSchema),
   combat: CombatSnapshotSchema.nullable(),
   time: TimeSnapshotSchema,
+  /**
+   * Active deadlines. Empty array when none. DeadlineTracker reads
+   * `minutesRemaining` directly; visual warning style flips inside
+   * the component based on `<= 60`.
+   */
+  deadlines: z.array(DeadlineSnapshotSchema).default([]),
   lastUpdated: z.string(),
 });
 

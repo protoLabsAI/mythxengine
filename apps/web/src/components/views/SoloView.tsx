@@ -49,7 +49,7 @@ export function SoloView({
   readOnly,
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
-  const { combat, time } = state;
+  const { combat, time, deadlines } = state;
   const myCharacter = getCharacter(characterId);
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
   const partyMembers = state.characters.filter((c) => c.id !== characterId);
@@ -61,7 +61,7 @@ export function SoloView({
     >
       <div className="flex items-center flex-shrink-0">
         <div className="flex-1 min-w-0">
-          <HudBar character={myCharacter} time={time} location={location} />
+          <HudBar character={myCharacter} time={time} location={location} deadlines={deadlines} />
         </div>
       </div>
 
@@ -84,7 +84,6 @@ export function SoloView({
         <GameLogDrawer
           defaultOpen={false}
           partyContent={<PartyPanel partyMembers={partyMembers} sessionId={sessionId} />}
-
         >
           <GameEventFeed sessionId={sessionId} />
           <ToolActivityLog messages={messages} />
