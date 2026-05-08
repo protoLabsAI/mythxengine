@@ -54,6 +54,12 @@ async function loadToneGuidance(tone: string | null): Promise<string | null> {
 }
 
 function buildPartyRoster(opts: BuildSystemPromptOptions): string {
+  // Solo-only — multiplayer was removed and `requestPartyActions` is
+  // no longer in the tool catalog. The roster lists the player's PC
+  // plus any AI companions (GM-controlled NPCs that travel with the
+  // party) so the model knows who is in the scene. No anti-tool
+  // guardrails here: if the tool isn't surfaced to the model, there's
+  // nothing to talk it out of using.
   const allPlayers = [
     ...(opts.humanPlayers ?? []).map((p) => ({
       playerId: p.playerId,
@@ -69,33 +75,20 @@ function buildPartyRoster(opts: BuildSystemPromptOptions): string {
 
   let block = "";
   block += "## Party Roster\n\n";
-  block += "These are the PCs in the party. Use EXACT playerIds in `requestPartyActions`:\n\n";
-  block += "| playerId | Character |\n";
-  block += "|----------|-----------|\n";
-  for (const p of allPlayers) {
-    block += `| \`${p.playerId}\` | ${p.characterName} |\n`;
+  if (allPlayers.length === 1) {
+    const p = allPlayers[0];
+    block += `The player's character: **${p.characterName}** (\`${p.playerId}\`).\n`;
+  } else {
+    // Mixed: human PC + AI companions. Companions are GM-controlled
+    // NPCs traveling with the player; the GM narrates them.
+    block += `The player's character plus AI companions traveling with them:\n\n`;
+    block += "| playerId | Character |\n";
+    block += "|----------|-----------|\n";
+    for (const p of allPlayers) {
+      block += `| \`${p.playerId}\` | ${p.characterName} |\n`;
+    }
+    block += `\nAI companions are NPCs you narrate alongside the player's PC.\n`;
   }
-
-  block += `\n### CRITICAL: Use \`requestPartyActions\` at EVERY Decision Point\n\n`;
-  block += "```json\n";
-  block += `{\n`;
-  block += `  "prompt": "Scene context everyone sees",\n`;
-  block += `  "playerPrompts": [\n`;
-  for (let i = 0; i < allPlayers.length; i++) {
-    const p = allPlayers[i];
-    const comma = i < allPlayers.length - 1 ? "," : "";
-    block += `    { "playerId": "${p.playerId}", "prompt": "What ${p.characterName} faces" }${comma}\n`;
-  }
-  block += `  ]\n`;
-  block += `}\n`;
-  block += "```\n\n";
-  block += `**Rules:**\n`;
-  block += `- Use ONLY the playerIds from the roster — never invent IDs\n`;
-  block += `- Include ALL PCs in \`playerPrompts\` for party-wide decisions\n`;
-  block += `- Give each PC a prompt tailored to their character's perspective\n`;
-  block += `- For split-party moments, include only the PCs present\n`;
-  block += `- Use \`revealPrivateInfo\` to keep non-active PCs engaged\n`;
-  block += `- When an NPC addresses one PC, give others "observe" or "interject" options\n`;
 
   return block;
 }
@@ -163,10 +156,12 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // hook (startGeneratingSuggestions / showSuggestions tools) is not
   // implemented on this transport.
 
-  // Party roster + requestPartyActions guidance.
-  // The GM sees ALL PCs identically — no human/AI distinction.
-  // Lives in the pinned slab because party composition is stable
-  // mid-session; if a player joins/leaves the cache takes one miss.
+  // Party roster — solo-only since multiplayer was removed.
+  // Lists the human's PC + any AI companions and reminds the GM that
+  // open prose is the default ending; structured tools fire only
+  // when the moment genuinely fits. Lives in the pinned slab because
+  // party composition is stable mid-session; if a companion
+  // joins/leaves the cache takes one miss.
   const roster = buildPartyRoster(opts);
   if (roster) pinned += "\n\n---\n\n" + roster;
 

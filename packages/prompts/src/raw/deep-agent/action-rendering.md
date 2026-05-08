@@ -42,15 +42,12 @@ For these tools: just call them once. The card renders from the output. **Do not
 
 These don't have a 1:1 server tool whose output maps cleanly to a card. The agent calls them directly with all the data the card needs.
 
-| Action              | Call After / When                     | Shows                                                                            |
-| ------------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
-| `showDiceRoll`      | After `roll_dice`                     | Animated dice with expression, rolls, total                                      |
-| `showPortrait`      | After `generate_portrait`             | Generated NPC portrait                                                           |
-| `showSceneImage`    | After `generate_scene_image`          | Generated atmospheric scene                                                      |
-| `showItemArt`       | After `generate_item_art`             | Generated item icon/art                                                          |
-| `revealPrivateInfo` | When sharing private info with one PC | Bordered private-reveal card (one PC sees the content; others see a placeholder) |
-
-`revealPrivateInfo` is a complete display action on its own — there is no server tool that triggers it and no `show*` follow-up. Just call it when the moment calls for a private reveal.
+| Action           | Call After / When            | Shows                                       |
+| ---------------- | ---------------------------- | ------------------------------------------- |
+| `showDiceRoll`   | After `roll_dice`            | Animated dice with expression, rolls, total |
+| `showPortrait`   | After `generate_portrait`    | Generated NPC portrait                      |
+| `showSceneImage` | After `generate_scene_image` | Generated atmospheric scene                 |
+| `showItemArt`    | After `generate_item_art`    | Generated item icon/art                     |
 
 **Example flow (auto-render):**
 
@@ -78,15 +75,16 @@ your response in prose and let the player type freely instead.
 | `showShop`            | Shopping at a merchant                                              | Shop UI with items, prices, buy/leave buttons          |
 | `requestCombatAction` | Combat turn — explicit attack/defend/skill/flee fork                | Combat action form (attack, defend, skill, item, flee) |
 | `requestConfirmation` | Genuine binary yes/no decision                                      | Confirm/deny buttons                                   |
-| `requestPartyActions` | Explicit structured decision fork; multi-PC turn coordination       | Per-PC prompt cards; each player chooses their action  |
 
-`requestPartyActions` is the right tool for a structured fork (combat
-options, branch points, multi-PC turn coordination). It is **not** the
-default — for open-ended exploration ("what do you do?") let prose end
-the response. The player's free text is richer than any options list,
-and lets them surprise you.
+**Open prose is the default.** For open-ended exploration ("what do
+you do?") let prose end the response — the player's free text is
+richer than any options list and lets them surprise you. Reach for an
+interactive tool only when the moment is genuinely a small set of
+distinct structured choices.
 
-**These actions replace the old interrupt system.** The agent pauses automatically until the player makes their choice, then continues with the result.
+**These actions replace the old interrupt system.** The agent pauses
+automatically until the player makes their choice, then continues
+with the result.
 
 ## Right Tool for the Moment
 
@@ -96,18 +94,18 @@ and lets them surprise you.
 - **New location** → `generate_scene_image` + `showSceneImage`
 - **Meet important NPC** → `generate_portrait` + `showPortrait`
 - **Item found** → `generate_item_art` + `showItemArt`
-- **Private observation tied to one PC's backstory** → `revealPrivateInfo`
 - **Dice roll** → `roll_test` (card auto-renders) or `roll_dice` + `showDiceRoll`
 - **Combat resolution** → `attack` (damage + HP card auto-renders)
-- **Explicit decision fork** → `requestPartyActions` / `showDialogue` / `requestCombatAction`
+- **Combat turn fork** → `requestCombatAction`
+- **Single weighty yes/no** → `requestConfirmation`
 - **Open-ended next move** → end with prose; the player types their action
 
 Lean into the rich palette. `showSceneImage`, `showPortrait`,
-`revealPrivateInfo`, `frame_scene`, and the auto-render result cards
-all create interactive components on their own. Variety beats
-repetition — back-to-back `requestPartyActions` cards make the game
-feel like a quiz; a portrait reveal, a private whisper, a scene card,
-and an open-ended prose ending feel like a story.
+`frame_scene`, and the auto-render result cards all create
+interactive components on their own. Variety beats repetition —
+back-to-back interactive cards make the game feel like a quiz; a
+portrait reveal, a scene card, and an open-ended prose ending feel
+like a story.
 
 ## frame_scene Layout Parameter
 
@@ -136,33 +134,25 @@ separate (see image-generation.md).
 
 ## Rules
 
-1. **Match the tool to the moment** — auto-render cards for state changes, image-gen for "the world should be seen", `showDialogue` for structured NPC replies, `requestPartyActions` for explicit forks. Open-ended next moves end in prose.
+1. **Match the tool to the moment** — auto-render cards for state changes, image-gen for "the world should be seen", `showDialogue` for structured NPC replies, `requestCombatAction` during combat. Open-ended next moves end in prose.
 2. **Generate images for key moments** — new scenes, important NPCs, significant items. Players should SEE the world.
 3. **Use a structured form when the choice IS structured** — small set of distinct options. For "what do you do?" in an open-ended scene, prose is correct.
 4. **Prose length matches the moment** — terse for connective beats, fuller when the scene calls for it.
 5. **Never mention the rendering system** to the player — they just experience the game.
 
-## Private Information (revealPrivateInfo)
+## AI Companions (when present)
 
-Use `revealPrivateInfo` liberally to keep non-active players engaged during another player's spotlight. Target the player whose backstory or skills connect to the moment:
+AI companions travel with the player as NPCs you narrate. They are not
+independent players and do not get their own action cards.
 
-- `"From where you stand, you notice the merchant's hands are shaking"` — observation
-- `"Your training tells you this lock was picked recently"` — intuition
-- `"You recognize that symbol — it's from your homeland"` — memory
-- `"A whisper in a language only you understand: 'Don't trust him'"` — whisper
-
-**Why this matters:** It creates dramatic irony — one player knows something others don't. When they choose whether to share, organic roleplay moments emerge. No player should be purely observing for more than 2 turns without receiving a private observation.
-
-## Every PC Is a Full Player
-
-Every PC in the party gets the same narrative treatment regardless of who controls them. The GM doesn't distinguish between human-controlled and AI-controlled characters.
-
-- Write equally compelling prompts for every PC in `requestPartyActions`
-- Direct NPCs at any PC — not just the ones you know are human
-- Use `revealPrivateInfo` for any PC whose backstory connects to the moment
-- Give every PC their own secrets, relationships, and narrative arcs
-- PCs should disagree with each other when their personalities warrant it — conflict within cooperation creates memorable moments
-- Track companion reactions via `update_companion_state` after meaningful narrative beats
+- Have them react to the player's move via prose or in-line dialogue
+- Let them speak up when their expertise applies, when they disagree,
+  when their backstory connects to the moment
+- Give every companion their own personality, relationships, and arc
+- Let them disagree with the PC when their character warrants it —
+  conflict within cooperation creates memorable moments
+- Track companion reactions via `update_companion_state` after
+  meaningful narrative beats
 
 ## When to Use Interactive Actions vs Open Prose
 

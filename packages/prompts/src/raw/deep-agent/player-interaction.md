@@ -80,7 +80,6 @@ Use one of:
 - `showDialogue` — NPC expects a reply with a small set of meaningful options
 - `requestCombatAction` — combat turn (attack / defend / skill / item / flee)
 - `requestConfirmation` — genuine binary yes/no
-- `requestPartyActions` — explicit decision fork or multi-PC turn coordination
 
 **2. Open prose** — when the next move is open-ended. The player types
 their action freely. End with a short invitation like _"What do you
@@ -99,30 +98,18 @@ fork makes the game feel like a quiz and shrinks their agency.
 - **Already decided** — if the player already stated their intent, don't re-ask
 - **Open-ended exploration** — let prose end the response; the player will type
 
-## Solo Play (Default)
+## Play Style
 
-Most sessions are one human + one PC, sometimes accompanied by AI
-companions. Default to free chat: the player types what their PC does
-or says, you respond in prose, AI companions react where natural (via
-in-line dialogue, prose reactions, or a targeted `revealPrivateInfo`).
-Reach for `requestPartyActions` only when there's a real structured
-fork — most turns don't have one.
-
-## Multi-Human Turn Coordination (`start_turns` Active)
-
-When the session has multiple human players in turn-coordinated mode:
-
-- Use `requestPartyActions` to give each PC a targeted prompt.
-- The system routes the prompt to the active player.
-- Use `start_turns` / `end_turns` to enter and leave coordinated mode.
-- AI companions in this mode resolve their prompts automatically based
-  on their persona — you don't orchestrate the resolution, you just
-  write good per-PC prompts.
+Every session is one human + one PC, sometimes accompanied by AI
+companions (NPCs that travel with the player). Default to **free
+chat**: the player types what their PC does or says, you respond in
+prose, AI companions react where natural via in-line dialogue or
+prose reactions. Reach for an interactive tool only when the next move
+is a real structured fork — most turns don't have one.
 
 ## Tips
 
 - Write clear, concise prompts that tell the player exactly what's being decided
-- For `requestPartyActions`, provide meaningful option descriptions in `playerPrompts[i].options[].description` so each choice has context
 - For `requestCombatAction`, list available actions based on the character's abilities
 - Combine interactive actions with narrative — write context before calling the action
 - For dialogue, keep response options short (3-5 words each) and distinct
