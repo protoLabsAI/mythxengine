@@ -636,6 +636,33 @@ export const NarrativeRoleSchema = z.enum([
 export type NarrativeRole = z.infer<typeof NarrativeRoleSchema>;
 
 /**
+ * Optional combat stats for an NPC. Authored shape (prompt-friendly):
+ * scalar HP and armor, ability scores, and weapon strings keyed by
+ * name + damage. This is deliberately *not* the runtime `Enemy` shape
+ * — runtime fields (current/max HP, parsed `Weapon` with ability and
+ * properties, conditions, threat tier) are derived in
+ * `promoteNPCToEnemy()` when the NPC enters combat.
+ */
+export const NPCCombatStatsSchema = z.object({
+  hp: z.number().min(1),
+  armor: z.number().min(0),
+  abilities: z.object({
+    STR: z.number(),
+    AGI: z.number(),
+    WIT: z.number(),
+    CON: z.number(),
+  }),
+  attacks: z.array(
+    z.object({
+      name: z.string(),
+      damage: z.string(),
+    })
+  ),
+});
+
+export type NPCCombatStats = z.infer<typeof NPCCombatStatsSchema>;
+
+/**
  * An NPC in a world
  */
 export const WorldNPCSchema = z.object({
@@ -690,6 +717,19 @@ export const WorldNPCSchema = z.object({
 
   /** NPC images (portrait, token) */
   images: EntityImagesSchema.optional(),
+
+  /**
+   * Optional combat stats for NPCs who might fight (antagonists, guards,
+   * any NPC the GM expects to bring into combat). Authored shape — not
+   * the runtime `Enemy` shape — so it stays prompt-friendly: scalar HP
+   * and armor, ability scores, and weapon strings that
+   * `parseWeaponString` can hydrate when the NPC enters combat.
+   *
+   * Absent on most NPCs (merchants, quest-givers, ambient roles); the
+   * `expand_npc` tool fills it on demand. Use `promoteNPCToEnemy()` to
+   * project these into a session combatant.
+   */
+  combatStats: NPCCombatStatsSchema.optional(),
 });
 
 export type WorldNPC = z.infer<typeof WorldNPCSchema>;
