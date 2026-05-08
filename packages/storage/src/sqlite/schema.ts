@@ -152,13 +152,14 @@ CREATE INDEX IF NOT EXISTS idx_gameplay_events_type ON gameplay_events(event_typ
 CREATE TABLE IF NOT EXISTS story_pages (
   id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-  page_number INTEGER NOT NULL,
-  act_number INTEGER NOT NULL,
+  page_number INTEGER NOT NULL CHECK (page_number > 0),
+  act_number INTEGER NOT NULL CHECK (act_number > 0),
   title TEXT,
   text TEXT NOT NULL DEFAULT '',
   key_events TEXT,                      -- JSON array of strings
   trigger_turn_id TEXT,                 -- gameplay_events.turn_id that fired generation
-  status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'complete' | 'failed'
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'complete', 'failed')),
   created_at TEXT NOT NULL,
   completed_at TEXT,
   UNIQUE(session_id, page_number)

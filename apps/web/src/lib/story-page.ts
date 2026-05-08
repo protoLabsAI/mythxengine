@@ -73,8 +73,17 @@ export async function shouldGenerateStoryPage(
   // turns; if we already have `floor(turnsInAct / everyNTurns)` complete
   // or pending pages for this act, the next trigger waits for another
   // window.
+  //
+  // Count only `pending` + `complete` against the quota — never `failed`.
+  // Counting `failed` rows would block the retry path: after one failure
+  // the act would stay locked at `length >= expectedPages` until the next
+  // full N-turn window arrived, which defeats the failPage → retry-next-
+  // turn lifecycle in the docblock.
+  const activePagesInThisAct = pagesInThisAct.filter(
+    (p) => p.status === "pending" || p.status === "complete"
+  );
   const expectedPages = Math.floor(turnsInAct / everyNTurns);
-  return pagesInThisAct.length < expectedPages;
+  return activePagesInThisAct.length < expectedPages;
 }
 
 /**

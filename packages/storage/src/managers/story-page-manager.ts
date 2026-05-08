@@ -79,6 +79,7 @@ function rowToStoryPage(row: StoryPageRow): StoryPage {
 }
 
 export class StoryPageManager {
+  private db: Database;
   private stmts: {
     insert: Statement;
     listForSession: Statement;
@@ -90,6 +91,7 @@ export class StoryPageManager {
   };
 
   constructor(db: Database) {
+    this.db = db;
     this.stmts = {
       insert: db.prepare(`
         INSERT INTO story_pages
@@ -134,6 +136,12 @@ export class StoryPageManager {
    * Reserve the next page row for a session as `pending`. Caller is the
    * trigger (chat route turn-counter); the generator backfills via
    * `completePage` when the LLM call returns.
+   *
+   * Wraps the MAX(page_number) read + INSERT in a transaction so two
+   * concurrent triggers can't reserve the same page_number — the
+   * UNIQUE(session_id, page_number) index would otherwise turn one
+   * into a constraint failure. ActManager.closeAct uses the same
+   * pattern for the same reason.
    */
   async createPagePending(opts: {
     sessionId: string;
@@ -143,20 +151,23 @@ export class StoryPageManager {
     const id = `page-${randomUUID()}`;
     const now = new Date().toISOString();
 
-    const max = this.stmts.maxPageNumber.get(opts.sessionId) as { max_num: number } | undefined;
-    const pageNumber = (max?.max_num ?? 0) + 1;
+    const reserve = this.db.transaction(() => {
+      const max = this.stmts.maxPageNumber.get(opts.sessionId) as { max_num: number } | undefined;
+      const pageNumber = (max?.max_num ?? 0) + 1;
 
-    this.stmts.insert.run(
-      id,
-      opts.sessionId,
-      pageNumber,
-      opts.actNumber,
-      opts.triggerTurnId ?? null,
-      now
-    );
+      this.stmts.insert.run(
+        id,
+        opts.sessionId,
+        pageNumber,
+        opts.actNumber,
+        opts.triggerTurnId ?? null,
+        now
+      );
 
-    const row = this.stmts.getById.get(id) as StoryPageRow;
-    return rowToStoryPage(row);
+      return this.stmts.getById.get(id) as StoryPageRow;
+    });
+
+    return rowToStoryPage(reserve());
   }
 
   /** Backfill a pending page with the generator's output. */
