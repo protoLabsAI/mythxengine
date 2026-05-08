@@ -45,6 +45,7 @@ import type {
 import type { InterruptRequest } from "@/components/interrupts/types";
 import { ActionRound } from "@/components/multiplayer/ActionRound";
 import { useGameState } from "@/contexts/GameStateContext";
+import { useNpcPortrait } from "@/hooks/useNpcPortrait";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -451,7 +452,11 @@ const SERVER_DISPLAY_TOOLS = new Set([
 
 // ─── Server Tool Auto-Display (render card from tool output) ───────────────
 
-function renderServerDisplayTool(toolName: string, output: ToolArgs): React.ReactNode {
+function renderServerDisplayTool(
+  toolName: string,
+  output: ToolArgs,
+  worldPackId?: string | null
+): React.ReactNode {
   switch (toolName) {
     case "roll_test": {
       // roll_test returns the v2 envelope: headline `outcome` at the top,
@@ -652,6 +657,7 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
     case "set_party_location": {
       const locationName = output.locationName as string | undefined;
       const previousLocationId = output.previousLocationId as string | undefined;
+      const currentLocationId = output.currentLocationId as string | undefined;
       // The tool returns previousLocationId but not previousLocationName —
       // when omitted the card just shows the new location without the
       // line-through "from X" portion.
@@ -662,6 +668,12 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
           // No previousLocationName field on the tool output; drop the
           // "from X →" prefix when only the id is available.
           previousLocationName={previousLocationId ? undefined : undefined}
+          // Pass world-pack + location ids so the card can pull the
+          // pack-bundled scene image and render it inline. Both come
+          // from the tool output / current chat context — no extra
+          // round-trip to the agent.
+          worldPackId={worldPackId ?? null}
+          locationId={currentLocationId ?? null}
         />
       );
     }
@@ -768,10 +780,26 @@ function DialogueToolPart({
       ? (((output as Record<string, unknown>).selectedResponse as string) ?? null)
       : null);
 
+  // Pull the NPC's pack-bundled portrait. The agent's `args.portrait`
+  // takes precedence (it can override per-line for cinematic poses),
+  // but most calls don't pass it — falling back to the pack means we
+  // get a portrait without forcing the agent to remember to plumb the
+  // URL on every dialogue tool invocation.
+  const { state: gameStateForDialogue } = useGameState();
+  const argsPortrait = args.portrait as string | undefined;
+  const { imageUrl: npcPackPortrait } = useNpcPortrait(
+    gameStateForDialogue.worldPackId,
+    args.npcId as string | undefined
+  );
+  const resolvedPortrait =
+    argsPortrait && (argsPortrait.startsWith("http") || argsPortrait.startsWith("/"))
+      ? argsPortrait
+      : (npcPackPortrait ?? undefined);
+
   const content: DialogueContent = {
     npcId: args.npcId as string,
     npcName: args.npcName as string,
-    portrait: args.portrait as string | undefined,
+    portrait: resolvedPortrait,
     text: args.text as string,
     // Show choices only if this PC is the target and hasn't responded yet
     responses:
@@ -1176,6 +1204,11 @@ function ToolPartRenderer({
   const args = (input ?? {}) as ToolArgs;
   const outputArgs = (output ?? undefined) as ToolArgs | undefined;
   const status = toCardStatus(state);
+  // Pulled here (not just in the set_party_location branch) because
+  // hooks must be called unconditionally — same reason useGameState
+  // already runs above for the solo-detection branch.
+  const { state: gameStateForCard } = useGameState();
+  const worldPackId = gameStateForCard.worldPackId;
 
   // Display tools -- render card component
   if (DISPLAY_TOOLS.has(toolName)) {
@@ -1278,7 +1311,7 @@ function ToolPartRenderer({
     if (!isToolComplete(state) || !outputArgs) {
       return <GenericToolLoading name={toolName} />;
     }
-    const card = renderServerDisplayTool(toolName, outputArgs);
+    const card = renderServerDisplayTool(toolName, outputArgs, worldPackId);
     if (card) return <>{card}</>;
   }
 

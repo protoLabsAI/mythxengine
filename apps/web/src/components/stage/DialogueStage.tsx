@@ -15,7 +15,7 @@ export interface DialogueStageProps {
   selectedResponse?: string;
   /** Player name for the response bubble */
   playerName?: string;
-  /** Player portrait (emoji or image URL) */
+  /** Player portrait image URL (image-only — emoji fallbacks were removed). */
   playerPortrait?: string;
   /** Additional CSS classes */
   className?: string;
@@ -82,7 +82,7 @@ export function DialogueStage({
       >
         <DialogueBox
           speaker={npcName}
-          portrait={portrait ?? "💬"}
+          portrait={portrait}
           portraitSide="right"
           text={text}
           typingSpeed={30}
@@ -101,7 +101,7 @@ export function DialogueStage({
         >
           <DialogueBox
             speaker={playerName}
-            portrait={playerPortrait ?? "🧑"}
+            portrait={playerPortrait}
             text={selectedResponse}
             typingSpeed={15}
             showContinue={false}
