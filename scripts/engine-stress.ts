@@ -15,7 +15,8 @@
  *
  * ─── Usage ─────────────────────────────────────────────────────────
  *
- *   pnpm tsx scripts/engine-stress.ts [--iterations N] [--seed S] [--tool attack|roll_test]
+ *   pnpm tsx scripts/engine-stress.ts [--iterations N] [--seed S]
+ *                                     [--tool attack|roll_test|push_roll|resist_consequence|advance_time|tick_clock]
  *
  *   --iterations N    Iterations per stressor. Default 1000.
  *   --seed S          Mulberry32 seed for the input generator. Same
@@ -37,6 +38,18 @@ import {
   rollTestTool,
   RollTestInputSchema,
   type RollTestEnvelope,
+  pushRollTool,
+  PushRollInputSchema,
+  type PushRollEnvelope,
+  resistConsequenceTool,
+  ResistConsequenceInputSchema,
+  type ResistConsequenceEnvelope,
+  advanceTimeTool,
+  AdvanceTimeInputSchema,
+  type AdvanceTimeOutput,
+  tickClockTool,
+  TickClockInputSchema,
+  type TickClockOutput,
 } from "@mythxengine/tools";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import type {
@@ -531,6 +544,769 @@ async function stressRollTest(
   }
 }
 
+// ─── Stressor: pushRollTool ────────────────────────────────────────
+
+async function stressPushRoll(
+  iterations: number,
+  rootSeed: number,
+  recordFailure: (f: Failure) => void
+): Promise<void> {
+  for (let i = 0; i < iterations; i++) {
+    const iterSeed = rootSeed + i;
+    const rng = mulberry32(iterSeed);
+    const session = makeSession(iterSeed);
+    const ctx = makeContext(session);
+
+    // Seed stress randomly so we hit both the "pushed" branch (current+2 ≤ max)
+    // and the "trauma_gained" branch (current+2 > max). Hero starts at 0/9
+    // — bump current to 0..9 so cost=2 lands across the threshold uniformly.
+    const startStress = Math.floor(rng() * 10);
+    session.characters.hero.stress = { current: startStress, max: 9 };
+    const stressMaxBefore = session.characters.hero.stress.max;
+    const traumaCountBefore = session.characters.hero.trauma?.length ?? 0;
+    const rngCursorBefore = session.rng.cursor;
+
+    // Simulated failed/partial roll context. originalRoll/Margin are
+    // pure passthrough plumbing — engine just adds the bonus.
+    const originalRoll = 1 + Math.floor(rng() * 30);
+    const originalMargin = -10 + Math.floor(rng() * 16);
+
+    const input = PushRollInputSchema.parse({
+      sessionId: session.metadata.id,
+      characterId: "hero",
+      originalRoll,
+      originalMargin,
+    });
+
+    let env: PushRollEnvelope;
+    try {
+      env = (await pushRollTool.handler(input, ctx)) as PushRollEnvelope;
+    } catch (err) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `handler threw: ${err instanceof Error ? err.message : String(err)}`,
+        input,
+      });
+      continue;
+    }
+
+    // Envelope shape
+    if (env.status !== "ok") {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `status !== "ok" (${env.status})`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (env.outcome !== "pushed" && env.outcome !== "trauma_gained") {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `unexpected outcome: ${env.outcome}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (typeof env.summary !== "string" || env.summary.length === 0) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: "summary missing or empty",
+        input,
+        output: env,
+      });
+      continue;
+    }
+
+    // Push always costs 2 stress.
+    if (env.state_delta.stress.cost !== 2) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `stress.cost expected 2, got ${env.state_delta.stress.cost}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (env.state_delta.stress.previous !== startStress) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `stress.previous=${env.state_delta.stress.previous} but seeded ${startStress}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (env.state_delta.stress.max !== stressMaxBefore) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `stress.max changed: ${stressMaxBefore} → ${env.state_delta.stress.max}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+
+    // Trauma branch coherence: outcome and trauma_gained agree, character.trauma grew.
+    const traumaCountAfter = session.characters.hero.trauma?.length ?? 0;
+    if (env.outcome === "trauma_gained") {
+      if (!env.state_delta.trauma_gained) {
+        recordFailure({
+          stressor: "push_roll",
+          iteration: i,
+          seed: iterSeed,
+          reason: "outcome=trauma_gained but state_delta.trauma_gained missing",
+          input,
+          output: env,
+        });
+        continue;
+      }
+      if (traumaCountAfter !== traumaCountBefore + 1) {
+        recordFailure({
+          stressor: "push_roll",
+          iteration: i,
+          seed: iterSeed,
+          reason: `trauma_gained but character.trauma length ${traumaCountBefore} → ${traumaCountAfter}`,
+          input,
+          output: env,
+        });
+        continue;
+      }
+    } else {
+      if (env.state_delta.trauma_gained) {
+        recordFailure({
+          stressor: "push_roll",
+          iteration: i,
+          seed: iterSeed,
+          reason: "outcome=pushed but trauma_gained set in state_delta",
+          input,
+          output: env,
+        });
+        continue;
+      }
+      if (traumaCountAfter !== traumaCountBefore) {
+        recordFailure({
+          stressor: "push_roll",
+          iteration: i,
+          seed: iterSeed,
+          reason: `outcome=pushed but trauma length grew (${traumaCountBefore} → ${traumaCountAfter})`,
+          input,
+          output: env,
+        });
+        continue;
+      }
+    }
+
+    // Bonus die — 1d6.
+    const bonusRoll = env.result.bonusRoll;
+    if (!Array.isArray(bonusRoll.rolls) || bonusRoll.rolls.length !== 1) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `bonusRoll.rolls not [1d6]: ${JSON.stringify(bonusRoll.rolls)}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    const die = bonusRoll.rolls[0];
+    if (die < 1 || die > 6) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `bonus die out of range [1,6]: ${die}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (bonusRoll.total !== die) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `bonusRoll.total=${bonusRoll.total} but rolls=[${die}]`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+
+    // newTotal / newMargin = original + bonus.
+    if (env.result.newTotal !== originalRoll + env.result.bonus) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `newTotal=${env.result.newTotal}, expected ${originalRoll} + ${env.result.bonus}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (env.result.newMargin !== originalMargin + env.result.bonus) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: `newMargin=${env.result.newMargin}, expected ${originalMargin} + ${env.result.bonus}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+
+    // RNG must advance — push always rolls a d6.
+    if (session.rng.cursor === rngCursorBefore) {
+      recordFailure({
+        stressor: "push_roll",
+        iteration: i,
+        seed: iterSeed,
+        reason: "RNG cursor did not advance",
+        input,
+        output: env,
+      });
+      continue;
+    }
+  }
+}
+
+// ─── Stressor: resistConsequenceTool ───────────────────────────────
+
+async function stressResistConsequence(
+  iterations: number,
+  rootSeed: number,
+  recordFailure: (f: Failure) => void
+): Promise<void> {
+  const severities = ["minor", "moderate", "severe"] as const;
+  const abilities = ["STR", "AGI", "WIT", "CON"] as const;
+
+  for (let i = 0; i < iterations; i++) {
+    const iterSeed = rootSeed + i;
+    const rng = mulberry32(iterSeed);
+    const session = makeSession(iterSeed);
+    const ctx = makeContext(session);
+
+    // Random pre-roll stress so trauma branch fires occasionally.
+    session.characters.hero.stress = { current: Math.floor(rng() * 10), max: 9 };
+    const startStress = session.characters.hero.stress.current;
+    const traumaCountBefore = session.characters.hero.trauma?.length ?? 0;
+    const rngCursorBefore = session.rng.cursor;
+
+    const input = ResistConsequenceInputSchema.parse({
+      sessionId: session.metadata.id,
+      characterId: "hero",
+      severity: pick(rng, severities),
+      resistAbility: pick(rng, abilities),
+    });
+
+    let env: ResistConsequenceEnvelope;
+    try {
+      env = (await resistConsequenceTool.handler(input, ctx)) as ResistConsequenceEnvelope;
+    } catch (err) {
+      recordFailure({
+        stressor: "resist_consequence",
+        iteration: i,
+        seed: iterSeed,
+        reason: `handler threw: ${err instanceof Error ? err.message : String(err)}`,
+        input,
+      });
+      continue;
+    }
+
+    if (env.status !== "ok") {
+      recordFailure({
+        stressor: "resist_consequence",
+        iteration: i,
+        seed: iterSeed,
+        reason: `status !== "ok" (${env.status})`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (
+      env.outcome !== "reduced" &&
+      env.outcome !== "absorbed" &&
+      env.outcome !== "trauma_gained"
+    ) {
+      recordFailure({
+        stressor: "resist_consequence",
+        iteration: i,
+        seed: iterSeed,
+        reason: `unexpected outcome: ${env.outcome}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (typeof env.summary !== "string" || env.summary.length === 0) {
+      recordFailure({
+        stressor: "resist_consequence",
+        iteration: i,
+        seed: iterSeed,
+        reason: "summary missing or empty",
+        input,
+        output: env,
+      });
+      continue;
+    }
+
+    // Stress cost is bounded by severity. Base costs: minor=1, moderate=2,
+    // severe=3. Reduction can lower it (engine docs imply halving on a
+    // good resist roll). Cost must be ≥ 0 and ≤ severity-base.
+    const baseCost = input.severity === "minor" ? 1 : input.severity === "moderate" ? 2 : 3;
+    const cost = env.state_delta.stress.cost;
+    if (cost < 0 || cost > baseCost) {
+      recordFailure({
+        stressor: "resist_consequence",
+        iteration: i,
+        seed: iterSeed,
+        reason: `cost=${cost} outside [0, ${baseCost}] for ${input.severity}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+    if (env.state_delta.stress.previous !== startStress) {
+      recordFailure({
+        stressor: "resist_consequence",
+        iteration: i,
+        seed: iterSeed,
+        reason: `stress.previous=${env.state_delta.stress.previous} but seeded ${startStress}`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+
+    // Trauma branch coherence.
+    const traumaCountAfter = session.characters.hero.trauma?.length ?? 0;
+    if (env.outcome === "trauma_gained") {
+      if (!env.state_delta.trauma_gained) {
+        recordFailure({
+          stressor: "resist_consequence",
+          iteration: i,
+          seed: iterSeed,
+          reason: "outcome=trauma_gained but state_delta.trauma_gained missing",
+          input,
+          output: env,
+        });
+        continue;
+      }
+      if (traumaCountAfter !== traumaCountBefore + 1) {
+        recordFailure({
+          stressor: "resist_consequence",
+          iteration: i,
+          seed: iterSeed,
+          reason: `trauma length ${traumaCountBefore} → ${traumaCountAfter}`,
+          input,
+          output: env,
+        });
+        continue;
+      }
+    } else if (traumaCountAfter !== traumaCountBefore) {
+      recordFailure({
+        stressor: "resist_consequence",
+        iteration: i,
+        seed: iterSeed,
+        reason: `outcome=${env.outcome} but trauma grew (${traumaCountBefore} → ${traumaCountAfter})`,
+        input,
+        output: env,
+      });
+      continue;
+    }
+
+    // RNG must advance — resist rolls the ability die.
+    if (session.rng.cursor === rngCursorBefore) {
+      recordFailure({
+        stressor: "resist_consequence",
+        iteration: i,
+        seed: iterSeed,
+        reason: "RNG cursor did not advance",
+        input,
+        output: env,
+      });
+      continue;
+    }
+  }
+}
+
+// ─── Stressor: advanceTimeTool ─────────────────────────────────────
+
+function totalMinutes(g: { day: number; hour: number; minute: number }): number {
+  return g.day * 24 * 60 + g.hour * 60 + g.minute;
+}
+
+async function stressAdvanceTime(
+  iterations: number,
+  rootSeed: number,
+  recordFailure: (f: Failure) => void
+): Promise<void> {
+  for (let i = 0; i < iterations; i++) {
+    const iterSeed = rootSeed + i;
+    const rng = mulberry32(iterSeed);
+    const session = makeSession(iterSeed);
+    // Seed a few deadlines at varying offsets so the prune path is
+    // exercised on most iterations. Each deadline expires at a
+    // randomized offset between 1 and 480 minutes from now.
+    const baseTime = session.gameTime!;
+    const baseTotal = totalMinutes(baseTime);
+    const deadlineCount = 1 + Math.floor(rng() * 3);
+    for (let d = 0; d < deadlineCount; d++) {
+      const offsetMin = 1 + Math.floor(rng() * 480);
+      const expiresAtTotal = baseTotal + offsetMin;
+      const day = Math.floor(expiresAtTotal / (24 * 60));
+      const remainder = expiresAtTotal - day * 24 * 60;
+      const hour = Math.floor(remainder / 60);
+      const minute = remainder % 60;
+      session.deadlines.push({
+        id: `deadline-${d}`,
+        name: `Deadline ${d}`,
+        description: "stress fixture",
+        expiresAt: { day, hour, minute },
+        warnOnApproach: true,
+        flagOnExpire: undefined,
+      } as unknown as (typeof session.deadlines)[number]);
+    }
+    const ctx = makeContext(session);
+
+    const minutes = 1 + Math.floor(rng() * 720);
+    const input = AdvanceTimeInputSchema.parse({
+      sessionId: session.metadata.id,
+      minutes,
+    });
+
+    const previousTotal = totalMinutes(session.gameTime!);
+    const expectedExpired = session.deadlines.filter(
+      (d) => totalMinutes(d.expiresAt) <= previousTotal + minutes
+    ).length;
+    const expectedRemaining = session.deadlines.length - expectedExpired;
+
+    let out: AdvanceTimeOutput;
+    try {
+      out = (await advanceTimeTool.handler(input, ctx)) as AdvanceTimeOutput;
+    } catch (err) {
+      recordFailure({
+        stressor: "advance_time",
+        iteration: i,
+        seed: iterSeed,
+        reason: `handler threw: ${err instanceof Error ? err.message : String(err)}`,
+        input,
+      });
+      continue;
+    }
+
+    // Time math
+    if (out.advanced !== minutes) {
+      recordFailure({
+        stressor: "advance_time",
+        iteration: i,
+        seed: iterSeed,
+        reason: `advanced=${out.advanced}, expected ${minutes}`,
+        input,
+        output: out,
+      });
+      continue;
+    }
+    const expectedTotal = previousTotal + minutes;
+    const gotTotal = totalMinutes(out.current);
+    if (gotTotal !== expectedTotal) {
+      recordFailure({
+        stressor: "advance_time",
+        iteration: i,
+        seed: iterSeed,
+        reason: `time math: previous+minutes=${expectedTotal}, current=${gotTotal}`,
+        input,
+        output: out,
+      });
+      continue;
+    }
+    if (out.current.hour < 0 || out.current.hour > 23) {
+      recordFailure({
+        stressor: "advance_time",
+        iteration: i,
+        seed: iterSeed,
+        reason: `hour out of [0,23]: ${out.current.hour}`,
+        input,
+        output: out,
+      });
+      continue;
+    }
+    if (out.current.minute < 0 || out.current.minute > 59) {
+      recordFailure({
+        stressor: "advance_time",
+        iteration: i,
+        seed: iterSeed,
+        reason: `minute out of [0,59]: ${out.current.minute}`,
+        input,
+        output: out,
+      });
+      continue;
+    }
+
+    // Deadline pruning — the post-call session should have exactly
+    // `expectedRemaining` deadlines left, and out.expiredDeadlines should
+    // name `expectedExpired` of them.
+    const remaining = session.deadlines.length;
+    if (remaining !== expectedRemaining) {
+      recordFailure({
+        stressor: "advance_time",
+        iteration: i,
+        seed: iterSeed,
+        reason: `${remaining} deadlines remain, expected ${expectedRemaining}`,
+        input,
+        output: out,
+      });
+      continue;
+    }
+    const expiredReported = out.expiredDeadlines?.length ?? 0;
+    if (expiredReported !== expectedExpired) {
+      recordFailure({
+        stressor: "advance_time",
+        iteration: i,
+        seed: iterSeed,
+        reason: `expiredDeadlines reports ${expiredReported}, expected ${expectedExpired}`,
+        input,
+        output: out,
+      });
+      continue;
+    }
+  }
+}
+
+// ─── Stressor: tickClockTool ───────────────────────────────────────
+
+interface SeedClockOpts {
+  id: string;
+  name: string;
+  totalStages: number;
+  currentStage: number;
+  paused?: boolean;
+  setFlagsAtCurrent?: string[];
+}
+
+function seedClock(session: SessionState, opts: SeedClockOpts): void {
+  const stages = Array.from({ length: opts.totalStages }, (_, idx) => ({
+    id: `${opts.id}-s${idx}`,
+    name: `Stage ${idx}`,
+    description: `Stage ${idx} description`,
+    consequences:
+      idx === opts.currentStage + 1 && opts.setFlagsAtCurrent
+        ? { setFlags: opts.setFlagsAtCurrent }
+        : {},
+  }));
+  if (!session.activeClocks) session.activeClocks = [];
+  session.activeClocks.push({
+    clockId: opts.id,
+    situationId: `situation-${opts.id}`,
+    name: opts.name,
+    doom: `Doom of ${opts.name}`,
+    currentStage: opts.currentStage,
+    startedAt: { ...session.gameTime! },
+    paused: opts.paused ?? false,
+    totalStages: opts.totalStages,
+    stages,
+  } as unknown as NonNullable<SessionState["activeClocks"]>[number]);
+}
+
+async function stressTickClock(
+  iterations: number,
+  rootSeed: number,
+  recordFailure: (f: Failure) => void
+): Promise<void> {
+  for (let i = 0; i < iterations; i++) {
+    const iterSeed = rootSeed + i;
+    const rng = mulberry32(iterSeed);
+    const session = makeSession(iterSeed);
+
+    // Decide: tick a normal clock, tick at-doom clock, or tick paused (expect throw).
+    const scenario = pick(rng, ["normal", "doom", "paused"] as const);
+    const totalStages = 4 + Math.floor(rng() * 5); // 4..8
+    const currentStage =
+      scenario === "doom" ? totalStages - 1 : Math.floor(rng() * (totalStages - 1));
+    const flagToSet = `flag-${iterSeed}`;
+    seedClock(session, {
+      id: "clock-1",
+      name: "Test Clock",
+      totalStages,
+      currentStage,
+      paused: scenario === "paused",
+      setFlagsAtCurrent: [flagToSet],
+    });
+    const ctx = makeContext(session);
+
+    const flagsBefore = [...session.flags];
+    const activeClocksBefore = session.activeClocks!.length;
+
+    const input = TickClockInputSchema.parse({
+      sessionId: session.metadata.id,
+      clockId: "clock-1",
+    });
+
+    let out: TickClockOutput | undefined;
+    let threw = false;
+    try {
+      out = (await tickClockTool.handler(input, ctx)) as TickClockOutput;
+    } catch {
+      threw = true;
+    }
+
+    if (scenario === "paused") {
+      if (!threw) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: "paused clock did not throw",
+          input,
+          output: out,
+        });
+      }
+      continue;
+    }
+
+    if (threw || !out) {
+      recordFailure({
+        stressor: "tick_clock",
+        iteration: i,
+        seed: iterSeed,
+        reason: `unexpected throw on ${scenario} scenario`,
+        input,
+      });
+      continue;
+    }
+
+    if (typeof out.message !== "string" || out.message.length === 0) {
+      recordFailure({
+        stressor: "tick_clock",
+        iteration: i,
+        seed: iterSeed,
+        reason: "message missing or empty",
+        input,
+        output: out,
+      });
+      continue;
+    }
+
+    if (scenario === "doom") {
+      if (!out.clockRemoved) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: "at-doom tick did not set clockRemoved",
+          input,
+          output: out,
+        });
+        continue;
+      }
+      if (session.activeClocks!.length !== activeClocksBefore - 1) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: `at-doom: active clock count ${activeClocksBefore} → ${session.activeClocks!.length}`,
+          input,
+          output: out,
+        });
+        continue;
+      }
+      if (!out.finalStage) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: "at-doom: finalStage missing",
+          input,
+          output: out,
+        });
+        continue;
+      }
+    } else {
+      // Normal advance.
+      if (out.clockRemoved) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: "non-doom tick set clockRemoved",
+          input,
+          output: out,
+        });
+        continue;
+      }
+      if (
+        !out.previousStage ||
+        !out.currentStage ||
+        out.currentStage.index !== out.previousStage.index + 1
+      ) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: `stage advance off: previous=${out.previousStage?.index} current=${out.currentStage?.index}`,
+          input,
+          output: out,
+        });
+        continue;
+      }
+      if (typeof out.stagesRemaining !== "number" || out.stagesRemaining < 0) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: `stagesRemaining invalid: ${out.stagesRemaining}`,
+          input,
+          output: out,
+        });
+        continue;
+      }
+      // Flag we attached to the new stage (index currentStage+1 in seed,
+      // i.e. the stage we just advanced into) should now be set.
+      if (out.flagsSet.includes(flagToSet) && !session.flags.includes(flagToSet)) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: `flagsSet reported ${flagToSet} but session.flags missing it`,
+          input,
+          output: out,
+        });
+        continue;
+      }
+      if (session.flags.length < flagsBefore.length) {
+        recordFailure({
+          stressor: "tick_clock",
+          iteration: i,
+          seed: iterSeed,
+          reason: "session.flags shrank on a non-removeFlags tick",
+          input,
+          output: out,
+        });
+        continue;
+      }
+    }
+  }
+}
+
 // ─── CLI ────────────────────────────────────────────────────────────
 
 interface CliArgs {
@@ -554,7 +1330,8 @@ function parseCli(argv: string[]): CliArgs {
       args.verbose = true;
     } else if (a === "--help" || a === "-h") {
       console.log(
-        "Usage: tsx scripts/engine-stress.ts [--iterations N] [--seed S] [--tool attack|roll_test] [--verbose]"
+        "Usage: tsx scripts/engine-stress.ts [--iterations N] [--seed S]" +
+          " [--tool attack|roll_test|push_roll|resist_consequence|advance_time|tick_clock] [--verbose]"
       );
       process.exit(0);
     }
@@ -574,8 +1351,25 @@ async function main(): Promise<void> {
   if (!cli.tool || cli.tool === "roll_test") {
     stressors.push(["roll_test", () => stressRollTest(cli.iterations, cli.seed, record)]);
   }
+  if (!cli.tool || cli.tool === "push_roll") {
+    stressors.push(["push_roll", () => stressPushRoll(cli.iterations, cli.seed, record)]);
+  }
+  if (!cli.tool || cli.tool === "resist_consequence") {
+    stressors.push([
+      "resist_consequence",
+      () => stressResistConsequence(cli.iterations, cli.seed, record),
+    ]);
+  }
+  if (!cli.tool || cli.tool === "advance_time") {
+    stressors.push(["advance_time", () => stressAdvanceTime(cli.iterations, cli.seed, record)]);
+  }
+  if (!cli.tool || cli.tool === "tick_clock") {
+    stressors.push(["tick_clock", () => stressTickClock(cli.iterations, cli.seed, record)]);
+  }
   if (stressors.length === 0) {
-    console.error(`Unknown --tool ${cli.tool}. Known: attack, roll_test.`);
+    console.error(
+      `Unknown --tool ${cli.tool}. Known: attack, roll_test, push_roll, resist_consequence, advance_time, tick_clock.`
+    );
     process.exit(2);
   }
 

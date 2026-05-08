@@ -14,6 +14,7 @@ import { flashbackTool } from "./flashback.js";
 export { getStressTool, type GetStressInput, type GetStressOutput } from "./get-stress.js";
 export {
   pushRollTool,
+  PushRollInputSchema,
   type PushRollInput,
   type PushRollEnvelope,
   type PushRollResult,
@@ -24,6 +25,7 @@ export {
 } from "./push-roll.js";
 export {
   resistConsequenceTool,
+  ResistConsequenceInputSchema,
   type ResistConsequenceInput,
   type ResistConsequenceEnvelope,
   type ResistConsequenceResult,
