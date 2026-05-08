@@ -8,6 +8,16 @@ name: Release Notes
 on:
   push:
     tags: ["release-v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Bare version (e.g. 0.2.0). Used by release-tools and to look up the GH release."
+        required: true
+        type: string
+      previous-version:
+        description: "Bare predecessor (e.g. 0.1.1). Required — release-tools needs both endpoints for the diff."
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -22,22 +32,51 @@ jobs:
 
       - name: Resolve version + previous tag
         id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PREV: ${{ inputs.previous-version }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          # Strip the `release-` prefix when handing off to release-tools —
-          # its prompts and links want the bare `vX.Y.Z`. Internally we keep
-          # the full tag for `gh release view` lookups.
-          BARE="${TAG#release-}"
-          # Pick the previous release tag by semver order, not creation date.
-          # `sort -V` handles the embedded `release-v` prefix correctly.
-          SORTED="$(git tag --list 'release-v*.*.*' \
-            | grep -E '^release-v[0-9]+\.[0-9]+\.[0-9]+$' \
-            | sort -V)"
-          PREV_FULL="$(printf '%s\n' "$SORTED" | grep -B1 "^${TAG}$" | head -n1)"
-          if [ "$PREV_FULL" = "$TAG" ] || [ -z "$PREV_FULL" ]; then
-            PREV_BARE=""
+          # Normalize to the `vX.Y.Z` form release-tools expects. Push events
+          # land here as `release-v0.2.0` (TAG); workflow_dispatch inputs may
+          # arrive as `0.2.0` or `v0.2.0` — either is fine.
+          ensure_v() { case "$1" in v*) printf '%s' "$1" ;; *) printf 'v%s' "$1" ;; esac; }
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # Manual run — caller supplies both ends. We still emit `tag` so
+            # the wait-for-draft step can poll the right release.
+            BARE="$(ensure_v "$INPUT_VERSION")"
+            PREV_BARE="$(ensure_v "$INPUT_PREV")"
+            TAG="release-${BARE}"
           else
-            PREV_BARE="${PREV_FULL#release-}"
+            TAG="${GITHUB_REF_NAME}"
+            # Strip the `release-` prefix when handing off to release-tools —
+            # its prompts and links want the bare `vX.Y.Z`. Internally we keep
+            # the full tag for `gh release view` lookups.
+            BARE="${TAG#release-}"
+            # Pick the previous release tag by semver order, not creation date.
+            # `sort -V` handles the embedded `release-v` prefix correctly.
+            SORTED="$(git tag --list 'release-v*.*.*' \
+              | grep -E '^release-v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V)"
+            PREV_FULL="$(printf '%s\n' "$SORTED" | grep -B1 "^${TAG}$" | head -n1)"
+            if [ "$PREV_FULL" = "$TAG" ] || [ -z "$PREV_FULL" ]; then
+              # No `release-v*` predecessor — fall back to bare `v*` tags so
+              # the very first release after the prefix change still gets
+              # notes (otherwise release-tools' "first-ever release" guard
+              # silently skips it). `sort -V` treats `v0.2.0-rc.2` < `v0.2.0`
+              # correctly, so an RC sequence resolves to its GA, not a hop
+              # back to the prior minor.
+              SORTED_BARE="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' \
+                | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' \
+                | sort -V)"
+              # Find the last bare tag that's strictly less than the current
+              # version. We can't `grep -B1 ${TAG}` here because TAG has the
+              # `release-` prefix and bare tags don't.
+              PREV_BARE="$(printf '%s\n' "$SORTED_BARE" \
+                | awk -v cur="$BARE" '$0 < cur {p=$0} END {print p}')"
+            else
+              PREV_BARE="${PREV_FULL#release-}"
+            fi
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "bare=$BARE" >> "$GITHUB_OUTPUT"
