@@ -7,7 +7,16 @@
 // Shared helpers
 export { getCombatant, type CombatSession } from "./helpers.js";
 
-export { startCombatTool, type StartCombatInput, type StartCombatOutput } from "./start-combat.js";
+export {
+  startCombatTool,
+  type StartCombatInput,
+  type StartCombatEnvelope,
+  type StartCombatResult,
+  type StartCombatStateDelta,
+  type StartCombatSuggestedNext,
+  type StartCombatOutcome,
+  type StartCombatOutput,
+} from "./start-combat.js";
 
 export {
   rollInitiativeTool,

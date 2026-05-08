@@ -2,6 +2,11 @@
  * Push Roll Tool (Shared)
  *
  * Spend stress for a bonus die after a failed or partial roll.
+ *
+ * Returns the v2 structured envelope. Mirrors `roll_test` / `attack`:
+ * agent reads `outcome` + `summary` first, drills into `result` /
+ * `state_delta` for mechanical detail. See
+ * docs/context-compaction-architecture.md.
  */
 
 import { z } from "zod";
@@ -22,10 +27,13 @@ export const PushRollInputSchema = z.object({
 
 export type PushRollInput = z.infer<typeof PushRollInputSchema>;
 
+/** Categorical outcome — drives narration tone. */
+export type PushRollOutcome = "pushed" | "trauma_gained";
+
 /**
- * Output type for push_roll
+ * Mechanical detail block — the inner `result` of the envelope.
  */
-export interface PushRollOutput {
+export interface PushRollResult {
   characterId: string;
   characterName: string;
   bonus: number;
@@ -36,27 +44,58 @@ export interface PushRollOutput {
   };
   newTotal: number;
   newMargin: number;
+}
+
+/**
+ * State changes the push caused — RNG advances, stress goes up, may
+ * cross the trauma threshold.
+ */
+export interface PushRollStateDelta {
+  rng_advanced: true;
   stress: {
     previous: number;
     current: number;
     max: number;
     cost: number;
   };
-  traumaTriggered: boolean;
-  trauma?: string;
+  trauma_gained?: { name: string };
 }
 
+export interface PushRollSuggestedNext {
+  consequence_guidance?: string;
+}
+
+export interface PushRollEnvelope {
+  status: "ok";
+  outcome: PushRollOutcome;
+  summary: string;
+  result: PushRollResult;
+  state_delta: PushRollStateDelta;
+  suggested_next: PushRollSuggestedNext;
+}
+
+/** @deprecated Use PushRollEnvelope. Kept as alias to ease migration. */
+export type PushRollOutput = PushRollEnvelope;
+
 /**
- * Push roll tool definition
+ * Diegetic one-liner. Examples:
+ *   "Tester pushed past her limit — trauma 'Pushed Too Far'"
+ *   "Tester pushed harder"
  */
+function buildSummary(characterName: string, traumaName: string | undefined): string {
+  return traumaName
+    ? `${characterName} pushed past her limit — trauma '${traumaName}'`
+    : `${characterName} pushed harder`;
+}
+
 export const pushRollTool = defineSharedTool({
   name: "push_roll",
   description:
-    "Spend 2 stress to add +1d6 bonus to a failed or partial roll. Can trigger trauma if stress exceeds max.",
+    "Spend 2 stress to add +1d6 bonus to a failed or partial roll. Can trigger trauma if stress exceeds max. Returns an envelope with `outcome` ('pushed' or 'trauma_gained') and a one-line `summary` as the headline; mechanical detail is in `result`, stress/trauma changes in `state_delta`.",
   inputSchema: PushRollInputSchema,
   emits: [EventTypes.STRESS_CHANGED, EventTypes.TRAUMA_GAINED],
 
-  handler: async (input, ctx): Promise<PushRollOutput> => {
+  handler: async (input, ctx): Promise<PushRollEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
@@ -67,30 +106,24 @@ export const pushRollTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    // Ensure stress tracker exists
     const stress = ensureStressTracker(character);
     const previousStress = stress.current;
 
-    // Create RNG from session state
     const rng = createRNG(session.rng);
 
-    // Execute push using engine function
     const result = enginePushRoll({
       rng,
       currentStress: stress.current,
       maxStress: stress.max,
     });
 
-    // Update character stress
     if (!character.stress) {
       character.stress = { current: 0, max: stress.max };
     }
     character.stress.current = result.newStress;
 
-    // Handle trauma if triggered
     let traumaName: string | undefined;
     if (result.traumaTriggered) {
-      // Generate a trauma (narrative hook - actual trauma name should come from GM)
       traumaName = "Pushed Too Far";
       if (!character.trauma) {
         character.trauma = [];
@@ -104,11 +137,9 @@ export const pushRollTool = defineSharedTool({
       character.trauma.push(newTrauma);
     }
 
-    // Update session RNG state
     session.rng = rng.getState();
     await ctx.sessions.save(session);
 
-    // Emit stress changed event
     emitStressChanged(
       ctx.eventBus,
       input.sessionId,
@@ -124,7 +155,6 @@ export const pushRollTool = defineSharedTool({
       "push_roll"
     );
 
-    // Emit trauma event if triggered
     if (result.traumaTriggered && traumaName) {
       emitTraumaGained(
         ctx.eventBus,
@@ -140,21 +170,37 @@ export const pushRollTool = defineSharedTool({
       );
     }
 
-    return {
-      characterId: input.characterId,
-      characterName: character.name,
-      bonus: result.bonus,
-      bonusRoll: result.bonusRoll,
-      newTotal: input.originalRoll + result.bonus,
-      newMargin: input.originalMargin + result.bonus,
+    const stateDelta: PushRollStateDelta = {
+      rng_advanced: true,
       stress: {
         previous: previousStress,
         current: result.newStress,
         max: stress.max,
         cost: result.stressCost,
       },
-      traumaTriggered: result.traumaTriggered,
-      trauma: traumaName,
+    };
+    if (traumaName) stateDelta.trauma_gained = { name: traumaName };
+
+    const suggestedNext: PushRollSuggestedNext = {};
+    if (traumaName) {
+      suggestedNext.consequence_guidance =
+        "Trauma is a scene-warping event — narrate the breakdown, then leave the trauma's flavor visible in subsequent beats.";
+    }
+
+    return {
+      status: "ok",
+      outcome: traumaName ? "trauma_gained" : "pushed",
+      summary: buildSummary(character.name, traumaName),
+      result: {
+        characterId: input.characterId,
+        characterName: character.name,
+        bonus: result.bonus,
+        bonusRoll: result.bonusRoll,
+        newTotal: input.originalRoll + result.bonus,
+        newMargin: input.originalMargin + result.bonus,
+      },
+      state_delta: stateDelta,
+      suggested_next: suggestedNext,
     };
   },
 });

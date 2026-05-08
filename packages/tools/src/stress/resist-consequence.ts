@@ -2,6 +2,10 @@
  * Resist Consequence Tool (Shared)
  *
  * Spend stress to reduce or avoid a consequence.
+ *
+ * Returns the v2 structured envelope. Mirrors `roll_test` / `attack` /
+ * `push_roll`: agent reads `outcome` + `summary` first, drills into
+ * `result` / `state_delta` for mechanical detail.
  */
 
 import { z } from "zod";
@@ -31,37 +35,77 @@ export const ResistConsequenceInputSchema = z.object({
 
 export type ResistConsequenceInput = z.infer<typeof ResistConsequenceInputSchema>;
 
+/** Categorical outcome — drives narration tone. */
+export type ResistConsequenceOutcome = "reduced" | "absorbed" | "trauma_gained";
+
 /**
- * Output type for resist_consequence
+ * Mechanical detail block — the inner `result` of the envelope.
  */
-export interface ResistConsequenceOutput {
+export interface ResistConsequenceResult {
   character: string;
   consequence?: string;
   resistAbility: string;
   abilityMod: number;
   resistRoll: number;
   reduced: boolean;
-  stressCost: number;
-  stress: {
-    current: number;
-    max: number;
-  };
-  traumaTriggered: boolean;
-  traumaNote?: string;
-  guidance: string;
+  severity: "minor" | "moderate" | "severe";
 }
 
+export interface ResistConsequenceStateDelta {
+  rng_advanced: true;
+  stress: {
+    previous: number;
+    current: number;
+    max: number;
+    cost: number;
+  };
+  trauma_gained?: { name: string };
+}
+
+export interface ResistConsequenceSuggestedNext {
+  consequence_guidance?: string;
+}
+
+export interface ResistConsequenceEnvelope {
+  status: "ok";
+  outcome: ResistConsequenceOutcome;
+  summary: string;
+  result: ResistConsequenceResult;
+  state_delta: ResistConsequenceStateDelta;
+  suggested_next: ResistConsequenceSuggestedNext;
+}
+
+/** @deprecated Use ResistConsequenceEnvelope. Kept as alias to ease migration. */
+export type ResistConsequenceOutput = ResistConsequenceEnvelope;
+
 /**
- * Resist consequence tool definition
+ * Diegetic one-liner. Examples:
+ *   "Tester pushed past her limit — trauma 'Breaking Point'"
+ *   "Tester shrugged off the moderate hit"
+ *   "Tester absorbed the moderate consequence"
  */
+function buildSummary(
+  characterName: string,
+  severity: "minor" | "moderate" | "severe",
+  reduced: boolean,
+  traumaName: string | undefined
+): string {
+  if (traumaName) {
+    return `${characterName} pushed past her limit — trauma '${traumaName}'`;
+  }
+  return reduced
+    ? `${characterName} shrugged off the ${severity} hit`
+    : `${characterName} absorbed the ${severity} consequence`;
+}
+
 export const resistConsequenceTool = defineSharedTool({
   name: "resist_consequence",
   description:
-    "Spend stress to reduce a consequence. Roll ability to potentially reduce cost. Minor=1, Moderate=2, Severe=3 base cost.",
+    "Spend stress to reduce a consequence. Roll ability to potentially reduce cost. Minor=1, Moderate=2, Severe=3 base cost. Returns an envelope with `outcome` ('reduced', 'absorbed', or 'trauma_gained') and a one-line `summary` as the headline; stress/trauma changes in `state_delta`.",
   inputSchema: ResistConsequenceInputSchema,
   emits: [EventTypes.STRESS_CHANGED, EventTypes.TRAUMA_GAINED],
 
-  handler: async (input, ctx): Promise<ResistConsequenceOutput> => {
+  handler: async (input, ctx): Promise<ResistConsequenceEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
@@ -72,14 +116,11 @@ export const resistConsequenceTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    // Ensure stress tracker exists
     const stress = ensureStressTracker(character);
     const previousStress = stress.current;
 
-    // Create RNG from session state
     const rng = createRNG(session.rng);
 
-    // Execute resist using engine function (returns baseCost from world config)
     const result = engineResist({
       character,
       resistAbility: input.resistAbility,
@@ -87,13 +128,11 @@ export const resistConsequenceTool = defineSharedTool({
       rng,
     });
 
-    // Update character stress
     if (!character.stress) {
       character.stress = { current: 0, max: stress.max };
     }
     character.stress.current = result.newStress;
 
-    // Handle trauma if triggered
     let traumaName: string | undefined;
     if (result.traumaTriggered) {
       traumaName = "Breaking Point";
@@ -109,11 +148,9 @@ export const resistConsequenceTool = defineSharedTool({
       character.trauma.push(newTrauma);
     }
 
-    // Update session RNG state
     session.rng = rng.getState();
     await ctx.sessions.save(session);
 
-    // Emit stress changed event
     emitStressChanged(
       ctx.eventBus,
       input.sessionId,
@@ -129,7 +166,6 @@ export const resistConsequenceTool = defineSharedTool({
       "resist_consequence"
     );
 
-    // Emit trauma event if triggered
     if (result.traumaTriggered && traumaName) {
       emitTraumaGained(
         ctx.eventBus,
@@ -145,32 +181,44 @@ export const resistConsequenceTool = defineSharedTool({
       );
     }
 
-    // Generate human-readable guidance
-    let guidance: string;
-    if (result.reduced) {
-      guidance = `${character.name} resisted the ${input.severity} consequence. The ${input.resistAbility} roll reduced the stress cost from ${result.baseCost} to ${result.stressCost}.`;
-    } else {
-      guidance = `${character.name} took ${result.stressCost} stress to resist the ${input.severity} consequence.`;
-    }
-    if (result.traumaTriggered) {
-      guidance += ` This triggered a trauma!`;
+    const outcome: ResistConsequenceOutcome = traumaName
+      ? "trauma_gained"
+      : result.reduced
+        ? "reduced"
+        : "absorbed";
+
+    const stateDelta: ResistConsequenceStateDelta = {
+      rng_advanced: true,
+      stress: {
+        previous: previousStress,
+        current: result.newStress,
+        max: stress.max,
+        cost: result.stressCost,
+      },
+    };
+    if (traumaName) stateDelta.trauma_gained = { name: traumaName };
+
+    const suggestedNext: ResistConsequenceSuggestedNext = {};
+    if (traumaName) {
+      suggestedNext.consequence_guidance =
+        "Trauma is a scene-warping event — narrate the breakdown, then leave the trauma's flavor visible in subsequent beats.";
     }
 
     return {
-      character: character.name,
-      consequence: input.consequence,
-      resistAbility: input.resistAbility,
-      abilityMod: result.resistRoll?.abilityMod ?? 0,
-      resistRoll: result.resistRoll?.total ?? 0,
-      reduced: result.reduced,
-      stressCost: result.stressCost,
-      stress: {
-        current: result.newStress,
-        max: stress.max,
+      status: "ok",
+      outcome,
+      summary: buildSummary(character.name, input.severity, result.reduced, traumaName),
+      result: {
+        character: character.name,
+        consequence: input.consequence,
+        resistAbility: input.resistAbility,
+        abilityMod: result.resistRoll?.abilityMod ?? 0,
+        resistRoll: result.resistRoll?.total ?? 0,
+        reduced: result.reduced,
+        severity: input.severity,
       },
-      traumaTriggered: result.traumaTriggered,
-      traumaNote: traumaName,
-      guidance,
+      state_delta: stateDelta,
+      suggested_next: suggestedNext,
     };
   },
 });

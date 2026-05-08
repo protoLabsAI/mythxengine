@@ -12,10 +12,24 @@ import { flashbackTool } from "./flashback.js";
 
 // Re-export tools and types
 export { getStressTool, type GetStressInput, type GetStressOutput } from "./get-stress.js";
-export { pushRollTool, type PushRollInput, type PushRollOutput } from "./push-roll.js";
+export {
+  pushRollTool,
+  type PushRollInput,
+  type PushRollEnvelope,
+  type PushRollResult,
+  type PushRollStateDelta,
+  type PushRollSuggestedNext,
+  type PushRollOutcome,
+  type PushRollOutput,
+} from "./push-roll.js";
 export {
   resistConsequenceTool,
   type ResistConsequenceInput,
+  type ResistConsequenceEnvelope,
+  type ResistConsequenceResult,
+  type ResistConsequenceStateDelta,
+  type ResistConsequenceSuggestedNext,
+  type ResistConsequenceOutcome,
   type ResistConsequenceOutput,
 } from "./resist-consequence.js";
 export {
