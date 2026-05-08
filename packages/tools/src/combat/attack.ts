@@ -17,6 +17,7 @@ import {
   type OutcomeType,
   type GMMove,
   type Position,
+  type EffectLevel,
   getGMMoves,
   buildConsequenceGuidance,
 } from "@mythxengine/types";
@@ -62,6 +63,13 @@ export const AttackInputSchema = z.object({
     .optional()
     .default("risky")
     .describe("Position (risk level): controlled, risky (default), desperate"),
+  effectLevel: z
+    .enum(["limited", "standard", "great"])
+    .optional()
+    .default("standard")
+    .describe(
+      "Effect level (impact). limited=0.5× damage, standard=1× (default), great=1.5×. Applies to graze damage on partial hits too."
+    ),
   autoTickClockIds: z
     .array(z.string())
     .optional()
@@ -101,6 +109,8 @@ export interface AttackResult {
   };
   defeated: boolean;
   position: Position;
+  /** Effect level used for this attack (mechanical multiplier on damage). */
+  effectLevel: EffectLevel;
 }
 
 /**
@@ -252,6 +262,7 @@ export const attackTool = defineSharedTool({
       damageType: input.damageType,
       rules,
       position: input.position,
+      effectLevel: input.effectLevel,
     });
 
     // Apply damage based on outcome
@@ -364,6 +375,7 @@ export const attackTool = defineSharedTool({
       },
       defeated,
       position,
+      effectLevel: input.effectLevel ?? "standard",
     };
 
     if (result.damageModification) {

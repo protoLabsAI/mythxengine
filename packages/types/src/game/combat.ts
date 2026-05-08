@@ -2,12 +2,8 @@
  * Combat types
  */
 
-import type {
-  DiceResult,
-  RollAdvantageState,
-  ClockTickResult,
-} from "./dice.js";
-import type { OutcomeType } from "./outcome.js";
+import type { DiceResult, RollAdvantageState, ClockTickResult } from "./dice.js";
+import type { OutcomeType, EffectLevel, Position } from "./outcome.js";
 
 /**
  * Combat state when combat is active
@@ -64,6 +60,17 @@ export interface AttackResult {
   grazeDamage?: number;
   /** Clocks that were ticked automatically */
   clocksTicked?: ClockTickResult[];
+  /** Position (risk level) used for this attack */
+  position?: Position;
+  /**
+   * Effect level (impact) used for this attack. Engine multiplies the
+   * post-armor / post-resistance damage by `effectLevelToMultiplier`
+   * (limited 0.5×, standard 1×, great 1.5×) before returning. The same
+   * multiplier is applied to grazeDamage on partial hits so a "great"
+   * graze still lands meaningfully and a "limited" full hit still
+   * registers but doesn't truck through the defender.
+   */
+  effectLevel?: EffectLevel;
 }
 
 /**

@@ -12,7 +12,9 @@ import type {
   DamageModification,
   OutcomeType,
   Position,
+  EffectLevel,
 } from "@mythxengine/types";
+import { effectLevelToMultiplier } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import { calculateDamage } from "./damage.js";
@@ -43,6 +45,13 @@ export interface AttackOptions {
   rules?: RulesContext;
   /** Position (risk level) for consequence framing (default: "risky") */
   position?: Position;
+  /**
+   * Effect level (impact) — multiplies post-armor / post-resistance
+   * damage by `effectLevelToMultiplier` (limited 0.5×, standard 1×,
+   * great 1.5×). Same multiplier applies to graze damage on partial
+   * hits. Default: "standard".
+   */
+  effectLevel?: EffectLevel;
 }
 
 /**
@@ -213,7 +222,10 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     disadvantageSources = [],
     damageType = "physical",
     rules = getDefaultRulesContext(),
+    position,
+    effectLevel,
   } = options;
+  const effectMultiplier = effectLevelToMultiplier(effectLevel);
 
   // Determine attack ability
   const attackAbility = weapon.ability ?? "STR";
@@ -275,6 +287,8 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       roll: { ...attackRoll, total: attackTotal },
       critical: criticalMiss ? "miss" : undefined,
       advantageState,
+      position: position ?? "risky",
+      effectLevel: effectLevel ?? "standard",
     };
   }
 
@@ -291,7 +305,10 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   const originalDamage = baseDamage;
   baseDamage = Math.floor(baseDamage * damageMultiplierInfo.multiplier);
 
-  // Build damage modification info if applicable
+  // Build damage modification info if applicable. Uses pre-effect
+  // baseline so the resistance/vulnerability story stays clean — the
+  // effect multiplier is a separate axis ("how hard did it land")
+  // tracked via `effectLevel` on the result.
   let damageModification: DamageModification | undefined;
   if (damageMultiplierInfo.reason) {
     damageModification = {
@@ -302,9 +319,12 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     };
   }
 
-  // Handle partial hit (graze damage from rules.damage.grazeMultiplier)
+  // Handle partial hit (graze damage from rules.damage.grazeMultiplier).
+  // Effect multiplier scales the graze too — a "great" graze still
+  // bites, a "limited" graze can round to zero on small numbers.
   if (outcome === "partial") {
-    const grazeDamage = Math.floor(baseDamage * rules.rules.mechanics.damage.grazeMultiplier);
+    const baseGraze = Math.floor(baseDamage * rules.rules.mechanics.damage.grazeMultiplier);
+    const grazeDamage = Math.floor(baseGraze * effectMultiplier);
     const defenderHpRemaining = defender.hp.current - grazeDamage;
 
     return {
@@ -315,11 +335,15 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       defenderHpRemaining,
       advantageState,
       damageModification,
+      position: position ?? "risky",
+      effectLevel: effectLevel ?? "standard",
     };
   }
 
-  // Full hit (success or critical success)
-  const finalDamage = baseDamage;
+  // Full hit (success or critical success). Effect multiplier applies
+  // last so it scales the final delivered impact, including crit
+  // multiplier and any resistance/vulnerability adjustment.
+  const finalDamage = Math.floor(baseDamage * effectMultiplier);
   const defenderHpRemaining = defender.hp.current - finalDamage;
 
   return {
@@ -331,5 +355,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     defenderHpRemaining,
     advantageState,
     damageModification,
+    position: position ?? "risky",
+    effectLevel: effectLevel ?? "standard",
   };
 }
