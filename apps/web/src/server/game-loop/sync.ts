@@ -25,6 +25,8 @@ interface RawCharacter {
   hp?: { current?: number; max?: number } | number;
   maxHp?: number;
   conditions?: Array<{ name: string } | string>;
+  stress?: { current: number; max: number };
+  trauma?: Array<{ id: string; name: string; description?: string; acquiredAt?: string } | string>;
   hidden?: boolean;
 }
 
@@ -86,6 +88,27 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
     const allCharacters = Object.values(state.characters ?? {});
     const characters = allCharacters.map((char) => {
       const hpValue = typeof char.hp === "object" ? char.hp : { current: char.hp, max: char.maxHp };
+      // Stress + trauma flow through to the HUD via `character.stress`
+      // and `character.trauma`. Without this, the snapshot's optional
+      // fields are always undefined and the StressBar / TraumaBadge
+      // wiring in HudBar / PartyPanel never renders.
+      const stress =
+        char.stress && typeof char.stress.current === "number"
+          ? { current: char.stress.current, max: char.stress.max ?? 9 }
+          : undefined;
+      const trauma =
+        Array.isArray(char.trauma) && char.trauma.length > 0
+          ? char.trauma.map((t) =>
+              typeof t === "string"
+                ? { id: t, name: t, description: "", acquiredAt: "" }
+                : {
+                    id: t.id,
+                    name: t.name,
+                    description: t.description ?? "",
+                    acquiredAt: t.acquiredAt ?? "",
+                  }
+            )
+          : undefined;
       return {
         id: char.id,
         name: char.name,
@@ -93,6 +116,8 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
         maxHp: hpValue?.max ?? char.maxHp ?? 10,
         conditions: (char.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
         isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
+        ...(stress ? { stress } : {}),
+        ...(trauma ? { trauma } : {}),
       };
     });
 
