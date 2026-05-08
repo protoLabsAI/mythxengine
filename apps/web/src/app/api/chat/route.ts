@@ -32,7 +32,11 @@ import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
-import { createSqliteToolContext, getActManager } from "@/lib/sqlite-tool-context";
+import {
+  createSqliteToolContext,
+  getActManager,
+  getStoryPageManager,
+} from "@/lib/sqlite-tool-context";
 import {
   buildSystemPromptParts,
   detectGamePhase,
@@ -388,46 +392,42 @@ export async function POST(req: Request) {
       }
     }
 
-    // Get current act message count for scene transition nudge,
-    // and the most recent closed-act summaries for the "Previously" block.
-    // The chat history visible to the model is just the active act, so
-    // without these summaries the model loses narrative memory at every
-    // act break.
+    // Get current act message count for the scene-transition nudge, and
+    // load all complete story pages — the canonical history-summary
+    // unit. The chat history visible to the model is just the active
+    // act, so without pages the model loses narrative memory at every
+    // act break. `listCompleteForSession` filters out pending/failed
+    // pages so they never enter the prompt.
     let actMessageCount: number | undefined;
     let activeActNumber: number | undefined;
-    let priorActs: Array<{
+    let storyPages: Array<{
+      pageNumber: number;
       actNumber: number;
       title?: string;
-      summary?: string;
+      text: string;
       keyEvents?: string[];
-      summaryStatus: "none" | "pending" | "complete" | "failed";
     }> = [];
     try {
       const actManager = getActManager();
-      const [activeAct, allSummaries] = await Promise.all([
-        actManager.getActiveAct(sessionId),
-        actManager.getActSummaries(sessionId),
-      ]);
+      const activeAct = await actManager.getActiveAct(sessionId);
       actMessageCount = activeAct?.messageCount;
       activeActNumber = activeAct?.actNumber;
-      // Recent closed acts only, oldest-to-newest, capped at 5.
-      // Sort explicitly by actNumber rather than relying on storage-layer
-      // ordering — keeps the slice correct even if ActManager's query
-      // ordering changes.
-      priorActs = allSummaries
-        .filter((a) => a.status === "closed")
-        .sort((a, b) => b.actNumber - a.actNumber)
-        .slice(0, 5)
-        .reverse()
-        .map((a) => ({
-          actNumber: a.actNumber,
-          title: a.title,
-          summary: a.summary,
-          keyEvents: a.keyEvents,
-          summaryStatus: a.summaryStatus,
-        }));
     } catch {
-      // Act system not initialized — no nudge, no priors
+      // Act system not initialized — no nudge.
+    }
+    try {
+      const pageManager = getStoryPageManager();
+      const pages = await pageManager.listCompleteForSession(sessionId);
+      storyPages = pages.map((p) => ({
+        pageNumber: p.pageNumber,
+        actNumber: p.actNumber,
+        title: p.title,
+        text: p.text,
+        keyEvents: p.keyEvents,
+      }));
+    } catch (err) {
+      // Page system not initialized for this session — render without history.
+      console.warn("[/api/chat] story-page load failed:", err);
     }
 
     // Extract pacing state from session snapshot
@@ -458,7 +458,7 @@ export async function POST(req: Request) {
       aiCompanions,
       companionStates,
       pacingState,
-      priorActs,
+      storyPages,
     });
 
     // Opening shot override: first gameplay message must start with frame_scene.
