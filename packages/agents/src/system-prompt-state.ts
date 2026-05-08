@@ -125,8 +125,22 @@ function buildPacingState(opts: BuildSystemPromptOptions): string {
   return block;
 }
 
+/**
+ * Soft threshold (in messages) past which the scene-transition nudge fires.
+ * Pairs with the chat route's auto-act-break thresholds (~25 soft, 37 hard) —
+ * we want the nudge to appear before the hard cap so the GM has time to
+ * land a `frame_scene` instead of getting auto-broken mid-beat.
+ */
+const SCENE_TRANSITION_NUDGE_THRESHOLD = 40;
+
 function buildSceneTransitionNudge(opts: BuildSystemPromptOptions): string {
-  if (!opts.actMessageCount || opts.actMessageCount <= 40 || opts.phase !== "gameplay") return "";
+  if (
+    !opts.actMessageCount ||
+    opts.actMessageCount <= SCENE_TRANSITION_NUDGE_THRESHOLD ||
+    opts.phase !== "gameplay"
+  ) {
+    return "";
+  }
 
   let block = "**Scene Pacing Note:** The current scene has been running for a while. ";
   block +=

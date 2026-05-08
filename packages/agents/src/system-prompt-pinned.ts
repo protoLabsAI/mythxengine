@@ -127,13 +127,13 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // already covered by system.md + phase-gameplay.md + action-rendering.md.
 
   if (phase === "gameplay") {
-    const actionRenderingPrompt = await getRawPrompt("RPG MCP Action Rendering");
+    const actionRenderingPrompt = await getRawPrompt(PromptName.ActionRendering);
     pinned += "\n\n---\n\n" + actionRenderingPrompt;
 
-    const playerInteractionPrompt = await getRawPrompt("RPG MCP Player Interaction");
+    const playerInteractionPrompt = await getRawPrompt(PromptName.PlayerInteraction);
     pinned += "\n\n---\n\n" + playerInteractionPrompt;
 
-    const engineFlowsPrompt = await getRawPrompt("RPG MCP Engine Flows");
+    const engineFlowsPrompt = await getRawPrompt(PromptName.EngineFlows);
     pinned += "\n\n---\n\n" + engineFlowsPrompt;
   }
 
@@ -143,6 +143,8 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   }
 
   if (phase === "gameplay" && opts.playMode === "auto") {
+    // No PromptName enum entry for Auto Mode yet — keep the raw string until
+    // it gets generated. Other gameplay-only prompts above use the enum.
     const autoModePrompt = await getRawPrompt("RPG MCP Auto Mode");
     pinned += "\n\n---\n\n" + autoModePrompt;
   }
@@ -153,7 +155,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   }
 
   if (phase === "gameplay") {
-    const imageGenPrompt = await getRawPrompt("RPG MCP Image Generation");
+    const imageGenPrompt = await getRawPrompt(PromptName.ImageGeneration);
     pinned += "\n\n---\n\n" + imageGenPrompt;
   }
 
