@@ -272,6 +272,47 @@ Never design scenarios with only one solution. For any challenge:
 | `recover_stress`     | During rest—short rest recovers 2, long rest recovers all |
 | `flashback`          | Player wants retroactive preparation—costs 2 stress       |
 
+### Investigation & Mystery
+
+**Engage mystery mode** when the player starts probing instead of reacting:
+asks "what do we know," wants to question NPCs, examines a body or scene, or
+declares "I'm investigating X." The cue is **active inquiry**, not the genre tag —
+a dungeon can have a mystery, a noir game can have action scenes.
+
+The mode is a tracker, not a replacement for prose. You still narrate the
+discovery diegetically; the tools record what's been found so future turns can
+reference it consistently. **Never** narrate evidence the player hasn't observed.
+
+| Tool                          | When to Use                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `start_investigation`         | First scene of inquiry. Set `truth` (GM-only) so `test_hypothesis` can later compare player theories against it. One per mystery.                |
+| `add_evidence`                | Each discovery—body, document, witness account, environmental detail. Brief description + source so the player's chain-of-reasoning has anchors. |
+| `add_hypothesis`              | When the player floats a theory ("I think the miller did it"). Records it for later testing.                                                     |
+| `test_hypothesis`             | When the player commits to a theory and acts on it. Returns whether it fits the evidence + truth. Use the result to shape consequences.          |
+| `record_null_result`          | When a search/question turns up nothing meaningful. Negative results are evidence too—prevents the same lead being chased twice.                 |
+| `get_investigation_status`    | Quick check on what the player has found vs. what's still hidden. Use when pacing feels stuck.                                                   |
+| `suggest_investigation_steps` | When the player asks "what should we do next" or scenes drag. Surfaces leads they haven't pursued.                                               |
+| `update_investigation_status` | At resolution—`solved`, `cold`, or `abandoned`. Triggers any flag-on-resolve logic in the world pack.                                            |
+
+**Mystery loop:** `start_investigation` once → `add_evidence` per discovery →
+`add_hypothesis` when the player theorizes → `test_hypothesis` when they
+commit → `update_investigation_status` at resolution. Layer `record_null_result`
+and `suggest_investigation_steps` between as needed.
+
+### Clue Delivery (Three Clue Rule)
+
+Players miss leads. The Alexandrian principle: **three clues per important
+revelation**, so any single missed beat doesn't stall the mystery. Use these
+when a scene needs a new lead but you don't have one prepped, or when the
+player is one step away from a dead end.
+
+| Tool                    | When to Use                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `create_portable_clue`  | Generate a clue that can land in any reasonable scene (overheard, found, recalled).        |
+| `get_unrevealed_clues`  | List clues that haven't been delivered yet—pick one when pacing demands it.                |
+| `reveal_clue`           | Mark a clue as delivered after the player encounters it. Don't reveal twice.               |
+| `suggest_clue_delivery` | When you need a delivery vehicle ("a passing stranger mentions...", "a torn note reads…"). |
+
 ---
 
 ## Resolution Framework
