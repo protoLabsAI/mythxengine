@@ -221,12 +221,16 @@ function tableTurns(a: RunSummary, b: RunSummary): string {
   for (let i = 0; i < maxTurns; i++) {
     const ta = a.turns[i];
     const tb = b.turns[i];
+    // `!== undefined` lets `null` slip through, then `.toFixed()` /
+    // template coercion on a non-number throws or prints "null". Use
+    // explicit `typeof === "number"` guards — Langfuse fills usage
+    // fields opportunistically so any of these can be missing or null.
     const tokIn = (t?: TurnFile) =>
-      t?.trace?.tokensIn !== undefined ? `${t.trace.tokensIn}` : "—";
+      typeof t?.trace?.tokensIn === "number" ? `${t.trace.tokensIn}` : "—";
     const tokOut = (t?: TurnFile) =>
-      t?.trace?.tokensOut !== undefined ? `${t.trace.tokensOut}` : "—";
+      typeof t?.trace?.tokensOut === "number" ? `${t.trace.tokensOut}` : "—";
     const cost = (t?: TurnFile) =>
-      t?.trace?.totalCost !== undefined ? `$${t.trace.totalCost.toFixed(4)}` : "—";
+      typeof t?.trace?.totalCost === "number" ? `$${t.trace.totalCost.toFixed(4)}` : "—";
     const cells = [
       pad(ta?.turnNumber ?? tb?.turnNumber ?? `${i + 1}`, 5),
       pad(ta ? `${Math.round((ta.durationMs ?? 0) / 1000)}s` : "—", 10),
