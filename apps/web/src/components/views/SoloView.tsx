@@ -83,7 +83,13 @@ export function SoloView({
 
         <GameLogDrawer
           defaultOpen={false}
-          partyContent={<PartyPanel partyMembers={partyMembers} sessionId={sessionId} />}
+          partyContent={
+            <PartyPanel
+              currentCharacter={myCharacter}
+              partyMembers={partyMembers}
+              sessionId={sessionId}
+            />
+          }
         >
           <GameEventFeed sessionId={sessionId} />
           <ToolActivityLog messages={messages} />

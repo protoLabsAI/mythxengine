@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { StressBarCompact } from "./StressBar";
+import { TraumaBadge } from "./TraumaBadge";
 import { DeadlineTracker } from "./DeadlineTracker";
 import type { CharacterSnapshot, DeadlineSnapshot, TimeSnapshot } from "@mythxengine/types";
 
@@ -72,6 +73,12 @@ export function HudBar({ character, time, location, deadlines, className }: HudB
                   </span>
                 ))}
               </div>
+            </>
+          )}
+          {character.trauma && character.trauma.length > 0 && (
+            <>
+              <HudDivider />
+              <TraumaBadge trauma={character.trauma} compact />
             </>
           )}
         </div>
