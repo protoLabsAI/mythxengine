@@ -62,6 +62,33 @@ export function useSessionIdentity(sessionId: string): SessionIdentityState {
         }
       }
 
+      // Host claim fallback — for sessions created on this machine
+      // outside the normal browser flow (e.g. via the chat harness,
+      // or in another browser whose cookies didn't carry over). The
+      // server picks the first human player and mints a cookie.
+      // Multiplayer being deferred makes this safe; tighten when it
+      // returns. Only attempt this if the session has at least one
+      // human player — otherwise the call 404s and we'd flap.
+      try {
+        const res = await fetch(`/api/sessions/${sessionId}/token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "",
+        });
+        if (res.ok) {
+          const identityRes = await fetch("/api/session-identity");
+          if (identityRes.ok) {
+            const data = await identityRes.json();
+            if (data.sessionId === sessionId && !cancelled) {
+              setState(SessionIdentitySchema.parse(data));
+              return;
+            }
+          }
+        }
+      } catch {
+        // Host-claim failed — fall through to unauthenticated.
+      }
+
       if (!cancelled) setState("unauthenticated");
     }
 
