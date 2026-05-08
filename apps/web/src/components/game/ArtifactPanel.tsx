@@ -52,6 +52,13 @@ export interface ArtifactPanelProps {
    * Used by GameLoopView.
    */
   gameStateMode?: boolean;
+  /**
+   * When true, render only the inner content (no PixelWindow wrapper). For
+   * embedding inside an already-framed container — e.g. the
+   * GameLogDrawer's VISUAL tab, which wraps its content in its own
+   * PixelWindow and would otherwise nest two frames.
+   */
+  bare?: boolean;
   /** Additional CSS classes */
   className?: string;
 }
@@ -199,6 +206,7 @@ function InventorySection({
 export function ArtifactPanel({
   messages = [],
   gameStateMode = false,
+  bare = false,
   className,
 }: ArtifactPanelProps) {
   const { state } = useGameState();
@@ -252,105 +260,120 @@ export function ArtifactPanel({
   const hasAnyContent =
     portrait || sceneImage || recentDiceRolls.length > 0 || recentInventoryChanges.length > 0;
 
+  // Inner content — used both inside the PixelWindow wrapper and bare.
+  // ScrollArea + spacing layout stays the same; only the outer chrome
+  // differs. `bare` callers (e.g. the GameLogDrawer VISUAL tab) supply
+  // their own scroll container, so we drop the ScrollArea there.
+  const inner = (
+    <div className="flex flex-col h-full min-h-0">
+      <div className="space-y-4 pb-2 px-2">
+        {!hasAnyContent ? (
+          // Empty state — show placeholders
+          <>
+            <div>
+              <SectionHeader label="Character" />
+              <PortraitPlaceholder />
+            </div>
+            {gameStateMode && (
+              <div>
+                <SectionHeader label="Scene" />
+                <ScenePlaceholder />
+              </div>
+            )}
+            <div>
+              <SectionHeader label="Map" />
+              <MiniMapPlaceholder />
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Portrait */}
+            {portrait ? (
+              <div>
+                <SectionHeader label="Character" />
+                <ImageCard
+                  imageUrl={portrait.imageUrl}
+                  caption={portrait.caption}
+                  entityName={portrait.entityName}
+                  imageType="portrait"
+                  status="complete"
+                  className="my-0"
+                />
+              </div>
+            ) : (
+              <div>
+                <SectionHeader label="Character" />
+                <PortraitPlaceholder />
+              </div>
+            )}
+
+            {/* Scene Image */}
+            {sceneImage ? (
+              <div>
+                <SectionHeader label="Scene" />
+                <ImageCard
+                  imageUrl={sceneImage.imageUrl}
+                  caption={sceneImage.caption}
+                  entityName={sceneImage.entityName}
+                  imageType="scene"
+                  status="complete"
+                  className="my-0"
+                />
+              </div>
+            ) : gameStateMode ? (
+              <div>
+                <SectionHeader label="Scene" />
+                <ScenePlaceholder />
+              </div>
+            ) : null}
+
+            {/* Recent Dice Rolls */}
+            {recentDiceRolls.length > 0 && (
+              <div>
+                <SectionHeader label="Recent Rolls" />
+                <div className="space-y-1">
+                  {recentDiceRolls.map((roll, i) => (
+                    <DiceRollCard
+                      key={i}
+                      expression={roll.expression}
+                      rolls={roll.rolls}
+                      total={roll.total}
+                      critical={roll.critical}
+                      status="complete"
+                      className="my-0 w-full"
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Inventory Changes */}
+            <InventorySection changes={recentInventoryChanges} />
+
+            {/* Mini-map placeholder */}
+            <div>
+              <SectionHeader label="Map" />
+              <MiniMapPlaceholder />
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  if (bare) {
+    return (
+      <ScrollArea variant="pixel" className={cn("h-full", className)}>
+        {inner}
+      </ScrollArea>
+    );
+  }
+
   return (
     <PixelWindow title="Artifacts" fillContent className={cn("h-full", className)}>
-      {/* Inner flex-col wrapper for proper layout within PixelWindow fillContent */}
-      <div className="flex flex-col h-full min-h-0">
-        <ScrollArea variant="pixel" className="flex-1 min-h-0">
-          <div className="space-y-4 pb-2">
-            {!hasAnyContent ? (
-              // Empty state — show placeholders
-              <>
-                <div>
-                  <SectionHeader label="Character" />
-                  <PortraitPlaceholder />
-                </div>
-                {gameStateMode && (
-                  <div>
-                    <SectionHeader label="Scene" />
-                    <ScenePlaceholder />
-                  </div>
-                )}
-                <div>
-                  <SectionHeader label="Map" />
-                  <MiniMapPlaceholder />
-                </div>
-              </>
-            ) : (
-              <>
-                {/* Portrait */}
-                {portrait ? (
-                  <div>
-                    <SectionHeader label="Character" />
-                    <ImageCard
-                      imageUrl={portrait.imageUrl}
-                      caption={portrait.caption}
-                      entityName={portrait.entityName}
-                      imageType="portrait"
-                      status="complete"
-                      className="my-0"
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <SectionHeader label="Character" />
-                    <PortraitPlaceholder />
-                  </div>
-                )}
-
-                {/* Scene Image */}
-                {sceneImage ? (
-                  <div>
-                    <SectionHeader label="Scene" />
-                    <ImageCard
-                      imageUrl={sceneImage.imageUrl}
-                      caption={sceneImage.caption}
-                      entityName={sceneImage.entityName}
-                      imageType="scene"
-                      status="complete"
-                      className="my-0"
-                    />
-                  </div>
-                ) : gameStateMode ? (
-                  <div>
-                    <SectionHeader label="Scene" />
-                    <ScenePlaceholder />
-                  </div>
-                ) : null}
-
-                {/* Recent Dice Rolls */}
-                {recentDiceRolls.length > 0 && (
-                  <div>
-                    <SectionHeader label="Recent Rolls" />
-                    <div className="space-y-1">
-                      {recentDiceRolls.map((roll, i) => (
-                        <DiceRollCard
-                          key={i}
-                          expression={roll.expression}
-                          rolls={roll.rolls}
-                          total={roll.total}
-                          critical={roll.critical}
-                          status="complete"
-                          className="my-0 w-full"
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Inventory Changes */}
-                <InventorySection changes={recentInventoryChanges} />
-
-                {/* Mini-map placeholder */}
-                <div>
-                  <SectionHeader label="Map" />
-                  <MiniMapPlaceholder />
-                </div>
-              </>
-            )}
-          </div>
-        </ScrollArea>
-      </div>
+      <ScrollArea variant="pixel" className="flex-1 min-h-0">
+        {inner}
+      </ScrollArea>
     </PixelWindow>
   );
 }

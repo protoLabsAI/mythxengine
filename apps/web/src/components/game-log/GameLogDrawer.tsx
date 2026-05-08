@@ -6,7 +6,7 @@ import { PixelMotion } from "@mythxengine/mythx-theme/motion";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
-type DrawerTab = "log" | "party" | "quests";
+type DrawerTab = "log" | "party" | "quests" | "visual";
 
 export interface GameLogDrawerProps {
   /** Game log content (typically GameEventFeed) */
@@ -15,6 +15,8 @@ export interface GameLogDrawerProps {
   partyContent?: React.ReactNode;
   /** Quests tab content (active clocks + deadlines) */
   questsContent?: React.ReactNode;
+  /** Visual tab content (typically ArtifactPanel — portrait, scene, recent rolls). */
+  visualContent?: React.ReactNode;
   /** Initial open state */
   defaultOpen?: boolean;
   /** Controlled open state */
@@ -36,6 +38,7 @@ export function GameLogDrawer({
   children,
   partyContent,
   questsContent,
+  visualContent,
   defaultOpen = false,
   open: controlledOpen,
   onOpenChange,
@@ -101,6 +104,11 @@ export function GameLogDrawer({
           active={isOpen && activeTab === "quests"}
           onClick={() => handleTabClick("quests")}
         />
+        <TabButton
+          label="VISUAL"
+          active={isOpen && activeTab === "visual"}
+          onClick={() => handleTabClick("visual")}
+        />
       </div>
 
       {/* ── Content area (visible when open) ───────────────── */}
@@ -118,6 +126,7 @@ export function GameLogDrawer({
               {activeTab === "log" && children}
               {activeTab === "party" && partyContent}
               {activeTab === "quests" && questsContent}
+              {activeTab === "visual" && visualContent}
             </ScrollArea>
           </PixelWindow>
         </PixelMotion>

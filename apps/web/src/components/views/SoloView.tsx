@@ -6,6 +6,7 @@ import { useGameState } from "@/contexts/GameStateContext";
 import { HudBar } from "@/components/game/HudBar";
 import { PartyPanel } from "@/components/game/PartyPanel";
 import { QuestsPanel } from "@/components/game/QuestsPanel";
+import { ArtifactPanel } from "@/components/game/ArtifactPanel";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { ToolActivityLog } from "@/components/game-events/ToolActivityLog";
@@ -92,6 +93,7 @@ export function SoloView({
             />
           }
           questsContent={<QuestsPanel clocks={clocks} deadlines={deadlines} />}
+          visualContent={<ArtifactPanel messages={messages} bare />}
         >
           <GameEventFeed sessionId={sessionId} />
           <ToolActivityLog messages={messages} />
