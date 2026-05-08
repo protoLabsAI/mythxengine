@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
+import { StressBarCompact } from "./StressBar";
 import type { CharacterSnapshot, TimeSnapshot } from "@mythxengine/types";
 
 export interface HudBarProps {
@@ -42,6 +43,16 @@ export function HudBar({ character, time, location, className }: HudBarProps) {
           <span className={cn(typo.secondary, "whitespace-nowrap text-[var(--foreground-muted)]")}>
             {character.hp}/{character.maxHp}
           </span>
+          {character.stress && (
+            <>
+              <HudDivider />
+              <StressBarCompact
+                current={character.stress.current}
+                max={character.stress.max}
+                className="w-14"
+              />
+            </>
+          )}
           {character.conditions && character.conditions.length > 0 && (
             <>
               <HudDivider />
