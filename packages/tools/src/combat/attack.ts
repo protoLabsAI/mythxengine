@@ -265,23 +265,30 @@ export const attackTool = defineSharedTool({
       effectLevel: input.effectLevel,
     });
 
-    // Apply damage based on outcome
-    // Full damage on success/critical_success
+    // Apply damage based on outcome. `appliedDamage` is what the
+    // defender actually lost — the rolled `result.damage` clamped at
+    // the defender's current HP. This is the load-bearing value for
+    // both DAMAGE_DEALT events and the envelope's state_delta:
+    // consumers expect "how much HP did the defender lose" (and would
+    // over-deduct when overkill happens if we leaked the rolled damage
+    // through). The rolled value still lives on `result.damage` /
+    // `result.grazeDamage` for narration if anyone wants it.
+    const hpBefore = defender.hp.current;
     if (result.hit && result.damage !== undefined) {
       defender.hp.current = Math.max(0, defender.hp.current - result.damage);
     }
-    // Graze damage on partial
     if (result.outcome === "partial" && result.grazeDamage !== undefined) {
       defender.hp.current = Math.max(0, defender.hp.current - result.grazeDamage);
     }
+    const appliedDamage = hpBefore - defender.hp.current;
 
     // Update RNG state
     session.rng = rng.getState();
     await ctx.sessions.save(session);
 
-    // Emit damage event if damage was dealt (full hit or graze)
-    const damageDealt = result.damage ?? result.grazeDamage;
-    if (damageDealt !== undefined && damageDealt > 0) {
+    // Emit damage event if damage was applied (full hit or graze)
+    const damageDealt = appliedDamage > 0 ? appliedDamage : 0;
+    if (damageDealt > 0) {
       emitCombatEvent(
         ctx.eventBus,
         input.sessionId,
@@ -384,7 +391,7 @@ export const attackTool = defineSharedTool({
 
     const stateDelta: AttackStateDelta = {
       rng_advanced: true,
-      hp_delta: damageDealt && damageDealt > 0 ? -damageDealt : 0,
+      hp_delta: damageDealt > 0 ? -damageDealt : 0,
       defender_defeated: defeated,
     };
     if (clocksTicked) {
