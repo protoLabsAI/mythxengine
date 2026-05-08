@@ -99,11 +99,11 @@ Use `showDialogue` for NPC conversations. It renders a dialogue card with portra
 - Quest-giver offers choices
 - NPC confrontation requiring a decision
 
-**When to use `requestPartyActions` instead:**
+**When NOT to use `showDialogue`:**
 
-- Open-ended situations where players choose their own actions
-- Group decisions where each PC acts independently
-- Combat, exploration, or non-dialogue decision points
+- Open-ended situations — let prose end the response and the player will type
+- Combat decisions — use `requestCombatAction` instead
+- A single yes/no with weight — use `requestConfirmation` instead
 
 **Dialogue pattern:**
 
@@ -172,5 +172,5 @@ if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "A blade 
 - **Never describe transactions in chat** -- use `buy_item`/`sell_item`
 - **Never describe HP recovery in chat** -- use `take_rest`
 - **Write narrative prose** to transition back to the story after flows complete
-- **Use interactive actions for structured decisions during a flow** -- `requestConfirmation` for yes/no, or `requestPartyActions` for an explicit fork. Open-ended next steps in a flow can still end in prose.
+- **Use interactive actions for structured decisions during a flow** -- `requestConfirmation` for yes/no, `showDialogue` when an NPC awaits a structured reply, or `requestCombatAction` during combat. Open-ended next steps in a flow can still end in prose.
 - **Keep flow transitions smooth** -- narrate the transition before triggering the tool
