@@ -5,6 +5,7 @@ import type { UIMessage, ChatStatus } from "ai";
 import { useGameState } from "@/contexts/GameStateContext";
 import { HudBar } from "@/components/game/HudBar";
 import { PartyPanel } from "@/components/game/PartyPanel";
+import { QuestsPanel } from "@/components/game/QuestsPanel";
 import { GameLogDrawer } from "@/components/game-log";
 import { GameEventFeed } from "@/components/game-events/GameEventFeed";
 import { ToolActivityLog } from "@/components/game-events/ToolActivityLog";
@@ -49,7 +50,7 @@ export function SoloView({
   readOnly,
 }: SoloViewProps) {
   const { state, getCharacter } = useGameState();
-  const { combat, time, deadlines } = state;
+  const { combat, time, deadlines, clocks } = state;
   const myCharacter = getCharacter(characterId);
   const isMyTurn = Boolean(combat?.active && combat.currentTurnId === characterId);
   const partyMembers = state.characters.filter((c) => c.id !== characterId);
@@ -90,6 +91,7 @@ export function SoloView({
               sessionId={sessionId}
             />
           }
+          questsContent={<QuestsPanel clocks={clocks} deadlines={deadlines} />}
         >
           <GameEventFeed sessionId={sessionId} />
           <ToolActivityLog messages={messages} />
