@@ -11,7 +11,7 @@
  *   - system-prompt-snapshot.ts   — formatSessionSnapshot + injection helpers
  *   - system-prompt-pinned.ts     — buildPinnedSlab (static, cacheable)
  *   - system-prompt-state.ts      — buildStateSlab (per-turn always-included)
- *   - system-prompt-history.ts    — buildHistorySlab (compressible: priorActs / storyPages)
+ *   - system-prompt-history.ts    — buildHistorySlab (compressible: storyPages)
  *   - system-prompt.ts            — orchestrator + public API
  */
 
@@ -23,14 +23,6 @@ export declare function detectGamePhase(
   session: { characters: Record<string, unknown> } | null,
   worldPackId?: string
 ): DetectedGamePhase;
-
-export interface PriorAct {
-  actNumber: number;
-  title?: string;
-  summary?: string;
-  keyEvents?: string[];
-  summaryStatus: "none" | "pending" | "complete" | "failed";
-}
 
 export interface StoryPage {
   pageNumber: number;
@@ -84,7 +76,6 @@ export interface BuildSystemPromptOptions {
     perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
     sceneBeatCount: number;
   } | null;
-  priorActs?: PriorAct[];
   storyPages?: StoryPage[];
 }
 

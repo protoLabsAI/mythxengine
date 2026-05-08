@@ -24,27 +24,20 @@ export type GamePhase = "session-selection" | "world-creation" | "gameplay";
  */
 export type DetectedGamePhase = Exclude<GamePhase, "character-creation">;
 
-/** Closed-act summary, used for the "Previously" history block. */
-export interface PriorAct {
-  actNumber: number;
-  title?: string;
-  summary?: string;
-  keyEvents?: string[];
-  summaryStatus: "none" | "pending" | "complete" | "failed";
-}
-
 /**
  * Story page — narrator-voice summary of a window of turns within an act.
  *
- * Phase B of the context-compaction rollout (#439) — once Phase B lands,
- * `storyPages` will replace `priorActs` as the compressible history slot.
- * The shape is parallel to PriorAct on purpose so the renderer is the
- * same; the difference is granularity (a page is ~8 turns, an act is
- * many pages).
+ * The compressible-history unit of the system prompt. Pages are the only
+ * historical-summary source the prompt consumes — the historic
+ * `priorActs` (closed-act summaries) was deleted as part of greenfield
+ * cleanup once pages went live.
  *
- * `pageNumber` is 1-indexed within the session. `actNumber` is the
- * containing act, so a session with 3 acts and 8 pages-per-act has
- * pageNumber 1..24 and actNumber 1..3.
+ * `pageNumber` is 1-indexed within the session, monotonic across acts.
+ * `actNumber` is the containing act — a session with 3 acts and 8
+ * pages-per-act has pageNumber 1..24 and actNumber 1..3.
+ *
+ * Caller should pass complete pages only (no pending/failed). The
+ * `StoryPageManager.listCompleteForSession` query already filters.
  */
 export interface StoryPage {
   pageNumber: number;
@@ -104,22 +97,13 @@ export interface BuildSystemPromptOptions {
     sceneBeatCount: number;
   } | null;
   /**
-   * Recently-closed act summaries (most recent last). Injected as a
-   * "Previously…" block so the GM has narrative memory across act
-   * boundaries — the chat message history resets when an act closes,
-   * but the summary persists in storage and can re-enter context here.
+   * Story pages — compressed turn-window summaries that flow into the
+   * "Story so far" history block. Sole source of historical narrative
+   * memory injected into the prompt; closed-act summaries were retired
+   * in favor of finer-grained pages.
    *
-   * Caller should pass the most recent 3-5 closed acts with
-   * `summaryStatus === "complete"`. Pending / failed summaries are
-   * skipped at render time.
-   */
-  priorActs?: PriorAct[];
-  /**
-   * Story pages — compressed turn windows within active or closed acts.
-   *
-   * Phase B slot (#439). When non-empty, the renderer prefers pages over
-   * `priorActs` since pages are finer-grained. Empty / undefined falls
-   * back to act summaries (the existing behavior).
+   * Caller should pass complete pages oldest-first. Empty/undefined
+   * means no history block renders.
    */
   storyPages?: StoryPage[];
 }

@@ -38,7 +38,6 @@ import type {
   BuildSystemPromptOptions,
   DetectedGamePhase,
   GamePhase,
-  PriorAct,
   StoryPage,
   SystemPromptParts,
 } from "./system-prompt-types.js";
@@ -50,7 +49,6 @@ export type {
   BuildSystemPromptOptions,
   DetectedGamePhase,
   GamePhase,
-  PriorAct,
   StoryPage,
   SystemPromptParts,
 };
