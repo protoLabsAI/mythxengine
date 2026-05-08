@@ -20,6 +20,7 @@
     "bundle:gen": "tsx scripts/generate-bundled-packs.ts",
     "chat:turn": "tsx scripts/chat-harness.ts turn",
     "chat:trace": "tsx scripts/chat-harness.ts trace",
+    "chat:regression": "tsx scripts/chat-harness.ts regression",
     "engine:stress": "tsx scripts/engine-stress.ts"
   },
   "devDependencies": {
