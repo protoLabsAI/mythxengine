@@ -494,7 +494,7 @@ export async function POST(req: Request) {
       dynamicTail +=
         "## RIGHT NOW: Open the Adventure\n\n" +
         "The player just said START. Your very next output is a `frame_scene` tool call — not text, not narration, not explanation. Just the tool call.\n\n" +
-        "After `frame_scene` completes: write 2-3 sentences of atmosphere, then call `requestPartyActions`.\n\n" +
+        "After `frame_scene` completes: write 2-3 sentences of atmosphere dropping the player into the action, then **end with open prose** so they can type their first move freely. No structured fork tools on this opening — let the player drive.\n\n" +
         "DO NOT WRITE ANY TEXT BEFORE CALLING frame_scene.";
     }
 

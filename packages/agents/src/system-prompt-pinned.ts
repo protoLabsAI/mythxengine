@@ -54,15 +54,12 @@ async function loadToneGuidance(tone: string | null): Promise<string | null> {
 }
 
 function buildPartyRoster(opts: BuildSystemPromptOptions): string {
-  // Solo-only — multiplayer was removed. The roster lists the human
-  // player's PC plus any AI companions (still GM-controlled NPCs that
-  // travel with the party). We DO NOT emit `requestPartyActions`
-  // guidance here: with one human at the keyboard, that tool's
-  // structured-fork UX is overkill and forces a slow tool round-trip
-  // for every decision the player could just type. The GM falls back
-  // to open prose by default; structured tools (`showDialogue`,
-  // `requestCombatAction`, `requestConfirmation`) only when the
-  // moment genuinely needs them.
+  // Solo-only — multiplayer was removed and `requestPartyActions` is
+  // no longer in the tool catalog. The roster lists the player's PC
+  // plus any AI companions (GM-controlled NPCs that travel with the
+  // party) so the model knows who is in the scene. No anti-tool
+  // guardrails here: if the tool isn't surfaced to the model, there's
+  // nothing to talk it out of using.
   const allPlayers = [
     ...(opts.humanPlayers ?? []).map((p) => ({
       playerId: p.playerId,
@@ -80,22 +77,17 @@ function buildPartyRoster(opts: BuildSystemPromptOptions): string {
   block += "## Party Roster\n\n";
   if (allPlayers.length === 1) {
     const p = allPlayers[0];
-    block += `The player's character: **${p.characterName}** (\`${p.playerId}\`).\n\n`;
-    block += `This is a solo session — there is one human at the keyboard. End most turns with **open prose** so they can type their next move freely. Reach for structured interactive tools only when they fit:\n\n`;
-    block += `- \`showDialogue\` when an NPC speaks and the player should pick a reply\n`;
-    block += `- \`requestCombatAction\` during an active combat round\n`;
-    block += `- \`requestConfirmation\` for a single yes/no with weight\n`;
-    block += `\nNever use \`requestPartyActions\` — it's a multi-PC fork that doesn't apply here.\n`;
+    block += `The player's character: **${p.characterName}** (\`${p.playerId}\`).\n`;
   } else {
-    // Mixed solo + AI companions. Companions are GM-controlled NPCs
-    // that travel with the player; the GM narrates them, not the player.
-    block += `The player's character + AI companions traveling with them:\n\n`;
+    // Mixed: human PC + AI companions. Companions are GM-controlled
+    // NPCs traveling with the player; the GM narrates them.
+    block += `The player's character plus AI companions traveling with them:\n\n`;
     block += "| playerId | Character |\n";
     block += "|----------|-----------|\n";
     for (const p of allPlayers) {
       block += `| \`${p.playerId}\` | ${p.characterName} |\n`;
     }
-    block += `\nThis is still a solo session — only one human is typing. AI companions are NPCs you narrate alongside the player's PC. Default to **open prose**; pick structured tools (\`showDialogue\`, \`requestCombatAction\`, \`requestConfirmation\`) only when the moment fits. Don't use \`requestPartyActions\`.\n`;
+    block += `\nAI companions are NPCs you narrate alongside the player's PC.\n`;
   }
 
   return block;

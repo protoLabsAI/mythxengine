@@ -222,36 +222,14 @@ export function getClientTools(): ToolSet {
       }),
     }),
 
-    requestPartyActions: tool({
-      description:
-        "Request actions from players. Each player gets their own prompt and options via playerPrompts. Use for all decision points — party-wide, split-party, or individual moments.",
-      inputSchema: z.object({
-        prompt: z
-          .string()
-          .describe(
-            "Scene context visible to all players (shown as header above personal prompts)"
-          ),
-        playerPrompts: z
-          .array(
-            z.object({
-              playerId: z.string().describe("Player ID (from the human/AI player list)"),
-              prompt: z.string().describe("Action prompt specific to this player"),
-              options: z
-                .array(
-                  z.object({
-                    id: z.string().describe("Option identifier"),
-                    label: z.string().describe("Short option label"),
-                    description: z.string().optional(),
-                  })
-                )
-                .optional()
-                .describe("Predefined options for this player"),
-            })
-          )
-          .describe("Per-player prompts. Each listed player acts; unlisted players wait."),
-        allowFreeText: z.boolean().optional().default(true).describe("Allow custom text actions"),
-        timeoutSeconds: z.number().optional().default(60).describe("Seconds before auto-timeout"),
-      }),
-    }),
+    // requestPartyActions was the multi-PC structured-fork tool — removed
+    // alongside the multiplayer deprecation. The model never sees it
+    // anymore, which means it can't waste turns on per-player prompt
+    // cards in solo play. The downstream UI handlers in
+    // GameChatMessages.tsx and the harness auto-respond list still
+    // reference it for backward compat with old session JSONs that
+    // recorded calls before this removal; they're dead paths now and
+    // can be retired once we confirm zero new calls in production
+    // traces.
   };
 }
