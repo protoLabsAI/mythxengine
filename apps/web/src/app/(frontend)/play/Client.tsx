@@ -222,7 +222,12 @@ export function PlayClient() {
         </div>
 
         {/* Sessions (and Worlds when dev flag is on) */}
-        <div className={cn("grid grid-cols-1 gap-3 flex-1 min-h-0", flags.dev && "md:grid-cols-2")}>
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-3 flex-1 min-h-0 auto-rows-fr",
+            flags.dev && "md:grid-cols-2"
+          )}
+        >
           {/* Sessions */}
           <PixelWindow title="SESSIONS" variant="simple" fillContent>
             <ScrollArea variant="pixel" className="h-full">
