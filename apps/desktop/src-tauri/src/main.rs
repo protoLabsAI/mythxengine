@@ -160,6 +160,59 @@ fn main() {
                     })
                     .unwrap_or_default();
 
+            // Defense against orphaned sidecars from a previous run.
+            //
+            // The clean-quit path runs the ExitRequested handler at the bottom
+            // of run() which kills `state.child`. But that path doesn't fire
+            // on:
+            //   - force-quit / SIGKILL of the parent
+            //   - parent crash (panic, OOM, signal we don't catch)
+            //   - hot-swap install where the new .app is launched while the
+            //     old parent is still running and gets replaced on disk
+            //
+            // In any of those cases yesterday's `bun` keeps holding port 3571
+            // (and an open file handle on the now-deleted server bundle inode,
+            // which is why a fresh extract doesn't actually take effect — the
+            // old bun is still serving from its inode-pinned copy of the old
+            // bundle). The new launch can't bind the port and the WKWebView
+            // happily talks to the orphan, showing stale UI even though the
+            // .app on disk is the new version. This bit us reproducibly across
+            // v0.2.0 → v0.2.2 user upgrades.
+            //
+            // Fix: at startup, kill anything bound to our port. macOS-only
+            // path; we ship macOS-only today. `lsof -t -i:<port> -sTCP:LISTEN`
+            // returns the PIDs holding TCP listeners.
+            #[cfg(target_os = "macos")]
+            {
+                let lsof = std::process::Command::new("/usr/sbin/lsof")
+                    .args(["-t", "-i", &format!("tcp:{}", SERVER_PORT), "-sTCP:LISTEN"])
+                    .output();
+                if let Ok(out) = lsof {
+                    let pids = String::from_utf8_lossy(&out.stdout);
+                    for pid_str in pids.split_whitespace() {
+                        if let Ok(pid) = pid_str.parse::<i32>() {
+                            // Don't kill ourselves (paranoia — lsof shouldn't
+                            // return our pid for a port we haven't bound yet,
+                            // but the check is free and the alternative is a
+                            // self-kill loop).
+                            if pid == std::process::id() as i32 {
+                                continue;
+                            }
+                            eprintln!(
+                                "[mythx] killing orphan sidecar on port {}: pid {}",
+                                SERVER_PORT, pid
+                            );
+                            let _ = std::process::Command::new("/bin/kill")
+                                .args(["-9", &pid.to_string()])
+                                .status();
+                        }
+                    }
+                    // Brief pause so the kernel has time to release the port
+                    // before our spawn races to bind it.
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+            }
+
             // Spawn the Bun sidecar
             let bundled_packs_dir = server_root.join("bundled-packs");
             let llm_config_path = server_root.join("llm-config.json");
