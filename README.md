@@ -149,6 +149,26 @@ The AI GM agent receives player messages via CopilotKit, calls game tools to res
 @mythxengine/worlds         (depends on types)
 ```
 
+### Context compaction (story pages)
+
+Long sessions used to bloat the model's context with raw transcripts.
+The chat route now injects **story pages** — narrator-voice summaries
+of ~8-turn windows, generated in the background after each
+message-save and persisted in `story_pages`. The agent reads these
+under the "Story so far" block of the system prompt instead of
+re-reading every prior message.
+
+The system prompt is assembled from three conceptual slabs:
+
+| Slab        | What it carries                                         | Lifecycle                         |
+| ----------- | ------------------------------------------------------- | --------------------------------- |
+| **Pinned**  | Rules, templates, party roster                          | Stable per-session, prompt-cached |
+| **State**   | Pre-loaded session/world snapshot, PC internals, pacing | Per-turn, always-included         |
+| **History** | Story pages — the "Story so far" block                  | Per-turn, _compressible_          |
+
+See [`docs/context-compaction-architecture.md`](./docs/context-compaction-architecture.md)
+for the full design, component map, and operational notes.
+
 ## Game Mechanics
 
 ### Five-Tier Outcomes
