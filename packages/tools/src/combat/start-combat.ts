@@ -58,10 +58,10 @@ export const StartCombatInputSchema = z.object({
 
 export type StartCombatInput = z.infer<typeof StartCombatInputSchema>;
 
-/**
- * Output type for start_combat
- */
-export interface StartCombatOutput {
+/** Categorical outcome — drives narration tone. */
+export type StartCombatOutcome = "combat_started";
+
+export interface StartCombatResult {
   message: string;
   combatants: {
     characters: string[];
@@ -70,16 +70,41 @@ export interface StartCombatOutput {
   hint: string;
 }
 
+export interface StartCombatStateDelta {
+  combat_active: true;
+  round: number;
+  combatant_count: number;
+  inline_enemies_created: number;
+}
+
+export interface StartCombatSuggestedNext {
+  next_action: "roll_initiative";
+  hint: string;
+}
+
+export interface StartCombatEnvelope {
+  status: "ok";
+  outcome: StartCombatOutcome;
+  summary: string;
+  result: StartCombatResult;
+  state_delta: StartCombatStateDelta;
+  suggested_next: StartCombatSuggestedNext;
+}
+
+/** @deprecated Use StartCombatEnvelope. Kept as alias to ease migration. */
+export type StartCombatOutput = StartCombatEnvelope;
+
 /**
  * Start combat tool definition
  */
 export const startCombatTool = defineSharedTool({
   name: "start_combat",
-  description: "Initialize combat with characters and enemies",
+  description:
+    "Initialize combat with characters and enemies. Returns an envelope with `outcome: 'combat_started'` and a one-line `summary` as the headline; combatant lists in `result`, combat state in `state_delta`. Always follow with `roll_initiative` (also surfaced in `suggested_next.next_action`).",
   inputSchema: StartCombatInputSchema,
   emits: [EventTypes.COMBAT_STARTED],
 
-  handler: async (input, ctx): Promise<StartCombatOutput> => {
+  handler: async (input, ctx): Promise<StartCombatEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
@@ -164,13 +189,36 @@ export const startCombatTool = defineSharedTool({
       ctx.currentTurnId
     );
 
+    // Diegetic summary — character + enemy names where convenient.
+    // Names are pulled from session state since the input only carries IDs.
+    const characterNames = input.characterIds
+      .map((id) => session.characters[id]?.name ?? id)
+      .join(", ");
+    const enemyNames = allEnemyIds.map((id) => session.enemies?.[id]?.name ?? id).join(", ");
+    const summary = `Combat begins — ${characterNames} vs ${enemyNames}`;
+
     return {
-      message: `Combat started${inlineEnemyIds.length > 0 ? ` (${inlineEnemyIds.length} enemies created inline)` : ""}`,
-      combatants: {
-        characters: input.characterIds,
-        enemies: allEnemyIds,
+      status: "ok",
+      outcome: "combat_started",
+      summary,
+      result: {
+        message: `Combat started${inlineEnemyIds.length > 0 ? ` (${inlineEnemyIds.length} enemies created inline)` : ""}`,
+        combatants: {
+          characters: input.characterIds,
+          enemies: allEnemyIds,
+        },
+        hint: "Use roll_initiative to determine turn order",
       },
-      hint: "Use roll_initiative to determine turn order",
+      state_delta: {
+        combat_active: true,
+        round: 0,
+        combatant_count: allIds.length,
+        inline_enemies_created: inlineEnemyIds.length,
+      },
+      suggested_next: {
+        next_action: "roll_initiative",
+        hint: "Roll initiative to determine turn order before the first attack.",
+      },
     };
   },
 });

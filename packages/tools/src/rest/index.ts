@@ -5,7 +5,14 @@
  */
 
 export { takeRestTool } from "./take-rest.js";
-export type { TakeRestInput, TakeRestOutput } from "./take-rest.js";
+export type {
+  TakeRestInput,
+  TakeRestEnvelope,
+  TakeRestResult,
+  TakeRestStateDelta,
+  TakeRestOutcome,
+  TakeRestOutput,
+} from "./take-rest.js";
 
 import { takeRestTool } from "./take-rest.js";
 

@@ -591,14 +591,19 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
       );
     }
     case "take_rest": {
-      const results = (output.results ?? []) as CharacterRestDisplay[];
+      // take_rest returns the v2 envelope: mechanical detail in `result`,
+      // total time advanced in `state_delta.time_advanced_minutes`.
+      const result = output.result as Record<string, unknown> | undefined;
+      const stateDelta = output.state_delta as Record<string, unknown> | undefined;
+      if (!result) return null;
+      const results = (result.results ?? []) as CharacterRestDisplay[];
       return (
         <RestResultCard
-          restType={output.restType as RestResultCardProps["restType"]}
-          durationHours={output.durationHours as number}
-          timeAdvanced={output.timeAdvanced as number}
+          restType={result.restType as RestResultCardProps["restType"]}
+          durationHours={result.durationHours as number}
+          timeAdvanced={(stateDelta?.time_advanced_minutes ?? 0) as number}
           results={results}
-          message={output.message as string | undefined}
+          message={result.message as string | undefined}
         />
       );
     }
@@ -683,20 +688,22 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
     }
     case "push_roll":
     case "resist_consequence": {
-      // Both bump stress; output shape is similar but the field names
-      // differ (push uses `stress.previous/current`, resist uses
-      // `stress.current` only). Coalesce both into the card's expected
-      // before/after.
-      const stress = output.stress as
+      // Both return the v2 envelope: `state_delta.stress` carries the
+      // before/after/max/cost, `state_delta.trauma_gained` (if present)
+      // names the trauma. `result` has the per-tool mechanical block.
+      const stateDelta = output.state_delta as Record<string, unknown> | undefined;
+      const result = output.result as Record<string, unknown> | undefined;
+      const stress = stateDelta?.stress as
         | { previous?: number; current?: number; max?: number; cost?: number }
         | undefined;
       if (!stress || stress.current === undefined || stress.max === undefined) return null;
       const previousStress = stress.previous ?? Math.max(0, stress.current - (stress.cost ?? 0));
-      const characterName = (output.characterName ?? output.character ?? "") as string;
+      const characterName = (result?.characterName ?? result?.character ?? "") as string;
       const reason =
         toolName === "push_roll"
-          ? `Pushed: +${(output.bonus as number) ?? 0} bonus`
-          : `Resisted: ${output.consequence as string}`;
+          ? `Pushed: +${(result?.bonus as number) ?? 0} bonus`
+          : `Resisted: ${(result?.consequence as string) ?? ""}`;
+      const traumaGained = stateDelta?.trauma_gained as { name?: string } | undefined;
       return (
         <StressChangeCard
           characterName={characterName}
@@ -704,8 +711,8 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
           newStress={stress.current}
           maxStress={stress.max}
           reason={reason}
-          traumaTriggered={output.traumaTriggered as boolean | undefined}
-          traumaType={(output.trauma ?? output.traumaNote) as string | undefined}
+          traumaTriggered={Boolean(traumaGained)}
+          traumaType={traumaGained?.name}
         />
       );
     }

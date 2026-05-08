@@ -38,13 +38,34 @@ interface CharacterRestResult {
   conditionsCleared: string[];
 }
 
-export interface TakeRestOutput {
+/** Categorical outcome — drives narration tone. */
+export type TakeRestOutcome = "short_rest" | "long_rest" | "camp_rest";
+
+export interface TakeRestResult {
   message: string;
   restType: "short" | "long" | "camp";
   durationHours: number;
   results: CharacterRestResult[];
-  timeAdvanced: number;
 }
+
+export interface TakeRestStateDelta {
+  time_advanced_minutes: number;
+  total_hp_recovered: number;
+  total_stress_recovered: number;
+  total_conditions_cleared: number;
+}
+
+export interface TakeRestEnvelope {
+  status: "ok";
+  outcome: TakeRestOutcome;
+  summary: string;
+  result: TakeRestResult;
+  state_delta: TakeRestStateDelta;
+  suggested_next: Record<string, never>;
+}
+
+/** @deprecated Use TakeRestEnvelope. Kept as alias to ease migration. */
+export type TakeRestOutput = TakeRestEnvelope;
 
 /**
  * Per-rest-type policy that lives in the tool layer (HP %, duration,
@@ -81,11 +102,11 @@ const REST_CONFIG = {
 export const takeRestTool = defineSharedTool({
   name: "take_rest",
   description:
-    "Initiate a rest sequence for the party. Recovers HP and stress, advances game time, and optionally clears conditions. Sets the UI stage to 'rest'.",
+    "Initiate a rest sequence for the party. Recovers HP and stress, advances game time, and optionally clears conditions. Sets the UI stage to 'rest'. Returns an envelope with `outcome` ('short_rest', 'long_rest', or 'camp_rest') and a one-line `summary` as the headline; per-character mechanics in `result.results`, totals in `state_delta`.",
   inputSchema: TakeRestInputSchema,
   emits: [EventTypes.PARTY_RESTED, EventTypes.CHARACTER_UPDATED],
 
-  handler: async (input, ctx): Promise<TakeRestOutput> => {
+  handler: async (input, ctx): Promise<TakeRestEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
@@ -192,13 +213,40 @@ export const takeRestTool = defineSharedTool({
 
     const totalHp = results.reduce((s, r) => s + r.hpRecovered, 0);
     const totalStress = results.reduce((s, r) => s + r.stressRecovered, 0);
+    const totalConditions = results.reduce((s, r) => s + r.conditionsCleared.length, 0);
+
+    const outcome: TakeRestOutcome =
+      input.restType === "camp"
+        ? "camp_rest"
+        : input.restType === "long"
+          ? "long_rest"
+          : "short_rest";
+
+    // Diegetic summary — describes the rest narratively, not "{n} HP recovered".
+    const summary =
+      input.restType === "camp"
+        ? `Party made camp for the night`
+        : input.restType === "long"
+          ? `Party took a long rest`
+          : `Party paused for a short rest`;
 
     return {
-      message: `${input.restType} rest (${config.durationHours}h): ${totalHp} HP and ${totalStress} stress recovered across ${results.length} characters`,
-      restType: input.restType,
-      durationHours: config.durationHours,
-      results,
-      timeAdvanced: minutesToAdvance,
+      status: "ok",
+      outcome,
+      summary,
+      result: {
+        message: `${input.restType} rest (${config.durationHours}h): ${totalHp} HP and ${totalStress} stress recovered across ${results.length} characters`,
+        restType: input.restType,
+        durationHours: config.durationHours,
+        results,
+      },
+      state_delta: {
+        time_advanced_minutes: minutesToAdvance,
+        total_hp_recovered: totalHp,
+        total_stress_recovered: totalStress,
+        total_conditions_cleared: totalConditions,
+      },
+      suggested_next: {},
     };
   },
 });
