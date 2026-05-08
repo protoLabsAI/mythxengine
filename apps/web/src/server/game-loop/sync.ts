@@ -42,6 +42,17 @@ interface RawDeadline {
   warnOnApproach?: boolean;
 }
 
+interface RawActiveClock {
+  clockId: string;
+  situationId?: string;
+  name: string;
+  doom?: string;
+  currentStage?: number | null;
+  totalStages?: number;
+  paused?: boolean;
+  stages?: Array<{ id: string; name: string }>;
+}
+
 interface RawSessionState {
   worldPackId?: string;
   currentLocationId?: string;
@@ -56,6 +67,7 @@ interface RawSessionState {
   };
   gameTime?: { day?: number; hour?: number; minute?: number };
   deadlines?: RawDeadline[];
+  activeClocks?: RawActiveClock[];
 }
 
 // ============================================================================
@@ -168,6 +180,27 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
       };
     });
 
+    // Project active situation clocks for the QUESTS tab. `currentStage`
+    // is 0-indexed and null before the clock starts ticking; we surface
+    // it as `filled` (count of stages crossed) so ClockDisplay /
+    // ClockList can render directly. Without this, a reconnecting client
+    // sees no clocks until the next CLOCK_TICKED event fires.
+    const clocks = (state.activeClocks ?? []).map((c) => {
+      const totalStages = c.totalStages ?? c.stages?.length ?? 4;
+      const stage = typeof c.currentStage === "number" ? c.currentStage : -1;
+      const filled = stage >= 0 ? Math.min(stage + 1, totalStages) : 0;
+      return {
+        id: c.clockId,
+        name: c.name,
+        segments: totalStages,
+        filled,
+        type: "countdown" as const,
+        ...(c.situationId ? { situationId: c.situationId } : {}),
+        ...(c.doom ? { doom: c.doom } : {}),
+        paused: c.paused ?? false,
+      };
+    });
+
     const snapshot: GameSnapshot = {
       sessionId: meta.id,
       worldPackId: meta.world_pack_id ?? state.worldPackId ?? null,
@@ -181,6 +214,7 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
         formatted: `Day ${day}, ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
       },
       deadlines,
+      clocks,
       lastUpdated: meta.updated_at ?? new Date().toISOString(),
     };
 

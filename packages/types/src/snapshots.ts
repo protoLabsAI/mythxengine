@@ -126,6 +126,30 @@ export const DeadlineSnapshotSchema = z.object({
 export type DeadlineSnapshot = z.infer<typeof DeadlineSnapshotSchema>;
 
 /**
+ * Active situation clock projected for the UI. Mirrors `ActiveClock`
+ * from `@mythxengine/types/session` but flattened to the shape the
+ * existing `ClockDisplay` / `ClockList` components consume (segments
+ * + filled count). Included in the snapshot so a reconnecting client
+ * sees clocks already in flight, not just ones that tick after page
+ * load via `CLOCK_TICKED` events.
+ */
+export const ClockSnapshotSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Total stages in the clock. */
+  segments: z.number(),
+  /** Stages already advanced (0-based currentStage + 1, 0 if not started). */
+  filled: z.number(),
+  type: z.enum(["countdown", "progress"]).default("countdown"),
+  /** Source situation id, for grouping in the Quests panel. */
+  situationId: z.string().optional(),
+  /** What the clock counts toward — surfaced in QuestsPanel. */
+  doom: z.string().optional(),
+  paused: z.boolean().default(false),
+});
+export type ClockSnapshot = z.infer<typeof ClockSnapshotSchema>;
+
+/**
  * Denormalized game state for frontend sync
  * Updated after each agent execution
  */
@@ -148,6 +172,12 @@ export const GameSnapshotSchema = z.object({
    * the component based on `<= 60`.
    */
   deadlines: z.array(DeadlineSnapshotSchema).default([]),
+  /**
+   * Active situation clocks. Empty array when none. Drives the QUESTS
+   * tab; included in the snapshot so a reconnecting client sees clocks
+   * already in flight, not just CLOCK_TICKED deltas after page load.
+   */
+  clocks: z.array(ClockSnapshotSchema).default([]),
   lastUpdated: z.string(),
 });
 

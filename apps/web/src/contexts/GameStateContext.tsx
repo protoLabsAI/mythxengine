@@ -315,6 +315,17 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
         combat: action.payload.combat,
         time: action.payload.time,
         deadlines: action.payload.deadlines ?? [],
+        // Snapshot clocks replace whatever in-flight UPDATE_CLOCK
+        // entries we'd accumulated. The snapshot is the canonical
+        // server-side view; merging would risk leaving stale ticks
+        // around after an end_clock or pause.
+        clocks: (action.payload.clocks ?? []).map((c) => ({
+          id: c.id,
+          name: c.name,
+          segments: c.segments,
+          filled: c.filled,
+          type: c.type,
+        })),
         lastUpdated: action.payload.lastUpdated,
         isLoading: false,
         error: null,
@@ -457,6 +468,13 @@ export function GameStateProvider({
         combat: initialSnapshot.combat,
         time: initialSnapshot.time,
         deadlines: initialSnapshot.deadlines ?? [],
+        clocks: (initialSnapshot.clocks ?? []).map((c) => ({
+          id: c.id,
+          name: c.name,
+          segments: c.segments,
+          filled: c.filled,
+          type: c.type,
+        })),
         lastUpdated: initialSnapshot.lastUpdated,
       };
     }
