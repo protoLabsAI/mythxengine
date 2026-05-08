@@ -646,12 +646,13 @@ export type NarrativeRole = z.infer<typeof NarrativeRoleSchema>;
 export const NPCCombatStatsSchema = z.object({
   hp: z.number().min(1),
   armor: z.number().min(0),
-  abilities: z.object({
-    STR: z.number(),
-    AGI: z.number(),
-    WIT: z.number(),
-    CON: z.number(),
-  }),
+  // Reuse the canonical AbilitiesSchema (defined above) so combatStats
+  // honors the same min/max bounds every other ability site enforces.
+  // An inline z.object({ STR, AGI, WIT, CON }) of plain numbers would
+  // pass validation for out-of-range authored values — the world-pack
+  // boundary contract is "validated by the canonical schema, no
+  // exceptions" (CLAUDE.md design principles).
+  abilities: AbilitiesSchema,
   attacks: z.array(
     z.object({
       name: z.string(),
