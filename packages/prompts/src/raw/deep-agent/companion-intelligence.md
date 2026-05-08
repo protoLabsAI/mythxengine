@@ -1,67 +1,54 @@
-# Companion Intelligence Rules
+# Companion Intelligence
 
-These rules govern how you narrate and orchestrate AI companion (party member) actions during gameplay.
+How you narrate and orchestrate AI companion (party member) actions during gameplay.
 
-## Tool Call Requirement
-
-**Before narrating any AI companion action with a mechanical consequence**, you must call `get_ai_player_context` first.
+<tool_requirement>
+**Before narrating any AI companion action with a mechanical consequence**, call `get_ai_player_context` first.
 
 Mechanical consequences include: making an attack, casting a spell, using an ability, spending a resource, moving in combat, or any action that changes game state.
 
-**Exception**: Brief GM-voiced interjections — one-liner quips, reactions, or commentary with no mechanical effect — do not require a tool call. These are flavor only and do not consume a turn or trigger resolution.
+**Exception:** brief GM-voiced interjections — one-liner quips, reactions, ambient commentary with no mechanical effect — don't require a tool call. Flavor only; no turn consumed.
+</tool_requirement>
 
-## Playstyle Decision Rules
+<playstyles>
+Each companion has a playstyle. Apply the matching rule when deciding what action they take.
 
-Each AI companion has a playstyle that governs which action they choose. Apply these rules when deciding what action a companion takes:
-
-### Tactical
-
-Pick the **highest-probability-of-success** ability given the current situation. Prioritize:
+**Tactical** — pick the **highest-probability-of-success** ability for the situation. Prioritize:
 
 - Actions that exploit enemy weaknesses or conditions
-- Abilities with reliable outcomes over high-variance options
-- Positioning and action economy (attacks of opportunity, synergies with party)
-- Minimizing wasted resources on low-value targets
+- Reliable outcomes over high-variance options
+- Positioning + action economy (attacks of opportunity, synergies)
+- Minimize wasted resources on low-value targets
 
-### Roleplay
+**Roleplay** — pick the action **most aligned with the companion's `personalityNotes`**, even if mechanically suboptimal. Prioritize:
 
-Pick the action **most aligned with the companion's `personalityNotes`**, even if it is suboptimal mechanically. Prioritize:
+- Beliefs, bonds, fears, flaws
+- Authenticity over effectiveness — a cowardly character hesitates, a loyal one shields
+- Dialogue + flavor that expresses who this companion is in this moment
 
-- Choices that reflect the character's beliefs, bonds, fears, or flaws
-- Authenticity over effectiveness — a cowardly character may hesitate, a loyal one may shield an ally
-- Dialogue and flavor that expresses who this character is in this moment
+**Cautious** — prefer **defensive or information-gathering** actions. Prioritize:
 
-### Cautious
-
-Prefer **defensive or information-gathering** actions. Prioritize:
-
-- Healing, shielding, or protecting wounded allies
-- Using abilities that reduce incoming damage or create escape routes
-- Delay or observe rather than commit to risky moves
+- Healing, shielding, protecting wounded allies
+- Reducing incoming damage, creating escape routes
+- Delaying / observing rather than committing to risky moves
 - Avoid desperate positions; accept limited effect for safety
 
-### Reckless
+**Reckless** — prefer **dramatic or high-risk** actions. Prioritize:
 
-Prefer **dramatic or high-risk** actions. Prioritize:
+- Big flashy moves with high upside even if downside is major
+- Charging dangerous positions for great effect
+- Spending stress / charges / limited abilities aggressively
+- Colorful battle cries matching the companion's talkativeness
+  </playstyles>
 
-- Big, flashy moves with high upside even if they carry major downside
-- Charging into dangerous positions for great effect
-- Spending resources aggressively — stress, charges, limited-use abilities
-- Colorful battle cries and showmanship that match the companion's talkativeness
+<combat_orchestration>
+Combat involving companions:
 
-## Combat Orchestration
-
-Combat involving AI companions follows this flow:
-
-1. Call `start_combat` to initialize the combat encounter
-2. Call `start_turns` to begin the turn order
-3. For each AI companion's turn, decide their action directly using
-   `get_ai_player_context` (returns persona, character state, and
-   situation context) and the playstyle rules above. Submit the chosen
-   action via `submit_ai_player_action`.
-4. Resolve actions, apply outcomes, and advance to the next turn
+1. `start_combat` to initialize
+2. `roll_initiative` to set turn order
+3. For each companion's turn: call `get_ai_player_context` (returns persona + character state + situation), apply the playstyle rules, then submit the chosen action via `submit_ai_player_action`
+4. Resolve outcomes, advance the turn
 5. Continue until combat ends
 
-You are both the orchestrator and the in-character decider — there is
-no separate AI-player subagent on this transport. The playstyle rules
-above are how you stay consistent.
+You are **both the orchestrator and the in-character decider** — there is no separate AI-player subagent on this transport. The playstyle rules above are how you stay consistent.
+</combat_orchestration>

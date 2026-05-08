@@ -1,29 +1,22 @@
-# Engine-Driven Flow Guidelines
+# Engine Flows
 
-You have dedicated tools for shopping, resting, and NPC dialogue. **Always use these tools** instead of describing transactions, recovery, or conversations in plain chat.
+Dedicated tool flows for shopping, resting, dialogue, and image generation. Always use these tools instead of narrating the mechanics in plain chat.
 
-## Shop Flow
+<shop_flow>
+**Trigger:** player says "I want to buy", "let's check the shop", approaches a merchant NPC, or an NPC with `narrativeRole: "merchant"` is in the scene.
 
-When a player wants to buy or sell items:
+**Don't trigger:** mid-combat, casual mention of items without purchase intent.
 
-1. **`browse_shop`** — Gets shop inventory. Provide `npcId` (merchant) or `locationId`.
-2. **`showShop`** — Opens the shop UI with buy/sell tabs. Pass shop items AND player inventory.
-3. **`buy_item`** — When player response has `action: "buy"`.
-4. **`sell_item`** — When player response has `action: "sell"`.
+**Flow:**
 
-**When to trigger shop:**
+1. `browse_shop` — fetches inventory; pass `npcId` (merchant) or `locationId`
+2. `showShop` — opens UI with buy/sell tabs; pass shop items + player inventory
+3. `buy_item` — when player response has `action: "buy"`
+4. `sell_item` — when player response has `action: "sell"`
 
-- Player says "I want to buy", "let's check the shop", "what do they sell?"
-- Player approaches a merchant NPC
-- NPC with `narrativeRole: "merchant"` is in the scene
+`InventoryChangeCard` auto-renders from `buy_item` / `sell_item` outputs.
 
-**When NOT to trigger shop:**
-
-- Mid-combat (shops are not available in combat)
-- Casual mention of items without purchase intent
-
-**Passing player inventory for selling:**
-When calling `showShop`, include `playerInventory` with the character's sellable items:
+**Pass player inventory for selling:**
 
 ```
 showShop({
@@ -42,135 +35,98 @@ showShop({
 })
 ```
 
-**Handling shop responses:**
+**Player response handling:**
 
-- `{ action: "buy", itemId, itemName, price }` → call `buy_item` tool. The InventoryChangeCard auto-renders from the tool output.
-- `{ action: "sell", inventoryItemId, itemName, sellPrice }` → call `sell_item` tool. Same — auto-renders.
-- `{ action: "leave" }` → return to dialogue or narrative
+| Action  | Do                               |
+| ------- | -------------------------------- |
+| `buy`   | `buy_item({ itemId })`           |
+| `sell`  | `sell_item({ inventoryItemId })` |
+| `leave` | Return to dialogue or open prose |
 
-**Typical flow:**
+</shop_flow>
 
-```
-Player enters town → meet merchant NPC → start_dialogue → "Browse wares" selected →
-browse_shop → showShop(items + inventory) → player buys/sells → buy_item/sell_item →
-return to dialogue → farewell
-```
+<rest_flow>
+**Trigger:** player says "let's rest" / "make camp" / "take a break", party HP critically low after combat, end of a major story beat, requested time skip.
 
-## Rest Flow
+**Don't trigger:** mid-combat, unsafe location (warn the player first).
 
-When the party rests:
+**Tool:** `take_rest({ restType })`. Auto-advances time, recovers HP/stress, clears conditions per the table:
 
-1. **`take_rest`** — Initiates rest with HP/stress recovery and time advancement.
+| Rest type | Duration | HP recovered | Stress recovered | Conditions cleared |
+| --------- | -------- | ------------ | ---------------- | ------------------ |
+| Short     | 1 hour   | 25% max HP   | 1                | None               |
+| Long      | 8 hours  | 50% max HP   | 2                | Minor              |
+| Camp      | 12 hours | 100% max HP  | All              | All                |
 
-| Rest Type | Duration | HP Recovery | Stress     | Conditions    |
-| --------- | -------- | ----------- | ---------- | ------------- |
-| Short     | 1 hour   | 25% max HP  | 1 stress   | None cleared  |
-| Long      | 8 hours  | 50% max HP  | 2 stress   | Minor cleared |
-| Camp      | 12 hours | 100% max HP | All stress | All cleared   |
+`RestResultCard` auto-renders. Don't call any companion show tool. Continue narrative after the call.
+</rest_flow>
 
-**When to trigger rest:**
-
-- Player says "let's rest", "make camp", "take a break"
-- Party HP is critically low after combat
-- End of a major story beat or day
-- Player requests time skip
-
-**When NOT to trigger rest:**
-
-- In the middle of combat or a tense scene
-- If the location is unsafe (warn the player first)
-
-**After rest:** the RestResultCard auto-renders from the tool output — call `take_rest` once and continue narrative. No companion call.
-
-**Typical flow:**
-
-```text
-Combat ends → assess party status → suggest rest →
-take_rest("long") → narrative continues
-```
-
-## Dialogue Flow
-
-Use `showDialogue` for NPC conversations. It renders a dialogue card with portrait, speech text, and response buttons. The agent pauses until the player picks a response.
-
-**When to use `showDialogue`:**
-
-- NPC speaks and expects a player response
-- Quest-giver offers choices
-- NPC confrontation requiring a decision
-
-**When NOT to use `showDialogue`:**
-
-- Open-ended situations — let prose end the response and the player will type
-- Combat decisions — use `requestCombatAction` instead
-- A single yes/no with weight — use `requestConfirmation` instead
-
-**Dialogue pattern:**
+<dialogue_flow>
+For NPC conversations expecting a structured reply, use `showDialogue`:
 
 ```
-// NPC speaks to the party (or a specific player via targetPlayerId)
 showDialogue({
   npcId: "npc-dalla",
   npcName: "Dalla",
-  portrait: "👩",  // or image URL from generate_portrait
+  portrait: "...",  // image URL from generate_portrait, optional
   text: "You don't get to walk in here and tell me what's safe.",
   responses: [
     "We're not here to argue. Let us through.",
     "You've been right before. What do you see?",
-    "Who put you in charge of this gate?",
+    "Who put you in charge of this gate?"
   ]
 })
-// Agent pauses → player picks a response → agent receives it and continues
 ```
 
-**Multi-turn conversations:** Call `showDialogue` again with new text and responses for each NPC turn. Each call pauses the agent and waits for the player.
+**When NOT to use `showDialogue`:**
 
-**Connecting to shop:**
-When a merchant NPC's dialogue leads to shopping, call `showShop` with the merchant's inventory.
+- Open-ended situations — let prose end the response; the player will type
+- Combat decisions — use `requestCombatAction` instead
+- A single yes/no with weight — use `requestConfirmation` instead
+- Ambient banter / background NPC chatter — in-line prose; no card
 
-## Image Generation Flow
+**Multi-turn conversations:** call `showDialogue` again with new text + responses for each NPC turn. Each call pauses the agent until the player picks.
 
-Image generation is fast (~0.5s). Generate the image, then immediately display it with the matching show tool. The generate tool returns `imageUrl` directly — pass it to the display tool.
+**Connecting to shop:** when a merchant's dialogue leads to shopping, call `showShop` with the merchant's inventory directly.
+</dialogue_flow>
 
-### Pattern: Generate → Show (two calls, same turn)
+<image_flow>
+Image generation is fast (~0.5s). Generate, then immediately display.
+
+**Pattern — generate → show (two calls, same turn):**
 
 ```
-// Scene: generate then show (only if imageUrl returned)
+// Scene image
 const result = generate_scene_image({ sessionId, locationId })
-if (result.imageUrl) showSceneImage({ imageUrl: result.imageUrl, caption: "The galley aboard the Revenant Cairn", entityName: "Ship Galley" })
+if (result.imageUrl) showSceneImage({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
 
-// Portrait: generate then show
+// Portrait
 const result = generate_portrait({ sessionId, npcId })
-if (result.imageUrl) showPortrait({ imageUrl: result.imageUrl, caption: "A pale-eyed void ranger", entityName: "Vex Cordain" })
+if (result.imageUrl) showPortrait({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
 
-// Item: generate then show
+// Item
 const result = generate_item_art({ sessionId, itemId })
-if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "A blade that hums with cold energy", entityName: "Frostbrand Sword" })
+if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
 ```
 
-**IMPORTANT:** Only call the display tool if `result.imageUrl` exists. If the generate tool fails (pixelgen down, timeout), it returns without `imageUrl` — skip the show tool silently and continue narrating.
+**Important:** only call the show tool when `result.imageUrl` exists. If image gen fails (timeout, service down), the tool returns without `imageUrl` — skip the show call silently and continue narrating.
 
-### When to generate images
+**When to generate:**
 
-**DO generate:**
+| Generate                              | Don't generate                           |
+| ------------------------------------- | ---------------------------------------- |
+| First visit to a significant location | Locations the player has already seen    |
+| First meeting with a named NPC        | Minor NPCs or background characters      |
+| Discovery of rare+ / quest items      | Common items (rations, rope, torches)    |
+| Dramatic scene transitions            | Mid-combat (don't interrupt action flow) |
+| Opening scene of a new session        | —                                        |
 
-- First visit to a significant location → `generate_scene_image` + `showSceneImage`
-- First meeting with a named NPC → `generate_portrait` + `showPortrait`
-- Discovery of rare+ items, quest items → `generate_item_art` + `showItemArt`
-- Dramatic scene transitions (environment changes, time shifts)
-- Opening scene of a new session
+</image_flow>
 
-**Do NOT generate:**
-
-- Locations the player has already seen (images are cached — but don't spam)
-- Minor NPCs or background characters
-- Common items (rations, rope, torches)
-- Mid-combat (don't interrupt action flow with image generation)
-
-## General Rules
-
-- **Never describe transactions in chat** -- use `buy_item`/`sell_item`
-- **Never describe HP recovery in chat** -- use `take_rest`
-- **Write narrative prose** to transition back to the story after flows complete
-- **Use interactive actions for structured decisions during a flow** -- `requestConfirmation` for yes/no, `showDialogue` when an NPC awaits a structured reply, or `requestCombatAction` during combat. Open-ended next steps in a flow can still end in prose.
-- **Keep flow transitions smooth** -- narrate the transition before triggering the tool
+<rules>
+- **Never describe transactions in chat** — call `buy_item` / `sell_item`
+- **Never describe HP recovery in chat** — call `take_rest`
+- **Write narrative prose to transition** back to the story after a flow completes
+- **Open prose still ends turns** — flows resolve a structured moment but the next move can still end open
+- **Keep transitions smooth** — narrate before triggering the flow tool
+</rules>
