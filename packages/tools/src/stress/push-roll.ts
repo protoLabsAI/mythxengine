@@ -79,12 +79,16 @@ export type PushRollOutput = PushRollEnvelope;
 
 /**
  * Diegetic one-liner. Examples:
- *   "Tester pushed past her limit — trauma 'Pushed Too Far'"
+ *   "Tester pushed past their limit — trauma 'Pushed Too Far'"
  *   "Tester pushed harder"
+ *
+ * Pronoun is gender-neutral ("their"). Per-character pronouns aren't
+ * threaded through Character today; if/when they are, this can use
+ * the character's configured pronoun.
  */
 function buildSummary(characterName: string, traumaName: string | undefined): string {
   return traumaName
-    ? `${characterName} pushed past her limit — trauma '${traumaName}'`
+    ? `${characterName} pushed past their limit — trauma '${traumaName}'`
     : `${characterName} pushed harder`;
 }
 

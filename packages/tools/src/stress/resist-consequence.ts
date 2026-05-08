@@ -80,9 +80,13 @@ export type ResistConsequenceOutput = ResistConsequenceEnvelope;
 
 /**
  * Diegetic one-liner. Examples:
- *   "Tester pushed past her limit — trauma 'Breaking Point'"
+ *   "Tester pushed past their limit — trauma 'Breaking Point'"
  *   "Tester shrugged off the moderate hit"
  *   "Tester absorbed the moderate consequence"
+ *
+ * Pronoun is gender-neutral ("their"). Per-character pronouns aren't
+ * threaded through Character today; if/when they are, this can use
+ * the character's configured pronoun.
  */
 function buildSummary(
   characterName: string,
@@ -91,7 +95,7 @@ function buildSummary(
   traumaName: string | undefined
 ): string {
   if (traumaName) {
-    return `${characterName} pushed past her limit — trauma '${traumaName}'`;
+    return `${characterName} pushed past their limit — trauma '${traumaName}'`;
   }
   return reduced
     ? `${characterName} shrugged off the ${severity} hit`
