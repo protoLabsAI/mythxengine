@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { getActManager } from "@/lib/sqlite-tool-context";
 import { getEventBus } from "@/server/eventBus";
 
@@ -49,10 +50,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
   // behind. Triggering after saveActiveMessages reads the up-to-date
   // count and lets shouldGenerateStoryPage decide cleanly.
   //
-  // Fire-and-forget; any failure is logged and the response still
-  // returns ok. Dynamic import keeps story-page.ts off the synchronous
-  // request path (it pulls in ai-provider transitively).
-  void (async () => {
+  // `after()` (next/server) is the supported way to run post-response
+  // background work in Next 15 — it keeps the function alive past the
+  // response in both serverless (Vercel) and long-lived (our Tauri
+  // standalone) deploys, where a bare `void async IIFE` could be
+  // terminated when the response stream closes. Dynamic import keeps
+  // story-page.ts off the synchronous request path (it pulls in
+  // ai-provider transitively).
+  after(async () => {
     try {
       const { shouldGenerateStoryPage, generateStoryPage } = await import("@/lib/story-page");
       if (await shouldGenerateStoryPage(sessionId)) {
@@ -61,7 +66,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
     } catch (err) {
       console.error("[/api/sessions/.../acts/active] story-page trigger failed (non-fatal):", err);
     }
-  })();
+  });
 
   return Response.json({ ok: true });
 }
