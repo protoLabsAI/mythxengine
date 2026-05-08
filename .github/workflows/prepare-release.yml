@@ -145,3 +145,22 @@ jobs:
           git fetch origin "$MERGE_SHA"
           git tag -a "$TAG" -m "Release $TAG" "$MERGE_SHA"
           git push origin "$TAG"
+
+          # Also push a bare `vX.Y.Z` alias tag pointing at the same
+          # commit. Background: protoLabsAI/release-tools@v1 (used by
+          # release.yml) calls `git log v<prev>..v<curr>` to compute
+          # the change set. It assumes bare-`v` tags exist; we ship
+          # `release-v<curr>` for our own pipeline and would otherwise
+          # have to backfill the alias by hand on every cut (which we
+          # forgot to do for v0.2.1 and v0.2.2 — the Discord post +
+          # polished notes silently failed both times).
+          # Pushing the bare tag does NOT trigger build-desktop.yml
+          # or release.yml — both watch `release-v*` only — so this
+          # is purely a metadata pin for release-tools to read.
+          BARE_TAG="${TAG#release-}"
+          if ! git rev-parse --verify "$BARE_TAG" >/dev/null 2>&1; then
+            git tag -a "$BARE_TAG" -m "$BARE_TAG (alias of $TAG for release-tools)" "$MERGE_SHA"
+            git push origin "$BARE_TAG"
+          else
+            echo "Bare tag $BARE_TAG already exists; leaving as-is."
+          fi
