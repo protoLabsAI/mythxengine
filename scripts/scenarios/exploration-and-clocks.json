@@ -1,0 +1,10 @@
+[
+  "Describe my surroundings. Where can I go from here?",
+  "Take the path north into the woods. Move to the next location.",
+  "I hear something behind me — pursuers? Start a 4-stage clock called 'Pursuit closing in' for the chase.",
+  "Press on along the path. Roll an athletics test to keep ahead — risky position. If I fail or partial, tick the pursuit clock.",
+  "Ahead the trail forks. I take the rocky shortcut even though it's harder — desperate position, athletics, great effect. Auto-tick pursuit on partial/fail.",
+  "Push through to the next location. Update the party position.",
+  "Manually tick the pursuit clock — they've gained on me regardless of how I rolled.",
+  "Reach the safehouse. Are the pursuers still on the clock? Show me active clocks."
+]

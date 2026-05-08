@@ -39,6 +39,15 @@
  *     per-session telemetry. Each session is a fresh start — never
  *     reuses sessionIds. See "Eval mode" below.
  *
+ *   regression <worldPackId> [scenariosDir] [flags...]
+ *     Run every `*.json` scenario in `scriptsDir` (defaults to
+ *     `scripts/scenarios/`) against a fresh session per scenario,
+ *     then print a per-scenario + aggregate summary. Exit codes:
+ *     0 clean, 1 errors / meta-leaks detected, 2 rate-limited. The
+ *     dual of `eval` — many scripts on one model, vs. one script on
+ *     many models. Use for "did this engine change break anything
+ *     across the gameplay surface."
+ *
  *   trace <sessionId>
  *     Pull the latest Langfuse trace for a session (URL, tokens,
  *     cost, latency). Useful when the in-line trace fetch came back
@@ -173,7 +182,7 @@
 /* global process, console */
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
-import { readFileSync, writeFileSync, mkdirSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from "fs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -1411,6 +1420,242 @@ async function runEval(args: string[]): Promise<void> {
   }
 }
 
+// ─── Regression mode — run every scenario JSON in a directory ──────
+
+interface ScenarioRun {
+  scenario: string;
+  scenarioPath: string;
+  summary: SessionSummary;
+}
+
+interface MetaLeak {
+  turnNumber: number | string;
+  pattern: string;
+  match: string;
+}
+
+const META_LEAK_PATTERNS: Array<[RegExp, string]> = [
+  [/\bDC\s*\d+/g, "DC number"],
+  [/\bd20\b/gi, "d20 reference"],
+  [/\brolled\s+(?:a\s+)?\d+/gi, "rolled N"],
+  [/\+\d+\s+(?:to|from|modifier|on)\b/g, "+N modifier"],
+  [/\bnatural\s+\d+/gi, "natural N"],
+];
+
+function scanMetaLeaks(records: TurnRecord[]): MetaLeak[] {
+  const leaks: MetaLeak[] = [];
+  for (const r of records) {
+    const text = r.assistantText ?? "";
+    for (const [pat, label] of META_LEAK_PATTERNS) {
+      for (const m of text.matchAll(pat)) {
+        leaks.push({ turnNumber: r.turnNumber, pattern: label, match: m[0] });
+      }
+    }
+  }
+  return leaks;
+}
+
+/**
+ * Runs every `*.json` scenario file in a directory against a fresh
+ * session per scenario, then prints a per-scenario summary + an
+ * aggregate at the bottom. The unit of work is a scenario, not a
+ * model — for cross-model comparison, use `eval`.
+ *
+ * Why a separate command from `eval`: `eval` fans one script across
+ * many models. `regression` does the dual: many scripts on one
+ * model. The two are useful for different things — eval for prompt /
+ * model selection, regression for "did this engine change break
+ * anything across the surface."
+ */
+async function runRegression(args: string[]): Promise<void> {
+  const parsed = parseArgs(args);
+  const [worldPackId, scenariosDirArg] = parsed.positional;
+  if (!worldPackId) {
+    console.error(
+      "Usage: regression <worldPackId> [scenariosDir] [--model <id>] [--out-dir <dir>] [--auto-tool ...]"
+    );
+    console.error("  scenariosDir defaults to scripts/scenarios/");
+    process.exit(1);
+  }
+  const __filename = fileURLToPath(import.meta.url);
+  const __dirname = dirname(__filename);
+  const scenariosDir = scenariosDirArg ?? join(__dirname, "scenarios");
+
+  // Discover scenarios — every .json file in the directory, sorted by
+  // filename so output is reproducible across machines.
+  let entries: string[];
+  try {
+    entries = readdirSync(scenariosDir).filter((f) => f.endsWith(".json"));
+  } catch (err) {
+    console.error(
+      `[regression] cannot read scenarios dir ${scenariosDir}: ${err instanceof Error ? err.message : err}`
+    );
+    process.exit(1);
+  }
+  entries.sort();
+  if (entries.length === 0) {
+    console.error(`[regression] no .json scenarios found in ${scenariosDir}`);
+    process.exit(1);
+  }
+
+  console.log(
+    `[regression] running ${entries.length} scenario(s) from ${scenariosDir}\n` +
+      `             worldPackId=${worldPackId} model=${parsed.modelOverride ?? "(default)"}\n`
+  );
+
+  const runs: ScenarioRun[] = [];
+  let rateLimitHit = false;
+
+  for (const entry of entries) {
+    const scenarioPath = join(scenariosDir, entry);
+    const stat = statSync(scenarioPath);
+    if (!stat.isFile()) continue;
+    const scenarioName = entry.replace(/\.json$/, "");
+    let messages: string[];
+    try {
+      messages = JSON.parse(readFileSync(scenarioPath, "utf8")) as string[];
+      if (!Array.isArray(messages) || messages.some((m) => typeof m !== "string")) {
+        throw new Error("scenario must be a JSON array of strings");
+      }
+    } catch (err) {
+      console.warn(
+        `[regression] skipping ${entry}: ${err instanceof Error ? err.message : String(err)}`
+      );
+      continue;
+    }
+
+    console.log(`──── ${scenarioName} (${messages.length} turns) ────`);
+    let summary: SessionSummary;
+    try {
+      summary = await runOneEvalSession(
+        worldPackId,
+        messages,
+        parsed.modelOverride,
+        parsed,
+        scenarioName
+      );
+    } catch (err) {
+      console.warn(
+        `[regression ${scenarioName}] session failed: ${err instanceof Error ? err.message : err}`
+      );
+      continue;
+    }
+
+    runs.push({ scenario: scenarioName, scenarioPath, summary });
+
+    // Detect rate-limit on this scenario so we can stop the loop —
+    // continuing only burns through more tokens producing partial
+    // output once the per-key cap is exhausted.
+    if (summary.records.some((r) => r.errors.some((e) => /rate limit/i.test(e ?? "")))) {
+      rateLimitHit = true;
+      console.warn(`[regression] rate limit detected in ${scenarioName} — stopping scenario loop`);
+      break;
+    }
+  }
+
+  // ── Per-scenario table
+  console.log(`\n══════ Regression Summary (${runs.length} scenarios) ══════`);
+  const header = ["scenario", "turns", "dur(s)", "in", "out", "$cost", "errors", "leaks"];
+  console.log(header.join("\t"));
+  console.log("-".repeat(80));
+  let aggTurns = 0;
+  let aggDurMs = 0;
+  let aggIn = 0;
+  let aggOut = 0;
+  let aggCost = 0;
+  let aggErrors = 0;
+  let aggLeaks = 0;
+  for (const r of runs) {
+    const leaks = scanMetaLeaks(r.summary.records).length;
+    aggTurns += r.summary.turnCount;
+    aggDurMs += r.summary.totalDurationMs;
+    aggIn += r.summary.totalTokensIn;
+    aggOut += r.summary.totalTokensOut;
+    aggCost += r.summary.totalCost;
+    aggErrors += r.summary.errorCount;
+    aggLeaks += leaks;
+    console.log(
+      [
+        r.scenario,
+        r.summary.turnCount,
+        (r.summary.totalDurationMs / 1000).toFixed(1),
+        r.summary.totalTokensIn,
+        r.summary.totalTokensOut,
+        `$${r.summary.totalCost.toFixed(4)}`,
+        r.summary.errorCount,
+        leaks,
+      ].join("\t")
+    );
+  }
+  console.log("-".repeat(80));
+  console.log(
+    [
+      "TOTAL",
+      aggTurns,
+      (aggDurMs / 1000).toFixed(1),
+      aggIn,
+      aggOut,
+      `$${aggCost.toFixed(4)}`,
+      aggErrors,
+      aggLeaks,
+    ].join("\t")
+  );
+
+  // Persist per-scenario records + a top-level regression summary.
+  if (parsed.outDir) {
+    mkdirSync(parsed.outDir, { recursive: true });
+    for (const r of runs) {
+      writeFileSync(
+        join(parsed.outDir, `${r.scenario}.session.json`),
+        JSON.stringify(r.summary, null, 2) + "\n"
+      );
+    }
+    const regressionFilename = `regression-${Date.now()}.json`;
+    writeFileSync(
+      join(parsed.outDir, regressionFilename),
+      JSON.stringify(
+        {
+          worldPackId,
+          scenariosDir,
+          model: parsed.modelOverride ?? null,
+          runs: runs.map((r) => ({
+            scenario: r.scenario,
+            turnCount: r.summary.turnCount,
+            totalDurationMs: r.summary.totalDurationMs,
+            totalTokensIn: r.summary.totalTokensIn,
+            totalTokensOut: r.summary.totalTokensOut,
+            totalCost: r.summary.totalCost,
+            errorCount: r.summary.errorCount,
+            metaLeaks: scanMetaLeaks(r.summary.records).length,
+          })),
+          aggregates: {
+            turnCount: aggTurns,
+            totalDurationMs: aggDurMs,
+            totalTokensIn: aggIn,
+            totalTokensOut: aggOut,
+            totalCost: aggCost,
+            errorCount: aggErrors,
+            metaLeaks: aggLeaks,
+          },
+        },
+        null,
+        2
+      ) + "\n"
+    );
+    console.log(`\n[regression] summary → ${parsed.outDir}/${regressionFilename}`);
+  }
+
+  if (rateLimitHit) {
+    process.exitCode = 2;
+  } else if (aggErrors > 0 || aggLeaks > 0) {
+    // Treat any errors or meta-leaks as a CI-failable signal — the
+    // whole point of regression is to catch quality drift before
+    // shipping. Rate-limit is its own exit code (2) so the caller
+    // can distinguish "infra was unavailable" from "the run failed."
+    process.exitCode = 1;
+  }
+}
+
 async function runTrace(sessionId: string): Promise<void> {
   const trace = await fetchTrace(sessionId);
   if (!trace) {
@@ -1435,6 +1680,9 @@ function printUsage(): void {
   );
   console.error(
     "  pnpm tsx scripts/chat-harness.ts eval <worldPackId> <script.json> [--models a,b,c] [--repeat N] [--concurrency K] [--out-dir <dir>]"
+  );
+  console.error(
+    "  pnpm tsx scripts/chat-harness.ts regression <worldPackId> [scenariosDir] [--model <id>] [--out-dir <dir>] [--auto-tool ...]"
   );
   console.error("  pnpm tsx scripts/chat-harness.ts trace <sessionId>");
 }
@@ -1466,6 +1714,9 @@ async function main() {
       return;
     case "eval":
       await runEval(args);
+      return;
+    case "regression":
+      await runRegression(args);
       return;
     case "trace": {
       const sessionId = args[0];
