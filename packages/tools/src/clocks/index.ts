@@ -12,6 +12,7 @@ export {
 
 export {
   tickClockTool,
+  TickClockInputSchema,
   type TickClockInput,
   type TickClockOutput,
 } from "./tick-clock.js";
@@ -22,17 +23,9 @@ export {
   type GetActiveClocksOutput,
 } from "./get-active-clocks.js";
 
-export {
-  pauseClockTool,
-  type PauseClockInput,
-  type PauseClockOutput,
-} from "./pause-clock.js";
+export { pauseClockTool, type PauseClockInput, type PauseClockOutput } from "./pause-clock.js";
 
-export {
-  resumeClockTool,
-  type ResumeClockInput,
-  type ResumeClockOutput,
-} from "./resume-clock.js";
+export { resumeClockTool, type ResumeClockInput, type ResumeClockOutput } from "./resume-clock.js";
 
 export {
   checkClockTriggersTool,
@@ -40,10 +33,7 @@ export {
   type CheckClockTriggersOutput,
 } from "./check-clock-triggers.js";
 
-export {
-  autoTickClocks,
-  type ClockTickResult,
-} from "./auto-tick.js";
+export { autoTickClocks, type ClockTickResult } from "./auto-tick.js";
 
 import { startSituationClockTool } from "./start-situation-clock.js";
 import { tickClockTool } from "./tick-clock.js";

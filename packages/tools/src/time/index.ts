@@ -13,6 +13,7 @@ export {
 
 export {
   advanceTimeTool,
+  AdvanceTimeInputSchema,
   type AdvanceTimeInput,
   type AdvanceTimeOutput,
   type TimeSnapshot,
@@ -21,17 +22,9 @@ export {
   type ExpiredCondition,
 } from "./advance-time.js";
 
-export {
-  setTimeTool,
-  type SetTimeInput,
-  type SetTimeOutput,
-} from "./set-time.js";
+export { setTimeTool, type SetTimeInput, type SetTimeOutput } from "./set-time.js";
 
-export {
-  addDeadlineTool,
-  type AddDeadlineInput,
-  type AddDeadlineOutput,
-} from "./add-deadline.js";
+export { addDeadlineTool, type AddDeadlineInput, type AddDeadlineOutput } from "./add-deadline.js";
 
 export {
   removeDeadlineTool,
