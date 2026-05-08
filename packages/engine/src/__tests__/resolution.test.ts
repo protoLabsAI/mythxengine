@@ -406,3 +406,154 @@ describe("resolveAttack with resistance/vulnerability", () => {
     expect(result!.damageModification).toBeUndefined();
   });
 });
+
+describe("resolveAttack effectLevel multiplier", () => {
+  function findHittingResult(
+    attacker: Character,
+    defender: Enemy,
+    weapon: Weapon,
+    effectLevel: "limited" | "standard" | "great",
+    seedStart = 1
+  ) {
+    for (let seed = seedStart; seed < 5000; seed++) {
+      const rng = createRNG(seed);
+      const result = resolveAttack({
+        attacker,
+        defender: { ...defender, hp: { ...defender.hp } },
+        weapon,
+        rng,
+        effectLevel,
+      });
+      if (result.hit && result.damage !== undefined) {
+        return { result, seed };
+      }
+    }
+    throw new Error("No hitting seed in range");
+  }
+
+  it("standard effect produces baseline damage", () => {
+    const attacker = createTestCharacter();
+    const defender = createTestEnemy({ armor: 0 });
+    const weapon: Weapon = { name: "Test Sword", damage: "d6", ability: "STR" };
+
+    const { result } = findHittingResult(attacker, defender, weapon, "standard");
+    expect(result.effectLevel).toBe("standard");
+    expect(result.damage).toBeGreaterThan(0);
+  });
+
+  it("limited effect halves damage relative to standard", () => {
+    const attacker = createTestCharacter();
+    const defender = createTestEnemy({ armor: 0 });
+    const weapon: Weapon = { name: "Test Sword", damage: "d6", ability: "STR" };
+
+    // Same seed → same dice → standard vs limited differ only by multiplier.
+    const baseSeed = 7;
+    const standardResult = resolveAttack({
+      attacker,
+      defender: { ...defender, hp: { ...defender.hp } },
+      weapon,
+      rng: createRNG(baseSeed),
+      effectLevel: "standard",
+    });
+    const limitedResult = resolveAttack({
+      attacker,
+      defender: { ...defender, hp: { ...defender.hp } },
+      weapon,
+      rng: createRNG(baseSeed),
+      effectLevel: "limited",
+    });
+
+    if (standardResult.hit && standardResult.damage !== undefined) {
+      expect(limitedResult.hit).toBe(true);
+      expect(limitedResult.damage).toBe(Math.floor(standardResult.damage * 0.5));
+      expect(limitedResult.effectLevel).toBe("limited");
+    }
+  });
+
+  it("great effect scales damage to 1.5×", () => {
+    const attacker = createTestCharacter();
+    const defender = createTestEnemy({ armor: 0 });
+    const weapon: Weapon = { name: "Test Sword", damage: "d6", ability: "STR" };
+
+    const baseSeed = 7;
+    const standardResult = resolveAttack({
+      attacker,
+      defender: { ...defender, hp: { ...defender.hp } },
+      weapon,
+      rng: createRNG(baseSeed),
+      effectLevel: "standard",
+    });
+    const greatResult = resolveAttack({
+      attacker,
+      defender: { ...defender, hp: { ...defender.hp } },
+      weapon,
+      rng: createRNG(baseSeed),
+      effectLevel: "great",
+    });
+
+    if (standardResult.hit && standardResult.damage !== undefined) {
+      expect(greatResult.hit).toBe(true);
+      expect(greatResult.damage).toBe(Math.floor(standardResult.damage * 1.5));
+      expect(greatResult.effectLevel).toBe("great");
+    }
+  });
+
+  it("missing effectLevel defaults to standard (1× damage)", () => {
+    const attacker = createTestCharacter();
+    const defender = createTestEnemy({ armor: 0 });
+    const weapon: Weapon = { name: "Test Sword", damage: "d6", ability: "STR" };
+
+    const baseSeed = 7;
+    const explicit = resolveAttack({
+      attacker,
+      defender: { ...defender, hp: { ...defender.hp } },
+      weapon,
+      rng: createRNG(baseSeed),
+      effectLevel: "standard",
+    });
+    const implicit = resolveAttack({
+      attacker,
+      defender: { ...defender, hp: { ...defender.hp } },
+      weapon,
+      rng: createRNG(baseSeed),
+    });
+
+    expect(implicit.damage).toBe(explicit.damage);
+    expect(implicit.effectLevel).toBe("standard");
+  });
+
+  it("scales graze damage on partial hits too", () => {
+    const attacker = createTestCharacter({ abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 } });
+    const defender = createTestEnemy({
+      abilities: { STR: 0, AGI: 4, WIT: 0, CON: 0 },
+      armor: 0,
+    });
+    const weapon: Weapon = { name: "Test Sword", damage: "d6", ability: "STR" };
+
+    // Search for a seed that produces a partial outcome with both
+    // standard and great effect levels (same seed → same roll → same outcome).
+    for (let seed = 1; seed < 5000; seed++) {
+      const standardResult = resolveAttack({
+        attacker,
+        defender: { ...defender, hp: { ...defender.hp } },
+        weapon,
+        rng: createRNG(seed),
+        effectLevel: "standard",
+      });
+      if (standardResult.outcome !== "partial" || standardResult.grazeDamage === undefined) {
+        continue;
+      }
+      const greatResult = resolveAttack({
+        attacker,
+        defender: { ...defender, hp: { ...defender.hp } },
+        weapon,
+        rng: createRNG(seed),
+        effectLevel: "great",
+      });
+      expect(greatResult.outcome).toBe("partial");
+      expect(greatResult.grazeDamage).toBe(Math.floor((standardResult.grazeDamage ?? 0) * 1.5));
+      return;
+    }
+    throw new Error("No seed found that produces a partial outcome — adjust test setup.");
+  });
+});

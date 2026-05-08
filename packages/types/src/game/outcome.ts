@@ -93,6 +93,30 @@ export type Position = "controlled" | "risky" | "desperate";
 export type EffectLevel = "limited" | "standard" | "great";
 
 /**
+ * Effect-level → damage/clock multiplier.
+ *
+ * Engine-side helper used by `resolveAttack` and (via the tools layer)
+ * by `autoTickClocks` to scale magnitude. The numbers are deliberately
+ * symmetric — half / full / one-and-a-half — so a "great" effect feels
+ * meaningfully better than "standard" without breaking encounter math.
+ *
+ * Not a static map: callers want to multiply integers (damage, clock
+ * stages) and `Math.floor` after, so returning a number keeps the
+ * arithmetic in one place.
+ */
+export function effectLevelToMultiplier(level: EffectLevel | undefined): number {
+  switch (level) {
+    case "limited":
+      return 0.5;
+    case "great":
+      return 1.5;
+    case "standard":
+    case undefined:
+      return 1;
+  }
+}
+
+/**
  * Thresholds for determining outcomes based on margin
  */
 export interface OutcomeThresholds {
