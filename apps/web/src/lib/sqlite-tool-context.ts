@@ -21,6 +21,7 @@ import {
   WorldMediaManager,
   FileMediaManager,
   ActManager,
+  StoryPageManager,
 } from "@mythxengine/storage";
 import type { Database } from "bun:sqlite";
 import { getDefaultRulesContext } from "@mythxengine/engine";
@@ -34,6 +35,7 @@ let _worldPackManager: SqliteWorldPackManager | null = null;
 let _worldMediaManager: WorldMediaManager | null = null;
 let _sessionMediaManager: FileMediaManager | null = null;
 let _actManager: ActManager | null = null;
+let _storyPageManager: StoryPageManager | null = null;
 
 /**
  * Get the shared database connection
@@ -93,6 +95,20 @@ export function getActManager(): ActManager {
     _actManager = new ActManager(getSharedDb());
   }
   return _actManager;
+}
+
+/**
+ * Get the shared story-page manager.
+ *
+ * Phase B (#70) of context compaction. Pages are generated every Nth
+ * turn within an act and stored here; the chat route swaps the raw
+ * transcript for these pages once Phase C (#71) ships.
+ */
+export function getStoryPageManager(): StoryPageManager {
+  if (!_storyPageManager) {
+    _storyPageManager = new StoryPageManager(getSharedDb());
+  }
+  return _storyPageManager;
 }
 
 /**

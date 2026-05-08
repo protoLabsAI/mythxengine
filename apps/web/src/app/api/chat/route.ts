@@ -912,6 +912,28 @@ export async function POST(req: Request) {
           } catch {
             // non-fatal
           }
+
+          // Story-page generation (Phase B / #70). Fire-and-forget — when
+          // the turn count in the active act crosses an N-turn boundary,
+          // generate a narrator-voice page summarizing the recent window.
+          // Pages accumulate in storage; Phase C / #71 will swap them into
+          // the chat prompt in place of raw transcript history.
+          //
+          // The dynamic import keeps story-page.ts out of the route's
+          // synchronous dependency graph — it pulls in the ai-provider
+          // module which in turn loads connection state, and we don't
+          // want that work on the request hot path.
+          void (async () => {
+            try {
+              const { shouldGenerateStoryPage, generateStoryPage } =
+                await import("@/lib/story-page");
+              if (await shouldGenerateStoryPage(sessionId)) {
+                await generateStoryPage(sessionId, trainingTurnId);
+              }
+            } catch (err) {
+              console.error("[/api/chat] story-page trigger failed (non-fatal):", err);
+            }
+          })();
         },
         onError: ({ error: streamError }) => {
           // streamText errors (e.g. provider 500s) — close the span as
