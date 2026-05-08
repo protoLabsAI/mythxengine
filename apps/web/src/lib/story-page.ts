@@ -13,7 +13,7 @@
  * See docs/context-compaction-architecture.md §3 for the design.
  */
 
-import { getActManager, getStoryPageManager } from "@/lib/sqlite-tool-context";
+import { getActManager, getSessionManager, getStoryPageManager } from "@/lib/sqlite-tool-context";
 import { getModel } from "@/lib/ai-provider";
 import { generateText } from "ai";
 import { getEventBus } from "@/server/eventBus";
@@ -38,6 +38,10 @@ const PAGE_MESSAGE_WINDOW = 20;
  * Should a story page be generated this turn?
  *
  * Returns true when:
+ *  - the session is NOT in active combat — combat is high-tool-density
+ *    with damage numbers and condition stacks that don't compress well
+ *    into prose; we wait for end-combat and let the post-fight turn
+ *    page the whole encounter together (design doc §6 question 5)
  *  - the active act has accumulated at least `everyNTurns * 2` messages
  *    since the last page (loose proxy for "N turns"; an exact
  *    turn-counter would require threading turn IDs through act
@@ -51,8 +55,16 @@ export async function shouldGenerateStoryPage(
   sessionId: string,
   everyNTurns = 8
 ): Promise<boolean> {
+  const sessions = getSessionManager();
   const acts = getActManager();
   const pages = getStoryPageManager();
+
+  // Skip while combat is active — see docblock and design doc §6 #5.
+  // Combat carries fidelity (specific HP, condition stacks) that gets
+  // lost in narrator-voice prose. The fight will get paged once it
+  // ends and the next message-save fires the trigger.
+  const session = await sessions.get(sessionId);
+  if (session?.combat?.active) return false;
 
   const active = await acts.getActiveAct(sessionId);
   if (!active) return false;
