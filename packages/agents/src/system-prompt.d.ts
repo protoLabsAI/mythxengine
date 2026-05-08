@@ -5,6 +5,14 @@
  * the gameplay system prompt. Both apps/web /api/chat (streamText) and
  * apps/agent (createAgent) consume it. Manual .d.ts because the agents
  * package skips tsup-generated types to avoid LangChain OOM during build.
+ *
+ * Implementation lives in five focused modules:
+ *   - system-prompt-types.ts      — shared types (this file mirrors)
+ *   - system-prompt-snapshot.ts   — formatSessionSnapshot + injection helpers
+ *   - system-prompt-pinned.ts     — buildPinnedSlab (static, cacheable)
+ *   - system-prompt-state.ts      — buildStateSlab (per-turn always-included)
+ *   - system-prompt-history.ts    — buildHistorySlab (compressible: priorActs / storyPages)
+ *   - system-prompt.ts            — orchestrator + public API
  */
 
 export type GamePhase = "session-selection" | "world-creation" | "gameplay";
@@ -15,6 +23,22 @@ export declare function detectGamePhase(
   session: { characters: Record<string, unknown> } | null,
   worldPackId?: string
 ): DetectedGamePhase;
+
+export interface PriorAct {
+  actNumber: number;
+  title?: string;
+  summary?: string;
+  keyEvents?: string[];
+  summaryStatus: "none" | "pending" | "complete" | "failed";
+}
+
+export interface StoryPage {
+  pageNumber: number;
+  actNumber: number;
+  title?: string;
+  text: string;
+  keyEvents?: string[];
+}
 
 export interface BuildSystemPromptOptions {
   sessionId: string;
@@ -60,13 +84,8 @@ export interface BuildSystemPromptOptions {
     perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
     sceneBeatCount: number;
   } | null;
-  priorActs?: Array<{
-    actNumber: number;
-    title?: string;
-    summary?: string;
-    keyEvents?: string[];
-    summaryStatus: "none" | "pending" | "complete" | "failed";
-  }>;
+  priorActs?: PriorAct[];
+  storyPages?: StoryPage[];
 }
 
 export interface SystemPromptParts {
