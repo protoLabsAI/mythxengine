@@ -137,6 +137,34 @@ CREATE INDEX IF NOT EXISTS idx_gameplay_events_session ON gameplay_events(sessio
 CREATE INDEX IF NOT EXISTS idx_gameplay_events_turn ON gameplay_events(turn_id);
 CREATE INDEX IF NOT EXISTS idx_gameplay_events_trace ON gameplay_events(trace_id);
 CREATE INDEX IF NOT EXISTS idx_gameplay_events_type ON gameplay_events(event_type);
+
+-- Story pages: compressed turn-window summaries within an act.
+-- Phase B of the context-compaction rollout (#70). Each page summarizes
+-- ~8 turns of narrative; the runtime injects pages instead of the raw
+-- transcript once Phase C (#71) ships.
+--
+-- One row per page; pages are scoped to a session and ordered by
+-- page_number (1-indexed within the session, monotonic across acts).
+-- A page may belong to a closed or active act — page generation can
+-- run without waiting for act-close.
+--
+-- See docs/context-compaction-architecture.md §3 for design.
+CREATE TABLE IF NOT EXISTS story_pages (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  page_number INTEGER NOT NULL,
+  act_number INTEGER NOT NULL,
+  title TEXT,
+  text TEXT NOT NULL DEFAULT '',
+  key_events TEXT,                      -- JSON array of strings
+  trigger_turn_id TEXT,                 -- gameplay_events.turn_id that fired generation
+  status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'complete' | 'failed'
+  created_at TEXT NOT NULL,
+  completed_at TEXT,
+  UNIQUE(session_id, page_number)
+);
+CREATE INDEX IF NOT EXISTS idx_story_pages_session ON story_pages(session_id, page_number);
+CREATE INDEX IF NOT EXISTS idx_story_pages_act ON story_pages(session_id, act_number);
 `;
 
 /**
