@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
+import { TraumaBadge } from "./TraumaBadge";
 import type { CharacterSnapshot, TimeSnapshot } from "@mythxengine/types";
 
 export interface HudBarProps {
@@ -59,6 +60,12 @@ export function HudBar({ character, time, location, className }: HudBarProps) {
                   </span>
                 ))}
               </div>
+            </>
+          )}
+          {character.trauma && character.trauma.length > 0 && (
+            <>
+              <HudDivider />
+              <TraumaBadge trauma={character.trauma} compact />
             </>
           )}
         </div>

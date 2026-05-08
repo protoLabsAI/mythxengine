@@ -34,6 +34,21 @@ export const CharacterSnapshotSchema = z.object({
       max: z.number(),
     })
     .optional(),
+  /**
+   * Trauma list — scene-warping events accumulated when stress
+   * exceeded max. Surfaced on the HUD via TraumaBadge so the player
+   * knows which scars the character carries; never auto-removed.
+   */
+  trauma: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        description: z.string().default(""),
+        acquiredAt: z.string().default(""),
+      })
+    )
+    .optional(),
   inventory: CharacterInventorySchema.optional(),
 });
 
