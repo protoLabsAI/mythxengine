@@ -451,7 +451,11 @@ const SERVER_DISPLAY_TOOLS = new Set([
 
 // ─── Server Tool Auto-Display (render card from tool output) ───────────────
 
-function renderServerDisplayTool(toolName: string, output: ToolArgs): React.ReactNode {
+function renderServerDisplayTool(
+  toolName: string,
+  output: ToolArgs,
+  worldPackId?: string | null
+): React.ReactNode {
   switch (toolName) {
     case "roll_test": {
       // roll_test returns the v2 envelope: headline `outcome` at the top,
@@ -652,6 +656,7 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
     case "set_party_location": {
       const locationName = output.locationName as string | undefined;
       const previousLocationId = output.previousLocationId as string | undefined;
+      const currentLocationId = output.currentLocationId as string | undefined;
       // The tool returns previousLocationId but not previousLocationName —
       // when omitted the card just shows the new location without the
       // line-through "from X" portion.
@@ -662,6 +667,12 @@ function renderServerDisplayTool(toolName: string, output: ToolArgs): React.Reac
           // No previousLocationName field on the tool output; drop the
           // "from X →" prefix when only the id is available.
           previousLocationName={previousLocationId ? undefined : undefined}
+          // Pass world-pack + location ids so the card can pull the
+          // pack-bundled scene image and render it inline. Both come
+          // from the tool output / current chat context — no extra
+          // round-trip to the agent.
+          worldPackId={worldPackId ?? null}
+          locationId={currentLocationId ?? null}
         />
       );
     }
@@ -1176,6 +1187,11 @@ function ToolPartRenderer({
   const args = (input ?? {}) as ToolArgs;
   const outputArgs = (output ?? undefined) as ToolArgs | undefined;
   const status = toCardStatus(state);
+  // Pulled here (not just in the set_party_location branch) because
+  // hooks must be called unconditionally — same reason useGameState
+  // already runs above for the solo-detection branch.
+  const { state: gameStateForCard } = useGameState();
+  const worldPackId = gameStateForCard.worldPackId;
 
   // Display tools -- render card component
   if (DISPLAY_TOOLS.has(toolName)) {
@@ -1278,7 +1294,7 @@ function ToolPartRenderer({
     if (!isToolComplete(state) || !outputArgs) {
       return <GenericToolLoading name={toolName} />;
     }
-    const card = renderServerDisplayTool(toolName, outputArgs);
+    const card = renderServerDisplayTool(toolName, outputArgs, worldPackId);
     if (card) return <>{card}</>;
   }
 
