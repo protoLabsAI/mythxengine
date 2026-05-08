@@ -35,6 +35,55 @@ interface MessageLike {
 const PAGE_MESSAGE_WINDOW = 20;
 
 /**
+ * Pull a JSON object out of an LLM response that may have surrounded
+ * it with markdown fences or stray prose. Order of preference:
+ *  1. The raw string is already valid JSON.
+ *  2. A ```json … ``` (or bare ```) fenced block.
+ *  3. The first balanced `{ … }` substring.
+ *
+ * Returns the parsed object on success, `null` on any failure. The
+ * caller decides whether to retry or fail the page — we never silently
+ * store a malformed parse as "complete".
+ */
+export function parsePageJson(
+  raw: string
+): { title?: string; text?: string; keyEvents?: unknown } | null {
+  if (!raw || !raw.trim()) return null;
+
+  const tryParse = (
+    candidate: string
+  ): { title?: string; text?: string; keyEvents?: unknown } | null => {
+    try {
+      const parsed: unknown = JSON.parse(candidate);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as { title?: string; text?: string; keyEvents?: unknown };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  const direct = tryParse(raw.trim());
+  if (direct) return direct;
+
+  const fenceMatch = raw.match(/```(?:json)?\s*\n?([\s\S]*?)```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    const fenced = tryParse(fenceMatch[1].trim());
+    if (fenced) return fenced;
+  }
+
+  const firstBrace = raw.indexOf("{");
+  const lastBrace = raw.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    const sliced = tryParse(raw.slice(firstBrace, lastBrace + 1));
+    if (sliced) return sliced;
+  }
+
+  return null;
+}
+
+/**
  * Should a story page be generated this turn?
  *
  * Returns true when:
@@ -78,25 +127,45 @@ export async function shouldGenerateStoryPage(
   const existingPages = await pages.listForSession(sessionId);
   const pagesInThisAct = existingPages.filter((p) => p.actNumber === active.actNumber);
 
-  // Skip if a page is already pending (the prior trigger hasn't returned).
-  if (pagesInThisAct.some((p) => p.status === "pending")) return false;
+  // Skip if a page is already pending — but only if that pending row
+  // is *fresh*. A row stuck in `pending` past STALE_PENDING_MS means
+  // the worker crashed mid-generation (server restart, exception
+  // outside the try/catch, etc.). Without this escape hatch the
+  // cadence would lock forever waiting for a row that will never
+  // complete. We treat stale rows as failed-equivalent here and let
+  // generateStoryPage's own race-loss handling clean up the row when
+  // a fresh trigger fires.
+  const now = Date.now();
+  const freshPending = pagesInThisAct.filter(
+    (p) => p.status === "pending" && now - new Date(p.createdAt).getTime() < STALE_PENDING_MS
+  );
+  if (freshPending.length > 0) return false;
 
   // Fire once per N-turn window. Each completed page covers `everyNTurns`
   // turns; if we already have `floor(turnsInAct / everyNTurns)` complete
   // or pending pages for this act, the next trigger waits for another
   // window.
   //
-  // Count only `pending` + `complete` against the quota — never `failed`.
-  // Counting `failed` rows would block the retry path: after one failure
-  // the act would stay locked at `length >= expectedPages` until the next
-  // full N-turn window arrived, which defeats the failPage → retry-next-
-  // turn lifecycle in the docblock.
-  const activePagesInThisAct = pagesInThisAct.filter(
-    (p) => p.status === "pending" || p.status === "complete"
-  );
+  // Count only fresh pending + complete against the quota — never `failed`,
+  // never stale pending. Counting either of those would block the retry
+  // path: after one stuck row the act would stay locked at
+  // `length >= expectedPages` until the next full N-turn window arrived,
+  // which defeats the failPage → retry-next-turn lifecycle.
+  const activePagesInThisAct = [
+    ...freshPending,
+    ...pagesInThisAct.filter((p) => p.status === "complete"),
+  ];
   const expectedPages = Math.floor(turnsInAct / everyNTurns);
   return activePagesInThisAct.length < expectedPages;
 }
+
+/**
+ * A pending row older than this is treated as crashed and ignored by
+ * the cadence trigger. Five minutes is well beyond a normal LLM call
+ * (sub-30s for the summarizer model) and short enough that a stuck
+ * row only stalls the cadence for one window at most.
+ */
+const STALE_PENDING_MS = 5 * 60 * 1000;
 
 /**
  * Generate a story page for the most-recent turn window in the active
@@ -128,12 +197,25 @@ export async function generateStoryPage(sessionId: string, triggerTurnId?: strin
 
   if (!textContent.trim()) return;
 
-  // Reserve the page row first so concurrent triggers can't race.
-  const page = await pages.createPagePending({
-    sessionId,
-    actNumber: active.actNumber,
-    triggerTurnId,
-  });
+  // Reserve the page row first so concurrent triggers can't race. If
+  // the reservation itself fails (e.g. a parallel `after()` hook won
+  // the race and tripped the UNIQUE(session_id, page_number) index in
+  // bun:sqlite), don't kill the trigger — log and bail. The next turn
+  // will see the winner's row and the cadence keeps moving.
+  let page;
+  try {
+    page = await pages.createPagePending({
+      sessionId,
+      actNumber: active.actNumber,
+      triggerTurnId,
+    });
+  } catch (err) {
+    console.warn(
+      `[Story Page] createPagePending lost a race for session ${sessionId}; skipping this trigger.`,
+      err
+    );
+    return;
+  }
 
   try {
     const model = getModel(undefined, "scene-framer");
@@ -162,17 +244,25 @@ Respond ONLY with valid JSON, no markdown.`,
         })
     );
 
-    let title: string | undefined;
-    let text = "The story continues…";
-    let keyEvents: string[] = [];
+    // Robust parse — strips markdown fences and trailing prose. If the
+    // model still fails to produce a usable object (or `text` came back
+    // empty), fail the page so the next turn's trigger can retry the
+    // same window. Storing a half-baked "complete" row would lock that
+    // window into the quota and stall the cadence forever.
+    const parsed = parsePageJson(pageJson);
+    const title = typeof parsed?.title === "string" ? parsed.title : undefined;
+    const text = typeof parsed?.text === "string" ? parsed.text.trim() : "";
+    const keyEvents =
+      parsed && Array.isArray(parsed.keyEvents)
+        ? parsed.keyEvents.filter((e): e is string => typeof e === "string")
+        : [];
 
-    try {
-      const parsed = JSON.parse(pageJson);
-      title = typeof parsed.title === "string" ? parsed.title : undefined;
-      text = typeof parsed.text === "string" ? parsed.text : text;
-      keyEvents = Array.isArray(parsed.keyEvents) ? parsed.keyEvents : [];
-    } catch {
-      text = pageJson.slice(0, 400);
+    if (!text) {
+      console.warn(
+        `[Story Page] page ${page.pageNumber} for session ${sessionId} produced no usable text — failing for retry. Raw response: ${pageJson.slice(0, 200)}`
+      );
+      await pages.failPage(page.id);
+      return;
     }
 
     await pages.completePage(page.id, { title, text, keyEvents });
