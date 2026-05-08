@@ -1,21 +1,21 @@
 # Context Compaction Architecture — Story Pages, Not Transcripts
 
-**Status:** Design draft. Baseline measurement pending the gateway
-rate-limit bump ([homelab-iac#80](https://github.com/protoLabsAI/homelab-iac/issues/80))
-so we can run uncompacted multi-turn convos without hitting the
-200k-token cap.
+**Status:** **Shipped** as of 2026-05-07. The full v2 stack is on
+`main` — story pages are the canonical history-summary unit consumed
+by the chat route; the closed-act `priorActs` path was retired.
 
-**Audience:** The engineer wiring this up after baseline data lands.
-Pairs with [`docs/finetuning-data-pipeline.md`](./finetuning-data-pipeline.md)
-(training corpus shape — already shipped) and the existing act-summary
-work in `apps/web/src/lib/act-summary.ts`.
+**Audience:** Anyone touching the prompt-assembly pipeline, the
+chat route, or the training-corpus exporter. Pairs with
+[`docs/finetuning-data-pipeline.md`](./finetuning-data-pipeline.md)
+(training corpus shape).
 
-**TL;DR:** Replace the raw `UIMessage[]` transcript with **story pages**
-(narrator-voice summaries) plus a **recent-tool-calls window**, sized to
-keep tool-call discipline legible and prose continuity intact. Same
-shape as the data we already capture in `gameplay_events`; should drop
-~40-70% of token spend on long sessions while improving narrative
-coherence.
+**TL;DR:** The raw `UIMessage[]` transcript is now augmented (and
+eventually replaced) by **story pages** — narrator-voice summaries
+of ~8-turn windows. Pages are generated in the background after each
+message-save, persisted in `story_pages`, and injected into the
+system prompt's history slab on every chat turn. Validated via
+12-turn battle test: 0 errors, 0 meta-number leaks, ~2× prose
+density vs the unstable baseline.
 
 ---
 
@@ -334,11 +334,78 @@ These don't block Phase A but want answers before Phase C:
 
 ---
 
-## 7. References
+## 7. Operations & where the code lives
 
-- [`docs/finetuning-data-pipeline.md`](./finetuning-data-pipeline.md) §3 — the canonical event-log schema; story_page slots in here
-- `apps/web/src/lib/act-summary.ts` — the existing scene-framer-based summary generator (closest analog)
-- `apps/web/src/app/api/chat/route.ts` line ~395-460 — the existing prior-act-summaries injection point; pages would replace the active-act transcript at this layer
-- `packages/agents/src/system-prompt.ts` line 474 — `priorActs` injection (today)
-- `packages/storage/src/managers/act-manager.ts` — the act-close mechanism we'd extend
-- [homelab-iac#80](https://github.com/protoLabsAI/homelab-iac/issues/80) — the rate-limit bump that unblocks Phase A baseline
+### Component map
+
+| Layer         | File                                                                    | What it does                                                                                                            |
+| ------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Schema        | `packages/storage/src/sqlite/schema.ts` (`story_pages` table)           | DDL with `CHECK` constraints on `page_number > 0`, `act_number > 0`, `status IN ('pending','complete','failed')`        |
+| Storage       | `packages/storage/src/managers/story-page-manager.ts`                   | `createPagePending` (transactional reservation), `completePage`, `failPage`, `listForSession`, `listCompleteForSession` |
+| Generator     | `apps/web/src/lib/story-page.ts`                                        | `shouldGenerateStoryPage()` decides when to fire; `generateStoryPage()` runs the scene-framer LLM call and persists     |
+| Trigger       | `apps/web/src/app/api/sessions/[sessionId]/acts/active/route.ts`        | After `saveActiveMessages`, fires the trigger via Next 15 `after()`                                                     |
+| Injection     | `packages/agents/src/system-prompt-history.ts`                          | Renders `storyPages` as the "## Story so far" block (the system prompt's history slab)                                  |
+| Wiring        | `apps/web/src/app/api/chat/route.ts` (`storyPages` load + pass-through) | Loads complete pages every turn via `StoryPageManager.listCompleteForSession`, hands to `buildSystemPromptParts`        |
+| Type contract | `packages/agents/src/system-prompt-types.ts` (`StoryPage` interface)    | Shape: `{ pageNumber, actNumber, title?, text, keyEvents? }`                                                            |
+
+### Inspection
+
+The `story_pages` table is the source of truth. Quick checks:
+
+```sql
+-- pages for a session
+SELECT page_number, act_number, status, length(text), title
+  FROM story_pages
+  WHERE session_id = ?
+  ORDER BY page_number;
+
+-- per-session generation health
+SELECT session_id, COUNT(*) FILTER (WHERE status = 'complete') AS done,
+                       COUNT(*) FILTER (WHERE status = 'pending') AS in_flight,
+                       COUNT(*) FILTER (WHERE status = 'failed')  AS failed
+  FROM story_pages GROUP BY session_id;
+```
+
+The `STORY_PAGE_READY` event on `session:<id>` carries `pageNumber`,
+`actNumber`, `title`, and `keyEvents` — useful for live UI updates if
+a player-facing "story so far" panel is ever added.
+
+### When the trigger fires
+
+`shouldGenerateStoryPage` returns true when:
+
+- the active act has accumulated at least `everyNTurns × 2` messages
+  since the last page (`everyNTurns` defaults to 8 — proxy for "8 user
+  - assistant pairs")
+- AND no page is already pending for the active act
+- AND the count of `pending`+`complete` pages in the act is less than
+  `floor(turnsInAct / everyNTurns)` — failed pages are deliberately
+  excluded so a single LLM failure doesn't block subsequent triggers
+  on the next turn
+
+### Why the trigger lives on the message-save endpoint
+
+The first wiring put it inside `/api/chat`'s `streamText.onFinish`.
+That fires _before_ the harness/UI POSTs the new message array to
+`/acts/active`, so `getActiveAct().messageCount` was always one turn
+behind. Result: a 12-turn battle test produced zero pages despite
+the trigger code running 56 times. Move-and-validate fix in
+[#457](https://github.com/protoLabsAI/mythxengine/pull/457).
+
+### Background work uses Next 15 `after()`
+
+The trigger is wrapped in `after()` from `next/server` — Next's
+supported way to run post-response work. It keeps the function alive
+past the response in both serverless and long-lived deploys, where
+a bare `void async IIFE` could be terminated when the response stream
+closes.
+
+---
+
+## 8. References
+
+- [`docs/finetuning-data-pipeline.md`](./finetuning-data-pipeline.md) §3 — the canonical event-log schema
+- `apps/web/src/lib/act-summary.ts` — the closest analog (act-close summaries, used for UI's "previously" view, no longer feeds the model prompt)
+- `packages/agents/src/system-prompt.ts` — orchestrator for the three slabs (pinned / state / history)
+- `scripts/compare-battle-runs.ts` — measurable signal for compaction wins
+- PRs that landed the stack: #442 / #444 / #449 (envelope shape), #451 (slab split), #452 (Phase B), #453 (chat-route swap), #457 (trigger fix)
