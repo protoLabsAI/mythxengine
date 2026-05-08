@@ -171,6 +171,24 @@ export interface NPC {
   sceneAppearances?: string[];
   /** Character IDs this NPC has relationships with */
   relationships?: Record<string, string>;
+
+  /**
+   * Image URLs populated by `generate_portrait`. Slim inline shape
+   * (deliberately not importing `EntityImages` from `@mythxengine/worlds`
+   * to avoid a circular dep — worlds depends on types).
+   */
+  images?: {
+    portrait?: { url: string; alt?: string };
+  };
+
+  /**
+   * Marks NPCs added via `add_npc` at runtime. These are session-scoped
+   * (not pack-scoped) — their portraits go to session media and they
+   * live on `SessionState.npcs` for the lifetime of the session. The
+   * post-release world-delta flow can promote runtime NPCs to pack
+   * additions; until then the world pack stays read-only.
+   */
+  runtime?: boolean;
 }
 
 /**

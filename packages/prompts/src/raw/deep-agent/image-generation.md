@@ -4,31 +4,37 @@ The game has a visual layer — pixel art images generated in ~0.5s.
 
 ## Scene Images — Automatic via frame_scene
 
-**Scene images are auto-generated when you call `frame_scene`.** You do NOT need to call `generate_scene_image` separately — `frame_scene` handles it internally and returns an `imageUrl` in its output. The UI renders this automatically.
+`frame_scene` generates the scene image and the UI auto-renders a card showing the location name, time, atmosphere, opening line, and image — all from `frame_scene`'s tool output. **Don't call `generate_scene_image` or `showSceneImage` after `frame_scene`** — the card already covers them.
 
-**You do NOT need to call `showSceneImage` after `frame_scene`.** The image is already embedded in the scene page.
+**Don't repeat the scene-frame content in your prose.** The card has the location, time, atmosphere, and opening line covered. Your following prose should describe what's happening _in_ the scene — NPC actions, what the player notices, the next beat — not re-narrate the same atmosphere a second time.
 
-## Portraits and Item Art — Manual
+## Portraits and Item Art — One Tool, Auto-Rendered
 
-For NPC portraits and item art, use the two-step pattern:
+`generate_portrait` and `generate_item_art` auto-render their image as an inline card. **Do not call `showPortrait` or `showItemArt` after them — that's a separate, redundant card.**
 
 ```
-// NPC portrait
-const result = generate_portrait({ sessionId, entityId: "npc-dalla" })
-if (result.imageUrl) {
-  showPortrait({ imageUrl: result.imageUrl, entityName: "Dalla", caption: "Gate-Warden" })
-}
-
-// Item art
-const result = generate_item_art({ sessionId, itemName: "Corroded Blade" })
-if (result.imageUrl) {
-  showItemArt({ imageUrl: result.imageUrl, entityName: "Corroded Blade" })
-}
+generate_portrait({ sessionId, npcId: "npc-dalla" })   // card renders
+generate_item_art({ sessionId, itemId: "corroded-blade" })   // card renders
 ```
 
-**On NPC introduction:** Generate a portrait for each named NPC the FIRST time they appear. Do this alongside or just before describing them.
+**On NPC introduction:** call `generate_portrait` for each named NPC the FIRST time they appear, alongside or just before describing them in prose.
 
-**If the generate tool fails** (no `imageUrl` in the result), skip the display tool silently and continue narrating.
+**If the tool fails** (no `imageUrl` in the result), no card renders. Don't mention the failure — just keep narrating.
+
+### Inventing NPCs not in the world pack
+
+If you introduce a fabricated NPC (someone who isn't in the pack — a tavern barkeep, a road bandit, a mysterious stranger), follow this three-step contract so their portrait sticks across the session:
+
+```
+1. add_npc({ sessionId, name, description, attitude?, narrativeRole? })
+   → returns { npcId }                  // session-scoped, stable id
+2. generate_portrait({ sessionId, npcId })
+   → portrait renders + binds to npcId  // session media, persisted on the runtime NPC record
+3. showDialogue({ npcId, npcName, ... }) or further references
+   → dialogue card pulls the portrait by npcId automatically
+```
+
+**Always do step 1 before step 2.** Skipping `add_npc` means the NPC has no identity, the portrait can't be bound to a key, and subsequent dialogue cards lose the face. If the same NPC reappears later, reuse the same `npcId` — don't call `add_npc` again (it'll return the existing entry). Pack NPCs (`quick_research` finds them) skip this; just call `generate_portrait` directly with their pack id.
 
 ## When to Generate Additional Scene Images
 

@@ -50,6 +50,8 @@ export interface GenerateItemArtOutput {
   quality: string;
   entityType: "item";
   entityId?: string;
+  entityName?: string;
+  rarity?: string;
   message: string;
   imageUrl?: string;
 }
@@ -114,6 +116,19 @@ export const generateItemArtTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
+    // Resolve display name and rarity once — used by every return path
+    // so the server-display card has a label without needing the agent
+    // to remember a follow-up `showItemArt` call.
+    let entityName: string | undefined = input.name;
+    let resolvedRarity: string | undefined = input.rarity;
+    if (input.itemId) {
+      const item = getItem(session, input.itemId);
+      if (item) {
+        entityName = entityName || item.name;
+        resolvedRarity = resolvedRarity || item.rarity;
+      }
+    }
+
     // Check world pack media cache
     const worldPackId = session.worldPackId;
     if (worldPackId && input.itemId && ctx.worldMedia) {
@@ -126,6 +141,8 @@ export const generateItemArtTool = defineSharedTool({
           quality: "lightning",
           entityType: "item",
           entityId: input.itemId,
+          entityName,
+          rarity: resolvedRarity,
           message: `Image already cached.`,
           imageUrl: `/api/media/world/${worldPackId}/${match.filename}`,
         };
@@ -213,7 +230,9 @@ export const generateItemArtTool = defineSharedTool({
         quality,
         entityType: "item" as const,
         entityId: input.itemId,
-        message: `Item art generated for ${input.name || input.itemId || "item"}.`,
+        entityName,
+        rarity: resolvedRarity,
+        message: `Item art generated for ${entityName || input.itemId || "item"}.`,
         imageUrl: result.imageUrl,
       };
     } catch (err) {
@@ -227,6 +246,8 @@ export const generateItemArtTool = defineSharedTool({
         quality,
         entityType: "item" as const,
         entityId: input.itemId,
+        entityName,
+        rarity: resolvedRarity,
         message: `Item art generation failed — continuing without image.`,
       };
     }

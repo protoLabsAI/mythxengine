@@ -69,6 +69,8 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   exploration: [
     // Scene
     "frame_scene",
+    // World expansion (session-scoped)
+    "add_npc",
     // Encounters
     "generate_encounter",
     // Leads
@@ -154,6 +156,8 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   dialogue: [
     // Scene
     "frame_scene",
+    // World expansion (session-scoped)
+    "add_npc",
     // NPC relationships
     "get_relationship",
     "update_relationship",

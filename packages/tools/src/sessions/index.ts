@@ -22,6 +22,7 @@ export {
   type UpdatePacingStateInput,
   type UpdatePacingStateOutput,
 } from "./update-pacing-state.js";
+export { addNpcTool, AddNpcInputSchema, type AddNpcInput, type AddNpcOutput } from "./add-npc.js";
 
 import { listSessionsTool } from "./list-sessions.js";
 import { createSessionTool } from "./create-session.js";
@@ -31,6 +32,7 @@ import { searchNotesTool } from "./search-notes.js";
 import { deleteSessionTool } from "./delete-session.js";
 import { setPlayModeTool } from "./set-play-mode.js";
 import { updatePacingStateTool } from "./update-pacing-state.js";
+import { addNpcTool } from "./add-npc.js";
 
 /**
  * All session tools
@@ -44,4 +46,5 @@ export const sessionTools = [
   deleteSessionTool,
   setPlayModeTool,
   updatePacingStateTool,
+  addNpcTool,
 ];

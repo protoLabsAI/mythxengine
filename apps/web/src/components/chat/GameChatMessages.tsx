@@ -29,6 +29,8 @@ import { LeadRevealCard } from "@/components/game-events/LeadRevealCard";
 import { TimePassCard } from "@/components/game-events/TimePassCard";
 import { LocationChangeCard } from "@/components/game-events/LocationChangeCard";
 import { RelationshipChangeCard } from "@/components/game-events/RelationshipChangeCard";
+import { SceneFrameCard } from "@/components/game-events/SceneFrameCard";
+import type { SceneFrameCardProps } from "@/components/game-events/SceneFrameCard";
 
 // Interactive stage/form components
 import { DialogueStage } from "@/components/stage/DialogueStage";
@@ -46,6 +48,7 @@ import type { InterruptRequest } from "@/components/interrupts/types";
 import { ActionRound } from "@/components/multiplayer/ActionRound";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useNpcPortrait } from "@/hooks/useNpcPortrait";
+import { useSessionNpcPortrait } from "@/hooks/useSessionNpcPortrait";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -448,6 +451,9 @@ const SERVER_DISPLAY_TOOLS = new Set([
   "advance_time",
   "set_party_location",
   "update_relationship",
+  "frame_scene",
+  "generate_portrait",
+  "generate_item_art",
 ]);
 
 // ─── Server Tool Auto-Display (render card from tool output) ───────────────
@@ -677,6 +683,46 @@ function renderServerDisplayTool(
         />
       );
     }
+    case "frame_scene": {
+      const framing = output.framing as Record<string, unknown> | undefined;
+      const description = output.description as Record<string, unknown> | undefined;
+      const locationName = framing?.location as string | undefined;
+      if (!locationName) return null;
+      return (
+        <SceneFrameCard
+          locationName={locationName}
+          timeContext={framing?.timeContext as string | undefined}
+          atmosphere={framing?.atmosphere as string | undefined}
+          opening={description?.opening as string | undefined}
+          layout={output.layout as SceneFrameCardProps["layout"] | undefined}
+          imageUrl={output.imageUrl as string | undefined}
+        />
+      );
+    }
+    case "generate_portrait": {
+      const imageUrl = output.imageUrl as string | undefined;
+      if (!imageUrl) return null;
+      return (
+        <ImageCard
+          imageUrl={imageUrl}
+          imageType="portrait"
+          entityName={output.entityName as string | undefined}
+        />
+      );
+    }
+    case "generate_item_art": {
+      const imageUrl = output.imageUrl as string | undefined;
+      if (!imageUrl) return null;
+      const rarity = output.rarity as string | undefined;
+      return (
+        <ImageCard
+          imageUrl={imageUrl}
+          imageType="item"
+          entityName={output.entityName as string | undefined}
+          caption={rarity ? `${rarity[0].toUpperCase()}${rarity.slice(1)}` : undefined}
+        />
+      );
+    }
     case "update_relationship": {
       const npcName = output.npcName as string | undefined;
       const interaction = output.interaction as string | undefined;
@@ -780,21 +826,26 @@ function DialogueToolPart({
       ? (((output as Record<string, unknown>).selectedResponse as string) ?? null)
       : null);
 
-  // Pull the NPC's pack-bundled portrait. The agent's `args.portrait`
-  // takes precedence (it can override per-line for cinematic poses),
-  // but most calls don't pass it — falling back to the pack means we
-  // get a portrait without forcing the agent to remember to plumb the
-  // URL on every dialogue tool invocation.
+  // Pull the NPC's portrait. The agent's `args.portrait` takes
+  // precedence (it can override per-line for cinematic poses); after
+  // that we fall back through pack → session-runtime so dialogue cards
+  // get a face without forcing the agent to plumb the URL on every
+  // invocation. Pack lookup wins for canonical NPCs; session lookup
+  // covers fabricated NPCs registered via `add_npc`.
   const { state: gameStateForDialogue } = useGameState();
   const argsPortrait = args.portrait as string | undefined;
   const { imageUrl: npcPackPortrait } = useNpcPortrait(
     gameStateForDialogue.worldPackId,
     args.npcId as string | undefined
   );
+  const { imageUrl: npcSessionPortrait } = useSessionNpcPortrait(
+    gameStateForDialogue.sessionId,
+    args.npcId as string | undefined
+  );
   const resolvedPortrait =
     argsPortrait && (argsPortrait.startsWith("http") || argsPortrait.startsWith("/"))
       ? argsPortrait
-      : (npcPackPortrait ?? undefined);
+      : (npcPackPortrait ?? npcSessionPortrait ?? undefined);
 
   const content: DialogueContent = {
     npcId: args.npcId as string,
