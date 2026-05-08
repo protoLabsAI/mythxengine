@@ -45,6 +45,11 @@ const CORE_TOOLS = [
   // Lookup — use these instead of individual get_* tools
   "quick_research",
   "batch_lookup",
+  // Rulebook lookup — on-demand engine-mechanic detail (roll-under math,
+  // conditions catalog, trauma details, damage formula, world-overrides).
+  // Cheap (~1ms, no LLM call). Agent calls this when it needs depth the
+  // system prompt doesn't carry.
+  "lookup_rule",
   // GM guidance
   "get_gm_guidance",
   // Director state-tracking — pair with the inline PC internal-state and

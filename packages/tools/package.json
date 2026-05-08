@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "@mythxengine/engine": "workspace:*",
+    "@mythxengine/rulebook": "workspace:*",
     "@mythxengine/types": "workspace:*",
     "@mythxengine/worlds": "workspace:*",
     "lodash-es": "^4.17.21",
