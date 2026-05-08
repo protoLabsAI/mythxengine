@@ -4,12 +4,14 @@ import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { StressBarCompact } from "./StressBar";
-import type { CharacterSnapshot, TimeSnapshot } from "@mythxengine/types";
+import { DeadlineTracker } from "./DeadlineTracker";
+import type { CharacterSnapshot, DeadlineSnapshot, TimeSnapshot } from "@mythxengine/types";
 
 export interface HudBarProps {
   character?: CharacterSnapshot;
   time?: TimeSnapshot;
   location?: string;
+  deadlines?: DeadlineSnapshot[];
   className?: string;
 }
 
@@ -23,7 +25,7 @@ function HudDivider() {
  * HudBar - Player HP/ailments + time + location.
  * Party members live in the side drawer's PARTY tab.
  */
-export function HudBar({ character, time, location, className }: HudBarProps) {
+export function HudBar({ character, time, location, deadlines, className }: HudBarProps) {
   return (
     <div
       className={cn(pixelSurface, "flex items-center gap-3 px-3 py-1.5 flex-shrink-0", className)}
@@ -76,6 +78,14 @@ export function HudBar({ character, time, location, className }: HudBarProps) {
       )}
 
       <div className="flex-1" />
+
+      {deadlines && deadlines.length > 0 && (
+        <>
+          <HudDivider />
+          <DeadlineTracker deadlines={deadlines} />
+        </>
+      )}
+
       <HudDivider />
 
       {time && (

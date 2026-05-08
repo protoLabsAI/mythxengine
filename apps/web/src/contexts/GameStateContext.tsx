@@ -5,6 +5,7 @@ import type {
   GameSnapshot,
   CharacterSnapshot,
   CombatSnapshot,
+  DeadlineSnapshot,
   TimeSnapshot,
 } from "@mythxengine/types";
 
@@ -110,6 +111,12 @@ export interface GameState {
   characters: CharacterSnapshot[];
   combat: CombatSnapshot | null;
   time: TimeSnapshot;
+  /**
+   * Active deadlines projected from `state.deadlines`, with
+   * `minutesRemaining` pre-computed against the snapshot's `time`.
+   * Empty when none. Drives DeadlineTracker in the HUD.
+   */
+  deadlines: DeadlineSnapshot[];
   clocks: Clock[];
   participants: ParticipantSettings[];
   lastUpdated: string | null;
@@ -269,6 +276,7 @@ const createInitialState = (sessionId: string): GameState => ({
     minute: 0,
     formatted: "Day 1, 08:00",
   },
+  deadlines: [],
   clocks: [],
   participants: [
     // Default GM participant (manual mode)
@@ -306,6 +314,7 @@ function gameStateReducer(state: GameState, action: GameStateAction): GameState 
         characters: action.payload.characters,
         combat: action.payload.combat,
         time: action.payload.time,
+        deadlines: action.payload.deadlines ?? [],
         lastUpdated: action.payload.lastUpdated,
         isLoading: false,
         error: null,
@@ -447,6 +456,7 @@ export function GameStateProvider({
         characters: initialSnapshot.characters,
         combat: initialSnapshot.combat,
         time: initialSnapshot.time,
+        deadlines: initialSnapshot.deadlines ?? [],
         lastUpdated: initialSnapshot.lastUpdated,
       };
     }

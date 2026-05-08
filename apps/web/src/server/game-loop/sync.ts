@@ -32,6 +32,14 @@ interface RawPlayer {
   characterId?: string;
 }
 
+interface RawDeadline {
+  id: string;
+  name: string;
+  description?: string;
+  expiresAt: { day: number; hour: number; minute: number };
+  warnOnApproach?: boolean;
+}
+
 interface RawSessionState {
   worldPackId?: string;
   currentLocationId?: string;
@@ -45,6 +53,7 @@ interface RawSessionState {
     turnOrder?: string[];
   };
   gameTime?: { day?: number; hour?: number; minute?: number };
+  deadlines?: RawDeadline[];
 }
 
 // ============================================================================
@@ -117,6 +126,23 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
     const hour = gameTime?.hour ?? 8;
     const minute = gameTime?.minute ?? 0;
 
+    // Project active deadlines into a HUD-friendly shape with a
+    // pre-computed minutesRemaining. Cheaper than re-projecting in the
+    // client on every render — and the time at snapshot-build is the
+    // canonical "now" for this turn anyway.
+    const currentMinutes = day * 24 * 60 + hour * 60 + minute;
+    const deadlines = (state.deadlines ?? []).map((d) => {
+      const exp = d.expiresAt;
+      const expMinutes = exp.day * 24 * 60 + exp.hour * 60 + exp.minute;
+      return {
+        id: d.id,
+        name: d.name,
+        description: d.description ?? "",
+        minutesRemaining: expMinutes - currentMinutes,
+        warnOnApproach: d.warnOnApproach ?? true,
+      };
+    });
+
     const snapshot: GameSnapshot = {
       sessionId: meta.id,
       worldPackId: meta.world_pack_id ?? state.worldPackId ?? null,
@@ -129,6 +155,7 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
         minute,
         formatted: `Day ${day}, ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
       },
+      deadlines,
       lastUpdated: meta.updated_at ?? new Date().toISOString(),
     };
 
