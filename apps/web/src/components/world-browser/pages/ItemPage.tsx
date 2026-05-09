@@ -33,6 +33,8 @@ interface ItemData {
   weapon?: WeaponProps;
   armor?: ArmorProps;
   consumable?: ConsumableProps;
+  /** Visual description used by image generation; surface as flavor. */
+  visualDescription?: string;
   images?: {
     icon?: { url?: string; alt?: string };
     portrait?: { url?: string; alt?: string };
@@ -41,6 +43,9 @@ interface ItemData {
 
 export interface ItemPageProps {
   entity: Record<string, unknown>;
+  /** Pages with no cross-refs accept these for routing-uniformity. */
+  lookup?: import("../useWorldManifest").ManifestLookup["lookup"];
+  onNavigate?: (target: { type: import("@/lib/world-entities").EntityType; id: string }) => void;
 }
 
 // ─── Kind/rarity badge colors ─────────────────────────────────────────────────
@@ -66,6 +71,7 @@ export function ItemPage({ entity }: ItemPageProps) {
   const kind = data.kind ?? "misc";
   const description = data.description ?? "";
   const flavor = data.flavor ?? "";
+  const visualDescription = data.visualDescription ?? "";
   const tags = Array.isArray(data.tags) ? data.tags : [];
   const slots = data.slots ?? 1;
   const weapon = data.weapon;
@@ -167,6 +173,16 @@ export function ItemPage({ entity }: ItemPageProps) {
         <blockquote className="mt-4 pl-3 border-l-2 border-(--accent)/40 italic text-[length:var(--typo-body)] text-(--foreground-muted)">
           {flavor}
         </blockquote>
+      )}
+
+      {/* Visual description — physical appearance prose. */}
+      {visualDescription && (
+        <p className="mt-3 text-[length:var(--typo-secondary)] text-(--foreground-muted) italic leading-relaxed">
+          <span className="font-pixel uppercase tracking-wider text-(--accent)/70 text-[8px] mr-1">
+            Appearance:
+          </span>
+          {visualDescription}
+        </p>
       )}
     </SourcebookPage>
   );

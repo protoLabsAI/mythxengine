@@ -2,10 +2,9 @@
 
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
-
-// Cross-entity links (EntityLink + useWorldManifest) land in PR #280;
-// once that merges, wrap factionId/situationIds/structure entry/climax/hub
-// and gmGuidance.keyNpcs with the EntityLink wrapper to make them clickable.
+import { EntityLink } from "../EntityLink";
+import type { ManifestLookup } from "../useWorldManifest";
+import type { EntityType } from "@/lib/world-entities";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -28,6 +27,8 @@ interface ArcData {
     climax?: string;
     hub?: string;
     suggestedOrder?: string[];
+    /** Layer name → ordering index. Used by `layer_cake` arcs. */
+    layers?: Record<string, number>;
   };
   resolution?: {
     patterns?: Array<{ name?: string; description?: string }>;
@@ -35,6 +36,8 @@ interface ArcData {
     worldChanges?: string[];
   };
   themes?: string[];
+  /** Free-form taxonomy tags surfaced as muted chips. */
+  tags?: string[];
   gmGuidance?: { introduction?: string; pacing?: string; keyNpcs?: string[]; atmosphere?: string };
 }
 
@@ -56,6 +59,8 @@ const STRUCTURE_LABELS: Record<string, string> = {
 
 export interface ArcPageProps {
   entity: Record<string, unknown>;
+  lookup?: ManifestLookup["lookup"];
+  onNavigate?: (target: { type: EntityType; id: string }) => void;
 }
 
 /**
@@ -65,7 +70,7 @@ export interface ArcPageProps {
  * forces, structure type, and the constituent situations as link badges.
  * Resolution patterns and key NPCs round out the GM playbook at the bottom.
  */
-export function ArcPage({ entity }: ArcPageProps) {
+export function ArcPage({ entity, lookup, onNavigate }: ArcPageProps) {
   const data = entity as ArcData;
 
   const name = data.name ?? "Unknown Arc";
@@ -76,7 +81,13 @@ export function ArcPage({ entity }: ArcPageProps) {
   const structure = data.structure ?? {};
   const resolution = data.resolution ?? {};
   const themes = Array.isArray(data.themes) ? data.themes : [];
+  const tags = Array.isArray(data.tags) ? data.tags : [];
   const gm = data.gmGuidance ?? {};
+
+  // Render a string id as an EntityLink when the manifest is loaded,
+  // plain text otherwise. Used in ArcPage for the many cross-refs.
+  const renderRef = (id: string) =>
+    lookup ? <EntityLink id={id} lookup={lookup} onNavigate={onNavigate} /> : id;
 
   const statusColor =
     STATUS_COLORS[status] ?? "text-(--foreground-muted) border-(--foreground-muted)/40";
@@ -152,7 +163,7 @@ export function ArcPage({ entity }: ArcPageProps) {
                       <>
                         {" "}
                         <span className="text-[8px] text-(--foreground-muted)">
-                          ({force.factionId})
+                          ({renderRef(force.factionId)})
                         </span>
                       </>
                     )}
@@ -186,7 +197,7 @@ export function ArcPage({ entity }: ArcPageProps) {
                   <span className="font-pixel text-[8px] uppercase text-(--info) mr-2">Entry:</span>
                   {structure.entryPoints.map((id, idx) => (
                     <span key={idx} className="mr-1">
-                      {id}
+                      {renderRef(id)}
                     </span>
                   ))}
                 </p>
@@ -194,7 +205,7 @@ export function ArcPage({ entity }: ArcPageProps) {
               {structure.hub && (
                 <p>
                   <span className="font-pixel text-[8px] uppercase text-(--info) mr-2">Hub:</span>
-                  {structure.hub}
+                  {renderRef(structure.hub)}
                 </p>
               )}
               {structure.climax && (
@@ -202,7 +213,7 @@ export function ArcPage({ entity }: ArcPageProps) {
                   <span className="font-pixel text-[8px] uppercase text-(--destructive) mr-2">
                     Climax:
                   </span>
-                  {structure.climax}
+                  {renderRef(structure.climax)}
                 </p>
               )}
               {structure.suggestedOrder && structure.suggestedOrder.length > 0 && (
@@ -212,8 +223,28 @@ export function ArcPage({ entity }: ArcPageProps) {
                   </p>
                   <ol className="ml-4 space-y-0.5 list-decimal text-[length:var(--typo-body)]">
                     {structure.suggestedOrder.map((id, idx) => (
-                      <li key={idx}>{id}</li>
+                      <li key={idx}>{renderRef(id)}</li>
                     ))}
+                  </ol>
+                </div>
+              )}
+              {/* Layers — Record<layerName, orderingIndex>. Render
+                  as a small ordered list sorted by the index value
+                  so the GM sees the layer cake top-down. */}
+              {structure.layers && Object.keys(structure.layers).length > 0 && (
+                <div>
+                  <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
+                    Layers
+                  </p>
+                  <ol className="ml-4 space-y-0.5 list-decimal text-[length:var(--typo-body)]">
+                    {Object.entries(structure.layers)
+                      .sort(([, a], [, b]) => a - b)
+                      .map(([layerName, idx]) => (
+                        <li key={layerName}>
+                          <span className="text-(--foreground)">{layerName}</span>
+                          <span className="ml-2 text-[8px] text-(--foreground-muted)">#{idx}</span>
+                        </li>
+                      ))}
                   </ol>
                 </div>
               )}
@@ -234,7 +265,7 @@ export function ArcPage({ entity }: ArcPageProps) {
                 key={idx}
                 className="px-2 py-0.5 text-[8px] font-pixel border border-(--accent)/40 text-(--accent) bg-(--accent)/5"
               >
-                {id}
+                {renderRef(id)}
               </span>
             ))}
           </div>
@@ -257,6 +288,20 @@ export function ArcPage({ entity }: ArcPageProps) {
               </span>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Tags — taxonomy chips, less prominent than themes. */}
+      {tags.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1">
+          {tags.map((tag, idx) => (
+            <span
+              key={idx}
+              className="px-1.5 py-0.5 text-[7px] font-pixel uppercase tracking-wider border border-(--foreground-muted)/30 text-(--foreground-muted)"
+            >
+              #{tag}
+            </span>
+          ))}
         </div>
       )}
 
@@ -316,7 +361,7 @@ export function ArcPage({ entity }: ArcPageProps) {
                     key={idx}
                     className="px-1.5 py-0.5 text-[7px] font-pixel border border-(--accent)/30 text-(--accent)"
                   >
-                    {id}
+                    {renderRef(id)}
                   </span>
                 ))}
               </div>

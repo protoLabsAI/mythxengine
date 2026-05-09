@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
+import { EntityLink } from "../EntityLink";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,6 +26,10 @@ interface ConditionData {
 
 export interface ConditionPageProps {
   entity: Record<string, unknown>;
+  /** Manifest lookup from useWorldManifest — enables cross-entity links. */
+  lookup?: import("../useWorldManifest").ManifestLookup["lookup"];
+  /** Navigation callback fired when a cross-entity link is clicked. */
+  onNavigate?: (target: { type: import("@/lib/world-entities").EntityType; id: string }) => void;
 }
 
 const SEVERITY_COLORS: Record<string, string> = {
@@ -47,7 +52,7 @@ const DURATION_LABELS: Record<string, string> = {
  * since those are what GMs reference at the table; cure and sources sit
  * underneath for context.
  */
-export function ConditionPage({ entity }: ConditionPageProps) {
+export function ConditionPage({ entity, lookup, onNavigate }: ConditionPageProps) {
   const data = entity as ConditionData;
 
   const name = data.name ?? "Unknown Condition";
@@ -132,7 +137,7 @@ export function ConditionPage({ entity }: ConditionPageProps) {
                 key={idx}
                 className="px-1.5 py-0.5 text-[8px] font-pixel border border-(--foreground-muted)/30 text-(--foreground-muted)"
               >
-                {src}
+                {lookup ? <EntityLink id={src} lookup={lookup} onNavigate={onNavigate} /> : src}
               </span>
             ))}
           </div>

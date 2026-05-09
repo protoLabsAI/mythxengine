@@ -89,27 +89,33 @@ function EntityPage({
   lookup?: ManifestLookup["lookup"];
   onNavigate?: (target: { type: EntityType; id: string }) => void;
 }) {
+  // All pages now receive `lookup` + `onNavigate` so cross-entity
+  // refs render as live links instead of bare `npc:tobias-grease`
+  // strings. Pages that don't have ref-bearing fields ignore the
+  // props — passing them uniformly is cheaper than feature-flagging
+  // each call site.
+  const linkProps = { lookup, onNavigate };
   switch (entityType) {
     case "archetypes":
-      return <ArchetypePage entity={entity} />;
+      return <ArchetypePage entity={entity} {...linkProps} />;
     case "locations":
-      return <LocationPage entity={entity} lookup={lookup} onNavigate={onNavigate} />;
+      return <LocationPage entity={entity} {...linkProps} />;
     case "npcs":
-      return <NPCPage entity={entity} lookup={lookup} onNavigate={onNavigate} />;
+      return <NPCPage entity={entity} {...linkProps} />;
     case "monsters":
-      return <MonsterPage entity={entity} />;
+      return <MonsterPage entity={entity} {...linkProps} />;
     case "items":
-      return <ItemPage entity={entity} />;
+      return <ItemPage entity={entity} {...linkProps} />;
     case "encounters":
-      return <EncounterPage entity={entity} />;
+      return <EncounterPage entity={entity} {...linkProps} />;
     case "conditions":
-      return <ConditionPage entity={entity} />;
+      return <ConditionPage entity={entity} {...linkProps} />;
     case "factions":
-      return <FactionPage entity={entity} />;
+      return <FactionPage entity={entity} {...linkProps} />;
     case "situations":
-      return <SituationPage entity={entity} />;
+      return <SituationPage entity={entity} {...linkProps} />;
     case "arcs":
-      return <ArcPage entity={entity} />;
+      return <ArcPage entity={entity} {...linkProps} />;
     default:
       return <GenericPage entity={entity} entityType={entityType} />;
   }

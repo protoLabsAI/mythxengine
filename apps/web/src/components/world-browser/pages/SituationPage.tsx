@@ -2,11 +2,9 @@
 
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
-
-// Cross-entity links (EntityLink + useWorldManifest) land in PR #280;
-// once that merges, wrap arcId/actor.entityId/location ids/primaryVictim
-// with `lookup ? <EntityLink id=... lookup={lookup} onNavigate={onNavigate} /> : id`
-// to make them clickable.
+import { EntityLink } from "../EntityLink";
+import type { ManifestLookup } from "../useWorldManifest";
+import type { EntityType } from "@/lib/world-entities";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -42,9 +40,26 @@ interface SituationData {
     failure?: { description?: string; consequences?: string[] };
     partial?: Array<{ name?: string; description?: string }>;
   };
-  gmGuidance?: { themes?: string[]; toneNotes?: string };
+  gmGuidance?: {
+    themes?: string[];
+    toneNotes?: string;
+    anticipatedApproaches?: string[];
+    foreshadowing?: string[];
+    arcConnections?: string[];
+  };
+  /** Lead/situation ids this situation hands off to. */
+  outgoingLeads?: string[];
+  /** Lead/scene ids that surface this situation to the players. */
+  entryPoints?: string[];
+  /** Optional countdown clock — segments + label. Shape stays flexible
+   *  to tolerate shippped variants ({ size, ticks, label } in some
+   *  packs). */
+  clock?: { size?: number; ticks?: number; label?: string } | string;
   arcId?: string;
   tags?: string[];
+  /** Numeric layer index (used by `layer_cake` arcs to order
+   *  situations top-down). */
+  layer?: number;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -57,6 +72,8 @@ const STATUS_COLORS: Record<string, string> = {
 
 export interface SituationPageProps {
   entity: Record<string, unknown>;
+  lookup?: ManifestLookup["lookup"];
+  onNavigate?: (target: { type: EntityType; id: string }) => void;
 }
 
 /**
@@ -67,7 +84,7 @@ export interface SituationPageProps {
  * failure / partial). Cross-entity links wherever an actor.entityId or
  * location id appears so the GM can drill into referenced NPCs/locations.
  */
-export function SituationPage({ entity }: SituationPageProps) {
+export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps) {
   const data = entity as SituationData;
 
   const name = data.name ?? "Unknown Situation";
@@ -79,7 +96,18 @@ export function SituationPage({ entity }: SituationPageProps) {
   const relatedLocations = Array.isArray(data.locations?.related) ? data.locations!.related : [];
   const complications = Array.isArray(data.complications) ? data.complications : [];
   const outcomes = data.outcomes ?? {};
+  const gm = data.gmGuidance ?? {};
+  const outgoingLeads = Array.isArray(data.outgoingLeads) ? data.outgoingLeads : [];
+  const entryPoints = Array.isArray(data.entryPoints) ? data.entryPoints : [];
+  const tags = Array.isArray(data.tags) ? data.tags : [];
+  const layer = data.layer;
+  const clock = data.clock;
   const arcId = data.arcId;
+
+  // Render an id as EntityLink when manifest is loaded, plain text
+  // otherwise. Used in the many cross-ref fields below.
+  const renderRef = (id: string) =>
+    lookup ? <EntityLink id={id} lookup={lookup} onNavigate={onNavigate} /> : id;
 
   const statusColor =
     STATUS_COLORS[status] ?? "text-(--foreground-muted) border-(--foreground-muted)/40";
@@ -104,7 +132,12 @@ export function SituationPage({ entity }: SituationPageProps) {
           )}
           {arcId && (
             <span className="px-2 py-0.5 text-[8px] font-pixel uppercase tracking-wider border border-(--accent)/40 text-(--accent) bg-(--accent)/5">
-              Arc: {arcId}
+              Arc: {renderRef(arcId)}
+            </span>
+          )}
+          {layer != null && (
+            <span className="px-2 py-0.5 text-[8px] font-pixel uppercase tracking-wider border border-(--foreground-muted)/30 text-(--foreground-muted)">
+              Layer #{layer}
             </span>
           )}
         </div>
@@ -134,7 +167,7 @@ export function SituationPage({ entity }: SituationPageProps) {
               <span className="font-pixel text-[8px] uppercase text-(--warning) mr-2">
                 Primary victim:
               </span>
-              {stakes.primaryVictim}
+              {renderRef(stakes.primaryVictim)}
             </p>
           )}
           {stakes.risks && stakes.risks.length > 0 && (
@@ -181,7 +214,7 @@ export function SituationPage({ entity }: SituationPageProps) {
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     {actor.entityId && (
                       <span className="font-pixel text-[length:var(--typo-body)] text-(--accent)">
-                        {actor.entityId}
+                        {renderRef(actor.entityId)}
                       </span>
                     )}
                     {actor.isPrimaryAntagonist && (
@@ -260,7 +293,7 @@ export function SituationPage({ entity }: SituationPageProps) {
                     key={idx}
                     className="px-2 py-0.5 text-[8px] font-pixel border border-(--info)/40 text-(--info) bg-(--info)/5"
                   >
-                    {loc}
+                    {renderRef(loc)}
                   </span>
                 ))}
               </div>
@@ -277,7 +310,7 @@ export function SituationPage({ entity }: SituationPageProps) {
                     key={idx}
                     className="px-2 py-0.5 text-[8px] font-pixel border border-(--foreground-muted)/30 text-(--foreground-muted)"
                   >
-                    {loc}
+                    {renderRef(loc)}
                   </span>
                 ))}
               </div>
@@ -348,6 +381,155 @@ export function SituationPage({ entity }: SituationPageProps) {
             </div>
           ))}
         </div>
+      )}
+
+      {/* Entry points — leads/scenes that surface this situation */}
+      {entryPoints.length > 0 && (
+        <div className="mt-4">
+          <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
+            Entry Points
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {entryPoints.map((id, idx) => (
+              <span
+                key={idx}
+                className="px-2 py-0.5 text-[8px] font-pixel border border-(--info)/40 text-(--info) bg-(--info)/5"
+              >
+                {renderRef(id)}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Outgoing leads — what this situation hands off to */}
+      {outgoingLeads.length > 0 && (
+        <div className="mt-4">
+          <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
+            Outgoing Leads
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {outgoingLeads.map((id, idx) => (
+              <span
+                key={idx}
+                className="px-2 py-0.5 text-[8px] font-pixel border border-(--accent)/40 text-(--accent) bg-(--accent)/5"
+              >
+                {renderRef(id)}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Countdown clock — variable shape; render whatever's there */}
+      {clock && (
+        <div className="mt-4">
+          <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
+            Clock
+          </p>
+          {typeof clock === "string" ? (
+            <p className="text-[length:var(--typo-body)] text-(--foreground)">{clock}</p>
+          ) : (
+            <div className="flex items-baseline gap-3 text-[length:var(--typo-body)]">
+              {clock.label && <span className="font-pixel text-(--accent)">{clock.label}</span>}
+              {clock.size != null && (
+                <span className="font-pixel text-[10px] text-(--foreground-muted)">
+                  {clock.ticks ?? 0} / {clock.size}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tags */}
+      {tags.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1">
+          {tags.map((tag, idx) => (
+            <span
+              key={idx}
+              className="px-1.5 py-0.5 text-[7px] font-pixel uppercase tracking-wider border border-(--foreground-muted)/30 text-(--foreground-muted)"
+            >
+              #{tag}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* GM Guidance — themes/tone + the previously-missing
+          anticipatedApproaches / foreshadowing / arcConnections lists. */}
+      {(gm.themes?.length ||
+        gm.toneNotes ||
+        gm.anticipatedApproaches?.length ||
+        gm.foreshadowing?.length ||
+        gm.arcConnections?.length) && (
+        <SourcebookPage.GmOnly label="GM Guidance">
+          {gm.themes && gm.themes.length > 0 && (
+            <div className="mb-2">
+              <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
+                Themes
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {gm.themes.map((t, idx) => (
+                  <span
+                    key={idx}
+                    className="px-1.5 py-0.5 text-[7px] font-pixel italic text-(--foreground-secondary)"
+                  >
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {gm.toneNotes && (
+            <p className="text-[length:var(--typo-body)] italic mb-2">{gm.toneNotes}</p>
+          )}
+          {gm.anticipatedApproaches && gm.anticipatedApproaches.length > 0 && (
+            <div className="mb-2">
+              <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
+                Anticipated Approaches
+              </p>
+              <ul className="space-y-0.5">
+                {gm.anticipatedApproaches.map((a, idx) => (
+                  <li key={idx} className="text-[length:var(--typo-body)]">
+                    → {a}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {gm.foreshadowing && gm.foreshadowing.length > 0 && (
+            <div className="mb-2">
+              <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
+                Foreshadowing
+              </p>
+              <ul className="space-y-0.5">
+                {gm.foreshadowing.map((f, idx) => (
+                  <li key={idx} className="text-[length:var(--typo-body)] italic">
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {gm.arcConnections && gm.arcConnections.length > 0 && (
+            <div>
+              <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
+                Arc Connections
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {gm.arcConnections.map((id, idx) => (
+                  <span
+                    key={idx}
+                    className="px-1.5 py-0.5 text-[7px] font-pixel border border-(--accent)/30 text-(--accent)"
+                  >
+                    {renderRef(id)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </SourcebookPage.GmOnly>
       )}
     </SourcebookPage>
   );

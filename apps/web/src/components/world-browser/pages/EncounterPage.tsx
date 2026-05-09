@@ -2,6 +2,14 @@
 
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
+import { EntityLink } from "../EntityLink";
+import type { ManifestLookup } from "../useWorldManifest";
+import type { EntityType } from "@/lib/world-entities";
+
+type LinkProps = {
+  lookup?: ManifestLookup["lookup"];
+  onNavigate?: (target: { type: EntityType; id: string }) => void;
+};
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -50,7 +58,7 @@ interface EncounterData {
   social?: SocialSetup;
 }
 
-export interface EncounterPageProps {
+export interface EncounterPageProps extends LinkProps {
   entity: Record<string, unknown>;
 }
 
@@ -64,7 +72,7 @@ const TYPE_COLORS: Record<string, string> = {
 
 // ─── Type-specific sub-layouts ────────────────────────────────────────────────
 
-function CombatLayout({ combat }: { combat: CombatSetup }) {
+function CombatLayout({ combat, lookup, onNavigate }: { combat: CombatSetup } & LinkProps) {
   const monsters = combat.monsters ?? [];
   const env = combat.environment;
 
@@ -90,7 +98,11 @@ function CombatLayout({ combat }: { combat: CombatSetup }) {
               {monsters.map((spawn, idx) => (
                 <tr key={idx} className="border-b border-(--accent)/10">
                   <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground) py-1.5 pr-3">
-                    {spawn.monsterId ?? "unknown"}
+                    {spawn.monsterId && lookup ? (
+                      <EntityLink id={spawn.monsterId} lookup={lookup} onNavigate={onNavigate} />
+                    ) : (
+                      (spawn.monsterId ?? "unknown")
+                    )}
                   </td>
                   <td className="font-pixel text-[length:var(--typo-body)] text-(--accent) py-1.5">
                     {String(spawn.count ?? 1)}
@@ -164,7 +176,7 @@ function EventLayout({ event }: { event: EventSetup }) {
   );
 }
 
-function SocialLayout({ social }: { social: SocialSetup }) {
+function SocialLayout({ social, lookup, onNavigate }: { social: SocialSetup } & LinkProps) {
   const npcs = social.npcIds ?? [];
 
   return (
@@ -180,7 +192,7 @@ function SocialLayout({ social }: { social: SocialSetup }) {
                 key={idx}
                 className="px-2 py-0.5 text-[8px] font-pixel border border-(--success)/30 text-(--success) bg-(--success)/5"
               >
-                {npcId}
+                {lookup ? <EntityLink id={npcId} lookup={lookup} onNavigate={onNavigate} /> : npcId}
               </span>
             ))}
           </div>
@@ -203,7 +215,7 @@ function SocialLayout({ social }: { social: SocialSetup }) {
  * EncounterPage — Sourcebook-style display for an encounter.
  * Uses type-specific sub-layouts for combat, event, and social encounters.
  */
-export function EncounterPage({ entity }: EncounterPageProps) {
+export function EncounterPage({ entity, lookup, onNavigate }: EncounterPageProps) {
   const data = entity as EncounterData;
 
   const name = data.name ?? "Unknown Encounter";
@@ -249,9 +261,13 @@ export function EncounterPage({ entity }: EncounterPageProps) {
       )}
 
       {/* Type-specific layout */}
-      {type === "combat" && data.combat && <CombatLayout combat={data.combat} />}
+      {type === "combat" && data.combat && (
+        <CombatLayout combat={data.combat} lookup={lookup} onNavigate={onNavigate} />
+      )}
       {type === "event" && data.event && <EventLayout event={data.event} />}
-      {type === "social" && data.social && <SocialLayout social={data.social} />}
+      {type === "social" && data.social && (
+        <SocialLayout social={data.social} lookup={lookup} onNavigate={onNavigate} />
+      )}
 
       {/* Outcomes */}
       {outcomes.length > 0 && (

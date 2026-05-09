@@ -18,6 +18,13 @@ interface NPCData {
   locations?: string[];
   relationships?: Record<string, string>;
   secrets?: string[];
+  /** Optional combat block — present on NPCs the GM expects to fight. */
+  combatStats?: {
+    hp?: number;
+    armor?: number;
+    abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
+    attacks?: Array<{ name?: string; damage?: string; ability?: string; properties?: string[] }>;
+  };
   images?: {
     portrait?: { url?: string; alt?: string };
     token?: { url?: string };
@@ -85,6 +92,7 @@ export function NPCPage({ entity, lookup, onNavigate }: NPCPageProps) {
   const locations = Array.isArray(data.locations) ? data.locations : [];
   const relationships = data.relationships ?? {};
   const secrets = Array.isArray(data.secrets) ? data.secrets : [];
+  const combatStats = data.combatStats;
   const portrait = data.images?.portrait?.url;
 
   const attitudeColor = ATTITUDE_COLORS[attitude] ?? ATTITUDE_COLORS.unknown;
@@ -222,6 +230,64 @@ export function NPCPage({ entity, lookup, onNavigate }: NPCPageProps) {
           </dl>
         </div>
       )}
+
+      {/* Combat stats — only present on NPCs the GM expects to fight.
+          Stat block + attack table rendered behind a GM-only treatment
+          since these are essentially "monster sheet" data attached to
+          a story-NPC. */}
+      {combatStats &&
+        (combatStats.hp != null ||
+          combatStats.armor != null ||
+          combatStats.abilities ||
+          combatStats.attacks?.length) && (
+          <SourcebookPage.GmOnly label="Combat Stats">
+            <SourcebookPage.StatBlock
+              entries={[
+                ...(combatStats.hp != null ? [{ label: "HP", value: String(combatStats.hp) }] : []),
+                ...(combatStats.armor != null
+                  ? [{ label: "Armor", value: String(combatStats.armor) }]
+                  : []),
+                ...(combatStats.abilities?.STR != null
+                  ? [{ label: "STR", value: combatStats.abilities.STR }]
+                  : []),
+                ...(combatStats.abilities?.AGI != null
+                  ? [{ label: "AGI", value: combatStats.abilities.AGI }]
+                  : []),
+                ...(combatStats.abilities?.WIT != null
+                  ? [{ label: "WIT", value: combatStats.abilities.WIT }]
+                  : []),
+                ...(combatStats.abilities?.CON != null
+                  ? [{ label: "CON", value: combatStats.abilities.CON }]
+                  : []),
+              ]}
+            />
+            {combatStats.attacks && combatStats.attacks.length > 0 && (
+              <div className="mt-2">
+                <p className="font-pixel text-[8px] uppercase text-(--foreground-muted) mb-1">
+                  Attacks
+                </p>
+                <ul className="space-y-0.5">
+                  {combatStats.attacks.map((atk, idx) => (
+                    <li key={idx} className="text-[length:var(--typo-body)]">
+                      <span className="font-pixel text-(--accent)">{atk.name ?? "attack"}</span>
+                      {atk.damage && <span className="ml-2 text-(--foreground)">{atk.damage}</span>}
+                      {atk.ability && (
+                        <span className="ml-2 text-[8px] text-(--foreground-muted)">
+                          ({atk.ability})
+                        </span>
+                      )}
+                      {atk.properties && atk.properties.length > 0 && (
+                        <span className="ml-2 text-[8px] text-(--foreground-muted)">
+                          {atk.properties.join(", ")}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </SourcebookPage.GmOnly>
+        )}
 
       {/* GM Only: secrets */}
       {secrets.length > 0 && (
