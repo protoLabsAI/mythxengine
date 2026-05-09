@@ -99,7 +99,17 @@ export function ConfigSetupGate({ requires, children }: ConfigSetupGateProps) {
         <div className="flex items-center justify-end gap-2 mt-2">
           <PixelButton
             type="button"
-            onClick={() => router.back()}
+            onClick={() => {
+              // `router.back()` is a no-op on a fresh tab / deep
+              // link with no prior history, which would leave the
+              // user staring at the dialog with no way out. Fall
+              // back to `/` when `history.length <= 1`.
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push("/");
+              }
+            }}
             className={cn(
               "px-3 py-1.5 font-pixel text-[length:var(--typo-label)] uppercase tracking-wider",
               "border-2 border-[var(--foreground-muted)]/40 text-[var(--foreground-muted)]",
