@@ -309,7 +309,7 @@ export function ArchetypeSelectionStep({
   }, []);
 
   return (
-    <div className={cn("space-y-4", className)}>
+    <div className={cn("flex flex-col gap-3", className)}>
       {/* Error state */}
       {error && (
         <div className={cn(pixelSurface, "rounded-none p-6 text-center")}>
@@ -333,7 +333,7 @@ export function ArchetypeSelectionStep({
 
       {/* Loading state */}
       {loading && !error && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <ArchetypeCardSkeleton key={i} />
           ))}
@@ -342,7 +342,7 @@ export function ArchetypeSelectionStep({
 
       {/* Archetypes grid */}
       {!loading && !error && archetypes.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {archetypes.map((archetype) => (
             <ArchetypeCard
               key={archetype.id}

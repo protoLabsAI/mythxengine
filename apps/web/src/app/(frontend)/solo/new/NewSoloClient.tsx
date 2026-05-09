@@ -277,13 +277,17 @@ export default function NewSoloClient() {
           { label: "New Solo Adventure" },
         ]}
       />
-      <main className="flex-1 min-h-0 overflow-hidden p-4 flex flex-col gap-4">
-        {/* Wizard progress — kept as a body row rather than AppBar
-            chrome since it's specific to this wizard's flow, not a
-            global affordance. */}
-        <PixelWindow title="PROGRESS" variant="default" className="flex-shrink-0">
+      <main className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col gap-3">
+        {/* Wizard progress — slim inline strip rather than a full
+            PixelWindow. The step content is the focus of this view;
+            the progress indicator just orients the user without
+            stealing vertical real-estate. */}
+        <div
+          className={cn("flex-shrink-0 px-3 py-2", "border-b-2 border-(--foreground-muted)/20")}
+          aria-label="Wizard progress"
+        >
           <WizardProgress state={state} onStepClick={handleStepClick} />
-        </PixelWindow>
+        </div>
 
         {/* Main Content */}
         <PixelWindow

@@ -45,46 +45,41 @@ export function WizardProgress({ state, onStepClick, className }: WizardProgress
 
         const stepContent = (
           <>
-            {/* Step circle */}
+            {/* Step circle — kept compact (icon + label horizontal)
+                so the whole progress strip stays a single short row
+                rather than the boxy stack the wizard had before. */}
             <div
               className={cn(
-                "w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center",
-                "border-2 rounded-none",
-                "transition-none",
-                // Completed state
+                "w-6 h-6 flex items-center justify-center",
+                "border-2 rounded-none transition-none",
                 isCompleted && "bg-(--success) border-(--success)",
-                // Current state
-                isCurrent && [
-                  "bg-(--accent)/20 border-(--accent)",
-                  "ring-2 ring-(--accent)/50 ring-offset-1 ring-offset-(--background)",
-                ],
-                // Pending state
-                !isCompleted && !isCurrent && ["bg-(--surface) border-(--foreground-muted)/30"],
-                // Hover state for clickable
+                isCurrent && "bg-(--accent)/20 border-(--accent)",
+                !isCompleted && !isCurrent && "bg-(--surface) border-(--foreground-muted)/30",
                 isClickable && "group-hover:border-(--accent)/70"
               )}
             >
               {isCompleted ? (
                 <Icon
                   name="ui-check"
-                  size="sm"
+                  size="xs"
                   className="text-(--success-foreground)"
                   aria-hidden
                 />
               ) : (
                 <Icon
                   name={stepDef.icon}
-                  size="sm"
+                  size="xs"
                   className={cn(isCurrent ? "text-(--accent)" : "text-(--foreground-muted)")}
                   aria-hidden
                 />
               )}
             </div>
 
-            {/* Step label */}
+            {/* Step label — beside the circle on sm+, hidden on
+                tiny screens to keep the strip from wrapping. */}
             <span
               className={cn(
-                "font-pixel text-[8px] sm:text-[10px] tracking-wide",
+                "hidden sm:inline font-pixel text-[10px] tracking-wide uppercase",
                 isCompleted && "text-(--success)",
                 isCurrent && "text-(--accent)",
                 !isCompleted && !isCurrent && "text-(--foreground-muted)"
@@ -97,15 +92,12 @@ export function WizardProgress({ state, onStepClick, className }: WizardProgress
 
         return (
           <div key={stepDef.step} className="flex items-center">
-            {/* Step indicator */}
             {isClickable ? (
               <PixelButton
                 onClick={() => onStepClick(stepDef.step)}
                 className={cn(
-                  "flex flex-col items-center gap-1.5",
-                  "p-2 sm:p-3 rounded-none",
-                  "bg-transparent border-none",
-                  "cursor-pointer group"
+                  "flex flex-row items-center gap-2 px-1.5 py-1",
+                  "bg-transparent border-none rounded-none cursor-pointer group"
                 )}
                 aria-label={`Go to step ${stepDef.step}: ${stepDef.label}`}
               >
@@ -113,11 +105,7 @@ export function WizardProgress({ state, onStepClick, className }: WizardProgress
               </PixelButton>
             ) : (
               <div
-                className={cn(
-                  "flex flex-col items-center gap-1.5",
-                  "p-2 sm:p-3 rounded-none",
-                  "cursor-default"
-                )}
+                className={cn("flex flex-row items-center gap-2 px-1.5 py-1 cursor-default")}
                 aria-current={isCurrent ? "step" : undefined}
                 aria-label={`Step ${stepDef.step}: ${stepDef.label}${isCompleted ? " (completed)" : isCurrent ? " (current)" : ""}`}
               >
@@ -125,11 +113,12 @@ export function WizardProgress({ state, onStepClick, className }: WizardProgress
               </div>
             )}
 
-            {/* Connector line (except after last step) */}
+            {/* Connector — short on all sizes, just enough to read
+                as a between-steps cue. */}
             {index < WIZARD_STEPS.length - 1 && (
               <div
                 className={cn(
-                  "w-6 sm:w-12 h-0.5 mx-1",
+                  "w-4 sm:w-6 h-0.5 mx-1",
                   isCompleted ? "bg-(--success)" : "bg-(--foreground-muted)/30"
                 )}
                 aria-hidden
