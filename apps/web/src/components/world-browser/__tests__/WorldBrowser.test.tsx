@@ -86,6 +86,13 @@ describe("WorldBrowser — CRUD bug fixes", () => {
           dispatchEvent: () => false,
         }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
     }
+    // WorldBrowser defaults to read-only on first visit (per
+    // localStorage). These tests exercise CRUD flows, so pre-unlock
+    // the world before each run. Production users would click the
+    // toggle once and stay unlocked across reloads via the same key.
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("world-browser:read-only:world-1", JSON.stringify(false));
+    }
   });
 
   afterEach(() => {
