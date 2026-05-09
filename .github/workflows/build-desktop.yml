@@ -338,7 +338,11 @@ jobs:
           # "MythX Engine release-v0.2.0".
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: ${{ github.ref_type == 'tag' && format('MythX Engine {0}', steps.display.outputs.version) || '' }}
-          # Always draft on push; respect the input on workflow_dispatch
-          releaseDraft: ${{ inputs.draft != 'false' }}
+          # Publish immediately on tag pushes — every prior cycle the
+          # release sat in draft until manually flipped, which gated
+          # the Discord/release-notes hand-off and confused users
+          # downloading a "released" version. Workflow_dispatch can
+          # opt back into draft mode by passing `draft=true`.
+          releaseDraft: ${{ inputs.draft == 'true' }}
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') }}
           includeUpdaterJson: false
