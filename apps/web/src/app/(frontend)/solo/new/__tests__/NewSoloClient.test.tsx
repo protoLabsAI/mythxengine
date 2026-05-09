@@ -17,6 +17,7 @@ import "@testing-library/jest-dom/vitest";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/solo/new",
 }));
 
 // The wizard's step bodies fetch worlds, schemas, etc. — stub them
@@ -49,17 +50,49 @@ beforeEach(() => {
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
   }
+  // Seed an LLM connection so `<ConfigSetupGate requires="llm">`
+  // lets the page render through to the chrome these tests assert
+  // on. The gate keeps the page unmounted until at least one
+  // connection is present.
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(
+      "rpg-mcp-settings",
+      JSON.stringify({
+        llm: {
+          connections: [
+            {
+              id: "test",
+              name: "Test",
+              kind: "openai",
+              baseUrl: "http://localhost",
+              apiKey: "test",
+              models: [],
+            },
+          ],
+          assignment: { tiers: {}, roles: {} },
+        },
+      })
+    );
+  }
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem("rpg-mcp-settings");
+  }
 });
 
 describe("NewSoloClient — AppShell + AppBar migration", () => {
   it("renders the Home → Play → New Solo Adventure breadcrumb chain", async () => {
     const { default: NewSoloClient } = await import("../NewSoloClient");
-    render(<NewSoloClient />);
+    const { SettingsProviders } = await import("../../../SettingsProviders");
+    render(
+      <SettingsProviders>
+        <NewSoloClient />
+      </SettingsProviders>
+    );
 
     const nav = screen.getAllByRole("navigation", { name: /breadcrumb/i })[0];
 
@@ -76,7 +109,12 @@ describe("NewSoloClient — AppShell + AppBar migration", () => {
 
   it("renders wizard progress and step-1 body in the workspace", async () => {
     const { default: NewSoloClient } = await import("../NewSoloClient");
-    render(<NewSoloClient />);
+    const { SettingsProviders } = await import("../../../SettingsProviders");
+    render(
+      <SettingsProviders>
+        <NewSoloClient />
+      </SettingsProviders>
+    );
 
     expect(screen.getAllByTestId("wizard-progress").length).toBeGreaterThan(0);
     // Step 1 (world selection) is the initial state.
