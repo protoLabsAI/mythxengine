@@ -43,6 +43,8 @@ interface MonsterData {
     targetPriority?: string;
     specialBehavior?: string;
   };
+  /** Visual description used by image generation; surface as flavor. */
+  visualDescription?: string;
   images?: {
     portrait?: { url?: string; alt?: string };
     token?: { url?: string };
@@ -51,6 +53,9 @@ interface MonsterData {
 
 export interface MonsterPageProps {
   entity: Record<string, unknown>;
+  /** Pages with no cross-refs accept these for routing-uniformity. */
+  lookup?: import("../useWorldManifest").ManifestLookup["lookup"];
+  onNavigate?: (target: { type: import("@/lib/world-entities").EntityType; id: string }) => void;
 }
 
 // ─── Threat badge colors ──────────────────────────────────────────────────────
@@ -84,6 +89,7 @@ export function MonsterPage({ entity }: MonsterPageProps) {
   const specialAbilities = Array.isArray(data.specialAbilities) ? data.specialAbilities : [];
   const firstAction = data.firstAction ?? "";
   const morale = data.morale ?? {};
+  const visualDescription = data.visualDescription ?? "";
   const tactics = data.tactics ?? {};
   const portrait = data.images?.portrait?.url;
 
@@ -107,6 +113,12 @@ export function MonsterPage({ entity }: MonsterPageProps) {
 
   if (morale.threshold != null) {
     statEntries.push({ label: "Morale", value: String(morale.threshold) });
+  }
+  if (morale.checkWhen) {
+    statEntries.push({ label: "Check When", value: morale.checkWhen });
+  }
+  if (morale.fleesBelowHP != null) {
+    statEntries.push({ label: "Flees Below", value: `${morale.fleesBelowHP} HP` });
   }
 
   return (
@@ -241,6 +253,17 @@ export function MonsterPage({ entity }: MonsterPageProps) {
             ))}
           </ul>
         </div>
+      )}
+
+      {/* Visual description — physical appearance prose, useful at
+          the table even though it's primarily there for image gen. */}
+      {visualDescription && (
+        <p className="mt-4 text-[length:var(--typo-secondary)] text-(--foreground-muted) italic leading-relaxed">
+          <span className="font-pixel uppercase tracking-wider text-(--accent)/70 text-[8px] mr-1">
+            Appearance:
+          </span>
+          {visualDescription}
+        </p>
       )}
 
       {/* Lore — two columns */}

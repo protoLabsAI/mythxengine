@@ -1,6 +1,9 @@
 "use client";
 
 import { SourcebookPage } from "../SourcebookPage";
+import { EntityLink } from "../EntityLink";
+import type { ManifestLookup } from "../useWorldManifest";
+import type { EntityType } from "@/lib/world-entities";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -32,6 +35,8 @@ interface ArchetypeData {
   };
   startingItems?: string[];
   features?: ArchetypeFeature[];
+  /** Visual description for image generation; surfaced as flavor text. */
+  visualDescription?: string;
   images?: {
     portrait?: { url?: string; alt?: string };
   };
@@ -39,6 +44,8 @@ interface ArchetypeData {
 
 export interface ArchetypePageProps {
   entity: Record<string, unknown>;
+  lookup?: ManifestLookup["lookup"];
+  onNavigate?: (target: { type: EntityType; id: string }) => void;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -47,7 +54,7 @@ export interface ArchetypePageProps {
  * ArchetypePage — Sourcebook-style display for a playable archetype.
  * Shows portrait, stat block (abilities + HP), features list, and equipment.
  */
-export function ArchetypePage({ entity }: ArchetypePageProps) {
+export function ArchetypePage({ entity, lookup, onNavigate }: ArchetypePageProps) {
   const data = entity as ArchetypeData;
 
   const name = data.name ?? "Unknown Archetype";
@@ -56,6 +63,7 @@ export function ArchetypePage({ entity }: ArchetypePageProps) {
   const playstyle = data.playstyle ?? "";
   const background = data.background ?? "";
   const flavor = data.flavor ?? "";
+  const visualDescription = data.visualDescription ?? "";
   const starting = data.starting ?? {};
   const hp = starting.hp ?? 0;
   const maxHp = starting.maxHp ?? hp;
@@ -139,6 +147,17 @@ export function ArchetypePage({ entity }: ArchetypePageProps) {
               {flavor}
             </blockquote>
           )}
+
+          {/* Visual description — used by image generation but
+              also useful as appearance prose at the table. */}
+          {visualDescription && (
+            <p className="mt-3 text-[length:var(--typo-secondary)] text-(--foreground-muted) italic leading-relaxed">
+              <span className="font-pixel uppercase tracking-wider text-(--accent)/70 text-[8px] mr-1">
+                Appearance:
+              </span>
+              {visualDescription}
+            </p>
+          )}
         </div>
       </div>
 
@@ -182,7 +201,11 @@ export function ArchetypePage({ entity }: ArchetypePageProps) {
               >
                 <span className="font-pixel text-[8px] text-(--accent)">→</span>
                 <span className="font-pixel text-[length:var(--typo-body)] text-(--foreground)">
-                  {itemId}
+                  {lookup ? (
+                    <EntityLink id={itemId} lookup={lookup} onNavigate={onNavigate} />
+                  ) : (
+                    itemId
+                  )}
                 </span>
               </div>
             ))}

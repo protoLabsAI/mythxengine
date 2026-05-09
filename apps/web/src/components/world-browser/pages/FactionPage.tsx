@@ -2,11 +2,9 @@
 
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
-
-// Cross-entity links (EntityLink + useWorldManifest) land in PR #280;
-// once that merges, wrap territory/keyMembers/relationships ids with
-// `lookup ? <EntityLink id=... lookup={lookup} onNavigate={onNavigate} /> : id`
-// to make them clickable.
+import { EntityLink } from "../EntityLink";
+import type { ManifestLookup } from "../useWorldManifest";
+import type { EntityType } from "@/lib/world-entities";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -49,6 +47,8 @@ const ATTITUDE_COLORS: Record<string, string> = {
 
 export interface FactionPageProps {
   entity: Record<string, unknown>;
+  lookup?: ManifestLookup["lookup"];
+  onNavigate?: (target: { type: EntityType; id: string }) => void;
 }
 
 /**
@@ -59,7 +59,7 @@ export interface FactionPageProps {
  * cross-entity manifest, then inter-faction relationships with attitude
  * badges. Hooks and secrets sit at the bottom under GM-only treatment.
  */
-export function FactionPage({ entity }: FactionPageProps) {
+export function FactionPage({ entity, lookup, onNavigate }: FactionPageProps) {
   const data = entity as FactionData;
 
   const name = data.name ?? "Unknown Faction";
@@ -140,7 +140,7 @@ export function FactionPage({ entity }: FactionPageProps) {
                 key={idx}
                 className="px-2 py-0.5 text-[8px] font-pixel border border-(--info)/40 text-(--info) bg-(--info)/5"
               >
-                {locId}
+                {lookup ? <EntityLink id={locId} lookup={lookup} onNavigate={onNavigate} /> : locId}
               </span>
             ))}
           </div>
@@ -159,7 +159,7 @@ export function FactionPage({ entity }: FactionPageProps) {
                 key={idx}
                 className="px-2 py-0.5 text-[8px] font-pixel border border-(--accent)/40 text-(--accent) bg-(--accent)/5"
               >
-                {npcId}
+                {lookup ? <EntityLink id={npcId} lookup={lookup} onNavigate={onNavigate} /> : npcId}
               </span>
             ))}
           </div>
@@ -177,7 +177,11 @@ export function FactionPage({ entity }: FactionPageProps) {
               <li key={factionId} className="border-l-2 border-(--accent)/40 pl-3">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
                   <span className="font-pixel text-[length:var(--typo-body)] text-(--accent)">
-                    {factionId}
+                    {lookup ? (
+                      <EntityLink id={factionId} lookup={lookup} onNavigate={onNavigate} />
+                    ) : (
+                      factionId
+                    )}
                   </span>
                   {rel.attitude && (
                     <span
