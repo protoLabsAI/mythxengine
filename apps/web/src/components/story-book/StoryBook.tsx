@@ -103,7 +103,10 @@ export function StoryBook({
 
   return (
     <div
-      className={cn("h-full flex flex-col", className)}
+      // `relative` anchors the absolutely-positioned "Next page
+      // ready" pill (rendered below) to the book root rather than
+      // walking up the DOM to whatever positioned ancestor exists.
+      className={cn("relative h-full flex flex-col", className)}
       tabIndex={0}
       onKeyDown={handleKey}
       role="region"
