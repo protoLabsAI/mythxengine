@@ -441,9 +441,9 @@ export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps
             </p>
             <div className="flex items-baseline gap-3 text-[length:var(--typo-body)]">
               {clock.label && <span className="font-pixel text-(--accent)">{clock.label}</span>}
-              {clock.size != null && (
+              {(clock.size != null || clock.ticks != null) && (
                 <span className="font-pixel text-[10px] text-(--foreground-muted)">
-                  {clock.ticks ?? 0} / {clock.size}
+                  {clock.size != null ? `${clock.ticks ?? 0} / ${clock.size}` : `${clock.ticks}`}
                 </span>
               )}
             </div>
