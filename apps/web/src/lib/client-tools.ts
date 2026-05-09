@@ -67,24 +67,12 @@ export function getClientTools(): ToolSet {
       execute: async (args) => args,
     }),
 
-    showAttackResult: tool({
-      description:
-        "Display a combat attack result card. Call after attack to show hit/damage visually.",
-      inputSchema: z.object({
-        attackerName: z.string().describe("Attacker name"),
-        defenderName: z.string().describe("Defender name"),
-        hit: z.boolean().describe("Whether the attack hit"),
-        damage: z.number().describe("Damage dealt"),
-        outcome: z
-          .enum(["critical_success", "success", "partial", "failure", "critical_failure"])
-          .describe("Attack outcome"),
-        defenderHp: z.number().describe("Defender current HP after damage"),
-        defenderMaxHp: z.number().describe("Defender max HP"),
-        conditionsApplied: z.array(z.string()).optional().describe("Conditions applied"),
-        defeated: z.boolean().optional().describe("Whether defender was defeated"),
-      }),
-      execute: async (args) => args,
-    }),
+    // showAttackResult was removed — `attack` is now a server-display
+    // tool (per the same promotion that retired showCharacterUpdate
+    // et al.) so its output auto-renders an AttackResultCard via
+    // SERVER_DISPLAY_TOOLS. Keeping the client tool around made smart
+    // pay for a redundant follow-up call after every attack (caught
+    // in the v0.2.5 eval — 3 redundant calls per combat run).
 
     // showCharacterUpdate / showStressChange / showClockTick / showRestResult /
     // showInventoryChange were promoted to server-display in PR #318. Their

@@ -16,7 +16,6 @@ const SYSTEM_COMMAND_PREFIX = "[SYSTEM:";
 const DISPLAY_TOOL_NAMES = new Set([
   "showDiceRoll",
   "showTestOutcome",
-  "showAttackResult",
   "showSceneImage",
   "showPortrait",
   "showItemArt",

@@ -351,21 +351,10 @@ function renderDisplayTool(
         />
       );
 
-    case "showAttackResult":
-      return (
-        <AttackResultCard
-          attackerName={args.attackerName as string}
-          defenderName={args.defenderName as string}
-          hit={args.hit as boolean}
-          damage={args.damage as number}
-          outcome={args.outcome as AttackResultCardProps["outcome"]}
-          defenderHp={args.defenderHp as number}
-          defenderMaxHp={args.defenderMaxHp as number}
-          conditionsApplied={args.conditionsApplied as string[] | undefined}
-          defeated={args.defeated as boolean | undefined}
-          status={status}
-        />
-      );
+    // showAttackResult removed — `attack` server-tool output renders
+    // the AttackResultCard via SERVER_DISPLAY_TOOLS instead. The
+    // import of AttackResultCardProps stays since `attack`'s case
+    // (in renderServerDisplayTool below) still uses it.
 
     // The five show* cases for showCharacterUpdate, showStressChange,
     // showClockTick, showRestResult, showInventoryChange were removed
@@ -419,7 +408,6 @@ function renderDisplayTool(
 const DISPLAY_TOOLS = new Set([
   "showDiceRoll",
   "showTestOutcome",
-  "showAttackResult",
   "showSceneImage",
   "showPortrait",
   "showItemArt",
