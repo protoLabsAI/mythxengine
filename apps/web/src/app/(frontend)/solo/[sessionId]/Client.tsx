@@ -5,6 +5,7 @@ import { SoloSessionContent } from "@/components/views";
 import { GameSessionLayout } from "@/components/layouts";
 import { GameStateProvider } from "@/contexts/GameStateContext";
 import { EventBusProvider } from "@/contexts/EventBusContext";
+import { ConfigSetupGate } from "@/components/settings";
 
 // ============================================================================
 // Route Param Validation
@@ -57,11 +58,13 @@ export default function SoloSessionClient() {
 
   return (
     <GameSessionLayout withSettings>
-      <EventBusProvider sessionId={sessionId}>
-        <GameStateProvider sessionId={sessionId}>
-          <SoloSessionContent sessionId={sessionId} />
-        </GameStateProvider>
-      </EventBusProvider>
+      <ConfigSetupGate requires="llm">
+        <EventBusProvider sessionId={sessionId}>
+          <GameStateProvider sessionId={sessionId}>
+            <SoloSessionContent sessionId={sessionId} />
+          </GameStateProvider>
+        </EventBusProvider>
+      </ConfigSetupGate>
     </GameSessionLayout>
   );
 }
