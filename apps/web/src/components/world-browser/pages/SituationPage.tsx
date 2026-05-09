@@ -421,15 +421,24 @@ export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps
         </div>
       )}
 
-      {/* Countdown clock — variable shape; render whatever's there */}
-      {clock && (
+      {/* Countdown clock — split into two type-narrowed branches so
+          tsc can prove `clock` is non-undefined inside each. An empty
+          `{}` no longer renders a header-with-no-body. */}
+      {typeof clock === "string" && clock.trim().length > 0 && (
         <div className="mt-4">
           <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Clock
           </p>
-          {typeof clock === "string" ? (
-            <p className="text-[length:var(--typo-body)] text-(--foreground)">{clock}</p>
-          ) : (
+          <p className="text-[length:var(--typo-body)] text-(--foreground)">{clock}</p>
+        </div>
+      )}
+      {typeof clock === "object" &&
+        clock !== null &&
+        (clock.label || clock.size != null || clock.ticks != null) && (
+          <div className="mt-4">
+            <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
+              Clock
+            </p>
             <div className="flex items-baseline gap-3 text-[length:var(--typo-body)]">
               {clock.label && <span className="font-pixel text-(--accent)">{clock.label}</span>}
               {clock.size != null && (
@@ -438,9 +447,8 @@ export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps
                 </span>
               )}
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
       {/* Tags */}
       {tags.length > 0 && (

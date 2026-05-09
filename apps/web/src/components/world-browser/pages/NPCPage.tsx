@@ -238,7 +238,7 @@ export function NPCPage({ entity, lookup, onNavigate }: NPCPageProps) {
       {combatStats &&
         (combatStats.hp != null ||
           combatStats.armor != null ||
-          combatStats.abilities ||
+          Object.keys(combatStats.abilities ?? {}).length > 0 ||
           combatStats.attacks?.length) && (
           <SourcebookPage.GmOnly label="Combat Stats">
             <SourcebookPage.StatBlock
