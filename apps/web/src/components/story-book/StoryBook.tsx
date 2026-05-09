@@ -74,16 +74,34 @@ export function StoryBook({
 
   // Keyboard navigation — left/right arrows turn pages when the
   // book has focus. Scoped to the book container so it doesn't
-  // hijack arrows in chat input or other parts of the app.
+  // hijack arrows in chat input or other parts of the app, and
+  // gated on:
+  //   - no modifier (Cmd/Ctrl/Alt+arrow are OS line/word shortcuts)
+  //   - target is not an editable surface (caret-movement in
+  //     inputs/textareas/contentEditable/textbox-role elements
+  //     should reach the field, not turn the page)
   const handleKey = React.useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        goPrev();
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        goNext();
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target.isContentEditable ||
+          target.getAttribute("role") === "textbox"
+        ) {
+          return;
+        }
       }
+
+      e.preventDefault();
+      if (e.key === "ArrowLeft") goPrev();
+      else goNext();
     },
     [goPrev, goNext]
   );
