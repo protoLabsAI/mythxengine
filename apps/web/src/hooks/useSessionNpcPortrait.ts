@@ -53,6 +53,10 @@ export function useSessionNpcPortrait(
     }
 
     const token = ++requestToken.current;
+    // Clear the prior NPC's image immediately — without this the
+    // dialogue card briefly shows the previous speaker's face during
+    // the round-trip when `npcId` flips.
+    setImageUrl(null);
     setLoading(true);
     setError(null);
 

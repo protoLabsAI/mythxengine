@@ -20,29 +20,47 @@ import {
 /**
  * Input schema for generate_portrait
  */
-export const GeneratePortraitInputSchema = z.object({
-  sessionId: z.string().describe("Session ID"),
-  npcId: z.string().optional().describe("NPC ID from world pack (uses NPC description for prompt)"),
-  characterId: z
-    .string()
-    .optional()
-    .describe("Player character ID (for player portrait generation)"),
-  name: z.string().optional().describe("Character name (used if no NPC/character ID)"),
-  description: z
-    .string()
-    .optional()
-    .describe("Character appearance description (used if no NPC/character ID)"),
-  prompt: z
-    .string()
-    .optional()
-    .describe("Custom portrait prompt (overrides auto-generated prompt)"),
-  style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art portrait')"),
-  quality: z
-    .enum(["lightning"])
-    .optional()
-    .default("lightning")
-    .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
-});
+export const GeneratePortraitInputSchema = z
+  .object({
+    sessionId: z.string().describe("Session ID"),
+    npcId: z
+      .string()
+      .optional()
+      .describe("NPC ID from world pack (uses NPC description for prompt)"),
+    characterId: z
+      .string()
+      .optional()
+      .describe("Player character ID (for player portrait generation)"),
+    name: z.string().optional().describe("Character name (used if no NPC/character ID)"),
+    description: z
+      .string()
+      .optional()
+      .describe("Character appearance description (used if no NPC/character ID)"),
+    prompt: z
+      .string()
+      .optional()
+      .describe("Custom portrait prompt (overrides auto-generated prompt)"),
+    style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art portrait')"),
+    quality: z
+      .enum(["lightning"])
+      .optional()
+      .default("lightning")
+      .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
+  })
+  // Mutually exclusive: passing both meant the prompt path used `npcId`
+  // (and runtime-NPC routing) while `entityType`/`entityId` flipped to
+  // archetype, leaving the response misreporting which entity got the
+  // image. Reject the combo at the boundary instead of carrying the
+  // ambiguity into the handler.
+  .superRefine((value, ctx) => {
+    if (value.npcId && value.characterId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["characterId"],
+        message: "Provide either npcId or characterId, not both.",
+      });
+    }
+  });
 
 export type GeneratePortraitInput = z.infer<typeof GeneratePortraitInputSchema>;
 

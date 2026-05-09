@@ -12,7 +12,7 @@ The game has a visual layer — pixel art images generated in ~0.5s.
 
 `generate_portrait` and `generate_item_art` auto-render their image as an inline card. **Do not call `showPortrait` or `showItemArt` after them — that's a separate, redundant card.**
 
-```
+```text
 generate_portrait({ sessionId, npcId: "npc-dalla" })   // card renders
 generate_item_art({ sessionId, itemId: "corroded-blade" })   // card renders
 ```
@@ -25,7 +25,7 @@ generate_item_art({ sessionId, itemId: "corroded-blade" })   // card renders
 
 If you introduce a fabricated NPC (someone who isn't in the pack — a tavern barkeep, a road bandit, a mysterious stranger), follow this three-step contract so their portrait sticks across the session:
 
-```
+```text
 1. add_npc({ sessionId, name, description, attitude?, narrativeRole? })
    → returns { npcId }                  // session-scoped, stable id
 2. generate_portrait({ sessionId, npcId })

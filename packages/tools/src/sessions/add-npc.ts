@@ -84,8 +84,11 @@ export const addNpcTool = defineSharedTool({
       };
     }
 
-    const baseSlug = slugify(input.name);
-    let npcId = baseSlug || `npc-${Object.keys(npcs).length + 1}`;
+    // Resolve `baseSlug` BEFORE the collision loop so the suffix
+    // branch (`baseSlug-2`, `-3`, ...) doesn't degrade to `-2` when
+    // `slugify` returns an empty string (emoji-only names, etc.).
+    const baseSlug = slugify(input.name) || `npc-${Object.keys(npcs).length + 1}`;
+    let npcId = baseSlug;
     let suffix = 2;
     while (Object.prototype.hasOwnProperty.call(npcs, npcId)) {
       npcId = `${baseSlug}-${suffix}`;
