@@ -42,7 +42,10 @@ export interface WorldSelectionStepProps {
 }
 
 /**
- * Selectable World Card component for the wizard
+ * Selectable World Card — pixel-banner styled tile with genre image
+ * placeholder, name, tier, and description. Sized to give the world
+ * art top billing once it's wired up; falls back to a centered genre
+ * icon on the placeholder until the API exposes a banner URL.
  */
 function SelectableWorldCard({
   world,
@@ -60,50 +63,40 @@ function SelectableWorldCard({
       onClick={onClick}
       className={cn(
         pixelSurface,
-        "rounded-none p-4 w-full text-left",
+        "rounded-none w-full text-left flex flex-col overflow-hidden",
         "cursor-pointer transition-none",
         "hover:border-(--primary)/50",
         selected && "ring-2 ring-(--accent) border-(--accent)"
       )}
     >
-      {/* Header */}
-      <div className="flex items-start gap-3 mb-2">
-        {/* Genre icon */}
-        <div
-          className={cn(
-            "w-10 h-10 flex items-center justify-center flex-shrink-0",
-            "bg-(--surface-elevated) border border-(--foreground-muted)/20",
-            "rounded-none"
-          )}
-        >
-          <Icon
-            name={genreIconId}
-            size="md"
-            className={selected ? "text-(--accent)" : "text-(--primary)"}
-          />
-        </div>
+      {/* Banner — image placeholder for now; swap to <img> once
+          /api/worlds returns a banner/scene URL. The aspect-[2/1]
+          shape gives every world the same visual weight in the
+          grid. */}
+      <div
+        className={cn(
+          "w-full aspect-[2/1] flex items-center justify-center",
+          "bg-(--surface-elevated) border-b-2",
+          selected ? "border-(--accent)" : "border-(--foreground-muted)/20"
+        )}
+      >
+        <Icon
+          name={genreIconId}
+          size="lg"
+          className={cn("opacity-60", selected ? "text-(--accent)" : "text-(--primary)")}
+        />
+      </div>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--foreground) truncate">
-              {world.name}
-            </h3>
-            {selected && (
-              <Icon
-                name="ui-check"
-                size="xs"
-                className="text-(--accent) flex-shrink-0"
-                aria-label="Selected"
-              />
-            )}
-          </div>
-
-          {/* Tier badge */}
+      <div className="p-3 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--foreground) truncate">
+            {world.name}
+          </h3>
           {world.tier && (
             <span
               className={cn(
                 typo.secondary,
-                "px-2 py-0.5 rounded-none border",
+                "px-1.5 py-0.5 rounded-none border flex-shrink-0",
                 "bg-(--info)/20 text-(--info) border-current/30"
               )}
             >
@@ -111,14 +104,20 @@ function SelectableWorldCard({
             </span>
           )}
         </div>
-      </div>
 
-      {/* Description */}
-      {world.description && (
-        <p className={cn(typo.body, "text-(--foreground-secondary) line-clamp-2")}>
-          {world.description}
-        </p>
-      )}
+        {world.description && (
+          <p className={cn(typo.body, "text-(--foreground-secondary) line-clamp-2")}>
+            {world.description}
+          </p>
+        )}
+
+        {selected && (
+          <div className="flex items-center gap-1 mt-1 font-pixel text-[10px] text-(--accent)">
+            <Icon name="ui-check" size="xs" aria-hidden />
+            <span>Selected</span>
+          </div>
+        )}
+      </div>
     </PixelButton>
   );
 }
@@ -255,21 +254,20 @@ export function WorldSelectionStep({
   }, []);
 
   return (
-    <div className={cn("space-y-4", className)}>
-      {/* Description */}
-      <p className="text-[length:var(--typo-label)] text-(--foreground-muted) text-center">
-        Select a world pack for your solo adventure
-      </p>
-
-      {/* Filters */}
-      <WorldFilters filters={filters} onFiltersChange={setFilters} />
-
-      {/* Results count */}
-      <div className="flex items-center justify-between">
-        <p className="font-pixel text-[length:var(--typo-body)] text-(--foreground-muted)">
+    <div className={cn("flex flex-col gap-3", className)}>
+      {/* Compact header — search + filters on one line, counter
+          inline next to them. Drops the standalone "select a
+          world pack" description (already covered by the step
+          title in the wizard chrome) so the cards get the
+          vertical real-estate. */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex-1 min-w-[12rem]">
+          <WorldFilters filters={filters} onFiltersChange={setFilters} />
+        </div>
+        <p className="font-pixel text-[10px] text-(--foreground-muted) shrink-0 whitespace-nowrap">
           {loading
             ? "Loading..."
-            : `${filteredWorlds.length} world${filteredWorlds.length !== 1 ? "s" : ""} found`}
+            : `${filteredWorlds.length} world${filteredWorlds.length !== 1 ? "s" : ""}`}
         </p>
       </div>
 
@@ -296,7 +294,7 @@ export function WorldSelectionStep({
 
       {/* Loading state */}
       {loading && !error && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <WorldCardSkeleton key={i} />
           ))}
@@ -305,7 +303,7 @@ export function WorldSelectionStep({
 
       {/* Worlds grid */}
       {!loading && !error && filteredWorlds.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filteredWorlds.map((world) => (
             <SelectableWorldCard
               key={world.id}
