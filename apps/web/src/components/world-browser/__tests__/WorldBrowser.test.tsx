@@ -86,11 +86,24 @@ describe("WorldBrowser — CRUD bug fixes", () => {
           dispatchEvent: () => false,
         }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
     }
+    // WorldBrowser defaults to read-only on first visit (per
+    // localStorage). These tests exercise CRUD flows, so pre-unlock
+    // the world before each run. Production users would click the
+    // toggle once and stay unlocked across reloads via the same key.
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("world-browser:read-only:world-1", JSON.stringify(false));
+    }
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    // Reset the per-world lock-state key to avoid leaking state into
+    // the next test (default-locked / toggle / persistence cases
+    // assert on this key directly).
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("world-browser:read-only:world-1");
+    }
   });
 
   it("renders the specialized ArchetypePage for an archetype (not the generic stat-block)", async () => {
@@ -381,5 +394,117 @@ describe("WorldBrowser — CRUD bug fixes", () => {
         headers: { "Content-Type": "application/json" },
       })
     );
+  });
+});
+
+describe("WorldBrowser — read-only lock", () => {
+  beforeEach(() => {
+    if (typeof window !== "undefined" && !window.matchMedia) {
+      window.matchMedia = (() =>
+        ({
+          matches: false,
+          media: "",
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
+    }
+    // Don't pre-unlock — these tests assert the default-locked state
+    // and the toggle interaction.
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("world-browser:read-only:world-1");
+    }
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("world-browser:read-only:world-1");
+    }
+  });
+
+  it("opens locked by default (no Add new, no Edit/Delete toolbar)", async () => {
+    setupFetch(({ url }) => {
+      if (url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    // Wait for the entity to render — the lock state shouldn't block
+    // the read path.
+    await waitFor(() => {
+      expect(screen.getAllByText(/Warrior/i).length).toBeGreaterThan(0);
+    });
+
+    // Read-only chrome is visible; no edit affordances are.
+    expect(screen.getByTitle(/Read-only mode/i)).toBeInTheDocument();
+    expect(screen.queryByText("Add new")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Edit")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Delete")).not.toBeInTheDocument();
+  });
+
+  it("toggle flips into edit mode and exposes CRUD affordances", async () => {
+    setupFetch(({ url }) => {
+      if (url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    // Wait for entity load + auto-select.
+    await waitFor(() => {
+      expect(screen.getAllByText(/Warrior/i).length).toBeGreaterThanOrEqual(2);
+    });
+
+    fireEvent.click(screen.getByTitle(/Read-only mode/i));
+
+    // Toggle now reflects edit mode and the CRUD buttons appear.
+    await waitFor(() => {
+      expect(screen.getByTitle(/Edit mode/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText("Add new")).toBeInTheDocument();
+    expect(screen.getByTitle("Edit")).toBeInTheDocument();
+    expect(screen.getByTitle("Delete")).toBeInTheDocument();
+  });
+
+  it("persists the unlocked state to localStorage keyed by worldId", async () => {
+    setupFetch(({ url }) => {
+      if (url.includes("/entities?type=archetypes")) {
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/Warrior/i).length).toBeGreaterThan(0);
+    });
+
+    // Initial state may not have written the default to localStorage yet
+    // (useLocalStorage seeds React state from the default without writing
+    // until something changes). After flipping the toggle the key must
+    // be present and false.
+    fireEvent.click(screen.getByTitle(/Read-only mode/i));
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem("world-browser:read-only:world-1")).toBe("false");
+    });
+
+    // Lock again — same key should flip back to true.
+    fireEvent.click(screen.getByTitle(/Edit mode/i));
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem("world-browser:read-only:world-1")).toBe("true");
+    });
   });
 });

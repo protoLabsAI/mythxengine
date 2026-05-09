@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useLocalStorage } from "@uidotdev/usehooks";
 import { Icon } from "@mythxengine/mythx-theme";
 import { PixelButton, PixelSpinner } from "@mythxengine/mythx-theme/motion";
 import { cn } from "@/lib/utils";
@@ -172,6 +173,31 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
   // the action bar shows a confirm strip; running it clears the editor
   // and applies the deferred change.
   const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
+
+  // Read-only / Edit toggle. Lives in localStorage scoped to the
+  // worldId so each world has its own lock state. Default = true:
+  // open a world locked, force the user to explicitly toggle into
+  // edit mode before any CRUD affordance appears. Prevents
+  // accidental mutations when the user just wants to read.
+  const [readOnly, setReadOnly] = useLocalStorage<boolean>(
+    `world-browser:read-only:${worldId}`,
+    true
+  );
+
+  // Locking mid-edit is destructive — discard the editor draft,
+  // any pending delete confirm, and any deferred navigation
+  // (otherwise the dirty-confirm banner can fire after the user
+  // already locked the world). Wrapped in a callback so the toggle
+  // button can call it without recreating each render.
+  const enterReadOnly = useCallback(() => {
+    setReadOnly(true);
+    setEditingId(null);
+    setEditorIsDirty(false);
+    setPendingDeleteId(null);
+    setDeleteBlockedRefs(null);
+    setImageModalOpen(false);
+    setPendingNavigation(null);
+  }, [setReadOnly]);
 
   // Wrap a navigation action so it's gated by the dirty-confirm prompt.
   // Pass a stable function (or one that captures the right state) — the
@@ -810,8 +836,8 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                               );
                             })}
 
-                          {/* Add new entry */}
-                          {!loading && (
+                          {/* Add new entry — hidden in read-only mode */}
+                          {!loading && !readOnly && (
                             <button
                               onClick={() => requestNavigation(handleAddNew)}
                               disabled={actionPending}
@@ -884,93 +910,115 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
             {activeTypeInfo?.label}
           </span>
 
-          {/* Edit / delete actions (visible when entity is selected) */}
-          {selectedId && !editingId && (
-            <div className="flex items-center gap-1">
-              {pendingDeleteId === selectedId ? (
-                deleteBlockedRefs ? (
-                  <>
-                    <span
-                      className="font-pixel text-[8px] text-(--destructive) px-1"
-                      title={deleteBlockedRefs
-                        .map((r) => `${r.refType}/${r.refId}: ${r.paths.join(", ")}`)
-                        .join("\n")}
-                    >
-                      {deleteBlockedRefs.length} reference
-                      {deleteBlockedRefs.length === 1 ? "" : "s"} — force?
-                    </span>
-                    <button
-                      onClick={handleDeleteForce}
-                      disabled={actionPending}
-                      className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="Delete anyway, leaving dangling references"
-                    >
-                      Force
-                    </button>
-                    <button
-                      onClick={handleDeleteCancel}
-                      disabled={actionPending}
-                      className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Cancel
-                    </button>
-                  </>
+          {/* Right-side controls: lock/edit toggle + (when unlocked
+              and an entity is selected) the Image / Edit / Delete
+              buttons. Toggle is always visible so the user can see
+              and change the current mode at a glance. */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={readOnly ? () => setReadOnly(false) : enterReadOnly}
+              className={cn(
+                "flex items-center gap-1 px-2 py-1 font-pixel text-[8px] rounded-none",
+                readOnly
+                  ? "text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10"
+                  : "text-(--accent) hover:bg-(--accent)/10"
+              )}
+              title={
+                readOnly ? "Read-only mode. Click to enable editing." : "Edit mode. Click to lock."
+              }
+              aria-pressed={!readOnly}
+            >
+              <Icon name={readOnly ? "ui-lock" : "ui-pen"} size="xs" />
+              <span className="hidden sm:inline">{readOnly ? "Read-only" : "Editing"}</span>
+            </button>
+
+            {/* Edit / delete actions — only when unlocked AND an
+                entity is selected. */}
+            {!readOnly && selectedId && !editingId && (
+              <>
+                {pendingDeleteId === selectedId ? (
+                  deleteBlockedRefs ? (
+                    <>
+                      <span
+                        className="font-pixel text-[8px] text-(--destructive) px-1"
+                        title={deleteBlockedRefs
+                          .map((r) => `${r.refType}/${r.refId}: ${r.paths.join(", ")}`)
+                          .join("\n")}
+                      >
+                        {deleteBlockedRefs.length} reference
+                        {deleteBlockedRefs.length === 1 ? "" : "s"} — force?
+                      </span>
+                      <button
+                        onClick={handleDeleteForce}
+                        disabled={actionPending}
+                        className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="Delete anyway, leaving dangling references"
+                      >
+                        Force
+                      </button>
+                      <button
+                        onClick={handleDeleteCancel}
+                        disabled={actionPending}
+                        className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-pixel text-[8px] text-(--destructive) px-1">
+                        Delete &ldquo;{(selectedEntity?.name as string) || selectedId}&rdquo;?
+                      </span>
+                      <button
+                        onClick={handleDeleteConfirm}
+                        disabled={actionPending}
+                        className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Delete
+                      </button>
+                      <button
+                        onClick={handleDeleteCancel}
+                        disabled={actionPending}
+                        className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  )
                 ) : (
                   <>
-                    <span className="font-pixel text-[8px] text-(--destructive) px-1">
-                      Delete &ldquo;{(selectedEntity?.name as string) || selectedId}&rdquo;?
-                    </span>
+                    {isImageBearingType(activeType) && (
+                      <button
+                        onClick={() => setImageModalOpen(true)}
+                        className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
+                        title="Edit image — generate, upload, preview before approving"
+                      >
+                        <Icon name="ui-upload" size="xs" />
+                        <span className="hidden sm:inline">Image</span>
+                      </button>
+                    )}
                     <button
-                      onClick={handleDeleteConfirm}
-                      disabled={actionPending}
-                      className="px-2 py-1 font-pixel text-[8px] text-white bg-(--destructive) hover:opacity-90 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => setEditingId(selectedId)}
+                      className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
+                      title="Edit"
                     >
-                      Delete
+                      <Icon name="ui-pen" size="xs" />
+                      <span className="hidden sm:inline">Edit</span>
                     </button>
                     <button
-                      onClick={handleDeleteCancel}
-                      disabled={actionPending}
-                      className="px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:bg-(--primary)/10 rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => handleDeleteRequest(selectedId)}
+                      className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--destructive)/70 hover:text-(--destructive) hover:bg-(--destructive)/10 rounded-none"
+                      title="Delete"
                     >
-                      Cancel
+                      <Icon name="ui-x" size="xs" />
+                      <span className="hidden sm:inline">Delete</span>
                     </button>
                   </>
-                )
-              ) : (
-                <>
-                  {isImageBearingType(activeType) && (
-                    <button
-                      onClick={() => setImageModalOpen(true)}
-                      className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
-                      title="Edit image — generate, upload, preview before approving"
-                    >
-                      <Icon name="ui-upload" size="xs" />
-                      <span className="hidden sm:inline">Image</span>
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setEditingId(selectedId)}
-                    className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--primary)/10 rounded-none"
-                    title="Edit"
-                  >
-                    <Icon name="ui-pen" size="xs" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </button>
-                  <button
-                    onClick={() => handleDeleteRequest(selectedId)}
-                    className="flex items-center gap-1 px-2 py-1 font-pixel text-[8px] text-(--destructive)/70 hover:text-(--destructive) hover:bg-(--destructive)/10 rounded-none"
-                    title="Delete"
-                  >
-                    <Icon name="ui-x" size="xs" />
-                    <span className="hidden sm:inline">Delete</span>
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Placeholder when no entity selected */}
-          {!selectedId && <div />}
+                )}
+              </>
+            )}
+          </div>
         </div>
 
         {/* Action error (delete/create failures surface here). Live region
@@ -1086,7 +1134,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
             >
               <EntityImageEditProvider
                 openEditModal={
-                  isImageBearingType(activeType) ? () => setImageModalOpen(true) : null
+                  !readOnly && isImageBearingType(activeType) ? () => setImageModalOpen(true) : null
                 }
               >
                 <EntityPage
@@ -1117,7 +1165,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                   ? `No ${activeTypeInfo?.label.toLowerCase()} match "${search}"`
                   : `No ${activeTypeInfo?.label.toLowerCase()} yet`}
               </p>
-              {!search && (
+              {!search && !readOnly && (
                 <PixelButton
                   onClick={() => requestNavigation(handleAddNew)}
                   disabled={actionPending}
