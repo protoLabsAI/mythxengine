@@ -9,6 +9,7 @@ import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { AppShell, AppBar } from "@/components/layouts";
 import { PixelWindow } from "@/components/fantasy";
 import { ScrollArea } from "@/components/ui";
+import { ConfigSetupGate } from "@/components/settings";
 import {
   WizardProgress,
   WorldSelectionStep,
@@ -277,168 +278,173 @@ export default function NewSoloClient() {
           { label: "New Solo Adventure" },
         ]}
       />
-      <main className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col gap-3">
-        {/* Wizard progress — slim inline strip rather than a full
+      <ConfigSetupGate requires="llm">
+        <main className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col gap-3">
+          {/* Wizard progress — slim inline strip rather than a full
             PixelWindow. The step content is the focus of this view;
             the progress indicator just orients the user without
             stealing vertical real-estate. */}
-        <div
-          className={cn("flex-shrink-0 px-3 py-2", "border-b-2 border-(--foreground-muted)/20")}
-          aria-label="Wizard progress"
-        >
-          <WizardProgress state={state} onStepClick={handleStepClick} />
-        </div>
+          <div
+            className={cn("flex-shrink-0 px-3 py-2", "border-b-2 border-(--foreground-muted)/20")}
+            aria-label="Wizard progress"
+          >
+            <WizardProgress state={state} onStepClick={handleStepClick} />
+          </div>
 
-        {/* Main Content */}
-        <PixelWindow
-          title={
-            state.step === 1
-              ? "CHOOSE WORLD"
-              : state.step === 2
-                ? "SELECT CLASS"
-                : state.step === 3
-                  ? "NAME CHARACTER"
-                  : "CONFIGURE PARTY"
-          }
-          variant="simple"
-          className="flex-1 min-h-0"
-          fillContent
-        >
-          <ScrollArea variant="pixel" className="h-full -m-4">
-            <div className="p-4 pb-6">
-              {/* Error display */}
-              {state.error && (
-                <div
-                  className={cn(
-                    pixelSurface,
-                    "rounded-none p-4 mb-4",
-                    "border-(--destructive) bg-(--destructive)/10"
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon name="ui-close" size="md" className="text-(--destructive)" />
-                    <div className="flex-1">
-                      <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive)">
-                        {state.error}
-                      </p>
+          {/* Main Content */}
+          <PixelWindow
+            title={
+              state.step === 1
+                ? "CHOOSE WORLD"
+                : state.step === 2
+                  ? "SELECT CLASS"
+                  : state.step === 3
+                    ? "NAME CHARACTER"
+                    : "CONFIGURE PARTY"
+            }
+            variant="simple"
+            className="flex-1 min-h-0"
+            fillContent
+          >
+            <ScrollArea variant="pixel" className="h-full -m-4">
+              <div className="p-4 pb-6">
+                {/* Error display */}
+                {state.error && (
+                  <div
+                    className={cn(
+                      pixelSurface,
+                      "rounded-none p-4 mb-4",
+                      "border-(--destructive) bg-(--destructive)/10"
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Icon name="ui-close" size="md" className="text-(--destructive)" />
+                      <div className="flex-1">
+                        <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive)">
+                          {state.error}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => dispatch({ type: "CLEAR_ERROR" })}
+                        className="text-(--destructive) hover:text-(--destructive)/70"
+                        aria-label="Dismiss error"
+                      >
+                        <Icon name="ui-close" size="sm" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => dispatch({ type: "CLEAR_ERROR" })}
-                      className="text-(--destructive) hover:text-(--destructive)/70"
-                      aria-label="Dismiss error"
-                    >
-                      <Icon name="ui-close" size="sm" />
-                    </button>
                   </div>
-                </div>
-              )}
-
-              {/* Step content */}
-              {state.step === 1 && (
-                <WorldSelectionStep selectedWorldId={state.worldId} onSelect={handleWorldSelect} />
-              )}
-
-              {state.step === 2 && state.worldId && (
-                <ArchetypeSelectionStep
-                  worldId={state.worldId}
-                  selectedArchetypeId={state.archetypeId}
-                  onSelect={handleArchetypeSelect}
-                />
-              )}
-
-              {state.step === 3 && (
-                <CharacterNameStep
-                  characterName={state.characterName}
-                  onNameChange={handleNameChange}
-                  worldName={state.worldName}
-                  archetypeName={state.archetypeName}
-                  worldId={state.worldId}
-                  archetypeId={state.archetypeId}
-                />
-              )}
-
-              {state.step === 4 && state.worldId && state.archetypeId && (
-                <PartyConfigStep
-                  worldId={state.worldId}
-                  playerArchetypeId={state.archetypeId}
-                  partyEnabled={state.aiParty.enabled}
-                  partyMembers={state.aiParty.members}
-                  onToggleParty={handleToggleParty}
-                  onAddMember={handleAddPartyMember}
-                  onRemoveMember={handleRemovePartyMember}
-                  onSetMemberName={handleSetPartyMemberName}
-                  onSetMemberPlaystyle={handleSetPartyMemberPlaystyle}
-                />
-              )}
-            </div>
-          </ScrollArea>
-        </PixelWindow>
-
-        {/* Navigation Footer */}
-        <PixelWindow variant="simple" className="flex-shrink-0">
-          <div className="flex items-center justify-between p-2">
-            <PixelButton
-              onClick={handleBack}
-              disabled={state.step === 1 || state.isSubmitting}
-              className={cn(
-                "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                "border-2 rounded-none",
-                "inline-flex items-center gap-2",
-                state.step === 1
-                  ? "bg-(--surface) text-(--foreground-muted) border-(--foreground-muted)/30 cursor-not-allowed"
-                  : "bg-(--surface) text-(--foreground) border-(--foreground-muted)/30 hover:border-(--foreground-muted)"
-              )}
-            >
-              <Icon name="ui-arrow-left" size="xs" aria-hidden />
-              Back
-            </PixelButton>
-
-            {isLastStep ? (
-              <PixelButton
-                onClick={handleSubmit}
-                disabled={state.isSubmitting}
-                className={cn(
-                  "px-6 py-2 font-pixel text-[length:var(--typo-body)]",
-                  "bg-(--success) text-(--success-foreground)",
-                  "border-2 border-(--success)",
-                  "rounded-none",
-                  "inline-flex items-center gap-2",
-                  state.isSubmitting && "opacity-70 cursor-not-allowed"
                 )}
-              >
-                {state.isSubmitting ? (
-                  <>
-                    <div className="w-3 h-3 border-2 border-(--success-foreground) border-t-transparent rounded-none animate-pixel-spin" />
-                    Starting...
-                  </>
-                ) : (
-                  <>
-                    <Icon name="ui-play" size="xs" aria-hidden />
-                    Start Adventure
-                  </>
+
+                {/* Step content */}
+                {state.step === 1 && (
+                  <WorldSelectionStep
+                    selectedWorldId={state.worldId}
+                    onSelect={handleWorldSelect}
+                  />
                 )}
-              </PixelButton>
-            ) : (
+
+                {state.step === 2 && state.worldId && (
+                  <ArchetypeSelectionStep
+                    worldId={state.worldId}
+                    selectedArchetypeId={state.archetypeId}
+                    onSelect={handleArchetypeSelect}
+                  />
+                )}
+
+                {state.step === 3 && (
+                  <CharacterNameStep
+                    characterName={state.characterName}
+                    onNameChange={handleNameChange}
+                    worldName={state.worldName}
+                    archetypeName={state.archetypeName}
+                    worldId={state.worldId}
+                    archetypeId={state.archetypeId}
+                  />
+                )}
+
+                {state.step === 4 && state.worldId && state.archetypeId && (
+                  <PartyConfigStep
+                    worldId={state.worldId}
+                    playerArchetypeId={state.archetypeId}
+                    partyEnabled={state.aiParty.enabled}
+                    partyMembers={state.aiParty.members}
+                    onToggleParty={handleToggleParty}
+                    onAddMember={handleAddPartyMember}
+                    onRemoveMember={handleRemovePartyMember}
+                    onSetMemberName={handleSetPartyMemberName}
+                    onSetMemberPlaystyle={handleSetPartyMemberPlaystyle}
+                  />
+                )}
+              </div>
+            </ScrollArea>
+          </PixelWindow>
+
+          {/* Navigation Footer */}
+          <PixelWindow variant="simple" className="flex-shrink-0">
+            <div className="flex items-center justify-between p-2">
               <PixelButton
-                onClick={handleNext}
-                disabled={!canContinue}
+                onClick={handleBack}
+                disabled={state.step === 1 || state.isSubmitting}
                 className={cn(
                   "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
                   "border-2 rounded-none",
                   "inline-flex items-center gap-2",
-                  canContinue
-                    ? "bg-(--primary) text-(--primary-foreground) border-(--primary)"
-                    : "bg-(--surface) text-(--foreground-muted) border-(--foreground-muted)/30 cursor-not-allowed"
+                  state.step === 1
+                    ? "bg-(--surface) text-(--foreground-muted) border-(--foreground-muted)/30 cursor-not-allowed"
+                    : "bg-(--surface) text-(--foreground) border-(--foreground-muted)/30 hover:border-(--foreground-muted)"
                 )}
               >
-                Next
-                <Icon name="ui-arrow-right" size="xs" aria-hidden />
+                <Icon name="ui-arrow-left" size="xs" aria-hidden />
+                Back
               </PixelButton>
-            )}
-          </div>
-        </PixelWindow>
-      </main>
+
+              {isLastStep ? (
+                <PixelButton
+                  onClick={handleSubmit}
+                  disabled={state.isSubmitting}
+                  className={cn(
+                    "px-6 py-2 font-pixel text-[length:var(--typo-body)]",
+                    "bg-(--success) text-(--success-foreground)",
+                    "border-2 border-(--success)",
+                    "rounded-none",
+                    "inline-flex items-center gap-2",
+                    state.isSubmitting && "opacity-70 cursor-not-allowed"
+                  )}
+                >
+                  {state.isSubmitting ? (
+                    <>
+                      <div className="w-3 h-3 border-2 border-(--success-foreground) border-t-transparent rounded-none animate-pixel-spin" />
+                      Starting...
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="ui-play" size="xs" aria-hidden />
+                      Start Adventure
+                    </>
+                  )}
+                </PixelButton>
+              ) : (
+                <PixelButton
+                  onClick={handleNext}
+                  disabled={!canContinue}
+                  className={cn(
+                    "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
+                    "border-2 rounded-none",
+                    "inline-flex items-center gap-2",
+                    canContinue
+                      ? "bg-(--primary) text-(--primary-foreground) border-(--primary)"
+                      : "bg-(--surface) text-(--foreground-muted) border-(--foreground-muted)/30 cursor-not-allowed"
+                  )}
+                >
+                  Next
+                  <Icon name="ui-arrow-right" size="xs" aria-hidden />
+                </PixelButton>
+              )}
+            </div>
+          </PixelWindow>
+        </main>
+      </ConfigSetupGate>
     </AppShell>
   );
 }

@@ -8,6 +8,10 @@ export type { SettingsOverlayProps, SettingsState } from "./SettingsOverlay";
 export { SettingsHotkeyProvider, useSettingsHotkey } from "./SettingsHotkeyProvider";
 export type { SettingsHotkeyProviderProps } from "./SettingsHotkeyProvider";
 
+// Config setup gate — wraps pages that need an LLM or imagegen connection
+export { ConfigSetupGate } from "./ConfigSetupGate";
+export type { ConfigSetupGateProps, ConfigGateKind } from "./ConfigSetupGate";
+
 // Settings button (uses context)
 export { SettingsButton } from "./SettingsButton";
 export type { SettingsButtonProps } from "./SettingsButton";

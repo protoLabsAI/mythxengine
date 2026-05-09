@@ -6,6 +6,7 @@ import { ImageGenCompact } from "@/components/imagegen";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { Button } from "@/components/ui/button";
 import { AppShell, AppBar } from "@/components/layouts";
+import { ConfigSetupGate } from "@/components/settings";
 
 export function ImageGenClient() {
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -61,10 +62,12 @@ export function ImageGenClient() {
           </Button>
         }
       />
-      {/* Image gen fills remaining space */}
-      <main className="flex-1 min-h-0 bg-[var(--background)]">
-        <ImageGenInner key={sessionId} sessionId={sessionId} />
-      </main>
+      <ConfigSetupGate requires="imagegen">
+        {/* Image gen fills remaining space */}
+        <main className="flex-1 min-h-0 bg-[var(--background)]">
+          <ImageGenInner key={sessionId} sessionId={sessionId} />
+        </main>
+      </ConfigSetupGate>
     </AppShell>
   );
 }
