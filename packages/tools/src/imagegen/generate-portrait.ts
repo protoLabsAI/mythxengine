@@ -8,7 +8,7 @@
 
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { defineSharedTool, type Character } from "@mythxengine/types";
+import { defineSharedTool, type Character, type NPC } from "@mythxengine/types";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import { generateAndSave } from "./pixelgen-client.js";
 import {
@@ -20,29 +20,47 @@ import {
 /**
  * Input schema for generate_portrait
  */
-export const GeneratePortraitInputSchema = z.object({
-  sessionId: z.string().describe("Session ID"),
-  npcId: z.string().optional().describe("NPC ID from world pack (uses NPC description for prompt)"),
-  characterId: z
-    .string()
-    .optional()
-    .describe("Player character ID (for player portrait generation)"),
-  name: z.string().optional().describe("Character name (used if no NPC/character ID)"),
-  description: z
-    .string()
-    .optional()
-    .describe("Character appearance description (used if no NPC/character ID)"),
-  prompt: z
-    .string()
-    .optional()
-    .describe("Custom portrait prompt (overrides auto-generated prompt)"),
-  style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art portrait')"),
-  quality: z
-    .enum(["lightning"])
-    .optional()
-    .default("lightning")
-    .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
-});
+export const GeneratePortraitInputSchema = z
+  .object({
+    sessionId: z.string().describe("Session ID"),
+    npcId: z
+      .string()
+      .optional()
+      .describe("NPC ID from world pack (uses NPC description for prompt)"),
+    characterId: z
+      .string()
+      .optional()
+      .describe("Player character ID (for player portrait generation)"),
+    name: z.string().optional().describe("Character name (used if no NPC/character ID)"),
+    description: z
+      .string()
+      .optional()
+      .describe("Character appearance description (used if no NPC/character ID)"),
+    prompt: z
+      .string()
+      .optional()
+      .describe("Custom portrait prompt (overrides auto-generated prompt)"),
+    style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art portrait')"),
+    quality: z
+      .enum(["lightning"])
+      .optional()
+      .default("lightning")
+      .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
+  })
+  // Mutually exclusive: passing both meant the prompt path used `npcId`
+  // (and runtime-NPC routing) while `entityType`/`entityId` flipped to
+  // archetype, leaving the response misreporting which entity got the
+  // image. Reject the combo at the boundary instead of carrying the
+  // ambiguity into the handler.
+  .superRefine((value, ctx) => {
+    if (value.npcId && value.characterId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["characterId"],
+        message: "Provide either npcId or characterId, not both.",
+      });
+    }
+  });
 
 export type GeneratePortraitInput = z.infer<typeof GeneratePortraitInputSchema>;
 
@@ -55,6 +73,7 @@ export interface GeneratePortraitOutput {
   quality: string;
   entityType: "npc" | "archetype";
   entityId?: string;
+  entityName?: string;
   message: string;
   imageUrl?: string;
 }
@@ -113,9 +132,49 @@ export const generatePortraitTool = defineSharedTool({
       entityId = input.characterId;
     }
 
-    // Check world pack media cache
+    // Runtime NPCs (registered via `add_npc`) live on `session.npcs`
+    // rather than the world pack. We must NOT save their portraits to
+    // world media — that pollutes the pack. Instead we route to session
+    // media and write the URL back onto the runtime record so dialogue
+    // lookups can find it.
+    const runtimeNpc =
+      input.npcId &&
+      ((session.npcs as Record<string, NPC> | undefined)?.[input.npcId]?.runtime ?? false)
+        ? (session.npcs as Record<string, NPC>)[input.npcId]
+        : null;
+
+    // Resolve display name once — used by every return path so the
+    // server-display card has a label without needing the agent to
+    // remember a follow-up `showPortrait` call.
+    let entityName: string | undefined = input.name;
+    if (!entityName) {
+      if (input.npcId) {
+        entityName = runtimeNpc?.name ?? getNPC(session, input.npcId)?.name;
+      } else if (input.characterId) {
+        const chars = session.characters as Record<string, Character> | undefined;
+        entityName = chars?.[input.characterId]?.name;
+      }
+    }
+
+    // If a runtime NPC already has a portrait URL, return it directly —
+    // no regeneration. The agent re-calls generate_portrait when the
+    // NPC is referenced again; we serve the cached session-media URL.
+    if (runtimeNpc?.images?.portrait?.url) {
+      return {
+        requestId: randomUUID(),
+        prompt: "(cached)",
+        quality: "lightning",
+        entityType,
+        entityId,
+        entityName,
+        message: `Portrait already cached for runtime NPC.`,
+        imageUrl: runtimeNpc.images.portrait.url,
+      };
+    }
+
+    // Check world pack media cache (only for non-runtime entities).
     const worldPackId = session.worldPackId;
-    if (worldPackId && entityId && ctx.worldMedia) {
+    if (!runtimeNpc && worldPackId && entityId && ctx.worldMedia) {
       const cached = await ctx.worldMedia.listByEntity(worldPackId, entityType, entityId);
       const match = cached.find((e) => e.role === "portrait");
       if (match) {
@@ -125,6 +184,7 @@ export const generatePortraitTool = defineSharedTool({
           quality: "lightning",
           entityType,
           entityId,
+          entityName,
           message: `Image already cached.`,
           imageUrl: `/api/media/world/${worldPackId}/${match.filename}`,
         };
@@ -154,7 +214,11 @@ export const generatePortraitTool = defineSharedTool({
       let description = input.description;
       let role: string | undefined;
 
-      if (input.npcId) {
+      if (runtimeNpc) {
+        name = runtimeNpc.name;
+        description = runtimeNpc.description || description;
+        role = runtimeNpc.narrativeRole;
+      } else if (input.npcId) {
         const npc = getNPC(session, input.npcId);
         if (npc) {
           name = npc.name;
@@ -192,7 +256,10 @@ export const generatePortraitTool = defineSharedTool({
           negativePrompt,
           width: RESOLUTION_PRESETS.portrait.width,
           height: RESOLUTION_PRESETS.portrait.height,
-          worldPackId: worldPackId || undefined,
+          // Runtime NPCs route to session media (the world pack is
+          // intentionally read-only at runtime). Passing `undefined`
+          // here bypasses the world-entity branch in generateAndSave.
+          worldPackId: runtimeNpc ? undefined : worldPackId || undefined,
           sessionId: input.sessionId,
           entityType,
           entityId,
@@ -201,6 +268,17 @@ export const generatePortraitTool = defineSharedTool({
         },
         { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
       );
+
+      // Persist the URL back onto the runtime NPC record so
+      // subsequent dialogue/portrait lookups find it without
+      // re-querying media storage.
+      if (runtimeNpc && result.imageUrl) {
+        runtimeNpc.images = {
+          ...(runtimeNpc.images ?? {}),
+          portrait: { url: result.imageUrl, alt: runtimeNpc.name },
+        };
+        await ctx.sessions.save(session);
+      }
 
       ctx.onImageGenerated?.({
         type: "portrait",
@@ -217,7 +295,8 @@ export const generatePortraitTool = defineSharedTool({
         quality,
         entityType,
         entityId,
-        message: `Portrait generated for ${input.name || input.npcId || "character"}.`,
+        entityName,
+        message: `Portrait generated for ${entityName || input.npcId || "character"}.`,
         imageUrl: result.imageUrl,
       };
     } catch (err) {
@@ -231,6 +310,7 @@ export const generatePortraitTool = defineSharedTool({
         quality,
         entityType,
         entityId,
+        entityName,
         message: `Portrait generation failed — continuing without image.`,
       };
     }

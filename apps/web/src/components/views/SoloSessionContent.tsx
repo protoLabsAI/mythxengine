@@ -8,7 +8,6 @@ import { isTextUIPart } from "ai";
 import type { UIMessage } from "ai";
 import { useRpgAgent, useGameStateSync, useMultiplayerChat, useSessionIdentity } from "@/hooks";
 import { SoloView } from "./SoloView";
-import { MultiplayerDebugPanel } from "@/components/debug/MultiplayerDebugPanel";
 import { cn } from "@/lib/utils";
 
 // ── Shared UI States ────────────────────────────────────────────────────────
@@ -208,7 +207,6 @@ function HostSessionContent({
   if (messages.length === 0 && !started) {
     return (
       <div className="h-full flex flex-col items-center justify-center gap-6 p-8">
-        <MultiplayerDebugPanel sessionId={sessionId} />
         <button
           type="button"
           onClick={handleStart}
@@ -226,19 +224,16 @@ function HostSessionContent({
   }
 
   return (
-    <>
-      <MultiplayerDebugPanel sessionId={sessionId} />
-      <SoloView
-        sessionId={sessionId}
-        characterId={playerCharacter.id}
-        messages={displayMessages}
-        sendMessage={sendMessage}
-        isStreaming={isStreaming}
-        status={status}
-        stop={stop}
-        addToolOutput={addToolOutput}
-      />
-    </>
+    <SoloView
+      sessionId={sessionId}
+      characterId={playerCharacter.id}
+      messages={displayMessages}
+      sendMessage={sendMessage}
+      isStreaming={isStreaming}
+      status={status}
+      stop={stop}
+      addToolOutput={addToolOutput}
+    />
   );
 }
 
@@ -281,7 +276,6 @@ function JoinerSessionContent({
   if (!gameActive) {
     return (
       <div className="h-full flex flex-col items-center justify-center gap-4 p-8">
-        <MultiplayerDebugPanel sessionId={sessionId} />
         <div className="w-6 h-6 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
         <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground-muted)]">
           Waiting for host to start...
@@ -307,7 +301,6 @@ function JoinerSessionContent({
 
   return (
     <>
-      <MultiplayerDebugPanel sessionId={sessionId} />
       <SoloView
         sessionId={sessionId}
         characterId={playerCharacter.id}

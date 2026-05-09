@@ -20,3 +20,4 @@ export {
 export { InventoryChangeCard, type InventoryChangeCardProps } from "./InventoryChangeCard";
 export { ImageCard, type ImageCardProps } from "./ImageCard";
 export { PrivateRevealCard, type PrivateRevealCardProps } from "./PrivateRevealCard";
+export { SceneFrameCard, type SceneFrameCardProps } from "./SceneFrameCard";

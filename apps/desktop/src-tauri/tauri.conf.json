@@ -16,10 +16,10 @@
         "label": "main",
         "title": "MythX Engine",
         "url": "/",
-        "width": 1280,
-        "height": 960,
-        "minWidth": 1152,
-        "minHeight": 864,
+        "width": 1024,
+        "height": 768,
+        "minWidth": 960,
+        "minHeight": 720,
         "titleBarStyle": "Transparent",
         "hiddenTitle": false,
         "acceptFirstMouse": true,
@@ -46,13 +46,8 @@
     ],
     "category": "Entertainment",
     "shortDescription": "Local-first TTRPG companion — generate worlds, run sessions.",
-    "externalBin": [
-      "binaries/bun"
-    ],
-    "resources": [
-      "resources/server.tar.gz",
-      "resources/runtime.env"
-    ],
+    "externalBin": ["binaries/bun"],
+    "resources": ["resources/server.tar.gz", "resources/runtime.env"],
     "macOS": {
       "minimumSystemVersion": "11.0",
       "entitlements": "entitlements.plist",
@@ -62,9 +57,7 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": [
-          "mythxengine"
-        ]
+        "schemes": ["mythxengine"]
       }
     }
   }

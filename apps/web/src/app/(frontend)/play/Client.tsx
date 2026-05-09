@@ -135,7 +135,7 @@ export function PlayClient() {
     <AppShell withSettings>
       <AppBar breadcrumbs={[{ label: "Home", href: "/" }, { label: "Play" }]} />
       {/* Content — recent + new + session list, no chrome of its own. */}
-      <main className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+      <main className="flex-1 min-h-0 flex flex-col p-3 gap-3 overflow-hidden">
         {/* Continue + New */}
         <div className="flex gap-3">
           {recentSession && (
@@ -222,10 +222,15 @@ export function PlayClient() {
         </div>
 
         {/* Sessions (and Worlds when dev flag is on) */}
-        <div className={cn("grid grid-cols-1 gap-3", flags.dev && "md:grid-cols-2")}>
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-3 flex-1 min-h-0 auto-rows-fr",
+            flags.dev && "md:grid-cols-2"
+          )}
+        >
           {/* Sessions */}
-          <PixelWindow title="YOUR SESSIONS" variant="simple">
-            <ScrollArea variant="pixel" className="max-h-48">
+          <PixelWindow title="SESSIONS" variant="simple" fillContent>
+            <ScrollArea variant="pixel" className="h-full">
               {loading ? (
                 <div className="space-y-2">
                   {Array.from({ length: 3 }).map((_, i) => (
@@ -257,8 +262,8 @@ export function PlayClient() {
 
           {/* Worlds — dev-only */}
           {flags.dev && (
-            <PixelWindow title="MY WORLDS" variant="simple">
-              <ScrollArea variant="pixel" className="max-h-48">
+            <PixelWindow title="WORLDS" variant="simple" fillContent>
+              <ScrollArea variant="pixel" className="h-full">
                 {loading ? (
                   <div className="space-y-2">
                     {Array.from({ length: 2 }).map((_, i) => (
