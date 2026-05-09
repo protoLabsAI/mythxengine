@@ -82,6 +82,32 @@ jobs:
           echo "bare=$BARE" >> "$GITHUB_OUTPUT"
           echo "prev=$PREV_BARE" >> "$GITHUB_OUTPUT"
 
+      - name: Ensure bare-`v` alias tag exists on origin
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          BARE: ${{ steps.ver.outputs.bare }}
+        # release-tools runs `git log v<prev>..v<curr>` to compute the
+        # change set and assumes a bare-`v` alias tag exists for both
+        # endpoints. `prepare-release.yml` creates it as part of the
+        # normal release flow — but a manually-pushed `release-v*` tag
+        # bypasses that and the next `release.yml` invocation dies with
+        # `fatal: ambiguous argument 'v<prev>..v<curr>'`. Self-heal:
+        # if the alias is missing, create + push it pointing at the
+        # same commit as the `release-v*` tag, then continue.
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --tags origin "refs/tags/$BARE" | grep -q "$BARE"; then
+            echo "Bare tag $BARE already on origin; nothing to do."
+          else
+            COMMIT="$(git rev-list -n 1 "$TAG")"
+            git tag -a "$BARE" -m "$BARE (alias of $TAG for release-tools)" "$COMMIT"
+            git push origin "$BARE"
+            echo "Pushed alias tag $BARE → $COMMIT"
+          fi
+
       - name: Wait for draft release to exist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
