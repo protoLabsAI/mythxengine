@@ -184,8 +184,10 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     true
   );
 
-  // Locking mid-edit is destructive — discard the editor draft and
-  // any pending delete confirm. Wrapped in a callback so the toggle
+  // Locking mid-edit is destructive — discard the editor draft,
+  // any pending delete confirm, and any deferred navigation
+  // (otherwise the dirty-confirm banner can fire after the user
+  // already locked the world). Wrapped in a callback so the toggle
   // button can call it without recreating each render.
   const enterReadOnly = useCallback(() => {
     setReadOnly(true);
@@ -194,6 +196,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
     setPendingDeleteId(null);
     setDeleteBlockedRefs(null);
     setImageModalOpen(false);
+    setPendingNavigation(null);
   }, [setReadOnly]);
 
   // Wrap a navigation action so it's gated by the dirty-confirm prompt.
@@ -1162,7 +1165,7 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                   ? `No ${activeTypeInfo?.label.toLowerCase()} match "${search}"`
                   : `No ${activeTypeInfo?.label.toLowerCase()} yet`}
               </p>
-              {!search && (
+              {!search && !readOnly && (
                 <PixelButton
                   onClick={() => requestNavigation(handleAddNew)}
                   disabled={actionPending}
