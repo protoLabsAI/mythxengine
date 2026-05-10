@@ -59,19 +59,15 @@ const FILE_MAP: Record<string, string> = {
   "RPG MCP Scene Pacing": resolve(__dirname, "./raw/deep-agent/scene-pacing.md"),
   // Auto-mode (play all characters autonomously)
   "RPG MCP Auto Mode": resolve(__dirname, "./raw/deep-agent/auto-mode.md"),
-  // Image generation guidance
-  "RPG MCP Image Generation": resolve(__dirname, "./raw/deep-agent/image-generation.md"),
   // AI player interrupt response
   "RPG MCP AI Player Response": resolve(__dirname, "./raw/deep-agent/ai-player-response.md"),
-  // Player interaction guidelines (interactive actions)
-  "RPG MCP Player Interaction": resolve(__dirname, "./raw/deep-agent/player-interaction.md"),
-  // Engine-driven flow guidelines (shop, rest, dialogue)
-  "RPG MCP Engine Flows": resolve(__dirname, "./raw/deep-agent/engine-flows.md"),
-  // Companion intelligence rules (playstyle, tool call gates, combat orchestration)
-  "RPG MCP Companion Intelligence": resolve(
-    __dirname,
-    "./raw/deep-agent/companion-intelligence.md"
-  ),
+  // Image generation, Player Interaction, Engine Flows, and Companion
+  // Intelligence used to live here as inline-loaded prompt slabs in
+  // the orchestrator's pinned slab. They were migrated to the skills
+  // system (cc-2.18 lock-in pattern: load on demand via load_skill
+  // when the conversation actually needs them, instead of paying for
+  // them on every turn). See `packages/prompts/src/skills/` for the
+  // current home of this content.
 };
 
 /**
