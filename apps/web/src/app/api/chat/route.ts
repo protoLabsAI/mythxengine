@@ -1026,21 +1026,14 @@ export async function POST(req: Request) {
           // messageCount (one turn behind). Moved upstream so the trigger
           // reads the up-to-date count.
         },
-        onError: ({ error: streamError }) => {
-          // streamText errors (e.g. provider 500s) — close the span as
-          // failed so the trace shows red in Langfuse instead of stuck-open.
-          console.error("[/api/chat] streamText error:", streamError);
-          endChatTurnSpan(turnSpan.span, streamError);
-          // Typed termination envelope (cc-2.18 pattern #4) — emit
-          // the same paired-closure event on the error path so
-          // subscribers always see a CHAT_TURN_FINISHED for every
-          // CHAT_TURN_STARTED. errorKind discriminator lets consumers
-          // distinguish credential failures from provider errors
-          // without parsing the message.
+        // Fires when the stream is aborted via abortSignal (the user
+        // hit Stop). AI SDK v6 routes normal aborts here — neither
+        // onFinish nor onError runs — so without this handler we'd
+        // never emit the paired CHAT_TURN_FINISHED for the abort
+        // path and subscribers would see an orphan CHAT_TURN_STARTED.
+        onAbort: ({ steps }) => {
+          endChatTurnSpan(turnSpan.span, "ok");
           try {
-            const errorMessage =
-              streamError instanceof Error ? streamError.message : String(streamError);
-            const errorKind = isCredentialResolutionError(errorMessage) ? "credential" : "provider";
             const eventBus = getEventBus();
             eventBus.publish(stateChannel, {
               id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
@@ -1052,7 +1045,59 @@ export async function POST(req: Request) {
               meta: { causedBy: trainingTurnId },
               payload: {
                 turnId: trainingTurnId,
-                outcome: "error",
+                outcome: "aborted",
+                stepCount: steps.length,
+                stepCap: STEP_CAP,
+              },
+            });
+            if (pendingFinish) pendingFinish.emitted = true;
+          } catch (publishErr) {
+            console.warn(
+              `[/api/chat] CHAT_TURN_FINISHED (abort path) publish failed; turn may appear orphaned. session=${sessionId} turn=${trainingTurnId}`,
+              publishErr
+            );
+          }
+        },
+        onError: ({ error: streamError }) => {
+          // streamText errors (e.g. provider 500s) — close the span as
+          // failed so the trace shows red in Langfuse instead of stuck-open.
+          // Note: AI SDK v6 has a known issue (#8088) where short
+          // aborts (<1000ms) fall through to onError with an
+          // AbortError instead of onAbort. Detect those and route
+          // them to the abort branch so telemetry doesn't blame the
+          // provider for a user-initiated cancel.
+          const isAbort =
+            streamError instanceof Error &&
+            (streamError.name === "AbortError" ||
+              ("code" in streamError && (streamError as { code?: string }).code === "ABORT_ERR"));
+          console.error("[/api/chat] streamText error:", streamError);
+          endChatTurnSpan(turnSpan.span, isAbort ? "ok" : streamError);
+          // Typed termination envelope (cc-2.18 pattern #4) — emit
+          // the same paired-closure event on the error path so
+          // subscribers always see a CHAT_TURN_FINISHED for every
+          // CHAT_TURN_STARTED. errorKind discriminator lets consumers
+          // distinguish credential failures from provider errors
+          // without parsing the message.
+          try {
+            const errorMessage =
+              streamError instanceof Error ? streamError.message : String(streamError);
+            const errorKind = isAbort
+              ? "aborted"
+              : isCredentialResolutionError(errorMessage)
+                ? "credential"
+                : "provider";
+            const eventBus = getEventBus();
+            eventBus.publish(stateChannel, {
+              id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
+              type: EventTypes.CHAT_TURN_FINISHED,
+              channel: stateChannel,
+              timestamp: Date.now(),
+              source: { type: "server" },
+              sessionId,
+              meta: { causedBy: trainingTurnId },
+              payload: {
+                turnId: trainingTurnId,
+                outcome: isAbort ? "aborted" : "error",
                 errorKind,
                 errorMessage,
               },
