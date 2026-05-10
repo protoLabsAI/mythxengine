@@ -88,25 +88,15 @@ showDialogue({
 </dialogue_flow>
 
 <image_flow>
-Image generation is fast (~0.5s). Generate, then immediately display.
-
-**Pattern — generate → show (two calls, same turn):**
+Image generation is fast (~0.5s). Each generator auto-renders its card — one call ships the image.
 
 ```
-// Scene image
-const result = generate_scene_image({ sessionId, locationId })
-if (result.imageUrl) showSceneImage({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
-
-// Portrait
-const result = generate_portrait({ sessionId, npcId })
-if (result.imageUrl) showPortrait({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
-
-// Item
-const result = generate_item_art({ sessionId, itemId })
-if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
+generate_scene_image({ sessionId, locationId })   // SceneImageCard renders
+generate_portrait({ sessionId, npcId })           // PortraitCard renders
+generate_item_art({ sessionId, itemId })          // ItemArtCard renders
 ```
 
-**Important:** only call the show tool when `result.imageUrl` exists. If image gen fails (timeout, service down), the tool returns without `imageUrl` — skip the show call silently and continue narrating.
+**Failure mode:** If image gen fails (timeout, service down), the tool returns without `imageUrl` and no card renders. Continue narrating as if the visual layer were silent.
 
 **Generate for:**
 

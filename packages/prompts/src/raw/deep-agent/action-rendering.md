@@ -29,18 +29,18 @@ These tools auto-render a card from their output — one call ships the card.
 | `advance_time`                         | TimePassCard           | Time jump + expired deadlines / conditions     |
 | `set_party_location`                   | LocationChangeCard     | Scene transition + pack-bundled location image |
 | `update_relationship`                  | RelationshipChangeCard | NPC interaction + attitude shift               |
+| `generate_portrait`                    | PortraitCard           | Generated NPC portrait                         |
+| `generate_scene_image`                 | SceneImageCard         | Generated atmospheric scene                    |
+| `generate_item_art`                    | ItemArtCard            | Generated item icon/art                        |
 
 </auto_render>
 
 <show_companions>
-A small set of tools render via an explicit `show*` companion call after them — these need both calls because the server tool produces data the show tool turns into a card.
+`roll_dice` is the one tool that needs an explicit `show*` companion — it returns the dice math, `showDiceRoll` renders the animated card.
 
-| After                  | Call             | Shows                                       |
-| ---------------------- | ---------------- | ------------------------------------------- |
-| `roll_dice`            | `showDiceRoll`   | Animated dice with expression, rolls, total |
-| `generate_portrait`    | `showPortrait`   | Generated NPC portrait                      |
-| `generate_scene_image` | `showSceneImage` | Generated atmospheric scene                 |
-| `generate_item_art`    | `showItemArt`    | Generated item icon/art                     |
+| After       | Call           | Shows                                       |
+| ----------- | -------------- | ------------------------------------------- |
+| `roll_dice` | `showDiceRoll` | Animated dice with expression, rolls, total |
 
 </show_companions>
 
@@ -83,16 +83,16 @@ Quick lookup table — situation → tool:
 - **NPC speaks (structured reply)** → `showDialogue`
 - **NPC interjects / banter** → in-line prose
 - **Scene transition** → `frame_scene`
-- **New location** → `generate_scene_image` + `showSceneImage`
-- **Meet important NPC** → `generate_portrait` + `showPortrait`
-- **Item found** → `generate_item_art` + `showItemArt`
+- **New location (mid-scene atmospheric image)** → `generate_scene_image` (auto-renders)
+- **Meet important NPC** → `generate_portrait` (auto-renders)
+- **Item found** → `generate_item_art` (auto-renders)
 - **Skill / ability check** → `roll_test` (auto-renders)
 - **Combat resolution** → `attack` (auto-renders)
 - **Combat turn fork** → `requestCombatAction`
 - **Single weighty yes/no** → `requestConfirmation`
 - **Open-ended next move** → end with prose; the player types
 
-Lean into the rich palette — `showSceneImage`, `showPortrait`, `frame_scene`, and the auto-render result cards are all interactive components. Variety beats repetition: back-to-back interactive cards make the game feel like a quiz; a portrait reveal, a scene card, and an open-ended prose ending feel like a story.
+Lean into the rich palette — scene cards, portraits, item art, and the auto-render result cards are all interactive components. Variety beats repetition: back-to-back interactive cards make the game feel like a quiz; a portrait reveal, a scene card, and an open-ended prose ending feel like a story.
 </right_tool>
 
 <companions>
@@ -127,7 +127,7 @@ Card auto-renders. Then narrate:
 
 ---
 
-**Example — explicit show\* flow:**
+**Example — `roll_dice` + `showDiceRoll` (the one tool that needs both):**
 
 Player: _"I roll initiative."_
 
