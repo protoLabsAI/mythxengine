@@ -52,6 +52,14 @@ export interface GeminiCliStatus {
   method: GeminiAuthMethod;
 }
 
+export interface OpenCodeCliStatus {
+  installed: boolean;
+  version: string | null;
+  path: string | null;
+  authenticated: boolean;
+  providers: string[];
+}
+
 type ProbeState<T> =
   | { kind: "loading" }
   | { kind: "error"; message: string }
@@ -78,6 +86,8 @@ const CODEX_LOGIN_CMD = "codex login";
 const CODEX_INSTALL_URL = "https://github.com/openai/codex";
 const GEMINI_LOGIN_CMD = "gemini";
 const GEMINI_INSTALL_URL = "https://github.com/google-gemini/gemini-cli";
+const OPENCODE_LOGIN_CMD = "opencode auth login";
+const OPENCODE_INSTALL_URL = "https://opencode.ai/docs";
 
 /**
  * Generic probe hook — fetches `path`, sets a discriminated-union
@@ -113,6 +123,7 @@ export function DetectedCLIs({ connections, onCreate, className }: DetectedCLIsP
   const claude = useStatusProbe<ClaudeCliStatus>("/api/connections/cli/claude/status");
   const codex = useStatusProbe<CodexCliStatus>("/api/connections/cli/codex/status");
   const gemini = useStatusProbe<GeminiCliStatus>("/api/connections/cli/gemini/status");
+  const opencode = useStatusProbe<OpenCodeCliStatus>("/api/connections/cli/opencode/status");
 
   const claudeOAuthAlreadySaved = connections.some(
     (c) => c.kind === "anthropic-oauth" && (c.oauthSource === "claude-cli" || !c.oauthSource)
@@ -126,6 +137,7 @@ export function DetectedCLIs({ connections, onCreate, className }: DetectedCLIsP
       <ClaudeRow state={claude} alreadyConnected={claudeOAuthAlreadySaved} onCreate={onCreate} />
       <CodexRow state={codex} />
       <GeminiRow state={gemini} />
+      <OpenCodeRow state={opencode} />
     </div>
   );
 }
@@ -395,6 +407,86 @@ function GeminiRow({ state }: { state: ProbeState<GeminiCliStatus> }) {
       icon="🟣"
       name="Gemini"
       status={`v${version ?? "?"} · ${methodLabel}`}
+      action={
+        <span className="font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)] uppercase tracking-wider">
+          Adapter coming soon
+        </span>
+      }
+    />
+  );
+}
+
+function OpenCodeRow({ state }: { state: ProbeState<OpenCodeCliStatus> }) {
+  const handleCopy = React.useCallback(() => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(OPENCODE_LOGIN_CMD).catch(() => {});
+    }
+  }, []);
+
+  if (state.kind === "loading") {
+    return <Row icon="🟧" name="opencode" status="checking…" subdued />;
+  }
+  if (state.kind === "error") {
+    return <Row icon="🟧" name="opencode" status={`probe failed: ${state.message}`} subdued />;
+  }
+
+  const { installed, authenticated, version, providers } = state.status;
+
+  if (!installed) {
+    return (
+      <Row
+        icon="🟧"
+        name="opencode"
+        status="not installed"
+        subdued
+        action={
+          <a
+            href={OPENCODE_INSTALL_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="font-pixel text-[length:var(--typo-label)] underline text-[var(--primary)] hover:text-[var(--accent)]"
+          >
+            install →
+          </a>
+        }
+      />
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <Row
+        icon="🟧"
+        name="opencode"
+        status={`installed (v${version ?? "?"}) — no provider credentials`}
+        subdued
+        action={
+          <div className="flex items-center gap-1">
+            <code className="font-mono text-[length:var(--typo-label)] px-1.5 py-0.5 bg-[var(--surface-elevated)] border border-[var(--foreground-muted)]/30">
+              {OPENCODE_LOGIN_CMD}
+            </code>
+            <Button size="sm" variant="secondary" pixelFont onClick={handleCopy}>
+              Copy
+            </Button>
+          </div>
+        }
+      />
+    );
+  }
+
+  // installed + authenticated — opencode itself routes to provider
+  // backends, so the future adapter is "spawn `opencode serve` and
+  // chat over its HTTP API" rather than reusing an SDK with a token.
+  // Show the configured providers so the user can see at a glance
+  // which backends would be available.
+  const providerLabel =
+    providers.length === 1 ? `via ${providers[0]}` : `via ${providers.join(" + ")}`;
+
+  return (
+    <Row
+      icon="🟧"
+      name="opencode"
+      status={`v${version ?? "?"} · ${providerLabel}`}
       action={
         <span className="font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)] uppercase tracking-wider">
           Adapter coming soon
