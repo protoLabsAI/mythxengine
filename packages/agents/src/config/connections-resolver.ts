@@ -264,6 +264,32 @@ function readAnthropicOAuthSync(source?: Connection["oauthSource"]): string | nu
   return null;
 }
 
+/**
+ * Probe each Anthropic OAuth source and report which (if any) hold a usable
+ * token, WITHOUT returning the token itself. Used by the
+ * `/api/connections/cli/claude/status` detection endpoint and the first-run
+ * onboarding wizard so the UI can offer a one-click "Use my Claude Pro
+ * subscription" path without ever exposing the token to the client.
+ *
+ * Probes both sources independently so the UI can show a granular status
+ * (CLI cred file present, Keychain present, both, etc.) instead of a single
+ * boolean.
+ */
+export interface AnthropicOAuthSourceProbe {
+  /** True if `~/.claude/.credentials.json` contains a usable accessToken. */
+  credentialsFile: boolean;
+  /** True if the macOS Keychain holds a usable Claude Code credentials entry.
+   * Always false off-darwin. */
+  keychain: boolean;
+}
+
+export function probeAnthropicOAuthSources(): AnthropicOAuthSourceProbe {
+  return {
+    credentialsFile: readAnthropicOAuthSync("claude-cli") !== null,
+    keychain: process.platform === "darwin" ? readAnthropicOAuthSync("keychain") !== null : false,
+  };
+}
+
 function resolveAuth(connection: Connection): ResolvedModel["auth"] {
   if (connection.kind === "anthropic-oauth") {
     const token = resolveAnthropicOAuth(connection.oauthSource);

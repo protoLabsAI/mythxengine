@@ -14,6 +14,7 @@ import type { Connection, ConnectionHealth, ConnectionKind } from "@mythxengine/
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { SettingsSection } from "../SettingsSection";
+import { DetectedCLIs } from "../DetectedCLIs";
 
 const KIND_LABEL: Record<ConnectionKind, string> = {
   anthropic: "Anthropic",
@@ -82,6 +83,13 @@ export interface ConnectionsTabProps {
   onDelete?: (id: string) => void;
   /** Ping the connection's provider and update its `health` field. */
   onTest?: (id: string) => void | Promise<void>;
+  /**
+   * Append a Connection produced by the DetectedCLIs one-click flow.
+   * Distinct from `onAdd` (which opens the manual modal) so the parent
+   * can apply different defaults (e.g. auto-assign to the small tier
+   * since Claude Pro caps don't apply to API-tier usage).
+   */
+  onCreate?: (connection: Connection) => void;
   className?: string;
 }
 
@@ -91,6 +99,7 @@ export function ConnectionsTab({
   onEdit,
   onDelete,
   onTest,
+  onCreate,
   className,
 }: ConnectionsTabProps) {
   // Track which connection rows have an in-flight test so we can render the
@@ -119,6 +128,13 @@ export function ConnectionsTab({
   );
   return (
     <div className={cn("space-y-6", className)}>
+      {/* Detected CLIs sit above the Connections list so the
+          one-click subscription path is visible before the user has
+          to think about API keys. The section is small (1 row per
+          CLI today) so it doesn't compete for attention with the
+          existing list when populated. */}
+      <DetectedCLIs connections={connections} onCreate={onCreate} />
+
       <SettingsSection
         icon="🔗"
         title="Connections"
