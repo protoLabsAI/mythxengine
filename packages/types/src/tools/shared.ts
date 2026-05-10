@@ -251,6 +251,33 @@ export type ToolGate<TInput> = (
   ctx: ToolContext
 ) => Promise<GateResult> | GateResult;
 
+/**
+ * Pre-execution observation hook. Runs after the gate (if any) and
+ * before the handler. Cannot reject — that's the gate's job. Mirror
+ * of cc-2.18 PreToolUse hooks; use for logging, telemetry, or
+ * cross-domain side effects (e.g. starting a span for the upcoming
+ * call). Hook errors are swallowed so a buggy hook can never break
+ * the tool.
+ */
+export type PreToolHook<TInput> = (input: TInput, ctx: ToolContext) => void | Promise<void>;
+
+/**
+ * Post-execution transform hook. Runs after the handler succeeds.
+ * Receives the original input + the handler's result, can return a
+ * modified result (or the same one), or perform side effects. Mirror
+ * of cc-2.18 PostToolUse hooks; use for cross-domain reactions (e.g.
+ * "after attack with partial outcome, auto-tick any active doom
+ * clock") that don't belong in the handler itself.
+ *
+ * Hook errors are swallowed and the original handler result is
+ * returned so a buggy hook can never break the tool.
+ */
+export type PostToolHook<TInput, TOutput> = (
+  input: TInput,
+  result: TOutput,
+  ctx: ToolContext
+) => TOutput | Promise<TOutput>;
+
 export interface SharedToolDefinition<
   TInput extends z.ZodTypeAny = z.ZodTypeAny,
   TOutput = unknown,
@@ -273,6 +300,19 @@ export interface SharedToolDefinition<
    * invariants (e.g. "attack requires combat to be active").
    */
   gate?: ToolGate<z.infer<TInput>>;
+  /**
+   * Optional pre-execution observation hook. Runs after the gate and
+   * before the handler. Errors are swallowed (logged) so a buggy hook
+   * can't break the tool.
+   */
+  preTool?: PreToolHook<z.infer<TInput>>;
+  /**
+   * Optional post-execution transform/side-effect hook. Receives the
+   * handler result and can return a modified one. Errors are
+   * swallowed; the original handler result is returned on hook
+   * failure so a buggy hook can't break the tool.
+   */
+  postTool?: PostToolHook<z.infer<TInput>, TOutput>;
 }
 
 /**

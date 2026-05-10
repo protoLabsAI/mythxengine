@@ -38,6 +38,18 @@ interface AnySharedTool {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   gate?: (input: any, ctx: ToolContext) => Promise<GateResult> | GateResult;
+  /** Optional pre-execution observation hook (cc-2.18 PreToolUse). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  preTool?: (input: any, ctx: ToolContext) => void | Promise<void>;
+  /**
+   * Optional post-execution transform hook (cc-2.18 PostToolUse).
+   * `result` is `any` (rather than the handler's TOutput) so the
+   * relaxed AnySharedTool can swallow the variance the same way it
+   * does for `handler` — the typed SharedToolDefinition keeps the
+   * proper TInput/TOutput when authoring.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  postTool?: (input: any, result: any, ctx: ToolContext) => unknown | Promise<unknown>;
 }
 
 /**
@@ -62,17 +74,36 @@ export function toAISDKTools(tools: readonly AnySharedTool[], ctx: ToolContext):
       inputSchema: t.inputSchema,
       execute: async (input: unknown) => {
         const validated = t.inputSchema.parse(input);
-        // Pre-execution gate. Denials short-circuit with a structured
-        // tool result the LLM reads as `{ status: "denied", reason }`
-        // — much friendlier than a thrown error, and the LLM can
-        // self-correct on the next turn.
+        // Lifecycle order (mirrors cc-2.18 QueryEngine):
+        //   schema → gate → preTool → handler → postTool transform
+        // gate can short-circuit; preTool/postTool errors are
+        // swallowed so a buggy hook can't break the tool.
         if (t.gate) {
           const decision = await Promise.resolve(t.gate(validated, ctx));
           if (!decision.allow) {
             return { status: "denied", reason: decision.reason };
           }
         }
-        return t.handler(validated, ctx);
+        if (t.preTool) {
+          try {
+            await Promise.resolve(t.preTool(validated, ctx));
+          } catch (err) {
+            console.warn(
+              `[tool-adapter] preTool hook for "${t.name}" threw; continuing. Error: ${(err as Error).message}`
+            );
+          }
+        }
+        const handlerResult = await t.handler(validated, ctx);
+        if (t.postTool) {
+          try {
+            return await Promise.resolve(t.postTool(validated, handlerResult, ctx));
+          } catch (err) {
+            console.warn(
+              `[tool-adapter] postTool hook for "${t.name}" threw; returning original handler result. Error: ${(err as Error).message}`
+            );
+          }
+        }
+        return handlerResult;
       },
     });
   }
