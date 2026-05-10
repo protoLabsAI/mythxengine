@@ -45,6 +45,31 @@ export const applyDamageTool = defineSharedTool({
   inputSchema: ApplyDamageInputSchema,
   emits: [EventTypes.DAMAGE_TAKEN, EventTypes.CHARACTER_UPDATED],
 
+  // Gate: combat must be active and target must be in turnOrder.
+  // Mirrors `attack`'s gate (cc-2.18 pattern #1) so the LLM can't
+  // mutate combatant HP outside an active encounter — same RPG
+  // invariant, same denial shape so the model can self-correct.
+  gate: async (input, ctx) => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      return { allow: false, reason: `Session not found: ${input.sessionId}.` };
+    }
+    if (!session.combat || !session.combat.active) {
+      return {
+        allow: false,
+        reason:
+          "No active combat. apply_damage only mutates combatants in a running encounter — call `start_combat` first if combat just began.",
+      };
+    }
+    if (!new Set(session.combat.turnOrder).has(input.targetId)) {
+      return {
+        allow: false,
+        reason: `Target "${input.targetId}" is not in the active combat's turn order.`,
+      };
+    }
+    return { allow: true };
+  },
+
   handler: async (input, ctx): Promise<ApplyDamageOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
