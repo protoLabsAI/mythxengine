@@ -227,6 +227,30 @@ export interface ISessionMediaManager {
  * @template TInput - Zod schema type for input validation
  * @template TOutput - Output type returned by the handler
  */
+/**
+ * Result of a tool gate check. Modeled on cc-2.18's
+ * `Tool.checkPermissions` (Tool.ts:500-503): allow proceeds to the
+ * handler; deny short-circuits with a structured reason the LLM can
+ * read and self-correct from.
+ *
+ * Gates exist to make game-mechanic invariants enforceable instead of
+ * vibes — e.g. `attack` requires an active combat session, `tick_clock`
+ * requires the clock to exist. Without gates the handler errors at
+ * the bottom of the stack and the LLM has to interpret a thrown
+ * exception; with gates the LLM gets a normal tool result with a
+ * clear "you can't do this because X" message.
+ */
+export type GateResult = { allow: true } | { allow: false; reason: string };
+
+/**
+ * Pre-execution gate. Runs after schema validation but before the
+ * handler. Mirror of cc-2.18 `wrappedCanUseTool` in QueryEngine.ts:244-271.
+ */
+export type ToolGate<TInput> = (
+  input: TInput,
+  ctx: ToolContext
+) => Promise<GateResult> | GateResult;
+
 export interface SharedToolDefinition<
   TInput extends z.ZodTypeAny = z.ZodTypeAny,
   TOutput = unknown,
@@ -241,6 +265,14 @@ export interface SharedToolDefinition<
   handler: (input: z.infer<TInput>, ctx: ToolContext) => Promise<TOutput>;
   /** Optional: event types this tool may emit (for documentation) */
   emits?: string[];
+  /**
+   * Optional pre-execution gate. When present, runs after schema
+   * validation and before the handler. Returning `{allow: false, reason}`
+   * short-circuits with a denied tool result the LLM reads as
+   * `{ status: "denied", reason }`. Use to enforce game-mechanic
+   * invariants (e.g. "attack requires combat to be active").
+   */
+  gate?: ToolGate<z.infer<TInput>>;
 }
 
 /**
