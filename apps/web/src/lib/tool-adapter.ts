@@ -11,7 +11,7 @@
 
 import { tool, type ToolSet } from "ai";
 import type { z } from "zod";
-import type { ToolContext } from "@mythxengine/types";
+import type { ToolContext, GateResult } from "@mythxengine/types";
 
 /**
  * Relaxed shared tool interface to avoid TypeScript variance issues
@@ -30,6 +30,14 @@ interface AnySharedTool {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: (input: any, ctx: ToolContext) => Promise<unknown>;
   emits?: string[];
+  /**
+   * Optional pre-execution gate (mirrors cc-2.18 wrappedCanUseTool).
+   * Runs after schema validation and before the handler. Denials
+   * surface as `{ status: "denied", reason }` so the LLM gets a
+   * structured tool result and can self-correct.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  gate?: (input: any, ctx: ToolContext) => Promise<GateResult> | GateResult;
 }
 
 /**
@@ -54,6 +62,16 @@ export function toAISDKTools(tools: readonly AnySharedTool[], ctx: ToolContext):
       inputSchema: t.inputSchema,
       execute: async (input: unknown) => {
         const validated = t.inputSchema.parse(input);
+        // Pre-execution gate. Denials short-circuit with a structured
+        // tool result the LLM reads as `{ status: "denied", reason }`
+        // — much friendlier than a thrown error, and the LLM can
+        // self-correct on the next turn.
+        if (t.gate) {
+          const decision = await Promise.resolve(t.gate(validated, ctx));
+          if (!decision.allow) {
+            return { status: "denied", reason: decision.reason };
+          }
+        }
         return t.handler(validated, ctx);
       },
     });

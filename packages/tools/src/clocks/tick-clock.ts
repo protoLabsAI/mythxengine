@@ -55,6 +55,40 @@ export const tickClockTool = defineSharedTool({
   inputSchema: TickClockInputSchema,
   emits: [EventTypes.CLOCK_TICKED],
 
+  // Gate: clock must exist on the session and not be paused. The
+  // handler still validates these inside (and throws), but moving
+  // the check to the gate gives the LLM a structured "this clock
+  // doesn't exist / is paused" reply rather than a thrown error
+  // mid-narration.
+  gate: async (input, ctx) => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      return { allow: false, reason: `Session not found: ${input.sessionId}.` };
+    }
+    if (!session.activeClocks || session.activeClocks.length === 0) {
+      return {
+        allow: false,
+        reason:
+          "No active clocks on this session. Use `start_situation_clock` to start one before ticking.",
+      };
+    }
+    const clock = session.activeClocks.find((c) => c.clockId === input.clockId);
+    if (!clock) {
+      const available = session.activeClocks.map((c) => `"${c.clockId}"`).join(", ");
+      return {
+        allow: false,
+        reason: `Clock not found: "${input.clockId}". Available: ${available}.`,
+      };
+    }
+    if (clock.paused) {
+      return {
+        allow: false,
+        reason: `Clock "${clock.name}" is paused. Resume it with \`resume_clock\` before ticking.`,
+      };
+    }
+    return { allow: true };
+  },
+
   handler: async (input, ctx): Promise<TickClockOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {

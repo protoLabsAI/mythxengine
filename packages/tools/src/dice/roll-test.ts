@@ -188,6 +188,37 @@ export const rollTestTool = defineSharedTool({
   inputSchema: RollTestInputSchema,
   emits: [EventTypes.TEST_RESOLVED],
 
+  // Gate: session must exist + the character must be addressable
+  // (by UUID or — same fallback the handler does — by case-insensitive
+  // name match, with ambiguity rejected). The handler can still
+  // resolve the character but a denial here gives the LLM a list of
+  // available character names so it can fix the call on the next
+  // turn instead of bouncing through a thrown error.
+  gate: async (input, ctx) => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      return { allow: false, reason: `Session not found: ${input.sessionId}.` };
+    }
+    const characters = session.characters ?? {};
+    if (characters[input.characterId]) return { allow: true };
+    const lookup = input.characterId.trim().toLowerCase();
+    const matches = Object.values(characters).filter((c) => c.name.toLowerCase() === lookup);
+    if (matches.length === 1) return { allow: true };
+    if (matches.length > 1) {
+      return {
+        allow: false,
+        reason: `Ambiguous character "${input.characterId}" — matches ${matches.length} characters. Pass the UUID instead.`,
+      };
+    }
+    const available = Object.values(characters)
+      .map((c) => `"${c.name}"`)
+      .join(", ");
+    return {
+      allow: false,
+      reason: `Character not found: "${input.characterId}". Available: ${available || "(none)"}.`,
+    };
+  },
+
   handler: async (input, ctx): Promise<RollTestEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {

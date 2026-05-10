@@ -209,6 +209,39 @@ export const attackTool = defineSharedTool({
   inputSchema: AttackInputSchema,
   emits: [EventTypes.DAMAGE_DEALT, EventTypes.CHARACTER_UPDATED],
 
+  // Gate: combat must be active and both attacker + defender must be
+  // combatants in the running encounter. Without this, the LLM could
+  // call `attack` outside `start_combat` and the handler would throw
+  // a generic error mid-narration; the gate gives it a clear "you
+  // need start_combat first" message it can act on.
+  gate: async (input, ctx) => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      return { allow: false, reason: `Session not found: ${input.sessionId}.` };
+    }
+    if (!session.combat || !session.combat.active) {
+      return {
+        allow: false,
+        reason:
+          "No active combat. Call `start_combat` with the participating combatants first, then attack.",
+      };
+    }
+    const inTurnOrder = new Set(session.combat.turnOrder);
+    if (!inTurnOrder.has(input.attackerId)) {
+      return {
+        allow: false,
+        reason: `Attacker "${input.attackerId}" is not in the active combat's turn order.`,
+      };
+    }
+    if (!inTurnOrder.has(input.defenderId)) {
+      return {
+        allow: false,
+        reason: `Defender "${input.defenderId}" is not in the active combat's turn order.`,
+      };
+    }
+    return { allow: true };
+  },
+
   handler: async (input, ctx): Promise<AttackEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
