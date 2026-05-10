@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 /**
  * Input schema for submit_ai_player_action
@@ -47,6 +48,11 @@ export const submitAIPlayerActionTool = defineSharedTool({
   description: "Record an AI player's decided action",
   inputSchema: SubmitAIPlayerActionInputSchema,
   emits: [EventTypes.PLAYER_ACTION_SUBMITTED],
+
+  // Gate: companion-intelligence skill required — pair with
+  // get_ai_player_context, which the skill body documents as the
+  // load-bearing per-turn sequence for companion-driven actions.
+  gate: requireSkill("companion-intelligence"),
 
   handler: async (input, ctx): Promise<SubmitAIPlayerActionOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

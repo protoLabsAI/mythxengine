@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import { defineSharedTool, type Character, type GameTime } from "@mythxengine/types";
+import { requireSkill } from "../skills/load-skill.js";
 
 /**
  * Input schema for get_ai_player_context
@@ -69,6 +70,13 @@ export const getAIPlayerContextTool = defineSharedTool({
   name: "get_ai_player_context",
   description: "Get full context for an AI player to make a decision",
   inputSchema: GetAIPlayerContextInputSchema,
+
+  // Gate: companion-intelligence skill required. The skill body
+  // documents the four playstyle decision rules and the per-turn
+  // get_context → playstyle-apply → submit_action sequence. Calling
+  // this without the skill leads to companions narrated without
+  // grounding in their tactical/roleplay/cautious/reckless persona.
+  gate: requireSkill("companion-intelligence"),
 
   handler: async (input, ctx): Promise<GetAIPlayerContextOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

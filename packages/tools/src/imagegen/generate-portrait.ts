@@ -9,6 +9,7 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool, type Character, type NPC } from "@mythxengine/types";
+import { requireSkill } from "../skills/load-skill.js";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import { generateAndSave } from "./pixelgen-client.js";
 import {
@@ -116,6 +117,14 @@ export const generatePortraitTool = defineSharedTool({
   description:
     "Generate a portrait image for an NPC or character. Triggers SDXL image generation. Use when introducing a new NPC or when the player first meets a character.",
   inputSchema: GeneratePortraitInputSchema,
+
+  // Gate: image-generation skill required. The skill body documents
+  // portrait prompt construction (upper-body framing, visual keywords
+  // over narrative lore) and the add_npc → generate_portrait →
+  // showDialogue contract for fabricated NPCs. Calling without
+  // loading it leads to scene-shaped prompts that SDXL renders as
+  // wide shots instead of portraits.
+  gate: requireSkill("image-generation"),
 
   handler: async (input, ctx): Promise<GeneratePortraitOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

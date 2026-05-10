@@ -9,6 +9,7 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
+import { requireSkill } from "../skills/load-skill.js";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import { generateAndSave } from "./pixelgen-client.js";
 import {
@@ -92,6 +93,12 @@ export const generateSceneImageTool = defineSharedTool({
   description:
     "Generate a scene image for the current location. Triggers SDXL image generation and displays the result in the chat. Use when the party arrives at a new location or during dramatic scene transitions.",
   inputSchema: GenerateSceneImageInputSchema,
+
+  // Gate: image-generation skill required. The skill body documents
+  // when mid-scene scene images add value (storms, building collapse,
+  // boss reveals) vs. when frame_scene's bundled image already
+  // covers the moment.
+  gate: requireSkill("image-generation"),
 
   handler: async (input, ctx): Promise<GenerateSceneImageOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
