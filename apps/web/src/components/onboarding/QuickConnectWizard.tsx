@@ -70,25 +70,28 @@ export function QuickConnectWizard({
   const [state, setState] = React.useState<ScanState>({ kind: "loading" });
 
   React.useEffect(() => {
-    let cancelled = false;
-    fetch("/api/connections/cli/scan")
+    // AbortController instead of a boolean guard so a Strict-mode
+    // remount actually cancels the fetch (and the CLI-detection
+    // work behind it) rather than letting two probes race.
+    const controller = new AbortController();
+    fetch("/api/connections/cli/scan", { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`scan failed: status ${res.status}`);
         return (await res.json()) as CliScanResult;
       })
       .then((result) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setState({ kind: "ready", result });
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setState({
           kind: "error",
           message: err instanceof Error ? err.message : "scan failed",
         });
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 

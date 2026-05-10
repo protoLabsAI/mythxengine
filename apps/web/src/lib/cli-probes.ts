@@ -18,11 +18,16 @@ import { probeAnthropicOAuthSources } from "@mythxengine/agents/config";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
+// Note: we deliberately do NOT include the resolved binary path in
+// the response shape. The UI never used it, and exposing it leaked
+// host filesystem details (usernames, home-directory layout) to the
+// client. The path is still resolved server-side to drive the
+// version probe; it just doesn't escape the server.
+
 export type ClaudeAuthMethod = "credentials_file" | "keychain" | "env" | "none";
 export interface ClaudeCliStatus {
   installed: boolean;
   version: string | null;
-  path: string | null;
   authenticated: boolean;
   method: ClaudeAuthMethod;
 }
@@ -31,7 +36,6 @@ export type CodexAuthMethod = "chatgpt" | "api_key" | "none";
 export interface CodexCliStatus {
   installed: boolean;
   version: string | null;
-  path: string | null;
   authenticated: boolean;
   method: CodexAuthMethod;
 }
@@ -40,7 +44,6 @@ export type GeminiAuthMethod = "oauth" | "api_key" | "none";
 export interface GeminiCliStatus {
   installed: boolean;
   version: string | null;
-  path: string | null;
   authenticated: boolean;
   method: GeminiAuthMethod;
 }
@@ -48,7 +51,6 @@ export interface GeminiCliStatus {
 export interface OpenCodeCliStatus {
   installed: boolean;
   version: string | null;
-  path: string | null;
   authenticated: boolean;
   providers: string[];
 }
@@ -182,12 +184,25 @@ function readOpenCodeAuthFile(): string[] {
 
 // ─── Public probes ──────────────────────────────────────────────────────────
 
+// `authenticated` is gated on `installed` for every probe. An env
+// API key alone (e.g. OPENAI_API_KEY without the codex binary) is
+// not a usable subscription path for this endpoint — the row is
+// describing the CLI, and a key without its CLI is just a key. This
+// avoids the impossible-state payload `{installed: false,
+// authenticated: true}` that any consumer trusting `authenticated`
+// independently of `installed` would mishandle.
+
 export async function probeClaudeCli(): Promise<ClaudeCliStatus> {
   const path = findBinary("claude");
   const installed = path !== null;
   const version = path ? readSemverFromVersionFlag(path) : null;
   const auth = pickClaudeAuth();
-  return { installed, version, path, ...auth };
+  return {
+    installed,
+    version,
+    authenticated: installed && auth.authenticated,
+    method: installed ? auth.method : "none",
+  };
 }
 
 export async function probeCodexCli(): Promise<CodexCliStatus> {
@@ -197,9 +212,10 @@ export async function probeCodexCli(): Promise<CodexCliStatus> {
   const fileMode = readCodexAuthFile();
   // ENV API key wins as last-resort source if auth.json is missing
   // — mirrors the resolver order automaker uses.
-  const method: CodexAuthMethod =
+  const rawMethod: CodexAuthMethod =
     fileMode !== "none" ? fileMode : process.env.OPENAI_API_KEY ? "api_key" : "none";
-  return { installed, version, path, authenticated: method !== "none", method };
+  const method = installed ? rawMethod : "none";
+  return { installed, version, authenticated: installed && method !== "none", method };
 }
 
 export async function probeGeminiCli(): Promise<GeminiCliStatus> {
@@ -209,18 +225,19 @@ export async function probeGeminiCli(): Promise<GeminiCliStatus> {
   const hasOAuth = readGeminiAuthFile();
   // GEMINI_API_KEY is the Gemini-CLI-specific env var; GOOGLE_API_KEY
   // is the generic Google-AI Studio variable. Either is a valid signal.
-  const method: GeminiAuthMethod = hasOAuth
+  const rawMethod: GeminiAuthMethod = hasOAuth
     ? "oauth"
     : process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
       ? "api_key"
       : "none";
-  return { installed, version, path, authenticated: method !== "none", method };
+  const method = installed ? rawMethod : "none";
+  return { installed, version, authenticated: installed && method !== "none", method };
 }
 
 export async function probeOpenCodeCli(): Promise<OpenCodeCliStatus> {
   const path = findBinary("opencode");
   const installed = path !== null;
   const version = path ? readSemverFromVersionFlag(path) : null;
-  const providers = readOpenCodeAuthFile();
-  return { installed, version, path, authenticated: providers.length > 0, providers };
+  const providers = installed ? readOpenCodeAuthFile() : [];
+  return { installed, version, authenticated: installed && providers.length > 0, providers };
 }

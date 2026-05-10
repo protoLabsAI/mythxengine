@@ -71,29 +71,35 @@ const OPENCODE_INSTALL_URL = "https://opencode.ai/docs";
 
 /**
  * Generic probe hook — fetches `path`, sets a discriminated-union
- * state machine, cancels in-flight requests on unmount. One per
+ * state machine, aborts in-flight requests on unmount. One per
  * detected CLI; sharing the same shape keeps the per-row code
  * symmetric.
+ *
+ * Uses AbortController rather than a boolean cancel-guard so
+ * superseded probes actually stop the fetch (and the upstream CLI
+ * detection work it triggers). Strict-mode mount/unmount replays
+ * would otherwise fire duplicate probes that just race to set
+ * state.
  */
 function useStatusProbe<T>(path: string): ProbeState<T> {
   const [state, setState] = React.useState<ProbeState<T>>({ kind: "loading" });
   React.useEffect(() => {
-    let cancelled = false;
-    fetch(path)
+    const controller = new AbortController();
+    fetch(path, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`status ${res.status}`);
         return (await res.json()) as T;
       })
       .then((status) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setState({ kind: "ready", status });
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setState({ kind: "error", message: err instanceof Error ? err.message : "probe failed" });
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [path]);
   return state;
