@@ -188,6 +188,24 @@ export interface ToolContext {
    * scripts) don't have a turn concept.
    */
   currentTurnId?: string;
+  /**
+   * Abort signal for the current request. When the chat route is
+   * driven by a Web `Request`, this is `request.signal` — wired
+   * straight through to `streamText({ abortSignal })`, sub-loop
+   * `generateText({ abortSignal })` (in dispatch_subagent), and any
+   * tool whose handler does its own long-running work (image
+   * generation, fetches to a remote model). When the user hits the
+   * "Stop" button in the chat UI, `useChat`'s `stop()` aborts the
+   * underlying fetch — the server sees this signal flip to aborted,
+   * and we want it to propagate everywhere instead of letting an
+   * 8-step plan keep burning tokens after the user has already
+   * walked away.
+   *
+   * Optional because non-HTTP callers (MCP server, agent scripts,
+   * unit tests) don't have a request signal — they should be able to
+   * run tools without one. cc-2.18 pattern #5 (interruptBehavior).
+   */
+  abortSignal?: AbortSignal;
   /** Optional callback for image generation tracing (Langfuse, logging, etc.) */
   onImageGenerated?: (meta: {
     type: "portrait" | "scene" | "item";
