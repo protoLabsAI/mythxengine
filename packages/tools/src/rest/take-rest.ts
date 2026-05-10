@@ -106,6 +106,26 @@ export const takeRestTool = defineSharedTool({
   inputSchema: TakeRestInputSchema,
   emits: [EventTypes.PARTY_RESTED, EventTypes.CHARACTER_UPDATED],
 
+  // Gate: refuse to rest mid-combat. Resting recovers HP/stress and
+  // advances game time — both nonsense (and abusable) if an
+  // encounter is still resolving. The orchestrator should
+  // `end_combat` first if the fight is genuinely over, OR keep
+  // resolving turns if it isn't.
+  gate: async (input, ctx) => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      return { allow: false, reason: `Session not found: ${input.sessionId}.` };
+    }
+    if (session.combat && session.combat.active) {
+      return {
+        allow: false,
+        reason:
+          "Combat is still active — resting mid-fight is not allowed. Call `end_combat` if the encounter is resolved, then try again.",
+      };
+    }
+    return { allow: true };
+  },
+
   handler: async (input, ctx): Promise<TakeRestEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
