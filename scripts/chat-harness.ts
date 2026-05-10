@@ -1224,6 +1224,24 @@ interface SessionSummary {
   errorCount: number;
   toolCallCounts: Record<string, number>;
   autoRespondCounts: Record<string, number>;
+  /**
+   * cc-2.18 lock-in telemetry. Counts derived from `toolCalls`:
+   * which skills were loaded by name, which subagent personas were
+   * dispatched, and which tools were denied by their canUseTool gate
+   * (with reason). Useful for "is the model actually using the
+   * skill index?" / "did the gates fire when expected?" eval
+   * questions across scenarios.
+   */
+  skillLoadCounts: Record<string, number>;
+  subagentDispatchCounts: Record<string, number>;
+  toolDenialCounts: Record<string, number>;
+  /**
+   * Outcome distribution for mechanical resolutions (roll_test +
+   * attack). Lets us watch the partial/failure rate per scenario —
+   * regressions in narration quality often correlate with a flat
+   * outcome curve (the model never gets nudged toward GM moves).
+   */
+  outcomeDistribution: Record<string, number>;
   records: TurnRecord[];
 }
 
@@ -1235,6 +1253,10 @@ function summarizeSession(s: {
 }): SessionSummary {
   const toolCallCounts: Record<string, number> = {};
   const autoRespondCounts: Record<string, number> = {};
+  const skillLoadCounts: Record<string, number> = {};
+  const subagentDispatchCounts: Record<string, number> = {};
+  const toolDenialCounts: Record<string, number> = {};
+  const outcomeDistribution: Record<string, number> = {};
   let totalDurationMs = 0;
   let totalTokensIn = 0;
   let totalTokensOut = 0;
@@ -1248,6 +1270,38 @@ function summarizeSession(s: {
     errorCount += r.errors.length;
     for (const tc of r.toolCalls) {
       toolCallCounts[tc.name] = (toolCallCounts[tc.name] ?? 0) + 1;
+
+      // cc-2.18 telemetry — derive from input/output payload shapes.
+      // We're loose with types here: tool payloads cross a JSON
+      // boundary so they're `unknown`; safe to read with optional
+      // chaining + nullish coalescing into "(unknown)" buckets.
+      const input = (tc.input ?? {}) as Record<string, unknown>;
+      const output = (tc.output ?? {}) as Record<string, unknown>;
+
+      if (tc.name === "load_skill") {
+        const skillName = typeof input.name === "string" ? input.name : "(unknown)";
+        skillLoadCounts[skillName] = (skillLoadCounts[skillName] ?? 0) + 1;
+      }
+
+      if (tc.name === "dispatch_subagent") {
+        const persona = typeof input.persona === "string" ? input.persona : "(unknown)";
+        subagentDispatchCounts[persona] = (subagentDispatchCounts[persona] ?? 0) + 1;
+      }
+
+      // canUseTool denials surface as `{ status: "denied", reason }`
+      // in the tool result. The handler never ran, so keep the count
+      // separate from successful tool calls.
+      if (output.status === "denied") {
+        toolDenialCounts[tc.name] = (toolDenialCounts[tc.name] ?? 0) + 1;
+      }
+
+      // Five-tier outcome distribution from mechanical resolutions.
+      // attack uses the same outcome shape as roll_test (see
+      // packages/engine/src/resolution/combat.ts).
+      if (tc.name === "roll_test" || tc.name === "attack") {
+        const outcome = typeof output.outcome === "string" ? output.outcome : "(none)";
+        outcomeDistribution[outcome] = (outcomeDistribution[outcome] ?? 0) + 1;
+      }
     }
     for (const ar of r.autoResponded) {
       autoRespondCounts[ar.toolName] = (autoRespondCounts[ar.toolName] ?? 0) + 1;
@@ -1265,6 +1319,10 @@ function summarizeSession(s: {
     errorCount,
     toolCallCounts,
     autoRespondCounts,
+    skillLoadCounts,
+    subagentDispatchCounts,
+    toolDenialCounts,
+    outcomeDistribution,
     records: s.records,
   };
 }
@@ -1386,13 +1444,38 @@ async function runEval(args: string[]): Promise<void> {
 
   // Summary table
   console.log(`\n══════ Eval Summary (${results.length} sessions) ══════`);
-  const header = ["model", "turns", "duration", "tokens", "cost", "errors", "tools", "auto"];
+  const header = [
+    "model",
+    "turns",
+    "duration",
+    "tokens",
+    "cost",
+    "errors",
+    "tools",
+    "auto",
+    "skills",
+    "dispatches",
+    "denials",
+    "outcomes",
+  ];
   console.log(header.join("\t"));
   for (const r of results) {
     const tools = Object.entries(r.toolCallCounts)
       .map(([n, c]) => `${n}:${c}`)
       .join(",");
     const auto = Object.entries(r.autoRespondCounts)
+      .map(([n, c]) => `${n}:${c}`)
+      .join(",");
+    const skills = Object.entries(r.skillLoadCounts)
+      .map(([n, c]) => `${n}:${c}`)
+      .join(",");
+    const dispatches = Object.entries(r.subagentDispatchCounts)
+      .map(([n, c]) => `${n}:${c}`)
+      .join(",");
+    const denials = Object.entries(r.toolDenialCounts)
+      .map(([n, c]) => `${n}:${c}`)
+      .join(",");
+    const outcomes = Object.entries(r.outcomeDistribution)
       .map(([n, c]) => `${n}:${c}`)
       .join(",");
     console.log(
@@ -1405,6 +1488,10 @@ async function runEval(args: string[]): Promise<void> {
         r.errorCount,
         tools || "-",
         auto || "-",
+        skills || "-",
+        dispatches || "-",
+        denials || "-",
+        outcomes || "-",
       ].join("\t")
     );
   }
@@ -1555,7 +1642,19 @@ async function runRegression(args: string[]): Promise<void> {
 
   // ── Per-scenario table
   console.log(`\n══════ Regression Summary (${runs.length} scenarios) ══════`);
-  const header = ["scenario", "turns", "dur(s)", "in", "out", "$cost", "errors", "leaks"];
+  const header = [
+    "scenario",
+    "turns",
+    "dur(s)",
+    "in",
+    "out",
+    "$cost",
+    "errors",
+    "leaks",
+    "skills",
+    "dispatches",
+    "denials",
+  ];
   console.log(header.join("\t"));
   console.log("-".repeat(80));
   let aggTurns = 0;
@@ -1565,8 +1664,19 @@ async function runRegression(args: string[]): Promise<void> {
   let aggCost = 0;
   let aggErrors = 0;
   let aggLeaks = 0;
+  let aggSkillLoads = 0;
+  let aggDispatches = 0;
+  let aggDenials = 0;
+  // Cumulative outcome distribution across scenarios — printed as a
+  // single row at the bottom so we can spot if regression scenarios
+  // collectively never produce partials/failures (a hint that
+  // position/effect is being miscalibrated by the model).
+  const aggOutcomes: Record<string, number> = {};
   for (const r of runs) {
     const leaks = scanMetaLeaks(r.summary.records).length;
+    const skillLoads = Object.values(r.summary.skillLoadCounts).reduce((a, b) => a + b, 0);
+    const dispatches = Object.values(r.summary.subagentDispatchCounts).reduce((a, b) => a + b, 0);
+    const denials = Object.values(r.summary.toolDenialCounts).reduce((a, b) => a + b, 0);
     aggTurns += r.summary.turnCount;
     aggDurMs += r.summary.totalDurationMs;
     aggIn += r.summary.totalTokensIn;
@@ -1574,6 +1684,12 @@ async function runRegression(args: string[]): Promise<void> {
     aggCost += r.summary.totalCost;
     aggErrors += r.summary.errorCount;
     aggLeaks += leaks;
+    aggSkillLoads += skillLoads;
+    aggDispatches += dispatches;
+    aggDenials += denials;
+    for (const [k, v] of Object.entries(r.summary.outcomeDistribution)) {
+      aggOutcomes[k] = (aggOutcomes[k] ?? 0) + v;
+    }
     console.log(
       [
         r.scenario,
@@ -1584,6 +1700,9 @@ async function runRegression(args: string[]): Promise<void> {
         `$${r.summary.totalCost.toFixed(4)}`,
         r.summary.errorCount,
         leaks,
+        skillLoads,
+        dispatches,
+        denials,
       ].join("\t")
     );
   }
@@ -1598,8 +1717,21 @@ async function runRegression(args: string[]): Promise<void> {
       `$${aggCost.toFixed(4)}`,
       aggErrors,
       aggLeaks,
+      aggSkillLoads,
+      aggDispatches,
+      aggDenials,
     ].join("\t")
   );
+
+  // Cumulative outcome breakdown — only print if any mechanical
+  // resolutions ran. Dialogue-only scenarios produce nothing here,
+  // and a zero row would just be noise.
+  if (Object.keys(aggOutcomes).length > 0) {
+    const outcomeStr = Object.entries(aggOutcomes)
+      .map(([k, v]) => `${k}:${v}`)
+      .join("  ");
+    console.log(`outcomes: ${outcomeStr}`);
+  }
 
   // Persist per-scenario records + a top-level regression summary.
   if (parsed.outDir) {
@@ -1627,6 +1759,10 @@ async function runRegression(args: string[]): Promise<void> {
             totalCost: r.summary.totalCost,
             errorCount: r.summary.errorCount,
             metaLeaks: scanMetaLeaks(r.summary.records).length,
+            skillLoadCounts: r.summary.skillLoadCounts,
+            subagentDispatchCounts: r.summary.subagentDispatchCounts,
+            toolDenialCounts: r.summary.toolDenialCounts,
+            outcomeDistribution: r.summary.outcomeDistribution,
           })),
           aggregates: {
             turnCount: aggTurns,
@@ -1636,6 +1772,10 @@ async function runRegression(args: string[]): Promise<void> {
             totalCost: aggCost,
             errorCount: aggErrors,
             metaLeaks: aggLeaks,
+            skillLoads: aggSkillLoads,
+            subagentDispatches: aggDispatches,
+            toolDenials: aggDenials,
+            outcomeDistribution: aggOutcomes,
           },
         },
         null,
