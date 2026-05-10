@@ -1,12 +1,12 @@
 ---
 name: player-interaction
-description: Structured-fork interaction tools — when to use showDialogue / showShop / requestCombatAction / requestConfirmation, when NOT to (open prose is the default ending most turns), and how to write the prompts. Load when about to ask the player for a structured choice instead of letting them type freely.
+description: Structured-fork interaction tools — showDialogue / showShop / requestCombatAction / requestConfirmation. The scope of each (real player decisions only — open prose is the default ending most turns) and how to write the prompts. Load when about to ask the player for a structured choice instead of letting them type freely.
 when_to_load: about to ask the player a structured question (NPC dialogue choice, shop transaction, combat action, yes/no confirmation); deciding whether the next move is a real fork or just open prose
 ---
 
 # Player Interaction
 
-Interactive actions block the agent until the player responds. Reach for them only when the next move is a real structured fork — open prose is the default ending. Most turns don't have a fork.
+Interactive actions block the agent until the player responds. Reach for them when the next move is a real structured fork the player has to choose between. Open prose is the default ending — most turns end there.
 
 <actions>
 
@@ -36,14 +36,18 @@ When: accept/refuse a quest, open a suspicious door, agree to a bargain, any sin
 
 </actions>
 
-<when_not_to>
+<scope>
 
-- **NPC auto-actions** — NPCs act without player approval
-- **GM decisions** — you decide difficulty, consequences; don't ask the player
-- **Already decided** — if the player already stated their intent, don't re-ask
-- **Open-ended exploration** — let prose end the response; the player will type
-- **Ambient banter** — in-line prose; no card needed
-  </when_not_to>
+These tools fire when **the player** makes a meaningful choice. Specifically:
+
+- **NPC actions** — narrate them in prose; the player only chooses their own reactions
+- **GM judgments** — difficulty / consequences / world reactions are yours to decide and narrate
+- **Restating intent** — when the player has already committed to an action, advance the scene rather than re-asking
+- **Open-ended exploration** — prose ends the turn and the player types their next move
+- **Ambient banter** — keep it inline; no card
+
+The card is for the moment when the player owns the next decision and the options are discrete enough to enumerate.
+</scope>
 
 <tips>
 - Write clear, concise prompts that tell the player exactly what's being decided
