@@ -123,13 +123,15 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
     const actionRenderingPrompt = await getRawPrompt(PromptName.ActionRendering);
     pinned += "\n\n---\n\n" + actionRenderingPrompt;
 
-    const playerInteractionPrompt = await getRawPrompt(PromptName.PlayerInteraction);
-    pinned += "\n\n---\n\n" + playerInteractionPrompt;
-
-    // engine-flows guidance migrated to a load-on-demand skill — the
-    // agent calls `load_skill({ name: "engine-flows" })` when triggering
-    // shop / rest / dialogue / image flows. Keeps ~132 LOC of episodic
-    // playbook out of the always-loaded pinned slab.
+    // player-interaction guidance (showDialogue / showShop /
+    // requestCombatAction / requestConfirmation usage rules)
+    // migrated to a load-on-demand skill — most turns don't have
+    // a structured fork (open prose is the default ending), so
+    // inlining the playbook every turn was wasteful.
+    //
+    // engine-flows guidance same treatment — episodic flows
+    // (shop / rest / dialogue / image gen) load only when a flow
+    // actually triggers.
   }
 
   // companion-intelligence guidance migrated to a load-on-demand
