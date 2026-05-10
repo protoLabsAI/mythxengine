@@ -21,24 +21,44 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Connection } from "@mythxengine/agents/config";
-import type {
-  ClaudeCliStatus,
-  CodexCliStatus,
-  GeminiCliStatus,
-  OpenCodeCliStatus,
-} from "@/lib/cli-probes";
 
-// Re-export status types for any consumer that imports from this
-// component (the per-row props are part of this module's surface).
-export type {
-  ClaudeAuthMethod,
-  ClaudeCliStatus,
-  CodexAuthMethod,
-  CodexCliStatus,
-  GeminiAuthMethod,
-  GeminiCliStatus,
-  OpenCodeCliStatus,
-} from "@/lib/cli-probes";
+export type ClaudeAuthMethod = "credentials_file" | "keychain" | "env" | "none";
+
+export interface ClaudeCliStatus {
+  installed: boolean;
+  version: string | null;
+  path: string | null;
+  authenticated: boolean;
+  method: ClaudeAuthMethod;
+}
+
+export type CodexAuthMethod = "chatgpt" | "api_key" | "none";
+
+export interface CodexCliStatus {
+  installed: boolean;
+  version: string | null;
+  path: string | null;
+  authenticated: boolean;
+  method: CodexAuthMethod;
+}
+
+export type GeminiAuthMethod = "oauth" | "api_key" | "none";
+
+export interface GeminiCliStatus {
+  installed: boolean;
+  version: string | null;
+  path: string | null;
+  authenticated: boolean;
+  method: GeminiAuthMethod;
+}
+
+export interface OpenCodeCliStatus {
+  installed: boolean;
+  version: string | null;
+  path: string | null;
+  authenticated: boolean;
+  providers: string[];
+}
 
 type ProbeState<T> =
   | { kind: "loading" }
