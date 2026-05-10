@@ -145,6 +145,12 @@ export const EventTypes = {
   // Don't add UI subscribers to these; they exist for
   // post-hoc training-data assembly only.
   CHAT_TURN_STARTED: "CHAT_TURN_STARTED",
+  // Pair-closure event for CHAT_TURN_STARTED. Carries a structured
+  // outcome ("success" | "step_cap" | "error") so subscribers (the
+  // story-page generator at /api/sessions/.../acts/active POST in
+  // particular) can react instead of polling. Mirror of cc-2.18's
+  // typed termination envelope (QueryEngine.ts:842-1117).
+  CHAT_TURN_FINISHED: "CHAT_TURN_FINISHED",
   NARRATOR_GENERATED: "NARRATOR_GENERATED",
   SCENE_FRAMED: "SCENE_FRAMED",
   SESSION_ENDED: "SESSION_ENDED",

@@ -763,13 +763,18 @@ export async function POST(req: Request) {
 
     // Stream the response inside the span's active context so AI SDK
     // spans nest under the parent.
+    // Step cap mirrors cc-2.18's max-turns guard. Captured as a
+    // local so onFinish can detect cap-out: when finishReason is
+    // "tool-calls" AND steps.length === STEP_CAP, the agent ran out
+    // of budget rather than wrapping up cleanly.
+    const STEP_CAP = 50;
     const result = turnSpan.runInContext(() =>
       streamText({
         model,
         system: systemMessages,
         messages: modelMessages,
         tools,
-        stopWhen: stepCountIs(50),
+        stopWhen: stepCountIs(STEP_CAP),
         ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
         onChunk: ({ chunk }) => {
           // Broadcast stream chunks to all connected clients (joiners render in real-time)
@@ -852,8 +857,14 @@ export async function POST(req: Request) {
           const toolNames = steps.flatMap(
             (s) => s.toolCalls?.map((t: { toolName: string }) => t.toolName) ?? []
           );
+          // Detect step-cap exhaustion: AI SDK reports finishReason
+          // "tool-calls" when stopWhen halts mid-flow. If we also hit
+          // the cap, the model wanted to keep going but ran out of
+          // budget — distinct from a clean "stop". Subscribers care.
+          const hitStepCap = finishReason === "tool-calls" && steps.length >= STEP_CAP;
+          const turnOutcome: "success" | "step_cap" = hitStepCap ? "step_cap" : "success";
           console.log(
-            `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} tools=[${toolNames.join(",")}]`
+            `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} outcome=${turnOutcome} tools=[${toolNames.join(",")}]`
           );
           // Close the chat-turn parent OTel span. Children (AI SDK spans)
           // have already ended by this point — closing the parent now lets
@@ -862,6 +873,7 @@ export async function POST(req: Request) {
             "chat.steps": steps.length,
             "chat.finish_reason": String(finishReason ?? "unknown"),
             "chat.tools_used": toolNames.join(",") || "(none)",
+            "chat.turn_outcome": turnOutcome,
           });
           endChatTurnSpan(turnSpan.span, "ok");
           try {
@@ -874,6 +886,27 @@ export async function POST(req: Request) {
               source: { type: "server" },
               sessionId,
               payload: {},
+            });
+            // Typed termination envelope (cc-2.18 pattern #4). Pair-
+            // closure for CHAT_TURN_STARTED with structured outcome
+            // so subscribers (story-page generator, training sink,
+            // future automation) can react instead of polling.
+            eventBus.publish(stateChannel, {
+              id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
+              type: EventTypes.CHAT_TURN_FINISHED,
+              channel: stateChannel,
+              timestamp: Date.now(),
+              source: { type: "server" },
+              sessionId,
+              meta: { causedBy: trainingTurnId },
+              payload: {
+                turnId: trainingTurnId,
+                outcome: turnOutcome,
+                finishReason: String(finishReason ?? "unknown"),
+                stepCount: steps.length,
+                stepCap: STEP_CAP,
+                toolsUsed: toolNames,
+              },
             });
           } catch {
             // non-fatal
@@ -924,6 +957,36 @@ export async function POST(req: Request) {
           // failed so the trace shows red in Langfuse instead of stuck-open.
           console.error("[/api/chat] streamText error:", streamError);
           endChatTurnSpan(turnSpan.span, streamError);
+          // Typed termination envelope (cc-2.18 pattern #4) — emit
+          // the same paired-closure event on the error path so
+          // subscribers always see a CHAT_TURN_FINISHED for every
+          // CHAT_TURN_STARTED. errorKind discriminator lets consumers
+          // distinguish credential failures from provider errors
+          // without parsing the message.
+          try {
+            const errorMessage =
+              streamError instanceof Error ? streamError.message : String(streamError);
+            const errorKind = isCredentialResolutionError(errorMessage) ? "credential" : "provider";
+            const eventBus = getEventBus();
+            eventBus.publish(stateChannel, {
+              id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
+              type: EventTypes.CHAT_TURN_FINISHED,
+              channel: stateChannel,
+              timestamp: Date.now(),
+              source: { type: "server" },
+              sessionId,
+              meta: { causedBy: trainingTurnId },
+              payload: {
+                turnId: trainingTurnId,
+                outcome: "error",
+                errorKind,
+                errorMessage,
+              },
+            });
+          } catch {
+            // non-fatal — the span is already closed and the HTTP
+            // error response carries the user-facing failure.
+          }
         },
       })
     );
