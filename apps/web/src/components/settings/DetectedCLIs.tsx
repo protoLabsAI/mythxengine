@@ -32,20 +32,10 @@ export interface ClaudeCliStatus {
   method: ClaudeAuthMethod;
 }
 
-export type CodexAuthMethod = "chatgpt" | "api_key" | "none";
-
-export interface CodexCliStatus {
-  installed: boolean;
-  version: string | null;
-  path: string | null;
-  authenticated: boolean;
-  method: CodexAuthMethod;
-}
-
-type ProbeState<T> =
+type ProbeState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; status: T };
+  | { kind: "ready"; status: ClaudeCliStatus };
 
 export interface DetectedCLIsProps {
   /**
@@ -64,42 +54,29 @@ export interface DetectedCLIsProps {
 
 const CLAUDE_LOGIN_CMD = "claude login";
 const CLAUDE_INSTALL_URL = "https://docs.claude.com/en/docs/claude-code/quickstart";
-const CODEX_LOGIN_CMD = "codex login";
-const CODEX_INSTALL_URL = "https://github.com/openai/codex";
 
-/**
- * Generic probe hook — fetches `path`, sets a discriminated-union
- * state machine, cancels in-flight requests on unmount. One per
- * detected CLI; sharing the same shape keeps the per-row code
- * symmetric.
- */
-function useStatusProbe<T>(path: string): ProbeState<T> {
-  const [state, setState] = React.useState<ProbeState<T>>({ kind: "loading" });
+export function DetectedCLIs({ connections, onCreate, className }: DetectedCLIsProps) {
+  const [claude, setClaude] = React.useState<ProbeState>({ kind: "loading" });
+
   React.useEffect(() => {
     let cancelled = false;
-    fetch(path)
+    fetch("/api/connections/cli/claude/status")
       .then(async (res) => {
         if (!res.ok) throw new Error(`status ${res.status}`);
-        return (await res.json()) as T;
+        return (await res.json()) as ClaudeCliStatus;
       })
       .then((status) => {
         if (cancelled) return;
-        setState({ kind: "ready", status });
+        setClaude({ kind: "ready", status });
       })
       .catch((err) => {
         if (cancelled) return;
-        setState({ kind: "error", message: err instanceof Error ? err.message : "probe failed" });
+        setClaude({ kind: "error", message: err instanceof Error ? err.message : "probe failed" });
       });
     return () => {
       cancelled = true;
     };
-  }, [path]);
-  return state;
-}
-
-export function DetectedCLIs({ connections, onCreate, className }: DetectedCLIsProps) {
-  const claude = useStatusProbe<ClaudeCliStatus>("/api/connections/cli/claude/status");
-  const codex = useStatusProbe<CodexCliStatus>("/api/connections/cli/codex/status");
+  }, []);
 
   const claudeOAuthAlreadySaved = connections.some(
     (c) => c.kind === "anthropic-oauth" && (c.oauthSource === "claude-cli" || !c.oauthSource)
@@ -111,7 +88,6 @@ export function DetectedCLIs({ connections, onCreate, className }: DetectedCLIsP
         Detected CLIs
       </div>
       <ClaudeRow state={claude} alreadyConnected={claudeOAuthAlreadySaved} onCreate={onCreate} />
-      <CodexRow state={codex} />
     </div>
   );
 }
@@ -123,7 +99,7 @@ function ClaudeRow({
   alreadyConnected,
   onCreate,
 }: {
-  state: ProbeState<ClaudeCliStatus>;
+  state: ProbeState;
   alreadyConnected: boolean;
   onCreate?: (connection: Connection) => void;
 }) {
@@ -225,88 +201,6 @@ function ClaudeRow({
             Use this
           </Button>
         )
-      }
-    />
-  );
-}
-
-function CodexRow({ state }: { state: ProbeState<CodexCliStatus> }) {
-  const handleCopy = React.useCallback(() => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(CODEX_LOGIN_CMD).catch(() => {});
-    }
-  }, []);
-
-  if (state.kind === "loading") {
-    return <Row icon="🟢" name="Codex" status="checking…" subdued />;
-  }
-  if (state.kind === "error") {
-    return <Row icon="🟢" name="Codex" status={`probe failed: ${state.message}`} subdued />;
-  }
-
-  const { installed, authenticated, version, method } = state.status;
-
-  if (!installed) {
-    return (
-      <Row
-        icon="🟢"
-        name="Codex"
-        status="not installed"
-        subdued
-        action={
-          <a
-            href={CODEX_INSTALL_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="font-pixel text-[length:var(--typo-label)] underline text-[var(--primary)] hover:text-[var(--accent)]"
-          >
-            install →
-          </a>
-        }
-      />
-    );
-  }
-
-  if (!authenticated) {
-    return (
-      <Row
-        icon="🟢"
-        name="Codex"
-        status={`installed (v${version ?? "?"}) — not signed in`}
-        subdued
-        action={
-          <div className="flex items-center gap-1">
-            <code className="font-mono text-[length:var(--typo-label)] px-1.5 py-0.5 bg-[var(--surface-elevated)] border border-[var(--foreground-muted)]/30">
-              {CODEX_LOGIN_CMD}
-            </code>
-            <Button size="sm" variant="secondary" pixelFont onClick={handleCopy}>
-              Copy
-            </Button>
-          </div>
-        }
-      />
-    );
-  }
-
-  // installed + authenticated — adapter is in development; show
-  // detection but no "Use this" CTA yet. Once the subprocess
-  // adapter ships, mirror the ClaudeRow connect path.
-  const methodLabel =
-    method === "chatgpt"
-      ? "via ChatGPT subscription"
-      : method === "api_key"
-        ? "via $OPENAI_API_KEY"
-        : "";
-
-  return (
-    <Row
-      icon="🟢"
-      name="Codex"
-      status={`v${version ?? "?"} · ${methodLabel}`}
-      action={
-        <span className="font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)] uppercase tracking-wider">
-          Adapter coming soon
-        </span>
       }
     />
   );
