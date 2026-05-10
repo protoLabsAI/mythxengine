@@ -104,13 +104,11 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "modify_gold",
     // Rest
     "take_rest",
-    // Turn coordination (multiplayer)
-    "start_turns",
-    "get_current_turn",
-    "advance_turn",
-    "end_turns",
-    "request_player_input",
-    "submit_player_action",
+    // AI companion turn-taking — kept. Pure multiplayer turn
+    // coordination (start_turns / advance_turn / request_player_input
+    // / submit_player_action) dropped per multiplayer-deferred-
+    // indefinitely; the companion-intelligence skill documents this
+    // pair as the load-bearing solo-companion path.
     "get_ai_player_context",
     "submit_ai_player_action",
   ],
@@ -142,13 +140,8 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "add_item",
     "remove_item",
     "use_item",
-    // Turn coordination (multiplayer combat)
-    "start_turns",
-    "get_current_turn",
-    "advance_turn",
-    "end_turns",
-    "request_player_input",
-    "submit_player_action",
+    // AI companion turn-taking in combat (multiplayer turn
+    // coordination dropped — see exploration phase comment).
     "get_ai_player_context",
     "submit_ai_player_action",
   ],
@@ -177,13 +170,8 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     // Stress
     "push_roll",
     "resist_consequence",
-    // Turn coordination (multiplayer)
-    "start_turns",
-    "get_current_turn",
-    "advance_turn",
-    "end_turns",
-    "request_player_input",
-    "submit_player_action",
+    // AI companion turn-taking in dialogue (multiplayer turn
+    // coordination dropped — see exploration phase comment).
     "get_ai_player_context",
     "submit_ai_player_action",
   ],
