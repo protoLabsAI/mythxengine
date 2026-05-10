@@ -169,6 +169,17 @@ async function getWorldSummary(
 }
 
 export async function POST(req: Request) {
+  // Outer-scope refs for the synthetic CHAT_TURN_FINISHED safety net.
+  // Set inside the try block once we know the training-turn id and
+  // channel. Read in the outer catch so a synchronous throw between
+  // CHAT_TURN_STARTED and the streamText callbacks still emits a
+  // paired close (cc-2.18 finding from CodeRabbit on #514).
+  let pendingFinish: {
+    turnId: string;
+    sessionId: string;
+    stateChannel: string;
+    emitted: boolean;
+  } | null = null;
   try {
     const body = await req.json();
     const {
@@ -768,6 +779,13 @@ export async function POST(req: Request) {
     // "tool-calls" AND steps.length === STEP_CAP, the agent ran out
     // of budget rather than wrapping up cleanly.
     const STEP_CAP = 50;
+    // Pairing context for CHAT_TURN_STARTED → CHAT_TURN_FINISHED.
+    // The success path in onFinish / error path in onError flips
+    // `emitted = true`; if neither fires (streamText() construction
+    // or response creation threw synchronously), the outer catch
+    // reads `pendingFinish` and emits a synthetic finish, so
+    // subscribers always see a paired close.
+    pendingFinish = { turnId: trainingTurnId, sessionId, stateChannel, emitted: false };
     const result = turnSpan.runInContext(() =>
       streamText({
         model,
@@ -908,6 +926,7 @@ export async function POST(req: Request) {
                 toolsUsed: toolNames,
               },
             });
+            if (pendingFinish) pendingFinish.emitted = true;
           } catch {
             // non-fatal
           }
@@ -983,6 +1002,7 @@ export async function POST(req: Request) {
                 errorMessage,
               },
             });
+            if (pendingFinish) pendingFinish.emitted = true;
           } catch {
             // non-fatal — the span is already closed and the HTTP
             // error response carries the user-facing failure.
@@ -1019,6 +1039,37 @@ export async function POST(req: Request) {
     // Map any provider's missing-credential error to 503 so the client can
     // prompt the user to add a Connection. See credential-error.ts.
     const status = isCredentialResolutionError(message) ? 503 : 500;
+
+    // Synthetic CHAT_TURN_FINISHED for the synchronous-throw path
+    // (streamText() construction or response creation threw before
+    // any callback fired). Without this, CHAT_TURN_STARTED would
+    // never be paired and subscribers would see an orphan event.
+    if (pendingFinish && !pendingFinish.emitted) {
+      try {
+        const errorKind = isCredentialResolutionError(message) ? "credential" : "provider";
+        const eventBus = getEventBus();
+        eventBus.publish(pendingFinish.stateChannel, {
+          id: `chat-turn-finished-${pendingFinish.turnId}-${Date.now()}`,
+          type: EventTypes.CHAT_TURN_FINISHED,
+          channel: pendingFinish.stateChannel,
+          timestamp: Date.now(),
+          source: { type: "server" },
+          sessionId: pendingFinish.sessionId,
+          meta: { causedBy: pendingFinish.turnId },
+          payload: {
+            turnId: pendingFinish.turnId,
+            outcome: "error",
+            errorKind,
+            errorMessage: message,
+            phase: "setup",
+          },
+        });
+        pendingFinish.emitted = true;
+      } catch {
+        // non-fatal — the user-facing 5xx response below carries
+        // the failure regardless of bus emit success.
+      }
+    }
 
     return new Response(JSON.stringify({ error: message }), {
       status,
