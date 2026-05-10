@@ -172,20 +172,45 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       );
     }
     if (skills.length > 0) {
+      // Trigger lines reference specific skill names. Gate each line
+      // on the skill being present in the registry so we never tell
+      // the LLM to `load_skill({ name: "deleted-skill" })` if a
+      // skill is renamed/dropped — the pinned slab is the agent's
+      // ground truth and instructing it to call a non-existent skill
+      // would reintroduce the load failures this whole block exists
+      // to avoid (CodeRabbit on #527).
+      const have = new Set(skills.map((s) => s.name));
+      const triggerLines: string[] = [];
+      if (have.has("engine-flows")) {
+        triggerLines.push(
+          '- Player approaches a merchant or says "buy / sell / trade / browse goods" → `engine-flows`',
+          '- Player says "rest / make camp / take a breather" OR party HP is critical → `engine-flows`',
+          "- Named NPC starts a structured back-and-forth conversation → `engine-flows`"
+        );
+      }
+      if (have.has("image-generation")) {
+        triggerLines.push(
+          "- About to call `frame_scene`, `generate_portrait`, or `generate_item_art` → `image-generation`",
+          "- Introducing a new named NPC mid-session → `image-generation` (governs the add_npc → portrait → showDialogue contract)"
+        );
+      }
+      if (have.has("player-interaction")) {
+        triggerLines.push(
+          "- About to ask the player a structured question (dialogue choice, shop transaction, combat action, yes/no) → `player-interaction`"
+        );
+      }
+      if (have.has("companion-intelligence")) {
+        triggerLines.push(
+          "- Active session has AI companions AND about to narrate or resolve a companion's action → `companion-intelligence`"
+        );
+      }
+
       const skillsBlock = [
         "## Available skills (load on demand)",
         "",
         "Skills are detailed playbooks held out of the pinned slab. Call `load_skill({ name })` BEFORE you act when one of the trigger conditions below fires — the skill body is markdown with the exact tool sequence and rules. **You will not get them right by guessing.** If a trigger fires and you skip the skill, you will mishandle the moment.",
         "",
-        "**Trigger → skill:**",
-        '- Player approaches a merchant or says "buy / sell / trade / browse goods" → `engine-flows`',
-        '- Player says "rest / make camp / take a breather" OR party HP is critical → `engine-flows`',
-        "- Named NPC starts a structured back-and-forth conversation → `engine-flows`",
-        "- About to call `frame_scene`, `generate_portrait`, or `generate_item_art` → `image-generation`",
-        "- Introducing a new named NPC mid-session → `image-generation` (governs the add_npc → portrait → showDialogue contract)",
-        "- About to ask the player a structured question (dialogue choice, shop transaction, combat action, yes/no) → `player-interaction`",
-        "- Active session has AI companions AND about to narrate or resolve a companion's action → `companion-intelligence`",
-        "",
+        ...(triggerLines.length > 0 ? ["**Trigger → skill:**", ...triggerLines, ""] : []),
         "**Skill catalog (descriptions for cross-reference):**",
         ...skills.map((s) => `- \`${s.name}\` — ${s.description}`),
       ].join("\n");
