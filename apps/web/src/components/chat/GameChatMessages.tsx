@@ -452,6 +452,17 @@ function renderServerDisplayTool(
   worldPackId?: string | null
 ): React.ReactNode {
   switch (toolName) {
+    case "roll_dice": {
+      // Auto-render the dice card from roll_dice's output. The agent
+      // used to call `showDiceRoll` after `roll_dice` to get a card;
+      // mirroring the auto-render pattern of every other render-tool
+      // collapses that to one call.
+      const expression = output.expression as string | undefined;
+      const rolls = output.rolls as number[] | undefined;
+      const total = output.total as number | undefined;
+      if (!expression || !rolls || total === undefined) return null;
+      return <DiceRollCard expression={expression} rolls={rolls} total={total} status="complete" />;
+    }
     case "roll_test": {
       // roll_test returns the v2 envelope: headline `outcome` at the top,
       // mechanical detail in `result`, gm moves in `suggested_next`.
@@ -693,6 +704,21 @@ function renderServerDisplayTool(
         <ImageCard
           imageUrl={imageUrl}
           imageType="portrait"
+          entityName={output.entityName as string | undefined}
+        />
+      );
+    }
+    case "generate_scene_image": {
+      // Same auto-render shape as generate_portrait / generate_item_art —
+      // collapses the prior `generate_scene_image` → `showSceneImage`
+      // two-call dance to one call. Output already carries imageUrl
+      // and an entity hint.
+      const imageUrl = output.imageUrl as string | undefined;
+      if (!imageUrl) return null;
+      return (
+        <ImageCard
+          imageUrl={imageUrl}
+          imageType="scene"
           entityName={output.entityName as string | undefined}
         />
       );

@@ -47,11 +47,12 @@ The full tool catalog (names, descriptions, parameter schemas) is available thro
 | `buy_item`, `sell_item`                    | InventoryChangeCard |
 | `advance_time`                             | TimePassCard        |
 | `set_party_location`                       | LocationChangeCard  |
+| `roll_dice`                                | DiceRollCard        |
 | `generate_portrait`                        | PortraitCard        |
 | `generate_scene_image`                     | SceneImageCard      |
 | `generate_item_art`                        | ItemArtCard         |
 
-`roll_dice` is the one tool that needs an explicit `showDiceRoll` follow-up — it returns the rolls, the show tool renders the animated card.
+Every render tool auto-renders. One call ships the card.
 
 **Interactive actions** — block the agent until the player responds.
 

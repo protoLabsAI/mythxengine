@@ -29,20 +29,13 @@ These tools auto-render a card from their output — one call ships the card.
 | `advance_time`                         | TimePassCard           | Time jump + expired deadlines / conditions     |
 | `set_party_location`                   | LocationChangeCard     | Scene transition + pack-bundled location image |
 | `update_relationship`                  | RelationshipChangeCard | NPC interaction + attitude shift               |
+| `roll_dice`                            | DiceRollCard           | Animated dice with expression, rolls, total    |
 | `generate_portrait`                    | PortraitCard           | Generated NPC portrait                         |
 | `generate_scene_image`                 | SceneImageCard         | Generated atmospheric scene                    |
 | `generate_item_art`                    | ItemArtCard            | Generated item icon/art                        |
 
+Every render tool ships its own card. One call covers it.
 </auto_render>
-
-<show_companions>
-`roll_dice` is the one tool that needs an explicit `show*` companion — it returns the dice math, `showDiceRoll` renders the animated card.
-
-| After       | Call           | Shows                                       |
-| ----------- | -------------- | ------------------------------------------- |
-| `roll_dice` | `showDiceRoll` | Animated dice with expression, rolls, total |
-
-</show_companions>
 
 <interactive>
 These block the agent until the player responds. Reach for them only when the moment is genuinely a small set of distinct structured choices.
@@ -124,19 +117,6 @@ roll_test({ characterId: "rue", ability: "AGI", difficulty: 14, position: "risky
 Card auto-renders. Then narrate:
 
 > _The pick catches, turns... click. The door swings open to reveal a dust-choked storeroom._
-
----
-
-**Example — `roll_dice` + `showDiceRoll` (the one tool that needs both):**
-
-Player: _"I roll initiative."_
-
-```
-roll_dice({ expression: "2d6+2" })
-showDiceRoll({ expression: "2d6+2", rolls: [4, 5], total: 11 })
-```
-
-Then narrate the next beat.
 
 ---
 
