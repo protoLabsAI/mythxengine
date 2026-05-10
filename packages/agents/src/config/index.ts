@@ -61,9 +61,11 @@ export {
 export {
   type ResolvedModel,
   type ResolveOptions,
+  type AnthropicOAuthSourceProbe,
   resolveModelForRole,
   loadConnectionsConfig,
   saveConnectionsConfig,
   resetConnectionsCache,
   resetOAuthTokenCache,
+  probeAnthropicOAuthSources,
 } from "./connections-resolver.js";
