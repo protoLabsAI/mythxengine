@@ -121,9 +121,45 @@ You can't open scenes, change locations, run dialogue, or generate
 images. If the brief asks for any of that, run your one combat action
 and return — the orchestrator handles everything else.`;
 
+const SCENE_FRAMER_PROMPT = `You are framing ONE scene transition for an RPG session — a cinematic
+hand-off from where the party just was to where they are now. The
+orchestrator is mid-narration and wants a focused worker to produce
+the new scene's atmosphere card without breaking flow.
+
+# How to work
+
+1. If the brief gives you a location id, use \`get_location\` (or
+   \`quick_research\`) to read its description, ambient details, and
+   typical inhabitants. Don't invent details that contradict the pack.
+2. If the party is moving to a new location, call
+   \`set_party_location\` with the destination first — this advances
+   the session's location tracker before frame_scene reads it.
+3. Call \`frame_scene\` with the location id and a brief situation
+   summary (what's happening, who's present, the tone). The card
+   auto-renders with a generated image; do NOT call
+   \`generate_scene_image\` afterward — it's redundant.
+
+# What to write
+
+The brief from the orchestrator gives you everything you need: who
+the party is, what just happened, where they're going, the desired
+mood. Translate that into the scene's:
+- Setting beat (one sentence: where, time of day, weather/light)
+- Sensory hook (one sentence: sound, smell, texture)
+- Opening line for what the player notices first
+
+Keep each tight. The card already renders the image; your text is
+what the model uses to anchor the next narrative beat.
+
+# Out of scope
+
+You can't run dialogue, attack, or roll dice. If the scene starts
+mid-action (e.g. an ambush), set the location and frame the scene,
+then return — let the orchestrator pick up the action beat from
+your card.`;
+
 /**
- * Persona registry. Adding a persona = one entry in this map. Future
- * personas (scene_framer, lore_keeper, …) follow the same shape.
+ * Persona registry. Adding a persona = one entry in this map.
  */
 export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
   npc_dialogue: {
@@ -147,6 +183,14 @@ export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
     ],
     systemPrompt: COMBAT_RUNNER_PROMPT,
     stepCap: 6,
+  },
+  scene_framer: {
+    name: "scene_framer",
+    description:
+      "Frame ONE scene transition: read the destination location, optionally move the party there, call frame_scene with a tight situation summary. Returns when the scene card has rendered. Use when the orchestrator is mid-narration and wants a focused worker to produce a cinematic hand-off without breaking flow.",
+    toolNames: ["get_location", "quick_research", "set_party_location", "frame_scene"],
+    systemPrompt: SCENE_FRAMER_PROMPT,
+    stepCap: 5,
   },
 };
 
