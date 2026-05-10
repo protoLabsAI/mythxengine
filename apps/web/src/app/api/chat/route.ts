@@ -179,6 +179,13 @@ export async function POST(req: Request) {
     sessionId: string;
     stateChannel: string;
     emitted: boolean;
+    /**
+     * The OTel chat-turn span. Hoisted so the outer catch can close
+     * it on the synchronous-throw path. Without this the trace stays
+     * open ("stuck open" in Langfuse) for exactly the failure mode
+     * this safety net is meant to harden.
+     */
+    span: Parameters<typeof endChatTurnSpan>[0] | null;
   } | null = null;
   try {
     const body = await req.json();
@@ -785,7 +792,13 @@ export async function POST(req: Request) {
     // or response creation threw synchronously), the outer catch
     // reads `pendingFinish` and emits a synthetic finish, so
     // subscribers always see a paired close.
-    pendingFinish = { turnId: trainingTurnId, sessionId, stateChannel, emitted: false };
+    pendingFinish = {
+      turnId: trainingTurnId,
+      sessionId,
+      stateChannel,
+      emitted: false,
+      span: turnSpan.span,
+    };
     const result = turnSpan.runInContext(() =>
       streamText({
         model,
@@ -1043,7 +1056,8 @@ export async function POST(req: Request) {
     // Synthetic CHAT_TURN_FINISHED for the synchronous-throw path
     // (streamText() construction or response creation threw before
     // any callback fired). Without this, CHAT_TURN_STARTED would
-    // never be paired and subscribers would see an orphan event.
+    // never be paired and subscribers would see an orphan event;
+    // the OTel span would stay open in Langfuse for the same path.
     if (pendingFinish && !pendingFinish.emitted) {
       try {
         const errorKind = isCredentialResolutionError(message) ? "credential" : "provider";
@@ -1068,6 +1082,17 @@ export async function POST(req: Request) {
       } catch {
         // non-fatal — the user-facing 5xx response below carries
         // the failure regardless of bus emit success.
+      }
+      // Close the OTel span on the synchronous-throw path so the
+      // trace doesn't stay open in Langfuse. Same try/catch posture
+      // as the bus emit — failing to close is non-fatal at the
+      // request level, and we already have the user-facing 5xx.
+      if (pendingFinish.span) {
+        try {
+          endChatTurnSpan(pendingFinish.span, error instanceof Error ? error : new Error(message));
+        } catch {
+          // non-fatal
+        }
       }
     }
 
