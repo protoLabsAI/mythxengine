@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "@mythxengine/engine": "workspace:*",
+    "@mythxengine/prompts": "workspace:*",
     "@mythxengine/rulebook": "workspace:*",
     "@mythxengine/types": "workspace:*",
     "@mythxengine/worlds": "workspace:*",

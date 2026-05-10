@@ -12,3 +12,15 @@ export * from "./langfuse-executor.js";
 
 // Re-export generated prompt types
 export * from "./generated/prompt-names.js";
+
+// Skills system — on-demand prompt fragments the agent loads at runtime.
+// See ./skills.ts for the loader and packages/tools/src/skills/load-skill.ts
+// for the agent-facing tool.
+export {
+  type Skill,
+  type SkillFrontmatter,
+  parseSkillFrontmatter,
+  resetSkillsCache,
+  listSkills,
+  getSkill,
+} from "./skills.js";

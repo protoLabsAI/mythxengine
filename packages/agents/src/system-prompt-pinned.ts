@@ -10,7 +10,7 @@
  * so existing per-section behaviors still hold.
  */
 
-import { getRawPrompt, compileTemplate, PromptName } from "@mythxengine/prompts";
+import { getRawPrompt, compileTemplate, listSkills, PromptName } from "@mythxengine/prompts";
 import type { BuildSystemPromptOptions, GamePhase } from "./system-prompt-types.js";
 
 async function loadPhasePrompt(phase: GamePhase): Promise<string | null> {
@@ -147,9 +147,24 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
     if (toneGuidance) pinned += "\n\n---\n\n" + toneGuidance;
   }
 
+  // Image-gen guidance migrated to a load-on-demand skill (#first
+  // adopter of the skills system). The agent calls `load_skill` with
+  // an entry from the skills index below when it's about to generate
+  // images. Same for any future skill — moving content out of the
+  // pinned slab keeps the prompt-cache tight without losing access.
+
   if (phase === "gameplay") {
-    const imageGenPrompt = await getRawPrompt(PromptName.ImageGeneration);
-    pinned += "\n\n---\n\n" + imageGenPrompt;
+    const skills = listSkills();
+    if (skills.length > 0) {
+      const skillsBlock = [
+        "## Available skills (load on demand)",
+        "",
+        "Call `load_skill({ name })` when the situation matches a skill's purpose. The skill body is markdown — read it and apply it on this turn. Skills are NOT pre-loaded; you only see them once you ask.",
+        "",
+        ...skills.map((s) => `- \`${s.name}\` — ${s.description}`),
+      ].join("\n");
+      pinned += "\n\n---\n\n" + skillsBlock;
+    }
   }
 
   // Assist mode template intentionally not loaded — its only behavioral

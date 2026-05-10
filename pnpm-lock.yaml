@@ -638,6 +638,9 @@ importers:
       '@mythxengine/engine':
         specifier: workspace:*
         version: link:../engine
+      '@mythxengine/prompts':
+        specifier: workspace:*
+        version: link:../prompts
       '@mythxengine/rulebook':
         specifier: workspace:*
         version: link:../rulebook
