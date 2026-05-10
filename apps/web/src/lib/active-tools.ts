@@ -67,8 +67,14 @@ const CORE_TOOLS = [
  */
 const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   exploration: [
-    // Scene
-    "frame_scene",
+    // `frame_scene` deliberately NOT here — it's restricted to the
+    // scene_framer subagent so scene transitions go through the
+    // focused worker. cc-2.18 coordinator pattern: workers have tools
+    // the coordinator doesn't, so dispatch is the only path. With
+    // frame_scene available to the orchestrator, dispatch_subagent
+    // had no economic reason to fire (live harness #527 confirmed:
+    // 0 dispatches across 57 turns). Dispatching now wins because
+    // it's the only way to render a scene card.
     // World expansion (session-scoped)
     "add_npc",
     // Encounters
@@ -147,8 +153,9 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   ],
 
   dialogue: [
-    // Scene
-    "frame_scene",
+    // `frame_scene` deliberately NOT here — see exploration phase
+    // comment. Dialogue scenes also flow through scene_framer
+    // dispatch.
     // World expansion (session-scoped)
     "add_npc",
     // NPC relationships
