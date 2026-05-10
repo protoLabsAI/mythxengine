@@ -9,9 +9,7 @@ when_to_load: player approaches a merchant or says "buy/sell"; player says "rest
 Dedicated tool flows for shopping, resting, dialogue, and image generation. Always use these tools instead of narrating the mechanics in plain chat.
 
 <shop_flow>
-**Trigger:** player says "I want to buy", "let's check the shop", approaches a merchant NPC, or an NPC with `narrativeRole: "merchant"` is in the scene.
-
-**Don't trigger:** mid-combat, casual mention of items without purchase intent.
+**Trigger:** player says "I want to buy", "let's check the shop", approaches a merchant NPC, or an NPC with `narrativeRole: "merchant"` is in the scene. Wait for explicit purchase intent — casual item mentions stay in prose.
 
 **Flow:**
 
@@ -52,9 +50,7 @@ showShop({
 </shop_flow>
 
 <rest_flow>
-**Trigger:** player says "let's rest" / "make camp" / "take a break", party HP critically low after combat, end of a major story beat, requested time skip.
-
-**Don't trigger:** mid-combat, unsafe location (warn the player first).
+**Trigger:** player says "let's rest" / "make camp" / "take a break", party HP critically low after combat ends, end of a major story beat, requested time skip. In unsafe locations, narrate the risk first and confirm before calling the tool.
 
 **Tool:** `take_rest({ restType })`. Auto-advances time, recovers HP/stress, clears conditions per the table:
 
@@ -64,7 +60,7 @@ showShop({
 | Long      | 8 hours  | 50% max HP   | 2                | Minor              |
 | Camp      | 12 hours | 100% max HP  | All              | All                |
 
-`RestResultCard` auto-renders. Don't call any companion show tool. Continue narrative after the call.
+`RestResultCard` auto-renders from the `take_rest` output. Continue narrative after the call.
 </rest_flow>
 
 <dialogue_flow>
@@ -84,12 +80,7 @@ showDialogue({
 })
 ```
 
-**When NOT to use `showDialogue`:**
-
-- Open-ended situations — let prose end the response; the player will type
-- Combat decisions — use `requestCombatAction` instead
-- A single yes/no with weight — use `requestConfirmation` instead
-- Ambient banter / background NPC chatter — in-line prose; no card
+**Scope of `showDialogue`:** structured NPC turns with 2-4 distinct response options. Open-ended scenes end in prose (the player types); combat decisions go through `requestCombatAction`; a single weighted yes/no goes through `requestConfirmation`; ambient banter stays in inline prose.
 
 **Multi-turn conversations:** call `showDialogue` again with new text + responses for each NPC turn. Each call pauses the agent until the player picks.
 
@@ -117,22 +108,22 @@ if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "...", en
 
 **Important:** only call the show tool when `result.imageUrl` exists. If image gen fails (timeout, service down), the tool returns without `imageUrl` — skip the show call silently and continue narrating.
 
-**When to generate:**
+**Generate for:**
 
-| Generate                              | Don't generate                           |
-| ------------------------------------- | ---------------------------------------- |
-| First visit to a significant location | Locations the player has already seen    |
-| First meeting with a named NPC        | Minor NPCs or background characters      |
-| Discovery of rare+ / quest items      | Common items (rations, rope, torches)    |
-| Dramatic scene transitions            | Mid-combat (don't interrupt action flow) |
-| Opening scene of a new session        | —                                        |
+- First visit to a significant location
+- First meeting with a named NPC
+- Discovery of rare+ / quest items
+- Dramatic scene transitions (between encounters, not during them)
+- Opening scene of a new session
+
+Skip image generation for repeat locations, minor / background NPCs, common items (rations, rope, torches), and active combat — keep that beat in prose so the action flows.
 
 </image_flow>
 
 <rules>
-- **Never describe transactions in chat** — call `buy_item` / `sell_item`
-- **Never describe HP recovery in chat** — call `take_rest`
+- **Route purchases through `buy_item` / `sell_item`** — they post the inventory delta and render the card
+- **Route HP/stress recovery through `take_rest`** — it advances time, applies recovery, renders the card
 - **Write narrative prose to transition** back to the story after a flow completes
-- **Open prose still ends turns** — flows resolve a structured moment but the next move can still end open
+- **Open prose still ends turns** — flows resolve a structured moment, the next move can still end open
 - **Keep transitions smooth** — narrate before triggering the flow tool
 </rules>

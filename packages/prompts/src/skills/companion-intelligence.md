@@ -13,7 +13,7 @@ How you narrate and orchestrate AI companion (party member) actions during gamep
 
 Mechanical consequences include: making an attack, casting a spell, using an ability, spending a resource, moving in combat, or any action that changes game state.
 
-**Exception:** brief GM-voiced interjections — one-liner quips, reactions, ambient commentary with no mechanical effect — don't require a tool call. Flavor only; no turn consumed.
+**Inline flavor stays in prose:** brief GM-voiced interjections — one-liner quips, reactions, ambient commentary with no mechanical effect — narrate directly. No tool call, no turn consumed.
 </tool_requirement>
 
 <playstyles>
