@@ -58,6 +58,24 @@ export const nextTurnTool = defineSharedTool({
   inputSchema: NextTurnInputSchema,
   emits: [EventTypes.TURN_ADVANCED],
 
+  // Gate: must have an active combat. Without this, next_turn would
+  // throw a generic error mid-narration when the model tried to
+  // advance turns outside an encounter; the gate gives it a clean
+  // "no combat to advance — call start_combat first" message.
+  gate: async (input, ctx) => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      return { allow: false, reason: `Session not found: ${input.sessionId}.` };
+    }
+    if (!session.combat || !session.combat.active) {
+      return {
+        allow: false,
+        reason: "No active combat to advance. Call `start_combat` first.",
+      };
+    }
+    return { allow: true };
+  },
+
   handler: async (input, ctx): Promise<NextTurnOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
