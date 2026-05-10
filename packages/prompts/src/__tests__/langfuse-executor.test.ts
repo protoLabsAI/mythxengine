@@ -67,17 +67,13 @@ describe("getAvailablePrompts", () => {
     expect(prompts).toContain("RPG MCP Assist Mode");
     // Scene pacing (auto-pacing)
     expect(prompts).toContain("RPG MCP Scene Pacing");
-    // Image generation prompt
-    expect(prompts).toContain("RPG MCP Image Generation");
-    // AI player response and player interaction guidelines
+    // AI player response (Image Generation, Player Interaction, Engine
+    // Flows, Companion Intelligence migrated to the skills system —
+    // see packages/prompts/src/skills/)
     expect(prompts).toContain("RPG MCP AI Player Response");
-    expect(prompts).toContain("RPG MCP Player Interaction");
-    // Engine-driven flows
-    expect(prompts).toContain("RPG MCP Engine Flows");
-    // Auto-mode and companion intelligence
+    // Auto-mode
     expect(prompts).toContain("RPG MCP Auto Mode");
-    expect(prompts).toContain("RPG MCP Companion Intelligence");
-    expect(prompts.length).toBe(28);
+    expect(prompts.length).toBe(24);
   });
 });
 
