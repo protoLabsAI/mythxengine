@@ -132,10 +132,11 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
     // playbook out of the always-loaded pinned slab.
   }
 
-  if (phase === "gameplay") {
-    const companionIntelligencePrompt = await getRawPrompt(PromptName.CompanionIntelligence);
-    pinned += "\n\n---\n\n" + companionIntelligencePrompt;
-  }
+  // companion-intelligence guidance migrated to a load-on-demand
+  // skill — solo-no-companion sessions don't need it. The agent
+  // calls `load_skill({ name: "companion-intelligence" })` when its
+  // party roster includes AI companions or it's about to resolve a
+  // companion-driven action.
 
   if (phase === "gameplay" && opts.playMode === "auto") {
     // No PromptName enum entry for Auto Mode yet — keep the raw string until
