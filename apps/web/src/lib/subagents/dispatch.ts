@@ -145,15 +145,18 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
         };
       } catch (err) {
         // Subagent failures should not break the parent turn —
-        // surface the reason so the orchestrator can fall back to
-        // direct narration. Mirrors the cc-2.18 pattern of returning
-        // structured errors instead of throwing across coordinator
-        // boundaries.
-        const message = err instanceof Error ? err.message : String(err);
+        // surface a sanitized reason so the orchestrator can fall
+        // back to direct narration. Full detail (provider error
+        // messages, stack traces) goes to server logs only —
+        // returning the raw err.message to the LLM tool result risks
+        // leaking provider internals into the model-visible context
+        // (and from there, potentially into narration).
+        const detail = err instanceof Error ? err.message : String(err);
+        console.error("[dispatch_subagent] execution failed", { persona, error: detail });
         return {
           status: "denied",
           persona,
-          reason: `Subagent dispatch failed: ${message}`,
+          reason: `Subagent dispatch failed for persona "${persona}". Continue narrating directly.`,
         };
       }
     },
