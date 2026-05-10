@@ -232,7 +232,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       "**Reach for it when:**",
       '- A villain monologue, charged confrontation, emotional beat, or major NPC revelation is landing → `dispatch_subagent({ persona: "npc_dialogue", brief })`',
       "- A boss's combat turn, a wounded companion's defensive choice, or any single combatant deserving tactical thought → `dispatch_subagent({ persona: \"combat_runner\", brief })`",
-      '- The party transitions to a new location and the scene wants a cinematic open → `dispatch_subagent({ persona: "scene_framer", brief })`',
+      '- **Scene transitions are subagent-only**: you do not have `frame_scene`. When the party arrives somewhere new (or a scene needs a cinematic re-open), `dispatch_subagent({ persona: "scene_framer", brief })` is the only way to render the scene card.',
       "",
       "**Don't dispatch for:**",
       "- Generic NPC chatter, transit narration, or any beat you'd handle in 1-2 sentences",
