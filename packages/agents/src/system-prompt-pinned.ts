@@ -126,8 +126,10 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
     const playerInteractionPrompt = await getRawPrompt(PromptName.PlayerInteraction);
     pinned += "\n\n---\n\n" + playerInteractionPrompt;
 
-    const engineFlowsPrompt = await getRawPrompt(PromptName.EngineFlows);
-    pinned += "\n\n---\n\n" + engineFlowsPrompt;
+    // engine-flows guidance migrated to a load-on-demand skill — the
+    // agent calls `load_skill({ name: "engine-flows" })` when triggering
+    // shop / rest / dialogue / image flows. Keeps ~132 LOC of episodic
+    // playbook out of the always-loaded pinned slab.
   }
 
   if (phase === "gameplay") {
