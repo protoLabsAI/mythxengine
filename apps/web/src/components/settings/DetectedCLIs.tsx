@@ -42,16 +42,6 @@ export interface CodexCliStatus {
   method: CodexAuthMethod;
 }
 
-export type GeminiAuthMethod = "oauth" | "api_key" | "none";
-
-export interface GeminiCliStatus {
-  installed: boolean;
-  version: string | null;
-  path: string | null;
-  authenticated: boolean;
-  method: GeminiAuthMethod;
-}
-
 type ProbeState<T> =
   | { kind: "loading" }
   | { kind: "error"; message: string }
@@ -76,8 +66,6 @@ const CLAUDE_LOGIN_CMD = "claude login";
 const CLAUDE_INSTALL_URL = "https://docs.claude.com/en/docs/claude-code/quickstart";
 const CODEX_LOGIN_CMD = "codex login";
 const CODEX_INSTALL_URL = "https://github.com/openai/codex";
-const GEMINI_LOGIN_CMD = "gemini";
-const GEMINI_INSTALL_URL = "https://github.com/google-gemini/gemini-cli";
 
 /**
  * Generic probe hook — fetches `path`, sets a discriminated-union
@@ -112,7 +100,6 @@ function useStatusProbe<T>(path: string): ProbeState<T> {
 export function DetectedCLIs({ connections, onCreate, className }: DetectedCLIsProps) {
   const claude = useStatusProbe<ClaudeCliStatus>("/api/connections/cli/claude/status");
   const codex = useStatusProbe<CodexCliStatus>("/api/connections/cli/codex/status");
-  const gemini = useStatusProbe<GeminiCliStatus>("/api/connections/cli/gemini/status");
 
   const claudeOAuthAlreadySaved = connections.some(
     (c) => c.kind === "anthropic-oauth" && (c.oauthSource === "claude-cli" || !c.oauthSource)
@@ -125,7 +112,6 @@ export function DetectedCLIs({ connections, onCreate, className }: DetectedCLIsP
       </div>
       <ClaudeRow state={claude} alreadyConnected={claudeOAuthAlreadySaved} onCreate={onCreate} />
       <CodexRow state={codex} />
-      <GeminiRow state={gemini} />
     </div>
   );
 }
@@ -316,84 +302,6 @@ function CodexRow({ state }: { state: ProbeState<CodexCliStatus> }) {
     <Row
       icon="🟢"
       name="Codex"
-      status={`v${version ?? "?"} · ${methodLabel}`}
-      action={
-        <span className="font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)] uppercase tracking-wider">
-          Adapter coming soon
-        </span>
-      }
-    />
-  );
-}
-
-function GeminiRow({ state }: { state: ProbeState<GeminiCliStatus> }) {
-  const handleCopy = React.useCallback(() => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(GEMINI_LOGIN_CMD).catch(() => {});
-    }
-  }, []);
-
-  if (state.kind === "loading") {
-    return <Row icon="🟣" name="Gemini" status="checking…" subdued />;
-  }
-  if (state.kind === "error") {
-    return <Row icon="🟣" name="Gemini" status={`probe failed: ${state.message}`} subdued />;
-  }
-
-  const { installed, authenticated, version, method } = state.status;
-
-  if (!installed) {
-    return (
-      <Row
-        icon="🟣"
-        name="Gemini"
-        status="not installed"
-        subdued
-        action={
-          <a
-            href={GEMINI_INSTALL_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="font-pixel text-[length:var(--typo-label)] underline text-[var(--primary)] hover:text-[var(--accent)]"
-          >
-            install →
-          </a>
-        }
-      />
-    );
-  }
-
-  if (!authenticated) {
-    return (
-      <Row
-        icon="🟣"
-        name="Gemini"
-        status={`installed (v${version ?? "?"}) — not signed in`}
-        subdued
-        action={
-          <div className="flex items-center gap-1">
-            <code className="font-mono text-[length:var(--typo-label)] px-1.5 py-0.5 bg-[var(--surface-elevated)] border border-[var(--foreground-muted)]/30">
-              {GEMINI_LOGIN_CMD}
-            </code>
-            <Button size="sm" variant="secondary" pixelFont onClick={handleCopy}>
-              Copy
-            </Button>
-          </div>
-        }
-      />
-    );
-  }
-
-  // installed + authenticated — adapter (OAuth → Code Assist /
-  // Gemini for Workspace endpoint) lands in a follow-up PR. Mirror
-  // ClaudeRow's connect path once that ships.
-  const methodLabel =
-    method === "oauth" ? "via Google account" : method === "api_key" ? "via $GEMINI_API_KEY" : "";
-
-  return (
-    <Row
-      icon="🟣"
-      name="Gemini"
       status={`v${version ?? "?"} · ${methodLabel}`}
       action={
         <span className="font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)] uppercase tracking-wider">
