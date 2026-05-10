@@ -12,6 +12,7 @@ import {
   type CharacterInventory,
 } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 export const SellItemInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -49,6 +50,9 @@ export const sellItemTool = defineSharedTool({
     "Sell an item from the character's inventory for gold. Default sell price is 50% of item value.",
   inputSchema: SellItemInputSchema,
   emits: [EventTypes.ITEM_SOLD, EventTypes.GOLD_CHANGED],
+
+  // Gate: engine-flows skill required (same flow as buy_item).
+  gate: requireSkill("engine-flows"),
 
   handler: async (input, ctx): Promise<SellItemOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

@@ -11,6 +11,7 @@ import {
   type CharacterInventory,
 } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 /**
  * Input schema for modify_gold
@@ -45,6 +46,10 @@ export const modifyGoldTool = defineSharedTool({
     "Add or subtract gold from a character's inventory. Use positive amount to add, negative to subtract. Requires itemized inventory mode.",
   inputSchema: ModifyGoldInputSchema,
   emits: [EventTypes.GOLD_CHANGED],
+
+  // Gate: engine-flows skill required — gold modifications are part
+  // of the documented shop / reward flow.
+  gate: requireSkill("engine-flows"),
 
   handler: async (input, ctx): Promise<ModifyGoldOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

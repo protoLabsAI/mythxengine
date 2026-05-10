@@ -218,7 +218,17 @@ export async function POST(req: Request) {
     // generation, dispatch_subagent's inner generateText, fetches to
     // remote models) can honor a stop-button click without waiting
     // out their full work. cc-2.18 pattern #5.
-    const toolContext = { ...createSqliteToolContext(), abortSignal: req.signal };
+    //
+    // `loadedSkills` is a live Set we populate from history below
+    // (after modelMessages is built). Skill-prerequisite gates read
+    // it via `requireSkill(name)`; load_skill's postTool hook mutates
+    // it in place so within-turn retries succeed in the same multi-
+    // step loop. cc-2.18 pattern: load_skill is load-bearing.
+    const toolContext = {
+      ...createSqliteToolContext(),
+      abortSignal: req.signal,
+      loadedSkills: new Set<string>(),
+    };
 
     // Fetch session once and reuse for phase / tool-phase / playMode reads.
     // Was previously fetched 2-3 times in this route body.
@@ -553,6 +563,24 @@ export async function POST(req: Request) {
     // DefaultChatTransport sends UIMessage format (with parts, id, etc.) but
     // streamText expects ModelMessage format (with content as string/array).
     const modelMessages = await convertToModelMessages(filteredUIMessages, { tools });
+
+    // Populate the loadedSkills Set from history: any prior
+    // `load_skill` tool call in this session has the skill "loaded"
+    // from the agent's POV. Gates downstream read this set via
+    // `requireSkill(name)` and refuse if the skill isn't in it. The
+    // postTool on `load_skill` keeps the set fresh within the current
+    // turn's multi-step loop. cc-2.18 pattern: skill loading is
+    // load-bearing for skill-prerequisite tools.
+    for (const msg of modelMessages) {
+      if (msg.role !== "assistant" || !Array.isArray(msg.content)) continue;
+      for (const block of msg.content as Array<Record<string, unknown>>) {
+        if (block.type !== "tool_use" && block.type !== "tool-call") continue;
+        const name = (block.toolName ?? block.name) as string | undefined;
+        if (name !== "load_skill") continue;
+        const input = block.input as { name?: string } | undefined;
+        if (input?.name) toolContext.loadedSkills.add(input.name);
+      }
+    }
 
     // Sanitize tool_use blocks: Anthropic requires input to be a valid dictionary.
     // Corrupted or null inputs from saved messages cause 400 errors.

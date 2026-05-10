@@ -11,6 +11,7 @@ import { advanceGameTime, recoverStress, type RulesContext } from "@mythxengine/
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 export const TakeRestInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -106,12 +107,17 @@ export const takeRestTool = defineSharedTool({
   inputSchema: TakeRestInputSchema,
   emits: [EventTypes.PARTY_RESTED, EventTypes.CHARACTER_UPDATED],
 
-  // Gate: refuse to rest mid-combat. Resting recovers HP/stress and
-  // advances game time — both nonsense (and abusable) if an
-  // encounter is still resolving. The orchestrator should
-  // `end_combat` first if the fight is genuinely over, OR keep
-  // resolving turns if it isn't.
+  // Gate: composed — engine-flows skill prerequisite first, then the
+  // mid-combat check. Order matters: the skill body documents the
+  // rest mechanics (durations, recovery percentages, when each rest
+  // type fits), so the model gets that context BEFORE being told
+  // about the combat-active situational rule. cc-2.18 pattern: make
+  // skill loading load-bearing; let the existing situational gate
+  // enforce game-mechanic invariants.
   gate: async (input, ctx) => {
+    const skillCheck = requireSkill("engine-flows")(input, ctx);
+    if (!skillCheck.allow) return skillCheck;
+
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       return { allow: false, reason: `Session not found: ${input.sessionId}.` };
