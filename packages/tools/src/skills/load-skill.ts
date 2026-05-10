@@ -31,6 +31,13 @@ import { getSkill, listSkills } from "@mythxengine/prompts";
  * skill-loading concept and would be blocked forever.
  */
 export function requireSkill(skillName: string) {
+  // Fail fast at gate creation if the skill name is misconfigured —
+  // otherwise the agent enters an impossible denial loop (load_skill
+  // would throw, the gate never satisfies, the turn dead-ends).
+  // `getSkill` throws with a "Skill not found: ... Available: ..."
+  // message that's actionable in dev. CodeRabbit on #531.
+  getSkill(skillName);
+
   return (_input: unknown, ctx: ToolContext): GateResult => {
     if (!ctx.loadedSkills) return { allow: true };
     if (ctx.loadedSkills.has(skillName)) return { allow: true };

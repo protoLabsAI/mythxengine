@@ -564,21 +564,44 @@ export async function POST(req: Request) {
     // streamText expects ModelMessage format (with content as string/array).
     const modelMessages = await convertToModelMessages(filteredUIMessages, { tools });
 
-    // Populate the loadedSkills Set from history: any prior
-    // `load_skill` tool call in this session has the skill "loaded"
-    // from the agent's POV. Gates downstream read this set via
-    // `requireSkill(name)` and refuse if the skill isn't in it. The
-    // postTool on `load_skill` keeps the set fresh within the current
-    // turn's multi-step loop. cc-2.18 pattern: skill loading is
-    // load-bearing for skill-prerequisite tools.
+    // Populate the loadedSkills Set from history. Two-pass walk:
+    //   1. Index every assistant `load_skill` tool_use by toolCallId
+    //      → skillName
+    //   2. Walk tool-result blocks; for each matching call id whose
+    //      result didn't fail or get denied, mark the skill loaded.
+    //
+    // Why both passes: a tool_use without a successful tool-result
+    // means the call errored/was denied/never returned — counting it
+    // as loaded would let `requireSkill` pass on history alone and
+    // bypass the prerequisite (CodeRabbit Major on #531). Gates
+    // downstream read this set via `requireSkill(name)`; load_skill's
+    // postTool keeps it fresh within the current turn's loop.
+    const pendingSkillLoads = new Map<string, string>();
     for (const msg of modelMessages) {
       if (msg.role !== "assistant" || !Array.isArray(msg.content)) continue;
       for (const block of msg.content as Array<Record<string, unknown>>) {
         if (block.type !== "tool_use" && block.type !== "tool-call") continue;
         const name = (block.toolName ?? block.name) as string | undefined;
         if (name !== "load_skill") continue;
+        const callId = (block.toolCallId ?? block.tool_use_id ?? block.id) as string | undefined;
         const input = block.input as { name?: string } | undefined;
-        if (input?.name) toolContext.loadedSkills.add(input.name);
+        if (callId && input?.name) pendingSkillLoads.set(callId, input.name);
+      }
+    }
+    for (const msg of modelMessages) {
+      if (msg.role !== "tool" || !Array.isArray(msg.content)) continue;
+      for (const block of msg.content as Array<Record<string, unknown>>) {
+        if (block.type !== "tool-result" && block.type !== "tool_result") continue;
+        const callId = (block.toolCallId ?? block.tool_use_id ?? block.id) as string | undefined;
+        if (!callId) continue;
+        const skillName = pendingSkillLoads.get(callId);
+        if (!skillName) continue;
+        const output = block.output as Record<string, unknown> | undefined;
+        const failed =
+          output?.type === "error-text" ||
+          output?.status === "error" ||
+          output?.status === "denied";
+        if (!failed) toolContext.loadedSkills.add(skillName);
       }
     }
 
