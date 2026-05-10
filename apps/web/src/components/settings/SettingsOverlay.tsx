@@ -444,12 +444,6 @@ function ConnectionsTabContainer() {
         onEdit={handleEdit}
         onDelete={handleDelete}
         onTest={handleTest}
-        onCreate={(connection) => {
-          // One-click subscription connect from DetectedCLIs.
-          // Append directly without going through the modal — the
-          // Connection is fully formed (just kind + oauthSource).
-          setConnections([...llm.connections, connection]);
-        }}
       />
       <AddConnectionModal
         open={modalOpen}

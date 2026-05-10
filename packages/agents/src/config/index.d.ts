@@ -258,16 +258,3 @@ export declare function loadConnectionsConfig(): ConnectionsConfig | null;
 export declare function saveConnectionsConfig(config: ConnectionsConfig): void;
 export declare function resetConnectionsCache(): void;
 export declare function resetOAuthTokenCache(): void;
-
-/**
- * Boolean snapshot of which Anthropic OAuth sources currently hold a usable
- * token, returned WITHOUT the token itself. Used by the
- * `/api/connections/cli/claude/status` detection endpoint and the first-run
- * onboarding wizard.
- */
-export interface AnthropicOAuthSourceProbe {
-  credentialsFile: boolean;
-  keychain: boolean;
-}
-
-export declare function probeAnthropicOAuthSources(): AnthropicOAuthSourceProbe;
