@@ -237,3 +237,113 @@ Every LLM call is wrapped in a Langfuse callback handler when
 follow the pattern `world-gen:<step>` (`world-gen:seed`,
 `world-gen:archetypes`, etc.). Seed retries are tagged with
 `metadata.attempt`.
+
+## Agent-Flow Lock-In (cc-2.18 patterns)
+
+The chat-side agent loop adopts four patterns extracted from the
+leaked Claude Code 2.18 source. Each pattern sits at a different
+seam of the request lifecycle; together they make the orchestrator
+loop feel less like a single black-box `streamText` call and more
+like a structured pipeline with named hookpoints.
+
+### Skills (load on demand)
+
+Domain-specific guidance fragments live at
+`packages/prompts/src/skills/<name>.md` with frontmatter (`name`,
+`description`, `when_to_load`). The orchestrator's pinned slab
+emits a one-line index per skill — the agent reads the index and
+calls `load_skill({ name })` to pull a body when the situation
+matches its purpose.
+
+Currently shipped: `image-generation`, `engine-flows`,
+`companion-intelligence`, `player-interaction`. Cumulative ~327 LOC
+/ ~3.5K tokens off the always-loaded pinned slab per gameplay turn,
+with no loss of access to the underlying guidance.
+
+Loader: `getSkill(name)` / `listSkills()` in
+`@mythxengine/prompts`. Tool: `load_skill` from
+`@mythxengine/tools`.
+
+### Tool lifecycle (gate → preTool → handler → postTool)
+
+`apps/web/src/lib/tool-adapter.ts` (the AI SDK adapter) now runs
+each tool through:
+
+```
+schema validation → gate → preTool → handler → postTool transform
+```
+
+- **`gate`** — pre-execution permission check. Returns
+  `{ allow: false, reason }` to short-circuit with a structured
+  denial the LLM reads as `{ status: "denied", reason }`. Used to
+  enforce game-mechanic invariants (e.g. `attack` requires combat
+  active, `take_rest` requires combat NOT active). Mirror of
+  cc-2.18 `wrappedCanUseTool` in `QueryEngine.ts:244-271`.
+- **`preTool`** / **`postTool`** — observation + transform hooks
+  for cross-domain reactions (cc-2.18 `Tool.ts:476-481` observer
+  chain). Foundation only today; no concrete adopters live in the
+  codebase yet (existing tools emit their own audit events through
+  the event bus).
+
+Hooks are wrapped in try/catch in the adapter — a buggy hook can't
+break the tool. Errors log a warning and the handler result passes
+through unchanged.
+
+### Subagent dispatch
+
+`apps/web/src/lib/subagents/` ships a `dispatch_subagent` tool that
+spawns a focused worker with:
+
+1. A narrowed tool subset (per-persona `toolNames`)
+2. A persona-specific system prompt slice (much smaller than the
+   orchestrator's pinned slab)
+3. A short `stepCap` (workers resolve one beat)
+
+The dispatcher uses `generateText` (non-streaming) and shares the
+parent's `ToolContext` so subagent tool calls land in the same
+session storage / event bus / turn-id grouping. A per-turn budget
+(3 dispatches / chat request) prevents cost runaway.
+
+Three personas ship today:
+
+- `npc_dialogue` — voices a single NPC with a sharper, more
+  characterful line than the orchestrator's broad narration.
+- `combat_runner` — resolves one combat beat (read state, pick best
+  action, execute, narrate briefly).
+- `scene_framer` — produces a cinematic scene transition card for
+  mid-narration hand-offs.
+
+Adding a persona: one entry in
+`apps/web/src/lib/subagents/personas.ts`. Recovers part of the
+COORDINATOR / DEEP_ROLEPLAY split that got removed when chat moved
+off LangGraph onto streamText. Mirror of cc-2.18
+`coordinator/coordinatorMode.ts:111-369`.
+
+### Typed termination envelope
+
+`/api/chat` emits paired `CHAT_TURN_STARTED` ↔ `CHAT_TURN_FINISHED`
+events on the bus. The finished event carries a structured
+discriminator:
+
+- `outcome: "success" | "step_cap" | "error"`
+- `finishReason` (the AI SDK's reason — `stop` / `tool-calls` /
+  `length` / etc.)
+- `errorKind: "credential" | "provider"` on the error path
+- `phase: "setup"` when the turn dies before `streamText()` returns
+
+Subscribers (story-page generator, training sink, future
+automation) can react to specific outcomes instead of polling. The
+chat route's outer catch emits a synthetic finish on the
+synchronous-throw path, so subscribers always see one
+`CHAT_TURN_FINISHED` per `CHAT_TURN_STARTED` — invariant the act-
+active POST endpoint can rely on. Mirror of cc-2.18
+`QueryEngine.ts:842-1117`.
+
+### Parked
+
+cc-2.18's `interruptBehavior` (per-tool cancellation policy) is on
+file but not implemented — the chat route currently has no
+`AbortController` plumbing, so adding the field without wiring it
+end-to-end would leave dead code. Picking this up requires building
+the cancellation infrastructure first; defer until a concrete
+cancellation use case lands (e.g. a "stop generation" button).
