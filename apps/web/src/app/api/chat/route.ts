@@ -170,6 +170,24 @@ async function getWorldSummary(
 }
 
 export async function POST(req: Request) {
+  // Outer-scope refs for the synthetic CHAT_TURN_FINISHED safety net.
+  // Set inside the try block once we know the training-turn id and
+  // channel. Read in the outer catch so a synchronous throw between
+  // CHAT_TURN_STARTED and the streamText callbacks still emits a
+  // paired close (cc-2.18 finding from CodeRabbit on #514).
+  let pendingFinish: {
+    turnId: string;
+    sessionId: string;
+    stateChannel: string;
+    emitted: boolean;
+    /**
+     * The OTel chat-turn span. Hoisted so the outer catch can close
+     * it on the synchronous-throw path. Without this the trace stays
+     * open ("stuck open" in Langfuse) for exactly the failure mode
+     * this safety net is meant to harden.
+     */
+    span: Parameters<typeof endChatTurnSpan>[0] | null;
+  } | null = null;
   try {
     const body = await req.json();
     const {
@@ -776,6 +794,19 @@ export async function POST(req: Request) {
     // "tool-calls" AND steps.length === STEP_CAP, the agent ran out
     // of budget rather than wrapping up cleanly.
     const STEP_CAP = 50;
+    // Pairing context for CHAT_TURN_STARTED → CHAT_TURN_FINISHED.
+    // The success path in onFinish / error path in onError flips
+    // `emitted = true`; if neither fires (streamText() construction
+    // or response creation threw synchronously), the outer catch
+    // reads `pendingFinish` and emits a synthetic finish, so
+    // subscribers always see a paired close.
+    pendingFinish = {
+      turnId: trainingTurnId,
+      sessionId,
+      stateChannel,
+      emitted: false,
+      span: turnSpan.span,
+    };
     const result = turnSpan.runInContext(() =>
       streamText({
         model,
@@ -884,8 +915,15 @@ export async function POST(req: Request) {
             "chat.turn_outcome": turnOutcome,
           });
           endChatTurnSpan(turnSpan.span, "ok");
+          // Publish CHAT_STREAM_COMPLETE and CHAT_TURN_FINISHED in
+          // SEPARATE try blocks. If the stream-complete publish ever
+          // throws (transport error, malformed event, etc.), the
+          // turn-finished pair-closure must still fire — otherwise
+          // subscribers see an unpaired started event and the
+          // synthetic-finish safety net can't tell whether to
+          // emit on the throw path. CodeRabbit on #516.
+          const eventBus = getEventBus();
           try {
-            const eventBus = getEventBus();
             eventBus.publish(chatChannel, {
               id: `stream-complete-${Date.now()}`,
               type: "CHAT_STREAM_COMPLETE",
@@ -895,6 +933,10 @@ export async function POST(req: Request) {
               sessionId,
               payload: {},
             });
+          } catch {
+            // non-fatal — clients re-render on the next chat-turn-started
+          }
+          try {
             // Typed termination envelope (cc-2.18 pattern #4). Pair-
             // closure for CHAT_TURN_STARTED with structured outcome
             // so subscribers (story-page generator, training sink,
@@ -916,8 +958,11 @@ export async function POST(req: Request) {
                 toolsUsed: toolNames,
               },
             });
+            if (pendingFinish) pendingFinish.emitted = true;
           } catch {
-            // non-fatal
+            // non-fatal — synthetic-finish in the outer catch covers
+            // the case where the bus is unreachable; pendingFinish
+            // stays unset so it'll fire there.
           }
 
           // Training-corpus emit — concatenate the assistant-text from
@@ -991,6 +1036,7 @@ export async function POST(req: Request) {
                 errorMessage,
               },
             });
+            if (pendingFinish) pendingFinish.emitted = true;
           } catch {
             // non-fatal — the span is already closed and the HTTP
             // error response carries the user-facing failure.
@@ -1027,6 +1073,49 @@ export async function POST(req: Request) {
     // Map any provider's missing-credential error to 503 so the client can
     // prompt the user to add a Connection. See credential-error.ts.
     const status = isCredentialResolutionError(message) ? 503 : 500;
+
+    // Synthetic CHAT_TURN_FINISHED for the synchronous-throw path
+    // (streamText() construction or response creation threw before
+    // any callback fired). Without this, CHAT_TURN_STARTED would
+    // never be paired and subscribers would see an orphan event;
+    // the OTel span would stay open in Langfuse for the same path.
+    if (pendingFinish && !pendingFinish.emitted) {
+      try {
+        const errorKind = isCredentialResolutionError(message) ? "credential" : "provider";
+        const eventBus = getEventBus();
+        eventBus.publish(pendingFinish.stateChannel, {
+          id: `chat-turn-finished-${pendingFinish.turnId}-${Date.now()}`,
+          type: EventTypes.CHAT_TURN_FINISHED,
+          channel: pendingFinish.stateChannel,
+          timestamp: Date.now(),
+          source: { type: "server" },
+          sessionId: pendingFinish.sessionId,
+          meta: { causedBy: pendingFinish.turnId },
+          payload: {
+            turnId: pendingFinish.turnId,
+            outcome: "error",
+            errorKind,
+            errorMessage: message,
+            phase: "setup",
+          },
+        });
+        pendingFinish.emitted = true;
+      } catch {
+        // non-fatal — the user-facing 5xx response below carries
+        // the failure regardless of bus emit success.
+      }
+      // Close the OTel span on the synchronous-throw path so the
+      // trace doesn't stay open in Langfuse. Same try/catch posture
+      // as the bus emit — failing to close is non-fatal at the
+      // request level, and we already have the user-facing 5xx.
+      if (pendingFinish.span) {
+        try {
+          endChatTurnSpan(pendingFinish.span, error instanceof Error ? error : new Error(message));
+        } catch {
+          // non-fatal
+        }
+      }
+    }
 
     return new Response(JSON.stringify({ error: message }), {
       status,
