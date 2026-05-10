@@ -213,8 +213,12 @@ export async function POST(req: Request) {
       });
     }
 
-    // Build tool context with SQLite backend
-    const toolContext = createSqliteToolContext();
+    // Build tool context with SQLite backend. Forward the request's
+    // abort signal so tools that do their own long work (image
+    // generation, dispatch_subagent's inner generateText, fetches to
+    // remote models) can honor a stop-button click without waiting
+    // out their full work. cc-2.18 pattern #5.
+    const toolContext = { ...createSqliteToolContext(), abortSignal: req.signal };
 
     // Fetch session once and reuse for phase / tool-phase / playMode reads.
     // Was previously fetched 2-3 times in this route body.
@@ -814,6 +818,12 @@ export async function POST(req: Request) {
         messages: modelMessages,
         tools,
         stopWhen: stepCountIs(STEP_CAP),
+        // Forward the request's abort signal so the chat UI's stop
+        // button (useChat's `stop()`) actually halts the orchestrator
+        // mid-step instead of letting it run out the full step cap.
+        // The signal also reaches every tool via `ctx.abortSignal`.
+        // cc-2.18 pattern #5.
+        abortSignal: req.signal,
         ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
         onChunk: ({ chunk }) => {
           // Broadcast stream chunks to all connected clients (joiners render in real-time)

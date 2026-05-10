@@ -130,6 +130,11 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
           messages: [{ role: "user", content: brief }],
           tools: subToolSet,
           stopWhen: stepCountIs(config.stepCap),
+          // Inherit the parent request's abort signal so a stop-button
+          // click cancels the subagent's sub-loop too. Without this,
+          // a dispatched subagent could keep running its 5-8 steps
+          // after the user has already aborted.
+          ...(ctx.abortSignal ? { abortSignal: ctx.abortSignal } : {}),
         });
 
         const toolsUsed = result.steps.flatMap(
