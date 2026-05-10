@@ -907,8 +907,15 @@ export async function POST(req: Request) {
             "chat.turn_outcome": turnOutcome,
           });
           endChatTurnSpan(turnSpan.span, "ok");
+          // Publish CHAT_STREAM_COMPLETE and CHAT_TURN_FINISHED in
+          // SEPARATE try blocks. If the stream-complete publish ever
+          // throws (transport error, malformed event, etc.), the
+          // turn-finished pair-closure must still fire — otherwise
+          // subscribers see an unpaired started event and the
+          // synthetic-finish safety net can't tell whether to
+          // emit on the throw path. CodeRabbit on #516.
+          const eventBus = getEventBus();
           try {
-            const eventBus = getEventBus();
             eventBus.publish(chatChannel, {
               id: `stream-complete-${Date.now()}`,
               type: "CHAT_STREAM_COMPLETE",
@@ -918,6 +925,10 @@ export async function POST(req: Request) {
               sessionId,
               payload: {},
             });
+          } catch {
+            // non-fatal — clients re-render on the next chat-turn-started
+          }
+          try {
             // Typed termination envelope (cc-2.18 pattern #4). Pair-
             // closure for CHAT_TURN_STARTED with structured outcome
             // so subscribers (story-page generator, training sink,
@@ -941,7 +952,9 @@ export async function POST(req: Request) {
             });
             if (pendingFinish) pendingFinish.emitted = true;
           } catch {
-            // non-fatal
+            // non-fatal — synthetic-finish in the outer catch covers
+            // the case where the bus is unreachable; pendingFinish
+            // stays unset so it'll fire there.
           }
 
           // Training-corpus emit — concatenate the assistant-text from
