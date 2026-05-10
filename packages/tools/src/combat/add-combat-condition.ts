@@ -111,6 +111,32 @@ export const addCombatConditionTool = defineSharedTool({
   inputSchema: AddCombatConditionInputSchema,
   emits: [EventTypes.CONDITION_APPLIED, EventTypes.CHARACTER_UPDATED],
 
+  // Gate: combat must be active and target must be in turnOrder.
+  // Conditions can be applied outside combat via narrative-level
+  // tools (e.g. `update_character`); add_combat_condition is the
+  // mid-encounter mutation path and shouldn't fire when combat
+  // isn't running.
+  gate: async (input, ctx) => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      return { allow: false, reason: `Session not found: ${input.sessionId}.` };
+    }
+    if (!session.combat || !session.combat.active) {
+      return {
+        allow: false,
+        reason:
+          "No active combat. Use `update_character` for narrative-level conditions outside an encounter, or `start_combat` first.",
+      };
+    }
+    if (!new Set(session.combat.turnOrder).has(input.targetId)) {
+      return {
+        allow: false,
+        reason: `Target "${input.targetId}" is not in the active combat's turn order.`,
+      };
+    }
+    return { allow: true };
+  },
+
   handler: async (input, ctx): Promise<AddCombatConditionOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
