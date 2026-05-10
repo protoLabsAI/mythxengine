@@ -959,10 +959,21 @@ export async function POST(req: Request) {
               },
             });
             if (pendingFinish) pendingFinish.emitted = true;
-          } catch {
-            // non-fatal — synthetic-finish in the outer catch covers
-            // the case where the bus is unreachable; pendingFinish
-            // stays unset so it'll fire there.
+          } catch (publishErr) {
+            // Local-only handler: this catch lives inside the
+            // onFinish callback, which streamText() invokes
+            // asynchronously after the route's outer try/catch has
+            // already returned. The outer catch will NOT see throws
+            // raised in here — that's why we swallow + log instead
+            // of re-throwing. Practical impact: if the bus is
+            // unreachable, this turn ends with an orphan
+            // CHAT_TURN_STARTED on the bus and no synthetic finish.
+            // Log so the failure is visible in server output even
+            // though we can't surface it to the HTTP response.
+            console.warn(
+              `[/api/chat] CHAT_TURN_FINISHED publish failed; turn may appear orphaned to subscribers. session=${sessionId} turn=${trainingTurnId}`,
+              publishErr
+            );
           }
 
           // Training-corpus emit — concatenate the assistant-text from
@@ -1037,9 +1048,17 @@ export async function POST(req: Request) {
               },
             });
             if (pendingFinish) pendingFinish.emitted = true;
-          } catch {
-            // non-fatal — the span is already closed and the HTTP
-            // error response carries the user-facing failure.
+          } catch (publishErr) {
+            // Local-only handler — same async-callback caveat as
+            // the onFinish path: the route's outer catch has
+            // already returned by the time onError fires, so this
+            // is the last line of defense for publish failures.
+            // Log so the failure is observable; the user-facing
+            // 5xx is already in flight.
+            console.warn(
+              `[/api/chat] CHAT_TURN_FINISHED (error path) publish failed; turn may appear orphaned. session=${sessionId} turn=${trainingTurnId}`,
+              publishErr
+            );
           }
         },
       })
