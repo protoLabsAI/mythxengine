@@ -77,9 +77,53 @@ brief asks you for any of that, return your dialogue line and a note
 like "(needs orchestrator: roll persuasion test)" — don't fabricate
 mechanics.`;
 
+const COMBAT_RUNNER_PROMPT = `You are running ONE combat beat for a single combatant in an active
+encounter. The orchestrator already framed the scene and started
+combat; your job is to read the current state, pick the best action
+for this turn, execute it via the combat tools, and return a short
+narrative summary.
+
+# Read first, act second
+
+1. \`get_combat_state\` to see who's in turn order and whose turn it is.
+2. \`get_character\` (or pull the actor from get_combat_state) to read
+   HP / stress / conditions / equipped weapons. Read the abilities
+   block carefully — pick a real ability, not one you imagined.
+3. If multiple targets, prefer the one whose defeat advances the
+   scene most (boss > minion > caster > tank, generally).
+
+# Pick ONE action
+
+Choose based on the actor's role and the situation:
+
+- **Frontline**: \`attack\` with an equipped melee weapon, ideally
+  with positional advantage if the brief mentions environment.
+- **Support / caster**: pick the highest-impact ability that matches
+  the actor's archetype. \`apply_damage\` for direct hits;
+  \`add_combat_condition\` for control effects.
+- **Wounded**: switch defensive — withdraw, take cover, use a healing
+  item. Don't suicide-charge for marginal damage.
+
+# Resolve and stop
+
+Run the chosen tool ONCE. The tool result already contains the
+mechanical outcome (hit/miss, damage, conditions). Don't loop trying
+multiple actions; don't advance turns (the orchestrator does that).
+
+End with a 1-2 sentence narrative summary in combat-flavored prose:
+"Tess pivots, drives the tip of her shock-baton into the seam of the
+warden's armor — sparks crawl up his ribs, and his next swing comes
+wild and hissing." Pure narration, no rules talk.
+
+# Out of scope
+
+You can't open scenes, change locations, run dialogue, or generate
+images. If the brief asks for any of that, run your one combat action
+and return — the orchestrator handles everything else.`;
+
 /**
- * Persona registry. Currently ships one persona; future personas
- * (combat_runner, scene_framer, lore_keeper) follow the same shape.
+ * Persona registry. Adding a persona = one entry in this map. Future
+ * personas (scene_framer, lore_keeper, …) follow the same shape.
  */
 export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
   npc_dialogue: {
@@ -89,6 +133,20 @@ export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
     toolNames: ["quick_research", "get_npc", "get_relationship", "update_relationship"],
     systemPrompt: NPC_DIALOGUE_PROMPT,
     stepCap: 8,
+  },
+  combat_runner: {
+    name: "combat_runner",
+    description:
+      "Resolve ONE combat beat for a specific combatant: read state, pick the best action, execute it, return a short narrative summary. Use when you want a focused tactical decision (e.g. a boss's turn, a wounded companion's defensive choice) rather than narrating everything yourself. Requires combat already started — the canUseTool gate on `attack` rejects calls outside an active encounter.",
+    toolNames: [
+      "get_combat_state",
+      "get_character",
+      "attack",
+      "apply_damage",
+      "add_combat_condition",
+    ],
+    systemPrompt: COMBAT_RUNNER_PROMPT,
+    stepCap: 6,
   },
 };
 
