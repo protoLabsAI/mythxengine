@@ -1,0 +1,164 @@
+/**
+ * dispatch_subagent — orchestrator-side tool that runs a focused
+ * sub-loop with a narrowed tool surface and a persona-specific
+ * system prompt. Mirror of cc-2.18's `coordinator/coordinatorMode.ts`
+ * (`ASYNC_AGENT_ALLOWED_TOOLS` narrowing + a single-beat brief).
+ *
+ * MVP: one persona (`npc_dialogue`). The dispatcher is non-streaming
+ * — it returns a single structured result the orchestrator weaves
+ * into its narration. Future personas (combat_runner, scene_framer)
+ * follow the same plug-in pattern via `SUBAGENT_PERSONAS`.
+ *
+ * Why a tool, not a separate route? The orchestrator already has
+ * the conversational frame; pulling out into a sibling route would
+ * mean re-establishing context. As a tool the orchestrator can
+ * dispatch mid-turn, get the result, and continue narrating in the
+ * same response stream.
+ */
+
+import { tool } from "ai";
+import { generateText, stepCountIs } from "ai";
+import { z } from "zod";
+import { allSharedTools } from "@mythxengine/tools";
+import type { ToolContext } from "@mythxengine/types";
+import { getModel } from "@/lib/ai-provider";
+import { toAISDKTools } from "@/lib/tool-adapter";
+import { SUBAGENT_PERSONAS, listPersonas } from "./personas";
+
+function describePersonas(): string {
+  return listPersonas()
+    .map((p) => `- \`${p.name}\` — ${p.description}`)
+    .join("\n");
+}
+
+export const DispatchSubagentInputSchema = z.object({
+  persona: z
+    .string()
+    .trim()
+    .min(1, "persona is required")
+    .describe(
+      "The persona to dispatch. See the bullet list in this tool's description for available names."
+    ),
+  brief: z
+    .string()
+    .trim()
+    .min(1, "brief is required")
+    .describe(
+      "Concrete instructions for the subagent: who/what to address, the player's last words or action, current scene context, tone hints. Be specific — the subagent doesn't see the conversation history."
+    ),
+});
+
+export type DispatchSubagentInput = z.infer<typeof DispatchSubagentInputSchema>;
+
+export interface DispatchSubagentResult {
+  status: "ok" | "denied";
+  persona?: string;
+  response?: string;
+  toolsUsed?: string[];
+  steps?: number;
+  reason?: string;
+}
+
+/**
+ * Per-turn dispatch budget. The orchestrator could in principle call
+ * `dispatch_subagent` unboundedly within a single chat turn — the
+ * subagent's own `stepCap` is internal and doesn't gate the parent's
+ * call rate. Combined, that multiplies inference latency and cost
+ * sharply: 5 dispatches × 8 steps = 40 sub-LLM calls per turn.
+ *
+ * Gate at 3 dispatches per chat request. The factory closes over a
+ * counter scoped to its `createDispatchSubagentTool` call, so each
+ * `/api/chat` POST gets a fresh budget; the 4th call in a turn
+ * returns a structured `denied` result instead of running.
+ */
+const MAX_DISPATCHES_PER_TURN = 3;
+
+/**
+ * Build a dispatch_subagent tool bound to the given orchestrator
+ * ToolContext. Captured at request time so the subagent's tool calls
+ * land in the same session storage / event bus / turn-id grouping,
+ * and so the per-turn dispatch budget below resets per request.
+ */
+export function createDispatchSubagentTool(ctx: ToolContext) {
+  let dispatchCount = 0;
+  return tool({
+    description: `Hand off a single beat to a focused subagent with a narrowed tool surface and a persona-specific voice. The subagent runs once, returns one structured result, then control comes back to you. Use when a moment deserves a sharper voice than your broad narration (e.g. a charged NPC line) or a tight, audited side-task.\n\nLimit: at most ${MAX_DISPATCHES_PER_TURN} dispatches per chat turn — pick the moments that most benefit from focused-subagent handling.\n\nAvailable personas:\n${describePersonas()}\n\nThe subagent does NOT see the conversation history — your \`brief\` is its entire context. Give it: who to address, what just happened in the player's words/actions, the relevant scene state, and any tone cues.`,
+    inputSchema: DispatchSubagentInputSchema,
+    execute: async ({ persona, brief }): Promise<DispatchSubagentResult> => {
+      // Enforce the per-turn dispatch budget BEFORE looking up the
+      // persona. Both unknown-persona and over-budget should fail
+      // fast with a structured deny so the orchestrator can adapt.
+      if (dispatchCount >= MAX_DISPATCHES_PER_TURN) {
+        return {
+          status: "denied",
+          reason: `Dispatch budget exhausted: at most ${MAX_DISPATCHES_PER_TURN} subagent calls per chat turn. Continue narrating directly.`,
+        };
+      }
+      dispatchCount += 1;
+
+      const config = SUBAGENT_PERSONAS[persona];
+      if (!config) {
+        return {
+          status: "denied",
+          reason: `Unknown persona "${persona}". Available: ${Object.keys(SUBAGENT_PERSONAS).join(", ")}.`,
+        };
+      }
+
+      // Resolve tools by name against the shared registry. Drop unknown
+      // names with a warning rather than throwing — a stale persona
+      // config shouldn't break the orchestrator. If everything drops,
+      // the subagent runs without tools (still useful for pure
+      // narration personas).
+      const subTools = allSharedTools.filter((t) => config.toolNames.includes(t.name));
+      const dropped = config.toolNames.filter((n) => !subTools.some((t) => t.name === n));
+      if (dropped.length > 0) {
+        console.warn(
+          `[dispatch_subagent] persona "${persona}" references unknown tools: ${dropped.join(", ")}. Continuing with the rest.`
+        );
+      }
+      const subToolSet = toAISDKTools(subTools, ctx);
+
+      // Use the orchestrator role for now — keeps the subagent on
+      // the same model the parent is using. Future enhancement:
+      // per-persona role mapping so cheap personas use a faster tier.
+      const model = getModel(undefined, "orchestrator");
+
+      try {
+        const result = await generateText({
+          model,
+          system: config.systemPrompt,
+          messages: [{ role: "user", content: brief }],
+          tools: subToolSet,
+          stopWhen: stepCountIs(config.stepCap),
+        });
+
+        const toolsUsed = result.steps.flatMap(
+          (s) => s.toolCalls?.map((c: { toolName: string }) => c.toolName) ?? []
+        );
+
+        return {
+          status: "ok",
+          persona,
+          response: result.text,
+          toolsUsed,
+          steps: result.steps.length,
+        };
+      } catch (err) {
+        // Subagent failures should not break the parent turn —
+        // surface a sanitized reason so the orchestrator can fall
+        // back to direct narration. Full detail (provider error
+        // messages, stack traces) goes to server logs only —
+        // returning the raw err.message to the LLM tool result risks
+        // leaking provider internals into the model-visible context
+        // (and from there, potentially into narration).
+        const detail = err instanceof Error ? err.message : String(err);
+        console.error("[dispatch_subagent] execution failed", { persona, error: detail });
+        return {
+          status: "denied",
+          persona,
+          reason: `Subagent dispatch failed for persona "${persona}". Continue narrating directly.`,
+        };
+      }
+    },
+  });
+}

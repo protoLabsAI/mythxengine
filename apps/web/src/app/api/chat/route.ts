@@ -32,6 +32,7 @@ import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
+import { createDispatchSubagentTool } from "@/lib/subagents/dispatch";
 import {
   createSqliteToolContext,
   getActManager,
@@ -253,7 +254,14 @@ export async function POST(req: Request) {
 
     // Merge in client-side interactive tools (no execute = stream pauses)
     const clientTools = getClientTools();
-    const tools = { ...activeTools, ...clientTools };
+    // Server-side dispatch_subagent tool — runs a focused sub-loop
+    // with a narrowed tool surface and a persona-specific voice.
+    // cc-2.18 pattern #3 (coordinator/coordinatorMode.ts:111-369).
+    // Defined inline because it needs the same toolContext as the
+    // shared tools and stays out of @mythxengine/tools (which is
+    // transport-agnostic and can't import streamText).
+    const subagentTools = { dispatch_subagent: createDispatchSubagentTool(toolContext) };
+    const tools = { ...activeTools, ...clientTools, ...subagentTools };
 
     // Pre-load session + world for system prompt injection (eliminates agent tool calls)
     let sessionSnapshot: Record<string, unknown> | null = null;
