@@ -34,6 +34,16 @@ function describeAvailableSkills(): string {
 export const LoadSkillInputSchema = z.object({
   name: z
     .string()
+    .trim()
+    .min(1, "Skill name is required")
+    // Skills live at packages/prompts/src/skills/<name>.md; the loader
+    // enforces basename === frontmatter.name. Constraining the schema
+    // to kebab-case rejects bad calls (whitespace, ../traversal,
+    // mixed-case filenames) before the loader even runs.
+    .regex(
+      /^[a-z0-9][a-z0-9-]*$/,
+      "Skill name must be kebab-case (lowercase letters, digits, hyphens)"
+    )
     .describe(
       "The skill name to load (the identifier from the skills index). Returns the full skill body as markdown for you to apply on this turn."
     ),

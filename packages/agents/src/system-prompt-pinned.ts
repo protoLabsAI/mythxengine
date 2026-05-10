@@ -154,7 +154,18 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // pinned slab keeps the prompt-cache tight without losing access.
 
   if (phase === "gameplay") {
-    const skills = listSkills();
+    // Fail-soft: a malformed frontmatter on any skill file would
+    // otherwise abort the entire pinned-slab build. Skills are an
+    // enhancement, not a requirement — log + continue without the
+    // section so gameplay still runs while we fix the bad skill.
+    let skills: ReturnType<typeof listSkills> = [];
+    try {
+      skills = listSkills();
+    } catch (err) {
+      console.warn(
+        `[system-prompt] listSkills() failed; rendering without skills index. Error: ${(err as Error).message}`
+      );
+    }
     if (skills.length > 0) {
       const skillsBlock = [
         "## Available skills (load on demand)",
