@@ -53,6 +53,21 @@ interface AnySharedTool {
 }
 
 /**
+ * Safely extract a message from an unknown thrown value. The hook
+ * catch blocks exist as a safety net, so they themselves must not
+ * throw — `(err as Error).message` blows up if a non-Error was
+ * thrown (e.g. `throw "string"` or `throw 42`).
+ */
+function formatHookError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "string") return err;
+  if (err && typeof err === "object" && "message" in err) {
+    return String((err as { message: unknown }).message);
+  }
+  return String(err);
+}
+
+/**
  * Convert an array of shared tools to an AI SDK ToolSet.
  *
  * The AI SDK streamText() expects tools as a Record keyed by tool name.
@@ -89,7 +104,7 @@ export function toAISDKTools(tools: readonly AnySharedTool[], ctx: ToolContext):
             await Promise.resolve(t.preTool(validated, ctx));
           } catch (err) {
             console.warn(
-              `[tool-adapter] preTool hook for "${t.name}" threw; continuing. Error: ${(err as Error).message}`
+              `[tool-adapter] preTool hook for "${t.name}" threw; continuing. Error: ${formatHookError(err)}`
             );
           }
         }
@@ -99,7 +114,7 @@ export function toAISDKTools(tools: readonly AnySharedTool[], ctx: ToolContext):
             return await Promise.resolve(t.postTool(validated, handlerResult, ctx));
           } catch (err) {
             console.warn(
-              `[tool-adapter] postTool hook for "${t.name}" threw; returning original handler result. Error: ${(err as Error).message}`
+              `[tool-adapter] postTool hook for "${t.name}" threw; returning original handler result. Error: ${formatHookError(err)}`
             );
           }
         }
