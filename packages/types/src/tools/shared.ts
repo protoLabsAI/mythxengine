@@ -206,6 +206,27 @@ export interface ToolContext {
    * run tools without one. cc-2.18 pattern #5 (interruptBehavior).
    */
   abortSignal?: AbortSignal;
+  /**
+   * Skills the agent has loaded this session via `load_skill`.
+   *
+   * Built by scanning prior model messages when the chat route
+   * constructs the context, then mutated by `load_skill`'s postTool
+   * hook so within-turn retries see the just-loaded skill in the
+   * same multi-step loop.
+   *
+   * Gates on skill-prerequisite tools (`take_rest`, `browse_shop`,
+   * `buy_item`, etc.) read this Set via the `requireSkill` helper
+   * and refuse with a "load X first" reason when the required skill
+   * isn't present. This is the cc-2.18 pattern of making a
+   * specialized capability load-bearing — if the playbook says
+   * "load skill X before doing Y", the gate enforces it instead of
+   * leaving it to model discretion.
+   *
+   * Optional because non-chat callers (MCP server, scripts, unit
+   * tests) don't have a skill-loading concept; the gates pass
+   * through unconditionally there.
+   */
+  loadedSkills?: Set<string>;
   /** Optional callback for image generation tracing (Langfuse, logging, etc.) */
   onImageGenerated?: (meta: {
     type: "portrait" | "scene" | "item";

@@ -13,6 +13,7 @@ import {
   type Item,
 } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 export const BuyItemInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -52,6 +53,10 @@ export const buyItemTool = defineSharedTool({
     "Purchase an item from a shop. Deducts gold from the character and adds the item to their inventory.",
   inputSchema: BuyItemInputSchema,
   emits: [EventTypes.ITEM_PURCHASED, EventTypes.GOLD_CHANGED],
+
+  // Gate: engine-flows skill must be loaded. See browse_shop for the
+  // rationale — the skill body explains the call-ordering contract.
+  gate: requireSkill("engine-flows"),
 
   handler: async (input, ctx): Promise<BuyItemOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

@@ -58,6 +58,11 @@ const CORE_TOOLS = [
   // they're missing from the active set the instructions are dead text.
   "update_companion_state",
   "update_pacing_state",
+  // Skill loader — must be in CORE so the agent can satisfy
+  // `requireSkill` gate denials in the same multi-step loop. Without
+  // this, a denial like "load engine-flows first" would dead-end the
+  // turn because the model couldn't make the corrective call.
+  "load_skill",
 ] as const;
 
 /**

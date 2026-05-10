@@ -11,6 +11,7 @@ import {
   hasItemizedInventory,
   type CharacterInventory,
 } from "@mythxengine/types";
+import { requireSkill } from "../skills/load-skill.js";
 
 export const BrowseShopInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -49,6 +50,12 @@ export const browseShopTool = defineSharedTool({
   description:
     "Open a shop interface for the player. Loads items from world pack NPC/location data. Sets the stage to 'shop' so the player can browse, buy, and sell items.",
   inputSchema: BrowseShopInputSchema,
+
+  // Gate: require the engine-flows skill loaded first. The skill body
+  // documents the exact browse_shop → showShop → buy_item/sell_item
+  // sequence; entering the flow without it leads to mis-ordered calls
+  // and missing the inventory-rendering UI handoff.
+  gate: requireSkill("engine-flows"),
 
   handler: async (input, ctx): Promise<BrowseShopOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

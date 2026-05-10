@@ -12,8 +12,41 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@mythxengine/types";
+import { defineSharedTool, type GateResult, type ToolContext } from "@mythxengine/types";
 import { getSkill, listSkills } from "@mythxengine/prompts";
+
+/**
+ * Returns a gate that refuses unless `skillName` is in
+ * `ctx.loadedSkills`. Apply this to any tool whose correct usage is
+ * documented in a skill body — the gate makes the load_skill call
+ * load-bearing instead of optional.
+ *
+ * Refusal reason includes the exact `load_skill({ name })` call the
+ * agent needs to make, so the model can self-correct in the next
+ * step of the same chat turn (load_skill's postTool hook updates
+ * `ctx.loadedSkills` in place so the retry succeeds).
+ *
+ * In contexts without `ctx.loadedSkills` (MCP, scripts, tests) the
+ * gate passes through — those callers don't have a session-scoped
+ * skill-loading concept and would be blocked forever.
+ */
+export function requireSkill(skillName: string) {
+  // Fail fast at gate creation if the skill name is misconfigured —
+  // otherwise the agent enters an impossible denial loop (load_skill
+  // would throw, the gate never satisfies, the turn dead-ends).
+  // `getSkill` throws with a "Skill not found: ... Available: ..."
+  // message that's actionable in dev. CodeRabbit on #531.
+  getSkill(skillName);
+
+  return (_input: unknown, ctx: ToolContext): GateResult => {
+    if (!ctx.loadedSkills) return { allow: true };
+    if (ctx.loadedSkills.has(skillName)) return { allow: true };
+    return {
+      allow: false,
+      reason: `Load the \`${skillName}\` skill first. Call \`load_skill({ name: "${skillName}" })\` — it documents the exact tool sequence and rules for this flow, then retry this call.`,
+    };
+  };
+}
 
 // Pull the available-skill list at module load so the schema's
 // description includes the canonical names. The list is stable
@@ -69,5 +102,16 @@ export const loadSkillTool = defineSharedTool({
       name: skill.name,
       body: skill.body,
     };
+  },
+  // Mark the skill loaded on the live context so gates checking
+  // `ctx.loadedSkills.has(name)` succeed for the rest of this chat
+  // turn — including the very next tool call. Without this, the
+  // model would have to load the skill in turn N and only get past
+  // the gate in turn N+1, which fights cc-2.18's same-turn
+  // self-correction loop. Return the result unchanged — this hook
+  // is side-effect-only.
+  postTool: (input, result, ctx) => {
+    if (ctx.loadedSkills) ctx.loadedSkills.add(input.name);
+    return result;
   },
 });
