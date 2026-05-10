@@ -55,6 +55,7 @@ export * from "./imagegen/index.js";
 export * from "./shop/index.js";
 export * from "./rest/index.js";
 export * from "./dialogue/index.js";
+export * from "./skills/index.js";
 
 // Lookup utilities (deterministic replacement for GM Researcher)
 export * from "./lookup/index.js";
@@ -85,6 +86,7 @@ import { imagegenTools } from "./imagegen/index.js";
 import { shopTools } from "./shop/index.js";
 import { restTools } from "./rest/index.js";
 import { dialogueTools } from "./dialogue/index.js";
+import { skillsTools } from "./skills/index.js";
 
 /**
  * All shared tools
@@ -115,4 +117,5 @@ export const allSharedTools = [
   ...restTools,
   ...dialogueTools,
   ...imagegenTools,
+  ...skillsTools,
 ];

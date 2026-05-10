@@ -42,7 +42,8 @@
   "files": [
     "dist",
     "README.md",
-    "src/raw"
+    "src/raw",
+    "src/skills"
   ],
   "private": true
 }
