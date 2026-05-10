@@ -60,15 +60,42 @@ export interface DispatchSubagentResult {
 }
 
 /**
+ * Per-turn dispatch budget. The orchestrator could in principle call
+ * `dispatch_subagent` unboundedly within a single chat turn — the
+ * subagent's own `stepCap` is internal and doesn't gate the parent's
+ * call rate. Combined, that multiplies inference latency and cost
+ * sharply: 5 dispatches × 8 steps = 40 sub-LLM calls per turn.
+ *
+ * Gate at 3 dispatches per chat request. The factory closes over a
+ * counter scoped to its `createDispatchSubagentTool` call, so each
+ * `/api/chat` POST gets a fresh budget; the 4th call in a turn
+ * returns a structured `denied` result instead of running.
+ */
+const MAX_DISPATCHES_PER_TURN = 3;
+
+/**
  * Build a dispatch_subagent tool bound to the given orchestrator
  * ToolContext. Captured at request time so the subagent's tool calls
- * land in the same session storage / event bus / turn-id grouping.
+ * land in the same session storage / event bus / turn-id grouping,
+ * and so the per-turn dispatch budget below resets per request.
  */
 export function createDispatchSubagentTool(ctx: ToolContext) {
+  let dispatchCount = 0;
   return tool({
-    description: `Hand off a single beat to a focused subagent with a narrowed tool surface and a persona-specific voice. The subagent runs once, returns one structured result, then control comes back to you. Use when a moment deserves a sharper voice than your broad narration (e.g. a charged NPC line) or a tight, audited side-task.\n\nAvailable personas:\n${describePersonas()}\n\nThe subagent does NOT see the conversation history — your \`brief\` is its entire context. Give it: who to address, what just happened in the player's words/actions, the relevant scene state, and any tone cues.`,
+    description: `Hand off a single beat to a focused subagent with a narrowed tool surface and a persona-specific voice. The subagent runs once, returns one structured result, then control comes back to you. Use when a moment deserves a sharper voice than your broad narration (e.g. a charged NPC line) or a tight, audited side-task.\n\nLimit: at most ${MAX_DISPATCHES_PER_TURN} dispatches per chat turn — pick the moments that most benefit from focused-subagent handling.\n\nAvailable personas:\n${describePersonas()}\n\nThe subagent does NOT see the conversation history — your \`brief\` is its entire context. Give it: who to address, what just happened in the player's words/actions, the relevant scene state, and any tone cues.`,
     inputSchema: DispatchSubagentInputSchema,
     execute: async ({ persona, brief }): Promise<DispatchSubagentResult> => {
+      // Enforce the per-turn dispatch budget BEFORE looking up the
+      // persona. Both unknown-persona and over-budget should fail
+      // fast with a structured deny so the orchestrator can adapt.
+      if (dispatchCount >= MAX_DISPATCHES_PER_TURN) {
+        return {
+          status: "denied",
+          reason: `Dispatch budget exhausted: at most ${MAX_DISPATCHES_PER_TURN} subagent calls per chat turn. Continue narrating directly.`,
+        };
+      }
+      dispatchCount += 1;
+
       const config = SUBAGENT_PERSONAS[persona];
       if (!config) {
         return {
