@@ -9,6 +9,7 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
+import { requireSkill } from "../skills/load-skill.js";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
 import { generateAndSave } from "./pixelgen-client.js";
 import {
@@ -109,6 +110,11 @@ export const generateItemArtTool = defineSharedTool({
   description:
     "Generate an icon/art image for an item. Triggers SDXL image generation. Use when the player discovers a significant item or views item details.",
   inputSchema: GenerateItemArtInputSchema,
+
+  // Gate: image-generation skill required. The skill body documents
+  // item-art prompt rules (object-only descriptions, visual keywords
+  // over narrative lore) and the "common items stay in prose" scope.
+  gate: requireSkill("image-generation"),
 
   handler: async (input, ctx): Promise<GenerateItemArtOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
