@@ -175,12 +175,48 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       const skillsBlock = [
         "## Available skills (load on demand)",
         "",
-        "Call `load_skill({ name })` when the situation matches a skill's purpose. The skill body is markdown — read it and apply it on this turn. Skills are NOT pre-loaded; you only see them once you ask.",
+        "Skills are detailed playbooks held out of the pinned slab. Call `load_skill({ name })` BEFORE you act when one of the trigger conditions below fires — the skill body is markdown with the exact tool sequence and rules. **You will not get them right by guessing.** If a trigger fires and you skip the skill, you will mishandle the moment.",
         "",
+        "**Trigger → skill:**",
+        '- Player approaches a merchant or says "buy / sell / trade / browse goods" → `engine-flows`',
+        '- Player says "rest / make camp / take a breather" OR party HP is critical → `engine-flows`',
+        "- Named NPC starts a structured back-and-forth conversation → `engine-flows`",
+        "- About to call `frame_scene`, `generate_portrait`, or `generate_item_art` → `image-generation`",
+        "- Introducing a new named NPC mid-session → `image-generation` (governs the add_npc → portrait → showDialogue contract)",
+        "- About to ask the player a structured question (dialogue choice, shop transaction, combat action, yes/no) → `player-interaction`",
+        "- Active session has AI companions AND about to narrate or resolve a companion's action → `companion-intelligence`",
+        "",
+        "**Skill catalog (descriptions for cross-reference):**",
         ...skills.map((s) => `- \`${s.name}\` — ${s.description}`),
       ].join("\n");
       pinned += "\n\n---\n\n" + skillsBlock;
     }
+
+    // Subagent dispatch guidance — sits BELOW the skills block since
+    // delegation is a higher-leverage move (whole side-loop, not just
+    // a doc lookup) and the agent should consider it less often. The
+    // dispatch_subagent tool's own description has the persona list;
+    // this block exists to anchor *when* to reach for it. Without
+    // this, the orchestrator narrates everything itself even when a
+    // moment would clearly benefit from focused-subagent handling.
+    const subagentBlock = [
+      "## Delegating beats to a subagent",
+      "",
+      "`dispatch_subagent` hands a single beat to a focused worker (narrowed tool surface + persona-specific voice). Use it when narration alone is too broad. Costs you one tool call now, saves you context across the next 5+ turns.",
+      "",
+      "**Reach for it when:**",
+      '- A villain monologue, charged confrontation, emotional beat, or major NPC revelation is landing → `dispatch_subagent({ persona: "npc_dialogue", brief })`',
+      "- A boss's combat turn, a wounded companion's defensive choice, or any single combatant deserving tactical thought → `dispatch_subagent({ persona: \"combat_runner\", brief })`",
+      '- The party transitions to a new location and the scene wants a cinematic open → `dispatch_subagent({ persona: "scene_framer", brief })`',
+      "",
+      "**Don't dispatch for:**",
+      "- Generic NPC chatter, transit narration, or any beat you'd handle in 1-2 sentences",
+      "- Mechanical rolls — call `roll_test` / `attack` directly",
+      "- Image generation — call `generate_*` directly",
+      "",
+      "The subagent does NOT see the conversation history. Your `brief` is its entire context — give it: who/what to address, the player's last words, current scene state, tone cues. Limit: 3 dispatches per turn.",
+    ].join("\n");
+    pinned += "\n\n---\n\n" + subagentBlock;
   }
 
   // Assist mode template intentionally not loaded — its only behavioral
