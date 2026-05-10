@@ -208,7 +208,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       const skillsBlock = [
         "## Available skills (load on demand)",
         "",
-        "Skills are detailed playbooks held out of the pinned slab. Call `load_skill({ name })` BEFORE you act when one of the trigger conditions below fires — the skill body is markdown with the exact tool sequence and rules. **You will not get them right by guessing.** If a trigger fires and you skip the skill, you will mishandle the moment.",
+        "Skills are detailed playbooks held out of the pinned slab. Call `load_skill({ name })` first when one of the triggers below fires; the skill body is markdown with the exact tool sequence and rules for that flow.",
         "",
         ...(triggerLines.length > 0 ? ["**Trigger → skill:**", ...triggerLines, ""] : []),
         "**Skill catalog (descriptions for cross-reference):**",
@@ -227,19 +227,16 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
     const subagentBlock = [
       "## Delegating beats to a subagent",
       "",
-      "`dispatch_subagent` hands a single beat to a focused worker (narrowed tool surface + persona-specific voice). Use it when narration alone is too broad. Costs you one tool call now, saves you context across the next 5+ turns.",
+      "`dispatch_subagent` hands a single beat to a focused worker (narrowed tool surface + persona-specific voice). One tool call gets you a sharper voice and offloads side-task context.",
       "",
       "**Reach for it when:**",
       '- A villain monologue, charged confrontation, emotional beat, or major NPC revelation is landing → `dispatch_subagent({ persona: "npc_dialogue", brief })`',
       "- A boss's combat turn, a wounded companion's defensive choice, or any single combatant deserving tactical thought → `dispatch_subagent({ persona: \"combat_runner\", brief })`",
-      '- **Scene transitions are subagent-only**: you do not have `frame_scene`. When the party arrives somewhere new (or a scene needs a cinematic re-open), `dispatch_subagent({ persona: "scene_framer", brief })` is the only way to render the scene card.',
+      '- The party arrives at a new location, or a scene needs a cinematic re-open → `dispatch_subagent({ persona: "scene_framer", brief })` (renders the scene card)',
       "",
-      "**Don't dispatch for:**",
-      "- Generic NPC chatter, transit narration, or any beat you'd handle in 1-2 sentences",
-      "- Mechanical rolls — call `roll_test` / `attack` directly",
-      "- Image generation — call `generate_*` directly",
+      "Reserve dispatch for moments that earn it — a charged beat, a tactical choice, a fresh scene. Mechanical rolls go through `roll_test` / `attack`; image generation goes through `generate_*`; everyday narration goes in your direct prose.",
       "",
-      "The subagent does NOT see the conversation history. Your `brief` is its entire context — give it: who/what to address, the player's last words, current scene state, tone cues. Limit: 3 dispatches per turn.",
+      "The subagent only sees what you give it — your `brief` is its entire context. Include: who/what to address, the player's last words, current scene state, tone cues. Limit: 3 dispatches per turn.",
     ].join("\n");
     pinned += "\n\n---\n\n" + subagentBlock;
   }
