@@ -596,12 +596,16 @@ export async function POST(req: Request) {
         if (!callId) continue;
         const skillName = pendingSkillLoads.get(callId);
         if (!skillName) continue;
+        // Require an explicit success marker on the result before
+        // marking the skill loaded. "Not failed" isn't enough —
+        // malformed or empty tool-result blocks would bypass the
+        // gate on restored history (CodeRabbit Major on #531).
+        // load_skill returns `{ status: "ok", name, body }`; the
+        // postTool path mutates ctx in-memory and never reaches
+        // this scanner, so we only look at the canonical handler
+        // result shape here.
         const output = block.output as Record<string, unknown> | undefined;
-        const failed =
-          output?.type === "error-text" ||
-          output?.status === "error" ||
-          output?.status === "denied";
-        if (!failed) toolContext.loadedSkills.add(skillName);
+        if (output?.status === "ok") toolContext.loadedSkills.add(skillName);
       }
     }
 
