@@ -1297,10 +1297,17 @@ function summarizeSession(s: {
 
       // Five-tier outcome distribution from mechanical resolutions.
       // attack uses the same outcome shape as roll_test (see
-      // packages/engine/src/resolution/combat.ts).
-      if (tc.name === "roll_test" || tc.name === "attack") {
-        const outcome = typeof output.outcome === "string" ? output.outcome : "(none)";
-        outcomeDistribution[outcome] = (outcomeDistribution[outcome] ?? 0) + 1;
+      // packages/engine/src/resolution/combat.ts). Skip calls without
+      // a real `output.outcome` — denials, errors, or call shapes
+      // with no resolution shouldn't pollute the distribution (and
+      // would force the cumulative outcomes row to print at the end
+      // of regression even when nothing mechanical happened).
+      if (
+        (tc.name === "roll_test" || tc.name === "attack") &&
+        typeof output.outcome === "string" &&
+        output.outcome.length > 0
+      ) {
+        outcomeDistribution[output.outcome] = (outcomeDistribution[output.outcome] ?? 0) + 1;
       }
     }
     for (const ar of r.autoResponded) {
