@@ -70,8 +70,19 @@ export function ConfigSetupGate({ requires, children }: ConfigSetupGateProps) {
       // staring at an empty viewport. Force them to choose.
       closeOnOverlayClick={false}
       onClose={() => {}}
+      // PixelDialog's internal style is `position: fixed` with no
+      // offsets, so the consumer has to position it. Mirror the
+      // PixelAlert pattern (top/left 50% + translate(-50%)) to
+      // center on the viewport — without this the modal anchors
+      // top-left.
+      style={{
+        top: "50%",
+        left: "50%",
+        transform: "translate(-50%, -50%)",
+        width: "min(90vw, 28rem)",
+      }}
       className={cn(
-        "max-w-md mx-auto p-6",
+        "p-6",
         "bg-[var(--surface)] border-2 border-[var(--accent)]",
         "shadow-[4px_4px_0_#000] rounded-none"
       )}
