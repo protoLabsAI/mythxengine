@@ -21,7 +21,13 @@
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import { rulebook, buildRulebookIndex } from "@mythxengine/rulebook";
-import type { ContentBlock, Entry } from "@mythxengine/rulebook";
+import type {
+  ContentBlock,
+  Entry,
+  FlowchartStep,
+  EntryLocation,
+  NumberCitation,
+} from "@mythxengine/rulebook";
 
 export const LookupRuleInputSchema = z
   .object({
@@ -108,10 +114,10 @@ function renderBlock(block: ContentBlock): string {
       // Compact textual representation — the rich UI renderer turns this
       // into a Mermaid-style diagram; for the agent's prompt we just
       // list the steps in order with any branch labels inline.
-      const lines = block.steps.map((s, i) => {
+      const lines = block.steps.map((s: FlowchartStep, i: number) => {
         const branches = s.branchLabels
           ? Object.entries(s.branchLabels)
-              .map(([id, label]) => `${label} → ${id}`)
+              .map(([id, label]: [string, string]) => `${label} → ${id}`)
               .join("; ")
           : "";
         return `  ${i + 1}. ${s.label}${branches ? ` (${branches})` : ""}`;
@@ -134,7 +140,9 @@ function renderEntry(entry: Entry): string {
   if (entry.numbers && entry.numbers.length > 0) {
     sections.push("**Numbers (engine defaults):**");
     sections.push(
-      entry.numbers.map((n) => `- ${n.name} = \`${JSON.stringify(n.value)}\``).join("\n")
+      entry.numbers
+        .map((n: NumberCitation) => `- ${n.name} = \`${JSON.stringify(n.value)}\``)
+        .join("\n")
     );
   }
 
@@ -152,7 +160,7 @@ function renderEntry(entry: Entry): string {
   }
 
   if (entry.xref && entry.xref.length > 0) {
-    sections.push(`**Cross-refs:** ${entry.xref.map((id) => `\`${id}\``).join(", ")}`);
+    sections.push(`**Cross-refs:** ${entry.xref.map((id: string) => `\`${id}\``).join(", ")}`);
   }
 
   return sections.join("\n\n");
@@ -193,7 +201,7 @@ export const lookupRuleTool = defineSharedTool({
             return {
               kind: "tag-listing",
               tag: t,
-              matches: locs.map((loc) => ({
+              matches: locs.map((loc: EntryLocation) => ({
                 entryId: loc.entry.id,
                 chapter: `${loc.chapter.number}. ${loc.chapter.title}`,
                 title: loc.entry.title,
@@ -211,7 +219,7 @@ export const lookupRuleTool = defineSharedTool({
       return {
         kind: "tag-listing",
         tag: input.tag,
-        matches: matches.map((loc) => ({
+        matches: matches.map((loc: EntryLocation) => ({
           entryId: loc.entry.id,
           chapter: `${loc.chapter.number}. ${loc.chapter.title}`,
           title: loc.entry.title,
