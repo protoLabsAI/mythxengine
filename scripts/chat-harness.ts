@@ -1975,6 +1975,9 @@ async function runAutoplay(args: string[]): Promise<void> {
 
     if (result.record.errors.some((e) => /rate limit/i.test(e ?? ""))) {
       console.warn(`[autoplay] rate limit hit on turn ${i} — stopping.`);
+      // Surface a distinct exit code (mirrors runScript / runRegression)
+      // so CI can tell "infra was unavailable" apart from "the run failed".
+      process.exitCode = 2;
       break;
     }
   }
