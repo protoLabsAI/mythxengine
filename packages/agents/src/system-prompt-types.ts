@@ -106,6 +106,22 @@ export interface BuildSystemPromptOptions {
    * means no history block renders.
    */
   storyPages?: StoryPage[];
+  /**
+   * Deterministic framing context emitted by the `onSessionStart`
+   * lifecycle hook on turn 1. Renders as an explicit fenced block in
+   * the Pre-Loaded Context section so the orchestrator's first prompt
+   * sees the starting location + opening scene hint as data, not as
+   * something it needs to derive via tool calls. Absent on subsequent
+   * turns; same data lives durably in `sessionSnapshot.currentLocationId`
+   * and `sessionSnapshot.activeClocks` after the hook runs.
+   */
+  framingContext?: {
+    locationId: string;
+    locationName: string | null;
+    locationDescription: string | null;
+    openingSceneHint: string | null;
+    activeClockNames: string[];
+  } | null;
 }
 
 /**

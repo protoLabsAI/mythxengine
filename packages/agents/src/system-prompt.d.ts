@@ -77,6 +77,13 @@ export interface BuildSystemPromptOptions {
     sceneBeatCount: number;
   } | null;
   storyPages?: StoryPage[];
+  framingContext?: {
+    locationId: string;
+    locationName: string | null;
+    locationDescription: string | null;
+    openingSceneHint: string | null;
+    activeClockNames: string[];
+  } | null;
 }
 
 export interface SystemPromptParts {
