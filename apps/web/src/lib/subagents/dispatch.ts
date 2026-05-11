@@ -24,6 +24,7 @@ import type { ToolContext } from "@mythxengine/types";
 import { getModel } from "@/lib/ai-provider";
 import { channelMarkerTransform } from "@/lib/chat/channel-marker-filter";
 import { toAISDKTools } from "@/lib/tool-adapter";
+import { withSessionSpan } from "@mythxengine/agents";
 import { SUBAGENT_PERSONAS, listPersonas } from "./personas";
 
 function describePersonas(): string {
@@ -136,7 +137,21 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
       // burning smart capacity on prose generation.
       const model = getModel(undefined, config.role);
 
-      try {
+      // Open a parent OTel span so the AI SDK's auto-instrumented
+      // streamText spans nest under one named, attributed parent —
+      // makes the subagent dispatch visible as a distinct unit in
+      // Langfuse instead of an anonymous LLM call hanging off the
+      // chat turn. Attributes carry the persona + brief-length so
+      // training-corpus analysis can group by persona.
+      //
+      // Span is gated on having a real sessionId. The chat route
+      // always sets ctx.sessionId at request scope, so this is the
+      // expected path. The bare `runInner` fallback exists only for
+      // non-chat callers (MCP scripts, unit tests) that legitimately
+      // have no session — folding them into a shared placeholder
+      // span ("unknown-session") would pile unrelated traces under
+      // one parent and ruin per-session trace analysis.
+      const runInner = async () => {
         // streamText (not generateText) so the subagent's text can
         // be merged into the parent response stream IF the chat
         // route gave us a writer. The result's promises (`text`,
@@ -150,16 +165,18 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
           tools: subToolSet,
           stopWhen: stepCountIs(config.stepCap),
           // Strip tokenizer special-token leaks (e.g. gpt-oss /
-          // Harmony `<|channel>thought<channel|>` blocks) before the
-          // subagent's text-delta chunks reach the parent writer. The
-          // chat route applies the same transform on the orchestrator
-          // stream; doing it here covers the subagent path too since
-          // dispatched fast-tier models are the more frequent source.
+          // Harmony `<|channel>thought<channel|>` blocks) before
+          // the subagent's text-delta chunks reach the parent
+          // writer. The chat route applies the same transform on
+          // the orchestrator stream; doing it here covers the
+          // subagent path too since dispatched fast-tier models
+          // are the more frequent source.
           experimental_transform: channelMarkerTransform(),
-          // Inherit the parent request's abort signal so a stop-button
-          // click cancels the subagent's sub-loop too. Without this,
-          // a dispatched subagent could keep running its 5-8 steps
-          // after the user has already aborted.
+          // Inherit the parent request's abort signal so a stop-
+          // button click cancels the subagent's sub-loop too.
+          // Without this, a dispatched subagent could keep
+          // running its 5-8 steps after the user has already
+          // aborted.
           ...(ctx.abortSignal ? { abortSignal: ctx.abortSignal } : {}),
         });
 
@@ -170,8 +187,8 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
         // relay-via-tool-result needed.
         //
         // In non-chat contexts (MCP, scripts, tests) the writer is
-        // undefined; we still await `result.text` below so the tool
-        // result carries the prose for legacy consumers.
+        // undefined; we still await `result.text` below so the
+        // tool result carries the prose for legacy consumers.
         if (ctx.streamWriter) {
           ctx.streamWriter.merge(result.toUIMessageStream() as ReadableStream<unknown>);
         }
@@ -182,17 +199,39 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
         );
 
         // Do NOT return `response: text` — the subagent's prose
-        // already streamed to the user via writer.merge. Returning it
-        // here would tempt the orchestrator to relay (re-emit) it as
-        // its own text, which is the prose emission this whole
-        // architecture is designed to keep off the smart model.
+        // already streamed to the user via writer.merge.
+        // Returning it here would tempt the orchestrator to relay
+        // (re-emit) it as its own text, which is the prose
+        // emission this whole architecture is designed to keep
+        // off the smart model.
         return {
-          status: "ok",
+          status: "ok" as const,
           persona,
           charCount: text.length,
           toolsUsed,
           steps: steps.length,
         };
+      };
+      try {
+        if (!ctx.sessionId) {
+          // Non-chat caller — run without a session-scoped span.
+          // OTel's auto-instrumentation still produces spans for
+          // the streamText call; they just won't roll up under a
+          // named `subagent:<persona>` parent.
+          return await runInner();
+        }
+        return await withSessionSpan(
+          `subagent:${persona}`,
+          ctx.sessionId,
+          {
+            "subagent.persona": persona,
+            "subagent.role": config.role,
+            "subagent.step_cap": config.stepCap,
+            "subagent.brief_length": brief.length,
+            ...(ctx.currentTurnId ? { "chat.turn_id": ctx.currentTurnId } : {}),
+          },
+          runInner
+        );
       } catch (err) {
         // Subagent failures should not break the parent turn —
         // surface a sanitized reason so the orchestrator can fall

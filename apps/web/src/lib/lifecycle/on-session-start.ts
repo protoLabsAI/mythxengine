@@ -25,9 +25,10 @@
  */
 
 import type { ToolContext } from "@mythxengine/types";
-import type { SessionState, ActiveClock } from "@mythxengine/types";
+import type { SessionState, ActiveClock, GameTime } from "@mythxengine/types";
 import { EventTypes } from "@mythxengine/tools";
 import { emitGMEvent } from "@mythxengine/tools";
+import type { FrameSceneOutput } from "@mythxengine/tools";
 
 /**
  * Strategy used to resolve the starting location, surfaced on the
@@ -55,6 +56,15 @@ export interface OnSessionStartRanResult {
   locationName: string | null;
   startedClocks: Array<{ situationId: string; clockId: string; name: string }>;
   framingContext: FramingContext;
+  /**
+   * Scene card payload, shaped exactly like `FrameSceneOutput`. The
+   * chat route writes this into the response stream as a synthetic
+   * `tool-frame_scene` UI message part on turn 1 so the scene card
+   * renders deterministically before the orchestrator emits a token.
+   * The orchestrator's job is to dispatch `scene_framer` for the
+   * opening prose — never to call `frame_scene` itself.
+   */
+  sceneCard: FrameSceneOutput;
 }
 
 export interface OnSessionStartSkippedResult {
@@ -98,6 +108,14 @@ interface PackLike {
     {
       name?: string;
       description?: string;
+      /** Atmospheric details for the scene card. */
+      atmosphere?: string;
+      /** Notable features for the sensory hook. */
+      features?: string[];
+      /** Layout discriminator on the scene card. */
+      type?: string;
+      /** Pack-bundled image URLs by role (`scene`, `banner`, etc.). */
+      images?: Record<string, { url?: string; alt?: string } | undefined>;
     }
   >;
   situations?: Record<
@@ -140,6 +158,157 @@ export interface OnSessionStartOptions {
   worldPackId: string;
   /** Turn id to stamp on emitted events for training-corpus grouping. */
   turnId?: string;
+}
+
+/**
+ * Format game time as a human-readable string. Mirrors the format
+ * used by `frame_scene` so the synthetic scene card the chat route
+ * injects on turn 1 is shape-identical to a real `frame_scene` tool
+ * result.
+ */
+function formatGameTime(time: GameTime): string {
+  const hour12 = time.hour % 12 || 12;
+  const ampm = time.hour < 12 ? "AM" : "PM";
+  const min = time.minute.toString().padStart(2, "0");
+  return `Day ${time.day}, ${hour12}:${min} ${ampm}`;
+}
+
+function getTimeOfDay(hour: number): string {
+  if (hour >= 5 && hour < 8) return "early morning";
+  if (hour >= 8 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 14) return "midday";
+  if (hour >= 14 && hour < 17) return "afternoon";
+  if (hour >= 17 && hour < 20) return "evening";
+  if (hour >= 20 && hour < 23) return "night";
+  return "late night";
+}
+
+const TIME_DETAILS: Record<string, string> = {
+  "early morning":
+    "The air is cool, dew still clinging to surfaces. Early light casts long shadows.",
+  morning: "Bright daylight illuminates the area. The day's activity is building.",
+  midday: "The sun is high, shadows at their shortest. Heat radiates from exposed surfaces.",
+  afternoon: "Golden afternoon light slants across the scene. The day begins to wind down.",
+  evening: "Sunset colors paint the sky. Shadows lengthen as darkness approaches.",
+  night: "Darkness has fallen. Torchlight or moonlight provides the only illumination.",
+  "late night": "Deep night. The world is quiet, sounds carrying far in the stillness.",
+};
+
+/**
+ * Build the deterministic scene card for the resolved opening
+ * location. Shape matches `FrameSceneOutput` so the chat route can
+ * write it straight into the UI stream as a synthetic
+ * `tool-frame_scene` part — no model call needed for the card.
+ *
+ * Image URL is best-effort: we ask the world-media manager for any
+ * media attached to this location and prefer a `scene` role, then
+ * fall back to `banner` or the first available. A pack without media
+ * still gets a card (the UI renders a placeholder).
+ */
+async function buildSceneCardInner(
+  ctx: ToolContext,
+  packId: string,
+  locationId: string,
+  locationEntry: NonNullable<PackLike["locations"]>[string] | undefined,
+  gameTime: GameTime
+): Promise<FrameSceneOutput> {
+  const locationName = locationEntry?.name ?? locationId;
+  const timeOfDay = getTimeOfDay(gameTime.hour);
+
+  const sensory: string[] = [];
+  if (locationEntry?.atmosphere) sensory.push(`Atmosphere: ${locationEntry.atmosphere}`);
+  if (locationEntry?.features && locationEntry.features.length > 0) {
+    sensory.push(`Features: ${locationEntry.features.slice(0, 3).join(", ")}`);
+  }
+  if (TIME_DETAILS[timeOfDay]) sensory.push(`Time: ${TIME_DETAILS[timeOfDay]}`);
+
+  let imageUrl: string | undefined;
+  if (ctx.worldMedia) {
+    try {
+      const media = await ctx.worldMedia.listByEntity(packId, "location", locationId);
+      const scene =
+        media.find((m) => m.role === "scene") ?? media.find((m) => m.role === "banner") ?? media[0];
+      if (scene) {
+        imageUrl = `/api/media/world/${packId}/${scene.filename}`;
+      }
+    } catch {
+      // Best-effort — a media-lookup failure just leaves the card without an image.
+    }
+  }
+
+  return {
+    framing: {
+      location: locationName,
+      timeContext: `${formatGameTime(gameTime)} - ${timeOfDay}`,
+      atmosphere: locationEntry?.atmosphere ?? "neutral",
+      sensory,
+    },
+    description: {
+      opening: `You arrive at ${locationName} as ${timeOfDay} settles in.`,
+      atmosphere: locationEntry?.atmosphere ?? "The atmosphere is expectant.",
+      details:
+        locationEntry?.features && locationEntry.features.length > 0
+          ? locationEntry.features.slice(0, 2).join(". ")
+          : "Take in your surroundings.",
+    },
+    promptForPlayers: "What catches your attention first?",
+    tip: "Establish the scene quickly, then ask what they do. Don't over-describe before players engage.",
+    // splash layout matches the cinematic-open card the UI renders
+    // for new sessions; later in-session frame_scene calls choose
+    // their own layout based on the situation.
+    layout: "splash",
+    ...(imageUrl ? { imageUrl } : {}),
+  };
+}
+
+/**
+ * Rebuild the opening framing payload (FramingContext + sceneCard)
+ * from a refreshed session and its world pack. Used by the chat
+ * route on the `already-completed` retry path — the hook fast-paths
+ * without recomputing these, but a duplicate or restarted turn-1
+ * request still needs the synthetic scene card to render. Both
+ * outputs are fully deterministic from pack + session, so the
+ * recomputation matches what `runOnSessionStart` produced on the
+ * original run.
+ *
+ * Returns `null` when the inputs don't yield a usable framing —
+ * missing pack, missing location entry, or no `currentLocationId`
+ * on the session. The chat route falls back to legacy behavior in
+ * that case.
+ */
+export async function rebuildOpeningFraming(
+  ctx: ToolContext,
+  opts: {
+    worldPackId: string;
+    session: SessionState;
+  }
+): Promise<{
+  framingContext: FramingContext;
+  sceneCard: FrameSceneOutput;
+  currentLocationId: string;
+} | null> {
+  const locationId = opts.session.currentLocationId;
+  if (!locationId) return null;
+  const pack = (await ctx.worldPacks.get(opts.worldPackId)) as PackLike | null;
+  if (!pack) return null;
+  const locationEntry = pack.locations?.[locationId];
+  if (!locationEntry) return null;
+
+  const framingContext: FramingContext = {
+    locationId,
+    locationName: locationEntry.name ?? null,
+    locationDescription: locationEntry.description ?? null,
+    openingSceneHint: pack.narrativeGuidance?.openingScenes?.[0] ?? null,
+    activeClockNames: (opts.session.activeClocks ?? []).map((c) => c.name),
+  };
+  const sceneCard = await buildSceneCardInner(
+    ctx,
+    opts.worldPackId,
+    locationId,
+    locationEntry,
+    opts.session.gameTime
+  );
+  return { framingContext, sceneCard, currentLocationId: locationId };
 }
 
 /**
@@ -350,6 +519,19 @@ export async function runOnSessionStart(
     activeClockNames: dedupedStartedClockMeta.map((c) => c.name),
   };
 
+  // Build the scene card payload from worldPack location data. The
+  // chat route writes this into the response stream as a synthetic
+  // `tool-frame_scene` part on turn 1, so the cinematic card renders
+  // before the orchestrator says a word. This replaces the legacy
+  // turn-1 `frame_scene` LLM tool call entirely.
+  const sceneCard = await buildSceneCardInner(
+    ctx,
+    opts.worldPackId,
+    resolved.locationId,
+    locationEntry,
+    session.gameTime
+  );
+
   // The persisted flag should reflect what was *actually* primed in
   // this run (post-dedupe), so a retry doesn't re-claim authorship of
   // clocks that were already there.
@@ -416,5 +598,6 @@ export async function runOnSessionStart(
     // report `startedClocks: []`, not the pre-dedupe list.
     startedClocks: dedupedStartedClockMeta,
     framingContext,
+    sceneCard,
   };
 }

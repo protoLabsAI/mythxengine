@@ -116,23 +116,23 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
 
   // Scene pacing template intentionally not loaded — its only behavioral
   // hook (analyze_scene / suggest_scene_cut tools) is excluded from the
-  // active toolset by design. The valid frame_scene rule it contained is
-  // already covered by system.md + phase-gameplay.md + action-rendering.md.
-
-  if (phase === "gameplay") {
-    const actionRenderingPrompt = await getRawPrompt(PromptName.ActionRendering);
-    pinned += "\n\n---\n\n" + actionRenderingPrompt;
-
-    // player-interaction guidance (showDialogue / showShop /
-    // requestCombatAction / requestConfirmation usage rules)
-    // migrated to a load-on-demand skill — most turns don't have
-    // a structured fork (open prose is the default ending), so
-    // inlining the playbook every turn was wasteful.
-    //
-    // engine-flows guidance same treatment — episodic flows
-    // (shop / rest / dialogue / image gen) load only when a flow
-    // actually triggers.
-  }
+  // active toolset by design.
+  //
+  // ActionRendering prompt retired — its content was the legacy
+  // "orchestrator narrates around tool calls" guide (frame_scene direct
+  // calls, "narrate the next beat" examples, Channel 1 chat-text usage).
+  // Under the cc-2.18 pure-split architecture the orchestrator emits
+  // ZERO prose — all narration goes through dispatch_subagent personas
+  // (scene_framer / npc_dialogue / combat_runner / ambient_narrator).
+  // Keeping action-rendering.md in the pinned slab gave the orchestrator
+  // contradictory instructions and it voted with the volume of legacy
+  // guidance, calling frame_scene directly and emitting prose between
+  // tool calls. The relevant tool-reference tables (auto-render /
+  // show-companion / interactive) now live in system.md.
+  //
+  // player-interaction and engine-flows guidance both migrated to
+  // load-on-demand skills — most turns don't trigger their flows, so
+  // inlining every turn was wasteful.
 
   // companion-intelligence guidance migrated to a load-on-demand
   // skill — solo-no-companion sessions don't need it. The agent
@@ -196,7 +196,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       }
       if (have.has("image-generation")) {
         triggerLines.push(
-          "- About to call `frame_scene`, `generate_portrait`, or `generate_item_art` → `image-generation`",
+          "- About to call `generate_portrait` or `generate_item_art` → `image-generation`",
           "- Introducing a new named NPC mid-session → `image-generation` (governs the add_npc → portrait → showDialogue contract)"
         );
       }
@@ -223,26 +223,26 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       pinned += "\n\n---\n\n" + skillsBlock;
     }
 
-    // Subagent dispatch guidance — sits BELOW the skills block since
-    // delegation is a higher-leverage move (whole side-loop, not just
-    // a doc lookup) and the agent should consider it less often. The
-    // dispatch_subagent tool's own description has the persona list;
-    // this block exists to anchor *when* to reach for it. Without
-    // this, the orchestrator narrates everything itself even when a
-    // moment would clearly benefit from focused-subagent handling.
+    // Subagent dispatch is THE narration path under cc-2.18 pure split.
+    // This block exists to anchor *which persona* fits which moment —
+    // the rule that you always dispatch (no orchestrator prose) is
+    // already drilled in system.md's <orchestration_mode>. Adding
+    // "save dispatch for special moments" language here would give the
+    // orchestrator permission to narrate directly, which broke the
+    // architecture in earlier testing. Don't.
     const subagentBlock = [
-      "## Delegating beats to a subagent",
+      "## Picking a persona for `dispatch_subagent`",
       "",
-      "`dispatch_subagent` hands a single beat to a focused worker (narrowed tool surface + persona-specific voice). One tool call gets you a sharper voice and offloads side-task context.",
+      "Every prose beat the player reads comes from `dispatch_subagent`. Your job is to pick the persona that fits the moment and brief it well. Personas:",
       "",
-      "**Reach for it when:**",
-      '- A villain monologue, charged confrontation, emotional beat, or major NPC revelation is landing → `dispatch_subagent({ persona: "npc_dialogue", brief })`',
-      "- A boss's combat turn, a wounded companion's defensive choice, or any single combatant deserving tactical thought → `dispatch_subagent({ persona: \"combat_runner\", brief })`",
-      '- The party arrives at a new location, or a scene needs a cinematic re-open → `dispatch_subagent({ persona: "scene_framer", brief })` (renders the scene card)',
+      "- `scene_framer` — scene openings, location changes, major reveals. Renders the scene card AND its prose in one shot. Use for the first beat of a new scene; not for in-between moments. **First-turn opener of a session always uses this** (party location is already set by the deterministic onSessionStart hook).",
+      "- `npc_dialogue` — NPC speaks, charged confrontation, villain monologue, emotional beat. Use when a specific NPC voice carries the moment.",
+      "- `combat_runner` — a combatant's beat inside an active fight. Pair with `attack` resolution: call `attack` first, then dispatch combat_runner with the outcome envelope folded into the brief.",
+      '- `ambient_narrator` — short outcome narration (post `roll_test`), atmospheric beats, "what do you do?" openings, in-between moments. Cheaper and tighter than scene_framer. **This is your default when no other persona obviously fits.**',
       "",
-      "Reserve dispatch for moments that earn it — a charged beat, a tactical choice, a fresh scene. Mechanical rolls go through `roll_test` / `attack`; image generation goes through `generate_*`; everyday narration goes in your direct prose.",
+      "Dispatch budget is 8 per turn. Most turns use 1-2 dispatches; complex combat rounds use more.",
       "",
-      "The subagent only sees what you give it — your `brief` is its entire context. Include: who/what to address, the player's last words, current scene state, tone cues. Limit: 3 dispatches per turn.",
+      "The subagent only sees what you give it — your `brief` is its entire context. Include: who/what to address, the player's last words, current scene state, tone cues, any `gm_moves` you picked from a failed roll.",
     ].join("\n");
     pinned += "\n\n---\n\n" + subagentBlock;
   }

@@ -165,7 +165,7 @@ function buildSceneTransitionNudge(opts: BuildSystemPromptOptions): string {
 
   let block = "**Scene Pacing Note:** The current scene has been running for a while. ";
   block +=
-    "Consider using `frame_scene` to transition to a new scene when narratively appropriate. ";
+    "Consider transitioning to a new location when narratively appropriate — call `set_party_location` to update the pointer (the persistent scene panel re-renders from it) and then dispatch `scene_framer` for the opening prose. ";
   block += "This helps players track the story and keeps the pace fresh.";
   return block;
 }
