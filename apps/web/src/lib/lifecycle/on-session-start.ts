@@ -205,7 +205,7 @@ const TIME_DETAILS: Record<string, string> = {
  * fall back to `banner` or the first available. A pack without media
  * still gets a card (the UI renders a placeholder).
  */
-async function buildSceneCard(
+async function buildSceneCardInner(
   ctx: ToolContext,
   packId: string,
   locationId: string,
@@ -259,6 +259,56 @@ async function buildSceneCard(
     layout: "splash",
     ...(imageUrl ? { imageUrl } : {}),
   };
+}
+
+/**
+ * Rebuild the opening framing payload (FramingContext + sceneCard)
+ * from a refreshed session and its world pack. Used by the chat
+ * route on the `already-completed` retry path — the hook fast-paths
+ * without recomputing these, but a duplicate or restarted turn-1
+ * request still needs the synthetic scene card to render. Both
+ * outputs are fully deterministic from pack + session, so the
+ * recomputation matches what `runOnSessionStart` produced on the
+ * original run.
+ *
+ * Returns `null` when the inputs don't yield a usable framing —
+ * missing pack, missing location entry, or no `currentLocationId`
+ * on the session. The chat route falls back to legacy behavior in
+ * that case.
+ */
+export async function rebuildOpeningFraming(
+  ctx: ToolContext,
+  opts: {
+    worldPackId: string;
+    session: SessionState;
+  }
+): Promise<{
+  framingContext: FramingContext;
+  sceneCard: FrameSceneOutput;
+  currentLocationId: string;
+} | null> {
+  const locationId = opts.session.currentLocationId;
+  if (!locationId) return null;
+  const pack = (await ctx.worldPacks.get(opts.worldPackId)) as PackLike | null;
+  if (!pack) return null;
+  const locationEntry = pack.locations?.[locationId];
+  if (!locationEntry) return null;
+
+  const framingContext: FramingContext = {
+    locationId,
+    locationName: locationEntry.name ?? null,
+    locationDescription: locationEntry.description ?? null,
+    openingSceneHint: pack.narrativeGuidance?.openingScenes?.[0] ?? null,
+    activeClockNames: (opts.session.activeClocks ?? []).map((c) => c.name),
+  };
+  const sceneCard = await buildSceneCardInner(
+    ctx,
+    opts.worldPackId,
+    locationId,
+    locationEntry,
+    opts.session.gameTime
+  );
+  return { framingContext, sceneCard, currentLocationId: locationId };
 }
 
 /**
@@ -474,7 +524,7 @@ export async function runOnSessionStart(
   // `tool-frame_scene` part on turn 1, so the cinematic card renders
   // before the orchestrator says a word. This replaces the legacy
   // turn-1 `frame_scene` LLM tool call entirely.
-  const sceneCard = await buildSceneCard(
+  const sceneCard = await buildSceneCardInner(
     ctx,
     opts.worldPackId,
     resolved.locationId,

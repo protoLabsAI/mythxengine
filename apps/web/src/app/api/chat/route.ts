@@ -43,6 +43,7 @@ import { getClientTools } from "@/lib/client-tools";
 import { createDispatchSubagentTool } from "@/lib/subagents/dispatch";
 import {
   runOnSessionStart,
+  rebuildOpeningFraming,
   type FramingContext,
   type OnSessionStartRanResult,
 } from "@/lib/lifecycle/on-session-start";
@@ -392,6 +393,32 @@ export async function POST(req: Request) {
           console.log(
             `[Chat:onSessionStart] session=${sessionId} ran=false reason=${hookResult.reason}`
           );
+          // Already-completed retry: the hook fast-pathed because a prior
+          // request committed the lifecycle flag. The flag commits BEFORE
+          // the synthetic scene card streams, so a concurrent duplicate
+          // request (or a retry after a mid-stream failure) would
+          // otherwise lose the deterministic turn-1 card. Refresh the
+          // session and rebuild framingContext + sceneCard from
+          // worldPack + currentLocationId — both are pure functions of
+          // those inputs, so the rebuild matches the original payload.
+          if (hookResult.reason === "already-completed") {
+            const refreshed = await toolContext.sessions.get(sessionId);
+            if (refreshed) {
+              sessionSnapshot = refreshed as unknown as Record<string, unknown>;
+              const rebuilt = await rebuildOpeningFraming(toolContext, {
+                worldPackId: resolvedWorldPackId,
+                session: refreshed,
+              });
+              if (rebuilt) {
+                framingContext = rebuilt.framingContext;
+                openingSceneCard = rebuilt.sceneCard;
+                openingSceneLocationId = rebuilt.currentLocationId;
+                console.log(
+                  `[Chat:onSessionStart] session=${sessionId} rebuilt framing on already-completed path (location=${rebuilt.currentLocationId})`
+                );
+              }
+            }
+          }
         }
       } catch (err) {
         // Don't let a hook failure break turn 1 — log and continue
@@ -1044,11 +1071,49 @@ export async function POST(req: Request) {
             ]
               .filter(Boolean)
               .join(" ");
+            // Mirror the synthetic tool part onto chatChannel so
+            // joiners and reconnecting viewers — which re-render
+            // from event-bus replay, not the writer's response
+            // stream — see the same opening card the requesting
+            // client just got. The orchestrator's later tool calls
+            // are already mirrored by the onChunk path below; this
+            // closes the gap for the deterministic turn-1 chunks
+            // that bypass onChunk entirely.
+            const ts = Date.now();
+            eventBus.publish(chatChannel, {
+              id: `tool-call-${ts}-onSessionStart`,
+              type: "CHAT_STREAM_TOOL_CALL",
+              channel: chatChannel,
+              timestamp: ts,
+              source: { type: "server" },
+              sessionId,
+              meta: { causedBy: trainingTurnId },
+              payload: {
+                toolCallId: syntheticCallId,
+                toolName: "frame_scene",
+                args: { sessionId, locationId: openingSceneLocationId },
+              },
+            });
+            eventBus.publish(chatChannel, {
+              id: `tool-result-${ts}-onSessionStart`,
+              type: "CHAT_STREAM_TOOL_RESULT",
+              channel: chatChannel,
+              timestamp: ts,
+              source: { type: "server" },
+              sessionId,
+              meta: { causedBy: trainingTurnId },
+              payload: {
+                toolCallId: syntheticCallId,
+                toolName: "frame_scene",
+                args: { sessionId, locationId: openingSceneLocationId },
+                result: openingSceneCard,
+              },
+            });
             eventBus.publish(GameChannels.gm(sessionId), {
               id: `scene-framed-onSessionStart-${trainingTurnId}`,
               type: EventTypes.SCENE_FRAMED,
               channel: GameChannels.gm(sessionId),
-              timestamp: Date.now(),
+              timestamp: ts,
               source: { type: "server" },
               sessionId,
               meta: { causedBy: trainingTurnId },
