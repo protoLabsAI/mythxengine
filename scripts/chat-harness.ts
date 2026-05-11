@@ -440,6 +440,17 @@ class ChatSession {
   private cookie: string | null = null;
   private historyLoaded = false;
   private turnCounter = 0;
+  /**
+   * Whether we've already POSTed at least once for this session.
+   * When false AND `opts.worldPackId` is set, the next `/api/chat`
+   * POST includes `startContext: { newSession: true, worldPackId }`
+   * — matching the wire shape `SoloSessionContent.tsx` sends when
+   * the player clicks "Start Adventure". This is what fires the
+   * deterministic `onSessionStart` lifecycle hook in the route.
+   * Without this flag, harness traffic never exercises the hook
+   * and the eval scenario can't assert the hook fired.
+   */
+  private firstPostSent = false;
 
   constructor(
     public readonly sessionId: string,
@@ -452,6 +463,11 @@ class ChatSession {
        *  CHAT_TURN_STARTED with this id. Lets the training-data export
        *  filter synthetic traffic out of (or into) the SFT corpus. */
       harnessRunId?: string;
+      /** When set, the FIRST POST for this session carries
+       *  `startContext: { newSession: true, worldPackId }`, matching
+       *  the UI's "Start Adventure" wire shape and firing the
+       *  `onSessionStart` lifecycle hook. */
+      worldPackId?: string;
     } = {}
   ) {}
 
@@ -719,10 +735,25 @@ class ChatSession {
       headers["x-mythx-harness-run"] = this.opts.harnessRunId;
     }
 
+    const body: Record<string, unknown> = {
+      sessionId: this.sessionId,
+      messages: this.messages,
+    };
+    // Mirror the UI's first-turn wire shape so the `onSessionStart`
+    // lifecycle hook fires through the harness exactly the way it
+    // fires through `SoloSessionContent.tsx`'s "Start Adventure"
+    // click. The flag flips after the first POST so subsequent turns
+    // don't re-trigger the hook (it's idempotent anyway, but no
+    // reason to send a stale signal).
+    if (!this.firstPostSent && this.opts.worldPackId) {
+      body.startContext = { newSession: true, worldPackId: this.opts.worldPackId };
+    }
+    this.firstPostSent = true;
+
     const response = await fetch(`${BASE}/api/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ sessionId: this.sessionId, messages: this.messages }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
     });
 
@@ -1158,8 +1189,8 @@ async function runScript(args: string[]): Promise<void> {
     );
     process.exit(1);
   }
-  const messages = JSON.parse(readFileSync(scriptPath, "utf8")) as string[];
-  if (!Array.isArray(messages)) throw new Error("script must be a JSON array of strings");
+  const scriptScenario = parseScenarioFile(readFileSync(scriptPath, "utf8"), scriptPath);
+  const messages = scriptScenario.messages;
   if (parsed.modelOverride) console.log(`(model override: ${parsed.modelOverride})`);
   const session = new ChatSession(sessionId, playerId, sessionOptsFrom(parsed));
   const records: TurnRecord[] = [];
@@ -1370,17 +1401,194 @@ async function createEvalSession(
   return { sessionId, playerId: characterId };
 }
 
+/**
+ * Per-turn assertion shape — keyed by 1-based turn index inside a
+ * scenario file's `asserts` map. Evaluated after the turn streams to
+ * completion. Failures don't abort the run; they're tallied into the
+ * session summary so regression mode can report a single `asserts`
+ * column alongside the other quality signals.
+ */
+interface TurnAssertions {
+  description?: string;
+  /** Tool names that must NOT appear in this turn's tool calls. */
+  toolCallsMustNotInclude?: string[];
+  /** Tool names that must appear at least once in this turn's tool calls. */
+  toolCallsMustInclude?: string[];
+  /** dispatch_subagent must be invoked with each of these personas. */
+  dispatchPersonas?: string[];
+  /**
+   * Dot-path checks against the session state fetched via GET
+   * /api/sessions/<id> after the turn streams. `present` checks
+   * the path resolves to a non-null/undefined value; `equals`
+   * checks strict equality.
+   */
+  sessionStateAfter?: Record<string, { present?: boolean; equals?: unknown }>;
+}
+
+interface ScenarioFileShape {
+  messages: string[];
+  asserts?: Record<string, TurnAssertions>;
+}
+
+interface AssertionFailure {
+  turnIndex: number;
+  rule: string;
+  detail: string;
+}
+
+/**
+ * Read a scenario JSON. Backward compatible: a plain string array is
+ * treated as `{ messages: [...] }` with no asserts. The richer object
+ * form carries optional per-turn assertions.
+ */
+function parseScenarioFile(raw: string, filename: string): ScenarioFileShape {
+  const parsed = JSON.parse(raw);
+  if (Array.isArray(parsed)) {
+    if (parsed.some((m) => typeof m !== "string")) {
+      throw new Error(`${filename}: legacy array form must contain only strings`);
+    }
+    return { messages: parsed };
+  }
+  if (parsed && typeof parsed === "object" && Array.isArray(parsed.messages)) {
+    return parsed as ScenarioFileShape;
+  }
+  throw new Error(
+    `${filename}: scenario must be a JSON array of strings or an object with { messages: string[], asserts?: { ... } }`
+  );
+}
+
+/** Read a nested value by dot path. Treats unknown / missing as `undefined`. */
+function readPath(obj: unknown, path: string): unknown {
+  const parts = path.split(".");
+  let cur: unknown = obj;
+  for (const p of parts) {
+    if (cur == null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[p];
+  }
+  return cur;
+}
+
+/**
+ * Evaluate a single turn's assertions against the recorded turn and
+ * a freshly-fetched session snapshot. Returns the list of failing
+ * rules (empty list = all asserts pass).
+ */
+async function evaluateTurnAssertions(opts: {
+  turnIndex: number;
+  asserts: TurnAssertions;
+  record: TurnRecord;
+  sessionId: string;
+  cookie: string;
+}): Promise<AssertionFailure[]> {
+  const { turnIndex, asserts, record } = opts;
+  const failures: AssertionFailure[] = [];
+  const calledNames = record.toolCalls.map((c) => c.name);
+
+  if (asserts.toolCallsMustNotInclude) {
+    for (const banned of asserts.toolCallsMustNotInclude) {
+      if (calledNames.includes(banned)) {
+        failures.push({
+          turnIndex,
+          rule: "toolCallsMustNotInclude",
+          detail: `tool '${banned}' was called but the scenario forbids it on turn ${turnIndex}`,
+        });
+      }
+    }
+  }
+  if (asserts.toolCallsMustInclude) {
+    for (const required of asserts.toolCallsMustInclude) {
+      if (!calledNames.includes(required)) {
+        failures.push({
+          turnIndex,
+          rule: "toolCallsMustInclude",
+          detail: `tool '${required}' was expected but not called on turn ${turnIndex}`,
+        });
+      }
+    }
+  }
+  if (asserts.dispatchPersonas) {
+    const dispatchedPersonas = record.toolCalls
+      .filter((c) => c.name === "dispatch_subagent")
+      .map((c) => {
+        const input = c.input as { persona?: string } | undefined;
+        return input?.persona;
+      })
+      .filter((p): p is string => typeof p === "string");
+    for (const persona of asserts.dispatchPersonas) {
+      if (!dispatchedPersonas.includes(persona)) {
+        failures.push({
+          turnIndex,
+          rule: "dispatchPersonas",
+          detail: `dispatch_subagent({persona:'${persona}'}) expected but not invoked on turn ${turnIndex} (saw: ${dispatchedPersonas.join(", ") || "none"})`,
+        });
+      }
+    }
+  }
+
+  if (asserts.sessionStateAfter) {
+    let sessionState: unknown = null;
+    try {
+      const res = await fetch(`${BASE}/api/sessions/${opts.sessionId}`, {
+        headers: { Cookie: opts.cookie },
+        signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { session?: unknown };
+        sessionState = data.session ?? data;
+      } else {
+        failures.push({
+          turnIndex,
+          rule: "sessionStateAfter",
+          detail: `GET /api/sessions/${opts.sessionId} returned ${res.status}; cannot evaluate sessionStateAfter`,
+        });
+      }
+    } catch (err) {
+      failures.push({
+        turnIndex,
+        rule: "sessionStateAfter",
+        detail: `session fetch failed: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
+    if (sessionState) {
+      for (const [path, check] of Object.entries(asserts.sessionStateAfter)) {
+        const value = readPath(sessionState, path);
+        if (check.present === true && value == null) {
+          failures.push({
+            turnIndex,
+            rule: "sessionStateAfter.present",
+            detail: `expected '${path}' to be present on session; got ${value === undefined ? "undefined" : "null"}`,
+          });
+        }
+        if (Object.prototype.hasOwnProperty.call(check, "equals") && value !== check.equals) {
+          failures.push({
+            turnIndex,
+            rule: "sessionStateAfter.equals",
+            detail: `expected '${path}' === ${JSON.stringify(check.equals)}; got ${JSON.stringify(value)}`,
+          });
+        }
+      }
+    }
+  }
+
+  return failures;
+}
+
 async function runOneEvalSession(
   worldPackId: string,
   scriptMessages: string[],
   modelOverride: string | undefined,
   parsed: ParsedArgs,
-  label: string
-): Promise<SessionSummary> {
+  label: string,
+  asserts?: Record<string, TurnAssertions>
+): Promise<SessionSummary & { assertionFailures?: AssertionFailure[] }> {
   const { sessionId, playerId } = await createEvalSession(worldPackId, label);
   console.log(`[eval ${label}] session=${sessionId} model=${modelOverride ?? "(default)"}`);
-  const session = new ChatSession(sessionId, playerId, sessionOptsFrom(parsed));
+  const session = new ChatSession(sessionId, playerId, {
+    ...sessionOptsFrom(parsed),
+    worldPackId,
+  });
   const records: TurnRecord[] = [];
+  const assertionFailures: AssertionFailure[] = [];
   for (let i = 0; i < scriptMessages.length; i++) {
     try {
       const result = await session.turn(scriptMessages[i], { modelOverride });
@@ -1388,6 +1596,28 @@ async function runOneEvalSession(
       console.log(
         `[eval ${label}] turn ${i + 1}/${scriptMessages.length} ok · ${result.durationMs}ms · ${result.toolCalls.length} tools · ${result.autoResponded.length} auto`
       );
+
+      // Per-turn assertions, if any. Failures don't break the run —
+      // they're tallied and reported once per scenario alongside
+      // the other quality signals.
+      const turnAsserts = asserts?.[String(i + 1)];
+      if (turnAsserts) {
+        const cookie = await mintSessionCookie(sessionId, playerId);
+        const failed = await evaluateTurnAssertions({
+          turnIndex: i + 1,
+          asserts: turnAsserts,
+          record: result.record,
+          sessionId,
+          cookie,
+        });
+        assertionFailures.push(...failed);
+        if (failed.length > 0) {
+          console.warn(`[eval ${label}] turn ${i + 1} assertion failures (${failed.length}):`);
+          for (const f of failed) {
+            console.warn(`  - [${f.rule}] ${f.detail}`);
+          }
+        }
+      }
     } catch (err) {
       console.warn(
         `[eval ${label}] turn ${i + 1} failed: ${err instanceof Error ? err.message : err}`
@@ -1395,7 +1625,8 @@ async function runOneEvalSession(
       break;
     }
   }
-  return summarizeSession({ sessionId, playerId, modelOverride, records });
+  const summary = summarizeSession({ sessionId, playerId, modelOverride, records });
+  return assertionFailures.length > 0 ? { ...summary, assertionFailures } : summary;
 }
 
 async function runEval(args: string[]): Promise<void> {
@@ -1407,8 +1638,8 @@ async function runEval(args: string[]): Promise<void> {
     );
     process.exit(1);
   }
-  const messages = JSON.parse(readFileSync(scriptPath, "utf8")) as string[];
-  if (!Array.isArray(messages)) throw new Error("script must be a JSON array of strings");
+  const evalScenario = parseScenarioFile(readFileSync(scriptPath, "utf8"), scriptPath);
+  const messages = evalScenario.messages;
 
   const models = parsed.models ?? [parsed.modelOverride ?? ""];
   const repeat = Math.max(1, parsed.repeat ?? 1);
@@ -1438,7 +1669,14 @@ async function runEval(args: string[]): Promise<void> {
       if (i >= jobs.length) return;
       const j = jobs[i];
       try {
-        const summary = await runOneEvalSession(worldPackId, messages, j.model, parsed, j.label);
+        const summary = await runOneEvalSession(
+          worldPackId,
+          messages,
+          j.model,
+          parsed,
+          j.label,
+          evalScenario.asserts
+        );
         results.push(summary);
       } catch (err) {
         console.warn(
@@ -1519,7 +1757,7 @@ async function runEval(args: string[]): Promise<void> {
 interface ScenarioRun {
   scenario: string;
   scenarioPath: string;
-  summary: SessionSummary;
+  summary: SessionSummary & { assertionFailures?: AssertionFailure[] };
 }
 
 interface MetaLeak {
@@ -1605,12 +1843,9 @@ async function runRegression(args: string[]): Promise<void> {
     const stat = statSync(scenarioPath);
     if (!stat.isFile()) continue;
     const scenarioName = entry.replace(/\.json$/, "");
-    let messages: string[];
+    let scenario: ScenarioFileShape;
     try {
-      messages = JSON.parse(readFileSync(scenarioPath, "utf8")) as string[];
-      if (!Array.isArray(messages) || messages.some((m) => typeof m !== "string")) {
-        throw new Error("scenario must be a JSON array of strings");
-      }
+      scenario = parseScenarioFile(readFileSync(scenarioPath, "utf8"), entry);
     } catch (err) {
       console.warn(
         `[regression] skipping ${entry}: ${err instanceof Error ? err.message : String(err)}`
@@ -1618,15 +1853,16 @@ async function runRegression(args: string[]): Promise<void> {
       continue;
     }
 
-    console.log(`──── ${scenarioName} (${messages.length} turns) ────`);
-    let summary: SessionSummary;
+    console.log(`──── ${scenarioName} (${scenario.messages.length} turns) ────`);
+    let summary: SessionSummary & { assertionFailures?: AssertionFailure[] };
     try {
       summary = await runOneEvalSession(
         worldPackId,
-        messages,
+        scenario.messages,
         parsed.modelOverride,
         parsed,
-        scenarioName
+        scenarioName,
+        scenario.asserts
       );
     } catch (err) {
       console.warn(
@@ -1661,6 +1897,7 @@ async function runRegression(args: string[]): Promise<void> {
     "skills",
     "dispatches",
     "denials",
+    "asserts",
   ];
   console.log(header.join("\t"));
   console.log("-".repeat(80));
@@ -1674,6 +1911,7 @@ async function runRegression(args: string[]): Promise<void> {
   let aggSkillLoads = 0;
   let aggDispatches = 0;
   let aggDenials = 0;
+  let aggAssertFailures = 0;
   // Cumulative outcome distribution across scenarios — printed as a
   // single row at the bottom so we can spot if regression scenarios
   // collectively never produce partials/failures (a hint that
@@ -1684,6 +1922,7 @@ async function runRegression(args: string[]): Promise<void> {
     const skillLoads = Object.values(r.summary.skillLoadCounts).reduce((a, b) => a + b, 0);
     const dispatches = Object.values(r.summary.subagentDispatchCounts).reduce((a, b) => a + b, 0);
     const denials = Object.values(r.summary.toolDenialCounts).reduce((a, b) => a + b, 0);
+    const assertFailures = r.summary.assertionFailures?.length ?? 0;
     aggTurns += r.summary.turnCount;
     aggDurMs += r.summary.totalDurationMs;
     aggIn += r.summary.totalTokensIn;
@@ -1694,6 +1933,7 @@ async function runRegression(args: string[]): Promise<void> {
     aggSkillLoads += skillLoads;
     aggDispatches += dispatches;
     aggDenials += denials;
+    aggAssertFailures += assertFailures;
     for (const [k, v] of Object.entries(r.summary.outcomeDistribution)) {
       aggOutcomes[k] = (aggOutcomes[k] ?? 0) + v;
     }
@@ -1710,6 +1950,7 @@ async function runRegression(args: string[]): Promise<void> {
         skillLoads,
         dispatches,
         denials,
+        assertFailures,
       ].join("\t")
     );
   }
@@ -1727,6 +1968,7 @@ async function runRegression(args: string[]): Promise<void> {
       aggSkillLoads,
       aggDispatches,
       aggDenials,
+      aggAssertFailures,
     ].join("\t")
   );
 
@@ -1794,11 +2036,12 @@ async function runRegression(args: string[]): Promise<void> {
 
   if (rateLimitHit) {
     process.exitCode = 2;
-  } else if (aggErrors > 0 || aggLeaks > 0) {
-    // Treat any errors or meta-leaks as a CI-failable signal — the
-    // whole point of regression is to catch quality drift before
-    // shipping. Rate-limit is its own exit code (2) so the caller
-    // can distinguish "infra was unavailable" from "the run failed."
+  } else if (aggErrors > 0 || aggLeaks > 0 || aggAssertFailures > 0) {
+    // Treat any errors, meta-leaks, or assertion failures as a CI-
+    // failable signal — the whole point of regression is to catch
+    // quality drift before shipping. Rate-limit is its own exit code
+    // (2) so the caller can distinguish "infra was unavailable" from
+    // "the run failed."
     process.exitCode = 1;
   }
 }

@@ -1,0 +1,16 @@
+{
+  "messages": ["Start my adventure."],
+  "asserts": {
+    "1": {
+      "description": "First-turn solo start should fire the deterministic onSessionStart hook (sets currentLocationId, primes clocks, stamps lifecycle flag) and the orchestrator should hand the opening to scene_framer — no direct state-setting tool calls, no scene narration from the smart model.",
+      "toolCallsMustNotInclude": ["set_party_location", "start_situation_clock", "frame_scene"],
+      "toolCallsMustInclude": ["dispatch_subagent"],
+      "dispatchPersonas": ["scene_framer"],
+      "sessionStateAfter": {
+        "currentLocationId": { "present": true },
+        "worldState.lifecycle.onSessionStart.completedAt": { "present": true },
+        "worldState.lifecycle.onSessionStart.version": { "equals": 1 }
+      }
+    }
+  }
+}

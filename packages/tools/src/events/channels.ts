@@ -153,6 +153,17 @@ export const EventTypes = {
   CHAT_TURN_FINISHED: "CHAT_TURN_FINISHED",
   NARRATOR_GENERATED: "NARRATOR_GENERATED",
   SCENE_FRAMED: "SCENE_FRAMED",
+  /**
+   * Emitted once by the deterministic `onSessionStart` hook (apps/web
+   * /src/lib/lifecycle/on-session-start.ts) when it has resolved the
+   * starting location, primed active-situation clocks, and stamped
+   * `worldState.lifecycle.onSessionStart`. Payload carries the same
+   * `framingContext` block the orchestrator's first prompt sees, so
+   * UI consumers can light up "adventure ready" affordances without
+   * polling session state. Fires before the orchestrator's first
+   * step on a fresh session; never fires again for that session.
+   */
+  FRAMING_CONTEXT_READY: "FRAMING_CONTEXT_READY",
   SESSION_ENDED: "SESSION_ENDED",
 
   // Explicit feedback signals — Phase 4 training pipeline.

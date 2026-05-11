@@ -142,6 +142,13 @@ export interface BuildSystemPromptOptions {
     perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
     sceneBeatCount: number;
   } | null;
+  framingContext?: {
+    locationId: string;
+    locationName: string | null;
+    locationDescription: string | null;
+    openingSceneHint: string | null;
+    activeClockNames: string[];
+  } | null;
 }
 
 export declare function buildSystemPrompt(options: BuildSystemPromptOptions): Promise<string>;

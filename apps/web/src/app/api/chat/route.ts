@@ -41,6 +41,11 @@ import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools"
 import { getClientTools } from "@/lib/client-tools";
 import { createDispatchSubagentTool } from "@/lib/subagents/dispatch";
 import {
+  runOnSessionStart,
+  type FramingContext,
+  type OnSessionStartRanResult,
+} from "@/lib/lifecycle/on-session-start";
+import {
   createSqliteToolContext,
   getActManager,
   getStoryPageManager,
@@ -337,6 +342,53 @@ export async function POST(req: Request) {
       }
     }
 
+    // Deterministic `onSessionStart` lifecycle hook.
+    //
+    // Runs once per session, before the orchestrator's first prompt is
+    // assembled. Resolves the starting location from the world pack,
+    // primes any active-situation clocks, and stamps the result on
+    // `session.worldState.lifecycle.onSessionStart`. The point: keep the
+    // LLM out of state-setting glue work (today's symptoms are a leaked
+    // scene/party breakdown and a failed `set_party_location` tool call
+    // on turn 1). Hook is idempotent — re-firing returns
+    // `{ ran: false, reason: "already-completed" }` without writing.
+    //
+    // Gate: we use the client-side `startContext.newSession === true`
+    // signal as the primary trigger (already on the wire from
+    // SoloSessionContent.tsx). The hook's own idempotency flag is the
+    // durable guard against retries and races.
+    const startContext = (body as { startContext?: { newSession?: boolean } }).startContext;
+    const isNewSessionStart =
+      phase === "gameplay" && startContext?.newSession === true && !!resolvedWorldPackId;
+    let framingContext: FramingContext | null = null;
+    if (isNewSessionStart) {
+      try {
+        const hookResult = await runOnSessionStart(toolContext, {
+          worldPackId: resolvedWorldPackId,
+        });
+        if (hookResult.ran) {
+          const ran = hookResult as OnSessionStartRanResult;
+          framingContext = ran.framingContext;
+          console.log(
+            `[Chat:onSessionStart] session=${sessionId} ran=true location=${ran.currentLocationId} resolvedFrom=${ran.resolvedFrom} clocks=${ran.startedClocks.length}`
+          );
+          // Refresh the snapshot so the prompt + downstream tools see
+          // the deterministic state (currentLocationId, activeClocks).
+          const refreshed = await toolContext.sessions.get(sessionId);
+          if (refreshed) sessionSnapshot = refreshed as unknown as Record<string, unknown>;
+        } else {
+          console.log(
+            `[Chat:onSessionStart] session=${sessionId} ran=false reason=${hookResult.reason}`
+          );
+        }
+      } catch (err) {
+        // Don't let a hook failure break turn 1 — log and continue
+        // with the pre-hook snapshot. The orchestrator will see un-
+        // populated state and fall back to its old tool-call path.
+        console.error(`[Chat:onSessionStart] hook threw, falling back to pre-hook state`, err);
+      }
+    }
+
     // Build multiplayer player lists
     let humanPlayers:
       | Array<{ playerId: string; name: string; characterName: string; characterId: string }>
@@ -522,6 +574,7 @@ export async function POST(req: Request) {
       companionStates,
       pacingState,
       storyPages,
+      framingContext,
     });
 
     // Opening shot override: first gameplay message must start with frame_scene.
@@ -555,10 +608,10 @@ export async function POST(req: Request) {
     if (phase === "gameplay" && hasCharacters && visibleUserMessageCount === 1) {
       if (dynamicTail) dynamicTail += "\n\n---\n\n";
       dynamicTail +=
-        "## RIGHT NOW: Open the Adventure\n\n" +
-        "The player just said START. Your very next output is a `frame_scene` tool call — not text, not narration, not explanation. Just the tool call.\n\n" +
-        "After `frame_scene` completes: write 2-3 sentences of atmosphere dropping the player into the action, then **end with open prose** so they can type their first move freely. No structured fork tools on this opening — let the player drive.\n\n" +
-        "DO NOT WRITE ANY TEXT BEFORE CALLING frame_scene.";
+        "## RIGHT NOW: Hand the opening to scene_framer\n\n" +
+        "The player just said START. The deterministic `onSessionStart` hook has already set the party location and primed initial situation clocks — see **Framing Context** in the Pre-Loaded Context block. You do NOT need to call `set_party_location`, `start_situation_clock`, or `frame_scene` directly.\n\n" +
+        "Your very next output is a single tool call: `dispatch_subagent({ persona: 'scene_framer', brief: <one paragraph built from the Framing Context — the location, the opening scene hint, the active clocks, and any party-roster context the subagent needs> })`.\n\n" +
+        "DO NOT emit prose. DO NOT describe the scene yourself. DO NOT call `frame_scene` directly — scene_framer will, and its prose will stream straight to the player. After the dispatch returns, end your turn — let the player drive their first move freely.";
     }
 
     console.log(
