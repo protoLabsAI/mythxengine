@@ -165,8 +165,9 @@ function buildSceneTransitionNudge(opts: BuildSystemPromptOptions): string {
 
   let block = "**Scene Pacing Note:** The current scene has been running for a while. ";
   block +=
-    "Consider using `frame_scene` to transition to a new scene when narratively appropriate. ";
-  block += "This helps players track the story and keeps the pace fresh.";
+    "Consider dispatching `scene_framer` to transition to a new scene when narratively appropriate. ";
+  block +=
+    "This helps players track the story and keeps the pace fresh. (Direct `frame_scene` calls bypass the dispatched-prose path — let scene_framer render the card + opening together.)";
   return block;
 }
 
