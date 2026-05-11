@@ -2185,11 +2185,13 @@ async function runAutoplay(args: string[]): Promise<void> {
       `text=${result.assistantText.length}ch`
   );
   // Turn-1 rate-limit can also surface inside `result.record.errors`
-  // (stream errors) rather than as a thrown exception. Match the
-  // loop body's exit-code semantics here too.
+  // (stream errors) rather than as a thrown exception. Stop here
+  // before the for-loop fires more requests — setting exitCode alone
+  // wouldn't prevent the rest of the run from burning tokens against
+  // an already-exhausted quota.
   if (result.record.errors.some((e) => /rate limit/i.test(e ?? ""))) {
     console.warn(`[autoplay] rate limit detected on turn 1 — stopping.`);
-    process.exitCode = 2;
+    process.exit(2);
   }
 
   for (let i = 2; i <= turns; i++) {
