@@ -1,5 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { stripChannelMarkers } from "../chat/channel-marker-filter";
+import { channelMarkerTransform, stripChannelMarkers } from "../chat/channel-marker-filter";
+
+// Helper: pipe an array of chunks through the transform factory and
+// collect everything it emits. The transform is per-chunk and
+// stateless, so this gives us full coverage without spinning up the
+// AI SDK's streamText harness.
+async function runTransform(chunks: unknown[]): Promise<unknown[]> {
+  const factory = channelMarkerTransform();
+  // The transform factory receives an options object at runtime
+  // (`{ stopStream, tools }`); we pass an empty stand-in since the
+  // transform body doesn't read it.
+  const ts = (factory as unknown as () => TransformStream<unknown, unknown>)();
+  const writer = ts.writable.getWriter();
+  const reader = ts.readable.getReader();
+  const out: unknown[] = [];
+  const readAll = (async () => {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      out.push(value);
+    }
+  })();
+  for (const c of chunks) {
+    await writer.write(c);
+  }
+  await writer.close();
+  await readAll;
+  return out;
+}
 
 describe("stripChannelMarkers", () => {
   it("removes the full <|TOKEN>...<TOKEN|> block including content", () => {
@@ -75,5 +103,73 @@ describe("stripChannelMarkers", () => {
   it("strips multiple full blocks in one pass", () => {
     const input = "<|a>x<a|>between<|b>y<b|>after";
     expect(stripChannelMarkers(input)).toBe("betweenafter");
+  });
+});
+
+describe("channelMarkerTransform", () => {
+  it("passes non-text-delta chunks through untouched", async () => {
+    const start = { type: "start" };
+    const reasoning = { type: "reasoning-delta", id: "r1", text: "thinking" };
+    const finish = { type: "finish-step" };
+    const out = await runTransform([start, reasoning, finish]);
+    expect(out).toEqual([start, reasoning, finish]);
+  });
+
+  it("strips channel markers from a text-delta `text` field", async () => {
+    const chunk = {
+      type: "text-delta",
+      id: "t1",
+      text: "<|channel>thought<channel|>real content",
+    };
+    const out = await runTransform([chunk]);
+    expect(out).toEqual([{ type: "text-delta", id: "t1", text: "real content" }]);
+  });
+
+  it("strips channel markers from a text-delta `delta` field (legacy v6 path)", async () => {
+    const chunk = {
+      type: "text-delta",
+      id: "t1",
+      delta: "<|channel>thought<channel|>real content",
+    };
+    const out = await runTransform([chunk]);
+    expect(out).toEqual([{ type: "text-delta", id: "t1", delta: "real content" }]);
+  });
+
+  it("strips both `delta` and `text` when both keys exist", async () => {
+    // Defensive: some intermediate chunk shapes may carry both. Earlier
+    // code returned after sanitizing `delta`, leaving `text` un-filtered.
+    const chunk = {
+      type: "text-delta",
+      id: "t1",
+      delta: "<|channel>x<channel|>visible-delta",
+      text: "<|channel>y<channel|>visible-text",
+    };
+    const out = await runTransform([chunk]);
+    expect(out).toEqual([
+      {
+        type: "text-delta",
+        id: "t1",
+        delta: "visible-delta",
+        text: "visible-text",
+      },
+    ]);
+  });
+
+  it("drops a text-delta chunk whose content is entirely channel markers", async () => {
+    const chunk = { type: "text-delta", id: "t1", text: "<|channel>thought<channel|>" };
+    const out = await runTransform([chunk]);
+    expect(out).toEqual([]);
+  });
+
+  it("drops a chunk only when every present text field becomes empty", async () => {
+    // If `delta` strips empty but `text` still has content, keep the chunk.
+    const chunk = {
+      type: "text-delta",
+      id: "t1",
+      delta: "<|channel>x<channel|>",
+      text: "still here",
+    };
+    const out = await runTransform([chunk]);
+    expect(out).toEqual([{ type: "text-delta", id: "t1", delta: "", text: "still here" }]);
   });
 });

@@ -129,19 +129,27 @@ export function channelMarkerTransform<TOOLS extends ToolSet>(): StreamTextTrans
           // AI SDK v6's `text-delta` variant carries `text: string`.
           // Earlier in-stream chunks observed in some routes also
           // expose a `delta` field, so we defensively strip whichever
-          // one the runtime gave us. The cast preserves the discrim-
-          // inated-union shape while letting us probe both keys.
+          // one the runtime gave us. If both keys exist on the same
+          // chunk we sanitize both — earlier code returned after
+          // stripping `delta`, which would have left `text` un-
+          // filtered. The chunk is dropped only if every originally-
+          // present text field becomes empty after stripping.
           const c = chunk as TextStreamPart<TOOLS> & { delta?: string; text?: string };
-          if (typeof c.delta === "string") {
-            const cleaned = stripChannelMarkers(c.delta);
-            if (cleaned.length === 0) return; // drop empty deltas
-            controller.enqueue({ ...c, delta: cleaned } as TextStreamPart<TOOLS>);
-            return;
-          }
-          if (typeof c.text === "string") {
-            const cleaned = stripChannelMarkers(c.text);
-            if (cleaned.length === 0) return;
-            controller.enqueue({ ...c, text: cleaned } as TextStreamPart<TOOLS>);
+          const hasDelta = typeof c.delta === "string";
+          const hasText = typeof c.text === "string";
+          if (hasDelta || hasText) {
+            const next = { ...c };
+            let emptied = true;
+            if (hasDelta) {
+              next.delta = stripChannelMarkers(c.delta as string);
+              if (next.delta.length > 0) emptied = false;
+            }
+            if (hasText) {
+              next.text = stripChannelMarkers(c.text as string);
+              if (next.text.length > 0) emptied = false;
+            }
+            if (emptied) return; // drop chunks whose only content was a leaked marker
+            controller.enqueue(next as TextStreamPart<TOOLS>);
             return;
           }
         }
