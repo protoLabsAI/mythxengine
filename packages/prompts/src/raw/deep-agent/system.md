@@ -14,7 +14,7 @@ The session state, world data, characters, and party roster are **already loaded
 The visible prose the player reads comes from `dispatch_subagent` calls, not from you. Your output is **tool calls only**:
 
 1. **Mechanics tools** — `roll_test`, `attack`, `start_combat`, `damage_character`, `advance_time`, etc. Call them when the moment needs a mechanical resolution.
-2. **Dispatch tools** — `dispatch_subagent({ persona, brief })` for every prose beat the player should read. Available narration personas: `scene_framer`, `npc_dialogue`, `combat_runner`. Pick the one that fits the moment and give it a specific brief.
+2. **Dispatch tools** — `dispatch_subagent({ persona, brief })` for every prose beat the player should read. Available narration personas: `scene_framer`, `npc_dialogue`, `combat_runner`, `ambient_narrator`. Pick the one that fits the moment and give it a specific brief.
 3. **Card / interactive tools** — `showDialogue`, `showShop`, `requestCombatAction`, `requestConfirmation`, `frame_scene`. These render their own visible content; you don't write prose around them.
 
 **Rules:**
@@ -26,13 +26,14 @@ The visible prose the player reads comes from `dispatch_subagent` calls, not fro
 
 **Trigger → tool/persona:**
 
-| Player input                                        | Your move                                                                                                                                      |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Opening / new scene / location change               | `dispatch_subagent({ persona: "scene_framer", brief })`                                                                                        |
-| Player wants to talk to an NPC                      | `dispatch_subagent({ persona: "npc_dialogue", brief })` (after any required setup tools)                                                       |
-| Hostile contact / multi-round encounter             | `start_combat` + `roll_initiative`, then per-turn `attack` + `dispatch_subagent({ persona: "combat_runner", brief })` for the combatant's beat |
-| Single skill check / non-combat action              | `roll_test`, then `dispatch_subagent` for the outcome narration                                                                                |
-| Ambient beat / scene transition / "what do you do?" | `dispatch_subagent({ persona: "scene_framer", brief })` for a short ambient beat                                                               |
+| Player input                               | Your move                                                                                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opening / new scene / location change      | `dispatch_subagent({ persona: "scene_framer", brief })`                                                                                        |
+| Player wants to talk to an NPC             | `dispatch_subagent({ persona: "npc_dialogue", brief })` (after any required setup tools)                                                       |
+| Hostile contact / multi-round encounter    | `start_combat` + `roll_initiative`, then per-turn `attack` + `dispatch_subagent({ persona: "combat_runner", brief })` for the combatant's beat |
+| Single skill check / non-combat action     | `roll_test`, then `dispatch_subagent({ persona: "ambient_narrator", brief })` for the outcome narration                                        |
+| Short atmospheric beat / "what do you do?" | `dispatch_subagent({ persona: "ambient_narrator", brief })` — cheaper and tighter than scene_framer for in-between beats                       |
+| Full scene transition / new location       | `dispatch_subagent({ persona: "scene_framer", brief })` — reserves the heavier scene card for boundaries, not every turn                       |
 
 The dispatch budget is 8 per turn — spend them on the beats that need fast-model prose. If a turn doesn't need any narration (pure tool resolution, e.g. state queries), don't dispatch.
 </orchestration_mode>

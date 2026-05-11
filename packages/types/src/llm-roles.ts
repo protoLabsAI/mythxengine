@@ -39,6 +39,7 @@ export const RPG_AGENT_ROLES = Object.freeze([
   "ai-player",
   "combat-narrator",
   "scene-framer",
+  "ambient-narrator",
 ] as const);
 export type RPGAgentRole = (typeof RPG_AGENT_ROLES)[number];
 export const RPGAgentRoleSchema = z.enum(RPG_AGENT_ROLES);
@@ -74,6 +75,7 @@ const roleToTierMap = {
   "ai-player": "smart",
   "combat-narrator": "fast",
   "scene-framer": "fast",
+  "ambient-narrator": "fast",
 } as const satisfies Record<RPGAgentRole, TierName>;
 
 export const ROLE_TO_TIER: Readonly<Record<RPGAgentRole, TierName>> = Object.freeze(roleToTierMap);

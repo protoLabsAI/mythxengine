@@ -20,7 +20,8 @@ export type RPGAgentRole =
   | "deep-roleplay"
   | "ai-player"
   | "combat-narrator"
-  | "scene-framer";
+  | "scene-framer"
+  | "ambient-narrator";
 
 export interface ModelOptions {
   temperature?: number;
@@ -209,6 +210,7 @@ export declare const RPGAgentRoleSchema: z.ZodEnum<
     "ai-player",
     "combat-narrator",
     "scene-framer",
+    "ambient-narrator",
   ]
 >;
 export declare const ConnectionModelRefSchema: z.ZodType<ConnectionModelRef>;
@@ -224,6 +226,7 @@ export declare const RPG_AGENT_ROLES: readonly [
   "ai-player",
   "combat-narrator",
   "scene-framer",
+  "ambient-narrator",
 ];
 export declare const ROLE_TO_TIER: Record<RPGAgentRole, TierName>;
 

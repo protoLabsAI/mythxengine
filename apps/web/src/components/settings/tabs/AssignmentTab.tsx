@@ -67,6 +67,7 @@ const ROLE_LABELS = {
   "deep-roleplay": "Deep Roleplay",
   "combat-narrator": "Combat Narrator",
   "scene-framer": "Scene Framer",
+  "ambient-narrator": "Ambient Narrator",
 } satisfies Record<RPGAgentRole, string>;
 
 const ROLE_DISPLAY: Array<{ id: RPGAgentRole; label: string; tier: TierName }> =

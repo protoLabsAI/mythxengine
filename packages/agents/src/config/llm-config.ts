@@ -74,6 +74,11 @@ export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
     temperature: 0.75,
     description: "Scene opening descriptions and atmosphere",
   },
+  "ambient-narrator": {
+    category: "fast",
+    temperature: 0.75,
+    description: "Short in-between atmospheric beats and open prompts",
+  },
 };
 
 /**

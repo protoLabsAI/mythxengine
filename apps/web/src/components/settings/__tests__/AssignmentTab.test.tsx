@@ -87,8 +87,8 @@ describe("AssignmentTab", () => {
     const toggle = screen.getByRole("button", { name: /show role overrides/i });
     fireEvent.click(toggle);
 
-    // 3 tier dropdowns + 7 role dropdowns
-    expect(screen.getAllByRole("combobox")).toHaveLength(10);
+    // 3 tier dropdowns + 8 role dropdowns
+    expect(screen.getAllByRole("combobox")).toHaveLength(11);
   });
 
   it("clear-all wipes both tiers and roles", () => {
