@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineSharedTool, type Character, type Enemy } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
+import { requireSkill } from "../skills/load-skill.js";
 import { getCombatant } from "./helpers.js";
 
 /**
@@ -42,6 +43,13 @@ export const endCombatTool = defineSharedTool({
   description: "End the current combat",
   inputSchema: EndCombatInputSchema,
   emits: [EventTypes.COMBAT_ENDED],
+
+  // Gate: combat-runner skill required. By the time end_combat is
+  // called the skill should already be loaded (start_combat is the
+  // entry point), but gating here closes the back-door where a model
+  // tries to call end_combat for state cleanup without going through
+  // the documented flow.
+  gate: requireSkill("combat-runner"),
 
   handler: async (input, ctx): Promise<EndCombatOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

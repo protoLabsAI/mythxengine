@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineSharedTool, type Character, type Enemy } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 /**
  * Input schema for next_turn
@@ -58,11 +59,15 @@ export const nextTurnTool = defineSharedTool({
   inputSchema: NextTurnInputSchema,
   emits: [EventTypes.TURN_ADVANCED],
 
-  // Gate: must have an active combat. Without this, next_turn would
-  // throw a generic error mid-narration when the model tried to
-  // advance turns outside an encounter; the gate gives it a clean
-  // "no combat to advance — call start_combat first" message.
+  // Gate: composed — combat-runner skill prerequisite first, then the
+  // active-combat invariant. The skill body documents the round-loop
+  // (attack → next_turn → attack until end_combat), so loading it
+  // covers the rest of the encounter; the situational check still
+  // enforces that combat is actually open.
   gate: async (input, ctx) => {
+    const skillCheck = requireSkill("combat-runner")(input, ctx);
+    if (!skillCheck.allow) return skillCheck;
+
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       return { allow: false, reason: `Session not found: ${input.sessionId}.` };

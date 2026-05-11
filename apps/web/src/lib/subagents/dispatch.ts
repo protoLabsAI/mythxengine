@@ -17,7 +17,7 @@
  */
 
 import { tool } from "ai";
-import { generateText, stepCountIs } from "ai";
+import { streamText, stepCountIs } from "ai";
 import { z } from "zod";
 import { allSharedTools } from "@mythxengine/tools";
 import type { ToolContext } from "@mythxengine/types";
@@ -53,7 +53,17 @@ export type DispatchSubagentInput = z.infer<typeof DispatchSubagentInputSchema>;
 export interface DispatchSubagentResult {
   status: "ok" | "denied";
   persona?: string;
-  response?: string;
+  /**
+   * Character count of the subagent's prose. The actual prose is NOT
+   * returned — it already streamed directly to the user via
+   * `writer.merge` inside the dispatcher. Returning the text would
+   * tempt the orchestrator to relay it (re-emit it as its own text),
+   * which is precisely the prose emission we're moving off the smart
+   * model. The orchestrator only needs to know the dispatch landed
+   * (status: ok) and roughly how much prose flowed — for pacing
+   * decisions about whether to dispatch again or finish the turn.
+   */
+  charCount?: number;
   toolsUsed?: string[];
   steps?: number;
   reason?: string;
@@ -71,7 +81,7 @@ export interface DispatchSubagentResult {
  * `/api/chat` POST gets a fresh budget; the 4th call in a turn
  * returns a structured `denied` result instead of running.
  */
-const MAX_DISPATCHES_PER_TURN = 3;
+const MAX_DISPATCHES_PER_TURN = 8;
 
 /**
  * Build a dispatch_subagent tool bound to the given orchestrator
@@ -118,13 +128,21 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
       }
       const subToolSet = toAISDKTools(subTools, ctx);
 
-      // Use the orchestrator role for now — keeps the subagent on
-      // the same model the parent is using. Future enhancement:
-      // per-persona role mapping so cheap personas use a faster tier.
-      const model = getModel(undefined, "orchestrator");
+      // Each persona declares its own RPG agent role; the connections
+      // resolver picks the tier+model from there. This lets the smart
+      // orchestrator dispatch narration beats to fast/creative tiers
+      // (e.g. scene-framer, combat-narrator, deep-roleplay) without
+      // burning smart capacity on prose generation.
+      const model = getModel(undefined, config.role);
 
       try {
-        const result = await generateText({
+        // streamText (not generateText) so the subagent's text can
+        // be merged into the parent response stream IF the chat
+        // route gave us a writer. The result's promises (`text`,
+        // `steps`) still resolve in parallel for the tool-result
+        // metadata; they read from internal buffers and don't
+        // require us to consume the stream ourselves.
+        const result = streamText({
           model,
           system: config.systemPrompt,
           messages: [{ role: "user", content: brief }],
@@ -137,16 +155,35 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
           ...(ctx.abortSignal ? { abortSignal: ctx.abortSignal } : {}),
         });
 
-        const toolsUsed = result.steps.flatMap(
+        // If the chat route plumbed a writer onto the ToolContext,
+        // splice the subagent's UI message stream into the parent
+        // response. The subagent's prose then arrives at the user
+        // interleaved with the orchestrator's tool events — no
+        // relay-via-tool-result needed.
+        //
+        // In non-chat contexts (MCP, scripts, tests) the writer is
+        // undefined; we still await `result.text` below so the tool
+        // result carries the prose for legacy consumers.
+        if (ctx.streamWriter) {
+          ctx.streamWriter.merge(result.toUIMessageStream() as ReadableStream<unknown>);
+        }
+
+        const [text, steps] = await Promise.all([result.text, result.steps]);
+        const toolsUsed = steps.flatMap(
           (s) => s.toolCalls?.map((c: { toolName: string }) => c.toolName) ?? []
         );
 
+        // Do NOT return `response: text` — the subagent's prose
+        // already streamed to the user via writer.merge. Returning it
+        // here would tempt the orchestrator to relay (re-emit) it as
+        // its own text, which is the prose emission this whole
+        // architecture is designed to keep off the smart model.
         return {
           status: "ok",
           persona,
-          response: result.text,
+          charCount: text.length,
           toolsUsed,
-          steps: result.steps.length,
+          steps: steps.length,
         };
       } catch (err) {
         // Subagent failures should not break the parent turn —

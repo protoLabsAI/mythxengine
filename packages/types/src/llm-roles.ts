@@ -65,10 +65,15 @@ const roleToTierMap = {
   orchestrator: "smart",
   "player-researcher": "fast",
   "world-generator": "creative",
-  "deep-roleplay": "creative",
+  // Narration roles default to fast so the smart orchestrator (the
+  // coordinator doing flow + mechanics + tool calls) stays free for
+  // its tool-routing work while a separate fast model handles prose.
+  // Users with a stronger creative tier configured can still override
+  // per-role via assignment.roles in connections config.
+  "deep-roleplay": "fast",
   "ai-player": "smart",
-  "combat-narrator": "creative",
-  "scene-framer": "creative",
+  "combat-narrator": "fast",
+  "scene-framer": "fast",
 } as const satisfies Record<RPGAgentRole, TierName>;
 
 export const ROLE_TO_TIER: Readonly<Record<RPGAgentRole, TierName>> = Object.freeze(roleToTierMap);

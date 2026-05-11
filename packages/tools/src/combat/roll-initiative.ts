@@ -13,6 +13,7 @@ import {
   type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 /**
  * Input schema for roll_initiative
@@ -60,6 +61,12 @@ export const rollInitiativeTool = defineSharedTool({
   description: "Roll initiative for all combatants and set turn order",
   inputSchema: RollInitiativeInputSchema,
   emits: [EventTypes.DICE_ROLLED],
+
+  // Gate: combat-runner skill required. Initiative is the second beat
+  // of the combat flow (start_combat → roll_initiative → attack); the
+  // skill body documents the full sequence so loading it once covers
+  // the rest of the encounter.
+  gate: requireSkill("combat-runner"),
 
   handler: async (input, ctx): Promise<RollInitiativeOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

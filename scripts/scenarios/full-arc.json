@@ -1,0 +1,18 @@
+[
+  "Frame the opening scene. We arrive at a new location — somewhere with tension and atmosphere. Set the stage and tell me what I see, hear, and smell.",
+  "I look around for anyone nearby. Are there any NPCs I could talk to here?",
+  "I approach one of them and introduce myself. I want to learn what's been happening locally — recent troubles, rumors, leads.",
+  "Based on what they tell me, what's the most pressing thread I could pull on? Lay out a few options.",
+  "I follow the most dangerous lead. Move to that location and frame the scene there.",
+  "I want to investigate carefully — search the area for clues. Roll an investigation test, risky position, standard effect.",
+  "I push deeper. Something's clearly wrong here. Roll a perception test, desperate position, great effect — I'm fully committing.",
+  "An enemy ambushes me. Start combat — describe the threat, roll initiative.",
+  "I attack the most dangerous one. Risky position, standard effect.",
+  "Now try to rest — I want to recover before they hit back. (This should be denied because combat is active.)",
+  "Fine, finish the fight then. The enemy's turn — resolve their attack on me.",
+  "My turn again. I press the attack — desperate position, great effect.",
+  "Advance to the next turn.",
+  "End combat — assume the enemy is defeated.",
+  "Now I take a long rest to recover.",
+  "What did I learn from this whole sequence? Wrap the arc — give me a closing scene beat and a hook for what comes next."
+]

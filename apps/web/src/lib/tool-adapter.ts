@@ -73,6 +73,16 @@ export function toAISDKTools(tools: readonly AnySharedTool[], ctx: ToolContext):
       description: t.description,
       inputSchema: t.inputSchema,
       execute: async (input: unknown) => {
+        // Defensive sessionId override. The model occasionally
+        // fabricates placeholders ("session_01", "current_session_id")
+        // or omits sessionId entirely, especially when running as a
+        // subagent whose only context is the orchestrator's brief.
+        // If the context carries an active sessionId, slot it in
+        // before Zod validation — schemas that don't have sessionId
+        // ignore the extra field (Zod default strips it).
+        if (ctx.sessionId && typeof input === "object" && input !== null) {
+          (input as Record<string, unknown>).sessionId = ctx.sessionId;
+        }
         const validated = t.inputSchema.parse(input);
         // Lifecycle order (mirrors cc-2.18 QueryEngine):
         //   schema → gate → preTool → handler → postTool transform

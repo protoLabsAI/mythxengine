@@ -9,6 +9,9 @@
  * - **What system prompt it gets** (`systemPrompt`) — a hand-tuned
  *   slice instead of the orchestrator's full pinned slab. Smaller
  *   context, sharper voice.
+ * - **What model role drives it** (`role`) — narration personas map
+ *   to fast/creative tiers; the orchestrator stays on smart. Routes
+ *   through `getModel(undefined, role)` at dispatch time.
  * - **How long it can run** (`stepCap`) — much tighter than the
  *   orchestrator's 50-step budget; subagents resolve a single beat.
  *
@@ -19,6 +22,8 @@
  * Adding a persona = one entry in this file + (optional) a unit
  * test verifying the tool-name list is a subset of `allSharedTools`.
  */
+
+import type { RPGAgentRole } from "@mythxengine/types";
 
 export interface SubagentPersona {
   /** Stable identifier the orchestrator passes to dispatch_subagent. */
@@ -35,6 +40,13 @@ export interface SubagentPersona {
   toolNames: string[];
   /** System-prompt slice for the subagent's single turn. */
   systemPrompt: string;
+  /**
+   * RPG agent role that picks the model+tier for this subagent.
+   * Resolved at dispatch time via `getModel(undefined, role)`.
+   * Narration personas point at fast/creative-tier roles so smart
+   * (the orchestrator) is freed for flow + mechanics.
+   */
+  role: RPGAgentRole;
   /** Hard cap on the subagent's tool-call steps. */
   stepCap: number;
 }
@@ -52,22 +64,27 @@ described in the brief.
    speech patterns, and motivations.
 2. If relevant, check \`get_relationship\` for the current attitude
    toward the party (friendly / wary / hostile / etc.).
-3. Produce **one response only** — a single line of dialogue or a
-   single beat. Two short paragraphs maximum.
+3. Produce **one self-contained response only** — a single line of
+   dialogue plus the minimum attribution / action beat the player
+   needs to understand who is speaking and what their body is doing.
+   Two short paragraphs maximum. Your output streams directly to the
+   player; nothing else attributes the line for you.
 4. If the player's words shift the relationship in a meaningful way
    (insult, gift, betrayal, kindness), call \`update_relationship\`
    with a short reason before finishing.
-5. End your turn with the NPC's response in plain prose. The
-   orchestrator weaves it into its narration; don't add scene
-   description or GM commentary — that's the orchestrator's job.
+5. End your turn with the NPC's response in plain prose the player
+   can read as-is. No GM commentary, no rules talk, no broad scene
+   re-description — just the dialogue and the small physical or
+   tonal cue that makes it land.
 
 # Voice
 
 - **Stay in character.** A scared NPC stutters; a confident one
   doesn't. A merchant haggles; a guard challenges. Speech patterns
   matter more than vocabulary.
-- **Don't narrate yourself in third person** ("Dalla says...") —
-  produce the line directly. The orchestrator handles attribution.
+- **Attribute lightly when clarity needs it.** "Dalla's knuckles
+  whiten on the hilt. *'Last chance.'*" beats a bare quote with no
+  speaker cue — the player has no other source of attribution.
 - **Don't break the fourth wall.** No meta-commentary, no rules talk.
 
 # Out of scope
@@ -168,6 +185,11 @@ export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
       "Voice a single NPC in response to a player's words or actions. Produces one in-character line / brief beat. Use when the moment deserves a sharper, more characterful NPC voice than the orchestrator's broad narration.",
     toolNames: ["quick_research", "get_npc", "get_relationship", "update_relationship"],
     systemPrompt: NPC_DIALOGUE_PROMPT,
+    // Routed through the deep-roleplay role — designed for character
+    // voice and emotional beats. Tier in connections-resolver picks
+    // the actual model; default is creative, but users routing NPC
+    // narration to fast can re-tier in Settings → Connections.
+    role: "deep-roleplay",
     stepCap: 8,
   },
   combat_runner: {
@@ -182,6 +204,9 @@ export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
       "add_combat_condition",
     ],
     systemPrompt: COMBAT_RUNNER_PROMPT,
+    // Combat narration on its own role so the persona can sit on a
+    // fast/creative tier separate from the smart orchestrator.
+    role: "combat-narrator",
     stepCap: 6,
   },
   scene_framer: {
@@ -190,6 +215,9 @@ export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
       "Frame ONE scene transition: read the destination location, optionally move the party there, call frame_scene with a tight situation summary. Returns when the scene card has rendered. Use when the orchestrator is mid-narration and wants a focused worker to produce a cinematic hand-off without breaking flow.",
     toolNames: ["get_location", "quick_research", "set_party_location", "frame_scene"],
     systemPrompt: SCENE_FRAMER_PROMPT,
+    // Scene framing routes to its own role so the persona's tier is
+    // independently configurable from the orchestrator.
+    role: "scene-framer",
     stepCap: 5,
   },
 };
