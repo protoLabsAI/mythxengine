@@ -24,7 +24,13 @@
  * 6. Streams the response with up to 20 tool-call steps
  */
 
-import { streamText, stepCountIs, convertToModelMessages } from "ai";
+import {
+  streamText,
+  stepCountIs,
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+} from "ai";
 import { allSharedTools, EventTypes, GameChannels } from "@mythxengine/tools";
 import { createHash, randomUUID } from "crypto";
 import { getModel } from "@/lib/ai-provider";
@@ -224,10 +230,19 @@ export async function POST(req: Request) {
     // it via `requireSkill(name)`; load_skill's postTool hook mutates
     // it in place so within-turn retries succeed in the same multi-
     // step loop. cc-2.18 pattern: load_skill is load-bearing.
-    const toolContext = {
+    const toolContext: ReturnType<typeof createSqliteToolContext> & {
+      abortSignal: AbortSignal;
+      loadedSkills: Set<string>;
+      streamWriter?: import("@mythxengine/types").ChatStreamWriter;
+    } = {
       ...createSqliteToolContext(),
       abortSignal: req.signal,
       loadedSkills: new Set<string>(),
+      // `streamWriter` is assigned inside createUIMessageStream's
+      // execute callback below — by the time any tool actually runs
+      // its handler the field is populated. Tools that don't need it
+      // (every tool except dispatch_subagent today) ignore it.
+      streamWriter: undefined,
     };
 
     // Fetch session once and reuse for phase / tool-phase / playMode reads.
@@ -866,275 +881,307 @@ export async function POST(req: Request) {
       emitted: false,
       span: turnSpan.span,
     };
-    const result = turnSpan.runInContext(() =>
-      streamText({
-        model,
-        system: systemMessages,
-        messages: modelMessages,
-        tools,
-        stopWhen: stepCountIs(STEP_CAP),
-        // Forward the request's abort signal so the chat UI's stop
-        // button (useChat's `stop()`) actually halts the orchestrator
-        // mid-step instead of letting it run out the full step cap.
-        // The signal also reaches every tool via `ctx.abortSignal`.
-        // cc-2.18 pattern #5.
-        abortSignal: req.signal,
-        ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
-        onChunk: ({ chunk }) => {
-          // Broadcast stream chunks to all connected clients (joiners render in real-time)
-          try {
-            const eventBus = getEventBus();
-            const ts = Date.now();
-            const rand = Math.random().toString(36).slice(2, 6);
+    // Wrap streamText in createUIMessageStream so we can hand the
+    // writer to subagent tools (dispatch_subagent in particular). The
+    // writer's `merge()` method splices a subagent's own
+    // `streamText(...).toUIMessageStream()` directly into the parent
+    // response, so the subagent's prose appears in real time between
+    // the orchestrator's tool calls — instead of returning prose as a
+    // tool result the orchestrator would have to relay.
+    //
+    // This is the "pure split" plumbing: smart orchestrator emits
+    // tool calls only; fast subagents push prose into the same stream
+    // the user is already reading.
+    const responseStream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        // Populate the writer onto the same toolContext object the
+        // tools were constructed with above (object identity is
+        // preserved, so the field mutation is visible to every tool
+        // when its execute eventually fires). Tools that don't need
+        // a writer (everything except dispatch_subagent today) just
+        // ignore it.
+        toolContext.streamWriter = writer as import("@mythxengine/types").ChatStreamWriter;
+        const result = turnSpan.runInContext(() =>
+          streamText({
+            model,
+            system: systemMessages,
+            messages: modelMessages,
+            tools,
+            stopWhen: stepCountIs(STEP_CAP),
+            // Forward the request's abort signal so the chat UI's stop
+            // button (useChat's `stop()`) actually halts the orchestrator
+            // mid-step instead of letting it run out the full step cap.
+            // The signal also reaches every tool via `ctx.abortSignal`.
+            // cc-2.18 pattern #5.
+            abortSignal: req.signal,
+            ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
+            onChunk: ({ chunk }) => {
+              // Broadcast stream chunks to all connected clients (joiners render in real-time)
+              try {
+                const eventBus = getEventBus();
+                const ts = Date.now();
+                const rand = Math.random().toString(36).slice(2, 6);
 
-            if (chunk.type === "text-delta") {
-              eventBus.publish(chatChannel, {
-                id: `token-${ts}-${rand}`,
-                type: "CHAT_STREAM_DELTA",
-                channel: chatChannel,
-                timestamp: ts,
-                source: { type: "server" },
-                sessionId,
-                payload: { delta: chunk.text },
+                if (chunk.type === "text-delta") {
+                  eventBus.publish(chatChannel, {
+                    id: `token-${ts}-${rand}`,
+                    type: "CHAT_STREAM_DELTA",
+                    channel: chatChannel,
+                    timestamp: ts,
+                    source: { type: "server" },
+                    sessionId,
+                    payload: { delta: chunk.text },
+                  });
+                } else if (chunk.type === "tool-call") {
+                  eventBus.publish(chatChannel, {
+                    id: `tool-call-${ts}-${rand}`,
+                    type: "CHAT_STREAM_TOOL_CALL",
+                    channel: chatChannel,
+                    timestamp: ts,
+                    source: { type: "server" },
+                    sessionId,
+                    meta: { causedBy: trainingTurnId },
+                    payload: {
+                      toolCallId: chunk.toolCallId,
+                      toolName: chunk.toolName,
+                      args: chunk.input,
+                    },
+                  });
+                } else if (chunk.type === "tool-result") {
+                  // CHAT_STREAM_TOOL_RESULT is the row the gameplay-events
+                  // sink turns into a `tool_call` row — see TYPE_MAP at
+                  // packages/storage/src/training/sink.ts. Args + result +
+                  // toolName all in one payload so the export shaper doesn't
+                  // have to stitch tool-call + tool-result pairs.
+                  eventBus.publish(chatChannel, {
+                    id: `tool-result-${ts}-${rand}`,
+                    type: "CHAT_STREAM_TOOL_RESULT",
+                    channel: chatChannel,
+                    timestamp: ts,
+                    source: { type: "server" },
+                    sessionId,
+                    meta: { causedBy: trainingTurnId },
+                    payload: {
+                      toolCallId: chunk.toolCallId,
+                      toolName: chunk.toolName,
+                      args: chunk.input,
+                      result: chunk.output,
+                    },
+                  });
+                }
+              } catch {
+                // EventBus not available — non-fatal
+              }
+            },
+            onStepFinish: ({ toolCalls, finishReason }) => {
+              console.log(
+                `[Chat:step] session=${sessionId} tools=${toolCalls?.length ?? 0} finish=${finishReason}`
+              );
+              try {
+                const eventBus = getEventBus();
+                eventBus.publish(chatChannel, {
+                  id: `step-done-${Date.now()}`,
+                  type: "CHAT_STREAM_STEP_DONE",
+                  channel: chatChannel,
+                  timestamp: Date.now(),
+                  source: { type: "server" },
+                  sessionId,
+                  payload: {},
+                });
+              } catch {
+                // non-fatal
+              }
+            },
+            onFinish: ({ steps, finishReason }) => {
+              const toolNames = steps.flatMap(
+                (s) => s.toolCalls?.map((t: { toolName: string }) => t.toolName) ?? []
+              );
+              // Detect step-cap exhaustion: AI SDK reports finishReason
+              // "tool-calls" when stopWhen halts mid-flow. If we also hit
+              // the cap, the model wanted to keep going but ran out of
+              // budget — distinct from a clean "stop". Subscribers care.
+              const hitStepCap = finishReason === "tool-calls" && steps.length >= STEP_CAP;
+              const turnOutcome: "success" | "step_cap" = hitStepCap ? "step_cap" : "success";
+              console.log(
+                `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} outcome=${turnOutcome} tools=[${toolNames.join(",")}]`
+              );
+              // Close the chat-turn parent OTel span. Children (AI SDK spans)
+              // have already ended by this point — closing the parent now lets
+              // the Langfuse processor flush the complete trace tree.
+              turnSpan.span.setAttributes({
+                "chat.steps": steps.length,
+                "chat.finish_reason": String(finishReason ?? "unknown"),
+                "chat.tools_used": toolNames.join(",") || "(none)",
+                "chat.turn_outcome": turnOutcome,
               });
-            } else if (chunk.type === "tool-call") {
-              eventBus.publish(chatChannel, {
-                id: `tool-call-${ts}-${rand}`,
-                type: "CHAT_STREAM_TOOL_CALL",
-                channel: chatChannel,
-                timestamp: ts,
-                source: { type: "server" },
-                sessionId,
-                meta: { causedBy: trainingTurnId },
-                payload: {
-                  toolCallId: chunk.toolCallId,
-                  toolName: chunk.toolName,
-                  args: chunk.input,
-                },
-              });
-            } else if (chunk.type === "tool-result") {
-              // CHAT_STREAM_TOOL_RESULT is the row the gameplay-events
-              // sink turns into a `tool_call` row — see TYPE_MAP at
-              // packages/storage/src/training/sink.ts. Args + result +
-              // toolName all in one payload so the export shaper doesn't
-              // have to stitch tool-call + tool-result pairs.
-              eventBus.publish(chatChannel, {
-                id: `tool-result-${ts}-${rand}`,
-                type: "CHAT_STREAM_TOOL_RESULT",
-                channel: chatChannel,
-                timestamp: ts,
-                source: { type: "server" },
-                sessionId,
-                meta: { causedBy: trainingTurnId },
-                payload: {
-                  toolCallId: chunk.toolCallId,
-                  toolName: chunk.toolName,
-                  args: chunk.input,
-                  result: chunk.output,
-                },
-              });
-            }
-          } catch {
-            // EventBus not available — non-fatal
-          }
-        },
-        onStepFinish: ({ toolCalls, finishReason }) => {
-          console.log(
-            `[Chat:step] session=${sessionId} tools=${toolCalls?.length ?? 0} finish=${finishReason}`
-          );
-          try {
-            const eventBus = getEventBus();
-            eventBus.publish(chatChannel, {
-              id: `step-done-${Date.now()}`,
-              type: "CHAT_STREAM_STEP_DONE",
-              channel: chatChannel,
-              timestamp: Date.now(),
-              source: { type: "server" },
-              sessionId,
-              payload: {},
-            });
-          } catch {
-            // non-fatal
-          }
-        },
-        onFinish: ({ steps, finishReason }) => {
-          const toolNames = steps.flatMap(
-            (s) => s.toolCalls?.map((t: { toolName: string }) => t.toolName) ?? []
-          );
-          // Detect step-cap exhaustion: AI SDK reports finishReason
-          // "tool-calls" when stopWhen halts mid-flow. If we also hit
-          // the cap, the model wanted to keep going but ran out of
-          // budget — distinct from a clean "stop". Subscribers care.
-          const hitStepCap = finishReason === "tool-calls" && steps.length >= STEP_CAP;
-          const turnOutcome: "success" | "step_cap" = hitStepCap ? "step_cap" : "success";
-          console.log(
-            `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} outcome=${turnOutcome} tools=[${toolNames.join(",")}]`
-          );
-          // Close the chat-turn parent OTel span. Children (AI SDK spans)
-          // have already ended by this point — closing the parent now lets
-          // the Langfuse processor flush the complete trace tree.
-          turnSpan.span.setAttributes({
-            "chat.steps": steps.length,
-            "chat.finish_reason": String(finishReason ?? "unknown"),
-            "chat.tools_used": toolNames.join(",") || "(none)",
-            "chat.turn_outcome": turnOutcome,
-          });
-          endChatTurnSpan(turnSpan.span, "ok");
-          // Publish CHAT_STREAM_COMPLETE and CHAT_TURN_FINISHED in
-          // SEPARATE try blocks. If the stream-complete publish ever
-          // throws (transport error, malformed event, etc.), the
-          // turn-finished pair-closure must still fire — otherwise
-          // subscribers see an unpaired started event and the
-          // synthetic-finish safety net can't tell whether to
-          // emit on the throw path. CodeRabbit on #516.
-          const eventBus = getEventBus();
-          try {
-            eventBus.publish(chatChannel, {
-              id: `stream-complete-${Date.now()}`,
-              type: "CHAT_STREAM_COMPLETE",
-              channel: chatChannel,
-              timestamp: Date.now(),
-              source: { type: "server" },
-              sessionId,
-              payload: {},
-            });
-          } catch {
-            // non-fatal — clients re-render on the next chat-turn-started
-          }
-          try {
-            // Typed termination envelope (cc-2.18 pattern #4). Pair-
-            // closure for CHAT_TURN_STARTED with structured outcome
-            // so subscribers (story-page generator, training sink,
-            // future automation) can react instead of polling.
-            eventBus.publish(stateChannel, {
-              id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
-              type: EventTypes.CHAT_TURN_FINISHED,
-              channel: stateChannel,
-              timestamp: Date.now(),
-              source: { type: "server" },
-              sessionId,
-              meta: { causedBy: trainingTurnId },
-              payload: {
-                turnId: trainingTurnId,
-                outcome: turnOutcome,
-                finishReason: String(finishReason ?? "unknown"),
-                stepCount: steps.length,
-                stepCap: STEP_CAP,
-                toolsUsed: toolNames,
-              },
-            });
-            if (pendingFinish) pendingFinish.emitted = true;
-          } catch (publishErr) {
-            // Local-only handler: this catch lives inside the
-            // onFinish callback, which streamText() invokes
-            // asynchronously after the route's outer try/catch has
-            // already returned. The outer catch will NOT see throws
-            // raised in here — that's why we swallow + log instead
-            // of re-throwing. Practical impact: if the bus is
-            // unreachable, this turn ends with an orphan
-            // CHAT_TURN_STARTED on the bus and no synthetic finish.
-            // Log so the failure is visible in server output even
-            // though we can't surface it to the HTTP response.
-            console.warn(
-              `[/api/chat] CHAT_TURN_FINISHED publish failed; turn may appear orphaned to subscribers. session=${sessionId} turn=${trainingTurnId}`,
-              publishErr
-            );
-          }
-
-          // Training-corpus emit — concatenate the assistant-text from
-          // every step to capture the full narrator output for the turn.
-          // Tool calls + tool results are already on the bus as their
-          // own events; this is specifically the narration the model
-          // produced for the player.
-          try {
-            const text = steps
-              .map((s) => (typeof s.text === "string" ? s.text : ""))
-              .filter(Boolean)
-              .join("\n\n");
-            if (text.length > 0) {
+              endChatTurnSpan(turnSpan.span, "ok");
+              // Publish CHAT_STREAM_COMPLETE and CHAT_TURN_FINISHED in
+              // SEPARATE try blocks. If the stream-complete publish ever
+              // throws (transport error, malformed event, etc.), the
+              // turn-finished pair-closure must still fire — otherwise
+              // subscribers see an unpaired started event and the
+              // synthetic-finish safety net can't tell whether to
+              // emit on the throw path. CodeRabbit on #516.
               const eventBus = getEventBus();
-              eventBus.publish(stateChannel, {
-                id: `narrator-generated-${trainingTurnId}-${Date.now()}`,
-                type: EventTypes.NARRATOR_GENERATED,
-                channel: stateChannel,
-                timestamp: Date.now(),
-                source: { type: "server" },
-                sessionId,
-                // Group narrator output with its parent turn in
-                // gameplay_events — see causedBy comment on the
-                // CHAT_TURN_STARTED emit above.
-                meta: { causedBy: trainingTurnId },
-                payload: {
-                  turnId: trainingTurnId,
-                  trigger: "chat",
-                  text,
-                },
-              });
-            }
-          } catch {
-            // non-fatal
-          }
+              try {
+                eventBus.publish(chatChannel, {
+                  id: `stream-complete-${Date.now()}`,
+                  type: "CHAT_STREAM_COMPLETE",
+                  channel: chatChannel,
+                  timestamp: Date.now(),
+                  source: { type: "server" },
+                  sessionId,
+                  payload: {},
+                });
+              } catch {
+                // non-fatal — clients re-render on the next chat-turn-started
+              }
+              try {
+                // Typed termination envelope (cc-2.18 pattern #4). Pair-
+                // closure for CHAT_TURN_STARTED with structured outcome
+                // so subscribers (story-page generator, training sink,
+                // future automation) can react instead of polling.
+                eventBus.publish(stateChannel, {
+                  id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
+                  type: EventTypes.CHAT_TURN_FINISHED,
+                  channel: stateChannel,
+                  timestamp: Date.now(),
+                  source: { type: "server" },
+                  sessionId,
+                  meta: { causedBy: trainingTurnId },
+                  payload: {
+                    turnId: trainingTurnId,
+                    outcome: turnOutcome,
+                    finishReason: String(finishReason ?? "unknown"),
+                    stepCount: steps.length,
+                    stepCap: STEP_CAP,
+                    toolsUsed: toolNames,
+                  },
+                });
+                if (pendingFinish) pendingFinish.emitted = true;
+              } catch (publishErr) {
+                // Local-only handler: this catch lives inside the
+                // onFinish callback, which streamText() invokes
+                // asynchronously after the route's outer try/catch has
+                // already returned. The outer catch will NOT see throws
+                // raised in here — that's why we swallow + log instead
+                // of re-throwing. Practical impact: if the bus is
+                // unreachable, this turn ends with an orphan
+                // CHAT_TURN_STARTED on the bus and no synthetic finish.
+                // Log so the failure is visible in server output even
+                // though we can't surface it to the HTTP response.
+                console.warn(
+                  `[/api/chat] CHAT_TURN_FINISHED publish failed; turn may appear orphaned to subscribers. session=${sessionId} turn=${trainingTurnId}`,
+                  publishErr
+                );
+              }
 
-          // Story-page generation runs from /api/sessions/.../acts/active POST,
-          // not here — the chat route fires before the new turn's messages get
-          // saved back to the act, so triggering here always sees a stale
-          // messageCount (one turn behind). Moved upstream so the trigger
-          // reads the up-to-date count.
-        },
-        onError: ({ error: streamError }) => {
-          // streamText errors (e.g. provider 500s) — close the span as
-          // failed so the trace shows red in Langfuse instead of stuck-open.
-          console.error("[/api/chat] streamText error:", streamError);
-          endChatTurnSpan(turnSpan.span, streamError);
-          // Typed termination envelope (cc-2.18 pattern #4) — emit
-          // the same paired-closure event on the error path so
-          // subscribers always see a CHAT_TURN_FINISHED for every
-          // CHAT_TURN_STARTED. errorKind discriminator lets consumers
-          // distinguish credential failures from provider errors
-          // without parsing the message.
-          try {
-            const errorMessage =
-              streamError instanceof Error ? streamError.message : String(streamError);
-            const errorKind = isCredentialResolutionError(errorMessage) ? "credential" : "provider";
-            const eventBus = getEventBus();
-            eventBus.publish(stateChannel, {
-              id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
-              type: EventTypes.CHAT_TURN_FINISHED,
-              channel: stateChannel,
-              timestamp: Date.now(),
-              source: { type: "server" },
-              sessionId,
-              meta: { causedBy: trainingTurnId },
-              payload: {
-                turnId: trainingTurnId,
-                outcome: "error",
-                errorKind,
-                errorMessage,
-              },
-            });
-            if (pendingFinish) pendingFinish.emitted = true;
-          } catch (publishErr) {
-            // Local-only handler — same async-callback caveat as
-            // the onFinish path: the route's outer catch has
-            // already returned by the time onError fires, so this
-            // is the last line of defense for publish failures.
-            // Log so the failure is observable; the user-facing
-            // 5xx is already in flight.
-            console.warn(
-              `[/api/chat] CHAT_TURN_FINISHED (error path) publish failed; turn may appear orphaned. session=${sessionId} turn=${trainingTurnId}`,
-              publishErr
-            );
-          }
-        },
-      })
-    );
+              // Training-corpus emit — concatenate the assistant-text from
+              // every step to capture the full narrator output for the turn.
+              // Tool calls + tool results are already on the bus as their
+              // own events; this is specifically the narration the model
+              // produced for the player.
+              try {
+                const text = steps
+                  .map((s) => (typeof s.text === "string" ? s.text : ""))
+                  .filter(Boolean)
+                  .join("\n\n");
+                if (text.length > 0) {
+                  const eventBus = getEventBus();
+                  eventBus.publish(stateChannel, {
+                    id: `narrator-generated-${trainingTurnId}-${Date.now()}`,
+                    type: EventTypes.NARRATOR_GENERATED,
+                    channel: stateChannel,
+                    timestamp: Date.now(),
+                    source: { type: "server" },
+                    sessionId,
+                    // Group narrator output with its parent turn in
+                    // gameplay_events — see causedBy comment on the
+                    // CHAT_TURN_STARTED emit above.
+                    meta: { causedBy: trainingTurnId },
+                    payload: {
+                      turnId: trainingTurnId,
+                      trigger: "chat",
+                      text,
+                    },
+                  });
+                }
+              } catch {
+                // non-fatal
+              }
+
+              // Story-page generation runs from /api/sessions/.../acts/active POST,
+              // not here — the chat route fires before the new turn's messages get
+              // saved back to the act, so triggering here always sees a stale
+              // messageCount (one turn behind). Moved upstream so the trigger
+              // reads the up-to-date count.
+            },
+            onError: ({ error: streamError }) => {
+              // streamText errors (e.g. provider 500s) — close the span as
+              // failed so the trace shows red in Langfuse instead of stuck-open.
+              console.error("[/api/chat] streamText error:", streamError);
+              endChatTurnSpan(turnSpan.span, streamError);
+              // Typed termination envelope (cc-2.18 pattern #4) — emit
+              // the same paired-closure event on the error path so
+              // subscribers always see a CHAT_TURN_FINISHED for every
+              // CHAT_TURN_STARTED. errorKind discriminator lets consumers
+              // distinguish credential failures from provider errors
+              // without parsing the message.
+              try {
+                const errorMessage =
+                  streamError instanceof Error ? streamError.message : String(streamError);
+                const errorKind = isCredentialResolutionError(errorMessage)
+                  ? "credential"
+                  : "provider";
+                const eventBus = getEventBus();
+                eventBus.publish(stateChannel, {
+                  id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
+                  type: EventTypes.CHAT_TURN_FINISHED,
+                  channel: stateChannel,
+                  timestamp: Date.now(),
+                  source: { type: "server" },
+                  sessionId,
+                  meta: { causedBy: trainingTurnId },
+                  payload: {
+                    turnId: trainingTurnId,
+                    outcome: "error",
+                    errorKind,
+                    errorMessage,
+                  },
+                });
+                if (pendingFinish) pendingFinish.emitted = true;
+              } catch (publishErr) {
+                // Local-only handler — same async-callback caveat as
+                // the onFinish path: the route's outer catch has
+                // already returned by the time onError fires, so this
+                // is the last line of defense for publish failures.
+                // Log so the failure is observable; the user-facing
+                // 5xx is already in flight.
+                console.warn(
+                  `[/api/chat] CHAT_TURN_FINISHED (error path) publish failed; turn may appear orphaned. session=${sessionId} turn=${trainingTurnId}`,
+                  publishErr
+                );
+              }
+            },
+          })
+        );
+
+        // Splice the orchestrator's own stream into the writer. Once
+        // merged, any subagent that calls `writer.merge(...)` later
+        // (from inside a tool's execute) splices its prose into the
+        // same response — interleaved with the orchestrator's tool
+        // events in arrival order.
+        writer.merge(result.toUIMessageStream());
+      },
+    });
 
     // Echo training-corpus correlation IDs in response headers so the
     // chat-harness (or any introspection tool) can cross-reference its
     // per-turn record against `gameplay_events` and the Langfuse trace.
     // These are read-only metadata; nothing in the route depends on the
     // client doing anything with them.
-    return result.toUIMessageStreamResponse({
+    return createUIMessageStreamResponse({
+      stream: responseStream,
       headers: {
         "x-mythx-turn-id": trainingTurnId,
         "x-mythx-system-prompt-hash": systemPromptHash,

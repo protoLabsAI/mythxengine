@@ -161,6 +161,29 @@ export interface IWorldMediaManager {
 }
 
 /**
+ * Minimal structural type for a UI message stream writer the chat
+ * route can hand to tools so they can push their own prose / chunks
+ * directly into the parent response stream.
+ *
+ * Matches the shape of AI SDK v6's `UIMessageStreamWriter` (the two
+ * methods we actually call) without forcing @mythxengine/types to
+ * depend on `ai`. The chat route passes the real writer; tools call
+ * `merge()` to splice a subagent's stream into the parent in real
+ * time, or `write()` for a single chunk.
+ *
+ * The chunk type is unconstrained here because tools shouldn't be
+ * authoring custom UI chunk shapes — they should be calling
+ * `merge()` with a stream produced by AI SDK helpers (e.g.
+ * `streamText(...).toUIMessageStream()`).
+ */
+export interface ChatStreamWriter {
+  /** Push a single UI chunk into the parent stream. */
+  write(chunk: unknown): void;
+  /** Splice another readable stream of UI chunks into the parent. */
+  merge(stream: ReadableStream<unknown>): void;
+}
+
+/**
  * Context object provided to all shared tools
  */
 export interface ToolContext {
@@ -227,6 +250,30 @@ export interface ToolContext {
    * through unconditionally there.
    */
   loadedSkills?: Set<string>;
+  /**
+   * Live UI-message stream writer for the current chat turn.
+   *
+   * The chat route wraps its `streamText` call in
+   * `createUIMessageStream({ execute: ({ writer }) => ... })` and
+   * passes that writer through here so subagents can stream their
+   * prose directly into the parent response — interleaved with the
+   * orchestrator's tool calls in real time — instead of returning
+   * text via a tool-result the orchestrator would then have to relay.
+   *
+   * This is the "pure split" architecture: the smart orchestrator
+   * emits only tool calls; the visible prose comes from fast-driven
+   * subagents pushing UI chunks straight to the user.
+   *
+   * Structurally typed (no `ai` import) so @mythxengine/types stays
+   * dependency-light. The chat route supplies the real
+   * UIMessageStreamWriter; this interface declares only what tools
+   * actually call on it.
+   *
+   * Optional because non-chat callers (MCP server, scripts, unit
+   * tests) don't have a UI stream — subagents fall back to
+   * returning text via tool-result in those contexts.
+   */
+  streamWriter?: ChatStreamWriter;
   /** Optional callback for image generation tracing (Langfuse, logging, etc.) */
   onImageGenerated?: (meta: {
     type: "portrait" | "scene" | "item";
