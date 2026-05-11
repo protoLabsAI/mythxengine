@@ -22,6 +22,7 @@ import { z } from "zod";
 import { allSharedTools } from "@mythxengine/tools";
 import type { ToolContext } from "@mythxengine/types";
 import { getModel } from "@/lib/ai-provider";
+import { channelMarkerTransform } from "@/lib/chat/channel-marker-filter";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { SUBAGENT_PERSONAS, listPersonas } from "./personas";
 
@@ -148,6 +149,14 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
           messages: [{ role: "user", content: brief }],
           tools: subToolSet,
           stopWhen: stepCountIs(config.stepCap),
+          // Strip tokenizer special-token leaks (e.g. gpt-oss /
+          // Harmony `<|channel>thought<channel|>` blocks) before the
+          // subagent's text-delta chunks reach the parent writer. The
+          // chat route applies the same transform on the orchestrator
+          // stream; doing it here covers the subagent path too since
+          // dispatched fast-tier models are the more frequent source.
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          experimental_transform: channelMarkerTransform() as any,
           // Inherit the parent request's abort signal so a stop-button
           // click cancels the subagent's sub-loop too. Without this,
           // a dispatched subagent could keep running its 5-8 steps

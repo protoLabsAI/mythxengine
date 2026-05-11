@@ -36,6 +36,7 @@ import { createHash, randomUUID } from "crypto";
 import { getModel } from "@/lib/ai-provider";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { toAISDKTools } from "@/lib/tool-adapter";
+import { channelMarkerTransform, stripChannelMarkers } from "@/lib/chat/channel-marker-filter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
 import { getClientTools } from "@/lib/client-tools";
 import { createDispatchSubagentTool } from "@/lib/subagents/dispatch";
@@ -922,6 +923,14 @@ export async function POST(req: Request) {
             // cc-2.18 pattern #5.
             abortSignal: req.signal,
             ...getTelemetryConfig("chat-gameplay", { sessionId, phase }),
+            // Strip Harmony / channel special-token leaks before they
+            // reach the user. Some open-weight models (gpt-oss family,
+            // some quantized local builds) occasionally leak tokenizer
+            // tokens like `<|channel>thought<channel|>` into the
+            // visible output; this transform removes them per
+            // text-delta. See lib/chat/channel-marker-filter.
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            experimental_transform: channelMarkerTransform() as any,
             onChunk: ({ chunk }) => {
               // Broadcast stream chunks to all connected clients (joiners render in real-time)
               try {
@@ -930,6 +939,14 @@ export async function POST(req: Request) {
                 const rand = Math.random().toString(36).slice(2, 6);
 
                 if (chunk.type === "text-delta") {
+                  // The experimental_transform above already strips
+                  // channel markers from the user-visible primary
+                  // stream, but onChunk fires on the pre-transform
+                  // chunk too. Re-strip here so the event-bus
+                  // broadcast (used by joiner clients) doesn't leak
+                  // markers a fresh viewer would see.
+                  const delta = stripChannelMarkers(chunk.text);
+                  if (delta.length === 0) return;
                   eventBus.publish(chatChannel, {
                     id: `token-${ts}-${rand}`,
                     type: "CHAT_STREAM_DELTA",
@@ -937,7 +954,7 @@ export async function POST(req: Request) {
                     timestamp: ts,
                     source: { type: "server" },
                     sessionId,
-                    payload: { delta: chunk.text },
+                    payload: { delta },
                   });
                 } else if (chunk.type === "tool-call") {
                   eventBus.publish(chatChannel, {
