@@ -104,6 +104,12 @@ const TYPE_MAP: Record<string, { eventType: GameplayEventType; actor: GameplayAc
   CONDITION_REMOVED: { eventType: "combat_event", actor: "system" },
   // clocks
   CLOCK_TICKED: { eventType: "clock_ticked", actor: "system" },
+  // Clock priming from the onSessionStart hook (no tool call). Map
+  // into the same `clock_ticked` bucket as advance events so the
+  // training export sees a complete clock lifecycle (start → tick →
+  // tick → ...) for each situation clock the deterministic engine
+  // primed.
+  CLOCK_STARTED: { eventType: "clock_ticked", actor: "system" },
   // time
   TIME_ADVANCED: { eventType: "time_advanced", actor: "system" },
   // player
@@ -117,8 +123,15 @@ const TYPE_MAP: Record<string, { eventType: GameplayEventType; actor: GameplayAc
   // doc's `tool_call` shape `{ tool_name, args, result, duration_ms }` without
   // forcing the export pipeline to stitch two separate rows.
   CHAT_STREAM_TOOL_RESULT: { eventType: "tool_call", actor: "gm" },
-  // scene framing (emitted from frame_scene tool)
+  // scene framing (emitted from frame_scene tool OR from the
+  // synthetic scene-card the chat route writes on turn 1 — same
+  // shape, same export shape).
   SCENE_FRAMED: { eventType: "scene_framed", actor: "gm" },
+  // onSessionStart hook's deterministic framing signal. Marks the
+  // session-start milestone in the training corpus so analysis can
+  // distinguish "agent improvised a scene" from "engine pre-loaded
+  // framing context".
+  FRAMING_CONTEXT_READY: { eventType: "session_milestone", actor: "system" },
   // session
   SESSION_DELETED: { eventType: "session_ended", actor: "system" },
   SESSION_ENDED: { eventType: "session_ended", actor: "system" },

@@ -32,6 +32,7 @@ import {
   createUIMessageStreamResponse,
 } from "ai";
 import { allSharedTools, EventTypes, GameChannels } from "@mythxengine/tools";
+import type { FrameSceneOutput } from "@mythxengine/tools";
 import { createHash, randomUUID } from "crypto";
 import { getModel } from "@/lib/ai-provider";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
@@ -361,6 +362,15 @@ export async function POST(req: Request) {
     const isNewSessionStart =
       phase === "gameplay" && startContext?.newSession === true && !!resolvedWorldPackId;
     let framingContext: FramingContext | null = null;
+    // Scene card produced by the hook. The chat route writes this into
+    // the response stream as a synthetic `tool-frame_scene` part on
+    // turn 1 so the cinematic card renders deterministically before
+    // the orchestrator emits a token. `frame_scene` is no longer a
+    // turn-1 tool the orchestrator calls — the deterministic hook owns
+    // the card; the orchestrator only dispatches scene_framer for
+    // opening prose.
+    let openingSceneCard: FrameSceneOutput | null = null;
+    let openingSceneLocationId: string | null = null;
     if (isNewSessionStart) {
       try {
         const hookResult = await runOnSessionStart(toolContext, {
@@ -369,8 +379,10 @@ export async function POST(req: Request) {
         if (hookResult.ran) {
           const ran = hookResult as OnSessionStartRanResult;
           framingContext = ran.framingContext;
+          openingSceneCard = ran.sceneCard;
+          openingSceneLocationId = ran.currentLocationId;
           console.log(
-            `[Chat:onSessionStart] session=${sessionId} ran=true location=${ran.currentLocationId} resolvedFrom=${ran.resolvedFrom} clocks=${ran.startedClocks.length}`
+            `[Chat:onSessionStart] session=${sessionId} ran=true location=${ran.currentLocationId} resolvedFrom=${ran.resolvedFrom} clocks=${ran.startedClocks.length} sceneCardImage=${ran.sceneCard.imageUrl ? "yes" : "no"}`
           );
           // Refresh the snapshot so the prompt + downstream tools see
           // the deterministic state (currentLocationId, activeClocks).
@@ -607,29 +619,35 @@ export async function POST(req: Request) {
     let dynamicTail = dynamicPart;
     if (phase === "gameplay" && hasCharacters && visibleUserMessageCount === 1) {
       if (framingContext) {
-        // Hook fired this turn and the prompt sees the deterministic
-        // Framing Context block. Tell the orchestrator to lean on it
-        // and hand off to scene_framer instead of calling the legacy
-        // state-setting tools directly.
+        // Hook fired this turn. The scene card has ALREADY been
+        // rendered to the player as a synthetic `tool-frame_scene`
+        // part — see the createUIMessageStream block below. The
+        // orchestrator's only job on turn 1 is to dispatch
+        // scene_framer for the opening prose; `frame_scene` is not
+        // in its tool surface here.
         if (dynamicTail) dynamicTail += "\n\n---\n\n";
         dynamicTail +=
-          "## RIGHT NOW: Hand the opening to scene_framer\n\n" +
-          "The player just said START. The deterministic `onSessionStart` hook has already set the party location and primed initial situation clocks — see **Framing Context** in the Pre-Loaded Context block. You do NOT need to call `set_party_location`, `start_situation_clock`, or `frame_scene` directly.\n\n" +
-          "Your very next output is a single tool call: `dispatch_subagent({ persona: 'scene_framer', brief: <one paragraph built from the Framing Context — the location, the opening scene hint, the active clocks, and any party-roster context the subagent needs> })`.\n\n" +
-          "DO NOT emit prose. DO NOT describe the scene yourself. DO NOT call `frame_scene` directly — scene_framer will, and its prose will stream straight to the player. After the dispatch returns, end your turn — let the player drive their first move freely.";
+          "## RIGHT NOW: Open the scene with prose\n\n" +
+          "The player just said START. The deterministic `onSessionStart` hook has already:\n" +
+          "- set the party's location\n" +
+          "- primed any active-situation clocks\n" +
+          "- rendered the scene card to the player (location image, name, time, opening line)\n\n" +
+          "See **Framing Context** in the Pre-Loaded Context block for the data. You do NOT need to call `set_party_location`, `start_situation_clock`, or any scene-framing tool — that's all done.\n\n" +
+          "Your ONE output this turn is a single tool call: `dispatch_subagent({ persona: 'scene_framer', brief: <one paragraph that gives scene_framer everything it needs to write the opening prose — the location name and atmosphere, the opening scene hint, the active clocks, the party roster, the tone> })`.\n\n" +
+          "DO NOT emit prose yourself. DO NOT describe the scene. DO NOT call `frame_scene` (it's no longer in your toolset). After the dispatch returns, end your turn — let the player drive their first move.";
       } else {
         // Hook didn't run — legacy caller (no `startContext.newSession`)
-        // or hook was unable to resolve framing data. Fall back to the
-        // legacy turn-1 instruction: let the orchestrator call
-        // `frame_scene` directly. Without this fallback, the orchestrator
-        // would skip framing entirely on legacy paths and the player
-        // gets a dead-air opening.
+        // OR a resumed session where the hook fast-pathed as
+        // `already-completed`. Either way the orchestrator should hand
+        // off to scene_framer for the opening prose. `frame_scene` is
+        // not in the orchestrator's tool surface (it lives only on the
+        // deterministic hook path), so we don't tell the model to call
+        // it directly.
         if (dynamicTail) dynamicTail += "\n\n---\n\n";
         dynamicTail +=
-          "## RIGHT NOW: Open the Adventure\n\n" +
-          "The player just said START. Your very next output is a `frame_scene` tool call — not text, not narration, not explanation. Just the tool call.\n\n" +
-          "After `frame_scene` completes: write 2-3 sentences of atmosphere dropping the player into the action, then **end with open prose** so they can type their first move freely. No structured fork tools on this opening — let the player drive.\n\n" +
-          "DO NOT WRITE ANY TEXT BEFORE CALLING frame_scene.";
+          "## RIGHT NOW: Open the scene with prose\n\n" +
+          "The player just said START. Read the session snapshot to find the current location and any active clocks. Your ONE output this turn is a single tool call: `dispatch_subagent({ persona: 'scene_framer', brief: <one paragraph: location name, tone, party roster, any active situation hook, and what the player should react to> })`.\n\n" +
+          "DO NOT emit prose yourself. DO NOT describe the scene. After the dispatch returns, end your turn.";
       }
     }
 
@@ -981,6 +999,70 @@ export async function POST(req: Request) {
         // a writer (everything except dispatch_subagent today) just
         // ignore it.
         toolContext.streamWriter = writer as import("@mythxengine/types").ChatStreamWriter;
+
+        // Synthetic frame_scene tool part on turn 1.
+        //
+        // The deterministic `onSessionStart` hook produced a scene
+        // card from the world pack (location, atmosphere, image url).
+        // Write it into the stream as a `tool-frame_scene` UI part
+        // before the orchestrator runs, so the cinematic card renders
+        // immediately and the orchestrator can focus on dispatching
+        // scene_framer for the opening prose.
+        //
+        // Persistence: the chunks land as a tool part on the same
+        // assistant message the orchestrator's stream then extends.
+        // On the next turn, the model sees the tool_use + tool_result
+        // pair in its conversation history (as if it had called
+        // frame_scene itself) — which is the same view it would have
+        // had under the old behaviour, just produced deterministically.
+        // SCENE_FRAMED is emitted as a BusEvent for the gameplay-
+        // events sink so the training corpus captures it too.
+        if (openingSceneCard && openingSceneLocationId) {
+          const syntheticCallId = `frame_scene-onSessionStart-${trainingTurnId}`;
+          writer.write({ type: "start-step" });
+          writer.write({
+            type: "tool-input-available",
+            toolCallId: syntheticCallId,
+            toolName: "frame_scene",
+            input: {
+              sessionId,
+              locationId: openingSceneLocationId,
+            },
+          });
+          writer.write({
+            type: "tool-output-available",
+            toolCallId: syntheticCallId,
+            output: openingSceneCard as unknown,
+          });
+          writer.write({ type: "finish-step" });
+          try {
+            const eventBus = getEventBus();
+            const descriptionText = [
+              openingSceneCard.description.opening,
+              openingSceneCard.description.atmosphere,
+              openingSceneCard.description.details,
+            ]
+              .filter(Boolean)
+              .join(" ");
+            eventBus.publish(GameChannels.gm(sessionId), {
+              id: `scene-framed-onSessionStart-${trainingTurnId}`,
+              type: EventTypes.SCENE_FRAMED,
+              channel: GameChannels.gm(sessionId),
+              timestamp: Date.now(),
+              source: { type: "server" },
+              sessionId,
+              meta: { causedBy: trainingTurnId },
+              payload: {
+                locationId: openingSceneLocationId,
+                description: descriptionText,
+                tone: openingSceneCard.framing.atmosphere,
+              },
+            });
+          } catch {
+            // EventBus unavailable — non-fatal; the synthetic part
+            // already streamed to the UI regardless.
+          }
+        }
         const result = turnSpan.runInContext(() =>
           streamText({
             model,

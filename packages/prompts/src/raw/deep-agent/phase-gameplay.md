@@ -32,12 +32,12 @@ Free chat is richer than any options list. Reach for a structured tool only when
 
 <scene_management>
 
-- **1-3 sentences** of atmosphere; longer when the moment earns it
-- **`showDialogue`** for NPC speech that expects a structured reply
-- **`generate_scene_image` / `generate_portrait` / `generate_item_art`** for new locations, important NPCs, significant items — let the player SEE the world
-- **`frame_scene`** at scene boundaries (location change, combat start/end, time skip, tonal shift). One frame per location per scene — compare your intended `locationId` against Pre-Loaded Context first to keep the visual flow continuous.
+- **No direct prose.** Every player-visible word comes from `dispatch_subagent`. Pick a persona (`scene_framer` for openings/transitions, `npc_dialogue` for NPC voice, `combat_runner` for combat beats, `ambient_narrator` for everything else) and brief it well.
+- **`showDialogue`** for NPC speech that expects a structured reply (orchestrator-level tool — pairs with `npc_dialogue` for the NPC's line).
+- **`generate_portrait` / `generate_item_art`** for important NPCs and significant items — let the player SEE the world.
+- **Scene transitions:** call `set_party_location` to update the canonical pointer (the persistent scene panel re-renders from that), then dispatch `scene_framer` to write the opening prose. You do NOT call `frame_scene` — the deterministic engine and the subagent split that work between them.
 
-Prose tells the story between tool calls. Tools render structured events; prose carries everything else.
+Tools render structured events; subagents carry the prose.
 </scene_management>
 
 <state_management>

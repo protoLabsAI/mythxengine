@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
-import type { GameTime } from "@mythxengine/types";
+import type { GameTime, ToolContext } from "@mythxengine/types";
 import { generateSceneImageTool } from "../imagegen/generate-scene-image.js";
 import { EventTypes } from "../events/channels.js";
 import { emitSceneFramed } from "../events/emitters.js";
@@ -77,35 +77,52 @@ function getTimeOfDay(hour: number): string {
 }
 
 /**
- * Get location from session generation
+ * Pull a location entry out of the active world pack. Mirrors the
+ * pattern in `set_party_location` (packages/tools/src/location/
+ * set-party-location.ts:74) — the compiled pack is the canonical
+ * source of location data, not session.generation (which is null for
+ * any session created through the world-gen pipeline since the cc-
+ * 2.18 refactor).
+ *
+ * Returns the location entry's relevant fields when found, or null
+ * when the pack/location can't be resolved. The caller already
+ * fallback-handles a null return (locationName from input, neutral
+ * atmosphere, etc.), so a missing-pack scenario doesn't have to
+ * throw.
  */
-function getLocation(
-  session: {
-    generation?: {
-      generatedContent: { locations: unknown[] };
-    };
-  },
+async function getLocation(
+  ctx: ToolContext,
+  worldPackId: string | null | undefined,
   locationId: string
-): {
-  id: string;
+): Promise<{
   name: string;
   description: string;
   atmosphere: string;
   type: string;
   features: string[];
-} | null {
-  if (!session.generation?.generatedContent?.locations) {
-    return null;
-  }
-  const locations = session.generation.generatedContent.locations as Array<{
-    id: string;
-    name: string;
-    description: string;
-    atmosphere: string;
-    type: string;
-    features: string[];
-  }>;
-  return locations.find((l) => l.id === locationId) || null;
+} | null> {
+  if (!worldPackId) return null;
+  const pack = (await ctx.worldPacks.get(worldPackId)) as {
+    locations?: Record<
+      string,
+      {
+        name?: string;
+        description?: string;
+        atmosphere?: string;
+        type?: string;
+        features?: string[];
+      }
+    >;
+  } | null;
+  const entry = pack?.locations?.[locationId];
+  if (!entry) return null;
+  return {
+    name: entry.name ?? locationId,
+    description: entry.description ?? "",
+    atmosphere: entry.atmosphere ?? "neutral",
+    type: entry.type ?? "",
+    features: Array.isArray(entry.features) ? entry.features : [],
+  };
 }
 
 /**
@@ -134,7 +151,7 @@ export const frameSceneTool = defineSharedTool({
     } | null = null;
 
     if (input.locationId) {
-      location = getLocation(session, input.locationId);
+      location = await getLocation(ctx, session.worldPackId, input.locationId);
     }
 
     const locationName = location?.name || input.locationName || "the area";

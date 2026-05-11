@@ -196,7 +196,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       }
       if (have.has("image-generation")) {
         triggerLines.push(
-          "- About to call `frame_scene`, `generate_portrait`, or `generate_item_art` → `image-generation`",
+          "- About to call `generate_portrait` or `generate_item_art` → `image-generation`",
           "- Introducing a new named NPC mid-session → `image-generation` (governs the add_npc → portrait → showDialogue contract)"
         );
       }
