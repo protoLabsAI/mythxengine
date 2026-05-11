@@ -1336,10 +1336,12 @@ function summarizeSession(s: {
 
 async function createEvalSession(
   worldPackId: string,
-  label: string
+  label: string,
+  opts: { archetypeId?: string; pcName?: string } = {}
 ): Promise<{
   sessionId: string;
   playerId: string;
+  archetypeId: string;
 }> {
   const sessionId = (globalThis.crypto as Crypto).randomUUID();
   const sRes = await fetch(`${BASE}/api/sessions`, {
@@ -1352,12 +1354,18 @@ async function createEvalSession(
     const t = await sRes.text().catch(() => "");
     throw new Error(`session create failed: ${sRes.status} ${t.slice(0, 200)}`);
   }
+  // Default to `archetype:scrap-knight` for backwards-compat with the
+  // existing eval/regression callers, but accept an explicit override
+  // from autoplay (which targets arbitrary world packs and can't
+  // assume scrap-knight exists).
+  const archetypeId = opts.archetypeId ?? "archetype:scrap-knight";
+  const pcName = opts.pcName ?? "Tester";
   const cRes = await fetch(`${BASE}/api/sessions/${sessionId}/characters`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      name: "Tester",
-      archetypeId: "archetype:scrap-knight",
+      name: pcName,
+      archetypeId,
       isPlayer: true,
     }),
     signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
@@ -1367,7 +1375,7 @@ async function createEvalSession(
     throw new Error(`character create failed: ${cRes.status} ${t.slice(0, 200)}`);
   }
   const { characterId } = (await cRes.json()) as { characterId: string };
-  return { sessionId, playerId: characterId };
+  return { sessionId, playerId: characterId, archetypeId };
 }
 
 async function runOneEvalSession(
@@ -1825,7 +1833,7 @@ async function runAutoplay(args: string[]): Promise<void> {
   const [worldPackId] = parsed.positional;
   if (!worldPackId) {
     console.error(
-      "Usage: autoplay <worldPackId> [--turns N] [--model <gmModelId>] [--player-model <fastModelId>] [--out-dir <dir>] [--auto-tool ...]"
+      "Usage: autoplay <worldPackId> [--turns N] [--archetype <archetype:id>] [--pc-name <name>] [--model <gmModelId>] [--player-model <fastModelId>] [--out-dir <dir>] [--auto-tool ...]"
     );
     process.exit(1);
   }
@@ -1837,12 +1845,24 @@ async function runAutoplay(args: string[]): Promise<void> {
   }
   const playerModelIdx = args.indexOf("--player-model");
   const playerModelOverride = playerModelIdx >= 0 ? args[playerModelIdx + 1] : undefined;
+  // The eval harness's `createEvalSession` defaults to
+  // `archetype:scrap-knight`, which may not exist in every world
+  // pack. Autoplay targets arbitrary packs, so accept an explicit
+  // archetype + name override on the CLI.
+  const archetypeIdx = args.indexOf("--archetype");
+  const archetypeOverride = archetypeIdx >= 0 ? args[archetypeIdx + 1] : undefined;
+  const pcNameIdx = args.indexOf("--pc-name");
+  const pcName = pcNameIdx >= 0 ? args[pcNameIdx + 1] : "Tester";
 
   const label = `autoplay-${Date.now().toString(36)}`;
-  const { sessionId, playerId } = await createEvalSession(worldPackId, label);
+  const { sessionId, playerId, archetypeId } = await createEvalSession(worldPackId, label, {
+    archetypeId: archetypeOverride,
+    pcName,
+  });
   console.log(
-    `[autoplay] session=${sessionId} world=${worldPackId} turns=${turns} ` +
-      `gm=${parsed.modelOverride ?? "(default)"} player=${playerModelOverride ?? "(default)"}`
+    `[autoplay] session=${sessionId} world=${worldPackId} pc=${pcName} (${archetypeId}) ` +
+      `turns=${turns} gm=${parsed.modelOverride ?? "(default)"} ` +
+      `player=${playerModelOverride ?? "(default)"}`
   );
 
   const session = new ChatSession(sessionId, playerId, {
@@ -1894,7 +1914,13 @@ async function runAutoplay(args: string[]): Promise<void> {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: cookie },
         body: JSON.stringify({
-          pc: { name: "Tester", archetype: "scrap-knight" },
+          pc: {
+            name: pcName,
+            // Strip the `archetype:` prefix for the prompt — the agent
+            // sees its archetype as a class name ("mutant champion"),
+            // not the storage id.
+            archetype: archetypeId.replace(/^archetype:/, ""),
+          },
           history: playerHistory.slice(0, -1), // history BEFORE this latest GM message
           gmNarration: gmText,
           worldPackId,
@@ -1994,7 +2020,7 @@ function printUsage(): void {
     "  pnpm tsx scripts/chat-harness.ts regression <worldPackId> [scenariosDir] [--model <id>] [--out-dir <dir>] [--auto-tool ...]"
   );
   console.error(
-    "  pnpm tsx scripts/chat-harness.ts autoplay <worldPackId> [--turns N] [--model <gmModelId>] [--player-model <fastModelId>] [--out-dir <dir>] [--auto-tool ...]"
+    "  pnpm tsx scripts/chat-harness.ts autoplay <worldPackId> [--turns N] [--archetype <archetype:id>] [--pc-name <name>] [--model <gmModelId>] [--player-model <fastModelId>] [--out-dir <dir>] [--auto-tool ...]"
   );
   console.error("  pnpm tsx scripts/chat-harness.ts trace <sessionId>");
 }
