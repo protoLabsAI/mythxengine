@@ -17,6 +17,7 @@ import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 export const DamageCharacterInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -40,6 +41,14 @@ export const damageCharacterTool = defineSharedTool({
     "Deal damage to a character (narrative/environmental, not from combat resolution). Floors HP at 0 and reports defeat. For combat attacks, use `attack`. For combat-target damage, use `apply_damage`.",
   inputSchema: DamageCharacterInputSchema,
   emits: [EventTypes.CHARACTER_UPDATED],
+
+  // Gate: combat-runner skill required. Was the bypass route the
+  // model reached for instead of `start_combat → attack` — applying
+  // HP damage IS combat resolution whether or not the encounter is
+  // formally open. The skill body covers both combat (use `attack`)
+  // and non-combat (trap/fall/poison/GM fiat) damage paths so loading
+  // it gives the model the right tool for each case.
+  gate: requireSkill("combat-runner"),
 
   handler: async (input, ctx): Promise<DamageCharacterOutput> => {
     const session = await ctx.sessions.get(input.sessionId);

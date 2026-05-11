@@ -181,6 +181,12 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       // to avoid (CodeRabbit on #527).
       const have = new Set(skills.map((s) => s.name));
       const triggerLines: string[] = [];
+      if (have.has("combat-runner")) {
+        triggerLines.push(
+          "- Hostile contact established (enemies ready weapons, charge, or attack) OR player draws a weapon and closes → `combat-runner`",
+          '- Player names a tactical parameter ("desperate position", "effect=great", a specific target or weapon) → `combat-runner`'
+        );
+      }
       if (have.has("engine-flows")) {
         triggerLines.push(
           '- Player approaches a merchant or says "buy / sell / trade / browse goods" → `engine-flows`',

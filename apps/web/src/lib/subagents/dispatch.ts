@@ -118,10 +118,12 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
       }
       const subToolSet = toAISDKTools(subTools, ctx);
 
-      // Use the orchestrator role for now — keeps the subagent on
-      // the same model the parent is using. Future enhancement:
-      // per-persona role mapping so cheap personas use a faster tier.
-      const model = getModel(undefined, "orchestrator");
+      // Each persona declares its own RPG agent role; the connections
+      // resolver picks the tier+model from there. This lets the smart
+      // orchestrator dispatch narration beats to fast/creative tiers
+      // (e.g. scene-framer, combat-narrator, deep-roleplay) without
+      // burning smart capacity on prose generation.
+      const model = getModel(undefined, config.role);
 
       try {
         const result = await generateText({

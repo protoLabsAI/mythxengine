@@ -9,6 +9,7 @@ import { defineSharedTool, createDefaultAbilities } from "@mythxengine/types";
 import { parseWeaponString, getWeaponParseOptions, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
+import { requireSkill } from "../skills/load-skill.js";
 import { getCombatant } from "./helpers.js";
 
 /**
@@ -103,6 +104,14 @@ export const startCombatTool = defineSharedTool({
     "Initialize combat with characters and enemies. Returns an envelope with `outcome: 'combat_started'` and a one-line `summary` as the headline; combatant lists in `result`, combat state in `state_delta`. Always follow with `roll_initiative` (also surfaced in `suggested_next.next_action`).",
   inputSchema: StartCombatInputSchema,
   emits: [EventTypes.COMBAT_STARTED],
+
+  // Gate: combat-runner skill required. The skill body documents the
+  // start_combat → roll_initiative → attack → next_turn → end_combat
+  // sequence, inline-enemy shape, position/effect calibration, and
+  // outcome narration. Without loading it the model tends to narrate
+  // hostile contact as prose instead of opening the encounter — same
+  // architectural pattern as image-generation / engine-flows.
+  gate: requireSkill("combat-runner"),
 
   handler: async (input, ctx): Promise<StartCombatEnvelope> => {
     const session = await ctx.sessions.get(input.sessionId);

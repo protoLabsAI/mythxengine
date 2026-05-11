@@ -32,6 +32,7 @@ import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
 import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
+import { requireSkill } from "../skills/load-skill.js";
 
 /**
  * Input schema for attack
@@ -209,12 +210,18 @@ export const attackTool = defineSharedTool({
   inputSchema: AttackInputSchema,
   emits: [EventTypes.DAMAGE_DEALT, EventTypes.CHARACTER_UPDATED],
 
-  // Gate: combat must be active and both attacker + defender must be
-  // combatants in the running encounter. Without this, the LLM could
-  // call `attack` outside `start_combat` and the handler would throw
-  // a generic error mid-narration; the gate gives it a clear "you
-  // need start_combat first" message it can act on.
+  // Gate: composed — combat-runner skill prerequisite first, then the
+  // mechanical invariants (active combat + both combatants in turn
+  // order). Order matters: the skill body documents the
+  // start_combat → roll_initiative → attack sequence and position/
+  // effect calibration, so the model gets that context BEFORE being
+  // told about the situational rule. cc-2.18 pattern: make skill
+  // loading load-bearing; let the existing situational gate enforce
+  // game-mechanic invariants.
   gate: async (input, ctx) => {
+    const skillCheck = requireSkill("combat-runner")(input, ctx);
+    if (!skillCheck.allow) return skillCheck;
+
     const session = await ctx.sessions.get(input.sessionId);
     if (!session) {
       return { allow: false, reason: `Session not found: ${input.sessionId}.` };
