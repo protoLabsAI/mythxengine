@@ -327,24 +327,46 @@ export async function runOnSessionStart(
     clockIds: startedClockMeta.map((c) => c.clockId),
   };
 
+  // Dedupe against any pre-existing active clocks. The retroactive
+  // fast-path catches the fully-populated session case (both
+  // currentLocationId AND activeClocks set), but a half-populated
+  // session — e.g. activeClocks set but currentLocationId missing,
+  // which can happen after a partial migration or manual sqlite edit
+  // — falls through to this main flow. Without dedupe we'd append a
+  // second copy of the same clocks AND re-emit CLOCK_STARTED for each,
+  // corrupting state and confusing downstream consumers. Filter by
+  // clockId so an existing clock blocks the same-id clock from this
+  // run's priming, but a genuinely-new situation still primes.
+  const existingClockIds = new Set((session.activeClocks ?? []).map((c) => c.clockId));
+  const dedupedNewClocks = newActiveClocks.filter((c) => !existingClockIds.has(c.clockId));
+  const dedupedStartedClockMeta = startedClockMeta.filter((c) => !existingClockIds.has(c.clockId));
+
   const locationEntry = pack.locations?.[resolved.locationId];
   const framingContext: FramingContext = {
     locationId: resolved.locationId,
     locationName: locationEntry?.name ?? null,
     locationDescription: locationEntry?.description ?? null,
     openingSceneHint: pack.narrativeGuidance?.openingScenes?.[0] ?? null,
-    activeClockNames: startedClockMeta.map((c) => c.name),
+    activeClockNames: dedupedStartedClockMeta.map((c) => c.name),
+  };
+
+  // The persisted flag should reflect what was *actually* primed in
+  // this run (post-dedupe), so a retry doesn't re-claim authorship of
+  // clocks that were already there.
+  const dedupedFlag: OnSessionStartFlag = {
+    ...flag,
+    clockIds: dedupedStartedClockMeta.map((c) => c.clockId),
   };
 
   const updated: SessionState = {
     ...session,
     currentLocationId: resolved.locationId,
-    activeClocks: [...(session.activeClocks ?? []), ...newActiveClocks],
+    activeClocks: [...(session.activeClocks ?? []), ...dedupedNewClocks],
     worldState: {
       ...(session.worldState ?? {}),
       lifecycle: {
         ...((session.worldState as { lifecycle?: WorldStateLifecycle })?.lifecycle ?? {}),
-        onSessionStart: flag,
+        onSessionStart: dedupedFlag,
       },
     },
   };
@@ -352,8 +374,10 @@ export async function runOnSessionStart(
 
   // Emit one CLOCK_STARTED per primed clock so the gameplay-events
   // sink and any UI subscribers see the same shape they would from
-  // a real start_situation_clock call.
-  for (const c of startedClockMeta) {
+  // a real start_situation_clock call. Use the deduped list so a
+  // half-populated retry doesn't re-emit events for clocks that
+  // already existed before this run.
+  for (const c of dedupedStartedClockMeta) {
     emitGMEvent(
       ctx.eventBus,
       sessionId,
@@ -387,7 +411,10 @@ export async function runOnSessionStart(
     resolvedFrom: resolved.strategy,
     currentLocationId: resolved.locationId,
     locationName: locationEntry?.name ?? null,
-    startedClocks: startedClockMeta,
+    // Reflect what this run actually primed, post-dedupe. A
+    // half-populated retry that finds c-a already present should
+    // report `startedClocks: []`, not the pre-dedupe list.
+    startedClocks: dedupedStartedClockMeta,
     framingContext,
   };
 }

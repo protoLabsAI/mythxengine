@@ -306,6 +306,115 @@ describe("runOnSessionStart — strategy chain", () => {
   });
 });
 
+describe("runOnSessionStart — clock dedupe", () => {
+  it("does not re-prime clocks that already exist on the session (half-populated retry)", async () => {
+    // Half-populated session: activeClocks populated (e.g. from a
+    // partial migration or manual edit), but currentLocationId is
+    // still null — so the retroactive fast-path doesn't trigger
+    // and the main flow runs. Without dedupe we'd append a second
+    // copy of the same clock AND re-emit CLOCK_STARTED.
+    const session = createSession("s1", {
+      activeClocks: [
+        {
+          clockId: "c-a",
+          situationId: "sit-a",
+          name: "Clock A",
+          doom: "",
+          currentStage: 1,
+          startedAt: { day: 1, hour: 8, minute: 0 },
+          paused: false,
+          totalStages: 2,
+          stages: [],
+        } as ActiveClock,
+      ],
+    });
+    const pack = {
+      locations: { tavern: { name: "Tavern" } },
+      situations: {
+        "sit-a": {
+          id: "sit-a",
+          name: "A",
+          status: "active" as const,
+          locations: { primary: ["tavern"] },
+          clock: clockStub("c-a", "Clock A"),
+        },
+      },
+    };
+    const { ctx, sessions, eventBus } = createCtx({ session, worldPack: pack });
+
+    const result = await runOnSessionStart(ctx, { worldPackId: "pack-1" });
+
+    expect(result.ran).toBe(true);
+    const r = result as OnSessionStartRanResult;
+    // No new clocks should be primed because c-a was already present.
+    expect(r.startedClocks).toHaveLength(0);
+    const saved = sessions.get("s1")!;
+    expect(saved.activeClocks).toHaveLength(1); // not doubled
+    expect(saved.activeClocks?.[0].currentStage).toBe(1); // pre-existing state preserved
+    // No CLOCK_STARTED emitted for already-existing clocks.
+    const publishMock = eventBus.publish as ReturnType<typeof vi.fn>;
+    const clockStartedCount = publishMock.mock.calls.filter((call) => {
+      const payload = call[1] as { type?: string } | undefined;
+      return payload?.type === "CLOCK_STARTED";
+    }).length;
+    expect(clockStartedCount).toBe(0);
+  });
+
+  it("primes new clocks even when other clocks already exist", async () => {
+    // Mixed case: session has c-existing; pack defines c-existing AND c-new.
+    // Hook should add only c-new and emit only one CLOCK_STARTED.
+    const session = createSession("s1", {
+      activeClocks: [
+        {
+          clockId: "c-existing",
+          situationId: "sit-existing",
+          name: "Existing",
+          doom: "",
+          currentStage: 0,
+          startedAt: { day: 1, hour: 8, minute: 0 },
+          paused: false,
+          totalStages: 2,
+          stages: [],
+        } as ActiveClock,
+      ],
+    });
+    const pack = {
+      locations: { tavern: { name: "Tavern" } },
+      situations: {
+        "sit-existing": {
+          id: "sit-existing",
+          name: "Existing",
+          status: "active" as const,
+          locations: { primary: ["tavern"] },
+          clock: clockStub("c-existing", "Existing"),
+        },
+        "sit-new": {
+          id: "sit-new",
+          name: "New",
+          status: "active" as const,
+          locations: { primary: ["tavern"] },
+          clock: clockStub("c-new", "New Clock"),
+        },
+      },
+    };
+    const { ctx, sessions, eventBus } = createCtx({ session, worldPack: pack });
+
+    const result = await runOnSessionStart(ctx, { worldPackId: "pack-1" });
+
+    expect(result.ran).toBe(true);
+    const r = result as OnSessionStartRanResult;
+    expect(r.startedClocks).toHaveLength(1);
+    expect(r.startedClocks[0].clockId).toBe("c-new");
+    expect(sessions.get("s1")!.activeClocks).toHaveLength(2);
+    const publishMock = eventBus.publish as ReturnType<typeof vi.fn>;
+    const clockStartedCount = publishMock.mock.calls.filter((call) => {
+      const payload = call[1] as { type?: string } | undefined;
+      return payload?.type === "CLOCK_STARTED";
+    }).length;
+    expect(clockStartedCount).toBe(1);
+  });
+});
+
 describe("runOnSessionStart — clock priming", () => {
   it("primes only clocks on situations with status === active, skips brewing/resolved", async () => {
     const session = createSession("s1");

@@ -606,12 +606,31 @@ export async function POST(req: Request) {
     }).length;
     let dynamicTail = dynamicPart;
     if (phase === "gameplay" && hasCharacters && visibleUserMessageCount === 1) {
-      if (dynamicTail) dynamicTail += "\n\n---\n\n";
-      dynamicTail +=
-        "## RIGHT NOW: Hand the opening to scene_framer\n\n" +
-        "The player just said START. The deterministic `onSessionStart` hook has already set the party location and primed initial situation clocks — see **Framing Context** in the Pre-Loaded Context block. You do NOT need to call `set_party_location`, `start_situation_clock`, or `frame_scene` directly.\n\n" +
-        "Your very next output is a single tool call: `dispatch_subagent({ persona: 'scene_framer', brief: <one paragraph built from the Framing Context — the location, the opening scene hint, the active clocks, and any party-roster context the subagent needs> })`.\n\n" +
-        "DO NOT emit prose. DO NOT describe the scene yourself. DO NOT call `frame_scene` directly — scene_framer will, and its prose will stream straight to the player. After the dispatch returns, end your turn — let the player drive their first move freely.";
+      if (framingContext) {
+        // Hook fired this turn and the prompt sees the deterministic
+        // Framing Context block. Tell the orchestrator to lean on it
+        // and hand off to scene_framer instead of calling the legacy
+        // state-setting tools directly.
+        if (dynamicTail) dynamicTail += "\n\n---\n\n";
+        dynamicTail +=
+          "## RIGHT NOW: Hand the opening to scene_framer\n\n" +
+          "The player just said START. The deterministic `onSessionStart` hook has already set the party location and primed initial situation clocks — see **Framing Context** in the Pre-Loaded Context block. You do NOT need to call `set_party_location`, `start_situation_clock`, or `frame_scene` directly.\n\n" +
+          "Your very next output is a single tool call: `dispatch_subagent({ persona: 'scene_framer', brief: <one paragraph built from the Framing Context — the location, the opening scene hint, the active clocks, and any party-roster context the subagent needs> })`.\n\n" +
+          "DO NOT emit prose. DO NOT describe the scene yourself. DO NOT call `frame_scene` directly — scene_framer will, and its prose will stream straight to the player. After the dispatch returns, end your turn — let the player drive their first move freely.";
+      } else {
+        // Hook didn't run — legacy caller (no `startContext.newSession`)
+        // or hook was unable to resolve framing data. Fall back to the
+        // legacy turn-1 instruction: let the orchestrator call
+        // `frame_scene` directly. Without this fallback, the orchestrator
+        // would skip framing entirely on legacy paths and the player
+        // gets a dead-air opening.
+        if (dynamicTail) dynamicTail += "\n\n---\n\n";
+        dynamicTail +=
+          "## RIGHT NOW: Open the Adventure\n\n" +
+          "The player just said START. Your very next output is a `frame_scene` tool call — not text, not narration, not explanation. Just the tool call.\n\n" +
+          "After `frame_scene` completes: write 2-3 sentences of atmosphere dropping the player into the action, then **end with open prose** so they can type their first move freely. No structured fork tools on this opening — let the player drive.\n\n" +
+          "DO NOT WRITE ANY TEXT BEFORE CALLING frame_scene.";
+      }
     }
 
     console.log(
