@@ -1033,6 +1033,11 @@ interface ParsedArgs {
   noHarnessTag?: boolean;
   rate?: -1 | 0 | 1;
   regenerate?: boolean;
+  // Autoplay-specific.
+  turns?: number;
+  playerModelOverride?: string;
+  archetypeId?: string;
+  pcName?: string;
 }
 
 function parseArgs(args: string[]): ParsedArgs {
@@ -1073,6 +1078,18 @@ function parseArgs(args: string[]): ParsedArgs {
       out.rate = n as -1 | 0 | 1;
     } else if (a === "--regenerate") {
       out.regenerate = true;
+    } else if (a === "--turns" && i + 1 < args.length) {
+      const n = Number(args[++i]);
+      if (!Number.isFinite(n) || n < 1) {
+        throw new Error(`--turns must be a positive integer (got ${args[i]})`);
+      }
+      out.turns = n;
+    } else if (a === "--player-model" && i + 1 < args.length) {
+      out.playerModelOverride = args[++i];
+    } else if (a === "--archetype" && i + 1 < args.length) {
+      out.archetypeId = args[++i];
+    } else if (a === "--pc-name" && i + 1 < args.length) {
+      out.pcName = args[++i];
     } else {
       out.positional.push(a);
     }
@@ -1367,10 +1384,12 @@ function summarizeSession(s: {
 
 async function createEvalSession(
   worldPackId: string,
-  label: string
+  label: string,
+  opts: { archetypeId?: string; pcName?: string } = {}
 ): Promise<{
   sessionId: string;
   playerId: string;
+  archetypeId: string;
 }> {
   const sessionId = (globalThis.crypto as Crypto).randomUUID();
   const sRes = await fetch(`${BASE}/api/sessions`, {
@@ -1383,12 +1402,18 @@ async function createEvalSession(
     const t = await sRes.text().catch(() => "");
     throw new Error(`session create failed: ${sRes.status} ${t.slice(0, 200)}`);
   }
+  // Default to `archetype:scrap-knight` for backwards-compat with the
+  // existing eval/regression callers, but accept an explicit override
+  // from autoplay (which targets arbitrary world packs and can't
+  // assume scrap-knight exists).
+  const archetypeId = opts.archetypeId ?? "archetype:scrap-knight";
+  const pcName = opts.pcName ?? "Tester";
   const cRes = await fetch(`${BASE}/api/sessions/${sessionId}/characters`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      name: "Tester",
-      archetypeId: "archetype:scrap-knight",
+      name: pcName,
+      archetypeId,
       isPlayer: true,
     }),
     signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
@@ -1398,7 +1423,7 @@ async function createEvalSession(
     throw new Error(`character create failed: ${cRes.status} ${t.slice(0, 200)}`);
   }
   const { characterId } = (await cRes.json()) as { characterId: string };
-  return { sessionId, playerId: characterId };
+  return { sessionId, playerId: characterId, archetypeId };
 }
 
 /**
@@ -2046,6 +2071,183 @@ async function runRegression(args: string[]): Promise<void> {
   }
 }
 
+/**
+ * Autoplay — drive a long-form session where an LLM "player agent"
+ * (the `ai-player` role) decides every player turn. Mirrors solo-mode
+ * play exactly: the GM's `/api/chat` route is unchanged, the
+ * deterministic `onSessionStart` hook still fires (we send the
+ * `startContext` envelope on turn 1), and the player agent's
+ * utterances flow back as fresh user messages.
+ *
+ * The player agent runs server-side via POST /api/player-agent/decide
+ * so the harness stays dependency-light and the agent gets the same
+ * provider / credential / gateway routing the GM does.
+ *
+ * Stops on:
+ *   - reaching --turns cap (default 12)
+ *   - a streamed GM error or rate-limit
+ *   - the player agent returning an empty utterance
+ */
+async function runAutoplay(args: string[]): Promise<void> {
+  const parsed = parseArgs(args);
+  const [worldPackId] = parsed.positional;
+  if (!worldPackId) {
+    console.error(
+      "Usage: autoplay <worldPackId> [--turns N] [--archetype <archetype:id>] [--pc-name <name>] [--model <gmModelId>] [--player-model <fastModelId>] [--out-dir <dir>] [--auto-tool ...]"
+    );
+    process.exit(1);
+  }
+  // All autoplay-specific flags come from the shared parseArgs
+  // surface — keeps CLI parsing consistent with the other modes
+  // (eval / regression / script) and validates --turns at parse time.
+  const turns = parsed.turns ?? 12;
+  const playerModelOverride = parsed.playerModelOverride;
+  const pcName = parsed.pcName ?? "Tester";
+  // The eval harness's `createEvalSession` defaults to
+  // `archetype:scrap-knight`, which may not exist in every world
+  // pack. Autoplay targets arbitrary packs, so accept an explicit
+  // archetype override (CLI passes through parsed.archetypeId).
+
+  const label = `autoplay-${Date.now().toString(36)}`;
+  const { sessionId, playerId, archetypeId } = await createEvalSession(worldPackId, label, {
+    archetypeId: parsed.archetypeId,
+    pcName,
+  });
+  console.log(
+    `[autoplay] session=${sessionId} world=${worldPackId} pc=${pcName} (${archetypeId}) ` +
+      `turns=${turns} gm=${parsed.modelOverride ?? "(default)"} ` +
+      `player=${playerModelOverride ?? "(default)"}`
+  );
+
+  const session = new ChatSession(sessionId, playerId, {
+    ...sessionOptsFrom(parsed),
+    worldPackId,
+  });
+
+  // First turn is always the literal "Start my adventure." the UI
+  // sends — this is what fires the deterministic `onSessionStart`
+  // hook in the chat route. Don't let the player agent invent
+  // something different here, or we'd test a different wire shape
+  // than production.
+  const playerHistory: Array<{ role: "user" | "assistant"; content: string }> = [];
+  const records: TurnRecord[] = [];
+
+  const firstUtterance = "Start my adventure.";
+  console.log(`\n══════ Turn 1/${turns} — player: ${firstUtterance} ══════`);
+  let result: TurnResult;
+  try {
+    result = await session.turn(firstUtterance, { modelOverride: parsed.modelOverride });
+  } catch (err) {
+    console.error(`[autoplay] turn 1 failed: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+  records.push(result.record);
+  console.log(
+    `[autoplay] gm tools=${result.toolCalls.length} dur=${result.durationMs}ms ` +
+      `text=${result.assistantText.length}ch`
+  );
+
+  for (let i = 2; i <= turns; i++) {
+    const gmText = result.assistantText.trim();
+    // Add the GM's narration to the player agent's view as a user
+    // message (from the agent's perspective the GM is the "user").
+    if (gmText.length === 0) {
+      console.warn(
+        `[autoplay] GM produced no visible text on turn ${i - 1}; ` +
+          `player agent has nothing to react to — stopping.`
+      );
+      break;
+    }
+    playerHistory.push({ role: "user", content: gmText });
+
+    // Ask the player agent for the next utterance.
+    let utterance: string;
+    try {
+      const cookie = await mintSessionCookie(sessionId, playerId);
+      const res = await fetch(`${BASE}/api/player-agent/decide`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({
+          pc: {
+            name: pcName,
+            // Strip the `archetype:` prefix for the prompt — the agent
+            // sees its archetype as a class name ("mutant champion"),
+            // not the storage id.
+            archetype: archetypeId.replace(/^archetype:/, ""),
+          },
+          history: playerHistory.slice(0, -1), // history BEFORE this latest GM message
+          gmNarration: gmText,
+          worldPackId,
+          ...(playerModelOverride ? { modelOverride: playerModelOverride } : {}),
+        }),
+        signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "<no body>");
+        throw new Error(`POST /api/player-agent/decide → ${res.status}: ${body.slice(0, 200)}`);
+      }
+      const data = (await res.json()) as { utterance?: string };
+      utterance = (data.utterance ?? "").trim();
+    } catch (err) {
+      console.error(
+        `[autoplay] player-agent failed on turn ${i}: ${err instanceof Error ? err.message : String(err)}`
+      );
+      break;
+    }
+
+    if (utterance.length === 0) {
+      console.warn(`[autoplay] player agent returned empty utterance on turn ${i} — stopping.`);
+      break;
+    }
+    playerHistory.push({ role: "assistant", content: utterance });
+
+    console.log(`\n══════ Turn ${i}/${turns} — player: ${utterance} ══════`);
+    try {
+      result = await session.turn(utterance, { modelOverride: parsed.modelOverride });
+    } catch (err) {
+      console.error(
+        `[autoplay] GM turn ${i} failed: ${err instanceof Error ? err.message : String(err)}`
+      );
+      break;
+    }
+    records.push(result.record);
+    console.log(
+      `[autoplay] gm tools=${result.toolCalls.length} dur=${result.durationMs}ms ` +
+        `text=${result.assistantText.length}ch`
+    );
+
+    if (result.record.errors.some((e) => /rate limit/i.test(e ?? ""))) {
+      console.warn(`[autoplay] rate limit hit on turn ${i} — stopping.`);
+      // Surface a distinct exit code (mirrors runScript / runRegression)
+      // so CI can tell "infra was unavailable" apart from "the run failed".
+      process.exitCode = 2;
+      break;
+    }
+  }
+
+  // Persist if --out-dir given.
+  const summary = summarizeSession({
+    sessionId,
+    playerId,
+    modelOverride: parsed.modelOverride,
+    records,
+  });
+  if (parsed.outDir) {
+    mkdirSync(parsed.outDir, { recursive: true });
+    writeFileSync(
+      join(parsed.outDir, `${label}.session.json`),
+      JSON.stringify(summary, null, 2) + "\n"
+    );
+    console.log(`[autoplay] summary → ${parsed.outDir}/${label}.session.json`);
+  }
+  console.log(
+    `\n[autoplay] complete. session=${sessionId} ` +
+      `turns=${records.length}/${turns} ` +
+      `tokens=${summary.totalTokensIn}/${summary.totalTokensOut} ` +
+      `cost=$${summary.totalCost.toFixed(4)}`
+  );
+}
+
 async function runTrace(sessionId: string): Promise<void> {
   const trace = await fetchTrace(sessionId);
   if (!trace) {
@@ -2073,6 +2275,9 @@ function printUsage(): void {
   );
   console.error(
     "  pnpm tsx scripts/chat-harness.ts regression <worldPackId> [scenariosDir] [--model <id>] [--out-dir <dir>] [--auto-tool ...]"
+  );
+  console.error(
+    "  pnpm tsx scripts/chat-harness.ts autoplay <worldPackId> [--turns N] [--archetype <archetype:id>] [--pc-name <name>] [--model <gmModelId>] [--player-model <fastModelId>] [--out-dir <dir>] [--auto-tool ...]"
   );
   console.error("  pnpm tsx scripts/chat-harness.ts trace <sessionId>");
 }
@@ -2107,6 +2312,9 @@ async function main() {
       return;
     case "regression":
       await runRegression(args);
+      return;
+    case "autoplay":
+      await runAutoplay(args);
       return;
     case "trace": {
       const sessionId = args[0];
