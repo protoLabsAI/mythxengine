@@ -45,16 +45,16 @@ Single-roll skirmishes (one swing to break a door open, one shot to scare a deer
 <inline_enemies>
 For ad-hoc encounters (ambushes, random patrols, scripted NPCs that suddenly turn hostile), create enemies inline at `start_combat` time rather than pre-creating them. Inline shape:
 
-```
+```ts
 start_combat({
   sessionId,
   characterIds: ["pc-hero"],
   enemies: [
     { id: "goblin-scout-1", name: "Goblin Scout", hp: 8, attacks: ["Shortbow (1d6)"] },
     { id: "goblin-warrior-1", name: "Goblin Warrior", hp: 14, attacks: ["Scimitar (1d8)"] },
-    { id: "goblin-brute-1", name: "Goblin Brute", hp: 22, attacks: ["Greatclub (2d6)"] }
-  ]
-})
+    { id: "goblin-brute-1", name: "Goblin Brute", hp: 22, attacks: ["Greatclub (2d6)"] },
+  ],
+});
 ```
 
 Attack strings parse `Name (damage)` automatically. Inline enemies are written to session state; subsequent `attack` calls reference them by ID.
