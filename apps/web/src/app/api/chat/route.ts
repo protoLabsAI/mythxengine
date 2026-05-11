@@ -231,11 +231,18 @@ export async function POST(req: Request) {
     // it in place so within-turn retries succeed in the same multi-
     // step loop. cc-2.18 pattern: load_skill is load-bearing.
     const toolContext: ReturnType<typeof createSqliteToolContext> & {
+      sessionId: string;
       abortSignal: AbortSignal;
       loadedSkills: Set<string>;
       streamWriter?: import("@mythxengine/types").ChatStreamWriter;
     } = {
       ...createSqliteToolContext(),
+      // Active session for this request. The AI SDK tool adapter
+      // overrides every tool input's `sessionId` field with this
+      // value before Zod validation, so subagents (whose only context
+      // is the orchestrator's brief) can't fabricate placeholder
+      // session IDs and stall their tool calls. See tool-adapter.ts.
+      sessionId,
       abortSignal: req.signal,
       loadedSkills: new Set<string>(),
       // `streamWriter` is assigned inside createUIMessageStream's

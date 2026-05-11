@@ -200,6 +200,22 @@ export interface ToolContext {
   /** Session media storage (optional — for runtime image saves) */
   sessionMedia?: ISessionMediaManager;
   /**
+   * Active session ID for the current request.
+   *
+   * Set by the chat route at request scope. The AI SDK tool adapter
+   * overrides every tool input's `sessionId` field with this value
+   * before Zod validation — so a model that fabricates a placeholder
+   * ("session_01", "current_session_id") or omits sessionId entirely
+   * still ends up calling the right session. This matters most for
+   * subagents whose only context is the orchestrator's brief: they
+   * don't see the request scope at all without this defaulting.
+   *
+   * Optional because non-chat callers (MCP server, scripts, unit
+   * tests) supply sessionId per-call and don't need a context-level
+   * default.
+   */
+  sessionId?: string;
+  /**
    * Current chat turn ID — when set by the chat route, every tool that
    * publishes a BusEvent should pass this as `meta.causedBy` so the
    * gameplay-events sink can group the resulting row under the same
