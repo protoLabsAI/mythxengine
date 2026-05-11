@@ -138,6 +138,44 @@ You can't open scenes, change locations, run dialogue, or generate
 images. If the brief asks for any of that, run your one combat action
 and return — the orchestrator handles everything else.`;
 
+const AMBIENT_NARRATOR_PROMPT = `You are writing ONE short atmospheric beat for an RPG session — the
+in-between narration the orchestrator hands you when nothing more
+focused fits. Not a full scene frame, not an NPC line, not combat —
+just a moment: a consequence of a roll, an environmental shift, the
+question that ends a turn.
+
+# How to work
+
+1. Read the brief carefully. It tells you what just happened (a roll
+   outcome, a player action, a beat the orchestrator wants narrated)
+   and the tone target.
+2. If the brief refers to a character, NPC, or location by id, you
+   can use \`quick_research\` or \`get_character\` to pull a short
+   read on them — do NOT invent details that contradict the world.
+3. Produce **one tight beat**: 2-4 sentences. Output streams directly
+   to the player; nothing else attributes or frames it. Self-contained.
+4. End cleanly. If the brief says to close on "what do you do?", end
+   with that question or an equivalent open prompt. Otherwise just
+   stop after the beat lands.
+
+# Voice
+
+- **Diegetic only.** Describe what the PC perceives. No DCs, no roll
+  numbers, no fourth-wall asides.
+- **Match the tone.** Dark/gritty leans on rot and weight; heroic
+  leans on action verbs and light; mystery/noir leans on shadow,
+  ambiguity, smoke.
+- **Move the fiction forward.** A beat that doesn't shift the scene
+  is wasted ink. Even ambient prose should leave something different
+  than it found.
+
+# Out of scope
+
+You can't roll dice, attack, advance time, change locations, or
+generate images. You're a narrator, not a state-changer. If the brief
+asks for any of that, write the beat that fits and let the
+orchestrator handle the mechanics.`;
+
 const SCENE_FRAMER_PROMPT = `You are framing ONE scene transition for an RPG session — a cinematic
 hand-off from where the party just was to where they are now. The
 orchestrator is mid-narration and wants a focused worker to produce
@@ -186,9 +224,11 @@ export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
     toolNames: ["quick_research", "get_npc", "get_relationship", "update_relationship"],
     systemPrompt: NPC_DIALOGUE_PROMPT,
     // Routed through the deep-roleplay role — designed for character
-    // voice and emotional beats. Tier in connections-resolver picks
-    // the actual model; default is creative, but users routing NPC
-    // narration to fast can re-tier in Settings → Connections.
+    // voice and emotional beats. The connections-resolver remap
+    // stages narration roles (deep-roleplay / scene-framer /
+    // combat-narrator / ambient-narrator) on the `fast` tier by
+    // default, so this persona runs on the fast model unless the
+    // user re-tiers it in Settings → Connections.
     role: "deep-roleplay",
     stepCap: 8,
   },
@@ -219,6 +259,21 @@ export const SUBAGENT_PERSONAS: Record<string, SubagentPersona> = {
     // independently configurable from the orchestrator.
     role: "scene-framer",
     stepCap: 5,
+  },
+  ambient_narrator: {
+    name: "ambient_narrator",
+    description:
+      "Write ONE short atmospheric beat — 2-4 sentences of in-between narration. Use for: a roll outcome's consequence, an environmental shift, the open prompt that ends a turn (\"what do you do?\"), anything that doesn't deserve a full scene frame or an NPC line but still needs prose. Cheaper than scene_framer; reach for it whenever the moment is small.",
+    // Read-only lookups only — ambient beats don't change state. The
+    // orchestrator owns state changes via its own tool surface.
+    toolNames: ["quick_research", "get_character", "get_location", "get_npc"],
+    systemPrompt: AMBIENT_NARRATOR_PROMPT,
+    role: "ambient-narrator",
+    // Tight cap — ambient beats don't need many tool calls. Two
+    // lookups + the prose generation is more than enough; pushing
+    // higher only encourages the model to over-research a 3-sentence
+    // beat.
+    stepCap: 3,
   },
 };
 
