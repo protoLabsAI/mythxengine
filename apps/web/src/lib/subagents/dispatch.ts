@@ -155,8 +155,7 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
           // chat route applies the same transform on the orchestrator
           // stream; doing it here covers the subagent path too since
           // dispatched fast-tier models are the more frequent source.
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          experimental_transform: channelMarkerTransform() as any,
+          experimental_transform: channelMarkerTransform(),
           // Inherit the parent request's abort signal so a stop-button
           // click cancels the subagent's sub-loop too. Without this,
           // a dispatched subagent could keep running its 5-8 steps

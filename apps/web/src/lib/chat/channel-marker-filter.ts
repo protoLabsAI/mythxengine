@@ -30,13 +30,47 @@
  * happens to contain pipes or angle brackets (e.g. a code snippet).
  */
 
+import type { StreamTextTransform, TextStreamPart, ToolSet } from "ai";
+
 const TOKEN_PATTERN = "[a-z_][a-z0-9_]*";
 
-// Full block: <|TOKEN>...content...<TOKEN|>
-// Content is non-greedy so back-to-back blocks don't collapse.
-const FULL_BLOCK = new RegExp(`<\\|${TOKEN_PATTERN}>[\\s\\S]*?<${TOKEN_PATTERN}\\|>`, "g");
+// Known Harmony / channel-format token names. Used to keep the
+// wrapped-pair matcher tight — generic letter sequences appear in
+// plenty of legitimate XML-shaped content, so we only collapse
+// `<|A|>...<|B|>` pairs when both A and B are vocabulary tokens.
+const HARMONY_TOKENS = [
+  "start",
+  "end",
+  "channel",
+  "message",
+  "return",
+  "call",
+  "analysis",
+  "commentary",
+  "final",
+  "system",
+  "user",
+  "assistant",
+  "tool",
+].join("|");
 
-// Harmony well-formed token: <|TOKEN|>
+// Asymmetric block: <|TOKEN>...content...<TOKEN|>
+// Backreference \1 forces both sides to use the SAME token name so
+// `<|channel>thought<message|>` (mismatched) doesn't collapse the
+// text between unrelated leak fragments.
+const ASYMMETRIC_BLOCK = new RegExp(`<\\|(${TOKEN_PATTERN})>[\\s\\S]*?<\\1\\|>`, "g");
+
+// Wrapped Harmony pair: <|T1|>...content...<|T2|> where T1 / T2 are
+// known channel-format tokens. Strips the markers AND the reasoning
+// between them (e.g. `<|start|>inner<|end|>` → ""). Restricted to the
+// HARMONY_TOKENS vocabulary so non-channel text containing pipes
+// doesn't get nuked.
+const HARMONY_WRAPPED = new RegExp(
+  `<\\|(?:${HARMONY_TOKENS})\\|>[\\s\\S]*?<\\|(?:${HARMONY_TOKENS})\\|>`,
+  "g"
+);
+
+// Harmony well-formed token alone: <|TOKEN|>
 const WELL_FORMED = new RegExp(`<\\|${TOKEN_PATTERN}\\|>`, "g");
 
 // Orphan opener: <|TOKEN> (no closing pipe) — left over when the
@@ -47,13 +81,21 @@ const ORPHAN_OPEN = new RegExp(`<\\|${TOKEN_PATTERN}>`, "g");
 const ORPHAN_CLOSE = new RegExp(`<${TOKEN_PATTERN}\\|>`, "g");
 
 /**
- * Run all channel-marker strippers in order. Full-block first so we
- * remove markers + the wrapped reasoning together; orphan passes pick
- * up partials left when the stream split mid-block.
+ * Run all channel-marker strippers in order. Block matchers come
+ * first so we remove markers + their wrapped reasoning together;
+ * standalone / orphan passes mop up partials left when the stream
+ * splits mid-block.
+ *
+ * Order is load-bearing:
+ *   1. ASYMMETRIC_BLOCK — `<|T>...<T|>` (same name both sides)
+ *   2. HARMONY_WRAPPED — `<|T1|>...<|T2|>` (known Harmony tokens)
+ *   3. WELL_FORMED — any leftover `<|T|>` singletons
+ *   4. ORPHAN_OPEN / ORPHAN_CLOSE — half-leaked stream splits
  */
 export function stripChannelMarkers(text: string): string {
   return text
-    .replace(FULL_BLOCK, "")
+    .replace(ASYMMETRIC_BLOCK, "")
+    .replace(HARMONY_WRAPPED, "")
     .replace(WELL_FORMED, "")
     .replace(ORPHAN_OPEN, "")
     .replace(ORPHAN_CLOSE, "");
@@ -72,41 +114,34 @@ export function stripChannelMarkers(text: string): string {
  * splits show up in telemetry we'll upgrade to a buffered state
  * machine here without changing the call sites.
  *
- * Typed loosely (`TransformStream<unknown, unknown>`) and cast at
- * the call site so this module doesn't pull in `ai`'s generic
- * `TextStreamPart<TOOLS>` and its tool-set parameter — the filter
- * only cares about whether a chunk is `text-delta`, not which tools
- * are in play.
+ * Generic over the `streamText` call's `TOOLS` so call sites can drop
+ * the transform into `streamText({ experimental_transform })` without
+ * an `as any` cast — `StreamTextTransform<TOOLS>` matches whatever
+ * tool set the call site declares. The transform body only inspects
+ * whether a chunk is `text-delta`, so the generic parameter is purely
+ * type-side; it doesn't affect runtime behavior.
  */
-type TransformFactoryArgs = { tools: unknown; stopStream: () => void };
-export type ChannelMarkerTransformFactory = (
-  args: TransformFactoryArgs
-) => TransformStream<unknown, unknown>;
-
-export function channelMarkerTransform(): ChannelMarkerTransformFactory {
+export function channelMarkerTransform<TOOLS extends ToolSet>(): StreamTextTransform<TOOLS> {
   return () =>
-    new TransformStream({
+    new TransformStream<TextStreamPart<TOOLS>, TextStreamPart<TOOLS>>({
       transform(chunk, controller) {
-        if (
-          chunk &&
-          typeof chunk === "object" &&
-          (chunk as { type?: string }).type === "text-delta"
-        ) {
-          const c = chunk as { type: string; delta?: string; text?: string; [k: string]: unknown };
-          // AI SDK v6 uses `delta` for the in-stream property name and
-          // `text` once chunks are routed to the UI stream. Strip
-          // whichever field the runtime gave us so the filter doesn't
-          // depend on which call site invoked the transform.
+        if (chunk.type === "text-delta") {
+          // AI SDK v6's `text-delta` variant carries `text: string`.
+          // Earlier in-stream chunks observed in some routes also
+          // expose a `delta` field, so we defensively strip whichever
+          // one the runtime gave us. The cast preserves the discrim-
+          // inated-union shape while letting us probe both keys.
+          const c = chunk as TextStreamPart<TOOLS> & { delta?: string; text?: string };
           if (typeof c.delta === "string") {
             const cleaned = stripChannelMarkers(c.delta);
             if (cleaned.length === 0) return; // drop empty deltas
-            controller.enqueue({ ...c, delta: cleaned });
+            controller.enqueue({ ...c, delta: cleaned } as TextStreamPart<TOOLS>);
             return;
           }
           if (typeof c.text === "string") {
             const cleaned = stripChannelMarkers(c.text);
             if (cleaned.length === 0) return;
-            controller.enqueue({ ...c, text: cleaned });
+            controller.enqueue({ ...c, text: cleaned } as TextStreamPart<TOOLS>);
             return;
           }
         }

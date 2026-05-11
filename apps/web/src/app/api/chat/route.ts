@@ -929,8 +929,7 @@ export async function POST(req: Request) {
             // tokens like `<|channel>thought<channel|>` into the
             // visible output; this transform removes them per
             // text-delta. See lib/chat/channel-marker-filter.
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            experimental_transform: channelMarkerTransform() as any,
+            experimental_transform: channelMarkerTransform(),
             onChunk: ({ chunk }) => {
               // Broadcast stream chunks to all connected clients (joiners render in real-time)
               try {
