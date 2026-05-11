@@ -53,6 +53,26 @@ interface AnySharedTool {
 }
 
 /**
+ * Cap and normalize a thrown error message before handing it back to
+ * the LLM as a denial reason. Server logs keep the full text; the
+ * model only sees a single-line, length-bounded slice.
+ *
+ * Why bound rather than redact: the whole point of returning a reason
+ * is self-correction ("Session abc not found" → model retries with
+ * the right ID). A fixed "tool handler error" string would reintroduce
+ * the retry-loop bug. But fully-raw messages can carry filesystem
+ * paths, connection strings, or stack-ish fragments — capping limits
+ * how much of that surfaces if a wrapped error escapes its tool.
+ */
+const REASON_MAX_LENGTH = 200;
+function sanitizeDenialReason(message: string): string {
+  const collapsed = message.replace(/\s+/g, " ").trim();
+  return collapsed.length > REASON_MAX_LENGTH
+    ? `${collapsed.slice(0, REASON_MAX_LENGTH - 1)}…`
+    : collapsed;
+}
+
+/**
  * Convert an array of shared tools to an AI SDK ToolSet.
  *
  * The AI SDK streamText() expects tools as a Record keyed by tool name.
@@ -112,12 +132,21 @@ export function toAISDKTools(tools: readonly AnySharedTool[], ctx: ToolContext):
         // The fast-model exploration scenario looped 48 identical
         // start_situation_clock calls this way; with the denial
         // shape the model sees the reason and self-corrects.
+        //
+        // Sanitize the model-visible `reason`: collapse whitespace
+        // and cap length. The full message still goes to server logs
+        // for debugging. We deliberately keep meaningful content
+        // (e.g. "Session abc not found") so the LLM can self-correct
+        // — a fixed opaque string would reintroduce the retry loop.
+        // The cap blunts the worst case (e.g. an ENOENT carrying a
+        // full filesystem path) without losing the corrective signal.
         let handlerResult: unknown;
         try {
           handlerResult = await t.handler(validated, ctx);
         } catch (err) {
-          const reason = err instanceof Error ? err.message : String(err);
-          console.warn(`[tool-adapter] handler for "${t.name}" threw: ${reason}`);
+          const fullMessage = err instanceof Error ? err.message : String(err);
+          console.warn(`[tool-adapter] handler for "${t.name}" threw: ${fullMessage}`);
+          const reason = sanitizeDenialReason(fullMessage);
           return { status: "denied", reason };
         }
         if (t.postTool) {
