@@ -103,7 +103,23 @@ export function toAISDKTools(tools: readonly AnySharedTool[], ctx: ToolContext):
             );
           }
         }
-        const handlerResult = await t.handler(validated, ctx);
+        // Catch handler throws and surface them as the same
+        // structured-denial shape gates use. Without this, a tool
+        // that throws (e.g. start_situation_clock against a missing
+        // situationId, getCharacter against a deleted PC) returns an
+        // empty `{}` to the model, and the model — having no error
+        // context to read — retries the exact same call repeatedly.
+        // The fast-model exploration scenario looped 48 identical
+        // start_situation_clock calls this way; with the denial
+        // shape the model sees the reason and self-corrects.
+        let handlerResult: unknown;
+        try {
+          handlerResult = await t.handler(validated, ctx);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          console.warn(`[tool-adapter] handler for "${t.name}" threw: ${reason}`);
+          return { status: "denied", reason };
+        }
         if (t.postTool) {
           try {
             return await Promise.resolve(t.postTool(validated, handlerResult, ctx));
