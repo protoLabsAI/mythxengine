@@ -440,6 +440,18 @@ class ChatSession {
   private cookie: string | null = null;
   private historyLoaded = false;
   private turnCounter = 0;
+  /**
+   * Whether we've already POSTed at least once for this session.
+   * When false AND `opts.worldPackId` is set, the next `/api/chat`
+   * POST includes `startContext: { newSession: true, worldPackId }` —
+   * matching the wire shape `SoloSessionContent.tsx` sends when the
+   * player clicks "Start Adventure". This is what fires the
+   * deterministic `onSessionStart` lifecycle hook in the route.
+   * Without this flag, harness traffic never exercises the hook.
+   * (Same wiring lands on the #536 lifecycle-hook branch; included
+   * here so #537 is correct standalone even if merge order flips.)
+   */
+  private firstPostSent = false;
 
   constructor(
     public readonly sessionId: string,
@@ -452,6 +464,10 @@ class ChatSession {
        *  CHAT_TURN_STARTED with this id. Lets the training-data export
        *  filter synthetic traffic out of (or into) the SFT corpus. */
       harnessRunId?: string;
+      /** When set, the FIRST POST for this session carries
+       *  `startContext: { newSession: true, worldPackId }`, matching
+       *  the UI's "Start Adventure" wire shape. */
+      worldPackId?: string;
     } = {}
   ) {}
 
@@ -719,10 +735,24 @@ class ChatSession {
       headers["x-mythx-harness-run"] = this.opts.harnessRunId;
     }
 
+    const body: Record<string, unknown> = {
+      sessionId: this.sessionId,
+      messages: this.messages,
+    };
+    // Mirror the UI's first-turn wire shape so the `onSessionStart`
+    // lifecycle hook fires through the harness exactly the way it
+    // fires through `SoloSessionContent.tsx`'s "Start Adventure"
+    // click. The flag flips after the first POST so subsequent turns
+    // don't re-trigger the hook (it's idempotent anyway).
+    if (!this.firstPostSent && this.opts.worldPackId) {
+      body.startContext = { newSession: true, worldPackId: this.opts.worldPackId };
+    }
+    this.firstPostSent = true;
+
     const response = await fetch(`${BASE}/api/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ sessionId: this.sessionId, messages: this.messages }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
     });
 
@@ -1860,14 +1890,48 @@ async function runAutoplay(args: string[]): Promise<void> {
   const turns = parsed.turns ?? 12;
   const playerModelOverride = parsed.playerModelOverride;
   const pcName = parsed.pcName ?? "Tester";
-  // The eval harness's `createEvalSession` defaults to
-  // `archetype:scrap-knight`, which may not exist in every world
-  // pack. Autoplay targets arbitrary packs, so accept an explicit
-  // archetype override (CLI passes through parsed.archetypeId).
+
+  // Autoplay targets arbitrary world packs, so we can't fall back to
+  // the eval-suite's `archetype:scrap-knight` default — most packs
+  // don't ship that archetype and character creation would fail.
+  // Resolve a valid id by GET-ing the pack and picking the first
+  // archetype it actually declares (sorted for determinism). The
+  // --archetype CLI flag still wins when set.
+  let resolvedArchetype = parsed.archetypeId;
+  if (!resolvedArchetype) {
+    try {
+      const packRes = await fetch(`${BASE}/api/worlds/${encodeURIComponent(worldPackId)}`, {
+        signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+      });
+      if (packRes.ok) {
+        const pack = (await packRes.json()) as { archetypes?: Record<string, unknown> };
+        const ids = Object.keys(pack.archetypes ?? {}).sort();
+        if (ids.length > 0) {
+          resolvedArchetype = ids[0];
+          console.log(
+            `[autoplay] auto-resolved archetype=${resolvedArchetype} (first of ${ids.length} declared by ${worldPackId})`
+          );
+        } else {
+          throw new Error(
+            `world pack '${worldPackId}' declares no archetypes; pass --archetype <id> explicitly`
+          );
+        }
+      } else {
+        throw new Error(
+          `GET /api/worlds/${worldPackId} → ${packRes.status}; pass --archetype <id> explicitly`
+        );
+      }
+    } catch (err) {
+      console.error(
+        `[autoplay] archetype auto-resolve failed: ${err instanceof Error ? err.message : String(err)}`
+      );
+      process.exit(1);
+    }
+  }
 
   const label = `autoplay-${Date.now().toString(36)}`;
   const { sessionId, playerId, archetypeId } = await createEvalSession(worldPackId, label, {
-    archetypeId: parsed.archetypeId,
+    archetypeId: resolvedArchetype,
     pcName,
   });
   console.log(
@@ -1895,14 +1959,25 @@ async function runAutoplay(args: string[]): Promise<void> {
   try {
     result = await session.turn(firstUtterance, { modelOverride: parsed.modelOverride });
   } catch (err) {
-    console.error(`[autoplay] turn 1 failed: ${err instanceof Error ? err.message : String(err)}`);
-    process.exit(1);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`[autoplay] turn 1 failed: ${msg}`);
+    // Distinguish rate-limit (infra unavailable → exit 2) from
+    // general failure (exit 1) so CI can react appropriately. The
+    // turn-1 path bypassed this earlier; only the loop body had it.
+    process.exit(/rate limit/i.test(msg) ? 2 : 1);
   }
   records.push(result.record);
   console.log(
     `[autoplay] gm tools=${result.toolCalls.length} dur=${result.durationMs}ms ` +
       `text=${result.assistantText.length}ch`
   );
+  // Turn-1 rate-limit can also surface inside `result.record.errors`
+  // (stream errors) rather than as a thrown exception. Match the
+  // loop body's exit-code semantics here too.
+  if (result.record.errors.some((e) => /rate limit/i.test(e ?? ""))) {
+    console.warn(`[autoplay] rate limit detected on turn 1 — stopping.`);
+    process.exitCode = 2;
+  }
 
   for (let i = 2; i <= turns; i++) {
     const gmText = result.assistantText.trim();
@@ -1946,9 +2021,12 @@ async function runAutoplay(args: string[]): Promise<void> {
       const data = (await res.json()) as { utterance?: string };
       utterance = (data.utterance ?? "").trim();
     } catch (err) {
-      console.error(
-        `[autoplay] player-agent failed on turn ${i}: ${err instanceof Error ? err.message : String(err)}`
-      );
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[autoplay] player-agent failed on turn ${i}: ${msg}`);
+      // Mid-run failure to talk to /api/player-agent/decide — surface
+      // as a CI failure. The summary still prints below so the
+      // operator can inspect what we got before the break.
+      process.exitCode = /rate limit/i.test(msg) ? 2 : 1;
       break;
     }
 
@@ -1962,9 +2040,10 @@ async function runAutoplay(args: string[]): Promise<void> {
     try {
       result = await session.turn(utterance, { modelOverride: parsed.modelOverride });
     } catch (err) {
-      console.error(
-        `[autoplay] GM turn ${i} failed: ${err instanceof Error ? err.message : String(err)}`
-      );
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[autoplay] GM turn ${i} failed: ${msg}`);
+      // Mid-run /api/chat failure — same treatment as above.
+      process.exitCode = /rate limit/i.test(msg) ? 2 : 1;
       break;
     }
     records.push(result.record);
