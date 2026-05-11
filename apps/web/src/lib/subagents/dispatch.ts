@@ -17,7 +17,7 @@
  */
 
 import { tool } from "ai";
-import { generateText, stepCountIs } from "ai";
+import { streamText, stepCountIs } from "ai";
 import { z } from "zod";
 import { allSharedTools } from "@mythxengine/tools";
 import type { ToolContext } from "@mythxengine/types";
@@ -126,7 +126,13 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
       const model = getModel(undefined, config.role);
 
       try {
-        const result = await generateText({
+        // streamText (not generateText) so the subagent's text can
+        // be merged into the parent response stream IF the chat
+        // route gave us a writer. The result's promises (`text`,
+        // `steps`) still resolve in parallel for the tool-result
+        // metadata; they read from internal buffers and don't
+        // require us to consume the stream ourselves.
+        const result = streamText({
           model,
           system: config.systemPrompt,
           messages: [{ role: "user", content: brief }],
@@ -139,16 +145,30 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
           ...(ctx.abortSignal ? { abortSignal: ctx.abortSignal } : {}),
         });
 
-        const toolsUsed = result.steps.flatMap(
+        // If the chat route plumbed a writer onto the ToolContext,
+        // splice the subagent's UI message stream into the parent
+        // response. The subagent's prose then arrives at the user
+        // interleaved with the orchestrator's tool events — no
+        // relay-via-tool-result needed.
+        //
+        // In non-chat contexts (MCP, scripts, tests) the writer is
+        // undefined; we still await `result.text` below so the tool
+        // result carries the prose for legacy consumers.
+        if (ctx.streamWriter) {
+          ctx.streamWriter.merge(result.toUIMessageStream() as ReadableStream<unknown>);
+        }
+
+        const [text, steps] = await Promise.all([result.text, result.steps]);
+        const toolsUsed = steps.flatMap(
           (s) => s.toolCalls?.map((c: { toolName: string }) => c.toolName) ?? []
         );
 
         return {
           status: "ok",
           persona,
-          response: result.text,
+          response: text,
           toolsUsed,
-          steps: result.steps.length,
+          steps: steps.length,
         };
       } catch (err) {
         // Subagent failures should not break the parent turn —
