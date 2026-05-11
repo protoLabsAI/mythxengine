@@ -1002,6 +1002,11 @@ interface ParsedArgs {
   noHarnessTag?: boolean;
   rate?: -1 | 0 | 1;
   regenerate?: boolean;
+  // Autoplay-specific.
+  turns?: number;
+  playerModelOverride?: string;
+  archetypeId?: string;
+  pcName?: string;
 }
 
 function parseArgs(args: string[]): ParsedArgs {
@@ -1042,6 +1047,18 @@ function parseArgs(args: string[]): ParsedArgs {
       out.rate = n as -1 | 0 | 1;
     } else if (a === "--regenerate") {
       out.regenerate = true;
+    } else if (a === "--turns" && i + 1 < args.length) {
+      const n = Number(args[++i]);
+      if (!Number.isFinite(n) || n < 1) {
+        throw new Error(`--turns must be a positive integer (got ${args[i]})`);
+      }
+      out.turns = n;
+    } else if (a === "--player-model" && i + 1 < args.length) {
+      out.playerModelOverride = args[++i];
+    } else if (a === "--archetype" && i + 1 < args.length) {
+      out.archetypeId = args[++i];
+    } else if (a === "--pc-name" && i + 1 < args.length) {
+      out.pcName = args[++i];
     } else {
       out.positional.push(a);
     }
@@ -1837,26 +1854,20 @@ async function runAutoplay(args: string[]): Promise<void> {
     );
     process.exit(1);
   }
-  const turnsIdx = args.indexOf("--turns");
-  const turns = turnsIdx >= 0 ? Number(args[turnsIdx + 1]) : 12;
-  if (!Number.isFinite(turns) || turns < 1) {
-    console.error("--turns must be a positive integer");
-    process.exit(1);
-  }
-  const playerModelIdx = args.indexOf("--player-model");
-  const playerModelOverride = playerModelIdx >= 0 ? args[playerModelIdx + 1] : undefined;
+  // All autoplay-specific flags come from the shared parseArgs
+  // surface — keeps CLI parsing consistent with the other modes
+  // (eval / regression / script) and validates --turns at parse time.
+  const turns = parsed.turns ?? 12;
+  const playerModelOverride = parsed.playerModelOverride;
+  const pcName = parsed.pcName ?? "Tester";
   // The eval harness's `createEvalSession` defaults to
   // `archetype:scrap-knight`, which may not exist in every world
   // pack. Autoplay targets arbitrary packs, so accept an explicit
-  // archetype + name override on the CLI.
-  const archetypeIdx = args.indexOf("--archetype");
-  const archetypeOverride = archetypeIdx >= 0 ? args[archetypeIdx + 1] : undefined;
-  const pcNameIdx = args.indexOf("--pc-name");
-  const pcName = pcNameIdx >= 0 ? args[pcNameIdx + 1] : "Tester";
+  // archetype override (CLI passes through parsed.archetypeId).
 
   const label = `autoplay-${Date.now().toString(36)}`;
   const { sessionId, playerId, archetypeId } = await createEvalSession(worldPackId, label, {
-    archetypeId: archetypeOverride,
+    archetypeId: parsed.archetypeId,
     pcName,
   });
   console.log(
