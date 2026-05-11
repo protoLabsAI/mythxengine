@@ -1803,6 +1803,168 @@ async function runRegression(args: string[]): Promise<void> {
   }
 }
 
+/**
+ * Autoplay — drive a long-form session where an LLM "player agent"
+ * (the `ai-player` role) decides every player turn. Mirrors solo-mode
+ * play exactly: the GM's `/api/chat` route is unchanged, the
+ * deterministic `onSessionStart` hook still fires (we send the
+ * `startContext` envelope on turn 1), and the player agent's
+ * utterances flow back as fresh user messages.
+ *
+ * The player agent runs server-side via POST /api/player-agent/decide
+ * so the harness stays dependency-light and the agent gets the same
+ * provider / credential / gateway routing the GM does.
+ *
+ * Stops on:
+ *   - reaching --turns cap (default 12)
+ *   - a streamed GM error or rate-limit
+ *   - the player agent returning an empty utterance
+ */
+async function runAutoplay(args: string[]): Promise<void> {
+  const parsed = parseArgs(args);
+  const [worldPackId] = parsed.positional;
+  if (!worldPackId) {
+    console.error(
+      "Usage: autoplay <worldPackId> [--turns N] [--model <gmModelId>] [--player-model <fastModelId>] [--out-dir <dir>] [--auto-tool ...]"
+    );
+    process.exit(1);
+  }
+  const turnsIdx = args.indexOf("--turns");
+  const turns = turnsIdx >= 0 ? Number(args[turnsIdx + 1]) : 12;
+  if (!Number.isFinite(turns) || turns < 1) {
+    console.error("--turns must be a positive integer");
+    process.exit(1);
+  }
+  const playerModelIdx = args.indexOf("--player-model");
+  const playerModelOverride = playerModelIdx >= 0 ? args[playerModelIdx + 1] : undefined;
+
+  const label = `autoplay-${Date.now().toString(36)}`;
+  const { sessionId, playerId } = await createEvalSession(worldPackId, label);
+  console.log(
+    `[autoplay] session=${sessionId} world=${worldPackId} turns=${turns} ` +
+      `gm=${parsed.modelOverride ?? "(default)"} player=${playerModelOverride ?? "(default)"}`
+  );
+
+  const session = new ChatSession(sessionId, playerId, {
+    ...sessionOptsFrom(parsed),
+    worldPackId,
+  });
+
+  // First turn is always the literal "Start my adventure." the UI
+  // sends — this is what fires the deterministic `onSessionStart`
+  // hook in the chat route. Don't let the player agent invent
+  // something different here, or we'd test a different wire shape
+  // than production.
+  const playerHistory: Array<{ role: "user" | "assistant"; content: string }> = [];
+  const records: TurnRecord[] = [];
+
+  const firstUtterance = "Start my adventure.";
+  console.log(`\n══════ Turn 1/${turns} — player: ${firstUtterance} ══════`);
+  let result: TurnResult;
+  try {
+    result = await session.turn(firstUtterance, { modelOverride: parsed.modelOverride });
+  } catch (err) {
+    console.error(`[autoplay] turn 1 failed: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+  records.push(result.record);
+  console.log(
+    `[autoplay] gm tools=${result.toolCalls.length} dur=${result.durationMs}ms ` +
+      `text=${result.assistantText.length}ch`
+  );
+
+  for (let i = 2; i <= turns; i++) {
+    const gmText = result.assistantText.trim();
+    // Add the GM's narration to the player agent's view as a user
+    // message (from the agent's perspective the GM is the "user").
+    if (gmText.length === 0) {
+      console.warn(
+        `[autoplay] GM produced no visible text on turn ${i - 1}; ` +
+          `player agent has nothing to react to — stopping.`
+      );
+      break;
+    }
+    playerHistory.push({ role: "user", content: gmText });
+
+    // Ask the player agent for the next utterance.
+    let utterance: string;
+    try {
+      const cookie = await mintSessionCookie(sessionId, playerId);
+      const res = await fetch(`${BASE}/api/player-agent/decide`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({
+          pc: { name: "Tester", archetype: "scrap-knight" },
+          history: playerHistory.slice(0, -1), // history BEFORE this latest GM message
+          gmNarration: gmText,
+          worldPackId,
+          ...(playerModelOverride ? { modelOverride: playerModelOverride } : {}),
+        }),
+        signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "<no body>");
+        throw new Error(`POST /api/player-agent/decide → ${res.status}: ${body.slice(0, 200)}`);
+      }
+      const data = (await res.json()) as { utterance?: string };
+      utterance = (data.utterance ?? "").trim();
+    } catch (err) {
+      console.error(
+        `[autoplay] player-agent failed on turn ${i}: ${err instanceof Error ? err.message : String(err)}`
+      );
+      break;
+    }
+
+    if (utterance.length === 0) {
+      console.warn(`[autoplay] player agent returned empty utterance on turn ${i} — stopping.`);
+      break;
+    }
+    playerHistory.push({ role: "assistant", content: utterance });
+
+    console.log(`\n══════ Turn ${i}/${turns} — player: ${utterance} ══════`);
+    try {
+      result = await session.turn(utterance, { modelOverride: parsed.modelOverride });
+    } catch (err) {
+      console.error(
+        `[autoplay] GM turn ${i} failed: ${err instanceof Error ? err.message : String(err)}`
+      );
+      break;
+    }
+    records.push(result.record);
+    console.log(
+      `[autoplay] gm tools=${result.toolCalls.length} dur=${result.durationMs}ms ` +
+        `text=${result.assistantText.length}ch`
+    );
+
+    if (result.record.errors.some((e) => /rate limit/i.test(e ?? ""))) {
+      console.warn(`[autoplay] rate limit hit on turn ${i} — stopping.`);
+      break;
+    }
+  }
+
+  // Persist if --out-dir given.
+  const summary = summarizeSession({
+    sessionId,
+    playerId,
+    modelOverride: parsed.modelOverride,
+    records,
+  });
+  if (parsed.outDir) {
+    mkdirSync(parsed.outDir, { recursive: true });
+    writeFileSync(
+      join(parsed.outDir, `${label}.session.json`),
+      JSON.stringify(summary, null, 2) + "\n"
+    );
+    console.log(`[autoplay] summary → ${parsed.outDir}/${label}.session.json`);
+  }
+  console.log(
+    `\n[autoplay] complete. session=${sessionId} ` +
+      `turns=${records.length}/${turns} ` +
+      `tokens=${summary.totalTokensIn}/${summary.totalTokensOut} ` +
+      `cost=$${summary.totalCost.toFixed(4)}`
+  );
+}
+
 async function runTrace(sessionId: string): Promise<void> {
   const trace = await fetchTrace(sessionId);
   if (!trace) {
@@ -1830,6 +1992,9 @@ function printUsage(): void {
   );
   console.error(
     "  pnpm tsx scripts/chat-harness.ts regression <worldPackId> [scenariosDir] [--model <id>] [--out-dir <dir>] [--auto-tool ...]"
+  );
+  console.error(
+    "  pnpm tsx scripts/chat-harness.ts autoplay <worldPackId> [--turns N] [--model <gmModelId>] [--player-model <fastModelId>] [--out-dir <dir>] [--auto-tool ...]"
   );
   console.error("  pnpm tsx scripts/chat-harness.ts trace <sessionId>");
 }
@@ -1864,6 +2029,9 @@ async function main() {
       return;
     case "regression":
       await runRegression(args);
+      return;
+    case "autoplay":
+      await runAutoplay(args);
       return;
     case "trace": {
       const sessionId = args[0];

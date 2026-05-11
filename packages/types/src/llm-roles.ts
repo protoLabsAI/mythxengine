@@ -72,7 +72,14 @@ const roleToTierMap = {
   // Users with a stronger creative tier configured can still override
   // per-role via assignment.roles in connections config.
   "deep-roleplay": "fast",
-  "ai-player": "smart",
+  // ai-player is the autonomous-player role — used by the harness
+  // autoplayer (`scripts/player-agent.ts`) to drive long-form eval
+  // sessions against the GM. It generates short in-character player
+  // utterances ("I draw my sword and charge", "I ask the bartender
+  // about the murders"), not narration or tool-orchestration, so
+  // the fast tier is the right default. Users with a strong smart
+  // tier configured can still override via assignment.roles.
+  "ai-player": "fast",
   "combat-narrator": "fast",
   "scene-framer": "fast",
   "ambient-narrator": "fast",
