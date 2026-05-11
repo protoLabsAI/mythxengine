@@ -53,7 +53,17 @@ export type DispatchSubagentInput = z.infer<typeof DispatchSubagentInputSchema>;
 export interface DispatchSubagentResult {
   status: "ok" | "denied";
   persona?: string;
-  response?: string;
+  /**
+   * Character count of the subagent's prose. The actual prose is NOT
+   * returned — it already streamed directly to the user via
+   * `writer.merge` inside the dispatcher. Returning the text would
+   * tempt the orchestrator to relay it (re-emit it as its own text),
+   * which is precisely the prose emission we're moving off the smart
+   * model. The orchestrator only needs to know the dispatch landed
+   * (status: ok) and roughly how much prose flowed — for pacing
+   * decisions about whether to dispatch again or finish the turn.
+   */
+  charCount?: number;
   toolsUsed?: string[];
   steps?: number;
   reason?: string;
@@ -71,7 +81,7 @@ export interface DispatchSubagentResult {
  * `/api/chat` POST gets a fresh budget; the 4th call in a turn
  * returns a structured `denied` result instead of running.
  */
-const MAX_DISPATCHES_PER_TURN = 3;
+const MAX_DISPATCHES_PER_TURN = 8;
 
 /**
  * Build a dispatch_subagent tool bound to the given orchestrator
@@ -163,10 +173,15 @@ export function createDispatchSubagentTool(ctx: ToolContext) {
           (s) => s.toolCalls?.map((c: { toolName: string }) => c.toolName) ?? []
         );
 
+        // Do NOT return `response: text` — the subagent's prose
+        // already streamed to the user via writer.merge. Returning it
+        // here would tempt the orchestrator to relay (re-emit) it as
+        // its own text, which is the prose emission this whole
+        // architecture is designed to keep off the smart model.
         return {
           status: "ok",
           persona,
-          response: text,
+          charCount: text.length,
           toolsUsed,
           steps: steps.length,
         };
