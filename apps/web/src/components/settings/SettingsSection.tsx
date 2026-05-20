@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { Icon } from "@mythxengine/mythx-theme";
+import { Icon } from "@glyphkit/core";
 
 export interface SettingsSectionProps {
   /** Section title */

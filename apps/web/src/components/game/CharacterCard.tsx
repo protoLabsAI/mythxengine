@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelCard } from "@mythxengine/mythx-theme/motion";
+import { PixelCard } from "@glyphkit/core/motion";
 import type { CharacterSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";

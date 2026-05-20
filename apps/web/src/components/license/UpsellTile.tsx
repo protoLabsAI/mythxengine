@@ -29,8 +29,8 @@
  */
 
 import { useState } from "react";
-import { PixelButton } from "@mythxengine/mythx-theme/motion";
-import { Icon } from "@mythxengine/mythx-theme";
+import { PixelButton } from "@glyphkit/core/motion";
+import { Icon } from "@glyphkit/core";
 import { LicenseActivationModal } from "./LicenseActivationModal";
 import { cn } from "@/lib/utils";
 

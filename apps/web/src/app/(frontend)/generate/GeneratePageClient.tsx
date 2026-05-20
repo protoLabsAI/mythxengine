@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Icon } from "@mythxengine/mythx-theme";
+import { Icon } from "@glyphkit/core";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";

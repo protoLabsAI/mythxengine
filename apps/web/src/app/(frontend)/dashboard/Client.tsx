@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { z } from "zod";
-import { PixelMotion } from "@mythxengine/mythx-theme/motion";
-import { Icon } from "@mythxengine/mythx-theme";
+import { PixelMotion } from "@glyphkit/core/motion";
+import { Icon } from "@glyphkit/core";
 import { useSettingsHotkey } from "@/components/settings/SettingsHotkeyProvider";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";

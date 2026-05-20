@@ -55,7 +55,7 @@ export const pixelShadows = {
   hard: "4px 4px 0 #000000",
 
   // Soft glow for neon
-  neonGlow: "0 0 4px currentColor, 0 0 8px currentColor, 0 0 16px currentColor",
+  neon: "0 0 4px currentColor, 0 0 8px currentColor, 0 0 16px currentColor",
 } as const;
 
 /**

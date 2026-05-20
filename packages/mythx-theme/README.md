@@ -1,24 +1,31 @@
 # GlyphKit
 
-> `@mythxengine/mythx-theme`
+> `@glyphkit/core` — a 16-bit pixel-art React design system
 
-16-bit pixel-art design system for MythxEngine TTRPG applications. Provides dark-mode-first, genre-specific themes with authentic retro aesthetics.
+GlyphKit is a dark-mode-first, genre-aware design system built for retro and TTRPG-style applications. Themes are generated as CSS custom properties at runtime, so swapping between Fantasy, Sci-Fi, Paranoia, Horror, and Dungeon aesthetics is a single hook call — no static CSS bundle, no FOUC.
+
+An optional `@glyphkit/core/motion` subpath ships pixel-perfect Framer Motion wrappers with step-based easing that matches `steps(N, end)` timing.
 
 ## Installation
 
 ```bash
-pnpm add @mythxengine/mythx-theme
+pnpm add @glyphkit/core
+# or
+npm install @glyphkit/core
 ```
 
 Peer dependencies:
 
-- `react` ^18.0.0 || ^19.0.0
-- `react-dom` ^18.0.0 || ^19.0.0
+| Package         | Version                | Required?                                                 |
+| --------------- | ---------------------- | --------------------------------------------------------- |
+| `react`         | `^18.0.0 \|\| ^19.0.0` | yes                                                       |
+| `react-dom`     | `^18.0.0 \|\| ^19.0.0` | yes                                                       |
+| `framer-motion` | `^11.0.0 \|\| ^12.0.0` | optional, only if you import from `@glyphkit/core/motion` |
 
 ## Quick Start
 
 ```tsx
-import { ThemeProvider, themeRegistry, useTheme } from "@mythxengine/mythx-theme";
+import { ThemeProvider, themeRegistry, useTheme } from "@glyphkit/core";
 
 function App() {
   return (
@@ -29,8 +36,7 @@ function App() {
 }
 
 function YourApp() {
-  const { theme, setTheme, themeId } = useTheme();
-
+  const { theme, setTheme } = useTheme();
   return (
     <div>
       <h1 style={{ color: "var(--color-primary-500)" }}>{theme.displayName}</h1>
@@ -40,9 +46,28 @@ function YourApp() {
 }
 ```
 
+`ThemeProvider` injects the active theme's CSS custom properties on `<html>` and listens for `prefers-color-scheme` changes.
+
+For the pixel-utility classes (`.border-pixel*`, `.shadow-pixel-*`, `.font-pixel`, `.effect-scanlines`, etc.) plus reduced-motion / focus-visible defaults, import the baseline stylesheet once at app entry:
+
+```ts
+import "@glyphkit/core/styles";
+```
+
+The stylesheet is theme-neutral — `ThemeProvider` will overwrite the first-paint defaults at runtime.
+
+## Subpath exports
+
+| Subpath                 | Purpose                                                                  |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `@glyphkit/core`        | Theme provider, registry, generator, components, transitions             |
+| `@glyphkit/core/motion` | Framer Motion wrappers (`PixelButton`, `PixelCard`, hooks, …)            |
+| `@glyphkit/core/icons`  | Theme-aware icon registry built on pixelarticons                         |
+| `@glyphkit/core/styles` | Baseline stylesheet: pixel utility classes, effects, a11y defaults (CSS) |
+
 ## Theme Presets
 
-| ID              | Name          | Genre    | Primary Color        | Accent Color           |
+| ID              | Name          | Genre    | Primary              | Accent                 |
 | --------------- | ------------- | -------- | -------------------- | ---------------------- |
 | `kingdom-quest` | Kingdom Quest | Fantasy  | Purple (#9686ab)     | Gold (#d4a72c)         |
 | `neon-terminal` | Neon Terminal | Sci-Fi   | Cyan (#00d4ff)       | Magenta (#ff00ff)      |
@@ -50,78 +75,66 @@ function YourApp() {
 | `shadow-realm`  | Shadow Realm  | Horror   | Crimson (#8b2942)    | Sickly Green (#4a8b2a) |
 | `deep-dungeon`  | Deep Dungeon  | Dungeon  | Stone Gray (#4a4a58) | Torchlight (#e07020)   |
 
-## API Reference
+## API
 
-### ThemeProvider
-
-Wraps your application and provides theme context.
+### `<ThemeProvider />`
 
 ```tsx
 <ThemeProvider
-  themes={themeRegistry} // Required: theme registry
-  defaultTheme="kingdom-quest" // Optional: initial theme
-  defaultColorScheme="dark" // Optional: "dark" | "light"
-  storageKey="mythx-theme" // Optional: localStorage key
+  themes={themeRegistry} // required
+  defaultTheme="kingdom-quest" // optional initial preset
+  defaultColorScheme="dark" // "dark" | "light"
+  storageKey="glyphkit-theme" // localStorage key (default)
 >
   {children}
 </ThemeProvider>
 ```
 
-### useTheme()
-
-Hook to access and control the current theme.
+### `useTheme()`
 
 ```tsx
 const {
-  theme, // PixelThemeConfig - current theme config
-  themeId, // ThemePresetId - current theme ID
+  theme, // PixelThemeConfig
+  themeId, // ThemePresetId
   colorScheme, // "dark" | "light"
   setTheme, // (id: ThemePresetId) => void
-  setColorScheme, // (scheme: ColorScheme) => void
+  setColorScheme,
   transition, // TransitionVariant
-  setTransition, // (variant: TransitionVariant) => void
-  isLoaded, // boolean - true after hydration
+  setTransition,
+  isLoaded, // boolean — true after hydration
 } = useTheme();
 ```
 
-### ThemeSelector
-
-Pre-built theme switcher component.
+### Pre-built UI
 
 ```tsx
-<ThemeSelector />                    // Button grid
-<ThemeSelector compact />            // Dropdown
-<ThemeSelector showIcons={false} />  // No emoji icons
-```
+import { ThemeSelector, ThemeToggle } from "@glyphkit/core";
 
-### ThemeToggle
-
-Minimal button that cycles through themes.
-
-```tsx
-<ThemeToggle />
+<ThemeSelector />            // button grid
+<ThemeSelector compact />    // dropdown
+<ThemeToggle />              // cycle through themes
 ```
 
 ### CSS Variables
 
-The theme system generates CSS custom properties automatically:
+Every preset emits a consistent token surface:
 
 ```css
 /* Colors */
---color-primary-500: #9686ab;
---color-accent-500: #d4a72c;
---background-primary: #0a0a0c;
---foreground-primary: #f0f0f5;
---surface-primary: #16161e;
+--color-primary-500;
+--color-accent-500;
+--background-primary;
+--foreground-primary;
+--surface-primary;
 
 /* Pixel styling */
 --grid-unit: 8px;
 --border-thin: 1px;
 --border-medium: 2px;
 --border-thick: 4px;
---shadow-inset: inset 2px 2px 0 rgba(0, 0, 0, 0.5);
---shadow-raised: 2px 2px 0 rgba(0, 0, 0, 0.8);
---shadow-glow: 0 0 8px rgba(212, 167, 44, 0.5);
+--shadow-inset;
+--shadow-raised;
+--shadow-glow;
 
 /* Typography */
 --font-pixel: "Press Start 2P", monospace;
@@ -132,206 +145,92 @@ The theme system generates CSS custom properties automatically:
 --duration-fast: 100ms;
 --duration-normal: 200ms;
 --duration-slow: 400ms;
-
-/* Paranoia clearance levels */
---clearance-infrared: #1a1a1a;
---clearance-red: #cc0000;
---clearance-yellow: #ffcc00;
-/* ... etc */
 ```
 
-## Transition Animations
-
-Retro-style transitions using `steps()` timing:
-
-- `none` - No animation
-- `scanline` - Horizontal line sweep
-- `flash` - Bright flash effect
-- `wipe-left` - Content slides from right
-- `pixelate` - Blur/scale effect
-- `glitch` - Screen tear with hue shift
+### Programmatic CSS
 
 ```tsx
-const { setTransition } = useTheme();
-setTransition("glitch");
+import { generateFullStylesheet, generateCSSVariables } from "@glyphkit/core";
+
+const css = generateFullStylesheet(theme, "dark"); // full :root + [data-theme] block
+const vars = generateCSSVariables(theme, "dark"); // object for inline styles or SSR
 ```
 
-## Genre Effects
+## Motion Module
 
-Themes can include visual effects via CSS classes:
-
-- `.effect-scanlines` - CRT scanline overlay
-- `.effect-crt` - Glowing text shadow
-- `.effect-vignette` - Dark edges
-- `.effect-glitch` - Jittery animation
-
-Effects are automatically applied based on theme configuration.
-
-## Customization
-
-### Extend the Registry
+```bash
+pnpm add framer-motion
+```
 
 ```tsx
-import { createRegistry, themeRegistry } from "@mythxengine/mythx-theme";
+import { PixelMotion, PixelButton, pixelEasing } from "@glyphkit/core/motion";
 
-const customRegistry = createRegistry({
+<PixelButton variant="pixel" onClick={onClick}>Press Start</PixelButton>
+
+<PixelMotion
+  as="div"
+  steps={4}
+  duration="fast"
+  pixelSnap
+  whileHover={{ y: -2 }}
+  whileTap={{ y: 2 }}
+>
+  Hover me
+</PixelMotion>
+```
+
+| Preset    | Steps | Duration | Use case             |
+| --------- | ----- | -------- | -------------------- |
+| `instant` | 1     | 0ms      | Snap                 |
+| `retro2`  | 2     | 100ms    | NES-style            |
+| `retro4`  | 4     | 200ms    | SNES-style (default) |
+| `retro8`  | 8     | 400ms    | Smoother retro       |
+
+Components: `PixelMotion`, `PixelButton`, `PixelCard`, `PixelStatusBar`, `PixelDialog`, `PixelIcon`.
+Hooks: `usePixelAnimation`, `usePixelSpring`, `useReducedMotion`.
+
+All motion respects `prefers-reduced-motion`.
+
+## Customising the Registry
+
+```tsx
+import { createRegistry, themeRegistry, ThemeProvider } from "@glyphkit/core";
+
+const custom = createRegistry({
   "kingdom-quest": {
     ...themeRegistry["kingdom-quest"],
     colors: {
       ...themeRegistry["kingdom-quest"].colors,
       dark: {
         ...themeRegistry["kingdom-quest"].colors.dark,
-        primary: { 500: "#ff0000" }, // Custom red
+        primary: { 500: "#ff0000" },
       },
     },
   },
 });
 
-<ThemeProvider themes={customRegistry}>
+<ThemeProvider themes={custom}>...</ThemeProvider>;
 ```
 
-### CSS Generator
+## Next.js (App Router)
 
-Generate stylesheets programmatically:
+Wrap the provider in a client component:
 
 ```tsx
-import { generateFullStylesheet, generateCSSVariables } from "@mythxengine/mythx-theme";
+"use client";
+import { ThemeProvider, themeRegistry } from "@glyphkit/core";
 
-// Full CSS string
-const css = generateFullStylesheet(theme, "dark");
-
-// Object for inline styles
-const vars = generateCSSVariables(theme, "dark");
+export function Providers({ children }: { children: React.ReactNode }) {
+  return <ThemeProvider themes={themeRegistry}>{children}</ThemeProvider>;
+}
 ```
 
-## Design Principles
+The motion subpath requires the same `"use client"` boundary because Framer Motion is client-only.
 
-1. **Dark mode first** - Light mode exists but is hidden in POC
-2. **Pixel-perfect** - 8px grid, no anti-aliasing on fonts
-3. **Steps-based animation** - All transitions use `steps()` timing
-4. **Genre authenticity** - Each theme reflects its TTRPG genre
-5. **Accessibility** - No strobing effects, sufficient contrast
+## Versioning & Releases
 
-## Motion Module
-
-The `@mythxengine/mythx-theme/motion` subpackage provides Framer Motion integration with pixel-perfect, retro 16-bit style animations.
-
-### Installation
-
-Framer Motion is an optional peer dependency:
-
-```bash
-pnpm add framer-motion@^11.0.0
-```
-
-### Quick Start
-
-```tsx
-import { PixelMotion, PixelButton, pixelEasing } from "@mythxengine/mythx-theme/motion";
-
-// Core wrapper for any element
-<PixelMotion
-  as="button"
-  steps={4}              // Animation frames (2, 4, or 8)
-  duration="fast"        // Speed preset
-  pixelSnap={true}       // Integer positions only
-  whileHover={{ y: -2 }}
-  whileTap={{ y: 2 }}
->
-  Press Start
-</PixelMotion>
-
-// Pre-built animated button
-<PixelButton variant="pixel" onClick={handleClick}>
-  Attack!
-</PixelButton>
-```
-
-### Animation Timing
-
-| Preset    | Steps | Duration | Use Case             |
-| --------- | ----- | -------- | -------------------- |
-| `instant` | 1     | 0ms      | Snaps                |
-| `retro2`  | 2     | 100ms    | NES-style            |
-| `retro4`  | 4     | 200ms    | SNES-style (default) |
-| `retro8`  | 8     | 400ms    | Smoother retro       |
-
-### Components
-
-- **PixelMotion** - Core wrapper for any HTML element
-- **PixelButton** - Animated button with press/hover effects
-- **PixelCard** - Selection card with hover animations
-- **PixelStatusBar** - Animated health/progress bars
-- **PixelDialog** - Modal with slide/scale animations
-- **PixelIcon** - Animated cursors (blink, bob, pulse)
-
-### Hooks
-
-- **usePixelAnimation** - Imperative animation control
-- **usePixelSpring** - Spring physics with pixel snapping
-- **useReducedMotion** - Accessibility: respects `prefers-reduced-motion`
-
-### Genre Variants
-
-Each theme has matching animation presets:
-
-```tsx
-import {
-  chestOpenVariants, // Fantasy
-  hologramVariants, // Sci-Fi
-  computerEyeVariants, // Paranoia
-  bloodDripVariants, // Horror
-  torchGlowVariants, // Dungeon
-} from "@mythxengine/mythx-theme/motion";
-```
-
-### Accessibility
-
-All motion components respect `prefers-reduced-motion`:
-
-- Animations skip instantly when reduced motion is preferred
-- Status bars show static fills
-- No strobing or rapid effects
-
-## Development
-
-```bash
-# Build
-pnpm build
-
-# Type check (uses tsgo for fast checking)
-pnpm tsgo --noEmit
-
-# Watch mode
-pnpm dev
-```
-
-## Storybook
-
-View all themes and components in Storybook:
-
-```bash
-# From monorepo root
-pnpm storybook
-```
-
-Stories available:
-
-- Theme Showcase - All 5 themes side-by-side
-- Color Palette - Full color scale visualization
-- Genre Effects - Scanlines, CRT glow, etc.
-- Fantasy Components - PixelWindow, StatBar
-- Sci-Fi Components - TerminalWindow, HologramPanel
-- Paranoia Components - ClearancePanel, FriendComputer
-- **Motion/Overview** - Animation API documentation
-- **Motion/PixelMotion** - Core wrapper component
-- **Motion/Buttons** - Button press/hover animations
-- **Motion/Cards** - Card selection animations
-- **Motion/Dialogs** - Modal entry/exit animations
-- **Motion/StatusBars** - Health/progress fill animations
-- **Motion/Cursors** - Blink, bob, pulse cursors
-- **Motion/Genre Variants** - Genre-specific animations
+GlyphKit follows [Semantic Versioning](https://semver.org/). Releases are managed with [Changesets](https://github.com/changesets/changesets); see the monorepo `.changeset/` directory for in-flight changes.
 
 ## License
 
-MIT
+MIT © Josh Mabry / protoLabs. See [LICENSE](./LICENSE).

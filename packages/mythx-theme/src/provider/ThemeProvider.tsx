@@ -60,14 +60,14 @@ interface ThemeProviderProps {
 }
 
 /**
- * MythxEngine Theme Provider
+ * GlyphKit Theme Provider
  *
  * Provides dark-mode-first theming with pixel-perfect styling.
  * Note: System preference (prefers-color-scheme) is intentionally ignored.
  *
  * @example
  * ```tsx
- * import { ThemeProvider, themeRegistry } from "@mythxengine/mythx-theme";
+ * import { ThemeProvider, themeRegistry } from "@glyphkit/core";
  *
  * function App() {
  *   return (
@@ -84,7 +84,7 @@ export function ThemeProvider({
   defaultTheme = "kingdom-quest",
   defaultColorScheme = "dark", // Dark mode by default
   defaultTransition = "none",
-  storageKey = "mythx-theme",
+  storageKey = "glyphkit-theme",
 }: ThemeProviderProps) {
   const [themeId, setThemeId] = useState<ThemePresetId>(defaultTheme);
   const [colorScheme, setColorSchemeState] = useState<ColorScheme>(defaultColorScheme);

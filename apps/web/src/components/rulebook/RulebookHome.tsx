@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "@mythxengine/mythx-theme";
+import { Icon } from "@glyphkit/core";
 import type { RulebookIndex } from "@mythxengine/rulebook";
 import { quickStartEntries } from "@mythxengine/rulebook";
 import { chapterHref, entryHref } from "./href";

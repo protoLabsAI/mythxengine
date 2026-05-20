@@ -49,6 +49,12 @@ export const fantasyColors = {
   error: {
     500: "#c73030",
   } satisfies ColorScale,
+  warning: {
+    500: "#d68a1c",
+  } satisfies ColorScale,
+  info: {
+    500: "#3a6ca0",
+  } satisfies ColorScale,
 };
 
 /**
@@ -92,6 +98,9 @@ export const scifiColors = {
   } satisfies ColorScale,
   warning: {
     500: "#ffff00",
+  } satisfies ColorScale,
+  info: {
+    500: "#00aaff",
   } satisfies ColorScale,
 };
 
@@ -181,6 +190,12 @@ export const horrorColors = {
   error: {
     500: "#8b2942",
   } satisfies ColorScale,
+  warning: {
+    500: "#b5a020",
+  } satisfies ColorScale,
+  info: {
+    500: "#446680",
+  } satisfies ColorScale,
 };
 
 /**
@@ -222,10 +237,18 @@ export const dungeonColors = {
   error: {
     500: "#a03030",
   } satisfies ColorScale,
+  warning: {
+    500: "#c97a20",
+  } satisfies ColorScale,
+  info: {
+    500: "#5a7a8a",
+  } satisfies ColorScale,
 };
 
 /**
- * Paranoia clearance level colors
+ * Paranoia clearance level corolloraries — see `paranoiaColors` for the
+ * main genre palette; this set is the clearance ladder used by
+ * `<ClearancePanel>` etc.
  */
 export const clearanceLevelColors = {
   infrared: "#1a1a1a",

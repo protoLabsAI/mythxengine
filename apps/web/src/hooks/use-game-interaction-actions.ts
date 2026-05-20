@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback } from "react";
-import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { PixelMotion } from "@glyphkit/core/motion";
 import { DialogueStage } from "@/components/stage/DialogueStage";
 import { ShopStage } from "@/components/stage/ShopStage";
 import { CombatActionForm } from "@/components/interrupts/forms/CombatActionForm";

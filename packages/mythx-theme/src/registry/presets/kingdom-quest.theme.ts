@@ -18,6 +18,8 @@ export const kingdomQuestTheme: PixelThemeConfig = {
       secondary: fantasyColors.secondary,
       success: fantasyColors.success,
       error: fantasyColors.error,
+      warning: fantasyColors.warning,
+      info: fantasyColors.info,
       background: {
         primary: "#0a0a0c",
         secondary: "#12121a",
@@ -40,6 +42,8 @@ export const kingdomQuestTheme: PixelThemeConfig = {
       secondary: fantasyColors.secondary,
       success: fantasyColors.success,
       error: fantasyColors.error,
+      warning: fantasyColors.warning,
+      info: fantasyColors.info,
       background: {
         primary: "#f5f0e6",
         secondary: "#ebe5d8",

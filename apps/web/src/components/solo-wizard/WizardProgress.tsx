@@ -1,7 +1,7 @@
 "use client";
 
-import { PixelButton } from "@mythxengine/mythx-theme/motion";
-import { Icon } from "@mythxengine/mythx-theme";
+import { PixelButton } from "@glyphkit/core/motion";
+import { Icon } from "@glyphkit/core";
 import { cn } from "@/lib/utils";
 import { WIZARD_STEPS, canNavigateToStep, type WizardState, type WizardStep } from "./types";
 

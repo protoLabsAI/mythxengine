@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { PixelButton } from "@mythxengine/mythx-theme/motion";
-import { Icon } from "@mythxengine/mythx-theme";
+import { PixelButton } from "@glyphkit/core/motion";
+import { Icon } from "@glyphkit/core";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { Input } from "@/components/ui/input";

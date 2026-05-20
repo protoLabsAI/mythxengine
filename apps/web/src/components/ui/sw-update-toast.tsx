@@ -1,7 +1,7 @@
 "use client";
 
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
-import { PixelToast } from "@mythxengine/mythx-theme";
+import { PixelToast } from "@glyphkit/core";
 
 /**
  * Props for the SWUpdateToast component.

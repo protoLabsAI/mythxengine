@@ -8,7 +8,7 @@
  */
 
 import { cn } from "@/lib/utils";
-import { Icon } from "@mythxengine/mythx-theme";
+import { Icon } from "@glyphkit/core";
 
 /**
  * Control mode types

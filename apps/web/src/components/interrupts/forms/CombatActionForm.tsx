@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PixelButton, PixelCard, PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { PixelButton, PixelCard, PixelMotion } from "@glyphkit/core/motion";
 import type { InterruptFormProps } from "../types";
 import { cn } from "@/lib/utils";
 

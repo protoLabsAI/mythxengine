@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { PixelMotion } from "@glyphkit/core/motion";
 import { StressBar } from "@/components/game/StressBar";
 import { cn } from "@/lib/utils";
 

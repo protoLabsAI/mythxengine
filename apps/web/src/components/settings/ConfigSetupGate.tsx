@@ -17,8 +17,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { PixelDialog, PixelButton } from "@mythxengine/mythx-theme/motion";
-import { Icon } from "@mythxengine/mythx-theme";
+import { PixelDialog, PixelButton } from "@glyphkit/core/motion";
+import { Icon } from "@glyphkit/core";
 import { cn } from "@/lib/utils";
 import { useConfigReady } from "@/hooks/use-config-ready";
 import { useSettingsHotkey } from "./SettingsHotkeyProvider";

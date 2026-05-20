@@ -18,6 +18,8 @@ export const shadowRealmTheme: PixelThemeConfig = {
       secondary: horrorColors.secondary,
       success: horrorColors.success,
       error: horrorColors.error,
+      warning: horrorColors.warning,
+      info: horrorColors.info,
       background: {
         primary: "#0a0808", // Near black with red tint
         secondary: "#0f0c0c",
