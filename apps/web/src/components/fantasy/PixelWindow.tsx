@@ -1,87 +1,20 @@
-import React from "react";
-import { cn } from "@/lib/utils";
+/**
+ * PixelWindow — re-export shim mapping the legacy fantasy `<PixelWindow>` API
+ * onto the generic `<Frame>` from @glyphkit/core. The `variant` enum
+ * differed slightly (`default`/`ornate`/`simple`); we map both to Frame's
+ * variants and keep the same prop surface for the call sites.
+ */
 
-export interface PixelWindowProps {
-  /** Window title */
-  title?: string;
-  /** Child content */
-  children: React.ReactNode;
-  /** Additional class names */
-  className?: string;
-  /** Border style variant */
+import * as React from "react";
+import { Frame, type FrameProps } from "@glyphkit/core";
+
+export interface PixelWindowProps extends Omit<FrameProps, "variant"> {
+  /** Legacy variant set — narrower than Frame's. */
   variant?: "default" | "ornate" | "simple";
-  /** Accent color override */
-  accentColor?: string;
-  /** Optional action element in the header (appears before title) */
-  headerAction?: React.ReactNode;
-  /** When true, content area fills available space (for use with ScrollArea) */
-  fillContent?: boolean;
 }
 
-/**
- * PixelWindow - Fantasy-themed container with ornate borders
- *
- * A classic RPG-style window frame with pixel-perfect borders and
- * optional title bar. Perfect for dialogue boxes, inventory panels,
- * and status displays.
- *
- * @example
- * ```tsx
- * <PixelWindow title="Inventory">
- *   <ul>
- *     <li>Iron Sword</li>
- *     <li>Health Potion x3</li>
- *   </ul>
- * </PixelWindow>
- * ```
- */
-export function PixelWindow({
-  title,
-  children,
-  className,
-  variant = "default",
-  accentColor,
-  headerAction,
-  fillContent = false,
-}: PixelWindowProps) {
-  const borderStyles = {
-    default: "border-4 border-[var(--primary)]",
-    ornate: "border-4 border-double border-[var(--accent)]",
-    simple: "border-2 border-[var(--foreground-muted)]",
-  };
-
-  return (
-    <div
-      className={cn(
-        "bg-[var(--surface)] shadow-pixel-raised",
-        borderStyles[variant],
-        fillContent && "flex flex-col",
-        className
-      )}
-      style={accentColor ? { borderColor: accentColor } : undefined}
-    >
-      {(title || headerAction) && (
-        <div
-          className="px-4 py-2 border-b-2 flex items-center gap-3 flex-shrink-0"
-          style={{
-            background: "var(--primary)",
-            borderColor: "var(--accent)",
-          }}
-        >
-          {headerAction}
-          {title && (
-            <h3
-              className="font-pixel text-[10px] uppercase tracking-wider"
-              style={{ color: "var(--primary-foreground)" }}
-            >
-              {title}
-            </h3>
-          )}
-        </div>
-      )}
-      <div className={cn("p-4", fillContent && "flex-1 min-h-0 overflow-hidden")}>{children}</div>
-    </div>
-  );
+export function PixelWindow({ variant = "default", ...props }: PixelWindowProps) {
+  return <Frame variant={variant} {...props} />;
 }
 
 export default PixelWindow;

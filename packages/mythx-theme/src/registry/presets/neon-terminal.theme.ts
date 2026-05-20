@@ -19,6 +19,7 @@ export const neonTerminalTheme: PixelThemeConfig = {
       success: scifiColors.success,
       error: scifiColors.error,
       warning: scifiColors.warning,
+      info: scifiColors.info,
       background: {
         primary: "#0a0a10",
         secondary: "#0f0f18",

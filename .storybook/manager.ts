@@ -5,7 +5,7 @@ const glyphKitTheme = create({
   base: "dark",
 
   // Brand
-  brandTitle: "MythxEngine | GlyphKit",
+  brandTitle: "GlyphKit",
   brandUrl: "https://protolabs.studio",
   brandTarget: "_blank",
 

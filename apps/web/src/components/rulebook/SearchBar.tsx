@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useDebounce } from "@uidotdev/usehooks";
-import { Icon } from "@mythxengine/mythx-theme";
+import { Icon } from "@glyphkit/core";
 import type { Rulebook } from "@mythxengine/rulebook";
 import { buildRulebookIndex, searchRulebook } from "@mythxengine/rulebook";
 import { cn } from "@/lib/utils";

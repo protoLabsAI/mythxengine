@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState, useEffect } from "react";
-import { PixelStatusBar, PixelHealthBar, PixelSegmentBar } from "@mythxengine/mythx-theme/motion";
+import { PixelStatusBar, PixelHealthBar, PixelSegmentBar } from "@glyphkit/core/motion";
 
 /**
  * PixelStatusBar provides animated health bars, progress indicators, and segment-based displays.

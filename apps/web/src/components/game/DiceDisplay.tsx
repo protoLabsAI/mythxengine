@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { PixelMotion } from "@glyphkit/core/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { ThemePresetId } from "@mythxengine/mythx-theme";
+import type { ThemePresetId } from "@glyphkit/core";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { Select } from "@/components/ui/select";

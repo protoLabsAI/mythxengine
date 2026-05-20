@@ -1,11 +1,34 @@
 {
-  "name": "@mythxengine/mythx-theme",
+  "name": "@glyphkit/core",
   "version": "0.1.0",
-  "description": "GlyphKit - 16-bit pixel-art design system for MythxEngine TTRPG",
+  "description": "GlyphKit — 16-bit pixel-art React design system with genre-specific themes, runtime CSS variable generation, and optional Framer Motion integration.",
+  "keywords": [
+    "design-system",
+    "react",
+    "pixel-art",
+    "16-bit",
+    "retro",
+    "theme",
+    "ttrpg",
+    "framer-motion",
+    "tailwind"
+  ],
+  "license": "MIT",
+  "author": "Josh Mabry <josh@protolabs.studio>",
+  "homepage": "https://github.com/protoLabsAI/mythxengine/tree/main/packages/mythx-theme#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/protoLabsAI/mythxengine.git",
+    "directory": "packages/mythx-theme"
+  },
+  "bugs": {
+    "url": "https://github.com/protoLabsAI/mythxengine/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -22,22 +45,32 @@
       "import": "./dist/icons/index.js",
       "default": "./dist/icons/index.js"
     },
-    "./styles": {
-      "import": "./dist/styles.css",
-      "default": "./dist/styles.css"
-    }
+    "./styles": "./dist/styles.css",
+    "./styles.css": "./dist/styles.css",
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node scripts/build-styles.mjs",
+    "build:js": "tsup",
+    "build:css": "node scripts/build-styles.mjs",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "prepublishOnly": "pnpm clean && pnpm build"
   },
   "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "pixelarticons": "^1.8.1",
+    "tailwind-merge": "^3.4.0",
     "zod": "^3.24.4"
   },
   "peerDependencies": {

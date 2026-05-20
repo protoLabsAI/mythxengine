@@ -30,9 +30,9 @@ export default tseslint.config(
   },
   // Node.js packages
   {
-    files: ["packages/**/*.ts", "packages/**/*.mts", "apps/agent/**/*.ts"],
+    files: ["packages/**/*.ts", "packages/**/*.tsx", "packages/**/*.mts", "apps/agent/**/*.ts"],
     languageOptions: {
-      globals: { ...globals.node },
+      globals: { ...globals.node, ...globals.browser },
     },
     rules: {
       "@typescript-eslint/no-unused-vars": [

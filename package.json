@@ -21,9 +21,13 @@
     "chat:turn": "tsx scripts/chat-harness.ts turn",
     "chat:trace": "tsx scripts/chat-harness.ts trace",
     "chat:regression": "tsx scripts/chat-harness.ts regression",
-    "engine:stress": "tsx scripts/engine-stress.ts"
+    "engine:stress": "tsx scripts/engine-stress.ts",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm --filter @glyphkit/core build && changeset publish"
   },
   "devDependencies": {
+    "@changesets/cli": "^2.31.0",
     "@eslint/js": "^9.39.2",
     "@langchain/langgraph-cli": "^1.0.4",
     "@mythxengine/agents": "workspace:*",

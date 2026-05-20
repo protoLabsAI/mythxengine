@@ -6,15 +6,17 @@
 import { useState, useEffect } from "react";
 
 /**
- * Check if we're in a browser environment
- */
-const isBrowser = typeof window !== "undefined";
-
-/**
- * Get the reduced motion media query
+ * Check if `window.matchMedia` is callable in the current environment.
+ *
+ * `typeof window !== "undefined"` alone is not enough — jsdom-based test
+ * environments expose `window` but often omit `matchMedia` unless the
+ * test setup explicitly polyfills it. Guarding on the method itself
+ * keeps the hook safe in SSR, Node script contexts, and bare jsdom.
  */
 function getReducedMotionQuery(): MediaQueryList | null {
-  if (!isBrowser) return null;
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return null;
+  }
   return window.matchMedia("(prefers-reduced-motion: reduce)");
 }
 

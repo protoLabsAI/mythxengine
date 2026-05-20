@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { z } from "zod";
-import { PixelButton } from "@mythxengine/mythx-theme/motion";
-import { Icon } from "@mythxengine/mythx-theme";
-import { getGenreIconId } from "@mythxengine/mythx-theme/icons";
+import { PixelButton } from "@glyphkit/core/motion";
+import { Icon } from "@glyphkit/core";
+import { getGenreIconId } from "@glyphkit/core/icons";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import {

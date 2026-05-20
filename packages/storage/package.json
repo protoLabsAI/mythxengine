@@ -1,6 +1,7 @@
 {
   "name": "@mythxengine/storage",
   "version": "0.1.0",
+  "private": true,
   "description": "File-based storage layer for MythxEngine",
   "type": "module",
   "exports": {

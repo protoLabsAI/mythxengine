@@ -18,6 +18,8 @@ export const deepDungeonTheme: PixelThemeConfig = {
       secondary: dungeonColors.secondary,
       success: dungeonColors.success,
       error: dungeonColors.error,
+      warning: dungeonColors.warning,
+      info: dungeonColors.info,
       background: {
         primary: "#08080a", // Cave black
         secondary: "#0e0e12",

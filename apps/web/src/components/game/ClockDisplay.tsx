@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelSegmentBar, PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { PixelSegmentBar, PixelMotion } from "@glyphkit/core/motion";
 import type { Clock } from "@/contexts/GameStateContext";
 import { cn } from "@/lib/utils";
 

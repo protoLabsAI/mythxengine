@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { PixelMotion, pixelDurations } from "@mythxengine/mythx-theme/motion";
+import { PixelMotion, pixelDurations } from "@glyphkit/core/motion";
 
 /**
  * PixelMotion is the core wrapper component for pixel-perfect animations.

@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion } from "@mythxengine/mythx-theme/motion";
+import { PixelMotion } from "@glyphkit/core/motion";
 import { HPBar } from "@/components/game/HPBar";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";

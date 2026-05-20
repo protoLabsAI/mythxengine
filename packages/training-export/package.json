@@ -1,6 +1,7 @@
 {
   "name": "@mythxengine/training-export",
   "version": "0.1.0",
+  "private": true,
   "description": "CLI for exporting gameplay events as training data",
   "type": "module",
   "bin": {

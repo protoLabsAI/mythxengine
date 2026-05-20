@@ -2,8 +2,8 @@
 
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { PixelMotion } from "@mythxengine/mythx-theme/motion";
-import { Icon } from "@mythxengine/mythx-theme";
+import { PixelMotion } from "@glyphkit/core/motion";
+import { Icon } from "@glyphkit/core";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 

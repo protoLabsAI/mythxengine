@@ -32,7 +32,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Icon } from "@mythxengine/mythx-theme";
+import { Icon } from "@glyphkit/core";
 import { cn } from "@/lib/utils";
 
 export interface BreadcrumbSegment {

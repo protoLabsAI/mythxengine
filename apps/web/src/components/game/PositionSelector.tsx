@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelButton } from "@mythxengine/mythx-theme/motion";
+import { PixelButton } from "@glyphkit/core/motion";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import type { Position, EffectLevel } from "@mythxengine/types";

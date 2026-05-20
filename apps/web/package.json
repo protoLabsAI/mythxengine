@@ -28,7 +28,7 @@
     "@mythxengine/engine": "workspace:*",
     "@mythxengine/license-kit": "workspace:*",
     "@mythxengine/mcp-server": "workspace:*",
-    "@mythxengine/mythx-theme": "workspace:*",
+    "@glyphkit/core": "workspace:*",
     "@mythxengine/prompts": "workspace:*",
     "@mythxengine/rulebook": "workspace:*",
     "@mythxengine/storage": "workspace:*",

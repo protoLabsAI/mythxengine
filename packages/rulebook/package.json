@@ -1,6 +1,7 @@
 {
   "name": "@mythxengine/rulebook",
   "version": "0.1.0",
+  "private": true,
   "description": "Structured rulebook — chapter/section/entry schema, content, and helpers; powers the in-app GM/player guide and serves as the canonical specification of the engine's mechanics.",
   "type": "module",
   "main": "./dist/index.js",

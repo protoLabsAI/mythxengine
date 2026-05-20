@@ -1,6 +1,7 @@
 {
   "name": "@mythxengine/worlds",
   "version": "0.1.0",
+  "private": true,
   "description": "World content generation and schemas for RPG MCP",
   "type": "module",
   "main": "./dist/index.js",

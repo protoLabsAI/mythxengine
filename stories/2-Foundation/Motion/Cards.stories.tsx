@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { PixelCard, PixelCardFan } from "@mythxengine/mythx-theme/motion";
+import { PixelCard, PixelCardFan } from "@glyphkit/core/motion";
 
 /**
  * PixelCard provides animated card components for hover, selection, and fan layouts.

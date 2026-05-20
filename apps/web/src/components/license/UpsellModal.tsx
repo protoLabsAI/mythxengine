@@ -21,7 +21,7 @@
  * consistent across surfaces.
  */
 
-import { PixelDialog } from "@mythxengine/mythx-theme/motion";
+import { PixelDialog } from "@glyphkit/core/motion";
 import { UpsellTile, type GateId } from "./UpsellTile";
 
 export interface UpsellModalProps {
