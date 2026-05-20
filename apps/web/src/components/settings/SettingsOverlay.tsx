@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { PixelDialog } from "@glyphkit/core/motion";
+import { PixelDialog } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";

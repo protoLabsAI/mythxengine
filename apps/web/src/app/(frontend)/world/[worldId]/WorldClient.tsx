@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { PixelButton } from "@glyphkit/core/motion";
-import { Icon } from "@glyphkit/core";
+import { PixelButton } from "@mythxengine/glyphkit/motion";
+import { Icon } from "@mythxengine/glyphkit";
 import { AppShell, AppBar } from "@/components/layouts";
 import { WorldBrowser } from "@/components/world-browser/WorldBrowser";
 import { pixelSurface, typo } from "@/lib/styles";

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { Popover, Button, Input, Label } from "@glyphkit/core";
+import { Popover, Button, Input, Label } from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof Popover> = {
   title: "3 Primitives/Popover",

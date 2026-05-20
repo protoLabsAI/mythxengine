@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocalStorage } from "@uidotdev/usehooks";
-import { Icon } from "@glyphkit/core";
-import { PixelButton, PixelSpinner } from "@glyphkit/core/motion";
+import { Icon } from "@mythxengine/glyphkit";
+import { PixelButton, PixelSpinner } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { EntityEditor } from "./EntityEditor";

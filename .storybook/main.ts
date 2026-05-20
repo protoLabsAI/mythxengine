@@ -43,9 +43,9 @@ const config: StorybookConfig = {
           react: join(__dirname, "../node_modules/react"),
           "react-dom": join(__dirname, "../node_modules/react-dom"),
 
-          // Resolve @glyphkit/core to source for HMR while developing in this monorepo.
-          "@glyphkit/core/motion": join(__dirname, "../packages/mythx-theme/src/motion"),
-          "@glyphkit/core": join(__dirname, "../packages/mythx-theme/src"),
+          // Resolve @mythxengine/glyphkit to source for HMR while developing in this monorepo.
+          "@mythxengine/glyphkit/motion": join(__dirname, "../packages/mythx-theme/src/motion"),
+          "@mythxengine/glyphkit": join(__dirname, "../packages/mythx-theme/src"),
         },
       },
       esbuild: {

@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PixelDialog, PixelButton } from "@glyphkit/core/motion";
+import { PixelDialog, PixelButton } from "@mythxengine/glyphkit/motion";
 import { LicenseError } from "@mythxengine/license-kit";
 import { activateLicense } from "@/hooks/useLicense";
 import { cn } from "@/lib/utils";

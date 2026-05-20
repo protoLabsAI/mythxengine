@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo } from "react";
-import { PixelButton } from "@glyphkit/core/motion";
-import { Icon } from "@glyphkit/core";
+import { PixelButton } from "@mythxengine/glyphkit/motion";
+import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { useEntitySchema, type FieldSchema } from "@/hooks/useEntitySchema";

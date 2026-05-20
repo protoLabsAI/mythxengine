@@ -1,1 +1,1 @@
-export { Label, type LabelProps } from "@glyphkit/core";
+export { Label, type LabelProps } from "@mythxengine/glyphkit";

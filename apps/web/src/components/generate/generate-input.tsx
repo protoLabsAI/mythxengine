@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, FormEvent, KeyboardEvent } from "react";
-import { PixelButton, PixelMotion, PixelSpinner } from "@glyphkit/core/motion";
+import { PixelButton, PixelMotion, PixelSpinner } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 

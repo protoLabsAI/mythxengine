@@ -3,7 +3,7 @@
  *
  * Replaces the old `PixelButton` (animation-only) and the per-app shadcn
  * `Button` clones. Visual styling reads from theme CSS vars emitted by
- * `ThemeProvider`; motion variants come from `@glyphkit/core/motion`.
+ * `ThemeProvider`; motion variants come from `@mythxengine/glyphkit/motion`.
  *
  * @example
  * <Button variant="pixel" size="lg">START</Button>

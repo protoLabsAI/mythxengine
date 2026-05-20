@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { z } from "zod";
-import { PixelButton } from "@glyphkit/core/motion";
-import { Icon } from "@glyphkit/core";
+import { PixelButton } from "@mythxengine/glyphkit/motion";
+import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { Input } from "@/components/ui/input";

@@ -1,1 +1,1 @@
-export { Badge, type BadgeProps } from "@glyphkit/core";
+export { Badge, type BadgeProps } from "@mythxengine/glyphkit";

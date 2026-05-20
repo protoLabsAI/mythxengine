@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
-import { PixelDialog, PixelAlert, type DialogVariantPreset } from "@glyphkit/core/motion";
+import { PixelDialog, PixelAlert, type DialogVariantPreset } from "@mythxengine/glyphkit/motion";
 
 /**
  * PixelDialog provides modal/dialog components with animated entry and exit.

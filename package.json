@@ -24,7 +24,7 @@
     "engine:stress": "tsx scripts/engine-stress.ts",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "pnpm --filter @glyphkit/core build && changeset publish"
+    "release": "pnpm --filter @mythxengine/glyphkit build && changeset publish"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.0",

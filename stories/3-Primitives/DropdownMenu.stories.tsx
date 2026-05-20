@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { DropdownMenu, Button } from "@glyphkit/core";
+import { DropdownMenu, Button } from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof DropdownMenu> = {
   title: "3 Primitives/DropdownMenu",

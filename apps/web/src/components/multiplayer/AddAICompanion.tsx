@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { PixelButton } from "@glyphkit/core/motion";
+import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";

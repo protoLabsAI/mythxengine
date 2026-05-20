@@ -1,31 +1,31 @@
 # GlyphKit
 
-> `@glyphkit/core` — a 16-bit pixel-art React design system
+> `@mythxengine/glyphkit` — a 16-bit pixel-art React design system
 
 GlyphKit is a dark-mode-first, genre-aware design system built for retro and TTRPG-style applications. Themes are generated as CSS custom properties at runtime, so swapping between Fantasy, Sci-Fi, Paranoia, Horror, and Dungeon aesthetics is a single hook call — no static CSS bundle, no FOUC.
 
-An optional `@glyphkit/core/motion` subpath ships pixel-perfect Framer Motion wrappers with step-based easing that matches `steps(N, end)` timing.
+An optional `@mythxengine/glyphkit/motion` subpath ships pixel-perfect Framer Motion wrappers with step-based easing that matches `steps(N, end)` timing.
 
 ## Installation
 
 ```bash
-pnpm add @glyphkit/core
+pnpm add @mythxengine/glyphkit
 # or
-npm install @glyphkit/core
+npm install @mythxengine/glyphkit
 ```
 
 Peer dependencies:
 
-| Package         | Version                | Required?                                                 |
-| --------------- | ---------------------- | --------------------------------------------------------- |
-| `react`         | `^18.0.0 \|\| ^19.0.0` | yes                                                       |
-| `react-dom`     | `^18.0.0 \|\| ^19.0.0` | yes                                                       |
-| `framer-motion` | `^11.0.0 \|\| ^12.0.0` | optional, only if you import from `@glyphkit/core/motion` |
+| Package         | Version                | Required?                                                        |
+| --------------- | ---------------------- | ---------------------------------------------------------------- |
+| `react`         | `^18.0.0 \|\| ^19.0.0` | yes                                                              |
+| `react-dom`     | `^18.0.0 \|\| ^19.0.0` | yes                                                              |
+| `framer-motion` | `^11.0.0 \|\| ^12.0.0` | optional, only if you import from `@mythxengine/glyphkit/motion` |
 
 ## Quick Start
 
 ```tsx
-import { ThemeProvider, themeRegistry, useTheme } from "@glyphkit/core";
+import { ThemeProvider, themeRegistry, useTheme } from "@mythxengine/glyphkit";
 
 function App() {
   return (
@@ -51,19 +51,19 @@ function YourApp() {
 For the pixel-utility classes (`.border-pixel*`, `.shadow-pixel-*`, `.font-pixel`, `.effect-scanlines`, etc.) plus reduced-motion / focus-visible defaults, import the baseline stylesheet once at app entry:
 
 ```ts
-import "@glyphkit/core/styles";
+import "@mythxengine/glyphkit/styles";
 ```
 
 The stylesheet is theme-neutral — `ThemeProvider` will overwrite the first-paint defaults at runtime.
 
 ## Subpath exports
 
-| Subpath                 | Purpose                                                                  |
-| ----------------------- | ------------------------------------------------------------------------ |
-| `@glyphkit/core`        | Theme provider, registry, generator, components, transitions             |
-| `@glyphkit/core/motion` | Framer Motion wrappers (`PixelButton`, `PixelCard`, hooks, …)            |
-| `@glyphkit/core/icons`  | Theme-aware icon registry built on pixelarticons                         |
-| `@glyphkit/core/styles` | Baseline stylesheet: pixel utility classes, effects, a11y defaults (CSS) |
+| Subpath                        | Purpose                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| `@mythxengine/glyphkit`        | Theme provider, registry, generator, components, transitions             |
+| `@mythxengine/glyphkit/motion` | Framer Motion wrappers (`PixelButton`, `PixelCard`, hooks, …)            |
+| `@mythxengine/glyphkit/icons`  | Theme-aware icon registry built on pixelarticons                         |
+| `@mythxengine/glyphkit/styles` | Baseline stylesheet: pixel utility classes, effects, a11y defaults (CSS) |
 
 ## Theme Presets
 
@@ -108,7 +108,7 @@ const {
 ### Pre-built UI
 
 ```tsx
-import { ThemeSelector, ThemeToggle } from "@glyphkit/core";
+import { ThemeSelector, ThemeToggle } from "@mythxengine/glyphkit";
 
 <ThemeSelector />            // button grid
 <ThemeSelector compact />    // dropdown
@@ -150,7 +150,7 @@ Every preset emits a consistent token surface:
 ### Programmatic CSS
 
 ```tsx
-import { generateFullStylesheet, generateCSSVariables } from "@glyphkit/core";
+import { generateFullStylesheet, generateCSSVariables } from "@mythxengine/glyphkit";
 
 const css = generateFullStylesheet(theme, "dark"); // full :root + [data-theme] block
 const vars = generateCSSVariables(theme, "dark"); // object for inline styles or SSR
@@ -163,7 +163,7 @@ pnpm add framer-motion
 ```
 
 ```tsx
-import { PixelMotion, PixelButton, pixelEasing } from "@glyphkit/core/motion";
+import { PixelMotion, PixelButton, pixelEasing } from "@mythxengine/glyphkit/motion";
 
 <PixelButton variant="pixel" onClick={onClick}>Press Start</PixelButton>
 
@@ -220,7 +220,7 @@ Each variant family has its own lifecycle state names. Stick to these when compo
 ## Customising the Registry
 
 ```tsx
-import { createRegistry, themeRegistry, ThemeProvider } from "@glyphkit/core";
+import { createRegistry, themeRegistry, ThemeProvider } from "@mythxengine/glyphkit";
 
 const custom = createRegistry({
   "kingdom-quest": {
@@ -244,7 +244,7 @@ Wrap the provider in a client component:
 
 ```tsx
 "use client";
-import { ThemeProvider, themeRegistry } from "@glyphkit/core";
+import { ThemeProvider, themeRegistry } from "@mythxengine/glyphkit";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return <ThemeProvider themes={themeRegistry}>{children}</ThemeProvider>;

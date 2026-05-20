@@ -8,8 +8,8 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { Icon } from "@glyphkit/core";
-import { PixelButton } from "@glyphkit/core/motion";
+import { Icon } from "@mythxengine/glyphkit";
+import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";

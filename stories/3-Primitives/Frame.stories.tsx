@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { Frame, Badge } from "@glyphkit/core";
+import { Frame, Badge } from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof Frame> = {
   title: "3 Primitives/Frame",

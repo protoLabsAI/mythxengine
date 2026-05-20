@@ -3,7 +3,7 @@
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
-import { PixelCard } from "@glyphkit/core/motion";
+import { PixelCard } from "@mythxengine/glyphkit/motion";
 import type {
   Item,
   ItemRarity,

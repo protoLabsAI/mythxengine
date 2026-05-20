@@ -188,9 +188,6 @@ importers:
       '@emotion/is-prop-valid':
         specifier: ^1.4.0
         version: 1.4.0
-      '@glyphkit/core':
-        specifier: workspace:*
-        version: link:../../packages/mythx-theme
       '@langfuse/otel':
         specifier: ^5
         version: 5.0.1(@opentelemetry/api@1.9.0)(@opentelemetry/core@2.6.1(@opentelemetry/api@1.9.0))(@opentelemetry/exporter-trace-otlp-http@0.214.0(@opentelemetry/api@1.9.0))(@opentelemetry/sdk-trace-base@2.6.1(@opentelemetry/api@1.9.0))
@@ -203,6 +200,9 @@ importers:
       '@mythxengine/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@mythxengine/glyphkit':
+        specifier: workspace:*
+        version: link:../../packages/mythx-theme
       '@mythxengine/license-kit':
         specifier: workspace:*
         version: link:../../packages/license-kit

@@ -1,1 +1,1 @@
-export { PixelSlider, type PixelSliderProps } from "@glyphkit/core";
+export { PixelSlider, type PixelSliderProps } from "@mythxengine/glyphkit";

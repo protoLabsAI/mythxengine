@@ -1,1 +1,1 @@
-export { Separator, type SeparatorProps } from "@glyphkit/core";
+export { Separator, type SeparatorProps } from "@mythxengine/glyphkit";

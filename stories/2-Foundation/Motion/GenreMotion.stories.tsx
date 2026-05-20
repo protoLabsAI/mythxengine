@@ -22,7 +22,7 @@ import {
   torchGlowVariants,
   lootDropVariants,
   treasureGlowVariants,
-} from "@glyphkit/core/motion";
+} from "@mythxengine/glyphkit/motion";
 
 /**
  * Genre-specific animation variants for each theme.

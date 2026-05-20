@@ -7,7 +7,7 @@ import {
   DrawerBody,
   DrawerFooter,
   Button,
-} from "@glyphkit/core";
+} from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof Drawer> = {
   title: "3 Primitives/Drawer",

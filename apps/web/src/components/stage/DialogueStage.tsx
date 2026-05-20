@@ -2,7 +2,7 @@
 
 import { useCallback, useState, useRef } from "react";
 import { DialogueBox, PixelWindow } from "@/components/fantasy";
-import { PixelMotion } from "@glyphkit/core/motion";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import type { DialogueContent } from "./types";
 

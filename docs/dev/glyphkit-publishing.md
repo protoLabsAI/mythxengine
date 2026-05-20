@@ -1,4 +1,4 @@
-# Publishing `@glyphkit/core` — Next Steps
+# Publishing `@mythxengine/glyphkit` — Next Steps
 
 As of 2026-05-19, after PR #540 lands, the package is fully prepared for first publish. Two human-only blockers remain (auth + scope), one automated bump (version-packages, queued as a follow-up PR), and one final user-run command (`pnpm release`).
 
@@ -52,15 +52,15 @@ The final publish is:
 pnpm release
 ```
 
-`pnpm release` runs `pnpm --filter @glyphkit/core build && changeset publish`. It will prompt for npm OTP if 2FA is enabled on the account.
+`pnpm release` runs `pnpm --filter @mythxengine/glyphkit build && changeset publish`. It will prompt for npm OTP if 2FA is enabled on the account.
 
 ## Smoke test after publish
 
 ```bash
 mkdir /tmp/glyphkit-smoke && cd /tmp/glyphkit-smoke
 npm init -y
-npm install react react-dom @glyphkit/core
-node -e "console.log(Object.keys(require('@glyphkit/core')).length, 'exports')"
+npm install react react-dom @mythxengine/glyphkit
+node -e "console.log(Object.keys(require('@mythxengine/glyphkit')).length, 'exports')"
 ```
 
 Should print a positive count of exports without throwing.

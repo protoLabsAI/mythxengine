@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion } from "@glyphkit/core/motion";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import type { OutcomeType, Position, GMMove } from "@mythxengine/types";
 

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { Button } from "@glyphkit/core";
+import { Button } from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof Button> = {
   title: "3 Primitives/Button",

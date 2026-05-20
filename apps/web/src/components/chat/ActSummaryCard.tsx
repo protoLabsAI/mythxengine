@@ -1,8 +1,8 @@
 "use client";
 
 import type { UIMessage } from "ai";
-import { Icon } from "@glyphkit/core";
-import { PixelMotion } from "@glyphkit/core/motion";
+import { Icon } from "@mythxengine/glyphkit";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import type { ActSummary } from "@/types/acts";

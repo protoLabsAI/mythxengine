@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { Skeleton, SkeletonText, Card, CardHeader, CardContent } from "@glyphkit/core";
+import { Skeleton, SkeletonText, Card, CardHeader, CardContent } from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof Skeleton> = {
   title: "3 Primitives/Skeleton",

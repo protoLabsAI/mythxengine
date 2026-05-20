@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { PixelTabs, PixelTabPanel } from "@glyphkit/core";
+import { PixelTabs, PixelTabPanel } from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof PixelTabs> = {
   title: "3 Primitives/Tabs",

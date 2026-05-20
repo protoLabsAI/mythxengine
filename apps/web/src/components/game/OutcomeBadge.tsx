@@ -1,7 +1,7 @@
 "use client";
 
-import { PixelMotion } from "@glyphkit/core/motion";
-import { Icon } from "@glyphkit/core";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
+import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import type { OutcomeType, Position, EffectLevel } from "@mythxengine/types";
 

@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { PixelWindow } from "@/components/fantasy";
-import { PixelMotion } from "@glyphkit/core/motion";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 

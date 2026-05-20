@@ -13,7 +13,7 @@
  *   - declares the active theme's runtime CSS-var block as a first-paint
  *     default (kingdom-quest / dark — apps can override via ThemeProvider)
  *
- * Consumers import this via `@glyphkit/core/styles`.
+ * Consumers import this via `@mythxengine/glyphkit/styles`.
  */
 
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -37,7 +37,7 @@ const effectsTheme = {
   },
 };
 
-const css = `/* @glyphkit/core — baseline stylesheet
+const css = `/* @mythxengine/glyphkit — baseline stylesheet
  *
  * Auto-generated. Do not edit by hand.
  *

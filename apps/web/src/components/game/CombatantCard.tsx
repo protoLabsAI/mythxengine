@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelCard, PixelMotion } from "@glyphkit/core/motion";
+import { PixelCard, PixelMotion } from "@mythxengine/glyphkit/motion";
 import type { CombatantSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
