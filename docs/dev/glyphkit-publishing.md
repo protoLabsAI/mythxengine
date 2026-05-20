@@ -1,10 +1,18 @@
 # Publishing `@glyphkit/core` — Next Steps
 
-Current state (as of the rename + Storybook strip): the package is technically packable (`npm pack --dry-run` produces a clean 113.6 kB tarball with 17 files), but five blockers prevent an actual `pnpm release` from succeeding.
+As of 2026-05-19, after PR #540 lands, the package is fully prepared for first publish. Two human-only blockers remain (auth + scope), one automated bump (version-packages, queued as a follow-up PR), and one final user-run command (`pnpm release`).
 
-## Blockers
+## Status
 
-### 1. npm authentication
+| #   | Blocker                         | Owner       | Status                                   |
+| --- | ------------------------------- | ----------- | ---------------------------------------- |
+| 1   | npm authentication              | You         | ⬜ — needs `npm login` (interactive)     |
+| 2   | `@glyphkit` scope ownership     | You         | ⬜ — confirm after login                 |
+| 3   | Provenance vs. local publish    | Auto        | ✓ `publishConfig.provenance` removed     |
+| 4   | Repository URL casing           | Auto        | ✓ `protolabsai` → `protoLabsAI`          |
+| 5   | Commit + version-bump + release | Mostly auto | 🟡 PR #540 + follow-up release PR queued |
+
+## 1. npm authentication
 
 ```bash
 npm whoami   # currently 401 Unauthorized
@@ -13,7 +21,7 @@ npm login
 
 Interactive step — has to be run by a human at the terminal.
 
-### 2. `@glyphkit` scope ownership
+## 2. `@glyphkit` scope ownership
 
 After login, confirm we own (or can claim) the scope on the public registry:
 
@@ -25,67 +33,40 @@ npm access list packages @glyphkit
 
 Scoped packages on the public npm registry require the scope to either be unused (you can claim it on first publish) or owned by an org you're a member of.
 
-### 3. Provenance vs. local publish
+## 3. ~~Provenance~~ ✓ resolved
 
-`packages/mythx-theme/package.json` currently has:
+Dropped `publishConfig.provenance: true` from `packages/mythx-theme/package.json`. Re-enable when a GitHub Actions release workflow lands (gated on the org's GH Actions quota being restored).
 
-```json
-"publishConfig": { "access": "public", "provenance": true }
-```
+## 4. ~~Repository URL casing~~ ✓ resolved
 
-`provenance: true` requires Sigstore OIDC, which is only available when publishing from a CI environment with `id-token: write` permission (GitHub Actions, GitLab CI). It will **fail from a local terminal** with no useful error.
+`repository.url`, `homepage`, and `bugs.url` now all use `protoLabsAI`.
 
-Two options:
+## 5. Release sequence
 
-- **Drop provenance for local publish** — remove the `"provenance": true` field. Lose the npm-verified attestation badge.
-- **Move publishing to GitHub Actions** — add `.github/workflows/release.yml` with `permissions: { id-token: write, contents: write }` running `pnpm release`. Note: per our project memory, the org's GH Actions minutes quota is currently depleted, so this path is gated on that being restored or topped up.
+PR #540 includes the rename + library build-out. After it merges, a follow-up PR will land with `pnpm version-packages` applied (bumps 0.1.0 → 0.2.0, writes the CHANGELOG, consumes the queued changeset).
 
-Recommendation: drop provenance for the 0.x prereleases; re-enable when we set up the GH Actions release workflow.
-
-### 4. Repository URL casing
-
-`packages/mythx-theme/package.json` references `github.com/protolabsai/mythxengine` but the actual org name is `protoLabsAI`. GitHub redirects, but npm shows the literal URL on the package page. Fix all three:
-
-- `repository.url`
-- `homepage`
-- `bugs.url`
-
-### 5. Commit + release sequence
-
-There's an unconsumed changeset (`.changeset/glyphkit-initial-release.md`) queued for a `minor` bump, and ~258 uncommitted changes from the rename + Storybook strip.
+The final publish is:
 
 ```bash
-# Commit the rename / strip work
-git add -A
-git commit -m "feat(glyphkit): rebrand to @glyphkit/core, strip RPG-specific Storybook"
-
-# Consume the changeset: bumps 0.1.0 → 0.2.0, writes CHANGELOG, deletes the changeset file
-pnpm version-packages
-
-# Commit the version bump + changelog
-git add -A
-git commit -m "chore(release): @glyphkit/core@0.2.0"
-
-# Build + publish (runs `pnpm --filter @glyphkit/core build && changeset publish`)
+# After both PRs are on main and you've completed steps 1 + 2:
 pnpm release
 ```
 
-`pnpm release` will prompt for npm OTP if 2FA is enabled on the account.
+`pnpm release` runs `pnpm --filter @glyphkit/core build && changeset publish`. It will prompt for npm OTP if 2FA is enabled on the account.
 
 ## Smoke test after publish
 
 ```bash
-# In a scratch directory:
 mkdir /tmp/glyphkit-smoke && cd /tmp/glyphkit-smoke
 npm init -y
 npm install react react-dom @glyphkit/core
-node -e "console.log(Object.keys(require('@glyphkit/core')))"
+node -e "console.log(Object.keys(require('@glyphkit/core')).length, 'exports')"
 ```
 
-Should print the public exports without throwing.
+Should print a positive count of exports without throwing.
 
-## Optional follow-ups
+## Follow-ups (not blocking)
 
-- Add a `CHANGELOG.md` to `packages/mythx-theme/` once the first release lands (Changesets generates it automatically).
-- Add a release GitHub Action once Actions minutes are back, using `changesets/action` to open a release PR on every changeset push.
-- Consider adding `bundle-analyzer` to track the published size over time (currently ~700 kB unpacked).
+- Add a `CHANGELOG.md` to `packages/mythx-theme/` (Changesets generates it automatically on the first version bump).
+- Set up a release GitHub Action once Actions minutes are back, using `changesets/action` to open a release PR on every changeset push. Re-enable provenance at that point.
+- Track published bundle size (currently ~145 kB packed / 851 kB unpacked).

@@ -122,15 +122,15 @@ That dual emission (indexed + shorthand) is what bridges the gap to shadcn-style
 
 Neither `@glyphkit/core` nor `apps/web/components/ui/` has these. They're standard expectations for any general-purpose component library and were called out by the Explore-agent sweep as zero-occurrence.
 
-| Primitive                    | Priority | Notes                                                             |
+| Primitive                    | Priority | Status (2026-05-19)                                               |
 | ---------------------------- | -------- | ----------------------------------------------------------------- |
-| **Tooltip**                  | **High** | Referenced in `inventory/ItemCard.tsx:8` as TODO comment.         |
-| **Popover**                  | High     | Needed for filter menus, attribute pickers.                       |
-| **DropdownMenu**             | High     | Currently using native `<select>` everywhere.                     |
+| **Tooltip**                  | **High** | ✓ Shipped.                                                        |
+| **Popover**                  | High     | ✓ Shipped.                                                        |
+| **DropdownMenu**             | High     | ✓ Shipped (over Popover).                                         |
 | **Form / FormField**         | Medium   | `interrupts/forms/*` components reimplement form patterns inline. |
 | **Toast queue manager**      | Medium   | `PixelToast` is singleton — can't stack/queue multiple.           |
-| **Skeleton loader**          | Medium   | `WorldCard.tsx` reimplements inline as `WorldCardSkeleton`.       |
-| **Generic Drawer / Sheet**   | Medium   | `GameLogDrawer` is bespoke; no reusable drawer primitive.         |
+| **Skeleton loader**          | Medium   | ✓ Shipped (`Skeleton` + `SkeletonText`).                          |
+| **Generic Drawer / Sheet**   | Medium   | ✓ Shipped (`Drawer` + Header/Title/Body/Footer).                  |
 | **Avatar**                   | Low      | Currently emoji placeholders in CombatantCard.                    |
 | **Progress**                 | Low      | `PixelHealthBar` covers most cases; could generalize.             |
 | **Accordion**                | Low      | None used currently.                                              |
@@ -268,15 +268,15 @@ There's no shared state-vocabulary convention (e.g. always-`initial` + lifecycle
 
 6. ~~Migrate `apps/web/ui/{button,card,badge,input,textarea,label,select,separator,scroll-area,pixel-checkbox,pixel-slider,pixel-tabs}` into `@glyphkit/core`.~~ ✓ Done 2026-05-19. All 13 primitives now ship from the lib; apps/web `ui/*` files are thin re-export shims so existing consumers don't need changes.
 7. ~~Migrate `apps/web/fantasy/PixelWindow` into `@glyphkit/core` as a generic `<Frame>`.~~ ✓ Done 2026-05-19. Generalized to 5 border variants (`default`, `ornate`, `tech`, `gothic`, `simple`); apps/web `PixelWindow` is now a shim wrapping `<Frame>`.
-8. **Partial: add `Tooltip`, `Popover`, `DropdownMenu`, `Drawer/Sheet`, `Skeleton` as new primitives.** ✓ `Tooltip` and `Skeleton` + `SkeletonText` shipped 2026-05-19. **Still missing:** `Popover`, `DropdownMenu`, `Drawer/Sheet`.
+8. ~~Add `Tooltip`, `Popover`, `DropdownMenu`, `Drawer/Sheet`, `Skeleton` as new primitives.~~ ✓ Done 2026-05-19. All five shipped with Storybook stories. `Drawer` reuses the existing `slideTop/Bottom/Left/Right` motion variants. `DropdownMenu` is a thin styled layer over `Popover`. `Tooltip` and `Popover` share a no-portal positioning model (sibling of the trigger) for predictable stacking inside dialogs and lists.
 
 ### P2 — incoherence cleanups (not blocking)
 
 9. **Drop `Pixel*` prefix on the library side** — partially done. New composed primitives (`Button`, `Card`, `Dialog`, `Frame`, `Tooltip`, `Skeleton`) use unprefixed names. Still prefixed: `PixelToast`, `PixelCheckbox`, `PixelSlider`, `PixelTabs`, `PixelMotion`, `PixelButton`/`PixelCard`/`PixelDialog`/`PixelStatusBar`/`PixelIcon` (the motion-only variants). Decision: prefixed names remain for the animation-only motion primitives (they're a distinct category); rename `PixelCheckbox/Slider/Tabs` only when a styled `Checkbox/Slider/Tabs` lands (TBD).
 10. Constrain Tailwind spacing to `--grid-unit` multiples via tailwind config; let lint flag the existing 528 violations as a long-tail migration.
 11. Continue the typography migration from `docs/audits/ui-consistency-audit.md`.
-12. Document the framer-motion escape hatch.
-13. Document the per-family motion-variant state vocabulary (§4.11) on each `*VariantPresets` export.
+12. ~~Document the framer-motion escape hatch.~~ ✓ Done 2026-05-19 — added "Escape hatch" section to `packages/mythx-theme/README.md`.
+13. ~~Document the per-family motion-variant state vocabulary~~ ✓ Done 2026-05-19 — added vocabulary table to `packages/mythx-theme/README.md`.
 
 ### P3 — nice-to-have
 
