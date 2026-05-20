@@ -15,14 +15,14 @@
   ],
   "license": "MIT",
   "author": "Josh Mabry <josh@protolabs.studio>",
-  "homepage": "https://github.com/protolabsai/mythxengine/tree/main/packages/mythx-theme#readme",
+  "homepage": "https://github.com/protoLabsAI/mythxengine/tree/main/packages/mythx-theme#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/protolabsai/mythxengine.git",
+    "url": "git+https://github.com/protoLabsAI/mythxengine.git",
     "directory": "packages/mythx-theme"
   },
   "bugs": {
-    "url": "https://github.com/protolabsai/mythxengine/issues"
+    "url": "https://github.com/protoLabsAI/mythxengine/issues"
   },
   "type": "module",
   "main": "./dist/index.js",
@@ -55,8 +55,7 @@
     "LICENSE"
   ],
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   },
   "scripts": {
     "build": "tsup && node scripts/build-styles.mjs",

@@ -191,6 +191,32 @@ Hooks: `usePixelAnimation`, `usePixelSpring`, `useReducedMotion`.
 
 All motion respects `prefers-reduced-motion`.
 
+### Escape hatch — when GlyphKit motion isn't enough
+
+The motion module is opinionated about step-based easing (`steps(N, end)`) because that's what makes the aesthetic work. For animations that need genuinely smooth easing (bezier curves, spring physics that mid-flight, page-turn transitions, etc.), import framer-motion directly:
+
+```tsx
+import { motion, AnimatePresence } from "framer-motion";
+
+// Custom bezier, smooth — explicitly outside the step-easing model.
+<motion.div animate={{ x: 100 }} transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }} />;
+```
+
+The genre/variants helpers (`buttonVariants`, `cardVariantPresets`, etc.) compose with raw framer-motion — pass them into your own `motion.X` and you keep the look without going through `PixelMotion`.
+
+### Motion variant state vocabulary
+
+Each variant family has its own lifecycle state names. Stick to these when composing custom `motion.X` elements with a preset:
+
+| Family                    | States                                                                      |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `buttonVariantPresets`    | `initial`, `hover`, `tap`, `disabled`, `pulse` (neon only)                  |
+| `cardVariantPresets`      | `initial`, `hover`, `tap`, `selected`, `hidden`, `visible`, `enter`, `exit` |
+| `dialogVariantPresets`    | `hidden`, `visible`, `exit` (note: no `initial`)                            |
+| `statusBarVariantPresets` | `complete`, `countdown`, `counting`, `critical`, `damage`, …                |
+| `cursorVariantPresets`    | `still`, `visible`, `blink`, `bob`, `pulse`, `spin`, `selected`             |
+| genre presets             | each variant exposes its own (`chestOpen`, `hologram`, `bloodDrip`, …)      |
+
 ## Customising the Registry
 
 ```tsx

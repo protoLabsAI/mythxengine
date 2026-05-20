@@ -1,0 +1,249 @@
+/**
+ * Drawer — sliding edge panel with optional overlay.
+ *
+ * Sibling of `Dialog` — both are modal surfaces, but `Drawer` slides in
+ * from an edge instead of scaling onto the page center. Use Drawer for
+ * navigation, filter trays, inventory panels, settings sidebars, etc.
+ * Use Dialog for confirmations and form modals.
+ *
+ * Animation comes from the existing dialog motion variants
+ * (`slideTop/Bottom/Left/Right`), so the timing matches everything else
+ * in the lib. Sets `aria-modal="true"` and traps Escape; click on the
+ * overlay closes by default.
+ *
+ * @example
+ * <Drawer
+ *   open={isOpen}
+ *   onClose={() => setOpen(false)}
+ *   side="right"
+ *   size="md"
+ * >
+ *   <DrawerHeader>
+ *     <DrawerTitle>Inventory</DrawerTitle>
+ *   </DrawerHeader>
+ *   <DrawerBody>…</DrawerBody>
+ * </Drawer>
+ */
+
+"use client";
+
+import * as React from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "../lib/cn.js";
+import {
+  slideTopVariants,
+  slideBottomVariants,
+  slideLeftVariants,
+  slideRightVariants,
+  overlayVariants,
+} from "../motion/variants/dialog.js";
+import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
+
+const drawerClassVariants = cva(
+  [
+    "fixed z-[1000] flex flex-col",
+    "bg-[var(--surface)] text-[var(--foreground)]",
+    "border-[var(--foreground-muted)]",
+    "max-h-screen overflow-hidden",
+  ].join(" "),
+  {
+    variants: {
+      side: {
+        top: "top-0 left-0 right-0 border-b-pixel-thick",
+        bottom: "bottom-0 left-0 right-0 border-t-pixel-thick",
+        left: "top-0 left-0 bottom-0 border-r-pixel-thick",
+        right: "top-0 right-0 bottom-0 border-l-pixel-thick",
+      },
+      size: {
+        sm: "",
+        md: "",
+        lg: "",
+        full: "",
+      },
+    },
+    compoundVariants: [
+      // Top/bottom height; left/right width
+      { side: "top", size: "sm", class: "h-32" },
+      { side: "top", size: "md", class: "h-64" },
+      { side: "top", size: "lg", class: "h-96" },
+      { side: "top", size: "full", class: "h-screen" },
+      { side: "bottom", size: "sm", class: "h-32" },
+      { side: "bottom", size: "md", class: "h-64" },
+      { side: "bottom", size: "lg", class: "h-96" },
+      { side: "bottom", size: "full", class: "h-screen" },
+      { side: "left", size: "sm", class: "w-64" },
+      { side: "left", size: "md", class: "w-80" },
+      { side: "left", size: "lg", class: "w-[28rem]" },
+      { side: "left", size: "full", class: "w-screen" },
+      { side: "right", size: "sm", class: "w-64" },
+      { side: "right", size: "md", class: "w-80" },
+      { side: "right", size: "lg", class: "w-[28rem]" },
+      { side: "right", size: "full", class: "w-screen" },
+    ],
+    defaultVariants: {
+      side: "right",
+      size: "md",
+    },
+  }
+);
+
+const motionVariantsBySide = {
+  top: slideTopVariants,
+  bottom: slideBottomVariants,
+  left: slideLeftVariants,
+  right: slideRightVariants,
+} as const;
+
+export interface DrawerProps
+  extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof drawerClassVariants> {
+  open: boolean;
+  onClose?: () => void;
+  /** Show the overlay backdrop. Default true. */
+  showOverlay?: boolean;
+  /** Close when overlay is clicked. Default true. */
+  closeOnOverlayClick?: boolean;
+  /** Close on Escape. Default true. */
+  closeOnEscape?: boolean;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  children?: React.ReactNode;
+}
+
+export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
+  (
+    {
+      open,
+      onClose,
+      side = "right",
+      size,
+      showOverlay = true,
+      closeOnOverlayClick = true,
+      closeOnEscape = true,
+      className,
+      children,
+      ...props
+    },
+    ref
+  ) => {
+    const shouldReduceMotion = useReducedMotion();
+
+    React.useEffect(() => {
+      if (!open || !closeOnEscape || !onClose) return;
+      const handler = (e: KeyboardEvent) => {
+        if (e.key === "Escape") onClose();
+      };
+      window.addEventListener("keydown", handler);
+      return () => window.removeEventListener("keydown", handler);
+    }, [open, closeOnEscape, onClose]);
+
+    const overlayMotion = shouldReduceMotion
+      ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
+      : overlayVariants;
+
+    const drawerMotion = shouldReduceMotion
+      ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
+      : motionVariantsBySide[side ?? "right"];
+
+    const composedClass = cn(drawerClassVariants({ side, size, className }));
+
+    return (
+      <AnimatePresence>
+        {open && (
+          <>
+            {showOverlay && (
+              <motion.div
+                key="drawer-overlay"
+                variants={overlayMotion}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                onClick={() => closeOnOverlayClick && onClose?.()}
+                style={{
+                  position: "fixed",
+                  inset: 0,
+                  backgroundColor: "var(--surface-overlay, rgba(0,0,0,0.7))",
+                  zIndex: 999,
+                }}
+              />
+            )}
+            <motion.div
+              key="drawer-surface"
+              ref={ref}
+              role="dialog"
+              aria-modal="true"
+              variants={drawerMotion}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className={composedClass}
+              {...(props as React.ComponentProps<typeof motion.div>)}
+            >
+              {children}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    );
+  }
+);
+Drawer.displayName = "Drawer";
+
+export const DrawerHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "flex flex-col gap-1 p-4 flex-shrink-0",
+        "border-b-2 border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)]",
+        className
+      )}
+      {...props}
+    />
+  )
+);
+DrawerHeader.displayName = "DrawerHeader";
+
+export interface DrawerTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  pixelFont?: boolean;
+}
+
+export const DrawerTitle = React.forwardRef<HTMLHeadingElement, DrawerTitleProps>(
+  ({ className, pixelFont = true, ...props }, ref) => (
+    <h2
+      ref={ref}
+      className={cn(
+        "text-[length:var(--typo-title,16px)] font-semibold leading-none tracking-tight",
+        "text-[var(--foreground)]",
+        pixelFont && "font-pixel",
+        className
+      )}
+      {...props}
+    />
+  )
+);
+DrawerTitle.displayName = "DrawerTitle";
+
+export const DrawerBody = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn("flex-1 min-h-0 p-4 overflow-y-auto", className)} {...props} />
+  )
+);
+DrawerBody.displayName = "DrawerBody";
+
+export const DrawerFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "flex items-center justify-end gap-2 p-4 flex-shrink-0",
+        "border-t-2 border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)]",
+        className
+      )}
+      {...props}
+    />
+  )
+);
+DrawerFooter.displayName = "DrawerFooter";
+
+export { drawerClassVariants as drawerVariants };

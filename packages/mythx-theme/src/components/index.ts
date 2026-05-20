@@ -45,3 +45,15 @@ export {
 export { Frame, type FrameProps, type FrameVariant } from "./Frame.js";
 export { Tooltip, type TooltipProps, type TooltipPlacement } from "./Tooltip.js";
 export { Skeleton, SkeletonText, type SkeletonProps, type SkeletonTextProps } from "./Skeleton.js";
+export { Popover, type PopoverProps, type PopoverPlacement } from "./Popover.js";
+export { DropdownMenu, type DropdownMenuProps, type DropdownMenuItem } from "./DropdownMenu.js";
+export {
+  Drawer,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+  DrawerFooter,
+  drawerVariants,
+  type DrawerProps,
+  type DrawerTitleProps,
+} from "./Drawer.js";
