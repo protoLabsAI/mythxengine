@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion } from "@glyphkit/core/motion";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { HPBar } from "@/components/game/HPBar";
 import { OutcomeBadge } from "@/components/game/OutcomeBadge";
 import { cn } from "@/lib/utils";

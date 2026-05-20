@@ -9,7 +9,7 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import type { ThemePresetId } from "@glyphkit/core";
+import type { ThemePresetId } from "@mythxengine/glyphkit";
 import type { Connection, ConnectionsConfig, TierRoleAssignment } from "@mythxengine/agents/config";
 
 // ============================================================================
@@ -251,7 +251,7 @@ interface SettingsProviderProps {
  * SettingsProvider - Global settings state management
  *
  * Provides persistent settings with localStorage backup.
- * Designed to work alongside ThemeProvider from @glyphkit/core.
+ * Designed to work alongside ThemeProvider from @mythxengine/glyphkit.
  *
  * @example
  * ```tsx

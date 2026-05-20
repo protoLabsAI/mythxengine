@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { PixelButton, PixelCard, usePixelAnimation } from '@glyphkit/core/motion';
+ * import { PixelButton, PixelCard, usePixelAnimation } from '@mythxengine/glyphkit/motion';
  *
  * function GameUI() {
  *   return (

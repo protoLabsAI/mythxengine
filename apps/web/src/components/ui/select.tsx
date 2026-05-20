@@ -1,1 +1,1 @@
-export { Select, type SelectProps } from "@glyphkit/core";
+export { Select, type SelectProps } from "@mythxengine/glyphkit";

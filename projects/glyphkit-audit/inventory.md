@@ -1,8 +1,8 @@
 # GlyphKit Component Inventory & Gap Audit
 
 **Date:** 2026-05-19
-**Scope:** What `@glyphkit/core@0.1.0` actually ships, what nearby primitives live in `apps/web` that may belong in the lib, and where the broader codebase deviates from the system.
-**Trigger:** Pre-publication audit — before tagging `@glyphkit/core` for external consumption we want a clear picture of what's in the box, what's missing, and what's incoherent.
+**Scope:** What `@mythxengine/glyphkit@0.1.0` actually ships, what nearby primitives live in `apps/web` that may belong in the lib, and where the broader codebase deviates from the system.
+**Trigger:** Pre-publication audit — before tagging `@mythxengine/glyphkit` for external consumption we want a clear picture of what's in the box, what's missing, and what's incoherent.
 
 **Related prior audits (read those first if relevant):**
 
@@ -14,9 +14,9 @@ This audit is **complementary**, not a replacement — it's scoped to the publis
 
 ---
 
-## 1. What `@glyphkit/core` ships today
+## 1. What `@mythxengine/glyphkit` ships today
 
-### Public exports — top-level (`@glyphkit/core`)
+### Public exports — top-level (`@mythxengine/glyphkit`)
 
 | Export                                                                                                    | Type      | Source                             | Notes                                                                                                         |
 | --------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ This audit is **complementary**, not a replacement — it's scoped to the publis
 | Theme + token Zod schemas                                                                                 | types     | `config/theme-config.ts`           | `PixelThemeConfig`, `ColorScheme`, `ThemePresetId`, `TransitionVariant`, etc.                                 |
 | Transition variants                                                                                       | utility   | `transitions/pixel-transitions.ts` | `scanline`, `flash`, `wipe-left`, `pixelate`, `glitch` — CSS-based, not Framer.                               |
 
-### `@glyphkit/core/motion`
+### `@mythxengine/glyphkit/motion`
 
 | Export                                                                                                                                               | Type      | Notes                                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -53,7 +53,7 @@ This audit is **complementary**, not a replacement — it's scoped to the publis
 | `blinkVariants` / `bobVariants` / `pulseVariants` / `spinVariants` / `arrowVariants` / `loadingDotVariants` / `attentionVariants` / `wiggleVariants` | variants  | + `cursorVariantPresets`.                                                                                             |
 | Genre variants — `fantasy`, `scifi`, `paranoia`, `horror`, `dungeon`                                                                                 | variants  | TTRPG-flavored animation presets (e.g. `chestOpenVariants`, `hologramVariants`, `bloodDripVariants`).                 |
 
-### `@glyphkit/core/icons`
+### `@mythxengine/glyphkit/icons`
 
 Registry of ~200 SVG icons from pixelarticons, sliced into:
 
@@ -80,9 +80,9 @@ That dual emission (indexed + shorthand) is what bridges the gap to shadcn-style
 
 ## 2. What `apps/web` reimplements that could / should live in the lib
 
-`apps/web/src/components/ui/` (16 files, ~1.7k LOC) — every file imports only `@/lib/utils` (`cn`). **None of these import `@glyphkit/core`** except `sw-update-toast.tsx` which wraps `PixelToast`.
+`apps/web/src/components/ui/` (16 files, ~1.7k LOC) — every file imports only `@/lib/utils` (`cn`). **None of these import `@mythxengine/glyphkit`** except `sw-update-toast.tsx` which wraps `PixelToast`.
 
-### Generic primitives that arguably belong in `@glyphkit/core`
+### Generic primitives that arguably belong in `@mythxengine/glyphkit`
 
 | `apps/web` file      | LOC | What it provides                                                                                                                                                                      | Migrate?                                                                                                       |
 | -------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -120,7 +120,7 @@ That dual emission (indexed + shorthand) is what bridges the gap to shadcn-style
 
 ## 3. Gaps — standard DS primitives that don't exist anywhere
 
-Neither `@glyphkit/core` nor `apps/web/components/ui/` has these. They're standard expectations for any general-purpose component library and were called out by the Explore-agent sweep as zero-occurrence.
+Neither `@mythxengine/glyphkit` nor `apps/web/components/ui/` has these. They're standard expectations for any general-purpose component library and were called out by the Explore-agent sweep as zero-occurrence.
 
 | Primitive                    | Priority | Status (2026-05-19)                                               |
 | ---------------------------- | -------- | ----------------------------------------------------------------- |
@@ -143,17 +143,17 @@ Neither `@glyphkit/core` nor `apps/web/components/ui/` has these. They're standa
 
 ### 4.1 Two separate "Button" stories
 
-- `@glyphkit/core/motion` exports `PixelButton` — pure animation wrapper, no styling.
+- `@mythxengine/glyphkit/motion` exports `PixelButton` — pure animation wrapper, no styling.
 - `apps/web/ui/button.tsx` — fully-styled shadcn Button with 8 visual variants, no animation.
 - A consumer who wants "themed button with retro press animation" has to either stack them (`<PixelButton><Button>…</Button></PixelButton>`) or roll their own. Confusing both internally and for external consumers.
 
-**Recommendation:** Either (a) extend `PixelButton` to accept visual variants from a `buttonVariants` cva, or (b) ship a `<Button>` in `@glyphkit/core` that bundles styling + animation. Don't ship two half-buttons.
+**Recommendation:** Either (a) extend `PixelButton` to accept visual variants from a `buttonVariants` cva, or (b) ship a `<Button>` in `@mythxengine/glyphkit` that bundles styling + animation. Don't ship two half-buttons.
 
 Same pattern applies to `PixelCard` (animation-only) vs `card.tsx` (styled, no animation), and `PixelDialog` (animation-only) vs the absence of a styled dialog.
 
 ### 4.2 Naming convention drift
 
-In `@glyphkit/core/motion`: 100% `Pixel*` prefix on components (`PixelButton`, `PixelDialog`, …), camelCase on utilities (`pixelEasing`, `pixelDurations`).
+In `@mythxengine/glyphkit/motion`: 100% `Pixel*` prefix on components (`PixelButton`, `PixelDialog`, …), camelCase on utilities (`pixelEasing`, `pixelDurations`).
 
 In `apps/web/ui/`: **3 of 13** use the `Pixel` prefix (`pixel-checkbox`, `pixel-slider`, `pixel-tabs`); the rest don't (`button`, `badge`, `input`, `label`, …).
 
@@ -184,7 +184,7 @@ Both defensible. Add to the motion module's docs: "for animations outside the st
 
 Previously, `apps/web/globals.css` owned `.border-pixel*`, `.shadow-pixel-*`, `.font-pixel`, `.effect-*`, reduced-motion, and focus-visible — none of which existed inside the published package.
 
-**Fix applied:** added `generateUtilityCSS()` to `packages/mythx-theme/src/generator/css-generator.ts`, wired it into `generateFullStylesheet()`, and added a `scripts/build-styles.mjs` post-build step that emits a static `dist/styles.css` (~7 kB). Re-added `./styles` and `./styles.css` to the package exports map. External consumers can now `import "@glyphkit/core/styles"` once at app entry.
+**Fix applied:** added `generateUtilityCSS()` to `packages/mythx-theme/src/generator/css-generator.ts`, wired it into `generateFullStylesheet()`, and added a `scripts/build-styles.mjs` post-build step that emits a static `dist/styles.css` (~7 kB). Re-added `./styles` and `./styles.css` to the package exports map. External consumers can now `import "@mythxengine/glyphkit/styles"` once at app entry.
 
 The static stylesheet bakes in kingdom-quest as a first-paint default and enables every effect class unconditionally so consumers can opt into `.effect-scanlines` / `.effect-glitch` on any theme.
 
@@ -240,7 +240,7 @@ There's no shared state-vocabulary convention (e.g. always-`initial` + lifecycle
 
 **Fix:** document the per-family vocabulary in `motion/variants/README.md` (or JSDoc on each `*VariantPresets` export). Lower priority — internal usage works fine.
 
-`@glyphkit/core` defaults to `"mythx-theme"` (legacy name). External consumers will get a confusing localStorage key. Change default to `"glyphkit-theme"`.
+`@mythxengine/glyphkit` defaults to `"mythx-theme"` (legacy name). External consumers will get a confusing localStorage key. Change default to `"glyphkit-theme"`.
 
 ---
 
@@ -266,8 +266,8 @@ There's no shared state-vocabulary convention (e.g. always-`initial` + lifecycle
 
 ### P1 — fill the obvious primitive gaps
 
-6. ~~Migrate `apps/web/ui/{button,card,badge,input,textarea,label,select,separator,scroll-area,pixel-checkbox,pixel-slider,pixel-tabs}` into `@glyphkit/core`.~~ ✓ Done 2026-05-19. All 13 primitives now ship from the lib; apps/web `ui/*` files are thin re-export shims so existing consumers don't need changes.
-7. ~~Migrate `apps/web/fantasy/PixelWindow` into `@glyphkit/core` as a generic `<Frame>`.~~ ✓ Done 2026-05-19. Generalized to 5 border variants (`default`, `ornate`, `tech`, `gothic`, `simple`); apps/web `PixelWindow` is now a shim wrapping `<Frame>`.
+6. ~~Migrate `apps/web/ui/{button,card,badge,input,textarea,label,select,separator,scroll-area,pixel-checkbox,pixel-slider,pixel-tabs}` into `@mythxengine/glyphkit`.~~ ✓ Done 2026-05-19. All 13 primitives now ship from the lib; apps/web `ui/*` files are thin re-export shims so existing consumers don't need changes.
+7. ~~Migrate `apps/web/fantasy/PixelWindow` into `@mythxengine/glyphkit` as a generic `<Frame>`.~~ ✓ Done 2026-05-19. Generalized to 5 border variants (`default`, `ornate`, `tech`, `gothic`, `simple`); apps/web `PixelWindow` is now a shim wrapping `<Frame>`.
 8. ~~Add `Tooltip`, `Popover`, `DropdownMenu`, `Drawer/Sheet`, `Skeleton` as new primitives.~~ ✓ Done 2026-05-19. All five shipped with Storybook stories. `Drawer` reuses the existing `slideTop/Bottom/Left/Right` motion variants. `DropdownMenu` is a thin styled layer over `Popover`. `Tooltip` and `Popover` share a no-portal positioning model (sibling of the trigger) for predictable stacking inside dialogs and lists.
 
 ### P2 — incoherence cleanups (not blocking)
@@ -292,7 +292,7 @@ After the audit was written, an autonomous build session closed out all of
 P0 and most of P1. Net result: the package now ships a real component
 library, not just "tokens + motion + icons".
 
-**Components added to `@glyphkit/core` (top-level export):**
+**Components added to `@mythxengine/glyphkit` (top-level export):**
 
 | Name                                                                                                      | Source                    | Notes                                                                                                                 |
 | --------------------------------------------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -315,12 +315,12 @@ library, not just "tokens + motion + icons".
 
 **apps/web migrations applied (all shims):**
 
-- `ui/{button,card,badge,input,textarea,label,select,separator,scroll-area,pixel-checkbox,pixel-slider,pixel-tabs}.tsx` → re-export from `@glyphkit/core`.
+- `ui/{button,card,badge,input,textarea,label,select,separator,scroll-area,pixel-checkbox,pixel-slider,pixel-tabs}.tsx` → re-export from `@mythxengine/glyphkit`.
 - `fantasy/PixelWindow.tsx` → re-exports `Frame` with a compatibility variant map.
 
 **Verification at session close:**
 
-- `pnpm --filter @glyphkit/core build` ✓ (ESM + DTS + CSS, 18 files in tarball)
+- `pnpm --filter @mythxengine/glyphkit build` ✓ (ESM + DTS + CSS, 18 files in tarball)
 - `pnpm --filter @mythxengine/web build` ✓ (Next.js full build)
 - `pnpm build-storybook` ✓
 - `npm pack --dry-run`: 145 kB packed, 851 kB unpacked
@@ -337,7 +337,7 @@ library, not just "tokens + motion + icons".
 
 ## Appendix — Methodology
 
-- @glyphkit/core surface read directly from `packages/mythx-theme/src/` index files and component sources.
+- @mythxengine/glyphkit surface read directly from `packages/mythx-theme/src/` index files and component sources.
 - apps/web coherence sweep delegated to an Explore agent (file paths and counts cross-checked). Agent's "ThemeProvider not wired" claim was incorrect and is excluded from this report.
 - Existing related audits (`docs/audits/ui-consistency-audit.md`, `docs/design-audit.md`) referenced but not duplicated.
 - This audit reflects the state at branch `fix/pure-split-prompt-conflicts`, post the rename + Storybook strip + autonomous build-out work.

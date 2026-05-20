@@ -1,1 +1,1 @@
-export { ScrollArea, type ScrollAreaProps } from "@glyphkit/core";
+export { ScrollArea, type ScrollAreaProps } from "@mythxengine/glyphkit";

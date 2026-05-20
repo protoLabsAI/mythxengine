@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogClose,
   Button,
-} from "@glyphkit/core";
+} from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof Dialog> = {
   title: "3 Primitives/Dialog",

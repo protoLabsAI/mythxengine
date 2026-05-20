@@ -6,7 +6,7 @@ import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { PixelMotion } from "@glyphkit/core/motion";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { ScrollArea } from "@/components/ui/scroll-area";

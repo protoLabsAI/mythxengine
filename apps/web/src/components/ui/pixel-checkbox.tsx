@@ -1,1 +1,1 @@
-export { PixelCheckbox, type PixelCheckboxProps } from "@glyphkit/core";
+export { PixelCheckbox, type PixelCheckboxProps } from "@mythxengine/glyphkit";

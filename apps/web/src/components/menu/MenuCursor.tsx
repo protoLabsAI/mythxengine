@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { arrowVariants } from "@glyphkit/core/motion";
+import { arrowVariants } from "@mythxengine/glyphkit/motion";
 
 interface MenuCursorProps {
   isSelected: boolean;

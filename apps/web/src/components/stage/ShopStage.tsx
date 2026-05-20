@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { PixelWindow } from "@/components/fantasy";
-import { PixelMotion } from "@glyphkit/core/motion";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import type { ShopContent, ShopItemDisplay, PlayerInventoryItem } from "./types";
 

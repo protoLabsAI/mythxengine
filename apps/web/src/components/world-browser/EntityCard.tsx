@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@glyphkit/core";
+import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 

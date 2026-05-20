@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Icon } from "@glyphkit/core";
+import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 
 export interface WorldCardActionsProps {

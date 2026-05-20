@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Icon } from "@glyphkit/core";
-import { PixelMotion } from "@glyphkit/core/motion";
+import { Icon } from "@mythxengine/glyphkit";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 

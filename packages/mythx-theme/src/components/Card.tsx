@@ -3,7 +3,7 @@
  *
  * Replaces the styled shadcn `Card` clones and the animation-only
  * `PixelCard`. Visual styling reads from theme CSS vars; motion comes from
- * `@glyphkit/core/motion`. The subcomponents (`CardHeader`, `CardTitle`,
+ * `@mythxengine/glyphkit/motion`. The subcomponents (`CardHeader`, `CardTitle`,
  * `CardDescription`, `CardContent`, `CardFooter`) match the shadcn layout
  * so existing markup transplants cleanly.
  *

@@ -9,7 +9,7 @@ import {
   Separator,
   PixelCheckbox,
   PixelSlider,
-} from "@glyphkit/core";
+} from "@mythxengine/glyphkit";
 
 const meta: Meta = {
   title: "3 Primitives/Form Primitives",

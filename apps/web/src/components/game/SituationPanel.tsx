@@ -1,7 +1,7 @@
 "use client";
 
-import { PixelMotion } from "@glyphkit/core/motion";
-import { Icon } from "@glyphkit/core";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
+import { Icon } from "@mythxengine/glyphkit";
 import type { CombatSnapshot } from "@mythxengine/types";
 import type { Clock } from "@/contexts/GameStateContext";
 import { cn } from "@/lib/utils";

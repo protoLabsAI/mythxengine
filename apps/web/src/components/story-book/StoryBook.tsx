@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, type Transition } from "framer-motion";
-import { Icon } from "@glyphkit/core";
+import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 
 /**

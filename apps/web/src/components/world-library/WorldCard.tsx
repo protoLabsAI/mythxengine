@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { PixelMotion } from "@glyphkit/core/motion";
-import { Icon } from "@glyphkit/core";
-import { getGenreIconId } from "@glyphkit/core/icons";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
+import { Icon } from "@mythxengine/glyphkit";
+import { getGenreIconId } from "@mythxengine/glyphkit/icons";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 

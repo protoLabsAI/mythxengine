@@ -8,7 +8,7 @@ import {
   CardContent,
   CardFooter,
   Button,
-} from "@glyphkit/core";
+} from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof Card> = {
   title: "3 Primitives/Card",

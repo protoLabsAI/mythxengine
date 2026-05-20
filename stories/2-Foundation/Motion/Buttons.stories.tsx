@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { PixelButton } from "@glyphkit/core/motion";
+import { PixelButton } from "@mythxengine/glyphkit/motion";
 
 /**
  * PixelButton provides pre-configured button animations with pixel-perfect press effects.

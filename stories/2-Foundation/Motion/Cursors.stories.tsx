@@ -6,7 +6,7 @@ import {
   PixelLoadingDots,
   PixelSpinner,
   type CursorVariantPreset,
-} from "@glyphkit/core/motion";
+} from "@mythxengine/glyphkit/motion";
 
 /**
  * PixelIcon and related components provide animated cursors, indicators, and loading states.

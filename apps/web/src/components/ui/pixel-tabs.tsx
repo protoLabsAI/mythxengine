@@ -4,4 +4,4 @@ export {
   type PixelTabsProps,
   type PixelTabPanelProps,
   type PixelTabDefinition,
-} from "@glyphkit/core";
+} from "@mythxengine/glyphkit";

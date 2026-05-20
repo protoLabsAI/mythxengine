@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect } from "react";
-import { ThemeProvider, themeRegistry, useTheme } from "@glyphkit/core";
+import { ThemeProvider, themeRegistry, useTheme } from "@mythxengine/glyphkit";
 import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { SettingsHotkeyProvider } from "@/components/settings";
 

@@ -67,7 +67,7 @@ interface ThemeProviderProps {
  *
  * @example
  * ```tsx
- * import { ThemeProvider, themeRegistry } from "@glyphkit/core";
+ * import { ThemeProvider, themeRegistry } from "@mythxengine/glyphkit";
  *
  * function App() {
  *   return (

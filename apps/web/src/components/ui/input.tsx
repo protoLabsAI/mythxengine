@@ -1,1 +1,1 @@
-export { Input, type InputProps } from "@glyphkit/core";
+export { Input, type InputProps } from "@mythxengine/glyphkit";

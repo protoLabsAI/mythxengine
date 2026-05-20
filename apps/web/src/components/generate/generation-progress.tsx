@@ -7,7 +7,7 @@ import {
   PixelStatusBar,
   PixelSpinner,
   PixelIcon,
-} from "@glyphkit/core/motion";
+} from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import type { GenerationStatus } from "@/types/generation";
 

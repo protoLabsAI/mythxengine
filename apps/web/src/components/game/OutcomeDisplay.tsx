@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelMotion, PixelCard } from "@glyphkit/core/motion";
+import { PixelMotion, PixelCard } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { OutcomeBadge, PositionBadge, EffectBadge, isSuccessful } from "./OutcomeBadge";
 import { GMMovesSuggestion } from "./GMMovesSuggestion";

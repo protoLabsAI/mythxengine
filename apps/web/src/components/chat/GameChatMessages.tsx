@@ -4,7 +4,7 @@ import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { UIMessage } from "ai";
 import { isToolUIPart, isTextUIPart, getToolName } from "ai";
 import type { DynamicToolUIPart } from "ai";
-import { PixelMotion } from "@glyphkit/core/motion";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";

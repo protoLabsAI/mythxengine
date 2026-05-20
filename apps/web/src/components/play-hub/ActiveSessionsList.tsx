@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@glyphkit/core";
+import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 import { SessionCard, SessionCardSkeleton, type SessionCardProps } from "./SessionCard";

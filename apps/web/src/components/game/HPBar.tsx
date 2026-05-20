@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelHealthBar } from "@glyphkit/core/motion";
+import { PixelHealthBar } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 
 /**

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
-import { PixelToast } from "@glyphkit/core";
+import { PixelToast } from "@mythxengine/glyphkit";
 
 /**
  * PixelToast is a fixed-position toast notification matching the GlyphKit 16-bit aesthetic.

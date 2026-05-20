@@ -9,7 +9,7 @@
  */
 
 import * as React from "react";
-import { PixelDialog } from "@glyphkit/core/motion";
+import { PixelDialog } from "@mythxengine/glyphkit/motion";
 import type {
   Connection,
   ConnectionKind,

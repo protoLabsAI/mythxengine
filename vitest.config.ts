@@ -26,8 +26,8 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@glyphkit/core/motion": join(__dirname, "packages/mythx-theme/src/motion"),
-      "@glyphkit/core": join(__dirname, "packages/mythx-theme/src"),
+      "@mythxengine/glyphkit/motion": join(__dirname, "packages/mythx-theme/src/motion"),
+      "@mythxengine/glyphkit": join(__dirname, "packages/mythx-theme/src"),
       "@/": join(__dirname, "apps/web/src/"),
     },
   },

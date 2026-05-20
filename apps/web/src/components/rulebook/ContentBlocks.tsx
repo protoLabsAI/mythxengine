@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@glyphkit/core";
+import { Icon } from "@mythxengine/glyphkit";
 import type { ContentBlock } from "@mythxengine/rulebook";
 import { InlineMarkdown } from "./InlineMarkdown";
 
