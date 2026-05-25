@@ -21,6 +21,7 @@ permissions:
 jobs:
   build-mac:
     name: macOS (universal)
+    # workspace-config: allow-hosted-runner cross-platform macos build/test requires hosted runner
     runs-on: macos-latest
 
     steps:

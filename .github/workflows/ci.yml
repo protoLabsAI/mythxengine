@@ -13,7 +13,7 @@ concurrency:
 jobs:
   quality:
     name: Build & Quality
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-protolabs-linux
     timeout-minutes: 15
 
     steps:
@@ -48,7 +48,7 @@ jobs:
 
   security:
     name: Security Audit
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-protolabs-linux
     timeout-minutes: 5
 
     steps:
