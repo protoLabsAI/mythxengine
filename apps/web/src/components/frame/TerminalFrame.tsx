@@ -142,6 +142,14 @@ export function TerminalFrame({
                 />
               </div>
             )}
+            {busy && (
+              <div
+                className="mt-auto animate-pulse font-pixel text-[9px] tracking-widest text-[var(--accent)]"
+                style={{ clear: "both" }}
+              >
+                ◆ THE GM CONSIDERS YOUR MOVE ◆
+              </div>
+            )}
           </div>
         </Frame>
 
