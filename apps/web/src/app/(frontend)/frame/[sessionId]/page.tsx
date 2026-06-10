@@ -60,6 +60,19 @@ export default function FramePlayPage() {
     [sessionId, busy]
   );
 
+  // Auto-run the opening turn: a fresh session projects turn 0 with no
+  // narration — the GM should frame the opening scene unprompted.
+  const introStartedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!frame || introStartedRef.current) return;
+    if (frame.turn === 0 && frame.narration === "") {
+      introStartedRef.current = true;
+      void submitTurn(
+        "Begin the session. Frame the opening scene: where the party is, what is happening around them, and end on a concrete hook they can act on."
+      );
+    }
+  }, [frame, submitTurn]);
+
   const onSubmit = React.useCallback(
     (s: ParserSubmission) => {
       const target = targetEnemyId && frame?.combat?.enemies.find((e) => e.id === targetEnemyId);
