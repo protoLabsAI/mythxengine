@@ -61,17 +61,6 @@ apps/web/media/
 .automaker-lock
 .worktrees/
 
-# Beads runtime artifacts (tracked by .beads/.gitignore when present)
-.beads/*.db
-.beads/*.db-*
-.beads/daemon.*
-.beads/.jsonl.lock
-.beads/.local_version
-.beads/last-touched
-.beads/bd.sock
-.beads/sync-state.json
-.beads/sem/
-.beads/.git
 .claude/worktrees/
 .claude/scheduled_tasks.lock
 .claude/scheduled_tasks/
@@ -86,7 +75,6 @@ apps/desktop/src-tauri/binaries/
 apps/desktop/src-tauri/resources/server.tar.gz
 
 # protoLabs workspace-config standard
-.beads/beads.db
 .automaker/features/
 .automaker/checkpoints/
 .automaker/trajectory/

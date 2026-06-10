@@ -31,7 +31,7 @@ const SENTINEL_FILES = [
   // dev start (engine and storage are loaded via tools/agents).
   "apps/web/node_modules/@mythxengine/tools/dist/index.js",
   "apps/web/node_modules/@mythxengine/types/dist/index.js",
-  "apps/web/node_modules/@mythxengine/mythx-theme/dist/index.js",
+  "apps/web/node_modules/@mythxengine/glyphkit/dist/index.js",
 ];
 
 const missing = SENTINEL_FILES.filter((f) => !existsSync(join(REPO_ROOT, f)));
@@ -53,7 +53,7 @@ if (missing.length > 0) {
   execSync("pnpm --filter @mythxengine/types build", opts);
   console.log("[ensure-built] Building remaining packages...");
   execSync(
-    "turbo build --force --filter=@mythxengine/engine --filter=@mythxengine/tools --filter=@mythxengine/worlds --filter=@mythxengine/prompts --filter=@mythxengine/storage --filter=@mythxengine/mythx-theme",
+    "turbo build --force --filter=@mythxengine/engine --filter=@mythxengine/tools --filter=@mythxengine/worlds --filter=@mythxengine/prompts --filter=@mythxengine/storage --filter=@mythxengine/glyphkit",
     opts
   );
 } else {
