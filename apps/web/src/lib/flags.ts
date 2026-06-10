@@ -19,4 +19,6 @@ export const flags = {
   chat: process.env.NEXT_PUBLIC_FEATURE_CHAT === "true",
   multiplayer: process.env.NEXT_PUBLIC_FEATURE_MULTIPLAYER === "true",
   dev: process.env.NEXT_PUBLIC_FEATURE_DEV === "true",
+  /** Frame-loop play surface (/frame/[sessionId]) — docs/frame-loop-design.md */
+  frameLoop: process.env.NEXT_PUBLIC_FEATURE_FRAME_LOOP === "true",
 } as const;
