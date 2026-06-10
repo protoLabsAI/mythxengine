@@ -128,7 +128,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     responses: string[];
     portrait?: string;
   }>(results, "start_dialogue");
-  if (dialogueOut) {
+  if (dialogueOut && Array.isArray(dialogueOut.responses)) {
     const dialogue: FrameDialogue = {
       npcId: dialogueOut.npcId,
       npcName: dialogueOut.npcName,
@@ -152,7 +152,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       description?: string;
     }>;
   }>(results, "browse_shop");
-  if (shopOut) {
+  if (shopOut && Array.isArray(shopOut.items)) {
     const shop: FrameShop = {
       shopName: shopOut.shopName,
       keeperName: shopOut.shopkeeperName ?? "Shopkeeper",
@@ -172,7 +172,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   }
 
   const restOut = outputOf<{ summary: string }>(results, "take_rest");
-  if (restOut) {
+  if (restOut && typeof restOut.summary === "string") {
     const rest: FrameRest = {
       haven: frame.location ?? "Camp",
       options: [],
