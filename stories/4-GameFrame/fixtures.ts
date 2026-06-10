@@ -1,0 +1,375 @@
+/**
+ * GameFrame fixtures for the Terminal play-surface stories. These are
+ * real `GameFrame` envelopes (@mythxengine/types) — the same shape
+ * GET /api/sessions/:id/frame returns — with deterministic seeded-SVG
+ * scene art standing in for imagegen output.
+ */
+
+import type { GameFrame } from "@mythxengine/types";
+
+// Mulberry32 — same family as the engine's RNG, keeps art stable.
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function pixelScene(seed: number, palette: string[], focal: string): string {
+  const rng = mulberry32(seed);
+  const cols = 16;
+  const rows = 9;
+  const cell = 20;
+  const rects: string[] = [];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const dx = Math.abs(x - cols / 2) / (cols / 2);
+      const dy = Math.abs(y - rows / 2) / (rows / 2);
+      const edge = Math.max(dx, dy);
+      const idx = Math.min(
+        palette.length - 1,
+        Math.floor(edge * palette.length * (0.7 + rng() * 0.6))
+      );
+      rects.push(
+        `<rect x="${x * cell}" y="${y * cell}" width="${cell}" height="${cell}" fill="${palette[idx]}"/>`
+      );
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    const fx = Math.floor(cols / 2 + (rng() - 0.5) * 4) * cell;
+    const fy = Math.floor(rows / 2 + (rng() - 0.5) * 3) * cell;
+    rects.push(`<rect x="${fx}" y="${fy}" width="${cell}" height="${cell}" fill="${focal}"/>`);
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cols * cell}" height="${rows * cell}" shape-rendering="crispEdges">${rects.join("")}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+export function pixelPortrait(initials: string, bg: string, fg = "#f0f0f5"): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" shape-rendering="crispEdges"><rect width="64" height="64" fill="${bg}"/><rect x="0" y="0" width="64" height="4" fill="${fg}" opacity="0.4"/><rect x="0" y="60" width="64" height="4" fill="#000" opacity="0.4"/><text x="32" y="40" font-family="monospace" font-size="22" font-weight="bold" fill="${fg}" text-anchor="middle">${initials}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const SCENES = {
+  corridor: pixelScene(7, ["#2a2a3e", "#1e1e2e", "#16161e", "#0c0c12"], "#d4a72c"),
+  ambush: pixelScene(13, ["#3e2a2a", "#2e1e1e", "#1e1212", "#120c0c"], "#cc3333"),
+  shop: pixelScene(21, ["#4a3a26", "#3a2c1e", "#261e14", "#16120c"], "#e0b341"),
+  campfire: pixelScene(34, ["#26303e", "#1a2230", "#121622", "#0a0c14"], "#e07b39"),
+  parley: pixelScene(55, ["#2e3a2e", "#1e2a1e", "#141e14", "#0c120c"], "#9686ab"),
+};
+
+const SESSION_ID = "story-session";
+
+const PARTY: GameFrame["party"] = [
+  {
+    id: "pc-1",
+    name: "Bram",
+    hp: 14,
+    maxHp: 20,
+    conditions: ["Bleeding"],
+    isPlayer: true,
+    stress: { current: 3, max: 9 },
+  },
+  {
+    id: "pc-2",
+    name: "Wren",
+    hp: 9,
+    maxHp: 12,
+    conditions: [],
+    isPlayer: true,
+    stress: { current: 6, max: 9 },
+    trauma: [{ id: "t1", name: "Haunted", description: "", acquiredAt: "" }],
+  },
+  {
+    id: "pc-3",
+    name: "Kez",
+    hp: 11,
+    maxHp: 14,
+    conditions: ["Hidden"],
+    isPlayer: false,
+    stress: { current: 1, max: 9 },
+  },
+];
+
+const CLOCKS: GameFrame["clocks"] = [
+  {
+    id: "c1",
+    name: "Cult Ritual",
+    segments: 6,
+    filled: 3,
+    type: "countdown",
+    doom: "The bell finishes its song",
+    paused: false,
+  },
+  {
+    id: "c2",
+    name: "Lantern Oil",
+    segments: 8,
+    filled: 5,
+    type: "countdown",
+    paused: false,
+  },
+];
+
+const TIME: GameFrame["time"] = { day: 3, hour: 22, minute: 30, formatted: "Day 3, 22:30" };
+
+const base = {
+  sessionId: SESSION_ID,
+  party: PARTY,
+  clocks: CLOCKS,
+  time: TIME,
+  allowFreeText: true,
+  hints: [] as string[],
+};
+
+export const EXPLORATION_FRAME: GameFrame = {
+  ...base,
+  id: "frame-12-fixture",
+  turn: 12,
+  sceneType: "exploration",
+  location: "The Sunken Stair — Undercroft",
+  image: {
+    url: SCENES.corridor,
+    status: "ready",
+    caption: "A drowned stairwell descends into amber lamplight.",
+  },
+  narration:
+    "The stair ends at a flooded landing. Black water laps at the third step, and somewhere below, a bell tolls — slow, patient, wrong. Kez crouches by an iron grate half-buried in silt; fresh scratches ring its lock. The lantern gutters. You have minutes of oil, not hours.",
+  hints: [
+    "The grate's scratches look recent",
+    "The bell tolls from the east",
+    "Wren senses a ward nearby",
+  ],
+  actions: [
+    {
+      id: "a1",
+      label: "Pick the grate lock",
+      kind: "custom",
+      hint: "Kez — Finesse, risky",
+      disabled: false,
+    },
+    {
+      id: "a2",
+      label: "Wade toward the bell",
+      kind: "move",
+      hint: "Desperate position",
+      disabled: false,
+    },
+    { id: "a3", label: "Examine the ward", kind: "custom", hint: "Wren — Attune", disabled: false },
+    { id: "a4", label: "Fall back upstairs", kind: "move", disabled: false },
+  ],
+};
+
+export const COMBAT_FRAME: GameFrame = {
+  ...base,
+  id: "frame-13-fixture",
+  turn: 13,
+  sceneType: "combat",
+  location: "The Sunken Stair — Flooded Landing",
+  image: {
+    url: SCENES.ambush,
+    status: "ready",
+    caption: "Rotward acolytes rise from the black water.",
+  },
+  narration:
+    "The water erupts. Two husks lurch up from the shallows, lantern light sliding off drowned skin, while the Rotward's bell-keeper raises a rusted censer on the far ledge. Bram's blade is already out. Round one — the bell keeps time.",
+  clocks: [CLOCKS[0]],
+  combat: {
+    round: 1,
+    enemies: [
+      {
+        id: "e1",
+        name: "Drowned Husk",
+        hp: 6,
+        maxHp: 6,
+        tier: "minion",
+        conditions: [],
+        portraitUrl: pixelPortrait("HU", "#444"),
+      },
+      {
+        id: "e2",
+        name: "Drowned Husk",
+        hp: 4,
+        maxHp: 6,
+        tier: "minion",
+        conditions: ["Slowed"],
+        portraitUrl: pixelPortrait("HU", "#444"),
+      },
+      {
+        id: "e3",
+        name: "Bell-Keeper",
+        hp: 14,
+        maxHp: 14,
+        tier: "elite",
+        conditions: [],
+        portraitUrl: pixelPortrait("BK", "#6e2222"),
+      },
+    ],
+    initiative: [
+      { id: "pc-3", name: "Kez", isEnemy: false, active: false },
+      { id: "pc-1", name: "Bram", isEnemy: false, active: true },
+      { id: "e1", name: "Husks", isEnemy: true, active: false },
+      { id: "pc-2", name: "Wren", isEnemy: false, active: false },
+      { id: "e3", name: "Bell-Keeper", isEnemy: true, active: false },
+    ],
+  },
+  actions: [
+    { id: "a1", label: "Attack", kind: "attack", hint: "Pick a target", disabled: false },
+    { id: "a2", label: "Skill", kind: "custom", disabled: false },
+    { id: "a3", label: "Item", kind: "use_item", disabled: false },
+    { id: "a4", label: "Defend", kind: "custom", disabled: false },
+    { id: "a5", label: "Flee", kind: "move", hint: "Desperate", disabled: false },
+  ],
+};
+
+export const DIALOGUE_FRAME: GameFrame = {
+  ...base,
+  id: "frame-18-fixture",
+  turn: 18,
+  sceneType: "dialogue",
+  location: "Wardgate Chapel — Nave",
+  image: {
+    url: SCENES.parley,
+    status: "ready",
+    caption: "Sister Maraline waits beneath the cracked rose window.",
+  },
+  narration:
+    "Sister Maraline doesn't turn when you enter. She keeps her eyes on the drowned altar, hands folded, voice carrying in the empty nave.",
+  dialogue: {
+    npcName: "Sister Maraline",
+    npcPortraitUrl: pixelPortrait("SM", "#2e4e6e"),
+    text: "You went below. I can smell the bell-water on you. So tell me, sellsword — when it tolled, did it know your name yet? Because it learns. That is what no one in this parish will say out loud.",
+    responses: [
+      {
+        id: "r1",
+        text: "“It can learn my blade first. Tell me how to stop the ritual.”",
+        tone: "Defiant",
+      },
+      { id: "r2", text: "“What does it want with the names?”", tone: "Probe" },
+      { id: "r3", text: "“We found scratches on the east grate. Yours?”", tone: "Press" },
+      { id: "r4", text: "Say nothing. Let the silence work.", tone: "Hold" },
+    ],
+  },
+  actions: [],
+};
+
+export const SHOP_FRAME: GameFrame = {
+  ...base,
+  id: "frame-21-fixture",
+  turn: 21,
+  sceneType: "shop",
+  location: "Marl's Sundries — Backroom Counter",
+  image: {
+    url: SCENES.shop,
+    status: "ready",
+    caption: "Marl keeps the good stock behind the counter.",
+  },
+  narration:
+    "Marl flips the CLOSED sign and bolts the door before he'll even look at your coin. “Bell trouble buys at bell prices,” he says, laying oilcloth over the counter. “But for the crew that cleared my cellar — I can be persuaded toward fair.”",
+  clocks: [CLOCKS[1]],
+  shop: {
+    shopName: "Marl's Sundries",
+    keeperName: "Marl",
+    keeperPortraitUrl: pixelPortrait("ML", "#8a6d3b"),
+    playerGold: 47,
+    flavor: "Bell trouble buys at bell prices.",
+    items: [
+      {
+        id: "i1",
+        name: "Lantern Oil ×3",
+        price: 6,
+        rarity: "common",
+        blurb: "Resets the oil clock.",
+      },
+      {
+        id: "i2",
+        name: "Salt-Iron Charm",
+        price: 18,
+        rarity: "uncommon",
+        blurb: "+1d vs. drowned things.",
+      },
+      {
+        id: "i3",
+        name: "Wax Ear-Plugs",
+        price: 9,
+        rarity: "uncommon",
+        blurb: "Ignore the bell's next toll.",
+      },
+      {
+        id: "i4",
+        name: "Vial of Old Light",
+        price: 35,
+        rarity: "rare",
+        blurb: "Banishes one shadow, once.",
+      },
+    ],
+  },
+  actions: [
+    { id: "a1", label: "Sell loot", kind: "custom", disabled: false },
+    { id: "a2", label: "Haggle", kind: "custom", hint: "Sway, controlled", disabled: false },
+    { id: "a3", label: "Leave", kind: "move", disabled: false },
+  ],
+};
+
+export const REST_FRAME: GameFrame = {
+  ...base,
+  id: "frame-24-fixture",
+  turn: 24,
+  sceneType: "rest",
+  location: "Chapel Bell-Loft — Safe Haven",
+  image: {
+    url: SCENES.campfire,
+    status: "ready",
+    caption: "A brazier, three bedrolls, and the one bell that doesn't ring.",
+  },
+  narration:
+    "The loft is the one place in the parish where the tolling can't reach. Wren strings the salt line twice anyway. The brazier takes; warmth crawls back into your hands. For one night, the world is exactly as small as this room.",
+  rest: {
+    haven: "Chapel Bell-Loft",
+    campEvent:
+      "During second watch, Kez hears scratching under the floorboards — patient, rhythmic, gone by dawn.",
+    options: [
+      {
+        id: "o1",
+        label: "Short rest",
+        cost: "1 hour, ticks Lantern Oil",
+        effect: "Recover 2 stress each",
+      },
+      {
+        id: "o2",
+        label: "Long rest",
+        cost: "Until dawn, ticks Cult Ritual",
+        effect: "Full stress, heal 1 harm tier",
+      },
+      {
+        id: "o3",
+        label: "Talk it out",
+        cost: "A scene",
+        effect: "Wren or Bram clears +1 extra stress",
+      },
+      { id: "o4", label: "Break camp now", cost: "", effect: "No recovery" },
+    ],
+  },
+  actions: [],
+};
+
+export const PENDING_IMAGE_FRAME: GameFrame = {
+  ...EXPLORATION_FRAME,
+  id: "frame-12-pending",
+  image: {
+    url: null,
+    status: "pending",
+    caption: "A drowned stairwell descends into amber lamplight.",
+  },
+};
+
+export const ALL_FRAMES: Record<string, GameFrame> = {
+  exploration: EXPLORATION_FRAME,
+  combat: COMBAT_FRAME,
+  dialogue: DIALOGUE_FRAME,
+  shop: SHOP_FRAME,
+  rest: REST_FRAME,
+};

@@ -12,6 +12,7 @@ import {
   createEmptyPsychology,
   createStressTracker,
 } from "@mythxengine/types";
+import { slugify } from "../generation/manifest-helpers.js";
 
 /**
  * Input schema for create_character
@@ -26,7 +27,10 @@ const coerceBool = z.preprocess(
 
 export const CreateCharacterInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
-  id: z.string().describe("Unique character ID"),
+  id: z
+    .string()
+    .optional()
+    .describe("Unique character ID (auto-generated from the name when omitted)"),
   name: z.string().describe("Character name"),
   archetypeId: z.string().optional().default("custom").describe("Archetype ID (optional)"),
   abilities: z
@@ -86,6 +90,21 @@ export interface CreateCharacterOutput {
 }
 
 /**
+ * Slug a display name into a character id, suffixing -2, -3, … on
+ * collision so agents can omit ids entirely. Same pattern as add_npc.
+ */
+function generateCharacterId(name: string, existingIds: string[]): string {
+  const base = slugify(name) || `character-${existingIds.length + 1}`;
+  let id = base;
+  let suffix = 2;
+  while (existingIds.includes(id)) {
+    id = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  return id;
+}
+
+/**
  * Create character tool definition
  */
 export const createCharacterTool = defineSharedTool({
@@ -96,12 +115,13 @@ export const createCharacterTool = defineSharedTool({
   handler: async (input, ctx): Promise<CreateCharacterOutput> => {
     const session = await ctx.sessions.getOrCreate(input.sessionId);
 
-    if (session.characters[input.id]) {
-      throw new Error(`Character already exists: ${input.id}`);
+    const id = input.id ?? generateCharacterId(input.name, Object.keys(session.characters));
+    if (session.characters[id]) {
+      throw new Error(`Character already exists: ${id}`);
     }
 
     const character: Character = {
-      id: input.id,
+      id,
       name: input.name,
       archetypeId: input.archetypeId || "custom",
       abilities: input.abilities || createDefaultAbilities(),
@@ -121,7 +141,7 @@ export const createCharacterTool = defineSharedTool({
       ...(input.initializeStress && { stress: createStressTracker(input.maxStress) }),
     };
 
-    session.characters[input.id] = character;
+    session.characters[id] = character;
     await ctx.sessions.save(session);
 
     return {

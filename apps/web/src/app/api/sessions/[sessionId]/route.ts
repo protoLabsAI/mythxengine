@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb, getSessionState, getSessionMeta } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
+import { getSessionManager } from "@/lib/sqlite-tool-context";
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";
@@ -206,4 +207,28 @@ export async function GET(
       gameSnapshot: null,
     });
   }
+}
+
+/**
+ * DELETE /api/sessions/:sessionId
+ *
+ * Removes the session. Same operation the MCP `delete_session` tool
+ * performs, exposed on the web surface so the frame play surface and
+ * test harnesses can tear down sessions they create. 404 on unknown
+ * id so callers can distinguish "already gone" from success.
+ */
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ sessionId: string }> }
+) {
+  const { sessionId } = await params;
+
+  const db = getDb(DB_PATH);
+  if (!getSessionMeta(db, sessionId)) {
+    return NextResponse.json({ error: "Session not found" }, { status: 404 });
+  }
+
+  await getSessionManager().delete(sessionId);
+
+  return NextResponse.json({ ok: true, sessionId });
 }
