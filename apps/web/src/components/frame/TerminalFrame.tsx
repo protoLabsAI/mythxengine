@@ -1,0 +1,173 @@
+"use client";
+
+/**
+ * TerminalFrame — the frame loop's play surface (chosen direction C,
+ * docs/frame-loop-design.md). Renders one GameFrame as a composed
+ * retro screen:
+ *
+ *   ┌─ terminal panel (narration + inset scene art + scene band) ─┐ ┌ party ┐
+ *   │                                                             │ ├───────┤
+ *   ├─ parser input (verbs + free text, same width) ──────────────┤ └ world ┘
+ *
+ * Flat pixel borders, no glow. Right column splits its height 50/50
+ * between PartyPanel and WorldPanel. Scene bands (combat / dialogue /
+ * shop / rest) appear after the narration typewriter completes; click
+ * the narration to skip. The component is presentational — the page
+ * owns frame fetching, turn submission, and selection state.
+ */
+
+import { Frame } from "@mythxengine/glyphkit";
+import type { GameFrame } from "@mythxengine/types";
+import { CombatBand } from "./bands/CombatBand";
+import { DialogueBand } from "./bands/DialogueBand";
+import { RestBand } from "./bands/RestBand";
+import { ShopBand } from "./bands/ShopBand";
+import { ParserInput, type ParserSubmission } from "./ParserInput";
+import { PartyPanel } from "./PartyPanel";
+import { useTypewriter } from "./useTypewriter";
+import { WorldPanel } from "./WorldPanel";
+
+export interface TerminalFrameProps {
+  frame: GameFrame;
+  /** Target/selection state is page-owned so it can ride on the next turn submission. */
+  targetEnemyId?: string | null;
+  selectedChoiceId?: string | null;
+  onTargetEnemy?: (enemyId: string) => void;
+  onSelectDialogueResponse?: (responseId: string) => void;
+  onSelectShopItem?: (itemId: string) => void;
+  onSelectRestOption?: (optionId: string) => void;
+  onSubmit?: (submission: ParserSubmission) => void;
+  /** Disables input while a turn is resolving. */
+  busy?: boolean;
+  className?: string;
+}
+
+function SceneInset({ image, location }: { image: GameFrame["image"]; location: string | null }) {
+  if (image.status === "none") return null;
+  if (image.status === "ready" && image.url) {
+    return (
+      <img
+        src={image.url}
+        alt={image.caption ?? location ?? "Scene"}
+        className="mb-2 ml-3 h-[150px] border-pixel border-[var(--primary)]"
+        style={{ imageRendering: "pixelated", float: "right" }}
+      />
+    );
+  }
+  return (
+    <div
+      className="mb-2 ml-3 flex h-[150px] w-[266px] items-center justify-center border-pixel border-[var(--primary)] bg-[var(--surface)]"
+      style={{ float: "right" }}
+    >
+      <span className="animate-pulse font-pixel text-[8px] tracking-widest text-[var(--accent)]">
+        ◆ CONJURING ◆
+      </span>
+    </div>
+  );
+}
+
+export function TerminalFrame({
+  frame,
+  targetEnemyId,
+  selectedChoiceId,
+  onTargetEnemy,
+  onSelectDialogueResponse,
+  onSelectShopItem,
+  onSelectRestOption,
+  onSubmit,
+  busy = false,
+  className,
+}: TerminalFrameProps) {
+  const tw = useTypewriter(frame.narration, 4);
+
+  return (
+    <div className={`flex h-full w-full gap-2 bg-[var(--background)] p-2 ${className ?? ""}`}>
+      {/* Left column: terminal panel + parser input, same width */}
+      <div className="flex min-w-0 flex-[2.6] flex-col gap-2">
+        <Frame
+          variant="default"
+          title={frame.location ?? "Unknown"}
+          fillContent
+          className="min-h-0 flex-1"
+        >
+          <div className="flex h-full flex-col gap-3 overflow-y-auto font-mono" onClick={tw.skip}>
+            <div>
+              <SceneInset image={frame.image} location={frame.location} />
+              <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
+                <span className="text-[var(--primary)]">TURN {frame.turn} ▸ </span>
+                {tw.visible}
+                {!tw.done && <span className="animate-pulse">▌</span>}
+              </p>
+            </div>
+            {tw.done && frame.hints.length > 0 && (
+              <ul className="text-[12px] text-[var(--info)]">
+                {frame.hints.map((h) => (
+                  <li key={h}>· {h}</li>
+                ))}
+              </ul>
+            )}
+            {tw.done && frame.sceneType === "combat" && frame.combat && (
+              <div style={{ clear: "both" }}>
+                <CombatBand
+                  combat={frame.combat}
+                  targetId={targetEnemyId}
+                  onTarget={onTargetEnemy}
+                />
+              </div>
+            )}
+            {tw.done && frame.sceneType === "dialogue" && frame.dialogue && (
+              <div style={{ clear: "both" }}>
+                <DialogueBand
+                  dialogue={frame.dialogue}
+                  selectedId={selectedChoiceId}
+                  onRespond={onSelectDialogueResponse}
+                />
+              </div>
+            )}
+            {tw.done && frame.sceneType === "shop" && frame.shop && (
+              <div style={{ clear: "both" }}>
+                <ShopBand
+                  shop={frame.shop}
+                  selectedId={selectedChoiceId}
+                  onSelect={onSelectShopItem}
+                />
+              </div>
+            )}
+            {tw.done && frame.sceneType === "rest" && frame.rest && (
+              <div style={{ clear: "both" }}>
+                <RestBand
+                  rest={frame.rest}
+                  selectedId={selectedChoiceId}
+                  onSelect={onSelectRestOption}
+                />
+              </div>
+            )}
+          </div>
+        </Frame>
+
+        <ParserInput
+          actions={frame.actions}
+          allowFreeText={frame.allowFreeText}
+          onSubmit={onSubmit}
+          disabled={busy}
+          placeholder={
+            frame.sceneType === "combat" && !targetEnemyId
+              ? "pick a target, or describe your move…"
+              : "what do you do?"
+          }
+        />
+      </div>
+
+      {/* Right column: party and world split the full height evenly */}
+      <div className="flex w-[250px] flex-shrink-0 flex-col gap-2">
+        <PartyPanel party={frame.party} className="min-h-0 flex-1" />
+        <WorldPanel
+          clocks={frame.clocks}
+          location={frame.location}
+          time={frame.time}
+          className="min-h-0 flex-1"
+        />
+      </div>
+    </div>
+  );
+}

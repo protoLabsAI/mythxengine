@@ -1,0 +1,93 @@
+"use client";
+
+/**
+ * Parser input — the action surface under the terminal panel. Verb
+ * shortcut buttons (GM-curated SuggestedActions) prefill the input;
+ * submit fires onSubmit with either the picked action or free text.
+ */
+
+import React from "react";
+import { Button, Input } from "@mythxengine/glyphkit";
+import type { SuggestedAction } from "@mythxengine/types";
+
+export interface ParserSubmission {
+  /** The curated action whose label matches the submitted text, if any. */
+  action: SuggestedAction | null;
+  text: string;
+}
+
+export function ParserInput({
+  actions,
+  allowFreeText,
+  onSubmit,
+  disabled = false,
+  placeholder = "what do you do?",
+}: {
+  actions: SuggestedAction[];
+  allowFreeText: boolean;
+  onSubmit?: (submission: ParserSubmission) => void;
+  disabled?: boolean;
+  placeholder?: string;
+}) {
+  const [text, setText] = React.useState("");
+
+  const submit = (action: SuggestedAction | null, value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed && !action) return;
+    onSubmit?.({ action, text: trimmed });
+    setText("");
+  };
+
+  return (
+    <div className="flex flex-shrink-0 flex-col gap-2 border-pixel border-[var(--primary)] bg-[var(--surface)] p-3">
+      {actions.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {actions.map((a) => (
+            <Button
+              key={a.id}
+              variant="secondary"
+              size="sm"
+              disabled={disabled || a.disabled}
+              onClick={() => setText(a.label.toLowerCase())}
+              title={a.hint}
+            >
+              {a.label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {allowFreeText && (
+        <div className="flex items-center gap-2 font-mono">
+          <span className="font-pixel text-[12px] text-[var(--primary)]">&gt;</span>
+          <Input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const match = actions.find(
+                  (a) => a.label.toLowerCase() === text.trim().toLowerCase()
+                );
+                submit(match ?? null, text);
+              }
+            }}
+            placeholder={placeholder}
+            disabled={disabled}
+            className="flex-1"
+          />
+          <Button
+            variant="pixel"
+            disabled={disabled}
+            onClick={() => {
+              const match = actions.find(
+                (a) => a.label.toLowerCase() === text.trim().toLowerCase()
+              );
+              submit(match ?? null, text);
+            }}
+          >
+            ⏎
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

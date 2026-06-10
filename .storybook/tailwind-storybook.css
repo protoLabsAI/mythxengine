@@ -10,3 +10,4 @@
  */
 @source "../stories/**/*.{ts,tsx,js,jsx}";
 @source "../packages/mythx-theme/src/**/*.{ts,tsx,js,jsx}";
+@source "../apps/web/src/components/frame/**/*.{ts,tsx}";
