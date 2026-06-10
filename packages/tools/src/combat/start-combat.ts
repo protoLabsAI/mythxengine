@@ -11,15 +11,41 @@ import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { requireSkill } from "../skills/load-skill.js";
 import { getCombatant } from "./helpers.js";
+import { slugify } from "../generation/manifest-helpers.js";
+
+/**
+ * Slug an enemy name into an id, suffixing -2, -3, … against both
+ * existing session enemies and ones created earlier in this call.
+ */
+function generateEnemyId(name: string, existingIds: string[]): string {
+  const base = slugify(name) || `enemy-${existingIds.length + 1}`;
+  let id = base;
+  let suffix = 2;
+  while (existingIds.includes(id)) {
+    id = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  return id;
+}
 
 /**
  * Inline enemy definition for start_combat.
  * Creates enemies on the fly without requiring pre-creation.
  */
 const InlineEnemySchema = z.object({
-  id: z.string().describe("Unique enemy ID (e.g., 'goblin-1')"),
+  id: z.string().optional().describe("Unique enemy ID (auto-generated from the name when omitted)"),
   name: z.string().describe("Enemy display name"),
-  hp: z.coerce.number().positive().describe("Hit points"),
+  hp: z.coerce
+    .number()
+    .positive()
+    .optional()
+    .describe("Current hit points (defaults to maxHp, then 10)"),
+  maxHp: z.coerce.number().positive().optional().describe("Max hit points (defaults to hp)"),
+  threat: z
+    .enum(["minion", "standard", "elite", "boss"])
+    .optional()
+    .default("standard")
+    .describe("Threat tier — drives encounter balance and frame display"),
   armor: z.coerce.number().min(0).optional().default(0).describe("Armor/damage reduction"),
   abilities: z
     .object({
@@ -134,18 +160,21 @@ export const startCombatTool = defineSharedTool({
       const rules = (await ctx.getRules(session)) as RulesContext;
       const parseOpts = getWeaponParseOptions(rules);
       for (const e of input.enemies) {
-        if (session.enemies[e.id]) {
+        const id =
+          e.id ?? generateEnemyId(e.name, [...Object.keys(session.enemies), ...inlineEnemyIds]);
+        if (session.enemies[id]) {
           // Enemy with this ID already exists — skip
-          inlineEnemyIds.push(e.id);
+          inlineEnemyIds.push(id);
           continue;
         }
-        session.enemies[e.id] = {
-          id: e.id,
+        const maxHp = e.maxHp ?? e.hp ?? 10;
+        session.enemies[id] = {
+          id,
           name: e.name,
           description: e.name,
-          threat: "standard",
+          threat: e.threat,
           abilities: e.abilities || createDefaultAbilities(),
-          hp: { current: e.hp, max: e.hp },
+          hp: { current: e.hp ?? maxHp, max: maxHp },
           armor: e.armor || 0,
           conditions: [],
           attacks: e.attacks.map((a) => {
@@ -159,7 +188,7 @@ export const startCombatTool = defineSharedTool({
             };
           }),
         };
-        inlineEnemyIds.push(e.id);
+        inlineEnemyIds.push(id);
       }
     }
 
