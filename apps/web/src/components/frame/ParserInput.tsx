@@ -8,7 +8,29 @@
 
 import React from "react";
 import { Button, Input } from "@mythxengine/glyphkit";
-import type { SuggestedAction } from "@mythxengine/types";
+import type { ActionStakes, SuggestedAction } from "@mythxengine/types";
+
+const POSITION_COLOR: Record<ActionStakes["position"], string> = {
+  controlled: "text-[var(--success)]",
+  risky: "text-[var(--warning)]",
+  desperate: "text-[var(--error)]",
+};
+
+/**
+ * Inline stakes readout on an action button: color-coded position,
+ * effect, and the test line ("WIT · hard") — the player sees what
+ * they're risking BEFORE they commit to the roll.
+ */
+function StakesChips({ stakes }: { stakes: ActionStakes }) {
+  const test = [stakes.skill ?? stakes.ability, stakes.difficulty].filter(Boolean).join(" · ");
+  return (
+    <span className="ml-1 inline-flex items-center gap-1 font-pixel text-[7px] uppercase">
+      <span className={POSITION_COLOR[stakes.position]}>{stakes.position}</span>
+      <span className="text-[var(--foreground-muted)]">{stakes.effect}</span>
+      {test && <span className="text-[var(--info)]">{test}</span>}
+    </span>
+  );
+}
 
 export interface ParserSubmission {
   /** The curated action whose label matches the submitted text, if any. */
@@ -52,6 +74,7 @@ export function ParserInput({
               title={a.hint}
             >
               {a.label}
+              {a.stakes && <StakesChips stakes={a.stakes} />}
             </Button>
           ))}
         </div>
