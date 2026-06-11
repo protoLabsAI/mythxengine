@@ -38,6 +38,7 @@ interface RawStateForFrames {
   worldPackId?: string;
   currentLocationId?: string;
   enemies?: Record<string, RawEnemy>;
+  worldState?: { frameTurn?: number; lastFrame?: unknown };
 }
 
 interface CompiledLocation {
@@ -149,6 +150,30 @@ export function projectGameFrame(sessionId: string, opts?: { turn?: number }): G
     hints: [],
     ...(combat ? { combat } : {}),
   };
+
+  // Re-serve the last played beat: GET /frame between turns must show
+  // the story where it left off, with HUD fields refreshed from state.
+  if (opts?.turn === undefined && state.worldState?.lastFrame) {
+    const stored = GameFrameSchema.safeParse(state.worldState.lastFrame);
+    if (stored.success) {
+      const last = stored.data;
+      frame.id = last.id;
+      frame.turn = last.turn;
+      frame.narration = last.narration;
+      frame.hints = last.hints;
+      frame.actions = last.actions;
+      frame.allowFreeText = last.allowFreeText;
+      frame.location = last.location ?? frame.location;
+      if (last.image.url) frame.image = last.image;
+      // Live combat (from current state) outranks stored bands.
+      if (!combat) {
+        frame.sceneType = last.sceneType;
+        frame.dialogue = last.dialogue;
+        frame.shop = last.shop;
+        frame.rest = last.rest;
+      }
+    }
+  }
 
   // Strict at the boundary: a projection that doesn't satisfy the
   // contract is a bug here, not something for consumers to tolerate.
