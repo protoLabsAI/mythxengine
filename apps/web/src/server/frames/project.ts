@@ -44,11 +44,12 @@ interface RawStateForFrames {
 interface CompiledLocation {
   id: string;
   name?: string;
-  images?: { scene?: { url?: string; alt?: string }; banner?: { url?: string; alt?: string } };
+  images?: Record<string, { url?: string; alt?: string } | undefined>;
 }
 
 interface CompiledPackForFrames {
-  locations?: CompiledLocation[];
+  /** Keyed by location id — same shape WorldContentPackSchema compiles to. */
+  locations?: Record<string, CompiledLocation>;
 }
 
 function resolveLocation(
@@ -61,9 +62,15 @@ function resolveLocation(
     const compiledJson = getWorldCompiled(db, worldPackId);
     if (!compiledJson) return { name: null, sceneUrl: null };
     const pack = JSON.parse(compiledJson) as CompiledPackForFrames;
-    const loc = pack.locations?.find((l) => l.id === locationId);
+    // Compiled packs key locations by id (Record, not array) — the
+    // previous `.find()` call threw on every lookup, so the HUD showed
+    // "Unknown" even when currentLocationId was set.
+    const loc = pack.locations?.[locationId];
     if (!loc) return { name: null, sceneUrl: null };
-    const scene = loc.images?.scene ?? loc.images?.banner;
+    // Role preference: scene → banner → portrait. Bundled packs ship
+    // location art under `portrait` only; without the fallback their
+    // frames render imageless despite having pack art.
+    const scene = loc.images?.scene ?? loc.images?.banner ?? loc.images?.portrait;
     return {
       name: loc.name ?? null,
       sceneUrl: scene?.url ?? null,
