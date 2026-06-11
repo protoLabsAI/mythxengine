@@ -5,8 +5,13 @@
  *
  * GET /api/sessions/:id/frame on load (HUD frame), then each player
  * action POSTs /frame/turn and swaps in the returned frame whole.
- * Dialogue responses and rest options submit immediately — choosing
- * IS the action. Combat targets ride along with the parser text.
+ * While a turn resolves, the executor streams narration deltas over
+ * the existing /ws/game/:id event bus (session chat channel) so the
+ * prose renders live instead of a dead "GM considers" pulse; on POST
+ * completion the page swaps to the returned frame with the typewriter
+ * skipped (the player already read the text). Dialogue responses and
+ * rest options submit immediately — choosing IS the action. Combat
+ * targets ride along with the parser text.
  */
 
 import React from "react";
@@ -14,15 +19,52 @@ import { useParams } from "next/navigation";
 import type { GameFrame } from "@mythxengine/types";
 import { TerminalFrame } from "@/components/frame";
 import type { ParserSubmission } from "@/components/frame";
+import { EventBusProvider, useEventListener } from "@/contexts/EventBusContext";
+import type { BusEvent } from "@/server/eventBus/types";
+import {
+  FrameStreamEventTypes,
+  frameChatChannel,
+  isFrameNarrationDeltaPayload,
+  isFrameTurnStartedPayload,
+} from "@/server/frames/stream-events";
 import { flags } from "@/lib/flags";
 
 export default function FramePlayPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+
+  if (!flags.frameLoop) {
+    return (
+      <main className="flex h-screen items-center justify-center bg-[var(--background)] font-pixel text-[11px] text-[var(--foreground-muted)]">
+        FRAME LOOP IS NOT ENABLED — set NEXT_PUBLIC_FEATURE_FRAME_LOOP=true
+      </main>
+    );
+  }
+  if (!sessionId) return null;
+
+  return (
+    <EventBusProvider sessionId={sessionId}>
+      <FramePlayView sessionId={sessionId} />
+    </EventBusProvider>
+  );
+}
+
+function FramePlayView({ sessionId }: { sessionId: string }) {
   const [frame, setFrame] = React.useState<GameFrame | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [choiceId, setChoiceId] = React.useState<string | null>(null);
+
+  // Live narration streamed from the in-flight turn. `streamingText`
+  // mirrors `streamedRef` for rendering; the ref keeps the accumulator
+  // stable inside the event handler. `instantNarration` skips the
+  // typewriter on the frame that lands after a streamed turn.
+  const [streamingText, setStreamingText] = React.useState("");
+  const [instantNarration, setInstantNarration] = React.useState(false);
+  const streamedRef = React.useRef("");
+  const turnTokenRef = React.useRef<string | null>(null);
+  const busyRef = React.useRef(false);
+  busyRef.current = busy;
 
   React.useEffect(() => {
     if (!sessionId) return;
@@ -34,6 +76,31 @@ export default function FramePlayPage() {
       .then((d) => setFrame(d.frame))
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [sessionId]);
+
+  // Frame stream events ride the session chat channel — the same WS
+  // transport (/ws/game/:id) the chat and game views already use.
+  const onStreamEvent = React.useCallback((event: BusEvent) => {
+    if (event.type === FrameStreamEventTypes.TURN_STARTED) {
+      // Only track turns this page initiated (another tab's turn would
+      // otherwise strand streamed text with no POST completion to clear it).
+      if (!busyRef.current || !isFrameTurnStartedPayload(event.payload)) return;
+      turnTokenRef.current = event.payload.turnToken;
+      streamedRef.current = "";
+      setStreamingText("");
+      return;
+    }
+    if (event.type === FrameStreamEventTypes.NARRATION_DELTA) {
+      if (!isFrameNarrationDeltaPayload(event.payload)) return;
+      if (event.payload.turnToken !== turnTokenRef.current) return;
+      streamedRef.current = event.payload.reset
+        ? event.payload.delta
+        : streamedRef.current + event.payload.delta;
+      setStreamingText(streamedRef.current);
+    }
+    // FRAME_TURN_FINISHED needs no handling — the POST response is the
+    // authoritative end of the turn and swaps in the full frame.
+  }, []);
+  useEventListener(frameChatChannel(sessionId), onStreamEvent);
 
   const submitTurn = React.useCallback(
     async (text: string) => {
@@ -48,12 +115,17 @@ export default function FramePlayPage() {
         });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
+        // Skip the typewriter when the player already read the prose live.
+        setInstantNarration(streamedRef.current.length > 0);
         setFrame(d.frame);
         setTargetEnemyId(null);
         setChoiceId(null);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {
+        turnTokenRef.current = null;
+        streamedRef.current = "";
+        setStreamingText("");
         setBusy(false);
       }
     },
@@ -99,14 +171,6 @@ export default function FramePlayPage() {
     [frame, submitTurn]
   );
 
-  if (!flags.frameLoop) {
-    return (
-      <main className="flex h-screen items-center justify-center bg-[var(--background)] font-pixel text-[11px] text-[var(--foreground-muted)]">
-        FRAME LOOP IS NOT ENABLED — set NEXT_PUBLIC_FEATURE_FRAME_LOOP=true
-      </main>
-    );
-  }
-
   return (
     <main className="flex h-screen w-screen items-center justify-center bg-black">
       <div className="h-[768px] w-[1024px] max-h-screen max-w-screen">
@@ -114,6 +178,8 @@ export default function FramePlayPage() {
           <TerminalFrame
             frame={frame}
             busy={busy}
+            streamingText={busy ? streamingText : undefined}
+            instantNarration={instantNarration}
             targetEnemyId={targetEnemyId}
             selectedChoiceId={choiceId}
             onTargetEnemy={setTargetEnemyId}
