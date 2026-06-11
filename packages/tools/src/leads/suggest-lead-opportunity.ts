@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import { defineSharedTool, type GameTime } from "@mythxengine/types";
+import { resolveRawSituations } from "../situations/index.js";
 
 /**
  * Input schema for suggest_lead_opportunity
@@ -92,18 +93,6 @@ export interface SuggestLeadOpportunityOutput {
 }
 
 /**
- * Get all situations from generated content
- */
-function getSituations(session: {
-  generation?: { generatedContent: { situations: unknown[] } };
-}): Situation[] {
-  if (!session.generation?.generatedContent?.situations) {
-    return [];
-  }
-  return session.generation.generatedContent.situations as Situation[];
-}
-
-/**
  * Check if a lead's prerequisites are met
  */
 function checkPrerequisites(
@@ -174,7 +163,7 @@ export const suggestLeadOpportunityTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    const situations = getSituations(session);
+    const situations = (await resolveRawSituations(ctx, session)) as Situation[];
     const targetSituation = situations.find((s) => s.id === input.targetSituationId);
 
     if (!targetSituation) {

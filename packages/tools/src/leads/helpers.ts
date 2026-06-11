@@ -4,7 +4,8 @@
  * Shared types and utilities for lead tools.
  */
 
-import type { GameTime } from "@mythxengine/types";
+import type { GameTime, ToolContext } from "@mythxengine/types";
+import { resolveRawSituations, type SituationSourceSession } from "../situations/index.js";
 
 /**
  * Lead type from generated content
@@ -47,13 +48,7 @@ export interface Situation {
 /**
  * Session shape expected by leads helpers
  */
-export interface LeadsSession {
-  generation?: {
-    generatedContent: {
-      situations: unknown[];
-    };
-  };
-}
+export type LeadsSession = SituationSourceSession;
 
 /**
  * Type guard to check if an unknown value is a valid Situation
@@ -71,22 +66,18 @@ export function isSituation(value: unknown): value is Situation {
 }
 
 /**
- * Get all situations from generated content with runtime validation
+ * Get all situations for a session with runtime validation.
+ * Reads generated content first, falling back to the session's world pack.
  *
- * @param session - Session with generation data
+ * @param ctx - Tool context (world pack access for the fallback)
+ * @param session - Session with generation data and/or worldPackId
  * @returns Array of validated Situation objects
  */
-export function getSituations(session: LeadsSession): Situation[] {
-  if (!session.generation?.generatedContent?.situations) {
-    return [];
-  }
-
-  const raw = session.generation.generatedContent.situations;
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-
-  // Filter to only valid situations
+export async function getSituations(
+  ctx: Pick<ToolContext, "worldPacks">,
+  session: LeadsSession
+): Promise<Situation[]> {
+  const raw = await resolveRawSituations(ctx, session);
   return raw.filter(isSituation);
 }
 

@@ -60,7 +60,7 @@ export const revealLeadTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    const situations = getSituations(session);
+    const situations = await getSituations(ctx, session);
     const allLeads = getAllLeads(situations);
     const lead = allLeads.find((l) => l.id === input.leadId);
 

@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
+import { resolveRawSituations } from "../situations/index.js";
 
 /**
  * Input schema for generate_engagement_hooks
@@ -113,13 +114,12 @@ export const generateEngagementHooksTool = defineSharedTool({
       personality?: string[];
     }>;
 
-    const situations =
-      (session.generation?.generatedContent?.situations as Array<{
-        id: string;
-        name: string;
-        hook?: string;
-        tension?: string;
-      }>) || [];
+    const situations = (await resolveRawSituations(ctx, session)) as Array<{
+      id: string;
+      name: string;
+      hook?: string;
+      tension?: string;
+    }>;
 
     const locations =
       (session.generation?.generatedContent?.locations as Array<{

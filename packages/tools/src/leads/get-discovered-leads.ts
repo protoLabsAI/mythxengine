@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool, type GameTime } from "@mythxengine/types";
+import { resolveRawSituations } from "../situations/index.js";
 
 /**
  * Input schema for get_discovered_leads
@@ -53,18 +54,6 @@ function formatGameTime(time: GameTime): string {
 }
 
 /**
- * Get all situations from generated content
- */
-function getSituations(session: {
-  generation?: { generatedContent: { situations: unknown[] } };
-}): Situation[] {
-  if (!session.generation?.generatedContent?.situations) {
-    return [];
-  }
-  return session.generation.generatedContent.situations as Situation[];
-}
-
-/**
  * Get discovered leads tool definition
  */
 export const getDiscoveredLeadsTool = defineSharedTool({
@@ -85,7 +74,7 @@ export const getDiscoveredLeadsTool = defineSharedTool({
       };
     }
 
-    const situations = getSituations(session);
+    const situations = (await resolveRawSituations(ctx, session)) as Situation[];
     const situationMap = new Map(situations.map((s) => [s.id, s.name]));
 
     const leads = session.discoveredLeads.map((d) => ({

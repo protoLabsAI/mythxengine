@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineSharedTool, type ActiveClock, type GameTime } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
+import { resolveRawSituations } from "../situations/index.js";
 
 /**
  * Input schema for start_situation_clock
@@ -86,22 +87,6 @@ interface Situation {
 }
 
 /**
- * Get situation from generated content
- */
-function getSituation(
-  session: {
-    generation?: { generatedContent: { situations: unknown[] } };
-  },
-  situationId: string
-): Situation | null {
-  if (!session.generation?.generatedContent?.situations) {
-    return null;
-  }
-  const situations = session.generation.generatedContent.situations as Situation[];
-  return situations.find((s) => s.id === situationId) || null;
-}
-
-/**
  * Start situation clock tool definition
  */
 export const startSituationClockTool = defineSharedTool({
@@ -117,7 +102,8 @@ export const startSituationClockTool = defineSharedTool({
     }
 
     // Find the situation
-    const situation = getSituation(session, input.situationId);
+    const situations = (await resolveRawSituations(ctx, session)) as Situation[];
+    const situation = situations.find((s) => s.id === input.situationId) || null;
     if (!situation) {
       throw new Error(`Situation not found: ${input.situationId}`);
     }
