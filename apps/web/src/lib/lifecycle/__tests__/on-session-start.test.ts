@@ -171,6 +171,7 @@ describe("runOnSessionStart — idempotency", () => {
           currentStage: 0,
           startedAt: { day: 1, hour: 8, minute: 0 },
           paused: false,
+          playerVisible: false,
           totalStages: 2,
           stages: [],
         } as ActiveClock,
@@ -323,6 +324,7 @@ describe("runOnSessionStart — clock dedupe", () => {
           currentStage: 1,
           startedAt: { day: 1, hour: 8, minute: 0 },
           paused: false,
+          playerVisible: false,
           totalStages: 2,
           stages: [],
         } as ActiveClock,
@@ -373,6 +375,7 @@ describe("runOnSessionStart — clock dedupe", () => {
           currentStage: 0,
           startedAt: { day: 1, hour: 8, minute: 0 },
           paused: false,
+          playerVisible: false,
           totalStages: 2,
           stages: [],
         } as ActiveClock,
@@ -468,6 +471,8 @@ describe("runOnSessionStart — clock priming", () => {
     expect(saved.activeClocks?.[0].clockId).toBe("c-active");
     expect(saved.activeClocks?.[0].currentStage).toBe(0);
     expect(saved.activeClocks?.[0].startedAt).toEqual(session.gameTime);
+    // Primed clocks are GM-state: hidden from players until reveal_clock.
+    expect(saved.activeClocks?.[0].playerVisible).toBe(false);
   });
 });
 

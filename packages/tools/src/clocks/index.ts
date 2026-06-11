@@ -28,6 +28,13 @@ export { pauseClockTool, type PauseClockInput, type PauseClockOutput } from "./p
 export { resumeClockTool, type ResumeClockInput, type ResumeClockOutput } from "./resume-clock.js";
 
 export {
+  revealClockTool,
+  RevealClockInputSchema,
+  type RevealClockInput,
+  type RevealClockOutput,
+} from "./reveal-clock.js";
+
+export {
   checkClockTriggersTool,
   type CheckClockTriggersInput,
   type CheckClockTriggersOutput,
@@ -40,6 +47,7 @@ import { tickClockTool } from "./tick-clock.js";
 import { getActiveClocksTool } from "./get-active-clocks.js";
 import { pauseClockTool } from "./pause-clock.js";
 import { resumeClockTool } from "./resume-clock.js";
+import { revealClockTool } from "./reveal-clock.js";
 import { checkClockTriggersTool } from "./check-clock-triggers.js";
 
 /**
@@ -51,5 +59,6 @@ export const clocksTools = [
   getActiveClocksTool,
   pauseClockTool,
   resumeClockTool,
+  revealClockTool,
   checkClockTriggersTool,
 ];

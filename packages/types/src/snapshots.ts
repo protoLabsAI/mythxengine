@@ -146,6 +146,12 @@ export const ClockSnapshotSchema = z.object({
   /** What the clock counts toward — surfaced in QuestsPanel. */
   doom: z.string().optional(),
   paused: z.boolean().default(false),
+  /**
+   * Player visibility. Clocks are GM-state by default; the snapshot
+   * keeps ALL clocks (GM surfaces need them) and player surfaces
+   * (e.g. the game frame) filter to `playerVisible === true`.
+   */
+  playerVisible: z.boolean().default(false),
 });
 export type ClockSnapshot = z.infer<typeof ClockSnapshotSchema>;
 

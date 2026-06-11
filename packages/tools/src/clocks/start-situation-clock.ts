@@ -16,6 +16,13 @@ export const StartSituationClockInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   situationId: z.string().describe("Situation ID containing the clock"),
   clockId: z.string().optional().describe("Optional clock ID if situation has multiple clocks"),
+  playerVisible: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      "Whether players can see this clock on their HUD. Defaults to false — clocks are GM-state and revealing them at start is a spoiler. Leave hidden and call reveal_clock when the fiction surfaces the threat/deadline to the players."
+    ),
 });
 
 export type StartSituationClockInput = z.infer<typeof StartSituationClockInputSchema>;
@@ -34,6 +41,7 @@ export interface StartSituationClockOutput {
     currentStageName: string;
     totalStages: number;
     paused: boolean;
+    playerVisible: boolean;
   };
   warning: string;
 }
@@ -145,6 +153,7 @@ export const startSituationClockTool = defineSharedTool({
       currentStage: 0,
       startedAt: { ...session.gameTime },
       paused: false,
+      playerVisible: input.playerVisible ?? false,
       totalStages: clock.stages.length,
       stages: clock.stages,
     };
@@ -180,6 +189,7 @@ export const startSituationClockTool = defineSharedTool({
         currentStageName: firstStage?.name || "Unknown",
         totalStages: clock.stages.length,
         paused: false,
+        playerVisible: activeClock.playerVisible,
       },
       warning: `The clock is now ticking toward: ${clock.doom}`,
     };

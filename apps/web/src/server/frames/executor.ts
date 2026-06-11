@@ -197,7 +197,8 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       nowLines.push(
         `- Active clocks: ${snapshot.clocks
           .map(
-            (c) => `${c.name} (id: ${c.id}, ${c.filled}/${c.segments}${c.paused ? ", paused" : ""})`
+            (c) =>
+              `${c.name} (id: ${c.id}, ${c.filled}/${c.segments}${c.paused ? ", paused" : ""}${c.playerVisible ? "" : ", hidden"})`
           )
           .join("; ")}`
       );
@@ -220,6 +221,9 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     "  rests, lengthy tasks) — the HUD clock only moves when you do.",
     "- On partial/failure outcomes pass `autoTickClockIds` (the clock",
     "  ids above) to `roll_test` so situation clocks advance.",
+    "- Clocks marked `hidden` exist only on your side: call",
+    "  `reveal_clock` the moment your narration surfaces that threat or",
+    "  deadline to the players, so it appears on their HUD.",
     "- When the party moves somewhere new, call `set_party_location`",
     "  with the destination location id so the scene panel follows.",
   ].join("\n");

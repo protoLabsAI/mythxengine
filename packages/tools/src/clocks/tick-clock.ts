@@ -15,6 +15,13 @@ import { emitGMEvent } from "../events/emitters.js";
 export const TickClockInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   clockId: z.string().describe("Clock ID to advance"),
+  reveal: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      "Also make the clock player-visible (tick-and-reveal in one call). Defaults to false — ticking does NOT reveal a hidden clock, so hidden doom can advance off-screen."
+    ),
 });
 
 export type TickClockInput = z.infer<typeof TickClockInputSchema>;
@@ -108,6 +115,12 @@ export const tickClockTool = defineSharedTool({
 
     if (clock.paused) {
       throw new Error(`Clock '${clock.name}' is paused`);
+    }
+
+    // Tick-and-reveal in one call. Ticking alone never reveals —
+    // hidden doom may advance off-screen until the fiction surfaces it.
+    if (input.reveal) {
+      clock.playerVisible = true;
     }
 
     const previousStage = clock.currentStage;

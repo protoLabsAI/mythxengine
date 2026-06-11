@@ -63,4 +63,5 @@ export const tickClockTool = getToolOrThrow("tick_clock");
 export const getActiveClocksTool = getToolOrThrow("get_active_clocks");
 export const pauseClockTool = getToolOrThrow("pause_clock");
 export const resumeClockTool = getToolOrThrow("resume_clock");
+export const revealClockTool = getToolOrThrow("reveal_clock");
 export const checkClockTriggersTool = getToolOrThrow("check_clock_triggers");

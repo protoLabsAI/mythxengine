@@ -50,6 +50,7 @@ interface RawActiveClock {
   currentStage?: number | null;
   totalStages?: number;
   paused?: boolean;
+  playerVisible?: boolean;
   stages?: Array<{ id: string; name: string }>;
 }
 
@@ -198,6 +199,9 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
         ...(c.situationId ? { situationId: c.situationId } : {}),
         ...(c.doom ? { doom: c.doom } : {}),
         paused: c.paused ?? false,
+        // GM surfaces keep all clocks; player surfaces (the game
+        // frame) filter to playerVisible === true.
+        playerVisible: c.playerVisible ?? false,
       };
     });
 
