@@ -134,7 +134,7 @@ async function buildDecisionContext(sessionId: string, ctx: ToolContext): Promis
   if (session.activeClocks && session.activeClocks.length > 0) {
     const clocks = session.activeClocks
       .filter((c) => !c.paused)
-      .map((c) => `${c.name} [${c.currentStage}/${c.totalStages}]`)
+      .map((c) => `${c.name} [${c.currentStage + 1}/${c.totalStages}]`)
       .join(", ");
     if (clocks) lines.push(`Active clocks: ${clocks}`);
   }

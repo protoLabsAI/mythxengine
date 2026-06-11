@@ -38,6 +38,7 @@ export interface StartSituationClockOutput {
     name: string;
     doom: string;
     startedAt: string;
+    /** 1-based stage number (stage N of totalStages), matching get_active_clocks. */
     currentStage: number;
     currentStageName: string;
     totalStages: number;
@@ -171,7 +172,7 @@ export const startSituationClockTool = defineSharedTool({
         name: clock.name,
         doom: clock.doom,
         startedAt: formatGameTime(session.gameTime),
-        currentStage: 0,
+        currentStage: 1,
         currentStageName: firstStage?.name || "Unknown",
         totalStages: clock.stages.length,
         paused: false,
