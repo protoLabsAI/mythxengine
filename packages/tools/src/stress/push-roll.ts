@@ -10,8 +10,14 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Trauma } from "@mythxengine/types";
-import { createRNG, pushRoll as enginePushRoll, ensureStressTracker } from "@mythxengine/engine";
+import { defineSharedTool, type OutcomeType, type Trauma } from "@mythxengine/types";
+import {
+  createRNG,
+  determineOutcome,
+  pushRoll as enginePushRoll,
+  ensureStressTracker,
+  type RulesContext,
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 
@@ -44,6 +50,16 @@ export interface PushRollResult {
   };
   newTotal: number;
   newMargin: number;
+  /**
+   * Outcome tier the original margin sat in (margin-only — criticals
+   * were decided on the original natural die and a push can't create
+   * or undo them).
+   */
+  previousOutcome: OutcomeType;
+  /** Outcome tier the pushed margin lands in. The player-facing answer. */
+  newOutcome: OutcomeType;
+  /** Did the push change the tier? */
+  outcomeImproved: boolean;
 }
 
 /**
@@ -86,16 +102,25 @@ export type PushRollOutput = PushRollEnvelope;
  * threaded through Character today; if/when they are, this can use
  * the character's configured pronoun.
  */
-function buildSummary(characterName: string, traumaName: string | undefined): string {
+function buildSummary(
+  characterName: string,
+  traumaName: string | undefined,
+  previousOutcome: OutcomeType,
+  newOutcome: OutcomeType
+): string {
+  const shift =
+    previousOutcome === newOutcome
+      ? `still ${newOutcome}`
+      : `${previousOutcome} upgraded to ${newOutcome}`;
   return traumaName
-    ? `${characterName} pushed past their limit — trauma '${traumaName}'`
-    : `${characterName} pushed harder`;
+    ? `${characterName} pushed past their limit — trauma '${traumaName}' — ${shift}`
+    : `${characterName} pushed harder — ${shift}`;
 }
 
 export const pushRollTool = defineSharedTool({
   name: "push_roll",
   description:
-    "Spend 2 stress to add +1d6 bonus to a failed or partial roll. Can trigger trauma if stress exceeds max. Returns an envelope with `outcome` ('pushed' or 'trauma_gained') and a one-line `summary` as the headline; mechanical detail is in `result`, stress/trauma changes in `state_delta`.",
+    "Spend 2 stress to add +1d6 bonus to a failed or partial roll. Can trigger trauma if stress exceeds max. Returns an envelope with `outcome` ('pushed' or 'trauma_gained') and a one-line `summary` as the headline; mechanical detail is in `result` (including `previousOutcome` → `newOutcome`, the re-derived outcome tier for the pushed margin), stress/trauma changes in `state_delta`.",
   inputSchema: PushRollInputSchema,
   emits: [EventTypes.STRESS_CHANGED, EventTypes.TRAUMA_GAINED],
 
@@ -143,6 +168,17 @@ export const pushRollTool = defineSharedTool({
 
     session.rng = rng.getState();
     await ctx.sessions.save(session);
+
+    // Re-derive the outcome tier so the player gets "failure upgraded
+    // to partial", not a bare margin to map themselves. Margin-only:
+    // criticals were decided on the original natural die, so no crit
+    // lists are passed.
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const { outcomeThresholds } = rules.rules.mechanics;
+    const noCrits = { success: [], failure: [] };
+    const newMargin = input.originalMargin + result.bonus;
+    const previousOutcome = determineOutcome(input.originalMargin, 0, outcomeThresholds, noCrits);
+    const newOutcome = determineOutcome(newMargin, 0, outcomeThresholds, noCrits);
 
     emitStressChanged(
       ctx.eventBus,
@@ -203,14 +239,17 @@ export const pushRollTool = defineSharedTool({
     return {
       status: "ok",
       outcome: traumaName ? "trauma_gained" : "pushed",
-      summary: buildSummary(character.name, traumaName),
+      summary: buildSummary(character.name, traumaName, previousOutcome, newOutcome),
       result: {
         characterId: input.characterId,
         characterName: character.name,
         bonus: result.bonus,
         bonusRoll: result.bonusRoll,
         newTotal: input.originalRoll + result.bonus,
-        newMargin: input.originalMargin + result.bonus,
+        newMargin,
+        previousOutcome,
+        newOutcome,
+        outcomeImproved: newOutcome !== previousOutcome,
       },
       state_delta: stateDelta,
       suggested_next: suggestedNext,
