@@ -1,5 +1,6 @@
 "use client";
 
+import { flags } from "@/lib/flags";
 import { useReducer, useCallback, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
@@ -255,7 +256,8 @@ export default function NewSoloClient() {
       dispatch({ type: "SUBMIT_SUCCESS" });
 
       // Redirect to the new session
-      router.push(`/solo/${sessionId}`);
+      // Frame loop flag on → the wizard lands on the new play surface.
+      router.push(flags.frameLoop ? `/frame/${sessionId}` : `/solo/${sessionId}`);
     } catch (err) {
       console.error("[NewSoloClient] Submit error:", err);
       dispatch({
