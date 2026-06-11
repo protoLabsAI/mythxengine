@@ -54,6 +54,5 @@ function getToolOrThrow(name: string): MCPToolEntry {
 
 export const createCharacterTool = getToolOrThrow("create_character");
 export const getCharacterTool = getToolOrThrow("get_character");
-export const updateCharacterTool = getToolOrThrow("update_character");
 export const listCharactersTool = getToolOrThrow("list_characters");
 export const deleteCharacterTool = getToolOrThrow("delete_character");
