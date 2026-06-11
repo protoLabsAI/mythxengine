@@ -80,6 +80,17 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     // had no economic reason to fire (live harness #527 confirmed:
     // 0 dispatches across 57 turns). Dispatching now wins because
     // it's the only way to render a scene card.
+    // Scene-band openers — the frame loop's executor maps these tool
+    // outputs onto dialogue/shop/combat bands; without them in the
+    // exploration phase the bands are unreachable (start_combat used
+    // to live only in the combat phase: a can't-start-combat-unless-
+    // combat-is-active deadlock found in the 2026-06-10 playtest).
+    "start_combat",
+    "start_dialogue",
+    "browse_shop",
+    // Shop precondition for default-created characters (string-array
+    // equipment) — browse_shop refuses until inventory is itemized.
+    "upgrade_inventory",
     // World expansion (session-scoped)
     "add_npc",
     // Encounters
@@ -161,6 +172,17 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     // `frame_scene` deliberately NOT here — see exploration phase
     // comment. Dialogue scenes also flow through scene_framer
     // dispatch.
+    // Scene-band openers — the frame loop's executor maps these tool
+    // outputs onto dialogue/shop/combat bands; without them in the
+    // exploration phase the bands are unreachable (start_combat used
+    // to live only in the combat phase: a can't-start-combat-unless-
+    // combat-is-active deadlock found in the 2026-06-10 playtest).
+    "start_combat",
+    "start_dialogue",
+    "browse_shop",
+    // Shop precondition for default-created characters (string-array
+    // equipment) — browse_shop refuses until inventory is itemized.
+    "upgrade_inventory",
     // World expansion (session-scoped)
     "add_npc",
     // NPC relationships
