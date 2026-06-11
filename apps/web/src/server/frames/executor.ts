@@ -39,6 +39,9 @@ import {
 
 const STEP_CAP = 12;
 
+/** Max frames kept in worldState.frameHistory — oldest dropped first. */
+const FRAME_HISTORY_CAP = 100;
+
 /** Minimum gap between FRAME_NARRATION_DELTA publishes (≤10 events/sec). */
 const DELTA_FLUSH_INTERVAL_MS = 100;
 
@@ -338,9 +341,17 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
 
     // Persist counter + the played frame ONLY on success — failed turns
     // must not burn turn numbers, and GET /frame must return this beat.
+    // Each successful frame also appends to frameHistory (capped at
+    // FRAME_HISTORY_CAP, oldest dropped) so the page can tab back
+    // through prior turns. lastFrame stays the fast-path read.
     const fresh = await ctx.sessions.get(sessionId);
     if (fresh) {
-      fresh.worldState = { ...(fresh.worldState ?? {}), frameTurn: turn, lastFrame: frame };
+      const freshWorld = (fresh.worldState ?? {}) as Record<string, unknown>;
+      const priorHistory = Array.isArray(freshWorld.frameHistory)
+        ? (freshWorld.frameHistory as GameFrame[])
+        : [];
+      const frameHistory = [...priorHistory, frame].slice(-FRAME_HISTORY_CAP);
+      fresh.worldState = { ...freshWorld, frameTurn: turn, lastFrame: frame, frameHistory };
       await ctx.sessions.save(fresh);
     }
 

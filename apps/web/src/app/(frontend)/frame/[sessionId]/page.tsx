@@ -12,13 +12,19 @@
  * skipped (the player already read the text). Dialogue responses and
  * rest options submit immediately — choosing IS the action. Combat
  * targets ride along with the parser text.
+ *
+ * Turn history: GET /frame/history on load hydrates prior turns; the
+ * page keeps `viewIndex` (null = live). Viewing a past frame renders
+ * it read-only with instant narration — bands are inert and the input
+ * is replaced by a "VIEWING TURN N" banner. ◀/▶ (and arrow keys when
+ * the input isn't focused) page through; ▶ at the end returns to live.
  */
 
 import React from "react";
 import { useParams } from "next/navigation";
 import type { GameFrame } from "@mythxengine/types";
 import { TerminalFrame } from "@/components/frame";
-import type { ParserSubmission } from "@/components/frame";
+import type { FrameTurnNav, ParserSubmission } from "@/components/frame";
 import { EventBusProvider, useEventListener } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
 import {
@@ -55,6 +61,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [choiceId, setChoiceId] = React.useState<string | null>(null);
 
+  // Turn history: played frames oldest→newest (server-capped at 100).
+  // `viewIndex` indexes into `pastFrames` below; null = live frame.
+  const [history, setHistory] = React.useState<GameFrame[]>([]);
+  const [viewIndex, setViewIndex] = React.useState<number | null>(null);
+
   // Live narration streamed from the in-flight turn. `streamingText`
   // mirrors `streamedRef` for rendering; the ref keeps the accumulator
   // stable inside the event handler. `instantNarration` skips the
@@ -78,6 +89,14 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       })
       .then((d) => setFrame(d.frame))
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    // Hydrate prior turns — best-effort: nav simply starts empty if it fails.
+    fetch(`/api/sessions/${sessionId}/frame/history`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<{ frames: GameFrame[] }>;
+      })
+      .then((d) => setHistory(d.frames))
+      .catch((e) => console.warn("[frame] history fetch failed:", e));
   }, [sessionId]);
 
   // Frame stream events ride the session chat channel — the same WS
@@ -118,11 +137,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text }),
         });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
+        const d = (await r.json()) as { frame?: GameFrame; error?: string };
+        if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
+        const next = d.frame;
         // Skip the typewriter when the player already read the prose live.
         setInstantNarration(streamedRef.current.trim().length > 0);
-        setFrame(d.frame);
+        setFrame(next);
+        // Mirror the executor's history append (cap 100) and snap back
+        // to live — a new beat always lands on the present.
+        setHistory((h) => [...h, next].slice(-100));
+        setViewIndex(null);
         setTargetEnemyId(null);
         setChoiceId(null);
       } catch (e) {
@@ -180,18 +204,62 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     [frame, submitTurn]
   );
 
+  // ── Turn-history navigation ─────────────────────────────────────────
+  // Past frames are strictly older than the live one (the live frame is
+  // ALSO the last history entry once a turn has played — filtering by
+  // turn number keeps it out of the back-pageable list).
+  const liveTurn = frame?.turn ?? 0;
+  const pastFrames = React.useMemo(
+    () => history.filter((f) => f.turn < liveTurn),
+    [history, liveTurn]
+  );
+  const viewingPast = viewIndex !== null && viewIndex >= 0 && viewIndex < pastFrames.length;
+  const viewedFrame = viewingPast ? pastFrames[viewIndex] : frame;
+
+  const goPrev = React.useCallback(() => {
+    if (pastFrames.length === 0) return;
+    if (viewIndex === null) setViewIndex(pastFrames.length - 1);
+    else setViewIndex(Math.max(0, viewIndex - 1));
+  }, [pastFrames.length, viewIndex]);
+
+  const goNext = React.useCallback(() => {
+    if (viewIndex === null) return;
+    if (viewIndex + 1 >= pastFrames.length) {
+      // Stepping past the newest past frame returns to live. The live
+      // prose was already read — don't retype it on return.
+      setViewIndex(null);
+      setInstantNarration(true);
+    } else {
+      setViewIndex(viewIndex + 1);
+    }
+  }, [pastFrames.length, viewIndex]);
+
+  const turnNav: FrameTurnNav | undefined =
+    viewedFrame && pastFrames.length > 0
+      ? {
+          current: viewedFrame.turn,
+          total: liveTurn,
+          canPrev: viewingPast ? viewIndex > 0 : true,
+          canNext: viewingPast,
+          onPrev: goPrev,
+          onNext: goNext,
+        }
+      : undefined;
+
   return (
     <main className="flex h-screen w-screen items-center justify-center bg-black">
       <div className="h-[768px] w-[1024px] max-h-screen max-w-screen">
-        {frame ? (
+        {viewedFrame ? (
           <TerminalFrame
-            frame={frame}
-            busy={busy}
-            streamingText={busy ? streamingText : undefined}
-            pendingPlayerLine={busy ? pendingPlayerLine : null}
-            instantNarration={instantNarration}
-            targetEnemyId={targetEnemyId}
-            selectedChoiceId={choiceId}
+            frame={viewedFrame}
+            busy={viewingPast ? false : busy}
+            streamingText={!viewingPast && busy ? streamingText : undefined}
+            pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
+            instantNarration={viewingPast ? true : instantNarration}
+            readOnly={viewingPast}
+            turnNav={turnNav}
+            targetEnemyId={viewingPast ? null : targetEnemyId}
+            selectedChoiceId={viewingPast ? null : choiceId}
             onTargetEnemy={setTargetEnemyId}
             onSelectDialogueResponse={onDialogueResponse}
             onSelectShopItem={setChoiceId}
