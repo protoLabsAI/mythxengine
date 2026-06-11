@@ -166,6 +166,13 @@ export const GameFrameSchema = z.object({
   image: FrameImageSchema,
   /** The GM beat for this frame — prose, no tool chatter. */
   narration: z.string(),
+  /**
+   * The player intent that produced this frame — free text or a
+   * suggested-action label. Persisted so the executor can replay
+   * frameHistory as alternating user/assistant conversation memory.
+   * Absent on state-only projections (turn 0 HUD frames).
+   */
+  playerInput: z.string().optional(),
   party: z.array(CharacterSnapshotSchema),
   clocks: z.array(ClockSnapshotSchema).default([]),
   time: TimeSnapshotSchema.optional(),

@@ -59,6 +59,7 @@ import {
 } from "@mythxengine/agents/system-prompt";
 import { startChatTurnSpan, endChatTurnSpan } from "@mythxengine/agents";
 import { getEventBus } from "@/server/eventBus";
+import { getWorldSummary } from "@/server/world-summary";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
 /**
@@ -102,86 +103,9 @@ function resolveWorldPackId(
   return fromBody;
 }
 
-/**
- * World summary cache, keyed by worldPackId.
- *
- * World packs are immutable mid-session (they're regenerated only by the
- * world-gen workflow producing a new pack with a new ID). The route was
- * rebuilding the same markdown blob from the full pack on every chat
- * turn — fully redundant work and the most expensive single fetch in the
- * pre-loaded-context block. Memoize.
- *
- * Edits to a saved pack would invalidate this; if that becomes a real
- * editing surface, add a bust hook on save_world_pack.
- */
-const _worldSummaryCache = new Map<string, string>();
-
-async function getWorldSummary(
-  worldPackId: string,
-  toolContext: ReturnType<typeof createSqliteToolContext>
-): Promise<string | null> {
-  const cached = _worldSummaryCache.get(worldPackId);
-  if (cached !== undefined) return cached;
-
-  const pack = await toolContext.worldPacks.get(worldPackId);
-  if (!pack) return null;
-
-  const p = pack as {
-    meta?: {
-      name?: string;
-      tagline?: string;
-      aesthetic?: { tone?: string; themes?: string[] };
-      settings?: { magicLevel?: string; lethality?: string };
-    };
-    locations?: Record<string, { name?: string }>;
-    npcs?: Record<string, { name?: string }>;
-    narrativeGuidance?: { plotHooks?: string[]; openingScenes?: string[] };
-    situations?: Record<string, { name?: string; status?: string }>;
-  };
-
-  const lines: string[] = [];
-  if (p.meta) {
-    lines.push(`**${p.meta.name}** — *${p.meta.tagline}*`);
-    if (p.meta.aesthetic) {
-      lines.push(
-        `Tone: ${p.meta.aesthetic.tone} | Themes: ${p.meta.aesthetic.themes?.join(", ") ?? "none"}`
-      );
-    }
-    if (p.meta.settings) {
-      lines.push(`Magic: ${p.meta.settings.magicLevel} | Lethality: ${p.meta.settings.lethality}`);
-    }
-  }
-  if (p.locations) {
-    lines.push(
-      `\n**Locations:** ${Object.values(p.locations)
-        .map((l) => l.name)
-        .join(", ")}`
-    );
-  }
-  if (p.npcs) {
-    lines.push(
-      `**NPCs:** ${Object.values(p.npcs)
-        .map((n) => n.name)
-        .join(", ")}`
-    );
-  }
-  if (p.situations) {
-    const active = Object.values(p.situations).filter((s) => s.status !== "resolved");
-    if (active.length > 0) {
-      lines.push(`**Situations:** ${active.map((s) => s.name).join(", ")}`);
-    }
-  }
-  if (p.narrativeGuidance?.openingScenes?.length) {
-    lines.push(`\n**Opening Scenes:** ${p.narrativeGuidance.openingScenes.join("; ")}`);
-  }
-  if (p.narrativeGuidance?.plotHooks?.length) {
-    lines.push(`**Plot Hooks:** ${p.narrativeGuidance.plotHooks.join("; ")}`);
-  }
-
-  const summary = lines.join("\n");
-  _worldSummaryCache.set(worldPackId, summary);
-  return summary;
-}
+// World summary builder lives in @/server/world-summary so the frame
+// turn executor can inject the same markdown block (frame-loop audit
+// 2026-06-10).
 
 export async function POST(req: Request) {
   // Outer-scope refs for the synthetic CHAT_TURN_FINISHED safety net.

@@ -21,6 +21,7 @@
 import { randomUUID } from "crypto";
 import { streamText, stepCountIs, type ModelMessage } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
+import type { FrameSceneOutput } from "@mythxengine/tools";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
 import type { FrameDialogue, FrameRest, FrameShop, GameFrame } from "@mythxengine/types";
 import { getEventBus, createEvent } from "../eventBus";
@@ -28,6 +29,13 @@ import { getModel } from "../../lib/ai-provider";
 import { toAISDKTools } from "../../lib/tool-adapter";
 import { getActiveTools, type GamePhase } from "../../lib/active-tools";
 import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
+import {
+  runOnSessionStart,
+  type FramingContext,
+  type OnSessionStartRanResult,
+} from "../../lib/lifecycle/on-session-start";
+import { buildGameSnapshot } from "../game-loop/sync";
+import { getWorldSummary } from "../world-summary";
 import { projectGameFrame } from "./project";
 import {
   FrameStreamEventTypes,
@@ -41,6 +49,14 @@ const STEP_CAP = 12;
 
 /** Max frames kept in worldState.frameHistory — oldest dropped first. */
 const FRAME_HISTORY_CAP = 100;
+
+/**
+ * How many prior frames are replayed as conversation memory each turn.
+ * Each frame contributes one user message (the stored player input) and
+ * one assistant message (the frame's narration) — 2–5 sentences per
+ * frame keeps 8 frames around 1-2K tokens.
+ */
+const MEMORY_FRAMES = 8;
 
 /** Minimum gap between FRAME_NARRATION_DELTA publishes (≤10 events/sec). */
 const DELTA_FLUSH_INTERVAL_MS = 100;
@@ -83,10 +99,59 @@ const COMBAT_ACTIONS: GameFrame["actions"] = [
  * resolution failures (surface as 503 in the route).
  */
 export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Promise<GameFrame> {
-  const ctx = createSqliteToolContext();
-  const session = await ctx.sessions.get(sessionId);
+  // `sessionId` on the context: the AI SDK tool adapter overrides every
+  // tool input's sessionId with it (kills fabricated placeholder ids),
+  // and the onSessionStart hook requires it.
+  const ctx = { ...createSqliteToolContext(), sessionId };
+  let session = await ctx.sessions.get(sessionId);
   if (!session) {
     throw new Error(`Session not found: ${sessionId}`);
+  }
+
+  const worldPackId = session.worldPackId ?? undefined;
+
+  // Deterministic `onSessionStart` lifecycle hook — the same hook the
+  // chat route runs on turn 1. It is the ONLY thing that ever sets
+  // `currentLocationId`, primes active-situation clocks, and yields the
+  // turn-1 framing context + scene card. The frame path used to skip it
+  // entirely → location "Unknown", empty clocks, no pack art
+  // (frame-loop audit 2026-06-10, gap #1). Guard: skip the call once
+  // the lifecycle flag is committed — the hook itself is idempotent
+  // (re-firing returns `{ ran: false }` without writing); the flag
+  // check just avoids redundant per-turn work.
+  let framingContext: FramingContext | null = null;
+  let openingSceneCard: FrameSceneOutput | null = null;
+  const lifecycleCompleted = Boolean(
+    (session.worldState as { lifecycle?: { onSessionStart?: { completedAt?: string } } } | null)
+      ?.lifecycle?.onSessionStart?.completedAt
+  );
+  if (worldPackId && !lifecycleCompleted) {
+    try {
+      const hookResult = await runOnSessionStart(ctx, { worldPackId });
+      if (hookResult.ran) {
+        const ran = hookResult as OnSessionStartRanResult;
+        framingContext = ran.framingContext;
+        openingSceneCard = ran.sceneCard;
+        console.log(
+          `[frame-executor:onSessionStart] session=${sessionId} ran=true location=${ran.currentLocationId} resolvedFrom=${ran.resolvedFrom} clocks=${ran.startedClocks.length}`
+        );
+        // Refresh so the prompt snapshot + projection see the
+        // deterministic state (currentLocationId, activeClocks).
+        const refreshed = await ctx.sessions.get(sessionId);
+        if (refreshed) session = refreshed;
+      } else {
+        console.log(
+          `[frame-executor:onSessionStart] session=${sessionId} ran=false reason=${hookResult.reason}`
+        );
+      }
+    } catch (err) {
+      // Don't let a hook failure break the turn — log and continue
+      // with the pre-hook state (mirrors the chat route's handling).
+      console.error(
+        "[frame-executor:onSessionStart] hook threw, continuing with pre-hook state",
+        err
+      );
+    }
   }
 
   // Monotonic frame counter, persisted in the session's worldState bag.
@@ -95,11 +160,49 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
 
   const model = getModel(undefined, "orchestrator");
 
+  // ── Prompt kit (mirrors /api/chat's assembly) ───────────────────────
+  // Without these the dynamic prompt slab renders empty and the GM is
+  // blind to party/time/location/clocks/world — while the gameplay
+  // phase prompt claims they're "already injected" (audit gap #2).
+  let worldSummaryMarkdown: string | null = null;
+  if (worldPackId) {
+    try {
+      worldSummaryMarkdown = await getWorldSummary(worldPackId, ctx);
+    } catch {
+      // Fall back to agent loading via tools.
+    }
+  }
+
   const { staticPart, dynamicPart } = await buildSystemPromptParts({
     sessionId,
-    worldPackId: session.worldPackId ?? undefined,
+    worldPackId,
     phase: "gameplay",
+    playMode: session.playMode ?? undefined,
+    sessionSnapshot: session as unknown as Record<string, unknown>,
+    worldSummary: worldSummaryMarkdown,
+    pacingState:
+      (session.pacingState as Parameters<typeof buildSystemPromptParts>[0]["pacingState"]) ?? null,
+    framingContext,
   });
+
+  // Compact "now" block: the snapshot formatter in the prompt kit
+  // doesn't surface the location pointer or clock ids, and the GM
+  // needs clock ids for `autoTickClockIds`.
+  const snapshot = buildGameSnapshot(sessionId);
+  const nowLines: string[] = [];
+  if (snapshot) {
+    nowLines.push(`- Time: ${snapshot.time.formatted}`);
+    nowLines.push(`- Party location id: ${snapshot.currentLocationId ?? "unset"}`);
+    if (snapshot.clocks.length > 0) {
+      nowLines.push(
+        `- Active clocks: ${snapshot.clocks
+          .map(
+            (c) => `${c.name} (id: ${c.id}, ${c.filled}/${c.segments}${c.paused ? ", paused" : ""})`
+          )
+          .join("; ")}`
+      );
+    }
+  }
 
   const frameInstruction = [
     "",
@@ -110,7 +213,32 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     "no questions like 'what do you do?' — the frame UI provides the",
     "action affordances. After your final tool call you MUST write the",
     "narration beat — never end the turn on a tool call alone.",
+    ...(nowLines.length > 0 ? ["", "Current frame state:", ...nowLines] : []),
+    "",
+    "Keep the world moving:",
+    "- Call `advance_time` after meaningful actions (scenes, travel,",
+    "  rests, lengthy tasks) — the HUD clock only moves when you do.",
+    "- On partial/failure outcomes pass `autoTickClockIds` (the clock",
+    "  ids above) to `roll_test` so situation clocks advance.",
+    "- When the party moves somewhere new, call `set_party_location`",
+    "  with the destination location id so the scene panel follows.",
   ].join("\n");
+
+  // Conversation memory: replay the last MEMORY_FRAMES played frames as
+  // alternating user (stored player input) / assistant (the frame's
+  // narration) turns, then the current input. Without this the model
+  // got exactly one user message per turn and had zero recall of turn
+  // N-1 (audit gap #3 / §5).
+  const priorFrames = Array.isArray(worldState.frameHistory)
+    ? (worldState.frameHistory as GameFrame[]).slice(-MEMORY_FRAMES)
+    : [];
+  const messages: ModelMessage[] = [];
+  for (const past of priorFrames) {
+    if (!past.narration) continue;
+    messages.push({ role: "user", content: past.playerInput ?? "(the player acts)" });
+    messages.push({ role: "assistant", content: past.narration });
+  }
+  messages.push({ role: "user", content: input.text });
 
   const allAITools = toAISDKTools(allSharedTools, ctx);
   const toolPhase: GamePhase = session.combat?.active ? "combat" : "exploration";
@@ -190,7 +318,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     const result = streamText({
       model,
       system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
-      messages: [{ role: "user", content: input.text }],
+      messages,
       tools,
       stopWhen: stepCountIs(STEP_CAP),
     });
@@ -238,7 +366,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       try {
         const response = await result.response;
         const followupMessages: ModelMessage[] = [
-          { role: "user", content: input.text },
+          ...messages,
           ...response.messages,
           {
             role: "user",
@@ -335,8 +463,19 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     }
 
     frame.narration = narration || "The moment passes in silence.";
+    // Stored alongside the frame so frameHistory replays as real
+    // user/assistant conversation memory on later turns.
+    frame.playerInput = input.text;
     if (frame.sceneType === "combat" && frame.actions.length === 0) {
       frame.actions = COMBAT_ACTIONS;
+    }
+
+    // Turn-1 scene art from the hook's deterministic scene card — it
+    // reads the world-media DB, which covers packs whose location art
+    // isn't in the compiled JSON `images` field (the projection's only
+    // source).
+    if (openingSceneCard?.imageUrl && frame.image.status !== "ready") {
+      frame.image = { url: openingSceneCard.imageUrl, status: "ready" };
     }
 
     // Persist counter + the played frame ONLY on success — failed turns

@@ -108,6 +108,12 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "get_npc_disposition",
     // Time
     "advance_time",
+    // Location pointer — the prompts (system.md, phase-gameplay.md,
+    // scene-transition nudge) all instruct calling this on scene
+    // moves; it was previously in NO list, so mid-session location
+    // transitions silently never updated the HUD pointer
+    // (frame-loop audit 2026-06-10).
+    "set_party_location",
     // Images (scene image is inside frame_scene; portrait for new NPCs)
     "generate_portrait",
     // Stress
@@ -192,6 +198,8 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     // Leads (dialogue often reveals leads)
     "get_available_leads",
     "reveal_lead",
+    // Location pointer — see exploration phase comment.
+    "set_party_location",
     // Images (NPC portrait)
     "generate_portrait",
     // Shop (can transition from dialogue)
