@@ -11,6 +11,7 @@ import {
   hasItemizedInventory,
   type CharacterInventory,
 } from "@mythxengine/types";
+import { upgradeCharacterToItemized } from "../inventory/helpers.js";
 import { requireSkill } from "../skills/load-skill.js";
 
 export const BrowseShopInputSchema = z.object({
@@ -68,10 +69,11 @@ export const browseShopTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
+    // Auto-upgrade narrative inventories to itemized mode so shopping
+    // works out of the box for characters created via create_character.
     if (!hasItemizedInventory(character)) {
-      throw new Error(
-        `Character '${character.name}' needs itemized inventory. Use upgrade_inventory first.`
-      );
+      upgradeCharacterToItemized(character);
+      await ctx.sessions.save(session);
     }
 
     const inventory = character.inventory as CharacterInventory;
@@ -81,27 +83,37 @@ export const browseShopTool = defineSharedTool({
     let shopkeeperName: string | undefined;
     const shopItems: ShopItem[] = [];
 
-    // World pack type for shop-relevant fields
+    // World pack type for shop-relevant fields.
+    // Collections are records keyed by id (see WorldContentPackSchema).
     type ShopWorldPack = {
-      npcs?: Array<{
-        id: string;
-        name: string;
-        narrativeRole?: string;
-        locations?: string[];
-        images?: { portrait?: { url?: string } };
-      }>;
-      items?: Array<{
-        id: string;
-        name: string;
-        description?: string;
-        value?: number;
-        kind?: string;
-        rarity?: string;
-      }>;
-      locations?: Array<{
-        id: string;
-        name: string;
-      }>;
+      npcs?: Record<
+        string,
+        {
+          id: string;
+          name: string;
+          narrativeRole?: string;
+          locations?: string[];
+          images?: { portrait?: { url?: string } };
+        }
+      >;
+      items?: Record<
+        string,
+        {
+          id: string;
+          name: string;
+          description?: string;
+          value?: number;
+          kind?: string;
+          rarity?: string;
+        }
+      >;
+      locations?: Record<
+        string,
+        {
+          id: string;
+          name: string;
+        }
+      >;
     };
 
     // Try NPC merchant route
@@ -109,13 +121,13 @@ export const browseShopTool = defineSharedTool({
       const rawPack = await ctx.worldPacks.get(session.worldPackId);
       const worldPack = rawPack as ShopWorldPack | null;
       if (worldPack) {
-        const npc = (worldPack.npcs ?? []).find((n) => n.id === input.npcId);
+        const npc = Object.values(worldPack.npcs ?? {}).find((n) => n.id === input.npcId);
         if (npc) {
           shopkeeperName = npc.name;
           shopName = input.shopName ?? `${npc.name}'s Shop`;
 
           // Load items from world pack that the NPC would sell
-          const worldItems = worldPack.items ?? [];
+          const worldItems = Object.values(worldPack.items ?? {});
           for (const item of worldItems) {
             shopItems.push({
               itemId: item.id,
@@ -136,12 +148,14 @@ export const browseShopTool = defineSharedTool({
       const rawPack = await ctx.worldPacks.get(session.worldPackId);
       const worldPack = rawPack as ShopWorldPack | null;
       if (worldPack) {
-        const location = (worldPack.locations ?? []).find((l) => l.id === input.locationId);
+        const location = Object.values(worldPack.locations ?? {}).find(
+          (l) => l.id === input.locationId
+        );
         if (location) {
           shopName = input.shopName ?? `${location.name} Market`;
 
           // Find merchant NPCs at this location
-          const merchantNpcs = (worldPack.npcs ?? []).filter(
+          const merchantNpcs = Object.values(worldPack.npcs ?? {}).filter(
             (n) => n.narrativeRole === "merchant" && (n.locations ?? []).includes(input.locationId!)
           );
 
@@ -150,7 +164,7 @@ export const browseShopTool = defineSharedTool({
           }
 
           // Load all world items for location-based shops
-          const worldItems = worldPack.items ?? [];
+          const worldItems = Object.values(worldPack.items ?? {});
           for (const item of worldItems) {
             shopItems.push({
               itemId: item.id,

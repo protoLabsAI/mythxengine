@@ -13,6 +13,7 @@ import {
   type Item,
 } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { upgradeCharacterToItemized } from "../inventory/helpers.js";
 import { requireSkill } from "../skills/load-skill.js";
 
 export const BuyItemInputSchema = z.object({
@@ -69,10 +70,11 @@ export const buyItemTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
+    // Auto-upgrade narrative inventories to itemized mode so shopping
+    // works out of the box for characters created via create_character.
     if (!hasItemizedInventory(character)) {
-      throw new Error(
-        `Character '${character.name}' needs itemized inventory. Use upgrade_inventory first.`
-      );
+      upgradeCharacterToItemized(character);
+      await ctx.sessions.save(session);
     }
 
     const inventory = character.inventory as CharacterInventory;

@@ -6,13 +6,9 @@
  */
 
 import { z } from "zod";
-import {
-  defineSharedTool,
-  type CharacterInventory,
-  createItemizedInventory,
-  hasItemizedInventory,
-} from "@mythxengine/types";
+import { defineSharedTool, hasItemizedInventory } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { upgradeCharacterToItemized } from "./helpers.js";
 
 /**
  * Input schema for upgrade_inventory
@@ -84,25 +80,13 @@ export const upgradeInventoryTool = defineSharedTool({
       throw new Error(`Character '${character.name}' already has itemized inventory`);
     }
 
-    // Create new itemized inventory
-    const inventory: CharacterInventory = createItemizedInventory({
-      gold: input.startingGold,
+    // Create new itemized inventory and assign it to the character
+    const inventory = upgradeCharacterToItemized(character, {
+      startingGold: input.startingGold,
       maxSlots: input.maxSlots,
       maxWeight: input.maxWeight,
+      preserveNarrative: input.preserveNarrative,
     });
-
-    // Optionally preserve narrative equipment for reference
-    if (input.preserveNarrative && character.equipment) {
-      inventory.narrative = {
-        weapons: [...character.equipment.weapons],
-        armor: character.equipment.armor,
-        armorValue: character.equipment.armorValue,
-        gear: [...character.equipment.gear],
-      };
-    }
-
-    // Assign inventory to character
-    character.inventory = inventory;
 
     // Save session
     await ctx.sessions.save(session);

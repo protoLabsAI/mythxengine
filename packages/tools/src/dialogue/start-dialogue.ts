@@ -85,17 +85,21 @@ export const startDialogueTool = defineSharedTool({
 
     if (session.worldPackId) {
       const rawPack = await ctx.worldPacks.get(session.worldPackId);
+      // World pack collections are records keyed by id (see WorldContentPackSchema)
       const worldPack = rawPack as {
-        npcs?: Array<{
-          id: string;
-          name: string;
-          narrativeRole?: string;
-          dialogueHints?: string[];
-          images?: { portrait?: { url?: string } };
-        }>;
+        npcs?: Record<
+          string,
+          {
+            id: string;
+            name: string;
+            narrativeRole?: string;
+            dialogueHints?: string[];
+            images?: { portrait?: { url?: string } };
+          }
+        >;
       } | null;
       if (worldPack) {
-        const npc = (worldPack.npcs ?? []).find((n) => n.id === input.npcId);
+        const npc = Object.values(worldPack.npcs ?? {}).find((n) => n.id === input.npcId);
         if (npc) {
           npcName = npc.name;
           narrativeRole = npc.narrativeRole;
