@@ -1,0 +1,134 @@
+/**
+ * Frame push interrupt — the deterministic half of the FitD push.
+ *
+ * When a turn's resolution lands with `pushAvailable: true`, the play
+ * surface offers the push overlay. Choosing PUSH calls this — no LLM
+ * in the loop: it runs the `push_roll` shared tool directly against
+ * the persisted resolution's roll, upgrades the stored frame's
+ * resolution (tier, total, margin, summary), records what the push
+ * cost, and returns the updated frame. The next GM turn sees the
+ * upgraded resolution via frame-history memory replay.
+ *
+ * One push per roll: `pushed` set (or `pushAvailable` false) → 409.
+ */
+
+import { pushRollTool, PushRollInputSchema, type PushRollEnvelope } from "@mythxengine/tools";
+import type { GameFrame, ToolContext } from "@mythxengine/types";
+import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
+
+/** Error with the HTTP status the route should surface. */
+export class FramePushError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = "FramePushError";
+  }
+}
+
+/**
+ * Apply a push to the session's last played frame.
+ *
+ * @param sessionId - Session whose lastFrame resolution is pushed
+ * @param ctxOverride - Test seam; production uses the sqlite context
+ */
+export async function runFramePush(
+  sessionId: string,
+  ctxOverride?: ToolContext
+): Promise<GameFrame> {
+  const ctx = ctxOverride ?? { ...createSqliteToolContext(), sessionId };
+
+  const session = await ctx.sessions.get(sessionId);
+  if (!session) {
+    throw new FramePushError(`Session not found: ${sessionId}`, 404);
+  }
+
+  const worldState = (session.worldState ?? {}) as Record<string, unknown>;
+  const lastFrame = worldState.lastFrame as GameFrame | undefined;
+  const resolution = lastFrame?.resolution;
+
+  if (!lastFrame || !resolution) {
+    throw new FramePushError("No resolution on the current frame to push", 409);
+  }
+  if (resolution.pushed) {
+    throw new FramePushError("This roll was already pushed", 409);
+  }
+  if (!resolution.pushAvailable) {
+    throw new FramePushError("This resolution cannot be pushed", 409);
+  }
+  if (!resolution.actorId) {
+    throw new FramePushError("Resolution has no actor to push for", 409);
+  }
+  if (typeof resolution.roll.margin !== "number") {
+    throw new FramePushError("Resolution carries no margin to push against", 409);
+  }
+
+  const envelope = (await pushRollTool.handler(
+    PushRollInputSchema.parse({
+      sessionId,
+      characterId: resolution.actorId,
+      originalRoll: resolution.roll.total,
+      originalMargin: resolution.roll.margin,
+    }),
+    ctx
+  )) as PushRollEnvelope;
+
+  // push_roll mutated and saved the session (stress, RNG, trauma).
+  // Re-read so the frame update lands on the post-push state.
+  const fresh = await ctx.sessions.get(sessionId);
+  if (!fresh) {
+    throw new FramePushError(`Session disappeared during push: ${sessionId}`, 404);
+  }
+
+  const upgradedTier = envelope.result.newOutcome;
+  const upgraded: GameFrame = {
+    ...lastFrame,
+    resolution: {
+      ...resolution,
+      tier: upgradedTier,
+      summary: envelope.summary,
+      roll: {
+        ...resolution.roll,
+        total: envelope.result.newTotal,
+        margin: envelope.result.newMargin,
+      },
+      // The partial/failure GM moves no longer apply once the push
+      // clears the roll into success.
+      gmMoves:
+        upgradedTier === "success" || upgradedTier === "critical_success" ? [] : resolution.gmMoves,
+      pushAvailable: false,
+      pushed: {
+        bonus: envelope.result.bonus,
+        stressCost: envelope.state_delta.stress.cost,
+        traumaGained: envelope.state_delta.trauma_gained?.name,
+      },
+    },
+    // The party HUD must show the spent stress (and any trauma) now,
+    // not on the next projection.
+    party: lastFrame.party.map((member) => {
+      if (member.id !== resolution.actorId) return member;
+      const actor = fresh.characters[resolution.actorId!];
+      if (!actor) return member;
+      return {
+        ...member,
+        stress: actor.stress
+          ? { current: actor.stress.current, max: actor.stress.max }
+          : member.stress,
+        trauma: actor.trauma ?? member.trauma,
+      };
+    }),
+  };
+
+  const freshWorld = (fresh.worldState ?? {}) as Record<string, unknown>;
+  const history = Array.isArray(freshWorld.frameHistory)
+    ? (freshWorld.frameHistory as GameFrame[])
+    : [];
+  // Replace the stored copy of this frame (it is always the newest
+  // history entry — pushes only apply to the live frame).
+  const frameHistory = history.map((f) => (f.id === upgraded.id ? upgraded : f));
+  fresh.worldState = { ...freshWorld, lastFrame: upgraded, frameHistory };
+  await ctx.sessions.save(fresh);
+
+  return upgraded;
+}

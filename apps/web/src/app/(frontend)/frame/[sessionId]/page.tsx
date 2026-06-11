@@ -23,7 +23,7 @@
 import React from "react";
 import { useParams } from "next/navigation";
 import type { GameFrame } from "@mythxengine/types";
-import { TerminalFrame } from "@/components/frame";
+import { PushOverlay, TerminalFrame } from "@/components/frame";
 import type { FrameTurnNav, ParserSubmission } from "@/components/frame";
 import { EventBusProvider, useEventListener } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
@@ -204,6 +204,53 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     [frame, submitTurn]
   );
 
+  // ── Push interrupt ──────────────────────────────────────────────────
+  // The live frame's resolution may carry a push offer. Accepting just
+  // dismisses for this frame id; pushing POSTs the deterministic
+  // /frame/push endpoint and swaps in the upgraded frame (no LLM, no
+  // new narration — instantNarration keeps the prose from retyping).
+  const [pushBusy, setPushBusy] = React.useState(false);
+  const [pushDismissedFor, setPushDismissedFor] = React.useState<string | null>(null);
+
+  const pushActor =
+    frame?.resolution?.pushAvailable && frame.resolution.actorId
+      ? frame.party.find((m) => m.id === frame.resolution?.actorId)
+      : undefined;
+  const showPushOverlay = Boolean(
+    frame &&
+    !busy &&
+    pushActor &&
+    frame.resolution &&
+    !frame.resolution.pushed &&
+    typeof frame.resolution.roll.margin === "number" &&
+    pushDismissedFor !== frame.id
+  );
+
+  const onPush = React.useCallback(async () => {
+    if (!sessionId || !frame || pushBusy) return;
+    setPushBusy(true);
+    setError(null);
+    try {
+      const r = await fetch(`/api/sessions/${sessionId}/frame/push`, { method: "POST" });
+      const d = (await r.json()) as { frame?: GameFrame; error?: string };
+      if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
+      const next = d.frame;
+      setInstantNarration(true);
+      setFrame(next);
+      setHistory((h) => h.map((f) => (f.id === next.id ? next : f)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      // Don't re-offer a push that failed server-side validation.
+      setPushDismissedFor(frame.id);
+    } finally {
+      setPushBusy(false);
+    }
+  }, [sessionId, frame, pushBusy]);
+
+  const onAcceptOutcome = React.useCallback(() => {
+    if (frame) setPushDismissedFor(frame.id);
+  }, [frame]);
+
   // ── Turn-history navigation ─────────────────────────────────────────
   // Past frames are strictly older than the live one (the live frame is
   // ALSO the last history entry once a turn has played — filtering by
@@ -248,7 +295,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   return (
     <main className="flex h-screen w-screen items-center justify-center bg-black">
-      <div className="h-[768px] w-[1024px] max-h-screen max-w-screen">
+      <div className="relative h-[768px] w-[1024px] max-h-screen max-w-screen">
         {viewedFrame ? (
           <TerminalFrame
             frame={viewedFrame}
@@ -270,6 +317,15 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           <div className="flex h-full items-center justify-center font-pixel text-[10px] tracking-widest text-[var(--accent)]">
             {error ? `ERROR: ${error}` : "◆ LOADING FRAME ◆"}
           </div>
+        )}
+        {showPushOverlay && !viewingPast && frame?.resolution && pushActor && (
+          <PushOverlay
+            resolution={frame.resolution}
+            actor={pushActor}
+            onPush={() => void onPush()}
+            onAccept={onAcceptOutcome}
+            busy={pushBusy}
+          />
         )}
         {error && frame && (
           <div className="absolute bottom-2 left-2 border-pixel border-[var(--error)] bg-black/80 px-3 py-1 font-pixel text-[9px] text-[var(--error)]">

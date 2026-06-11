@@ -86,6 +86,8 @@ export type RollTestInput = z.infer<typeof RollTestInputSchema>;
  */
 export interface RollTestResult {
   character: string;
+  /** Resolved character id — lets consumers (e.g. the frame's push interrupt) act on the roller without name matching. */
+  characterId: string;
   skill: string | null;
   ability: string;
   difficulty: number;
@@ -354,6 +356,7 @@ export const rollTestTool = defineSharedTool({
 
     const innerResult: RollTestResult = {
       character: character.name,
+      characterId: character.id,
       skill: result.skill || null,
       ability: result.ability,
       difficulty: result.difficulty,

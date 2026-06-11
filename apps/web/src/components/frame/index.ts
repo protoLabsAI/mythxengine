@@ -6,6 +6,7 @@
 
 export { TerminalFrame, type TerminalFrameProps, type FrameTurnNav } from "./TerminalFrame";
 export { OutcomeCard } from "./OutcomeCard";
+export { PushOverlay, type PushOverlayProps } from "./PushOverlay";
 export { ParserInput, type ParserSubmission } from "./ParserInput";
 export { PartyPanel } from "./PartyPanel";
 export { WorldPanel } from "./WorldPanel";
