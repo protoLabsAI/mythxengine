@@ -170,6 +170,9 @@ export function projectGameFrame(sessionId: string, opts?: { turn?: number }): G
       frame.id = last.id;
       frame.turn = last.turn;
       frame.narration = last.narration;
+      // The resolution beat survives a refresh — the outcome card (and
+      // a still-open push offer) must not vanish between turns.
+      frame.resolution = last.resolution;
       frame.hints = last.hints;
       frame.actions = last.actions;
       frame.allowFreeText = last.allowFreeText;
