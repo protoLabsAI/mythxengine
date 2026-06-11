@@ -4,7 +4,12 @@
  * Common utility functions used across inventory tools.
  */
 
-import type { CharacterInventory, EquipmentSlot } from "@mythxengine/types";
+import {
+  createItemizedInventory,
+  type Character,
+  type CharacterInventory,
+  type EquipmentSlot,
+} from "@mythxengine/types";
 
 /**
  * All equipment slots in canonical order
@@ -19,6 +24,48 @@ export const EQUIPMENT_SLOTS: EquipmentSlot[] = [
   "accessory1",
   "accessory2",
 ];
+
+/**
+ * Options for upgrading a character to itemized inventory mode
+ */
+export interface UpgradeToItemizedOptions {
+  startingGold?: number;
+  maxSlots?: number;
+  maxWeight?: number;
+  /** Keep narrative equipment as reference (stored in narrative field). Default true. */
+  preserveNarrative?: boolean;
+}
+
+/**
+ * Upgrade a character from narrative to itemized inventory mode, in place.
+ *
+ * Shared by the `upgrade_inventory` tool and by shop tools that
+ * auto-upgrade on first use. The caller is responsible for persisting
+ * the session afterwards.
+ */
+export function upgradeCharacterToItemized(
+  character: Character,
+  options: UpgradeToItemizedOptions = {}
+): CharacterInventory {
+  const inventory = createItemizedInventory({
+    gold: options.startingGold ?? 0,
+    maxSlots: options.maxSlots ?? 20,
+    maxWeight: options.maxWeight ?? 100,
+  });
+
+  // Optionally preserve narrative equipment for reference
+  if ((options.preserveNarrative ?? true) && character.equipment) {
+    inventory.narrative = {
+      weapons: [...character.equipment.weapons],
+      armor: character.equipment.armor,
+      armorValue: character.equipment.armorValue,
+      gear: [...character.equipment.gear],
+    };
+  }
+
+  character.inventory = inventory;
+  return inventory;
+}
 
 /**
  * Find the slot where an item is equipped by iterating inventory.equipped keys.
