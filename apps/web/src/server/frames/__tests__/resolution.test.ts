@@ -1,0 +1,133 @@
+/**
+ * resolutionOf tests — projecting the turn's roll_test / attack
+ * envelope onto GameFrame.resolution (frame-feel-report §(b)2). The
+ * envelope already carries the whole beat (tier, GM moves, clock
+ * ticks, push gate); these verify the projection is faithful and
+ * defensive about errored tool outputs (#549).
+ */
+
+import { describe, it, expect } from "vitest";
+import { resolutionOf, type ToolResultLike } from "../executor";
+
+function rollTestEnvelope(overrides: Record<string, unknown> = {}) {
+  return {
+    status: "ok",
+    outcome: "failure",
+    summary: "Marlowe failed at WIT (hard, controlled)",
+    result: {
+      character: "Marlowe",
+      skill: null,
+      ability: "WIT",
+      difficulty: 14,
+      roll: { natural: 4, total: 8 },
+      margin: -6,
+      position: "controlled",
+      effectLevel: "great",
+    },
+    state_delta: {
+      rng_advanced: true,
+      push_available: true,
+      clocks_ticked: [
+        {
+          clockId: "clock:ledger-discovery",
+          clockName: "The Leak Spreads",
+          previousStage: 1,
+          currentStage: 2,
+          totalStages: 3,
+          reachedDoom: false,
+          narrative: "The Police Precinct 3 holding cells are full. Trust is gone.",
+        },
+      ],
+    },
+    suggested_next: {
+      gm_moves: ["show_signs_of_doom", "offer_hard_bargain"],
+    },
+    ...overrides,
+  };
+}
+
+describe("resolutionOf", () => {
+  it("projects a roll_test envelope: tier, stakes, GM moves, clock ticks, push gate", () => {
+    const results: ToolResultLike[] = [{ toolName: "roll_test", output: rollTestEnvelope() }];
+
+    const res = resolutionOf(results);
+
+    expect(res).toBeDefined();
+    expect(res?.tier).toBe("failure");
+    expect(res?.summary).toContain("Marlowe");
+    expect(res?.testLabel).toBe("WIT · DC 14");
+    expect(res?.roll).toEqual({ natural: 4, total: 8, margin: -6 });
+    expect(res?.position).toBe("controlled");
+    expect(res?.effect).toBe("great");
+    expect(res?.pushAvailable).toBe(true);
+    expect(res?.gmMoves.map((m) => m.id)).toEqual(["show_signs_of_doom", "offer_hard_bargain"]);
+    expect(res?.gmMoves[1].label).toBe("OFFER HARD BARGAIN");
+    expect(res?.gmMoves[1].description).toMatch(/cost/i);
+    expect(res?.clocksTicked).toHaveLength(1);
+    expect(res?.clocksTicked[0]).toMatchObject({
+      clockId: "clock:ledger-discovery",
+      name: "The Leak Spreads",
+      previousStage: 1,
+      currentStage: 2,
+      totalStages: 3,
+      reachedDoom: false,
+    });
+  });
+
+  it("projects an attack envelope with a weapon-vs-defender label and no margin", () => {
+    const results: ToolResultLike[] = [
+      {
+        toolName: "attack",
+        output: {
+          status: "ok",
+          outcome: "partial",
+          summary: "Marlowe grazed Enforcer with Iron Knife",
+          result: {
+            attacker: "Marlowe",
+            defender: "Enforcer",
+            weapon: "Iron Knife",
+            roll: { natural: 11, total: 14 },
+            position: "risky",
+            effectLevel: "standard",
+          },
+          state_delta: { rng_advanced: true, hp_delta: -2, defender_defeated: false },
+          suggested_next: { gm_moves: ["inflict_harm"] },
+        },
+      },
+    ];
+
+    const res = resolutionOf(results);
+
+    expect(res?.tier).toBe("partial");
+    expect(res?.testLabel).toBe("Iron Knife vs Enforcer");
+    expect(res?.roll.margin).toBeUndefined();
+    expect(res?.pushAvailable).toBe(false);
+  });
+
+  it("uses the LAST resolution of the turn", () => {
+    const results: ToolResultLike[] = [
+      { toolName: "roll_test", output: rollTestEnvelope({ outcome: "failure" }) },
+      { toolName: "add_note", output: { ok: true } },
+      { toolName: "roll_test", output: rollTestEnvelope({ outcome: "success" }) },
+    ];
+
+    expect(resolutionOf(results)?.tier).toBe("success");
+  });
+
+  it("skips errored/malformed envelopes and falls back to an earlier valid one", () => {
+    const results: ToolResultLike[] = [
+      { toolName: "roll_test", output: rollTestEnvelope() },
+      { toolName: "roll_test", output: { error: "Character not found: kez" } },
+    ];
+
+    expect(resolutionOf(results)?.tier).toBe("failure");
+  });
+
+  it("returns undefined when the turn rolled no dice", () => {
+    const results: ToolResultLike[] = [
+      { toolName: "start_dialogue", output: { npcName: "Bookkeeper" } },
+    ];
+
+    expect(resolutionOf(results)).toBeUndefined();
+  });
+});
