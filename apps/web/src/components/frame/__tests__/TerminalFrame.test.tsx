@@ -26,7 +26,6 @@ const baseFrame: GameFrame = {
   narration: "The fog rolls in off the harbor as the enforcers close ranks.",
   party: [],
   clocks: [],
-  time: null,
   actions: [],
   allowFreeText: true,
   hints: [],
