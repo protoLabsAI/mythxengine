@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-06-10** — the setup-wizard/settings proposal here shipped as the Connections work. Superseded by `docs/llm-connections-architecture.md` + `docs/llm-connections-redesign.md`. Note: issue #554 drops the Claude-subscription connection kind (OpenAI-compatible only).
+
 # Onboarding + LLM Config Audit
 
 > **Audit date:** 2026-05-01

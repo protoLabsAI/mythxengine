@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-06-10** — historical fix note; the storage split it describes was resolved long ago (shared SQLite-backed tool context is the norm). Kept for history only.
+
 # Agent Storage Integration Fix
 
 ## Problem
@@ -66,6 +68,7 @@ Created **HTTP-based storage adapter** (`apps/agent/src/http-storage.ts`) that:
 ## Testing
 
 1. **Restart the LangGraph agent server:**
+
    ```bash
    cd /home/josh/dev/mythxengine/apps/agent
    pnpm run dev
@@ -83,6 +86,7 @@ Created **HTTP-based storage adapter** (`apps/agent/src/http-storage.ts`) that:
 ## Verified Data
 
 MongoDB has the correct data:
+
 - Session ID: `a934df34-6c04-44b6-86d1-e3baf8790735`
 - World Pack ID: `a4d8c7c9-48cd-4ec3-bfb6-93826374d710`
 - Characters:
