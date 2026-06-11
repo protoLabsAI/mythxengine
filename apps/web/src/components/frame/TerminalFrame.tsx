@@ -39,6 +39,17 @@ export interface TerminalFrameProps {
   onSubmit?: (submission: ParserSubmission) => void;
   /** Disables input while a turn is resolving. */
   busy?: boolean;
+  /**
+   * Live narration streamed from the in-flight turn. When non-empty it
+   * renders in place of the current frame's typewriter narration (the
+   * GM-thinking pulse shows only until the first delta arrives).
+   */
+  streamingText?: string;
+  /**
+   * Reveal the narration instantly instead of typing it out — set when
+   * the player already read the text while it streamed.
+   */
+  instantNarration?: boolean;
   className?: string;
 }
 
@@ -76,9 +87,14 @@ export function TerminalFrame({
   onSelectRestOption,
   onSubmit,
   busy = false,
+  streamingText,
+  instantNarration = false,
   className,
 }: TerminalFrameProps) {
-  const tw = useTypewriter(frame.narration, 4);
+  const tw = useTypewriter(frame.narration, 4, !instantNarration);
+  // Streaming replaces the typewriter only once prose actually arrives —
+  // until the first delta the previous frame stays up with the pulse line.
+  const streaming = (streamingText ?? "").length > 0;
 
   return (
     <div className={`flex h-full w-full gap-2 bg-[var(--background)] p-2 ${className ?? ""}`}>
@@ -93,20 +109,28 @@ export function TerminalFrame({
           <div className="flex h-full flex-col gap-3 overflow-y-auto font-mono" onClick={tw.skip}>
             <div>
               <SceneInset image={frame.image} location={frame.location} />
-              <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
-                <span className="text-[var(--primary)]">TURN {frame.turn} ▸ </span>
-                {tw.visible}
-                {!tw.done && <span className="animate-pulse">▌</span>}
-              </p>
+              {streaming ? (
+                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
+                  <span className="text-[var(--primary)]">TURN {frame.turn + 1} ▸ </span>
+                  {streamingText}
+                  <span className="animate-pulse">▌</span>
+                </p>
+              ) : (
+                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
+                  <span className="text-[var(--primary)]">TURN {frame.turn} ▸ </span>
+                  {tw.visible}
+                  {!tw.done && <span className="animate-pulse">▌</span>}
+                </p>
+              )}
             </div>
-            {tw.done && frame.hints.length > 0 && (
+            {!streaming && tw.done && frame.hints.length > 0 && (
               <ul className="text-[12px] text-[var(--info)]">
                 {frame.hints.map((h) => (
                   <li key={h}>· {h}</li>
                 ))}
               </ul>
             )}
-            {tw.done && frame.sceneType === "combat" && frame.combat && (
+            {!streaming && tw.done && frame.sceneType === "combat" && frame.combat && (
               <div style={{ clear: "both" }}>
                 <CombatBand
                   combat={frame.combat}
@@ -115,7 +139,7 @@ export function TerminalFrame({
                 />
               </div>
             )}
-            {tw.done && frame.sceneType === "dialogue" && frame.dialogue && (
+            {!streaming && tw.done && frame.sceneType === "dialogue" && frame.dialogue && (
               <div style={{ clear: "both" }}>
                 <DialogueBand
                   dialogue={frame.dialogue}
@@ -124,7 +148,7 @@ export function TerminalFrame({
                 />
               </div>
             )}
-            {tw.done && frame.sceneType === "shop" && frame.shop && (
+            {!streaming && tw.done && frame.sceneType === "shop" && frame.shop && (
               <div style={{ clear: "both" }}>
                 <ShopBand
                   shop={frame.shop}
@@ -133,7 +157,7 @@ export function TerminalFrame({
                 />
               </div>
             )}
-            {tw.done && frame.sceneType === "rest" && frame.rest && (
+            {!streaming && tw.done && frame.sceneType === "rest" && frame.rest && (
               <div style={{ clear: "both" }}>
                 <RestBand
                   rest={frame.rest}
@@ -142,7 +166,7 @@ export function TerminalFrame({
                 />
               </div>
             )}
-            {busy && (
+            {busy && !streaming && (
               <div
                 className="mt-auto animate-pulse font-pixel text-[9px] tracking-widest text-[var(--accent)]"
                 style={{ clear: "both" }}
