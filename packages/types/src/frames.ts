@@ -51,6 +51,25 @@ export type FrameImage = z.infer<typeof FrameImageSchema>;
 // ============================================================================
 
 /**
+ * Pre-roll stakes on a suggested action — position/effect framed
+ * BEFORE the dice (feel-report §(b)1: "the desperate framing before
+ * the roll is what made the failure fair"). The action bar renders
+ * these as chips; `hint` stays the free-form fallback for actions
+ * without structured stakes.
+ */
+export const ActionStakesSchema = z.object({
+  position: z.enum(["controlled", "risky", "desperate"]),
+  effect: z.enum(["limited", "standard", "great"]),
+  /** Ability tested, e.g. "WIT". */
+  ability: z.string().optional(),
+  /** Skill applied, e.g. "stealth". */
+  skill: z.string().optional(),
+  /** Difficulty as display text — a level name ("hard") or DC. */
+  difficulty: z.string().optional(),
+});
+export type ActionStakes = z.infer<typeof ActionStakesSchema>;
+
+/**
  * GM-curated affordances for this frame. `kind` mirrors the game-loop
  * protocol's PlayerActionCategory so dispatch stays one switch.
  */
@@ -60,6 +79,8 @@ export const SuggestedActionSchema = z.object({
   kind: z.enum(["move", "attack", "dialogue_choice", "use_item", "rest", "custom"]),
   /** Short mechanical context, e.g. "Kez — Finesse, risky". */
   hint: z.string().optional(),
+  /** Structured stakes — preferred over `hint` when present. */
+  stakes: ActionStakesSchema.optional(),
   disabled: z.boolean().default(false),
 });
 export type SuggestedAction = z.infer<typeof SuggestedActionSchema>;

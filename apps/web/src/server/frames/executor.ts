@@ -194,10 +194,29 @@ export function resolutionOf(results: ToolResultLike[]): FrameResolution | undef
 }
 
 const COMBAT_ACTIONS: GameFrame["actions"] = [
-  { id: "attack", label: "Attack", kind: "attack", hint: "Pick a target", disabled: false },
-  { id: "defend", label: "Defend", kind: "custom", disabled: false },
+  {
+    id: "attack",
+    label: "Attack",
+    kind: "attack",
+    hint: "Pick a target",
+    stakes: { position: "risky", effect: "standard" },
+    disabled: false,
+  },
+  {
+    id: "defend",
+    label: "Defend",
+    kind: "custom",
+    stakes: { position: "controlled", effect: "limited" },
+    disabled: false,
+  },
   { id: "item", label: "Item", kind: "use_item", disabled: false },
-  { id: "flee", label: "Flee", kind: "move", hint: "Desperate", disabled: false },
+  {
+    id: "flee",
+    label: "Flee",
+    kind: "move",
+    stakes: { position: "desperate", effect: "limited" },
+    disabled: false,
+  },
 ];
 
 /**
