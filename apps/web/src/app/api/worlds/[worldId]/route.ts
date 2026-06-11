@@ -21,7 +21,7 @@ const DELETE_PREVIEW_SESSIONS = 25;
  * branch, session DELETE, pack DELETE — runs inside a single sqlite
  * transaction. This closes the TOCTOU window where a session could be
  * created between the pre-flight check and the deletes, leaving an
- * orphan after the pack vanished. better-sqlite3's `db.transaction()`
+ * orphan after the pack vanished. The sqlite driver's `db.transaction()`
  * is synchronous, so the whole branch executes atomically against
  * concurrent writers.
  *

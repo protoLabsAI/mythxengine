@@ -3,15 +3,14 @@
  * and the pack-derived quota model.
  *
  * Exercises the helper against a real in-memory SQLite database via
- * the bun:sqlite → better-sqlite3 shim configured in
- * apps/web/vitest.config.ts. No mocking of storage queries — we want
+ * the runtime-adaptive driver in @mythxengine/storage. No mocking of storage queries — we want
  * to catch counter-update bugs end-to-end.
  *
  * @vitest-environment node
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { Database } from "bun:sqlite";
+import { createDatabase, type Database } from "@mythxengine/storage";
 import type { NextRequest } from "next/server";
 import type { LicensePayload } from "@mythxengine/license-kit";
 import { generateKeypair, signLicense } from "@mythxengine/license-kit/sign";
@@ -41,7 +40,7 @@ beforeEach(async () => {
   vi.stubEnv("NEXT_PUBLIC_LICENSE_PUBLIC_KEY", publicKey);
   __resetServerGateCacheForTests();
 
-  db = new Database(":memory:");
+  db = createDatabase(":memory:");
   initializeSchema(db);
 });
 

@@ -18,7 +18,7 @@
  * Spec: docs/license-system-spec.md §6.
  */
 
-import type { Database } from "bun:sqlite";
+import type { Database } from "../sqlite/connection.js";
 
 /**
  * How many alive packs were created against this gate's free-tier

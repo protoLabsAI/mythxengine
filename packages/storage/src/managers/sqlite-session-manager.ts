@@ -5,7 +5,7 @@
  * Same in-memory cache pattern as FileSessionManager.
  */
 
-import type { Database, Statement } from "bun:sqlite";
+import type { Database, Statement } from "../sqlite/connection.js";
 import type { SessionState, ISessionManager } from "@mythxengine/types";
 import { createEmptySession } from "@mythxengine/types";
 

@@ -23,7 +23,7 @@ import {
   ActManager,
   StoryPageManager,
 } from "@mythxengine/storage";
-import type { Database } from "bun:sqlite";
+import type { Database } from "@mythxengine/storage";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { getEventBus } from "../server/eventBus";
 import { DB_PATH, DATA_DIR } from "./data-paths";

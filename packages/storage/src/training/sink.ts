@@ -15,7 +15,7 @@
  * Spec: docs/finetuning-data-pipeline.md §3, §5.1, §6
  */
 
-import type { Database } from "bun:sqlite";
+import type { Database } from "../sqlite/connection.js";
 import { createHash } from "crypto";
 import {
   insertGameplayEvent,

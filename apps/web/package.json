@@ -63,13 +63,10 @@
   },
   "devDependencies": {
     "@serwist/next": "10.0.0-preview.14",
-    "@types/better-sqlite3": "^7.6.0",
-    "@types/bun": "latest",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^22",
-    "better-sqlite3": "^12.8.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",

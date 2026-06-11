@@ -2,7 +2,7 @@
  * ActManager tests — in-memory SQLite
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { Database } from "bun:sqlite";
+import { createDatabase, type Database } from "../sqlite/connection.js";
 import { initializeSchema } from "../sqlite/schema.js";
 import { ActManager } from "../managers/act-manager.js";
 
@@ -13,7 +13,7 @@ describe("ActManager", () => {
   let manager: ActManager;
 
   beforeEach(() => {
-    db = new Database(":memory:");
+    db = createDatabase(":memory:");
     initializeSchema(db);
     // Insert a minimal sessions row so FK constraints are satisfied
     db.prepare(

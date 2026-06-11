@@ -5,7 +5,7 @@
  * Called once on first connection via initializeSchema().
  */
 
-import type { Database } from "bun:sqlite";
+import type { Database } from "./connection.js";
 
 const SCHEMA_SQL = `
 -- Sessions: game session state

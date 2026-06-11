@@ -10,7 +10,7 @@
  * §3.5 for the resend flow.
  */
 
-import type { Database, Statement } from "bun:sqlite";
+import type { Database, Statement } from "../sqlite/connection.js";
 
 export interface LicenseRecord {
   /** Stable license UUID. */

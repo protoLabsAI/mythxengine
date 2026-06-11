@@ -11,7 +11,7 @@
 
 import type { EventBusProvider, BusEvent } from "../types";
 import type { SessionConnections } from "../../websocket/types";
-import type { Database } from "bun:sqlite";
+import type { Database } from "@mythxengine/storage";
 
 /**
  * Adapter lifecycle interface
