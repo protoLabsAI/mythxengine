@@ -82,13 +82,19 @@ export type FrameGMMove = z.infer<typeof FrameGMMoveSchema>;
 /**
  * A clock the resolution ticked. Stage numbers are 1-based ("stage N
  * of totalStages"), matching the clock tools' output convention.
+ *
+ * Hidden clocks (GM-state, `playerVisible: false`) arrive REDACTED:
+ * `hidden: true`, name is the redaction glyph, and stage numbers /
+ * narrative are absent — dread needs a channel ("▓▓▓▓▓ advances…")
+ * but the doom text stays GM-only.
  */
 export const FrameClockTickSchema = z.object({
   clockId: z.string(),
   name: z.string(),
-  previousStage: z.number(),
-  currentStage: z.number(),
-  totalStages: z.number(),
+  hidden: z.boolean().default(false),
+  previousStage: z.number().optional(),
+  currentStage: z.number().optional(),
+  totalStages: z.number().optional(),
   reachedDoom: z.boolean().default(false),
   /** Stage narrative — the dramatic line for the beat. */
   narrative: z.string().optional(),

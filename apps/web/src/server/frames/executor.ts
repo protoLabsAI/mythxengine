@@ -117,6 +117,7 @@ interface ResolutionEnvelopeLike {
       currentStage: number;
       totalStages: number;
       reachedDoom?: boolean;
+      playerVisible?: boolean;
       narrative?: string;
     }>;
   };
@@ -167,15 +168,23 @@ export function resolutionOf(results: ToolResultLike[]): FrameResolution | undef
         label: id.replace(/_/g, " ").toUpperCase(),
         description: GM_MOVE_DESCRIPTIONS[id],
       })),
-      clocksTicked: (env.state_delta?.clocks_ticked ?? []).map((c) => ({
-        clockId: c.clockId,
-        name: c.clockName,
-        previousStage: c.previousStage,
-        currentStage: c.currentStage,
-        totalStages: c.totalStages,
-        reachedDoom: c.reachedDoom ?? false,
-        narrative: c.narrative,
-      })),
+      // The frame is a player surface: hidden clocks tick REDACTED —
+      // an unnamed "something advances" beat. Name, stage numbers,
+      // doom flag, and narrative stay GM-only until reveal_clock.
+      clocksTicked: (env.state_delta?.clocks_ticked ?? []).map((c) =>
+        c.playerVisible === false
+          ? { clockId: c.clockId, name: "▓▓▓▓▓", hidden: true, reachedDoom: false }
+          : {
+              clockId: c.clockId,
+              name: c.clockName,
+              hidden: false,
+              previousStage: c.previousStage,
+              currentStage: c.currentStage,
+              totalStages: c.totalStages,
+              reachedDoom: c.reachedDoom ?? false,
+              narrative: c.narrative,
+            }
+      ),
       pushAvailable: env.state_delta?.push_available ?? false,
     };
   }

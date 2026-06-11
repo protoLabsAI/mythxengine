@@ -35,6 +35,7 @@ function rollTestEnvelope(overrides: Record<string, unknown> = {}) {
           currentStage: 2,
           totalStages: 3,
           reachedDoom: false,
+          playerVisible: true,
           narrative: "The Police Precinct 3 holding cells are full. Trust is gone.",
         },
       ],
@@ -67,11 +68,40 @@ describe("resolutionOf", () => {
     expect(res?.clocksTicked[0]).toMatchObject({
       clockId: "clock:ledger-discovery",
       name: "The Leak Spreads",
+      hidden: false,
       previousStage: 1,
       currentStage: 2,
       totalStages: 3,
       reachedDoom: false,
     });
+  });
+
+  it("REDACTS hidden-clock ticks: no name, stage numbers, doom, or narrative", () => {
+    const env = rollTestEnvelope();
+    (env.state_delta as { clocks_ticked: Array<Record<string, unknown>> }).clocks_ticked = [
+      {
+        clockId: "clock:secret",
+        clockName: "The Conspiracy Deepens",
+        previousStage: 2,
+        currentStage: 3,
+        totalStages: 3,
+        reachedDoom: true,
+        playerVisible: false,
+        narrative: "GM-only doom text that must never reach the player.",
+      },
+    ];
+    const results: ToolResultLike[] = [{ toolName: "roll_test", output: env }];
+
+    const tick = resolutionOf(results)?.clocksTicked[0];
+
+    expect(tick).toEqual({
+      clockId: "clock:secret",
+      name: "\u2593\u2593\u2593\u2593\u2593",
+      hidden: true,
+      reachedDoom: false,
+    });
+    expect(JSON.stringify(tick)).not.toContain("Conspiracy");
+    expect(JSON.stringify(tick)).not.toContain("doom text");
   });
 
   it("projects an attack envelope with a weapon-vs-defender label and no margin", () => {
