@@ -61,6 +61,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // typewriter on the frame that lands after a streamed turn.
   const [streamingText, setStreamingText] = React.useState("");
   const [instantNarration, setInstantNarration] = React.useState(false);
+  // Echo of the submitted action, shown dim in the terminal panel until
+  // the next frame swaps in (or the turn errors).
+  const [pendingPlayerLine, setPendingPlayerLine] = React.useState<string | null>(null);
   const streamedRef = React.useRef("");
   const turnTokenRef = React.useRef<string | null>(null);
   const busyRef = React.useRef(false);
@@ -92,9 +95,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     if (event.type === FrameStreamEventTypes.NARRATION_DELTA) {
       if (!isFrameNarrationDeltaPayload(event.payload)) return;
       if (event.payload.turnToken !== turnTokenRef.current) return;
-      streamedRef.current = event.payload.reset
-        ? event.payload.delta
-        : streamedRef.current + event.payload.delta;
+      // Append-only — the executor never rewinds streamed prose.
+      streamedRef.current += event.payload.delta;
       setStreamingText(streamedRef.current);
     }
     // FRAME_TURN_FINISHED needs no handling — the POST response is the
@@ -103,10 +105,13 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   useEventListener(frameChatChannel(sessionId), onStreamEvent);
 
   const submitTurn = React.useCallback(
-    async (text: string) => {
+    async (text: string, opts?: { echo?: boolean }) => {
       if (!sessionId || busy) return;
       setBusy(true);
       setError(null);
+      // Echo what the player actually typed/chose; synthetic prompts
+      // (the auto-run opening turn) pass echo: false.
+      setPendingPlayerLine(opts?.echo === false ? null : text);
       try {
         const r = await fetch(`/api/sessions/${sessionId}/frame/turn`, {
           method: "POST",
@@ -116,13 +121,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
         // Skip the typewriter when the player already read the prose live.
-        setInstantNarration(streamedRef.current.length > 0);
+        setInstantNarration(streamedRef.current.trim().length > 0);
         setFrame(d.frame);
         setTargetEnemyId(null);
         setChoiceId(null);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {
+        // Cleared on swap AND on error — the echo only lives while its
+        // turn is in flight.
+        setPendingPlayerLine(null);
         turnTokenRef.current = null;
         streamedRef.current = "";
         setStreamingText("");
@@ -140,7 +148,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     if (frame.turn === 0 && frame.narration === "") {
       introStartedRef.current = true;
       void submitTurn(
-        "Begin the session. Frame the opening scene: where the party is, what is happening around them, and end on a concrete hook they can act on."
+        "Begin the session. Frame the opening scene: where the party is, what is happening around them, and end on a concrete hook they can act on.",
+        { echo: false }
       );
     }
   }, [frame, submitTurn]);
@@ -179,6 +188,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
             frame={frame}
             busy={busy}
             streamingText={busy ? streamingText : undefined}
+            pendingPlayerLine={busy ? pendingPlayerLine : null}
             instantNarration={instantNarration}
             targetEnemyId={targetEnemyId}
             selectedChoiceId={choiceId}
