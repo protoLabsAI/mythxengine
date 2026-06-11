@@ -106,13 +106,6 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     stopWhen: stepCountIs(STEP_CAP),
   });
 
-  // Persist the turn counter (re-read: tools in the turn saved state).
-  const fresh = await ctx.sessions.get(sessionId);
-  if (fresh) {
-    fresh.worldState = { ...(fresh.worldState ?? {}), frameTurn: turn };
-    await ctx.sessions.save(fresh);
-  }
-
   // ── Merge turn artifacts onto the state projection ──────────────────
   const frame = projectGameFrame(sessionId, { turn });
   if (!frame) {
@@ -185,6 +178,14 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   frame.narration = result.text.trim() || "The moment passes in silence.";
   if (frame.sceneType === "combat" && frame.actions.length === 0) {
     frame.actions = COMBAT_ACTIONS;
+  }
+
+  // Persist counter + the played frame ONLY on success — failed turns
+  // must not burn turn numbers, and GET /frame must return this beat.
+  const fresh = await ctx.sessions.get(sessionId);
+  if (fresh) {
+    fresh.worldState = { ...(fresh.worldState ?? {}), frameTurn: turn, lastFrame: frame };
+    await ctx.sessions.save(fresh);
   }
 
   return frame;
