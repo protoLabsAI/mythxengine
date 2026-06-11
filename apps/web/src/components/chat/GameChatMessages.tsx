@@ -502,18 +502,18 @@ function renderServerDisplayTool(
       // currentStage) or a "doom" payload (clockRemoved). Render only the
       // common advanced case here — doom carries its own narrative the
       // agent prose handles.
-      const previousStage = output.previousStage as { index: number; name: string } | undefined;
+      const previousStage = output.previousStage as { stage: number; name: string } | undefined;
       const currentStage = output.currentStage as
-        | { index: number; name: string; description?: string; narrative?: string }
+        | { stage: number; name: string; description?: string; narrative?: string }
         | undefined;
       const stagesRemaining = output.stagesRemaining as number | undefined;
       if (!previousStage || !currentStage) return null;
-      const totalSegments = currentStage.index + 1 + (stagesRemaining ?? 0);
+      const totalSegments = currentStage.stage + (stagesRemaining ?? 0);
       return (
         <ClockTickCard
           clockName={currentStage.name}
-          previousFilled={previousStage.index + 1}
-          newFilled={currentStage.index + 1}
+          previousFilled={previousStage.stage}
+          newFilled={currentStage.stage}
           totalSegments={totalSegments}
           type="countdown"
           reason={currentStage.narrative ?? currentStage.description}

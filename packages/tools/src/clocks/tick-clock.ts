@@ -32,11 +32,13 @@ export type TickClockInput = z.infer<typeof TickClockInputSchema>;
 export interface TickClockOutput {
   message: string;
   previousStage?: {
-    index: number;
+    /** 1-based stage number (stage N of totalStages), matching get_active_clocks. */
+    stage: number;
     name: string;
   };
   currentStage?: {
-    index: number;
+    /** 1-based stage number (stage N of totalStages), matching get_active_clocks. */
+    stage: number;
     name: string;
     description: string;
     narrative?: string;
@@ -223,11 +225,11 @@ export const tickClockTool = defineSharedTool({
     return {
       message: `Clock '${clock.name}' advanced to stage ${clock.currentStage + 1}/${clock.totalStages}`,
       previousStage: {
-        index: previousStage,
+        stage: previousStage + 1,
         name: previousStageDef.name,
       },
       currentStage: {
-        index: clock.currentStage,
+        stage: clock.currentStage + 1,
         name: newStage.name,
         description: newStage.description,
         narrative: consequences.narrative,

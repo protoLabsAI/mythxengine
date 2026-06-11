@@ -15,7 +15,9 @@ import { emitGMEvent } from "../events/emitters.js";
 export interface ClockTickResult {
   clockId: string;
   clockName: string;
+  /** 1-based stage number before the tick (stage N of totalStages). */
   previousStage: number;
+  /** 1-based stage number after the tick, matching get_active_clocks. */
   currentStage: number;
   totalStages: number;
   stagesRemaining: number;
@@ -128,8 +130,8 @@ export function autoTickClocks(
       results.push({
         clockId: clock.clockId,
         clockName: clock.name,
-        previousStage,
-        currentStage: clock.totalStages - 1,
+        previousStage: previousStage + 1,
+        currentStage: clock.totalStages,
         totalStages: clock.totalStages,
         stagesRemaining: 0,
         reachedDoom: true,
@@ -180,8 +182,8 @@ export function autoTickClocks(
       results.push({
         clockId: clock.clockId,
         clockName: clock.name,
-        previousStage,
-        currentStage: clock.currentStage,
+        previousStage: previousStage + 1,
+        currentStage: clock.currentStage + 1,
         totalStages: clock.totalStages,
         stagesRemaining: clock.totalStages - clock.currentStage - 1,
         reachedDoom: false,

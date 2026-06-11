@@ -154,7 +154,11 @@ export interface ActiveClock {
   name: string;
   /** What the clock counts toward */
   doom: string;
-  /** Current stage index (0-based, null if not started) */
+  /**
+   * Current stage index (0-based). Internal state only — every tool
+   * OUTPUT reports 1-based stage numbers ("stage N of totalStages"),
+   * matching get_active_clocks and the CLOCK_TICKED event's `filled`.
+   */
   currentStage: number;
   /** When the clock was started */
   startedAt: GameTime;
