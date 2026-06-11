@@ -390,6 +390,10 @@ function buildActiveClock(
     currentStage: 0,
     startedAt: { ...gameTime },
     paused: false,
+    // Primed clocks are GM-state: revealing them all at session start
+    // spoils the threats. The GM reveals via `reveal_clock` when the
+    // fiction surfaces them.
+    playerVisible: false,
     totalStages: clock.stages.length,
     stages: clock.stages,
   };

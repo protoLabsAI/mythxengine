@@ -37,6 +37,8 @@ export interface GetActiveClocksOutput {
     currentStageName: string;
     stagesRemaining: number;
     paused: boolean;
+    /** false = hidden from players (GM-only); reveal via reveal_clock. */
+    playerVisible: boolean;
   }>;
 }
 
@@ -79,6 +81,7 @@ export const getActiveClocksTool = defineSharedTool({
         currentStageName: currentStageDef?.name || "Unknown",
         stagesRemaining: clock.totalStages - clock.currentStage - 1,
         paused: clock.paused,
+        playerVisible: clock.playerVisible,
       };
     });
 

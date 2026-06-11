@@ -102,6 +102,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "start_situation_clock",
     "tick_clock",
     "get_active_clocks",
+    "reveal_clock",
     // NPC relationships
     "get_relationship",
     "update_relationship",
@@ -160,6 +161,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "tick_clock",
     "get_active_clocks",
     "check_clock_triggers",
+    "reveal_clock",
     // Time
     "advance_time",
     // Images (battle art)
@@ -198,6 +200,8 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     // Leads (dialogue often reveals leads)
     "get_available_leads",
     "reveal_lead",
+    // Clocks (dialogue often reveals hidden threats/deadlines)
+    "reveal_clock",
     // Location pointer — see exploration phase comment.
     "set_party_location",
     // Images (NPC portrait)

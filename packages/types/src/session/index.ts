@@ -160,6 +160,12 @@ export interface ActiveClock {
   startedAt: GameTime;
   /** Is the clock paused? */
   paused: boolean;
+  /**
+   * Is the clock visible to players? Clocks are GM-state by default
+   * (false) — a clock becomes player-visible only when the fiction
+   * reveals it (via `reveal_clock` or `tick_clock` with `reveal`).
+   */
+  playerVisible: boolean;
   /** Total stages in this clock */
   totalStages: number;
   /** Copy of stage definitions for runtime */

@@ -150,7 +150,10 @@ export function projectGameFrame(sessionId: string, opts?: { turn?: number }): G
       : { url: null, status: "none" },
     narration: "",
     party: snapshot.characters,
-    clocks: snapshot.clocks,
+    // The frame is a player surface: hidden clocks (GM-state) stay
+    // off it until the GM calls `reveal_clock`. The full clock list
+    // remains on GameSnapshot for GM surfaces.
+    clocks: snapshot.clocks.filter((c) => c.playerVisible),
     time: snapshot.time,
     actions: [],
     allowFreeText: true,
