@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-06-10** — Claude-Desktop-era `/play` MCP command flow. Superseded by the web play surfaces: `docs/play-loop.md` (chat path) and `docs/frame-loop-design.md` (frame loop pivot).
+
 # RPG MCP: Play Command Flow Diagram
 
 Complete flow from `/play` through world building to gameplay.
@@ -767,14 +769,14 @@ With Deadline:
 
 ## Tool Reference by Phase
 
-| Phase | Key Tools |
-|-------|-----------|
-| **1: Session Selection** | `list_sessions`, `AskUserQuestion` |
-| **2a: Resume** | `get_session`, `get_time`, `list_characters`, `list_players`, `load_world_pack`, `search_notes` |
-| **2b: New Game** | `create_session`, `add_note`, `generate_world_seed`, `save_generation_result`, `assemble_world_pack`, `set_time` |
-| **3: Character** | `load_world_pack`, `create_character`, `AskUserQuestion` |
-| **3b: Party** | `create_player`, `assign_character`, `AskUserQuestion` |
-| **4: Gameplay** | `get_time`, `advance_time`, `roll_test`, `roll_dice`, `update_character`, `add_note`, `add_deadline` |
-| **Combat** | `start_combat`, `roll_initiative`, `attack`, `apply_damage`, `add_combat_condition`, `next_turn`, `end_combat` |
-| **Multi-Player** | `start_turns`, `get_current_turn`, `advance_turn`, `end_turns`, `submit_player_action`, `get_ai_player_context`, `submit_ai_player_action` |
-| **Subagents** | `Task(rpg:content-generator)`, `Task(rpg:ai-player)` |
+| Phase                    | Key Tools                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1: Session Selection** | `list_sessions`, `AskUserQuestion`                                                                                                         |
+| **2a: Resume**           | `get_session`, `get_time`, `list_characters`, `list_players`, `load_world_pack`, `search_notes`                                            |
+| **2b: New Game**         | `create_session`, `add_note`, `generate_world_seed`, `save_generation_result`, `assemble_world_pack`, `set_time`                           |
+| **3: Character**         | `load_world_pack`, `create_character`, `AskUserQuestion`                                                                                   |
+| **3b: Party**            | `create_player`, `assign_character`, `AskUserQuestion`                                                                                     |
+| **4: Gameplay**          | `get_time`, `advance_time`, `roll_test`, `roll_dice`, `update_character`, `add_note`, `add_deadline`                                       |
+| **Combat**               | `start_combat`, `roll_initiative`, `attack`, `apply_damage`, `add_combat_condition`, `next_turn`, `end_combat`                             |
+| **Multi-Player**         | `start_turns`, `get_current_turn`, `advance_turn`, `end_turns`, `submit_player_action`, `get_ai_player_context`, `submit_ai_player_action` |
+| **Subagents**            | `Task(rpg:content-generator)`, `Task(rpg:ai-player)`                                                                                       |

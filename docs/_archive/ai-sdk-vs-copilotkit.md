@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-06-10** — migration research that concluded: the CopilotKit → Vercel AI SDK migration shipped (the `/api/chat` path is AI SDK). Superseded by `docs/dev/langgraph/chat-architecture.md` for the current chat flow.
+
 # Vercel AI SDK vs CopilotKit: Migration Research
 
 **Document purpose**: Planning guide for migrating MythxEngine from CopilotKit + LangGraph to Vercel AI SDK.

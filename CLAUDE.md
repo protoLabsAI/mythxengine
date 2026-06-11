@@ -77,6 +77,44 @@ references unless `?force=true` is passed.
 See [docs/world-pack-crud-api.md](./docs/world-pack-crud-api.md) for the
 full endpoint map, error codes, and concurrency model.
 
+Session routes also include `DELETE /api/sessions/:id` (same operation
+as the `delete_session` tool, exposed for the frame surface and test
+harnesses; 404 on unknown id) and the frame-loop routes below.
+
+### Frame Loop (current play surface)
+
+The play surface pivoted (2026-06-10) from the chat-stream SoloView to a
+**frame loop**: one composed retro screen per turn instead of a scrolling
+transcript. Chat SoloView (`/solo/[sessionId]`) is legacy-pending-parity;
+new solo sessions route to `/frame/[sessionId]` when
+`NEXT_PUBLIC_FEATURE_FRAME_LOOP=true`.
+
+Pipeline:
+
+1. **Contract** — `GameFrame` in `packages/types/src/frames.ts`: scene
+   type (exploration/combat/dialogue/shop/rest), image slot
+   (pending/ready/none — narration never waits on art), narration,
+   per-scene band data, party HUD, clocks, suggested actions.
+2. **Projection** — `GET /api/sessions/:id/frame` projects persisted
+   session state into a GameFrame (`apps/web/src/server/frames/project.ts`).
+3. **Turn executor** — `POST /api/sessions/:id/frame/turn` runs one GM
+   turn via `runFrameTurn` (`apps/web/src/server/frames/executor.ts`):
+   runs the `onSessionStart` lifecycle hook, builds the full system
+   prompt (session snapshot + world summary), replays recent
+   `frameHistory` as conversation memory, streams narration deltas live
+   over the event bus (`stream-events.ts`, append-only), and returns the
+   complete next frame.
+4. **Page** — `/frame/[sessionId]` renders `TerminalFrame`
+   (`apps/web/src/components/frame/`, Terminal layout) with ◀▶
+   navigation through `GET .../frame/history` (last 100 frames).
+
+The executor currently duplicates much of `/api/chat`'s context
+assembly; extracting a shared `runGMTurn` so both paths converge is the
+planned merge direction — see
+[docs/frame-loop-audit.md](./docs/frame-loop-audit.md) for the gap
+analysis and [docs/frame-loop-design.md](./docs/frame-loop-design.md)
+for the presentation model.
+
 ## MCP Tools (116 tools)
 
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
@@ -95,7 +133,7 @@ full endpoint map, error codes, and concurrency model.
 
 ### Character Tools (5)
 
-- `create_character` - Create a new character
+- `create_character` - Create a new character (`id` optional — auto-slugged from name when omitted)
 - `get_character` - Get character details
 - `update_character` - Modify HP, conditions, flags, gear
 - `list_characters` - List all characters in session
@@ -108,11 +146,11 @@ full endpoint map, error codes, and concurrency model.
 - `list_sessions` - List all sessions
 - `add_note` - Add timestamped session note
 - `search_notes` - Search notes by keyword/tags
-- `delete_session` - Delete a session
+- `delete_session` - Delete a session (also exposed as `DELETE /api/sessions/:id` on the web surface)
 
 ### Combat Tools (8)
 
-- `start_combat` - Initialize combat with combatants
+- `start_combat` - Initialize combat with combatants (inline enemies need only `name`; id auto-slugged, hp/armor/abilities default)
 - `roll_initiative` - Roll initiative and set turn order
 - `attack` - Perform an attack
 - `apply_damage` - Apply damage directly
