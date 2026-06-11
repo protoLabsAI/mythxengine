@@ -1,0 +1,117 @@
+"use client";
+
+/**
+ * Outcome card — the resolution beat, staged above the narration
+ * (frame-feel-report §(b)2). One card per frame: tier banner in the
+ * five outcome colors, the diegetic summary, position/effect chips,
+ * the suggested GM move named as a label, and clock ticks as their
+ * own lines with the stage narrative. Naming the move is what teaches
+ * players the grammar — "that's the partial tax", not "GM is mean".
+ */
+
+import type { FrameResolution } from "@mythxengine/types";
+
+const TIER_LABEL: Record<FrameResolution["tier"], string> = {
+  critical_success: "CRITICAL SUCCESS",
+  success: "SUCCESS",
+  partial: "PARTIAL — YES, BUT…",
+  failure: "FAILURE",
+  critical_failure: "CRITICAL FAILURE",
+};
+
+/** Banner styles per tier: crit-gold / green / amber / red / black. */
+const TIER_STYLE: Record<FrameResolution["tier"], string> = {
+  critical_success: "border-[var(--warning)] bg-[var(--warning)] text-black",
+  success: "border-[var(--success)] bg-[var(--success)] text-black",
+  partial: "border-[var(--warning)] bg-[var(--surface)] text-[var(--warning)]",
+  failure: "border-[var(--error)] bg-[var(--surface)] text-[var(--error)]",
+  critical_failure: "border-[var(--error)] bg-black text-[var(--error)]",
+};
+
+const POSITION_STYLE: Record<FrameResolution["position"], string> = {
+  controlled: "border-[var(--success)] text-[var(--success)]",
+  risky: "border-[var(--warning)] text-[var(--warning)]",
+  desperate: "border-[var(--error)] text-[var(--error)]",
+};
+
+function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <span
+      className={`whitespace-nowrap border-pixel px-1.5 py-0.5 font-pixel text-[8px] uppercase ${className ?? ""}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
+  const { tier, summary, testLabel, roll, position, effect, gmMoves, clocksTicked } = resolution;
+  const showMoves =
+    (tier === "partial" || tier === "failure" || tier === "critical_failure") && gmMoves.length > 0;
+
+  return (
+    <div className="border-pixel border-[var(--foreground-muted)] bg-[var(--surface)]">
+      {/* Tier banner */}
+      <div
+        className={`flex items-center justify-between gap-2 border-b-pixel px-2 py-1 font-pixel text-[10px] tracking-widest ${TIER_STYLE[tier]}`}
+      >
+        <span>{TIER_LABEL[tier]}</span>
+        <span className="text-[8px] opacity-80">
+          {roll.natural === roll.total
+            ? `d20 ${roll.natural}`
+            : `d20 ${roll.natural} → ${roll.total}`}
+          {typeof roll.margin === "number" &&
+            ` · ${roll.margin >= 0 ? `+${roll.margin}` : roll.margin}`}
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-1.5 px-2 py-1.5">
+        {/* Stakes line: what was tested, at what risk, for what effect */}
+        <div className="flex flex-wrap items-center gap-1">
+          {testLabel && (
+            <Chip className="border-[var(--info)] text-[var(--info)]">{testLabel}</Chip>
+          )}
+          <Chip className={POSITION_STYLE[position]}>{position}</Chip>
+          <Chip className="border-[var(--foreground-muted)] text-[var(--foreground-muted)]">
+            {effect}
+          </Chip>
+        </div>
+
+        {/* Diegetic summary */}
+        {summary && <p className="text-[12px] leading-snug text-[var(--foreground)]">{summary}</p>}
+
+        {/* The GM move, named */}
+        {showMoves && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+              GM move:
+            </span>
+            {gmMoves.slice(0, 2).map((m) => (
+              <Chip key={m.id} className="border-[var(--accent)] text-[var(--accent)]">
+                {m.label}
+              </Chip>
+            ))}
+          </div>
+        )}
+
+        {/* Clock ticks — consequences the player caused, in the beat */}
+        {clocksTicked.map((c) => (
+          <div
+            key={c.clockId}
+            className={`border-l-2 pl-2 text-[11px] leading-snug ${
+              c.reachedDoom
+                ? "border-[var(--error)] text-[var(--error)]"
+                : "border-[var(--warning)] text-[var(--foreground)]"
+            }`}
+          >
+            <span className="font-pixel text-[8px] uppercase tracking-wider">
+              {c.reachedDoom ? "⏵ DOOM — " : "⏵ CLOCK — "}
+              {c.name} {c.reachedDoom ? "" : `${c.currentStage}/${c.totalStages}`}
+            </span>
+            {c.narrative && <span className="block opacity-90">{c.narrative}</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

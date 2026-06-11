@@ -23,7 +23,14 @@ import { streamText, stepCountIs, type ModelMessage } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
 import type { FrameSceneOutput } from "@mythxengine/tools";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
-import type { FrameDialogue, FrameRest, FrameShop, GameFrame } from "@mythxengine/types";
+import type {
+  FrameDialogue,
+  FrameResolution,
+  FrameRest,
+  FrameShop,
+  GameFrame,
+} from "@mythxengine/types";
+import { GM_MOVE_DESCRIPTIONS, type GMMove } from "@mythxengine/types";
 import { getEventBus, createEvent } from "../eventBus";
 import { getModel } from "../../lib/ai-provider";
 import { toAISDKTools } from "../../lib/tool-adapter";
@@ -66,7 +73,7 @@ export interface FrameTurnInput {
   text: string;
 }
 
-interface ToolResultLike {
+export interface ToolResultLike {
   toolName: string;
   output?: unknown;
   result?: unknown;
@@ -82,6 +89,95 @@ function outputOf<T>(results: ToolResultLike[], toolName: string): T | undefined
     if (results[i].toolName === toolName) {
       return (results[i].output ?? results[i].result) as T;
     }
+  }
+  return undefined;
+}
+
+/** Shared shape of the roll_test / attack envelope fields the frame needs. */
+interface ResolutionEnvelopeLike {
+  outcome?: FrameResolution["tier"];
+  summary?: string;
+  result?: {
+    skill?: string | null;
+    ability?: string;
+    difficulty?: number;
+    weapon?: string;
+    defender?: string;
+    margin?: number;
+    roll?: { natural?: number; total?: number };
+    position?: FrameResolution["position"];
+    effectLevel?: FrameResolution["effect"];
+  };
+  state_delta?: {
+    push_available?: boolean;
+    clocks_ticked?: Array<{
+      clockId: string;
+      clockName: string;
+      previousStage: number;
+      currentStage: number;
+      totalStages: number;
+      reachedDoom?: boolean;
+      narrative?: string;
+    }>;
+  };
+  suggested_next?: { gm_moves?: GMMove[] };
+}
+
+/**
+ * Project the turn's LAST roll_test / attack envelope onto the frame's
+ * resolution slot — the dice beat the outcome card stages (tier banner,
+ * named GM move, clock ticks). Returns undefined when the turn resolved
+ * without dice or the envelope is missing its core fields (errored tool
+ * outputs ride the results array too — see #549).
+ */
+export function resolutionOf(results: ToolResultLike[]): FrameResolution | undefined {
+  for (let i = results.length - 1; i >= 0; i--) {
+    const { toolName } = results[i];
+    if (toolName !== "roll_test" && toolName !== "attack") continue;
+
+    const env = (results[i].output ?? results[i].result) as ResolutionEnvelopeLike | undefined;
+    const roll = env?.result?.roll;
+    if (!env?.outcome || typeof roll?.natural !== "number" || typeof roll?.total !== "number") {
+      continue;
+    }
+
+    const testLabel =
+      toolName === "roll_test"
+        ? [
+            (env.result?.skill ?? env.result?.ability ?? "").toUpperCase(),
+            typeof env.result?.difficulty === "number" ? `DC ${env.result.difficulty}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        : [env.result?.weapon, env.result?.defender].filter(Boolean).join(" vs ") || undefined;
+
+    return {
+      tier: env.outcome,
+      summary: env.summary ?? "",
+      testLabel,
+      roll: {
+        natural: roll.natural,
+        total: roll.total,
+        margin: typeof env.result?.margin === "number" ? env.result.margin : undefined,
+      },
+      position: env.result?.position ?? "risky",
+      effect: env.result?.effectLevel ?? "standard",
+      gmMoves: (env.suggested_next?.gm_moves ?? []).map((id) => ({
+        id,
+        label: id.replace(/_/g, " ").toUpperCase(),
+        description: GM_MOVE_DESCRIPTIONS[id],
+      })),
+      clocksTicked: (env.state_delta?.clocks_ticked ?? []).map((c) => ({
+        clockId: c.clockId,
+        name: c.clockName,
+        previousStage: c.previousStage,
+        currentStage: c.currentStage,
+        totalStages: c.totalStages,
+        reachedDoom: c.reachedDoom ?? false,
+        narrative: c.narrative,
+      })),
+      pushAvailable: env.state_delta?.push_available ?? false,
+    };
   }
   return undefined;
 }
@@ -464,6 +560,11 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       };
       frame.rest = rest;
       frame.sceneType = "rest";
+    }
+
+    const resolution = resolutionOf(results);
+    if (resolution) {
+      frame.resolution = resolution;
     }
 
     frame.narration = narration || "The moment passes in silence.";

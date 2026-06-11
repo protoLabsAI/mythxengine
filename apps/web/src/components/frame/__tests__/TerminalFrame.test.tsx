@@ -130,3 +130,54 @@ describe("TerminalFrame", () => {
     expect(onPrev).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("TerminalFrame — outcome card", () => {
+  const resolvedFrame: GameFrame = {
+    ...baseFrame,
+    resolution: {
+      tier: "failure",
+      summary: "Marlowe failed at WIT (hard, controlled)",
+      testLabel: "WIT · DC 14",
+      roll: { natural: 4, total: 8, margin: -6 },
+      position: "controlled",
+      effect: "great",
+      gmMoves: [{ id: "offer_hard_bargain", label: "OFFER HARD BARGAIN" }],
+      clocksTicked: [
+        {
+          clockId: "clock:leak",
+          name: "The Leak Spreads",
+          previousStage: 1,
+          currentStage: 2,
+          totalStages: 3,
+          reachedDoom: false,
+          narrative: "Trust is gone.",
+        },
+      ],
+      pushAvailable: true,
+    },
+  };
+
+  it("stages the resolution beat: tier banner, stakes chips, GM move, clock tick", () => {
+    render(<TerminalFrame frame={resolvedFrame} instantNarration />);
+
+    expect(screen.getByText("FAILURE", { exact: true })).toBeDefined();
+    expect(screen.getByText("WIT · DC 14")).toBeDefined();
+    expect(screen.getByText("controlled")).toBeDefined();
+    expect(screen.getByText("OFFER HARD BARGAIN")).toBeDefined();
+    expect(screen.getByText(/The Leak Spreads 2\/3/)).toBeDefined();
+    expect(screen.getByText(/Trust is gone/)).toBeDefined();
+    // Narration still renders beneath the card.
+    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
+  });
+
+  it("hides the card while streaming and omits it for dice-less frames", () => {
+    const { unmount } = render(
+      <TerminalFrame frame={resolvedFrame} busy streamingText="The GM is typing" />
+    );
+    expect(screen.queryByText("FAILURE", { exact: true })).toBeNull();
+    unmount();
+
+    render(<TerminalFrame frame={baseFrame} instantNarration />);
+    expect(screen.queryByText("FAILURE", { exact: true })).toBeNull();
+  });
+});

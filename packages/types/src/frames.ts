@@ -65,6 +65,66 @@ export const SuggestedActionSchema = z.object({
 export type SuggestedAction = z.infer<typeof SuggestedActionSchema>;
 
 // ============================================================================
+// Resolution beat
+// ============================================================================
+
+/**
+ * A GM move suggested by a resolution envelope. `id` is the GMMove
+ * union value; `label` is display-ready ("OFFER HARD BARGAIN").
+ */
+export const FrameGMMoveSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  description: z.string().optional(),
+});
+export type FrameGMMove = z.infer<typeof FrameGMMoveSchema>;
+
+/**
+ * A clock the resolution ticked. Stage numbers are 1-based ("stage N
+ * of totalStages"), matching the clock tools' output convention.
+ */
+export const FrameClockTickSchema = z.object({
+  clockId: z.string(),
+  name: z.string(),
+  previousStage: z.number(),
+  currentStage: z.number(),
+  totalStages: z.number(),
+  reachedDoom: z.boolean().default(false),
+  /** Stage narrative — the dramatic line for the beat. */
+  narrative: z.string().optional(),
+});
+export type FrameClockTick = z.infer<typeof FrameClockTickSchema>;
+
+/**
+ * The resolution beat — a direct projection of the roll_test / attack
+ * envelope so the frame can stage the outcome (tier banner, named GM
+ * move, clock ticks) instead of mulching it into narration. The frame
+ * carries the LAST resolution of the turn; absent when the turn
+ * resolved without dice.
+ */
+export const FrameResolutionSchema = z.object({
+  tier: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+  /** Diegetic one-liner from the envelope. */
+  summary: z.string(),
+  /** What was attempted, for the card header (e.g. "WIT · DC 14" or "Iron Knife vs Enforcer"). */
+  testLabel: z.string().optional(),
+  roll: z.object({
+    natural: z.number(),
+    total: z.number(),
+    /** Roll total minus difficulty; absent for attacks (not exposed). */
+    margin: z.number().optional(),
+  }),
+  position: z.enum(["controlled", "risky", "desperate"]),
+  effect: z.enum(["limited", "standard", "great"]),
+  /** Suggested GM moves on partial/failure — first is the primary offer. */
+  gmMoves: z.array(FrameGMMoveSchema).default([]),
+  clocksTicked: z.array(FrameClockTickSchema).default([]),
+  /** FitD meta-currency gate: the roll can be pushed (2 stress, +1d6). */
+  pushAvailable: z.boolean().default(false),
+});
+export type FrameResolution = z.infer<typeof FrameResolutionSchema>;
+
+// ============================================================================
 // Scene-type bands
 // ============================================================================
 
@@ -166,6 +226,11 @@ export const GameFrameSchema = z.object({
   image: FrameImageSchema,
   /** The GM beat for this frame — prose, no tool chatter. */
   narration: z.string(),
+  /**
+   * The dice beat that produced this frame, when one happened —
+   * rendered as the outcome card above the narration.
+   */
+  resolution: FrameResolutionSchema.optional(),
   /**
    * The player intent that produced this frame — free text or a
    * suggested-action label. Persisted so the executor can replay

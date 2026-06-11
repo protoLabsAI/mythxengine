@@ -23,6 +23,7 @@ import { CombatBand } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
 import { RestBand } from "./bands/RestBand";
 import { ShopBand } from "./bands/ShopBand";
+import { OutcomeCard } from "./OutcomeCard";
 import { ParserInput, type ParserSubmission } from "./ParserInput";
 import { PartyPanel } from "./PartyPanel";
 import { useTypewriter } from "./useTypewriter";
@@ -178,6 +179,11 @@ export function TerminalFrame({
           className="min-h-0 flex-1"
         >
           <div className="flex h-full flex-col gap-3 overflow-y-auto font-mono" onClick={tw.skip}>
+            {!streaming && frame.resolution && (
+              <div style={{ clear: "both" }}>
+                <OutcomeCard resolution={frame.resolution} />
+              </div>
+            )}
             <div>
               <SceneInset image={frame.image} location={frame.location} />
               {streaming ? (
