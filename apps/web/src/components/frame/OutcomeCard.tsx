@@ -45,7 +45,8 @@ function Chip({ className, children }: { className?: string; children: React.Rea
 }
 
 export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
-  const { tier, summary, testLabel, roll, position, effect, gmMoves, clocksTicked } = resolution;
+  const { tier, summary, testLabel, roll, position, effect, gmMoves, clocksTicked, pushed } =
+    resolution;
   const showMoves =
     (tier === "partial" || tier === "failure" || tier === "critical_failure") && gmMoves.length > 0;
 
@@ -75,6 +76,16 @@ export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
           <Chip className="border-[var(--foreground-muted)] text-[var(--foreground-muted)]">
             {effect}
           </Chip>
+          {pushed && (
+            <Chip className="border-[var(--error)] text-[var(--error)]">
+              PUSHED +{pushed.bonus} · {pushed.stressCost} STRESS
+            </Chip>
+          )}
+          {pushed?.traumaGained && (
+            <Chip className="border-[var(--error)] bg-[var(--error)] text-black">
+              TRAUMA — {pushed.traumaGained}
+            </Chip>
+          )}
         </div>
 
         {/* Diegetic summary */}

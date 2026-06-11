@@ -127,6 +127,20 @@ export const FrameResolutionSchema = z.object({
   clocksTicked: z.array(FrameClockTickSchema).default([]),
   /** FitD meta-currency gate: the roll can be pushed (2 stress, +1d6). */
   pushAvailable: z.boolean().default(false),
+  /** Resolved id of the character who rolled — the push interrupt acts on them. */
+  actorId: z.string().optional(),
+  /**
+   * Set after the player pushes this resolution (the push interrupt):
+   * tier/roll/summary above are already upgraded to the pushed values;
+   * this block records what the push cost so the card can stage it.
+   */
+  pushed: z
+    .object({
+      bonus: z.number(),
+      stressCost: z.number(),
+      traumaGained: z.string().optional(),
+    })
+    .optional(),
 });
 export type FrameResolution = z.infer<typeof FrameResolutionSchema>;
 

@@ -98,6 +98,7 @@ interface ResolutionEnvelopeLike {
   outcome?: FrameResolution["tier"];
   summary?: string;
   result?: {
+    characterId?: string;
     skill?: string | null;
     ability?: string;
     difficulty?: number;
@@ -186,6 +187,7 @@ export function resolutionOf(results: ToolResultLike[]): FrameResolution | undef
             }
       ),
       pushAvailable: env.state_delta?.push_available ?? false,
+      actorId: env.result?.characterId,
     };
   }
   return undefined;
@@ -345,7 +347,11 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   for (const past of priorFrames) {
     if (!past.narration) continue;
     messages.push({ role: "user", content: past.playerInput ?? "(the player acts)" });
-    messages.push({ role: "assistant", content: past.narration });
+    // The resolution summary rides along so the GM remembers the
+    // mechanical beat (including post-narration pushes, which upgrade
+    // the tier after the turn already resolved).
+    const resolutionNote = past.resolution ? `\n\n[resolution: ${past.resolution.summary}]` : "";
+    messages.push({ role: "assistant", content: `${past.narration}${resolutionNote}` });
   }
   messages.push({ role: "user", content: input.text });
 

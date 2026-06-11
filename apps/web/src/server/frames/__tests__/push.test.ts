@@ -1,0 +1,213 @@
+/**
+ * runFramePush tests — the deterministic push interrupt (feel-report
+ * §(b)3). Pushing the live frame's resolution runs push_roll directly
+ * (no LLM), upgrades the persisted resolution (tier/total/margin/
+ * summary), records the cost in `pushed`, refreshes the actor's party
+ * snapshot, and replaces the frame in history. One push per roll.
+ */
+
+import { describe, it, expect, vi } from "vitest";
+import type {
+  ToolContext,
+  ISessionManager,
+  IWorldPackManager,
+  IEventBus,
+  SessionState,
+  GameFrame,
+} from "@mythxengine/types";
+import { DEFAULT_OUTCOME_THRESHOLDS } from "@mythxengine/types";
+import { getDefaultRulesContext, determineOutcome } from "@mythxengine/engine";
+import { FramePushError, runFramePush } from "../push";
+
+function makeFrame(over: Partial<GameFrame["resolution"]> = {}): GameFrame {
+  return {
+    id: "frame-3-abc",
+    sessionId: "s1",
+    turn: 3,
+    sceneType: "exploration",
+    location: "Port Miriam",
+    image: { url: null, status: "none" },
+    narration: "The satchel spills open and the whistle blows.",
+    party: [
+      {
+        id: "char-1",
+        name: "Marlowe",
+        hp: 7,
+        maxHp: 7,
+        conditions: [],
+        isPlayer: true,
+        stress: { current: 0, max: 9 },
+      },
+    ],
+    clocks: [],
+    actions: [],
+    allowFreeText: true,
+    hints: [],
+    resolution: {
+      tier: "failure",
+      summary: "Marlowe failed at WIT (hard, controlled)",
+      testLabel: "WIT · DC 14",
+      roll: { natural: 4, total: 8, margin: -6 },
+      position: "controlled",
+      effect: "great",
+      gmMoves: [{ id: "offer_hard_bargain", label: "OFFER HARD BARGAIN" }],
+      clocksTicked: [],
+      pushAvailable: true,
+      actorId: "char-1",
+      ...over,
+    },
+  } as GameFrame;
+}
+
+function makeSession(frame: GameFrame, stress = 0): SessionState {
+  return {
+    metadata: {
+      id: "s1",
+      name: "Test Session",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    rng: { seed: 1, cursor: 0 },
+    seq: 0,
+    characters: {
+      "char-1": {
+        id: "char-1",
+        name: "Marlowe",
+        hp: { current: 7, max: 7 },
+        stress: { current: stress, max: 9 },
+        abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 },
+      },
+    },
+    npcs: {},
+    enemies: {},
+    combat: null,
+    notes: [],
+    flags: [],
+    worldState: { frameTurn: frame.turn, lastFrame: frame, frameHistory: [frame] },
+    gameTime: { day: 1, hour: 8, minute: 0 },
+    deadlines: [],
+    currentLocationId: null,
+  } as unknown as SessionState;
+}
+
+function makeCtx(session: SessionState) {
+  const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
+
+  const sessionManager: ISessionManager = {
+    get: vi.fn(async (id: string) => sessions.get(id) ?? null),
+    getOrCreate: vi.fn(async (id: string) => sessions.get(id)!),
+    save: vi.fn(async (state: SessionState) => {
+      sessions.set(state.metadata.id, state);
+    }),
+    delete: vi.fn(async (id: string) => {
+      sessions.delete(id);
+    }),
+    list: vi.fn(async () => Array.from(sessions.keys())),
+  };
+
+  const worldPackManager: IWorldPackManager = {
+    get: vi.fn(async () => null),
+    save: vi.fn(),
+    delete: vi.fn(),
+    list: vi.fn(async () => []),
+  };
+
+  const eventBus: IEventBus = {
+    publish: vi.fn(),
+    subscribe: vi.fn(() => () => {}),
+    psubscribe: vi.fn(() => () => {}),
+  };
+
+  const ctx: ToolContext = {
+    sessions: sessionManager,
+    worldPacks: worldPackManager,
+    getRules: vi.fn(async () => getDefaultRulesContext()),
+    eventBus,
+  };
+
+  return { ctx, sessions };
+}
+
+function tierFor(margin: number) {
+  return determineOutcome(margin, 0, DEFAULT_OUTCOME_THRESHOLDS, { success: [], failure: [] });
+}
+
+describe("runFramePush", () => {
+  it("upgrades the persisted resolution and records the push cost", async () => {
+    const frame = makeFrame();
+    const session = makeSession(frame);
+    const { ctx, sessions } = makeCtx(session);
+
+    const updated = await runFramePush("s1", ctx);
+
+    const res = updated.resolution!;
+    expect(res.pushed).toBeDefined();
+    expect(res.pushed!.stressCost).toBe(2);
+    expect(res.pushAvailable).toBe(false);
+    expect(res.roll.margin).toBe(-6 + res.pushed!.bonus);
+    expect(res.roll.total).toBe(8 + res.pushed!.bonus);
+    expect(res.tier).toBe(tierFor(res.roll.margin!));
+    expect(res.summary).toContain("pushed");
+
+    // Actor's party snapshot shows the spent stress immediately.
+    expect(updated.party[0].stress).toEqual({ current: 2, max: 9 });
+
+    // Persisted: lastFrame and the history copy both upgraded.
+    const saved = sessions.get("s1")!;
+    const world = saved.worldState as Record<string, unknown>;
+    expect((world.lastFrame as GameFrame).resolution?.pushed).toBeDefined();
+    expect((world.frameHistory as GameFrame[])[0].resolution?.pushed).toBeDefined();
+  });
+
+  it("drops the partial/failure GM moves when the push clears into success", async () => {
+    // Margin -1: any bonus lands ≥ 0 → success.
+    const frame = makeFrame({ roll: { natural: 13, total: 13, margin: -1 }, tier: "partial" });
+    const session = makeSession(frame);
+    const { ctx } = makeCtx(session);
+
+    const updated = await runFramePush("s1", ctx);
+
+    expect(updated.resolution!.tier).toBe("success");
+    expect(updated.resolution!.gmMoves).toEqual([]);
+  });
+
+  it("records trauma when the push breaks the actor", async () => {
+    const frame = makeFrame();
+    const session = makeSession(frame, 8); // 8 + 2 > 9 → trauma certain
+    const { ctx } = makeCtx(session);
+
+    const updated = await runFramePush("s1", ctx);
+
+    expect(updated.resolution!.pushed!.traumaGained).toBe("Pushed Too Far");
+    expect(updated.party[0].trauma?.length).toBe(1);
+  });
+
+  it("rejects a second push of the same roll with 409", async () => {
+    const frame = makeFrame();
+    const session = makeSession(frame);
+    const { ctx } = makeCtx(session);
+
+    await runFramePush("s1", ctx);
+    await expect(runFramePush("s1", ctx)).rejects.toMatchObject({
+      name: "FramePushError",
+      status: 409,
+    });
+  });
+
+  it("rejects when the resolution is not pushable / absent / actorless", async () => {
+    for (const over of [
+      { pushAvailable: false },
+      { actorId: undefined },
+      { roll: { natural: 4, total: 8 } },
+    ]) {
+      const session = makeSession(makeFrame(over as Partial<GameFrame["resolution"]>));
+      const { ctx } = makeCtx(session);
+      await expect(runFramePush("s1", ctx)).rejects.toBeInstanceOf(FramePushError);
+    }
+  });
+
+  it("404s on unknown session", async () => {
+    const { ctx } = makeCtx(makeSession(makeFrame()));
+    await expect(runFramePush("nope", ctx)).rejects.toMatchObject({ status: 404 });
+  });
+});
