@@ -2,7 +2,7 @@
  * Run session manager contract tests against SqliteSessionManager.
  */
 import { describe, afterEach } from "vitest";
-import { Database } from "bun:sqlite";
+import { createDatabase, type Database } from "../sqlite/connection.js";
 import {
   sessionManagerContractTests,
   type SessionManagerFactory,
@@ -15,7 +15,7 @@ describe("SqliteSessionManager", () => {
 
   const factory: SessionManagerFactory = {
     async create() {
-      db = new Database(":memory:");
+      db = createDatabase(":memory:");
       initializeSchema(db);
       return new SqliteSessionManager(db);
     },

@@ -2,7 +2,7 @@
  * Client-safe act types
  *
  * Mirrors @mythxengine/storage Act/ActSummary types for use in client components.
- * Never import from @mythxengine/storage in client code — it depends on better-sqlite3.
+ * Never import from @mythxengine/storage in client code — it depends on server-only sqlite drivers.
  */
 
 import type { UIMessage } from "ai";

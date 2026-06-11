@@ -20,7 +20,7 @@
  * Spec: docs/finetuning-data-pipeline.md §4.3
  */
 
-import type { Database } from "bun:sqlite";
+import type { Database } from "../sqlite/connection.js";
 import { listGameplayEventsBySession, markEventThumbed, markEventUndone } from "./queries.js";
 
 export interface ReconcileResult {

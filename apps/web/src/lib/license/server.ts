@@ -32,7 +32,7 @@
  * token that satisfies the server gate. No new key material.
  */
 
-import type { Database } from "bun:sqlite";
+import type { Database } from "@mythxengine/storage";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { LicensePayload } from "@mythxengine/license-kit";

@@ -35,7 +35,7 @@ import { sendLicenseEmail, LicenseEmailConfigError } from "@/lib/license/email";
 import { getLicenseManager } from "@/lib/license/manager";
 import { rateLimitOk } from "./_rate-limit";
 
-// Edge runtime can't load bun:sqlite. Pin to node.
+// Edge runtime can't load the sqlite driver. Pin to node.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

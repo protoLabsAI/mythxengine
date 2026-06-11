@@ -17,7 +17,7 @@
 
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import type { Database } from "bun:sqlite";
+import type { Database } from "@mythxengine/storage";
 import type { WorldMediaManager } from "@mythxengine/storage";
 import { getWorldCompiled } from "@mythxengine/storage";
 import { singularOf, type EntityType } from "./world-entities";

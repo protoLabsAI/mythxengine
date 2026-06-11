@@ -19,7 +19,7 @@
  */
 
 import { randomUUID } from "crypto";
-import type { Database, Statement } from "bun:sqlite";
+import type { Database, Statement } from "../sqlite/connection.js";
 
 export type StoryPageStatus = "pending" | "complete" | "failed";
 

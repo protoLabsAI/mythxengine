@@ -30,7 +30,8 @@ export { LicenseManager } from "./managers/license-manager.js";
 export type { LicenseRecord, CreateLicenseInput } from "./managers/license-manager.js";
 
 // SQLite connection and queries
-export { getDb, closeAll as closeSqliteConnections } from "./sqlite/connection.js";
+export { getDb, createDatabase, closeAll as closeSqliteConnections } from "./sqlite/connection.js";
+export type { Database, Statement, SqlParameter, SqlRunResult } from "./sqlite/connection.js";
 export { initializeSchema } from "./sqlite/schema.js";
 export * from "./sqlite/queries.js";
 

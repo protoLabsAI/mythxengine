@@ -5,7 +5,7 @@
  * Same in-memory cache pattern as FileWorldPackManager.
  */
 
-import type { Database, Statement } from "bun:sqlite";
+import type { Database, Statement } from "../sqlite/connection.js";
 import type { IWorldPackManager } from "@mythxengine/types";
 import type { WorldContentPack } from "@mythxengine/worlds";
 

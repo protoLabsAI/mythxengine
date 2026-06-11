@@ -7,7 +7,7 @@
  */
 
 import { describe, beforeEach, afterEach, it, expect } from "vitest";
-import { Database } from "bun:sqlite";
+import { createDatabase, type Database } from "../sqlite/connection.js";
 import { initializeSchema } from "../sqlite/schema.js";
 import { LicenseManager, type CreateLicenseInput } from "../managers/license-manager.js";
 
@@ -28,7 +28,7 @@ describe("LicenseManager", () => {
   let mgr: LicenseManager;
 
   beforeEach(() => {
-    db = new Database(":memory:");
+    db = createDatabase(":memory:");
     initializeSchema(db);
     mgr = new LicenseManager(db);
   });

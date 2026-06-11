@@ -6,7 +6,7 @@
  */
 
 import { randomUUID } from "crypto";
-import type { Database, Statement } from "bun:sqlite";
+import type { Database, Statement } from "../sqlite/connection.js";
 
 export type SummaryStatus = "none" | "pending" | "complete" | "failed";
 

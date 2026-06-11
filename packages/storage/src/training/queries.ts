@@ -9,7 +9,7 @@
  * Spec: docs/finetuning-data-pipeline.md §3
  */
 
-import type { Database } from "bun:sqlite";
+import type { Database } from "../sqlite/connection.js";
 
 /**
  * Closed enum mirroring the spec's §3.2 event-type catalog. Anything
@@ -82,7 +82,7 @@ export function insertGameplayEvent(db: Database, input: GameplayEventInput): nu
     input.payload,
     input.createdAt ?? Date.now()
   );
-  // bun:sqlite + better-sqlite3 both expose lastInsertRowid as bigint or
+  // bun:sqlite + node:sqlite both expose lastInsertRowid as bigint or
   // number depending on backend; coerce to number for the JS callers.
   return Number(result.lastInsertRowid);
 }

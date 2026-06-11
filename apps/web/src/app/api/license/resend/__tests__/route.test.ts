@@ -311,8 +311,8 @@ describe("POST /api/license/resend", () => {
     // last8 comparison will mismatch.
     await seedLicense({ email: "buyer@example.com" });
 
-    const { Database } = await import("bun:sqlite");
-    const db = new Database(dbPath);
+    const { createDatabase } = await import("@mythxengine/storage");
+    const db = createDatabase(dbPath);
     db.prepare("UPDATE licenses SET token_last8 = ? WHERE email = ?").run(
       "WRONG888",
       "buyer@example.com"

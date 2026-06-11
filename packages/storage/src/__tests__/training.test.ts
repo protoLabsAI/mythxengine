@@ -2,12 +2,12 @@
  * Tests for the gameplay-events training capture: schema migration,
  * insert/select query helpers, sink mapper, and reward reconciler.
  *
- * Uses :memory: SQLite for isolation. The bun:sqlite shim from the
- * vitest setup is what actually loads (see __tests__/setup/).
+ * Uses :memory: SQLite for isolation via the runtime-adaptive driver
+ * (node:sqlite under vitest/Node, bun:sqlite under Bun).
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { Database } from "bun:sqlite";
+import { createDatabase, type Database } from "../sqlite/connection.js";
 import { initializeSchema } from "../sqlite/schema.js";
 import {
   insertGameplayEvent,
@@ -21,7 +21,7 @@ import { createRewardReconciler, reconcileSessionRewards } from "../training/rew
 const SESSION_ID = "session-training-001";
 
 function makeDb(): Database {
-  const db = new Database(":memory:");
+  const db = createDatabase(":memory:");
   initializeSchema(db);
   return db;
 }
