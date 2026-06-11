@@ -32,15 +32,13 @@ export interface FrameTurnStartedPayload {
 
 export interface FrameNarrationDeltaPayload {
   turnToken: string;
-  /** Text chunk to append (or to replace with, when `reset` is set). */
-  delta: string;
   /**
-   * Replace the accumulated text with `delta` instead of appending.
-   * Emitted when a new model step starts after earlier steps already
-   * streamed text — the frame's narration is the LAST step's text
-   * (`result.text`), so earlier-step text must be discarded.
+   * Text chunk to APPEND. Deltas are append-only: the turn's narration
+   * is the prose of every step joined with blank lines, so the executor
+   * streams step-boundary paragraph breaks instead of ever discarding
+   * text the player already read.
    */
-  reset?: boolean;
+  delta: string;
 }
 
 export interface FrameTurnFinishedPayload {

@@ -19,7 +19,7 @@
  */
 
 import { randomUUID } from "crypto";
-import { streamText, stepCountIs } from "ai";
+import { streamText, stepCountIs, type ModelMessage } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
 import type { FrameDialogue, FrameRest, FrameShop, GameFrame } from "@mythxengine/types";
@@ -105,7 +105,8 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     "ONE narration beat for the next frame: 2–5 sentences of pure prose,",
     "second person, present tense. No headings, no lists, no tool talk,",
     "no questions like 'what do you do?' — the frame UI provides the",
-    "action affordances.",
+    "action affordances. After your final tool call you MUST write the",
+    "narration beat — never end the turn on a tool call alone.",
   ].join("\n");
 
   const allAITools = toAISDKTools(allSharedTools, ctx);
@@ -131,8 +132,6 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   };
 
   let pendingDelta = "";
-  let pendingReset = false;
-  let streamedAny = false;
   let lastFlushAt = 0;
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -141,23 +140,42 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       clearTimeout(flushTimer);
       flushTimer = null;
     }
-    if (!pendingDelta && !pendingReset) return;
-    const payload: FrameNarrationDeltaPayload = pendingReset
-      ? { turnToken, delta: pendingDelta, reset: true }
-      : { turnToken, delta: pendingDelta };
+    if (!pendingDelta) return;
+    const payload: FrameNarrationDeltaPayload = { turnToken, delta: pendingDelta };
     pendingDelta = "";
-    pendingReset = false;
     lastFlushAt = Date.now();
     publishStreamEvent(FrameStreamEventTypes.NARRATION_DELTA, payload);
   };
 
   const queueDelta = (chunk: string): void => {
     pendingDelta += chunk;
-    streamedAny = true;
     if (flushTimer) return;
     const elapsed = Date.now() - lastFlushAt;
     if (elapsed >= DELTA_FLUSH_INTERVAL_MS) flushDelta();
     else flushTimer = setTimeout(flushDelta, DELTA_FLUSH_INTERVAL_MS - elapsed);
+  };
+
+  // Narration deltas are APPEND-ONLY: the turn's narration is the prose
+  // of EVERY step joined with blank lines (see narrationOf), so streamed
+  // text is never discarded at step boundaries. The model habitually
+  // emits whitespace-only fragments ("\n\n") around tool calls — those
+  // are suppressed so the page's "streaming" state never turns on for
+  // text the player can't see (the old reset-on-step-start semantics
+  // wiped real prose down to such a fragment, which rendered as a bare
+  // blinking cursor).
+  let visibleStreamed = false;
+  let stepBreakPending = false;
+
+  const queueNarrationChunk = (chunk: string): void => {
+    let text = chunk;
+    if (!visibleStreamed || stepBreakPending) {
+      text = text.replace(/^\s+/, "");
+      if (!text) return;
+      if (stepBreakPending) queueDelta("\n\n");
+      stepBreakPending = false;
+      visibleStreamed = true;
+    }
+    queueDelta(text);
   };
 
   publishStreamEvent<FrameTurnStartedPayload>(FrameStreamEventTypes.TURN_STARTED, {
@@ -174,21 +192,15 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       stopWhen: stepCountIs(STEP_CAP),
     });
 
-    // Consume the full stream as it arrives. The frame's narration is
-    // the LAST step's text (`result.text`), but the stream spans every
-    // step — so when a new step starts after text already streamed, the
-    // client's accumulated buffer is reset. In the common case (tools
-    // first, one closing narration beat) no reset ever fires and the
-    // accumulated stream equals the final narration exactly.
+    // Consume the full stream as it arrives. Every step's prose is kept
+    // (append-only) — a step boundary just queues a paragraph break for
+    // the next visible text instead of discarding what already streamed.
     let streamError: unknown;
     for await (const part of result.fullStream) {
       if (part.type === "text-delta") {
-        queueDelta(part.text);
+        queueNarrationChunk(part.text);
       } else if (part.type === "start-step") {
-        if (streamedAny || pendingDelta) {
-          pendingDelta = "";
-          pendingReset = true;
-        }
+        if (visibleStreamed) stepBreakPending = true;
       } else if (part.type === "error") {
         streamError = part.error;
       }
@@ -202,7 +214,53 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     // The result's awaitable promises read from internal buffers — the
     // stream above is already fully consumed (see dispatch.ts for the
     // same pattern).
-    const [text, steps] = await Promise.all([result.text, result.steps]);
+    const steps = await result.steps;
+
+    // The turn's narration is the meaningful prose of the WHOLE turn:
+    // every step's text, trimmed, joined with blank lines. (AI SDK's
+    // `result.text` is only the LAST step's text — when the model wrote
+    // its prose mid-turn and the final step ended on tool calls, that
+    // would drop the narration entirely.)
+    let narration = steps
+      .map((s) => (s.text ?? "").trim())
+      .filter((t) => t.length > 0)
+      .join("\n\n");
+
+    // Recovery pass: if the whole turn produced zero prose (e.g. the
+    // model burned every step on tool calls and hit the step cap), run
+    // one tool-disabled continuation so the player still gets a real
+    // narration beat. Its deltas stream on the same turn token. Best
+    // effort — on failure the static fallback below ships.
+    if (!narration) {
+      try {
+        const response = await result.response;
+        const followupMessages: ModelMessage[] = [
+          { role: "user", content: input.text },
+          ...response.messages,
+          {
+            role: "user",
+            content:
+              "Write the narration beat for what just happened: 2–5 sentences " +
+              "of pure prose, second person, present tense. No tool calls, no " +
+              "headings, no questions.",
+          },
+        ];
+        const followup = streamText({
+          model,
+          system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
+          messages: followupMessages,
+          tools,
+          toolChoice: "none",
+        });
+        for await (const part of followup.fullStream) {
+          if (part.type === "text-delta") queueNarrationChunk(part.text);
+        }
+        flushDelta();
+        narration = (await followup.text).trim();
+      } catch (err) {
+        console.warn("[frame-executor] narration recovery pass failed:", err);
+      }
+    }
 
     // ── Merge turn artifacts onto the state projection ────────────────
     const frame = projectGameFrame(sessionId, { turn });
@@ -273,7 +331,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       frame.sceneType = "rest";
     }
 
-    frame.narration = text.trim() || "The moment passes in silence.";
+    frame.narration = narration || "The moment passes in silence.";
     if (frame.sceneType === "combat" && frame.actions.length === 0) {
       frame.actions = COMBAT_ACTIONS;
     }

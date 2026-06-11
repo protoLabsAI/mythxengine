@@ -46,6 +46,11 @@ export interface TerminalFrameProps {
    */
   streamingText?: string;
   /**
+   * Echo of the player's submitted action — rendered as a dim
+   * "> {text}" line in the terminal panel while the turn resolves.
+   */
+  pendingPlayerLine?: string | null;
+  /**
    * Reveal the narration instantly instead of typing it out — set when
    * the player already read the text while it streamed.
    */
@@ -88,13 +93,23 @@ export function TerminalFrame({
   onSubmit,
   busy = false,
   streamingText,
+  pendingPlayerLine,
   instantNarration = false,
   className,
 }: TerminalFrameProps) {
   const tw = useTypewriter(frame.narration, 4, !instantNarration);
-  // Streaming replaces the typewriter only once prose actually arrives —
-  // until the first delta the previous frame stays up with the pulse line.
-  const streaming = (streamingText ?? "").length > 0;
+  // Streaming replaces the typewriter only once VISIBLE prose arrives —
+  // whitespace-only deltas must not swap the panel to a bare cursor.
+  const streaming = (streamingText ?? "").trim().length > 0;
+  const playerEcho = pendingPlayerLine?.trim() ? (
+    <p
+      className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground-muted)] opacity-70"
+      style={{ clear: "both" }}
+    >
+      {"> "}
+      {pendingPlayerLine.trim()}
+    </p>
+  ) : null;
 
   return (
     <div className={`flex h-full w-full gap-2 bg-[var(--background)] p-2 ${className ?? ""}`}>
@@ -110,17 +125,23 @@ export function TerminalFrame({
             <div>
               <SceneInset image={frame.image} location={frame.location} />
               {streaming ? (
-                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
-                  <span className="text-[var(--primary)]">TURN {frame.turn + 1} ▸ </span>
-                  {streamingText}
-                  <span className="animate-pulse">▌</span>
-                </p>
+                <>
+                  {playerEcho}
+                  <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
+                    <span className="text-[var(--primary)]">TURN {frame.turn + 1} ▸ </span>
+                    {streamingText}
+                    <span className="animate-pulse">▌</span>
+                  </p>
+                </>
               ) : (
-                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
-                  <span className="text-[var(--primary)]">TURN {frame.turn} ▸ </span>
-                  {tw.visible}
-                  {!tw.done && <span className="animate-pulse">▌</span>}
-                </p>
+                <>
+                  <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
+                    <span className="text-[var(--primary)]">TURN {frame.turn} ▸ </span>
+                    {tw.visible}
+                    {!tw.done && <span className="animate-pulse">▌</span>}
+                  </p>
+                  {playerEcho}
+                </>
               )}
             </div>
             {!streaming && tw.done && frame.hints.length > 0 && (
