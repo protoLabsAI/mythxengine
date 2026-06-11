@@ -94,23 +94,36 @@ export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
           </div>
         )}
 
-        {/* Clock ticks — consequences the player caused, in the beat */}
-        {clocksTicked.map((c) => (
-          <div
-            key={c.clockId}
-            className={`border-l-2 pl-2 text-[11px] leading-snug ${
-              c.reachedDoom
-                ? "border-[var(--error)] text-[var(--error)]"
-                : "border-[var(--warning)] text-[var(--foreground)]"
-            }`}
-          >
-            <span className="font-pixel text-[8px] uppercase tracking-wider">
-              {c.reachedDoom ? "⏵ DOOM — " : "⏵ CLOCK — "}
-              {c.name} {c.reachedDoom ? "" : `${c.currentStage}/${c.totalStages}`}
-            </span>
-            {c.narrative && <span className="block opacity-90">{c.narrative}</span>}
-          </div>
-        ))}
+        {/* Clock ticks — consequences the player caused, in the beat.
+            Hidden clocks arrive redacted from the server: an ominous
+            unnamed advance, no stage numbers or doom text. */}
+        {clocksTicked.map((c) =>
+          c.hidden ? (
+            <div
+              key={c.clockId}
+              className="border-l-2 border-[var(--foreground-muted)] pl-2 text-[11px] leading-snug text-[var(--foreground-muted)]"
+            >
+              <span className="animate-pulse font-pixel text-[8px] uppercase tracking-wider">
+                ⏵ {c.name} ADVANCES…
+              </span>
+            </div>
+          ) : (
+            <div
+              key={c.clockId}
+              className={`border-l-2 pl-2 text-[11px] leading-snug ${
+                c.reachedDoom
+                  ? "border-[var(--error)] text-[var(--error)]"
+                  : "border-[var(--warning)] text-[var(--foreground)]"
+              }`}
+            >
+              <span className="font-pixel text-[8px] uppercase tracking-wider">
+                {c.reachedDoom ? "⏵ DOOM — " : "⏵ CLOCK — "}
+                {c.name} {c.reachedDoom ? "" : `${c.currentStage}/${c.totalStages}`}
+              </span>
+              {c.narrative && <span className="block opacity-90">{c.narrative}</span>}
+            </div>
+          )
+        )}
       </div>
     </div>
   );

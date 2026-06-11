@@ -146,6 +146,7 @@ describe("TerminalFrame — outcome card", () => {
         {
           clockId: "clock:leak",
           name: "The Leak Spreads",
+          hidden: false,
           previousStage: 1,
           currentStage: 2,
           totalStages: 3,
@@ -179,5 +180,29 @@ describe("TerminalFrame — outcome card", () => {
 
     render(<TerminalFrame frame={baseFrame} instantNarration />);
     expect(screen.queryByText("FAILURE", { exact: true })).toBeNull();
+  });
+});
+
+describe("TerminalFrame — hidden clock redaction", () => {
+  it("renders a redacted advance line for hidden-clock ticks", () => {
+    const frame: GameFrame = {
+      ...baseFrame,
+      resolution: {
+        tier: "failure",
+        summary: "Marlowe failed at WIT",
+        roll: { natural: 4, total: 8, margin: -6 },
+        position: "risky",
+        effect: "standard",
+        gmMoves: [],
+        clocksTicked: [
+          { clockId: "clock:secret", name: "▓▓▓▓▓", hidden: true, reachedDoom: false },
+        ],
+        pushAvailable: false,
+      },
+    };
+    render(<TerminalFrame frame={frame} instantNarration />);
+
+    expect(screen.getByText(/▓▓▓▓▓ ADVANCES…/)).toBeDefined();
+    expect(screen.queryByText(/⏵ DOOM/)).toBeNull();
   });
 });

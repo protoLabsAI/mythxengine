@@ -22,6 +22,12 @@ export interface ClockTickResult {
   totalStages: number;
   stagesRemaining: number;
   reachedDoom: boolean;
+  /**
+   * Whether players may see this clock. Player surfaces (e.g. the
+   * frame's outcome card) must REDACT ticks of hidden clocks — an
+   * unnamed "something advances" beat, no name/doom/narrative.
+   */
+  playerVisible: boolean;
   flagsSet?: string[];
   flagsRemoved?: string[];
   narrative?: string;
@@ -135,6 +141,7 @@ export function autoTickClocks(
         totalStages: clock.totalStages,
         stagesRemaining: 0,
         reachedDoom: true,
+        playerVisible: clock.playerVisible,
         flagsSet: consequences.setFlags,
         flagsRemoved: consequences.removeFlags,
         narrative: consequences.narrative,
@@ -187,6 +194,7 @@ export function autoTickClocks(
         totalStages: clock.totalStages,
         stagesRemaining: clock.totalStages - clock.currentStage - 1,
         reachedDoom: false,
+        playerVisible: clock.playerVisible,
         flagsSet: consequences.setFlags,
         flagsRemoved: consequences.removeFlags,
         narrative: consequences.narrative,
