@@ -126,10 +126,11 @@ export const getAvailableLeadsTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    const situations = getSituations(session);
+    const situations = await getSituations(ctx, session);
     if (situations.length === 0) {
       return {
-        message: "No situations found. Generate situations first.",
+        message:
+          "No situations found. The session needs a world pack with situations, or generated situations.",
         leads: [],
         discoveredCount: 0,
         totalCount: 0,

@@ -74,7 +74,7 @@ export const getGmGuidanceTool = defineSharedTool({
 
     switch (input.type) {
       case "stuck":
-        result = generateStuckGuidance(session, input.context);
+        result = await generateStuckGuidance(ctx, session, input.context);
         break;
       case "resolution":
         result = generateResolutionGuidance(input.context?.action);

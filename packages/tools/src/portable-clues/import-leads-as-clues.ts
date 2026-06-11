@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
+import { resolveRawSituations } from "../situations/index.js";
 import {
   type PortableClue,
   type SourceType,
@@ -53,22 +54,21 @@ export const importLeadsAsCluesTool = defineSharedTool({
     }
 
     // Get situation
-    const situations =
-      (session.generation?.generatedContent?.situations as Array<{
+    const situations = (await resolveRawSituations(ctx, session)) as Array<{
+      id: string;
+      name: string;
+      outgoingLeads: Array<{
         id: string;
-        name: string;
-        outgoingLeads: Array<{
-          id: string;
-          information: string;
-          targetSituationId: string;
-          discovery: {
-            method: string;
-            sourceId?: string;
-            description: string;
-          };
-          prominence: string;
-        }>;
-      }>) || [];
+        information: string;
+        targetSituationId: string;
+        discovery: {
+          method: string;
+          sourceId?: string;
+          description: string;
+        };
+        prominence: string;
+      }>;
+    }>;
 
     const situation = situations.find((s) => s.id === input.situationId);
     if (!situation) {

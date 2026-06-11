@@ -50,7 +50,7 @@ export const searchLeadsTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    const situations = getSituations(session);
+    const situations = await getSituations(ctx, session);
     const allLeads = getAllLeads(situations);
     const discoveredIds = (session.discoveredLeads || []).map((d) => d.leadId);
 

@@ -5,7 +5,8 @@
  * These are extracted from the legacy MCP tool for reusability.
  */
 
-import type { GameTime, SessionState } from "@mythxengine/types";
+import type { GameTime, SessionState, ToolContext } from "@mythxengine/types";
+import { resolveRawSituations } from "../situations/index.js";
 
 /**
  * Interface for situation from generated content (for GM guidance)
@@ -60,23 +61,24 @@ export function formatGameTime(time: GameTime): string {
 }
 
 /**
- * Get situations from session
+ * Get situations for the session (generated content or world pack)
  */
-export function getSituations(session: SessionState): GuidanceSituation[] {
-  if (!session.generation?.generatedContent?.situations) {
-    return [];
-  }
-  return session.generation.generatedContent.situations as GuidanceSituation[];
+export async function getSituations(
+  ctx: Pick<ToolContext, "worldPacks">,
+  session: SessionState
+): Promise<GuidanceSituation[]> {
+  return (await resolveRawSituations(ctx, session)) as GuidanceSituation[];
 }
 
 /**
  * Generate "stuck" guidance
  */
-export function generateStuckGuidance(
+export async function generateStuckGuidance(
+  ctx: Pick<ToolContext, "worldPacks">,
   session: SessionState,
   _context?: { locationId?: string; currentActivity?: string }
-): GuidanceResult {
-  const situations = getSituations(session);
+): Promise<GuidanceResult> {
+  const situations = await getSituations(ctx, session);
   const discoveredIds = (session.discoveredLeads || []).map((d) => d.leadId);
 
   // Find undiscovered leads
