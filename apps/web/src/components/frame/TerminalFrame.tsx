@@ -16,6 +16,7 @@
  * owns frame fetching, turn submission, and selection state.
  */
 
+import React from "react";
 import { Frame } from "@mythxengine/glyphkit";
 import type { GameFrame } from "@mythxengine/types";
 import { CombatBand } from "./bands/CombatBand";
@@ -26,6 +27,22 @@ import { ParserInput, type ParserSubmission } from "./ParserInput";
 import { PartyPanel } from "./PartyPanel";
 import { useTypewriter } from "./useTypewriter";
 import { WorldPanel } from "./WorldPanel";
+
+/**
+ * Turn-history navigation state — page-owned, rendered as a compact
+ * `◀ TURN N / M ▶` strip above the input. ArrowLeft/ArrowRight drive
+ * onPrev/onNext when the text input is NOT focused.
+ */
+export interface FrameTurnNav {
+  /** Turn number of the frame being displayed. */
+  current: number;
+  /** Latest (live) turn number. */
+  total: number;
+  canPrev: boolean;
+  canNext: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+}
 
 export interface TerminalFrameProps {
   frame: GameFrame;
@@ -55,6 +72,14 @@ export interface TerminalFrameProps {
    * the player already read the text while it streamed.
    */
   instantNarration?: boolean;
+  /**
+   * Render the frame as a read-only past turn: parser input is replaced
+   * by a "VIEWING TURN N" banner and band selection callbacks are
+   * dropped (the player must return to the present to act).
+   */
+  readOnly?: boolean;
+  /** Turn-history navigation — omit to hide the nav strip. */
+  turnNav?: FrameTurnNav;
   className?: string;
 }
 
@@ -95,12 +120,43 @@ export function TerminalFrame({
   streamingText,
   pendingPlayerLine,
   instantNarration = false,
+  readOnly = false,
+  turnNav,
   className,
 }: TerminalFrameProps) {
   const tw = useTypewriter(frame.narration, 4, !instantNarration);
+
+  // ArrowLeft/ArrowRight page through turn history — only when the
+  // player isn't typing (text input focused → keys belong to the input).
+  React.useEffect(() => {
+    if (!turnNav) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      if (
+        el instanceof HTMLElement &&
+        (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "ArrowLeft" && turnNav.canPrev) {
+        e.preventDefault();
+        turnNav.onPrev();
+      } else if (e.key === "ArrowRight" && turnNav.canNext) {
+        e.preventDefault();
+        turnNav.onNext();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [turnNav]);
   // Streaming replaces the typewriter only once VISIBLE prose arrives —
   // whitespace-only deltas must not swap the panel to a bare cursor.
   const streaming = (streamingText ?? "").trim().length > 0;
+  // Past frames render their bands inert — selections are no-ops.
+  const handleTargetEnemy = readOnly ? undefined : onTargetEnemy;
+  const handleDialogueResponse = readOnly ? undefined : onSelectDialogueResponse;
+  const handleShopItem = readOnly ? undefined : onSelectShopItem;
+  const handleRestOption = readOnly ? undefined : onSelectRestOption;
   const playerEcho = pendingPlayerLine?.trim() ? (
     <p
       className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground-muted)] opacity-70"
@@ -156,7 +212,7 @@ export function TerminalFrame({
                 <CombatBand
                   combat={frame.combat}
                   targetId={targetEnemyId}
-                  onTarget={onTargetEnemy}
+                  onTarget={handleTargetEnemy}
                 />
               </div>
             )}
@@ -165,7 +221,7 @@ export function TerminalFrame({
                 <DialogueBand
                   dialogue={frame.dialogue}
                   selectedId={selectedChoiceId}
-                  onRespond={onSelectDialogueResponse}
+                  onRespond={handleDialogueResponse}
                 />
               </div>
             )}
@@ -174,7 +230,7 @@ export function TerminalFrame({
                 <ShopBand
                   shop={frame.shop}
                   selectedId={selectedChoiceId}
-                  onSelect={onSelectShopItem}
+                  onSelect={handleShopItem}
                 />
               </div>
             )}
@@ -183,7 +239,7 @@ export function TerminalFrame({
                 <RestBand
                   rest={frame.rest}
                   selectedId={selectedChoiceId}
-                  onSelect={onSelectRestOption}
+                  onSelect={handleRestOption}
                 />
               </div>
             )}
@@ -198,17 +254,49 @@ export function TerminalFrame({
           </div>
         </Frame>
 
-        <ParserInput
-          actions={frame.actions}
-          allowFreeText={frame.allowFreeText}
-          onSubmit={onSubmit}
-          disabled={busy}
-          placeholder={
-            frame.sceneType === "combat" && !targetEnemyId
-              ? "pick a target, or describe your move…"
-              : "what do you do?"
-          }
-        />
+        {turnNav && (
+          <div className="flex flex-shrink-0 items-center justify-center gap-3 font-pixel text-[9px] tracking-widest text-[var(--foreground-muted)]">
+            <button
+              type="button"
+              aria-label="Previous turn"
+              disabled={!turnNav.canPrev}
+              onClick={turnNav.onPrev}
+              className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-2 py-1 text-[var(--primary)] disabled:opacity-30"
+            >
+              ◀
+            </button>
+            <span>
+              TURN {turnNav.current} / {turnNav.total}
+            </span>
+            <button
+              type="button"
+              aria-label="Next turn"
+              disabled={!turnNav.canNext}
+              onClick={turnNav.onNext}
+              className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-2 py-1 text-[var(--primary)] disabled:opacity-30"
+            >
+              ▶
+            </button>
+          </div>
+        )}
+
+        {readOnly ? (
+          <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[10px] tracking-widest text-[var(--accent)]">
+            VIEWING TURN {frame.turn} — ▶ TO RETURN
+          </div>
+        ) : (
+          <ParserInput
+            actions={frame.actions}
+            allowFreeText={frame.allowFreeText}
+            onSubmit={onSubmit}
+            disabled={busy}
+            placeholder={
+              frame.sceneType === "combat" && !targetEnemyId
+                ? "pick a target, or describe your move…"
+                : "what do you do?"
+            }
+          />
+        )}
       </div>
 
       {/* Right column: party and world split the full height evenly */}

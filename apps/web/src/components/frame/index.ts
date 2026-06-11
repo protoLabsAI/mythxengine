@@ -4,7 +4,7 @@
  * docs/frame-loop-design.md.
  */
 
-export { TerminalFrame, type TerminalFrameProps } from "./TerminalFrame";
+export { TerminalFrame, type TerminalFrameProps, type FrameTurnNav } from "./TerminalFrame";
 export { ParserInput, type ParserSubmission } from "./ParserInput";
 export { PartyPanel } from "./PartyPanel";
 export { WorldPanel } from "./WorldPanel";

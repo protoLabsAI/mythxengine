@@ -11,10 +11,10 @@
  *    while the turn resolves.
  */
 import React from "react";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GameFrame } from "@mythxengine/types";
-import { TerminalFrame } from "../TerminalFrame";
+import { TerminalFrame, type FrameTurnNav } from "../TerminalFrame";
 
 const baseFrame: GameFrame = {
   id: "frame-2-test",
@@ -69,5 +69,64 @@ describe("TerminalFrame", () => {
       <TerminalFrame frame={baseFrame} busy instantNarration pendingPlayerLine="press the attack" />
     );
     expect(screen.getByText(/> press the attack/, { exact: false })).toBeDefined();
+  });
+
+  it("readOnly hides the parser input and shows the viewing banner", () => {
+    render(<TerminalFrame frame={baseFrame} readOnly instantNarration />);
+
+    // No free-text input, no submit affordance — past is read-only.
+    expect(screen.queryByPlaceholderText(/what do you do/)).toBeNull();
+    // The pixel banner replaces the input area.
+    expect(
+      screen.getByText(`VIEWING TURN ${baseFrame.turn} — ▶ TO RETURN`, { exact: false })
+    ).toBeDefined();
+    // Narration of the past frame still renders.
+    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
+  });
+
+  it("renders the turn nav when viewing the past and pages with ◀ / ▶", () => {
+    const onPrev = vi.fn();
+    const onNext = vi.fn();
+    const turnNav: FrameTurnNav = {
+      current: 2,
+      total: 5,
+      canPrev: true,
+      canNext: true,
+      onPrev,
+      onNext,
+    };
+    render(<TerminalFrame frame={baseFrame} readOnly instantNarration turnNav={turnNav} />);
+
+    expect(screen.getByText("TURN 2 / 5", { exact: false })).toBeDefined();
+    fireEvent.click(screen.getByLabelText("Previous turn"));
+    expect(onPrev).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText("Next turn"));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("binds ArrowLeft/ArrowRight only when the text input is not focused", () => {
+    const onPrev = vi.fn();
+    const onNext = vi.fn();
+    const turnNav: FrameTurnNav = {
+      current: 3,
+      total: 3,
+      canPrev: true,
+      canNext: false,
+      onPrev,
+      onNext,
+    };
+    render(<TerminalFrame frame={baseFrame} instantNarration turnNav={turnNav} />);
+
+    // Input not focused → ArrowLeft pages back; ArrowRight is a no-op at live.
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(onPrev).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(onNext).not.toHaveBeenCalled();
+
+    // Focus the free-text input → arrow keys belong to the input.
+    const input = screen.getByPlaceholderText(/what do you do/);
+    input.focus();
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(onPrev).toHaveBeenCalledTimes(1);
   });
 });
