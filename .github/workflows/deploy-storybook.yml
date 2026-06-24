@@ -16,7 +16,7 @@ on:
 
 jobs:
   deploy:
-    runs-on: namespace-profile-protolabs-linux
+    runs-on: ${{ vars.NSC_RUNNER || 'namespace-profile-protolabs-linux' }}
     permissions:
       contents: read
       deployments: write
