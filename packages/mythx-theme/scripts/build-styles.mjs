@@ -16,12 +16,14 @@
  * Consumers import this via `@mythxengine/glyphkit/styles`.
  */
 
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, readFileSync, mkdirSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const distDir = join(here, "..", "dist");
+const pkgDir = join(here, "..");
+const distDir = join(pkgDir, "dist");
 
 const { generateBaseCSS, generateThemeCSS, generateUtilityCSS, generateEffectCSS } = await import(
   join(distDir, "index.js")
@@ -60,7 +62,21 @@ ${generateEffectCSS(effectsTheme)}
 `;
 
 mkdirSync(distDir, { recursive: true });
-writeFileSync(join(distDir, "styles.css"), css, "utf8");
 
-const bytes = Buffer.byteLength(css, "utf8");
-console.log(`dist/styles.css ${(bytes / 1024).toFixed(1)} KB`);
+// Compile the Tailwind utilities our OWN components use (scanned from src/ via
+// styles/components.css) so the shipped stylesheet is self-contained — consumers
+// no longer need to point their Tailwind `@source` at this package's source.
+const tmp = join(distDir, "_components.css");
+execFileSync(
+  "tailwindcss",
+  ["-i", join(pkgDir, "styles", "components.css"), "-o", tmp, "--minify"],
+  { cwd: pkgDir, stdio: "inherit" }
+);
+const componentUtilities = readFileSync(tmp, "utf8");
+rmSync(tmp);
+
+const full = `${css}\n/* ── GlyphKit component utilities (Tailwind v4, compiled from src) ── */\n${componentUtilities}`;
+writeFileSync(join(distDir, "styles.css"), full, "utf8");
+
+const bytes = Buffer.byteLength(full, "utf8");
+console.log(`dist/styles.css ${(bytes / 1024).toFixed(1)} KB (incl. compiled component utilities)`);
