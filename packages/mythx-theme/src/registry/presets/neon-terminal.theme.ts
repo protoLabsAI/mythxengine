@@ -49,7 +49,8 @@ export const neonTerminalTheme: PixelThemeConfig = {
       raised: "0 0 8px rgba(0, 212, 255, 0.5), 2px 2px 0 rgba(0, 0, 0, 0.8)",
       glow: "0 0 8px currentColor, 0 0 16px currentColor, 0 0 24px currentColor",
     },
-    effects: ["scanlines", "crt-glow"],
+    // Scanlines are OPT-IN across the DS (too harsh as a default).
+    effects: ["crt-glow"],
     borderStyle: "tech",
   },
   typography: {

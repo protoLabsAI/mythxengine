@@ -1,11 +1,21 @@
 import type { Preview, Decorator } from "@storybook/react";
 import { withTheme } from "./withTheme";
+import { getThemeDisplayInfo } from "@mythxengine/glyphkit";
 
 // Storybook Tailwind entry: @import "tailwindcss" + all @source directives
 // must live in one file so the scanner is fully configured before it starts.
 // globals.css is imported by storybook.css for CSS variables and custom classes.
 import "./tailwind-storybook.css";
 import "../stories/storybook.css";
+
+// Toolbar options are DERIVED from the GlyphKit registry so new presets appear
+// automatically and can never drift from the design-system source of truth.
+// Plain text labels only — no emojis; the SB toolbar takes string titles, and
+// pixel icons belong in the product UI, not a dev switcher.
+const themeToolbarItems = getThemeDisplayInfo().map(({ id, displayName }) => ({
+  value: id,
+  title: displayName,
+}));
 
 const preview: Preview = {
   decorators: [withTheme as Decorator],
@@ -15,13 +25,7 @@ const preview: Preview = {
       description: "Select TTRPG genre theme",
       toolbar: {
         icon: "paintbrush",
-        items: [
-          { value: "kingdom-quest", title: "\u2694\uFE0F Kingdom Quest (Fantasy)" },
-          { value: "neon-terminal", title: "\uD83E\uDD16 Neon Terminal (Sci-Fi)" },
-          { value: "alpha-complex", title: "\uD83D\uDC41\uFE0F Alpha Complex (Paranoia)" },
-          { value: "shadow-realm", title: "\uD83D\uDC80 Shadow Realm (Horror)" },
-          { value: "deep-dungeon", title: "\uD83C\uDFF0 Deep Dungeon (Crawl)" },
-        ],
+        items: themeToolbarItems,
         dynamicTitle: true,
       },
     },
@@ -39,7 +43,7 @@ const preview: Preview = {
     },
   },
   initialGlobals: {
-    theme: "kingdom-quest",
+    theme: "cassette-retro",
     colorScheme: "dark",
   },
   parameters: {

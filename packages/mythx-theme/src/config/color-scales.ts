@@ -261,3 +261,144 @@ export const clearanceLevelColors = {
   violet: "#8b00ff",
   ultraviolet: "#ffffff",
 };
+
+/**
+ * Cassette-retro — PHOSPHOR (green P1 monochrome terminal).
+ * Forked from the sci-fi palette, dragged from cyan/magenta toward phosphor green.
+ * One emission hue at many luminances; amber + alarm red are the only off-hue colours.
+ */
+export const cassetteColors = {
+  primary: {
+    50: "#e9ffef",
+    100: "#c4ffd6",
+    200: "#93ffb5",
+    300: "#5cff8c",
+    400: "#45ff79",
+    500: "#33ff66",
+    600: "#1fcc4e",
+    700: "#18a03e",
+    800: "#137a30",
+    900: "#0d5220",
+    950: "#073312",
+  } satisfies ColorScale,
+  accent: {
+    50: "#f6ffe6",
+    100: "#e8ffbe",
+    200: "#d6ff8c",
+    300: "#c2ff5c",
+    400: "#b8ff44",
+    500: "#aaff33",
+    600: "#88d61f",
+    700: "#69a818",
+    800: "#4f7d14",
+    900: "#38560f",
+    950: "#1f3307",
+  } satisfies ColorScale,
+  secondary: {
+    500: "#39ff7a",
+  } satisfies ColorScale,
+  success: {
+    500: "#33ff66",
+  } satisfies ColorScale,
+  error: {
+    500: "#ff2a24",
+  } satisfies ColorScale,
+  warning: {
+    500: "#ffb000",
+  } satisfies ColorScale,
+  info: {
+    500: "#2bd4b0",
+  } satisfies ColorScale,
+};
+
+/**
+ * Cassette-retro — OXIDE (warm amber/beige analog-tape console).
+ * Amber P3 screen set in aged-ABS beige hardware. Amber bright = live segments;
+ * rust red = fault. Ships as the sibling `cassette-oxide` preset.
+ */
+export const oxideColors = {
+  primary: {
+    50: "#fdf0e6",
+    100: "#fad6b8",
+    200: "#f5b681",
+    300: "#ef914a",
+    400: "#e57220",
+    500: "#d35600",
+    600: "#a84400",
+    700: "#7d3300",
+    800: "#522200",
+    900: "#2e1300",
+    950: "#1a0b00",
+  } satisfies ColorScale,
+  accent: {
+    50: "#fef6e6",
+    100: "#fde7b8",
+    200: "#fbd581",
+    300: "#f8c14a",
+    400: "#f5b521",
+    500: "#f2a900",
+    600: "#c28700",
+    700: "#946600",
+    800: "#664600",
+    900: "#3d2a00",
+    950: "#241900",
+  } satisfies ColorScale,
+  secondary: {
+    500: "#ffd27a",
+  } satisfies ColorScale,
+  success: {
+    500: "#46c24a",
+  } satisfies ColorScale,
+  error: {
+    500: "#c0241b",
+  } satisfies ColorScale,
+  warning: {
+    500: "#b8860b",
+  } satisfies ColorScale,
+  info: {
+    500: "#fbf5e6",
+  } satisfies ColorScale,
+};
+
+/**
+ * Deadband-grim — retro-pulp GRIMDARK ("COSMIC DOOMED SEAS"): warm-dark earthy.
+ * Weathered steel / rust / olive / bone-tan is the whole world; red + amber are
+ * rationed alert spots only. The de-neon target — no glow, no saturation soup.
+ */
+export const grimColors = {
+  primary: {
+    300: "#d8a070",
+    400: "#d0925a",
+    500: "#c8804a",
+    600: "#a8682f",
+    700: "#824f24",
+    800: "#5a3719",
+    900: "#33200f",
+    950: "#1c1209",
+  } satisfies ColorScale,
+  accent: {
+    300: "#ecc26a",
+    400: "#e6b03f",
+    500: "#e0a020",
+    600: "#b67f15",
+    700: "#8a6010",
+    800: "#5e420c",
+    900: "#352609",
+    950: "#1d1505",
+  } satisfies ColorScale,
+  secondary: {
+    500: "#9a8f78",
+  } satisfies ColorScale,
+  success: {
+    500: "#5d6b3f",
+  } satisfies ColorScale,
+  error: {
+    500: "#c0392b",
+  } satisfies ColorScale,
+  warning: {
+    500: "#b8732e",
+  } satisfies ColorScale,
+  info: {
+    500: "#5e7d80",
+  } satisfies ColorScale,
+};

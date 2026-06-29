@@ -1,0 +1,12 @@
+/* Tailwind utilities used by GlyphKit components, compiled at build time and
+ * appended to dist/styles.css by scripts/build-styles.mjs — so consumers get
+ * everything from `@mythxengine/glyphkit/styles` and never have to point their
+ * own Tailwind `@source` at this package's src.
+ *
+ * theme + utilities layers only (NO preflight) — a component library must not
+ * ship a global reset that clobbers the consuming app's base styles. The
+ * utilities are scanned from our own component source below. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../src/**/*.{ts,tsx}";
