@@ -8,21 +8,25 @@ import { neonTerminalTheme } from "./presets/neon-terminal.theme.js";
 import { alphaComplexTheme } from "./presets/alpha-complex.theme.js";
 import { shadowRealmTheme } from "./presets/shadow-realm.theme.js";
 import { deepDungeonTheme } from "./presets/deep-dungeon.theme.js";
+import { deadbandGrimTheme } from "./presets/deadband-grim.theme.js";
+import { cassetteRetroTheme } from "./presets/cassette-retro.theme.js";
+import { cassettePhosphorTheme } from "./presets/cassette-phosphor.theme.js";
 
 /**
  * Theme registry schema for validation
  */
-export const ThemeRegistrySchema = z.record(
-  ThemePresetIdSchema,
-  PixelThemeConfigSchema
-);
+export const ThemeRegistrySchema = z.record(ThemePresetIdSchema, PixelThemeConfigSchema);
 
 export type ThemeRegistry = z.infer<typeof ThemeRegistrySchema>;
 
 /**
- * Built-in theme registry with all 5 genre presets
+ * Built-in theme registry. The bespoke cassette-retro pair (Oxide amber lead +
+ * Phosphor green alt) is listed first so it leads theme pickers.
  */
 export const themeRegistry: Record<ThemePresetId, PixelThemeConfig> = {
+  "deadband-grim": deadbandGrimTheme,
+  "cassette-retro": cassetteRetroTheme,
+  "cassette-phosphor": cassettePhosphorTheme,
   "kingdom-quest": kingdomQuestTheme,
   "neon-terminal": neonTerminalTheme,
   "alpha-complex": alphaComplexTheme,
