@@ -7,11 +7,12 @@ A Claude Code plugin for interactive RPG gameplay with parallel world building, 
 ### Option 1: Marketplace Install (Recommended)
 
 ```
-# In Claude Code, add the marketplace and install:
-/install-plugin rpg@mythx-plugins
+# In Claude Code — add the marketplace, then install the plugin:
+/plugin marketplace add protoLabsAI/mythx-mcp
+/plugin install rpg@mythx-plugins
 ```
 
-Or add it manually to your Claude Code settings (`~/.claude/settings.json`):
+Or add it manually to your Claude Code settings (`~/.claude/settings.json`) — `path` is the directory containing `.claude-plugin/marketplace.json`:
 
 ```json
 {
