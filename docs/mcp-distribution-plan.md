@@ -47,14 +47,14 @@ Verified current behavior ([plugins reference][cc-plugins], accessed 2026-06-11)
 
 **Steps:**
 
-1. Move (or copy) the marketplace manifest to `<repo-root>/.claude-plugin/marketplace.json`, with plugin `source: "./plugins/world-builder"` (relative paths resolve from repo root). Alternatively keep a tiny dedicated **public** repo `protoLabsAI/mythx-plugins` whose marketplace.json uses a `git-subdir` source into this repo — but that still requires this repo to be public. A public mirror repo containing just the plugin is the cleanest option while the monorepo stays private.
+1. Get the marketplace manifest to a public repo **root**. Plan of record ([public-repo extraction plan §2.1](./public-repo-extraction-plan.md)): the export to `protoLabsAI/mythx-mcp` relocates the _contents_ of `plugins/` to the public repo root, landing `.claude-plugin/` and `world-builder/` as root siblings, so the existing `source: "./world-builder"` resolves against the new marketplace root unchanged. Do **not** pre-rewrite the source to `./plugins/world-builder` in this repo — sources resolve against the directory containing `.claude-plugin/` (here `plugins/`), and that rewrite would break the working private directory-source install.
 2. Fix `plugins/world-builder/.claude-plugin/plugin.json` `mcpServers` to a portable command. Two viable shapes:
    - `"command": "npx", "args": ["-y", "@mythxengine/mcp-server"]` — requires npm publish + the node:sqlite fix (§4). Best UX; no checkout of server code needed.
    - `"command": "${CLAUDE_PLUGIN_ROOT}/bin/mythxengine-${platform}"` — only if we go the compiled-binary route; binaries don't belong in git (60–100 MB each), so this would need an install-time download script. Not recommended.
 3. Set `RPG_MCP_DATA_DIR` in the server `env` to a stable per-user location (e.g. `${HOME}/.mythxengine/data`) rather than CWD-relative `./data`.
 4. User experience once live:
    ```
-   /plugin marketplace add protoLabsAI/mythx-plugins
+   /plugin marketplace add protoLabsAI/mythx-mcp
    /plugin install rpg@mythx-plugins
    ```
 
@@ -96,7 +96,7 @@ Verified current process ([registry quickstart][reg-quickstart], [package types]
 
 ```bash
 # Claude Code (skills + tools, one command pair)
-/plugin marketplace add protoLabsAI/mythx-plugins
+/plugin marketplace add protoLabsAI/mythx-mcp
 /plugin install rpg@mythx-plugins
 
 # Claude Code (tools only)
@@ -157,10 +157,10 @@ Also requires an explicit call on **repo visibility**: public marketplace/Releas
 ## 7. Minimum lovable publish — checklist, ordered by effort
 
 1. **[S] Decide repo visibility + tier question (§6, §7)** — gates everything; zero code.
-2. **[S] Fix plugin portability:** `plugin.json` `mcpServers` → `npx -y @mythxengine/mcp-server@^0.2.0` (version-pinned past the stale 0.1.x npm snapshots; no `env` pin — the ≥0.2.0 server defaults to `~/.mythxengine/data` and a user-set `RPG_MCP_DATA_DIR` passes through); root-level `.claude-plugin/marketplace.json` (or public mirror repo).
+2. **[S] Fix plugin portability:** `plugin.json` `mcpServers` → `npx -y @mythxengine/mcp-server@^0.2.0` (version-pinned past the stale 0.1.x npm snapshots; no `env` pin — the ≥0.2.0 server defaults to `~/.mythxengine/data` and a user-set `RPG_MCP_DATA_DIR` passes through); root-level `.claude-plugin/marketplace.json` in the public repo via the extraction plan's relocation rule — the export moves `plugins/` _contents_ to the repo root so `source: "./world-builder"` resolves unchanged (extraction plan §2.1; never pre-rewrite the source string in this repo).
 3. **[M] node:sqlite adapter in `packages/storage`** (§3) — ~1 day, unlocks npx/mcpb/plugin.
 4. **[M] npm publish `@mythxengine/mcp-server`** — un-private, tsup-bundle workspace deps, `mcpName` field, `engines.node >= 22.13`. Smoke-test `claude mcp add rpg -- npx -y @mythxengine/mcp-server`. _Status: package-side work done (`private: false` @0.2.0, tsup publish bundle, all 4 packs ship — decided over the 1–2-starter trim; tarball smoke test at `scripts/smoke-npm-tarball.mjs`); the `npm publish` itself runs from the public repo._
-5. **[S] Ship the plugin publicly** — `/plugin marketplace add protoLabsAI/mythx-plugins` → `/plugin install rpg@mythx-plugins`. **This is the "minimum lovable" finish line: one install, skills + tools.**
+5. **[S] Ship the plugin publicly** — `/plugin marketplace add protoLabsAI/mythx-mcp` → `/plugin install rpg@mythx-plugins`. **This is the "minimum lovable" finish line: one install, skills + tools.**
 6. **[M] `.mcpb` for Claude Desktop** — node-type bundle, all packs, unsigned v1, GitHub Release. (Verify Claude Desktop's embedded Node version first.)
 7. **[S] MCP Registry listing** — `mcp-publisher` with npm + mcpb package entries (`fileSha256`).
 8. **[L, later]** Signed mcpb, premium pack Releases, license-gated features in the MCP server.
