@@ -24,6 +24,10 @@ export default defineConfig({
   external: [
     // Workspace dependencies - keep external to avoid bundling
     "@mythxengine/engine",
+    // prompts MUST stay external: skills/load-skill.ts imports
+    // "@mythxengine/prompts/skills", whose __dirname-relative lookup of
+    // dist/skills/*.md only works from inside the prompts package.
+    "@mythxengine/prompts",
     "@mythxengine/types",
     "@mythxengine/worlds",
     // Runtime dependencies - keep external

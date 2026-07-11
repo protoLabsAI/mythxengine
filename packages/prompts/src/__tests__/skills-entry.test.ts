@@ -9,7 +9,8 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { listSkills as listSkillsFromSrc } from "../skills.js";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -63,5 +64,37 @@ describe("skills subpath entry isolation", () => {
       import: "./dist/skills.js",
       default: "./dist/skills.js",
     });
+    expect(
+      existsSync(resolve(packageRoot, "dist/skills.d.ts")),
+      "dist/skills.d.ts missing — the ./skills types condition points at nothing"
+    ).toBe(true);
+  });
+
+  it("compiled dist/skills.js loads the same skills as the src loader", async () => {
+    // Locks the runtime claim behind the repoint: the subpath entry's
+    // __dirname resolution must find dist/skills/*.md (the tsup onSuccess
+    // copy) and yield the same catalog as the src loader over src/skills/.
+    // Dynamic import via a computed URL so typecheck never needs dist/.
+    const distEntryUrl = pathToFileURL(resolve(packageRoot, "dist/skills.js")).href;
+    const distModule = (await import(distEntryUrl)) as typeof import("../skills.js");
+
+    const distList = distModule.listSkills();
+    expect(distList).toEqual(listSkillsFromSrc());
+
+    // The five runtime skills the public load_skill tool depends on
+    // (extraction plan §1.2) must always ship.
+    const names = distList.map((s) => s.name);
+    for (const required of [
+      "combat-runner",
+      "companion-intelligence",
+      "engine-flows",
+      "image-generation",
+      "player-interaction",
+    ]) {
+      expect(names).toContain(required);
+    }
+
+    const skill = distModule.getSkill("combat-runner");
+    expect(skill.body.length).toBeGreaterThan(0);
   });
 });
