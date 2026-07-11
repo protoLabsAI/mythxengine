@@ -10,10 +10,7 @@
   "mcpServers": {
     "rpg": {
       "command": "npx",
-      "args": ["-y", "@mythxengine/mcp-server"],
-      "env": {
-        "RPG_MCP_DATA_DIR": "${HOME}/.mythxengine/data"
-      }
+      "args": ["-y", "@mythxengine/mcp-server@^0.2.0"]
     }
   },
   "hooks": "./hooks/hooks.json"
