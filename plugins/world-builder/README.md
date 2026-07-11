@@ -12,7 +12,7 @@ A Claude Code plugin for interactive RPG gameplay with parallel world building, 
 /plugin install rpg@mythx-plugins
 ```
 
-Or add it manually to your Claude Code settings (`~/.claude/settings.json`) — `path` is the directory containing `.claude-plugin/marketplace.json`:
+Or add it manually to your Claude Code settings (`~/.claude/settings.json`) — `path` is the directory containing `.claude-plugin/marketplace.json` (the repo root in a `mythx-mcp` clone):
 
 ```json
 {
@@ -23,7 +23,7 @@ Or add it manually to your Claude Code settings (`~/.claude/settings.json`) — 
     "mythx-plugins": {
       "source": {
         "source": "directory",
-        "path": "/path/to/plugins"
+        "path": "/path/to/marketplace-root"
       }
     }
   }
@@ -33,7 +33,7 @@ Or add it manually to your Claude Code settings (`~/.claude/settings.json`) — 
 ### Option 2: Direct Plugin Dir
 
 ```bash
-claude --plugin-dir /path/to/plugins/world-builder
+claude --plugin-dir /path/to/world-builder
 ```
 
 ### First Run
