@@ -206,6 +206,9 @@ importers:
       '@mythxengine/license-kit':
         specifier: workspace:*
         version: link:../../packages/license-kit
+      '@mythxengine/license-store':
+        specifier: workspace:*
+        version: link:../../packages/license-store
       '@mythxengine/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
@@ -455,6 +458,22 @@ importers:
       cbor2:
         specifier: ^1.10.0
         version: 1.12.0
+    devDependencies:
+      '@types/node':
+        specifier: ^22
+        version: 22.19.11
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.19.11)(@vitest/browser@4.0.18(bufferutil@4.1.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(utf-8-validate@6.0.6)(vite@6.4.1(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.32.0)(sass@1.77.4)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))(vitest@4.0.18))(jsdom@29.0.0)(lightningcss@1.32.0)(msw@2.12.13(@types/node@22.19.11)(typescript@5.9.3))(sass@1.77.4)(terser@5.46.0)
+
+  packages/license-store:
+    dependencies:
+      '@mythxengine/storage':
+        specifier: workspace:*
+        version: link:../storage
     devDependencies:
       '@types/node':
         specifier: ^22

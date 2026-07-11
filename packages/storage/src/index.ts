@@ -26,8 +26,6 @@ export { ActManager } from "./managers/act-manager.js";
 export type { Act, ActSummary, CloseActOptions, SummaryStatus } from "./managers/act-manager.js";
 export { StoryPageManager } from "./managers/story-page-manager.js";
 export type { StoryPage, StoryPageStatus } from "./managers/story-page-manager.js";
-export { LicenseManager } from "./managers/license-manager.js";
-export type { LicenseRecord, CreateLicenseInput } from "./managers/license-manager.js";
 
 // SQLite connection and queries
 export { getDb, createDatabase, closeAll as closeSqliteConnections } from "./sqlite/connection.js";
@@ -38,17 +36,6 @@ export * from "./sqlite/queries.js";
 // Training-data capture (gameplay_events sink + reward reconciler).
 // See docs/finetuning-data-pipeline.md.
 export * from "./training/index.js";
-
-// License quota — derived view of free-tier usage for unlicensed
-// installs. Each consumed slot is represented by a `world_packs` row
-// whose `quota_gate` column matches; deleting the pack refunds the
-// slot. See docs/license-system-spec.md §6.
-export {
-  countQuotaConsumed,
-  setPackQuotaGate,
-  setPackStartInputHash,
-  getPackStartInputHash,
-} from "./license/quota.js";
 
 // StorageRoot
 export { createStorageRoot, createSqliteStorageRoot, type StorageRoot } from "./storage-root.js";

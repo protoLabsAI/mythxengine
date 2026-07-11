@@ -26,13 +26,12 @@
  * hash are also durable, and a failed stub leaves nothing behind.
  */
 import { NextResponse } from "next/server";
+import { getDb, createWorldStub } from "@mythxengine/storage";
 import {
-  getDb,
-  createWorldStub,
   countQuotaConsumed,
   setPackQuotaGate,
   setPackStartInputHash,
-} from "@mythxengine/storage";
+} from "@mythxengine/license-store";
 import { z } from "zod";
 
 import { DB_PATH } from "@/lib/data-paths";

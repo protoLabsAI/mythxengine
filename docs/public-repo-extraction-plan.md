@@ -24,20 +24,20 @@
 
 `packages/mcp-server` depends on five `workspace:*` packages; `tools` transitively adds two more. Full closure (sizes are `src/`):
 
-| Package      | Size | Direct deps                                                                          | Verdict                                                                                                  |
-| ------------ | ---- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `types`      | 208K | zod                                                                                  | Vendor whole                                                                                             |
-| `engine`     | 236K | types                                                                                | Vendor whole (pure, no I/O)                                                                              |
-| `worlds`     | 80K  | types, zod                                                                           | Vendor whole                                                                                             |
-| `rulebook`   | 212K | types, worlds, zod                                                                   | Vendor whole (pulled by `tools/src/lookup/rule-lookup.ts`)                                               |
-| `prompts`    | 840K | **langfuse**, **@langchain/core**                                                    | **Vendor trimmed:** only `skills.ts` + `skills/*.md` (see §1.2)                                          |
-| `storage`    | 356K | types, worlds, zod                                                                   | **Vendor trimmed:** drop `managers/license-manager.ts` + `license/quota.ts` + their index exports (§1.3) |
-| `tools`      | 1.6M | types, engine, worlds, **prompts**, **rulebook**, zod, zod-to-json-schema, lodash-es | Vendor whole (one import to repoint, §1.2)                                                               |
-| `mcp-server` | —    | all of the above + @modelcontextprotocol/sdk, zod, lodash-es                         | The product                                                                                              |
+| Package      | Size | Direct deps                                                                          | Verdict                                                                                                   |
+| ------------ | ---- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `types`      | 208K | zod                                                                                  | Vendor whole                                                                                              |
+| `engine`     | 236K | types                                                                                | Vendor whole (pure, no I/O)                                                                               |
+| `worlds`     | 80K  | types, zod                                                                           | Vendor whole                                                                                              |
+| `rulebook`   | 212K | types, worlds, zod                                                                   | Vendor whole (pulled by `tools/src/lookup/rule-lookup.ts`)                                                |
+| `prompts`    | 840K | **langfuse**, **@langchain/core**                                                    | **Vendor trimmed:** only `skills.ts` + `skills/*.md` (see §1.2)                                           |
+| `storage`    | 356K | types, worlds, zod                                                                   | **Vendor whole** — license code extracted at source into private `packages/license-store` (§1.3, PR #586) |
+| `tools`      | 1.6M | types, engine, worlds, **prompts**, **rulebook**, zod, zod-to-json-schema, lodash-es | Vendor whole (one import to repoint, §1.2)                                                                |
+| `mcp-server` | —    | all of the above + @modelcontextprotocol/sdk, zod, lodash-es                         | The product                                                                                               |
 
 External runtime deps in the public tree end up being just: `@modelcontextprotocol/sdk`, `zod`, `zod-to-json-schema`, `lodash-es`. Clean.
 
-**Not in the closure (stays private, confirmed by grep):** `license-kit` (Ed25519 sign/verify/payload/wire — zero imports from the mcp chain), `agents` (LangGraph generation pipeline), `training-export`, `mythx-theme`/glyphkit (separately published to npm already), all of `apps/*` (web, desktop, agent, cms).
+**Not in the closure (stays private, confirmed by grep):** `license-kit` (Ed25519 sign/verify/payload/wire — zero imports from the mcp chain), `license-store` (licenses table + quota helpers, split out of storage per §1.3), `agents` (LangGraph generation pipeline), `training-export`, `mythx-theme`/glyphkit (separately published to npm already), all of `apps/*` (web, desktop, agent, cms).
 
 **Prerequisite from the distribution plan:** the `bun:sqlite` → runtime-adaptive `node:sqlite` fix is in flight on `feat/adaptive-sqlite`. The public repo should be cut **after** that merges — it's the keystone for `npx`/`.mcpb` (distribution plan §3).
 
@@ -55,14 +55,14 @@ The five runtime skills (`combat-runner`, `companion-intelligence`, `engine-flow
 
 ### 1.3 Paid-product / internal leak audit
 
-| Surface                                                                   | Finding                                                                                                                                                                                                  | Action                                                |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `storage/src/managers/license-manager.ts`, `storage/src/license/quota.ts` | License DB schema + quota logic for the paid rollout, exported from `storage/index.ts` (so statically loaded even though mcp-server only uses `getDb`, `SqliteSessionManager`, `SqliteWorldPackManager`) | Exclude from export; patch the two index export lines |
-| `storage` misc managers (act, chat-history, story-page, media, config)    | Web/desktop concerns riding along; harmless but dead weight in the public tree                                                                                                                           | Optional trim — fine to ship v1, tighten later        |
-| `tools/src/imagegen/pixelgen-client.ts`                                   | Mentions "LiteLLM gateway" generically; URL comes from `IMAGE_API_URL` env. **No hardcoded gateway URLs or keys anywhere in the closure** (grepped for `proto-labs`, `api.proto`, key patterns)          | Ship as-is                                            |
-| `prompts/raw/`, `prompts/generated/`                                      | Agent prompt bodies + internal prompt name registry                                                                                                                                                      | Excluded by §1.2                                      |
-| Hardcoded secrets in the 8-package closure                                | **None found** — all credentials are env-driven (`LANGFUSE_*`, `IMAGE_API_KEY`, etc.)                                                                                                                    | —                                                     |
-| `plugins/world-builder`                                                   | Only hardcoded-path offender is `plugin.json` (`/Users/kj/...`); hooks already use `${CLAUDE_PLUGIN_ROOT}`; `settings.json` is just model names                                                          | Fix per §6 step 5                                     |
+| Surface                                                                   | Finding                                                                                                                                                                                                  | Action                                                                                                                                                      |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storage/src/managers/license-manager.ts`, `storage/src/license/quota.ts` | License DB schema + quota logic for the paid rollout, exported from `storage/index.ts` (so statically loaded even though mcp-server only uses `getDb`, `SqliteSessionManager`, `SqliteWorldPackManager`) | **Done (PR #586):** moved into private `packages/license-store` (self-applies its DDL via `ensureLicenseSchema`); storage src greps clean for license/quota |
+| `storage` misc managers (act, chat-history, story-page, media, config)    | Web/desktop concerns riding along; harmless but dead weight in the public tree                                                                                                                           | Optional trim — fine to ship v1, tighten later                                                                                                              |
+| `tools/src/imagegen/pixelgen-client.ts`                                   | Mentions "LiteLLM gateway" generically; URL comes from `IMAGE_API_URL` env. **No hardcoded gateway URLs or keys anywhere in the closure** (grepped for `proto-labs`, `api.proto`, key patterns)          | Ship as-is                                                                                                                                                  |
+| `prompts/raw/`, `prompts/generated/`                                      | Agent prompt bodies + internal prompt name registry                                                                                                                                                      | Excluded by §1.2                                                                                                                                            |
+| Hardcoded secrets in the 8-package closure                                | **None found** — all credentials are env-driven (`LANGFUSE_*`, `IMAGE_API_KEY`, etc.)                                                                                                                    | —                                                                                                                                                           |
+| `plugins/world-builder`                                                   | Only hardcoded-path offender is `plugin.json` (`/Users/kj/...`); hooks already use `${CLAUDE_PLUGIN_ROOT}`; `settings.json` is just model names                                                          | Fix per §6 step 5                                                                                                                                           |
 
 ### 1.4 Git-history hygiene — why we don't flip the repo public
 
@@ -97,7 +97,7 @@ mythx-mcp/
 ├── packages/
 │   ├── types/ engine/ worlds/ rulebook/   # vendored verbatim
 │   ├── prompts/                            # skills-only subset (§1.2)
-│   ├── storage/                            # minus license files (§1.3)
+│   ├── storage/                            # vendored verbatim (license code already extracted, §1.3)
 │   ├── tools/
 │   └── mcp-server/                         # private:false, mcpName field, bundled-packs/
 ├── .github/workflows/release.yml           # npm publish + mcpb pack on tag (free minutes)
@@ -141,8 +141,8 @@ Decision point inside §7's license question: ship all 4 packs free, or 2 free +
 **Recommended: `scripts/export-public.sh` in the private repo, run manually per public release.** Mechanics:
 
 1. Clone/pull the public repo to a temp dir.
-2. `rsync --delete` the allowlisted paths (the 8 package dirs + root configs, plus the plugin **relocation rule**: `rsync plugins/ <public>/` so `.claude-plugin/` and `world-builder/` land at the public root — §2.1's marketplace layout invariant; marketplace.json content is never rewritten) with an explicit **exclude list** (`license-manager.ts`, `license/quota.ts`, `prompts/src/{langfuse-executor.ts,generated,raw,__tests__/langfuse*}`, all `__tests__` that touch private fixtures — start strict, loosen later).
-3. Apply the 2–3 standing patches (storage index exports, prompts stub index) — or better, land §1.2/§1.3 restructuring in the private repo first so **no patches are needed** and the script is pure rsync.
+2. `rsync --delete` the allowlisted paths (the 8 package dirs + root configs, plus the plugin **relocation rule**: `rsync plugins/ <public>/` so `.claude-plugin/` and `world-builder/` land at the public root — §2.1's marketplace layout invariant; marketplace.json content is never rewritten) with an explicit **exclude list** (`prompts/src/{langfuse-executor.ts,generated,raw,__tests__/langfuse*}`, all `__tests__` that touch private fixtures — start strict, loosen later). Storage needs no excludes since §1.3 landed (PR #586).
+3. Apply the remaining standing patch (prompts stub index) — or better, land the §1.2 restructuring in the private repo first so **no patches are needed** and the script is pure rsync. The §1.3 storage patch is already unnecessary (PR #586).
 4. Run `pnpm install && pnpm build && pnpm test` + **gitleaks** in the export output. Failure = no push.
 5. Commit to public `main` with message `sync: export from private@<sha>`, push. Tag triggers public CI release.
 

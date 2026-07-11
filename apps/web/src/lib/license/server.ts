@@ -37,7 +37,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { LicensePayload } from "@mythxengine/license-kit";
 import { verifyLicense } from "@mythxengine/license-kit/verify";
-import { countQuotaConsumed } from "@mythxengine/storage";
+import { countQuotaConsumed } from "@mythxengine/license-store";
 
 /**
  * Reasons returned in the 402 body. Discriminated union — keeps the
@@ -131,7 +131,7 @@ export type ServerGateId =
  * count is derived from the `world_packs` table: each consumed slot
  * is represented by a row whose `quota_gate` column matches the gate
  * id, so deleting that pack naturally refunds the slot — see
- * packages/storage/src/license/quota.ts and spec §6.
+ * packages/license-store/src/quota.ts and spec §6.
  *
  * `generate_new_world` is the only gate with a positive allowance:
  * one full bespoke generated world at any given time. Blank-world
@@ -249,7 +249,7 @@ export async function requireLicense(
  * "Quota pass" outcome — request was accepted because the install has
  * a free-tier slot left for this gate. The route handler is expected
  * to stamp `world_packs.quota_gate` (via `setPackQuotaGate` from
- * `@mythxengine/storage`) inside the same SQLite transaction that
+ * `@mythxengine/license-store`) inside the same SQLite transaction that
  * creates the new pack row. The pack itself is the receipt: a failed
  * write rolls back the stamp and refunds the slot, and deleting the
  * pack later naturally refunds it too. Don't burn quota

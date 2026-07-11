@@ -10,7 +10,8 @@
  * §3.5 for the resend flow.
  */
 
-import type { Database, Statement } from "../sqlite/connection.js";
+import type { Database, Statement } from "@mythxengine/storage";
+import { ensureLicenseSchema } from "./schema.js";
 
 export interface LicenseRecord {
   /** Stable license UUID. */
@@ -56,6 +57,9 @@ export class LicenseManager {
   };
 
   constructor(db: Database) {
+    // The prepares below fail on a connection that never saw the
+    // license DDL, so apply it first (idempotent, cheap).
+    ensureLicenseSchema(db);
     this.stmts = {
       insert: db.prepare(`
         INSERT INTO licenses
