@@ -159,7 +159,7 @@ Also requires an explicit call on **repo visibility**: public marketplace/Releas
 1. **[S] Decide repo visibility + tier question (§6, §7)** — gates everything; zero code.
 2. **[S] Fix plugin portability:** `plugin.json` `mcpServers` → `npx -y @mythxengine/mcp-server` + stable `RPG_MCP_DATA_DIR`; root-level `.claude-plugin/marketplace.json` (or public mirror repo).
 3. **[M] node:sqlite adapter in `packages/storage`** (§3) — ~1 day, unlocks npx/mcpb/plugin.
-4. **[M] npm publish `@mythxengine/mcp-server`** — un-private, tsup-bundle workspace deps, `mcpName` field, trim packs to 1–2 starters, `engines.node >= 22.13`. Smoke-test `claude mcp add rpg -- npx -y @mythxengine/mcp-server`.
+4. **[M] npm publish `@mythxengine/mcp-server`** — un-private, tsup-bundle workspace deps, `mcpName` field, `engines.node >= 22.13`. Smoke-test `claude mcp add rpg -- npx -y @mythxengine/mcp-server`. _Status: package-side work done (`private: false` @0.2.0, tsup publish bundle, all 4 packs ship — decided over the 1–2-starter trim; tarball smoke test at `scripts/smoke-npm-tarball.mjs`); the `npm publish` itself runs from the public repo._
 5. **[S] Ship the plugin publicly** — `/plugin marketplace add protoLabsAI/mythx-plugins` → `/plugin install rpg@mythx-plugins`. **This is the "minimum lovable" finish line: one install, skills + tools.**
 6. **[M] `.mcpb` for Claude Desktop** — node-type bundle, all packs, unsigned v1, GitHub Release. (Verify Claude Desktop's embedded Node version first.)
 7. **[S] MCP Registry listing** — `mcp-publisher` with npm + mcpb package entries (`fileSha256`).

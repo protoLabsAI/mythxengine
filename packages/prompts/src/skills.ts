@@ -33,11 +33,49 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 /**
- * Where to look for skill .md files. Tsup copies `src/skills/` to
- * `dist/skills/` at build time so this resolves correctly in both
- * dev (running from src via tsx) and prod (running from dist).
+ * Walk up from `startDir` to the nearest directory containing a
+ * `package.json` — the root of whatever package this module was
+ * compiled into (prompts itself in dev/dist, or a consumer like
+ * `@mythxengine/mcp-server` when this file is bundled into its
+ * single-file publish build).
  */
-const SKILLS_DIR = resolve(__dirname, "./skills");
+function findConsumingPackageRoot(startDir: string): string | null {
+  let dir = startDir;
+  for (;;) {
+    if (existsSync(join(dir, "package.json"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+/**
+ * Where to look for skill .md files, first existing candidate wins:
+ *
+ * 1. `MYTHX_SKILLS_DIR` env var — explicit override.
+ * 2. `<__dirname>/skills` — prompts' own layout: tsup copies
+ *    `src/skills/` to `dist/skills/` at build time, so this resolves
+ *    in both dev (running from src via tsx) and prod (running from dist).
+ * 3. `<consuming package root>/skills` — when this module is bundled
+ *    into another package (e.g. the mcp-server npm publish build,
+ *    whose compiled file lives at `<pkgRoot>/dist/index.js` and ships
+ *    the .md files at `<pkgRoot>/skills/`).
+ */
+function resolveSkillsDir(): string | null {
+  const override = process.env.MYTHX_SKILLS_DIR;
+  if (override) return override;
+
+  const local = resolve(__dirname, "./skills");
+  if (existsSync(local)) return local;
+
+  const pkgRoot = findConsumingPackageRoot(__dirname);
+  if (pkgRoot) {
+    const packaged = join(pkgRoot, "skills");
+    if (existsSync(packaged)) return packaged;
+  }
+
+  return null;
+}
 
 export interface SkillFrontmatter {
   /** Stable identifier — what callers pass to load_skill. Matches the file basename. */
@@ -100,13 +138,14 @@ export function resetSkillsCache(): void {
 function loadAllSkills(): Map<string, Skill> {
   if (skillsCache) return skillsCache;
   const map = new Map<string, Skill>();
-  if (!existsSync(SKILLS_DIR)) {
+  const skillsDir = resolveSkillsDir();
+  if (!skillsDir || !existsSync(skillsDir)) {
     skillsCache = map;
     return map;
   }
-  for (const entry of readdirSync(SKILLS_DIR)) {
+  for (const entry of readdirSync(skillsDir)) {
     if (!entry.endsWith(".md")) continue;
-    const fullPath = join(SKILLS_DIR, entry);
+    const fullPath = join(skillsDir, entry);
     const source = readFileSync(fullPath, "utf-8");
     try {
       const { frontmatter, body } = parseSkillFrontmatter(source);

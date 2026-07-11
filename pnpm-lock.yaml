@@ -471,9 +471,25 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.0.0
         version: 1.25.3(@cfworker/json-schema@4.1.1)(hono@4.11.7)(zod@3.25.76)
+      lodash-es:
+        specifier: ^4.17.21
+        version: 4.17.23
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
+      zod-to-json-schema:
+        specifier: ^3.23.0
+        version: 3.25.1(zod@3.25.76)
+    devDependencies:
       '@mythxengine/engine':
         specifier: workspace:*
         version: link:../engine
+      '@mythxengine/prompts':
+        specifier: workspace:*
+        version: link:../prompts
+      '@mythxengine/rulebook':
+        specifier: workspace:*
+        version: link:../rulebook
       '@mythxengine/storage':
         specifier: workspace:*
         version: link:../storage
@@ -486,19 +502,15 @@ importers:
       '@mythxengine/worlds':
         specifier: workspace:*
         version: link:../worlds
-      lodash-es:
-        specifier: ^4.17.21
-        version: 4.17.23
-      zod:
-        specifier: ^3.24.0
-        version: 3.25.76
-    devDependencies:
       '@types/lodash-es':
         specifier: ^4.17.12
         version: 4.17.12
       '@types/node':
         specifier: ^22
         version: 22.19.11
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.6)(tsx@4.21.0)(typescript@5.9.3)(yaml@2.8.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
