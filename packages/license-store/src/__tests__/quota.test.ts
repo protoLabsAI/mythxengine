@@ -52,13 +52,36 @@ describe("ensureLicenseSchema", () => {
     expect(() => ensureLicenseSchema(db)).not.toThrow();
 
     // A second connection object over an already-migrated schema must
-    // also pass (the WeakSet memo is per-connection, the DDL guards
-    // are per-database).
+    // also pass (the applied-probe answers per-database, not per
+    // connection object).
     const again = createDatabase(":memory:");
     initializeSchema(again);
     ensureLicenseSchema(again);
     expect(() => ensureLicenseSchema(again)).not.toThrow();
     again.close();
+  });
+
+  it("self-heals when its first application rolls back with the caller's transaction", () => {
+    // SQLite DDL is transactional. At /api/generate/start a licensed
+    // request's FIRST license-store touch on a fresh DB happens inside
+    // the stub-insert transaction (setPackStartInputHash) — if that
+    // transaction rolls back, the license DDL rolls back with it. A
+    // per-connection memo would keep claiming the schema exists and
+    // fail every later call with "no such column" until process
+    // restart; the probe-based ensure must notice and re-apply.
+    const doomed = db.transaction(() => {
+      createWorldStub(db, "p-doomed", "p-doomed", { status: "generating" });
+      setPackStartInputHash(db, "p-doomed", "hash-1"); // first ensure — DDL inside this txn
+      throw new Error("boom");
+    });
+    expect(() => doomed()).toThrow("boom");
+
+    // The rollback took the DDL with it; the helpers must recover.
+    createWorldStub(db, "p-live", "p-live", { status: "generating" });
+    setPackQuotaGate(db, "p-live", "generate_new_world");
+    setPackStartInputHash(db, "p-live", "hash-2");
+    expect(countQuotaConsumed(db, "generate_new_world")).toBe(1);
+    expect(getPackStartInputHash(db, "p-live")).toBe("hash-2");
   });
 
   it("throws when the base storage schema was never initialized", () => {

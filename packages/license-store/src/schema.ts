@@ -83,12 +83,37 @@ const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
   },
 ];
 
-/** Connections whose license schema is already ensured this process. */
-const initialized = new WeakSet<Database>();
+/**
+ * Is the license slice already applied, as seen by this connection?
+ *
+ * The probe targets the artifact of the LAST entry in `MIGRATIONS`
+ * (everything before it is individually idempotent, so a partially
+ * applied schema — e.g. a crash between execs — probes false and
+ * re-runs the whole list). If you append a migration, point this at
+ * the new final artifact.
+ *
+ * Deliberately NOT a per-connection memo (e.g. a `WeakSet<Database>`):
+ * SQLite DDL is transactional, so if the first-ever ensure on a
+ * connection runs inside a caller's `db.transaction(...)` that later
+ * rolls back — reachable at /api/generate/start, where a licensed
+ * request's first license-store touch is `setPackStartInputHash`
+ * inside the stub-insert transaction — the DDL is rolled back with it.
+ * A memo would keep claiming the schema exists and poison every later
+ * call on that connection until process restart. The pragma probe
+ * reflects what the connection can actually see, so a rollback simply
+ * re-applies on the next call.
+ */
+function isLicenseSchemaApplied(db: Database): boolean {
+  const row = db
+    .prepare("SELECT 1 FROM pragma_table_info('world_packs') WHERE name = 'start_input_hash'")
+    .get();
+  return row != null;
+}
 
 /**
  * Apply the license slice of the schema to `db`. Idempotent and cheap
- * (memoized per connection object), so callers may invoke it freely.
+ * (a single pragma probe when already applied), so callers may invoke
+ * it freely.
  *
  * The base storage schema must already be initialized — the quota
  * columns ALTER `world_packs`, so a connection that never ran
@@ -96,7 +121,7 @@ const initialized = new WeakSet<Database>();
  * which is a real wiring bug and should surface.
  */
 export function ensureLicenseSchema(db: Database): void {
-  if (initialized.has(db)) return;
+  if (isLicenseSchemaApplied(db)) return;
 
   db.exec(LICENSE_SCHEMA_SQL);
   for (const m of MIGRATIONS) {
@@ -106,13 +131,12 @@ export function ensureLicenseSchema(db: Database): void {
       const msg = err instanceof Error ? err.message : String(err);
       // SQLite throws "duplicate column name" on ADD COLUMN when the
       // column already exists (including DBs created back when storage
-      // owned these migrations). Anything else is a real failure and
-      // should propagate so deploys catch it.
+      // owned these migrations, or when two processes race the apply).
+      // Anything else is a real failure and should propagate so
+      // deploys catch it.
       if (!/duplicate column|already exists/i.test(msg)) {
         throw err;
       }
     }
   }
-
-  initialized.add(db);
 }

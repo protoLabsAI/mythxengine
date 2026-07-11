@@ -58,7 +58,7 @@ export class LicenseManager {
 
   constructor(db: Database) {
     // The prepares below fail on a connection that never saw the
-    // license DDL, so apply it first (idempotent, memoized).
+    // license DDL, so apply it first (idempotent, cheap).
     ensureLicenseSchema(db);
     this.stmts = {
       insert: db.prepare(`
