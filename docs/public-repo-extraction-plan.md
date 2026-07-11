@@ -1,7 +1,7 @@
 # Public Repo Extraction Plan — MCP Server + Demo
 
 **Status:** Proposal / execution plan. No code changes yet.
-**Builds on:** [docs/mcp-distribution-plan.md](./mcp-distribution-plan.md) — that doc answered *how users install*; this one answers *how we split the repos* so those channels can ship.
+**Builds on:** [docs/mcp-distribution-plan.md](./mcp-distribution-plan.md) — that doc answered _how users install_; this one answers _how we split the repos_ so those channels can ship.
 **Decision context (KJ, 2026-06):** the MCP server goes to a **public repo with a MythxEngine demo** as the free funnel. The $29 desktop app ([license-system-spec.md](./license-system-spec.md), parked workstream) stays the paid, private product.
 **Audit date:** 2026-06-11 — all repo facts below verified against `main` on that date.
 
@@ -24,16 +24,16 @@
 
 `packages/mcp-server` depends on five `workspace:*` packages; `tools` transitively adds two more. Full closure (sizes are `src/`):
 
-| Package    | Size  | Direct deps                                                                | Verdict                                                                                                |
-| ---------- | ----- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `types`    | 208K  | zod                                                                         | Vendor whole                                                                                            |
-| `engine`   | 236K  | types                                                                       | Vendor whole (pure, no I/O)                                                                             |
-| `worlds`   | 80K   | types, zod                                                                  | Vendor whole                                                                                            |
-| `rulebook` | 212K  | types, worlds, zod                                                          | Vendor whole (pulled by `tools/src/lookup/rule-lookup.ts`)                                              |
-| `prompts`  | 840K  | **langfuse**, **@langchain/core**                                           | **Vendor trimmed:** only `skills.ts` + `skills/*.md` (see §1.2)                                          |
-| `storage`  | 356K  | types, worlds, zod                                                          | **Vendor trimmed:** drop `managers/license-manager.ts` + `license/quota.ts` + their index exports (§1.3) |
-| `tools`    | 1.6M  | types, engine, worlds, **prompts**, **rulebook**, zod, zod-to-json-schema, lodash-es | Vendor whole (one import to repoint, §1.2)                                                              |
-| `mcp-server` | —   | all of the above + @modelcontextprotocol/sdk, zod, lodash-es                | The product                                                                                              |
+| Package      | Size | Direct deps                                                                          | Verdict                                                                                                  |
+| ------------ | ---- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `types`      | 208K | zod                                                                                  | Vendor whole                                                                                             |
+| `engine`     | 236K | types                                                                                | Vendor whole (pure, no I/O)                                                                              |
+| `worlds`     | 80K  | types, zod                                                                           | Vendor whole                                                                                             |
+| `rulebook`   | 212K | types, worlds, zod                                                                   | Vendor whole (pulled by `tools/src/lookup/rule-lookup.ts`)                                               |
+| `prompts`    | 840K | **langfuse**, **@langchain/core**                                                    | **Vendor trimmed:** only `skills.ts` + `skills/*.md` (see §1.2)                                          |
+| `storage`    | 356K | types, worlds, zod                                                                   | **Vendor trimmed:** drop `managers/license-manager.ts` + `license/quota.ts` + their index exports (§1.3) |
+| `tools`      | 1.6M | types, engine, worlds, **prompts**, **rulebook**, zod, zod-to-json-schema, lodash-es | Vendor whole (one import to repoint, §1.2)                                                               |
+| `mcp-server` | —    | all of the above + @modelcontextprotocol/sdk, zod, lodash-es                         | The product                                                                                              |
 
 External runtime deps in the public tree end up being just: `@modelcontextprotocol/sdk`, `zod`, `zod-to-json-schema`, `lodash-es`. Clean.
 
@@ -55,14 +55,14 @@ The five runtime skills (`combat-runner`, `companion-intelligence`, `engine-flow
 
 ### 1.3 Paid-product / internal leak audit
 
-| Surface | Finding | Action |
-| ------- | ------- | ------ |
+| Surface                                                                   | Finding                                                                                                                                                                                                  | Action                                                |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `storage/src/managers/license-manager.ts`, `storage/src/license/quota.ts` | License DB schema + quota logic for the paid rollout, exported from `storage/index.ts` (so statically loaded even though mcp-server only uses `getDb`, `SqliteSessionManager`, `SqliteWorldPackManager`) | Exclude from export; patch the two index export lines |
-| `storage` misc managers (act, chat-history, story-page, media, config) | Web/desktop concerns riding along; harmless but dead weight in the public tree | Optional trim — fine to ship v1, tighten later |
-| `tools/src/imagegen/pixelgen-client.ts` | Mentions "LiteLLM gateway" generically; URL comes from `IMAGE_API_URL` env. **No hardcoded gateway URLs or keys anywhere in the closure** (grepped for `proto-labs`, `api.proto`, key patterns) | Ship as-is |
-| `prompts/raw/`, `prompts/generated/` | Agent prompt bodies + internal prompt name registry | Excluded by §1.2 |
-| Hardcoded secrets in the 8-package closure | **None found** — all credentials are env-driven (`LANGFUSE_*`, `IMAGE_API_KEY`, etc.) | — |
-| `plugins/world-builder` | Only hardcoded-path offender is `plugin.json` (`/Users/kj/...`); hooks already use `${CLAUDE_PLUGIN_ROOT}`; `settings.json` is just model names | Fix per §6 step 5 |
+| `storage` misc managers (act, chat-history, story-page, media, config)    | Web/desktop concerns riding along; harmless but dead weight in the public tree                                                                                                                           | Optional trim — fine to ship v1, tighten later        |
+| `tools/src/imagegen/pixelgen-client.ts`                                   | Mentions "LiteLLM gateway" generically; URL comes from `IMAGE_API_URL` env. **No hardcoded gateway URLs or keys anywhere in the closure** (grepped for `proto-labs`, `api.proto`, key patterns)          | Ship as-is                                            |
+| `prompts/raw/`, `prompts/generated/`                                      | Agent prompt bodies + internal prompt name registry                                                                                                                                                      | Excluded by §1.2                                      |
+| Hardcoded secrets in the 8-package closure                                | **None found** — all credentials are env-driven (`LANGFUSE_*`, `IMAGE_API_KEY`, etc.)                                                                                                                    | —                                                     |
+| `plugins/world-builder`                                                   | Only hardcoded-path offender is `plugin.json` (`/Users/kj/...`); hooks already use `${CLAUDE_PLUGIN_ROOT}`; `settings.json` is just model names                                                          | Fix per §6 step 5                                     |
 
 ### 1.4 Git-history hygiene — why we don't flip the repo public
 
@@ -107,14 +107,14 @@ mythx-mcp/
 
 ### 2.2 Vendored copy-subtree vs publish-internals-from-private-CI
 
-| | **(A) Copy-subtree public monorepo** (recommended) | (B) Publish all 7 `@mythxengine/*` packages from private CI; public repo holds only mcp-server |
-| --- | --- | --- |
-| Secrets/history | Fresh history; gitleaks gate on export | Private history still burned; npm tarballs are snapshots (fine), but private CI uses depleted org Actions minutes |
-| Funnel value | **Full engine source readable** — the actual OSS draw; issues/PRs possible against real code | "Open" server importing 7 closed-source packages — hollow OSS optics, weak funnel |
+|                   | **(A) Copy-subtree public monorepo** (recommended)                                                                                                                                       | (B) Publish all 7 `@mythxengine/*` packages from private CI; public repo holds only mcp-server                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Secrets/history   | Fresh history; gitleaks gate on export                                                                                                                                                   | Private history still burned; npm tarballs are snapshots (fine), but private CI uses depleted org Actions minutes         |
+| Funnel value      | **Full engine source readable** — the actual OSS draw; issues/PRs possible against real code                                                                                             | "Open" server importing 7 closed-source packages — hollow OSS optics, weak funnel                                         |
 | Release mechanics | One export + one public-CI release; npm package tsup-bundles workspace deps so **only `@mythxengine/mcp-server` is ever published** (distribution plan §2.3 already recommends bundling) | 7-package changeset/version dance on every internal refactor; version-skew matrix between private main and published deps |
-| CI cost | Free (public repo) | Burns private org minutes (currently zero) |
-| Drift risk | Public lags private between exports — acceptable; exports are cheap | Published deps lag private main constantly; mcp-server in public repo can silently break against them |
-| Surgery needed | §1.2 + §1.3 trims, encoded once in the export script | Same trims, plus publishing infra ×7 |
+| CI cost           | Free (public repo)                                                                                                                                                                       | Burns private org minutes (currently zero)                                                                                |
+| Drift risk        | Public lags private between exports — acceptable; exports are cheap                                                                                                                      | Published deps lag private main constantly; mcp-server in public repo can silently break against them                     |
+| Surgery needed    | §1.2 + §1.3 trims, encoded once in the export script                                                                                                                                     | Same trims, plus publishing infra ×7                                                                                      |
 
 **Recommendation: (A).** The only real cost is that community PRs against the public repo must be manually replayed into the private monorepo (declare the public repo a downstream mirror in CONTRIBUTING.md; with funnel-scale traffic this is minutes per month). (B)'s only advantage — no vendored copies — buys nothing once the npm artifact bundles its deps anyway.
 
@@ -155,15 +155,15 @@ Direction of truth: **private monorepo is upstream, always.** Public-repo PRs ge
 
 ## 5. What stays private
 
-| Stays private | Why |
-| --- | --- |
-| `packages/license-kit` | Paid-product license signing/verification — the moat |
-| `packages/storage` license manager + quota | Paid rollout schema (§1.3) |
-| `packages/prompts` langfuse-executor, `generated/`, `raw/` agent prompts | Telemetry integration + prompt IP (§1.2) |
-| `packages/agents` (LangGraph pipeline), `packages/training-export` | Canonical generation pipeline + finetuning data tooling — paid-side capability |
-| `apps/desktop`, `apps/web`, `apps/agent`, `apps/cms` | The product |
-| `docs/license-system-spec.md`, `docs/telemetry-system-spec.md`, gateway config, Orbis references, handoffs/, projects/ | Internal/business docs |
-| All CI secrets, gateway keys, Langfuse keys | Public CI needs exactly one secret: `NPM_TOKEN` |
+| Stays private                                                                                                          | Why                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `packages/license-kit`                                                                                                 | Paid-product license signing/verification — the moat                           |
+| `packages/storage` license manager + quota                                                                             | Paid rollout schema (§1.3)                                                     |
+| `packages/prompts` langfuse-executor, `generated/`, `raw/` agent prompts                                               | Telemetry integration + prompt IP (§1.2)                                       |
+| `packages/agents` (LangGraph pipeline), `packages/training-export`                                                     | Canonical generation pipeline + finetuning data tooling — paid-side capability |
+| `apps/desktop`, `apps/web`, `apps/agent`, `apps/cms`                                                                   | The product                                                                    |
+| `docs/license-system-spec.md`, `docs/telemetry-system-spec.md`, gateway config, Orbis references, handoffs/, projects/ | Internal/business docs                                                         |
+| All CI secrets, gateway keys, Langfuse keys                                                                            | Public CI needs exactly one secret: `NPM_TOKEN`                                |
 
 The public repo's threat model: nothing in it may reference `api.proto-labs.ai`, Orbis, internal Langfuse orgs, or license mechanics. The export script's gitleaks gate plus the exclude list enforce this mechanically.
 
@@ -171,19 +171,19 @@ The public repo's threat model: nothing in it may reference `api.proto-labs.ai`,
 
 ## 6. Execution checklist (ordered)
 
-| # | Step | Effort | Notes |
-| --- | --- | --- | --- |
-| 0 | **Rotate burned credentials** from `cc34120a` (Cloudflare key+tunnel, Langfuse pk/sk, OpenAI key, service token); check Orbis first | **S** (½ day) | Do immediately, independent of extraction |
-| 1 | **KJ decisions:** repo name, LICENSE (§7), free-pack count (§3) | **S** (zero code) | Gates everything |
-| 2 | **Land `feat/adaptive-sqlite`** (in flight) | — | Prerequisite for npx/mcpb; not this plan's work |
-| 3 | **Private-repo restructuring** so the export is pure rsync: prompts `/skills` subpath export + repoint `load-skill.ts` (§1.2); move license-manager/quota exports behind a separate entry or file the public copy excludes cleanly (§1.3) | **S–M** (½–1 day) | Normal PRs to private main |
-| 4 | **Write `scripts/export-public.sh`** + exclude list + gitleaks gate; dry-run until `pnpm build && pnpm test` passes in the export output | **M** (1–1.5 days) | The core engineering of this plan |
-| 5 | **Plugin portability:** `plugin.json` `mcpServers` → `npx -y @mythxengine/mcp-server` with `RPG_MCP_DATA_DIR=$HOME/.mythxengine/data`; marketplace.json to public-repo **root**; update `repository` field to the public repo | **S** (½ day) | Distribution plan §2.1 |
-| 6 | **Create `protoLabsAI/mythx-mcp`**, first export, README + demo walkthrough + GIF | **M** (1 day, GIF included) | Fresh history starts here |
-| 7 | **Public CI:** on tag — build, test, `npm publish` (`@mythxengine/mcp-server`, tsup-bundled deps, `mcpName` field, 1–2 packs in tarball, `engines.node >= 22.13`), `mcpb pack` → attach `.mcpb` to Release | **M** (1–1.5 days) | Free Actions minutes; name `@mythxengine/mcp-server` already ours on npm (0.1.3 published 2026-01) — next publish supersedes the stale snapshot |
-| 8 | **Smoke-test all three install paths** (distribution plan §2.5) on a clean machine | **S** (½ day) | The actual finish line |
-| 9 | **MCP Registry listing** (`mcp-publisher`, npm + mcpb entries) | **S** (½ day) | Distribution plan §2.4 |
-| 10 | Later: signed mcpb, premium pack Releases, glyphkit Storybook | **L** | Post-launch |
+| #   | Step                                                                                                                                                                                                                                                                                                                                                                    | Effort                      | Notes                                                                                                                                                                                            |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0   | **Rotate burned credentials** from `cc34120a` (Cloudflare key+tunnel, Langfuse pk/sk, OpenAI key, service token); check Orbis first                                                                                                                                                                                                                                     | **S** (½ day)               | Do immediately, independent of extraction                                                                                                                                                        |
+| 1   | **KJ decisions:** repo name, LICENSE (§7), free-pack count (§3)                                                                                                                                                                                                                                                                                                         | **S** (zero code)           | Gates everything                                                                                                                                                                                 |
+| 2   | **Land `feat/adaptive-sqlite`** (in flight)                                                                                                                                                                                                                                                                                                                             | —                           | Prerequisite for npx/mcpb; not this plan's work                                                                                                                                                  |
+| 3   | **Private-repo restructuring** so the export is pure rsync: prompts `/skills` subpath export + repoint `load-skill.ts` (§1.2); move license-manager/quota exports behind a separate entry or file the public copy excludes cleanly (§1.3)                                                                                                                               | **S–M** (½–1 day)           | Normal PRs to private main                                                                                                                                                                       |
+| 4   | **Write `scripts/export-public.sh`** + exclude list + gitleaks gate; dry-run until `pnpm build && pnpm test` passes in the export output                                                                                                                                                                                                                                | **M** (1–1.5 days)          | The core engineering of this plan                                                                                                                                                                |
+| 5   | **Plugin portability:** `plugin.json` `mcpServers` → `npx -y @mythxengine/mcp-server@^0.2.0` (version-pinned — the stale 0.1.x snapshots on npm must never resolve; no `env` pin, the ≥0.2.0 server defaults to `~/.mythxengine/data` and honors a user-set `RPG_MCP_DATA_DIR`); marketplace.json to public-repo **root**; update `repository` field to the public repo | **S** (½ day)               | Distribution plan §2.1                                                                                                                                                                           |
+| 6   | **Create `protoLabsAI/mythx-mcp`**, first export, README + demo walkthrough + GIF                                                                                                                                                                                                                                                                                       | **M** (1 day, GIF included) | Fresh history starts here                                                                                                                                                                        |
+| 7   | **Public CI:** on tag — build, test, `npm publish` (`@mythxengine/mcp-server`, tsup-bundled deps, `mcpName` field, 1–2 packs in tarball, `engines.node >= 22.13`), `mcpb pack` → attach `.mcpb` to Release                                                                                                                                                              | **M** (1–1.5 days)          | Free Actions minutes; name `@mythxengine/mcp-server` already ours on npm (0.1.3 published 2026-01) — next publish supersedes the stale snapshot; `npm deprecate` the 0.1.x line at the same time |
+| 8   | **Smoke-test all three install paths** (distribution plan §2.5) on a clean machine                                                                                                                                                                                                                                                                                      | **S** (½ day)               | The actual finish line                                                                                                                                                                           |
+| 9   | **MCP Registry listing** (`mcp-publisher`, npm + mcpb entries)                                                                                                                                                                                                                                                                                                          | **S** (½ day)               | Distribution plan §2.4                                                                                                                                                                           |
+| 10  | Later: signed mcpb, premium pack Releases, glyphkit Storybook                                                                                                                                                                                                                                                                                                           | **L**                       | Post-launch                                                                                                                                                                                      |
 
 **Total to "minimum lovable public launch" (steps 3–9): ~5–7 dev-days** after the decisions in step 1 and the sqlite merge in step 2.
 
@@ -196,6 +196,6 @@ The public repo ships essentially the **entire game engine** (116 tools, all mec
 - **MIT** — maximum adoption/funnel, zero friction, registry-friendly. Anyone may fork the engine into a competing paid app (including wrapping it in their own UI — exactly what the desktop app is). Bet: the desktop app's value is UX/imagery/polish, not the engine.
 - **Apache-2.0** — same permissiveness as MIT + explicit patent grant + NOTICE preservation; marginally better trademark posture ("MythxEngine" name stays protectable). Same competitor exposure as MIT.
 - **BSL 1.1** (or PolyForm Noncommercial) — "source-available": free for non-production/personal use, commercial use needs a license; auto-converts to Apache-2.0 after N years. Protects the paid product directly, but: not OSI-approved, dampens contribution and registry/community optics, and some directories treat non-OSS coldly.
-- **Hybrid worth considering:** MIT/Apache the *code*, license the *world packs* separately (e.g. CC-BY-NC-4.0) — competitors can take the engine but not ship our content; content is the part with ongoing production value via the generation pipeline.
+- **Hybrid worth considering:** MIT/Apache the _code_, license the _world packs_ separately (e.g. CC-BY-NC-4.0) — competitors can take the engine but not ship our content; content is the part with ongoing production value via the generation pipeline.
 
 Also KJ's call: final repo name (`mythx-mcp` vs `mythxengine-oss`) and free-pack count (§3). None of steps 3–4 are blocked on these; steps 5+ are.

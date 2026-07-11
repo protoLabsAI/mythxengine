@@ -28,7 +28,7 @@ If no world pack ID is provided, lists available packs.
 
 ## Output
 
-Creates files in the data directory (configurable via `RPG_MCP_DATA_DIR` environment variable, defaults to `<cwd>/data/`):
+Creates files in the data directory (configurable via `RPG_MCP_DATA_DIR` environment variable, defaults to `~/.mythxengine/data/`):
 
 ```
 data/
@@ -53,6 +53,7 @@ data/
 ### Phase 1: World Pack Selection
 
 If no pack ID provided:
+
 1. Call `mcp__rpg__list_world_packs()` to get available packs
 2. Use `AskUserQuestion` to let user select:
    ```
@@ -110,6 +111,7 @@ Task(subagent_type: "rpg:book-generator",
 ### Phase 6: Report
 
 Display completion summary:
+
 - List of generated files with paths
 - Total page/word counts if available
 - Instructions for printing
@@ -117,7 +119,9 @@ Display completion summary:
 ## Book Descriptions
 
 ### Rulebook (Cached)
+
 The core rules, shared across all worlds:
+
 - d20 test system
 - 4 abilities (STR/AGI/WIT/CON)
 - Difficulty levels (8/12/16/20)
@@ -125,7 +129,9 @@ The core rules, shared across all worlds:
 - Character creation basics
 
 ### GM Book
+
 Everything the GM needs to run the world:
+
 - Opening scenes and session zero guidance
 - Situations with clocks and leads
 - Full NPC profiles with secrets
@@ -133,7 +139,9 @@ Everything the GM needs to run the world:
 - Encounter tables
 
 ### Player Book
+
 Safe for players to read:
+
 - World overview
 - Full archetype details
 - Known locations (no secrets)
@@ -142,7 +150,9 @@ Safe for players to read:
 - Quick reference
 
 ### Bestiary
+
 All creatures by threat tier:
+
 - Minions (HP 4-6)
 - Standard (HP 10-14)
 - Elite (HP 18-24)
@@ -151,7 +161,9 @@ All creatures by threat tier:
 Each with full stats, tactics, lore, and descriptions.
 
 ### Campaign Setting
+
 Deep world-building reference:
+
 - History and lore
 - Geography
 - Factions and politics
@@ -159,7 +171,9 @@ Deep world-building reference:
 - Magic/technology systems
 
 ### Appendices
+
 Reference tables:
+
 - Complete item catalog
 - All conditions
 - Encounter tables by location
@@ -167,6 +181,7 @@ Reference tables:
 ## Text Format
 
 All books use plain text optimized for zine printing:
+
 - `===` for major sections
 - `---` for subsections
 - `*text*` for emphasis

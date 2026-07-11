@@ -6,16 +6,13 @@ A Claude Code plugin for interactive RPG gameplay with parallel world building, 
 
 ### Option 1: Marketplace Install (Recommended)
 
-```bash
-# One-time setup: build and add the marketplace
-cd /path/to/mythxengine
-pnpm install && pnpm build
-
-# In Claude Code, add the marketplace and install:
-/install-plugin rpg@mythx-plugins
+```
+# In Claude Code — add the marketplace, then install the plugin:
+/plugin marketplace add protoLabsAI/mythx-mcp
+/plugin install rpg@mythx-plugins
 ```
 
-Or add it manually to your Claude Code settings (`~/.claude/settings.json`):
+Or add it manually to your Claude Code settings (`~/.claude/settings.json`) — `path` is the directory containing `.claude-plugin/marketplace.json`:
 
 ```json
 {
@@ -26,7 +23,7 @@ Or add it manually to your Claude Code settings (`~/.claude/settings.json`):
     "mythx-plugins": {
       "source": {
         "source": "directory",
-        "path": "/path/to/mythxengine/plugins"
+        "path": "/path/to/plugins"
       }
     }
   }
@@ -36,20 +33,16 @@ Or add it manually to your Claude Code settings (`~/.claude/settings.json`):
 ### Option 2: Direct Plugin Dir
 
 ```bash
-claude --plugin-dir /path/to/mythxengine/plugins/world-builder
+claude --plugin-dir /path/to/plugins/world-builder
 ```
 
 ### First Run
 
-```bash
-# Build the MCP server (one-time)
-cd /path/to/mythxengine && pnpm install && pnpm build
-
-# Start playing (from any directory)
+```
 /rpg:play
 ```
 
-The MCP server automatically finds the `mythx.db` database relative to its own location — no env vars needed. Play from any directory on your system.
+The plugin launches the RPG MCP server automatically via `npx -y @mythxengine/mcp-server@^0.2.0` (requires Node >= 22.13 — no build step, no checkout). The version is pinned in `plugin.json` so npx can never resolve the retired pre-SQLite `0.1.x` snapshots that exist on npm; bump the pin alongside server releases. Game data lives in `~/.mythxengine/data`. Play from any directory on your system.
 
 ## What's Included
 
@@ -110,8 +103,8 @@ Gameplay Loop (GM narrates, you decide, dice resolve)
 
 ## Data Storage
 
-All game data lives in `<repo>/data/mythx.db` (SQLite):
+All game data lives in `~/.mythxengine/data/` (override with the `RPG_MCP_DATA_DIR` environment variable):
 
-- Sessions, characters, world packs
-- Generated books in `data/books/<pack-id>/`
-- Rules in `data/rules/`
+- Sessions, characters, and world packs in `mythx.db` (SQLite)
+- Generated books in `books/<pack-id>/`
+- Rules in `rules/`

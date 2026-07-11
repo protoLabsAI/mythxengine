@@ -17,7 +17,8 @@ DATA_DIR="${CLAUDE_PLUGIN_DATA:-${PLUGIN_ROOT}/data}"
 CHECKPOINT="${DATA_DIR}/session-state.json"
 HISTORY="${DATA_DIR}/session-history.jsonl"
 
-RPG_DATA="${RPG_MCP_DATA_DIR:-$(cd "${PLUGIN_ROOT}/../.." 2>/dev/null && pwd)/data}"
+# RPG data directory (RPG_MCP_DATA_DIR override, or the server's default)
+RPG_DATA="${RPG_MCP_DATA_DIR:-${HOME}/.mythxengine/data}"
 
 mkdir -p "${DATA_DIR}"
 
