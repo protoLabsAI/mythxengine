@@ -31,7 +31,7 @@ if echo "$CONTENT" | grep -qiE '(connection refused|ECONNREFUSED|server.*not.*ru
   REASON="MCP server appears to be unreachable (connection refused or timed out). Recovery steps: (1) Check that the MCP server can start: \`npx -y @mythxengine/mcp-server\`. (2) Verify RPG_MCP_DATA_DIR is set if using a custom data directory (default: ~/.mythxengine/data). (3) Restart the server and retry the tool call."
 
 elif echo "$CONTENT" | grep -qiE '(401|403|unauthorized|forbidden|invalid.*key|invalid.*token|auth.*fail)'; then
-  REASON="MCP authentication failure. Recovery steps: (1) Verify your API keys / credentials in environment variables. (2) Check that the MCP server config in claude_desktop_config.json points to the correct binary. (3) Restart Claude Desktop after updating credentials."
+  REASON="MCP authentication failure. Recovery steps: (1) Verify your API keys / credentials in environment variables. (2) Check the rpg entry under mcpServers in the plugin's plugin.json launches the right server. (3) Restart Claude Code after updating credentials."
 
 else
   REASON="MCP tool '${TOOL_NAME}' returned an error: ${CONTENT}. Recovery steps: (1) Review the error message above for details. (2) Verify the tool input parameters match the schema. (3) If the server state is corrupted, inspect the session file in the data directory and correct or delete it. (4) Retry the operation."
