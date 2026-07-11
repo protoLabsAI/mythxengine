@@ -19,19 +19,9 @@ bundled-packs/
     └── treehouse-anthology.world.json
 ```
 
-Seeds are checked in. Packs are checked in (this is the value the bundle delivers — generated content). Both should travel together — a seed without a pack means "needs regeneration"; a pack without a seed means "lost provenance."
+Seeds are checked in. Packs are checked in (this is the value the bundle delivers — generated content). Both travel together in the repo — a seed without a pack means "needs regeneration"; a pack without a seed means "lost provenance." The npm tarball ships `manifest.json`, `packs/`, and this README; seeds stay repo-only.
 
-## Regenerating a pack
-
-```bash
-# Regen one pack:
-pnpm tsx scripts/generate-bundled-packs.ts --slug port-miriam
-
-# Regen all four:
-pnpm tsx scripts/generate-bundled-packs.ts --all
-```
-
-Requires `OPENAI_API_KEY` in `apps/web/.env` (the protolabs API uses an openai-compatible auth header). The script routes generation through `protolabs/fast` and `protolabs/smart` via `apps/web/llm-config.json`. Each medium-tier pack takes roughly 5–10 minutes wall-clock; running all four in parallel is roughly the same total time but consumes proportionally more API tokens.
+Packs are regenerated from their seeds by the maintainers' world-generation pipeline upstream. That tooling is not part of this package — treat the packs here as read-only, versioned content.
 
 ## Bundling lifecycle
 

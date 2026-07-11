@@ -4,12 +4,17 @@
  * Resolves the data directory reliably regardless of how the server is launched:
  * 1. RPG_MCP_DATA_DIR env var (explicit override, set by plugin.json or user)
  * 2. Derived from the server's own location (packages/mcp-server/dist/index.js → repo/data/)
- * 3. Fallback to process.cwd()/data (legacy behavior)
+ * 3. Fallback to ~/.mythxengine/data — a stable per-user location for
+ *    installed copies (npx / npm global), where a cwd-relative default
+ *    would scatter databases across whatever directory launched the
+ *    server. Created lazily, like every other data dir: getDb() mkdirs
+ *    on first database open.
  *
  * This ensures the web app and MCP server always find the same mythx.db.
  */
 
 import { join, dirname, resolve } from "path";
+import { homedir } from "os";
 import { fileURLToPath } from "url";
 import { existsSync } from "fs";
 
@@ -52,7 +57,8 @@ const repoRoot = findRepoRoot();
  * The data directory where mythx.db and other persistent data lives.
  */
 export const DATA_DIR =
-  process.env.RPG_MCP_DATA_DIR || (repoRoot ? join(repoRoot, "data") : join(process.cwd(), "data"));
+  process.env.RPG_MCP_DATA_DIR ||
+  (repoRoot ? join(repoRoot, "data") : join(homedir(), ".mythxengine", "data"));
 
 /**
  * Path to the SQLite database.

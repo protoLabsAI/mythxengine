@@ -24,6 +24,7 @@ import { portableClueTools } from "./portable-clues.js";
 import { engagementTools } from "./engagement.js";
 import { bookTools } from "./books/index.js";
 import { augmentationTools } from "./augmentation/index.js";
+import { skillsTools } from "./skills.js";
 
 /**
  * All available tools
@@ -50,6 +51,7 @@ export const allTools = [
   ...worldpackTools,
   ...bookTools,
   ...augmentationTools,
+  ...skillsTools,
 ];
 
 /**
@@ -87,3 +89,4 @@ export { portableClueTools } from "./portable-clues.js";
 export { engagementTools } from "./engagement.js";
 export { bookTools } from "./books/index.js";
 export { augmentationTools } from "./augmentation/index.js";
+export { skillsTools } from "./skills.js";
