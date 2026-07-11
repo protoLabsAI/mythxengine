@@ -14,9 +14,15 @@
  *   1. `pnpm pack` in packages/mcp-server (prepack runs the tsup publish
  *      bundle, inlining all @mythxengine/* workspace deps).
  *   2. Extract the tarball into a staging dir.
- *   3. `npm install --omit=dev` in staging — an .mcpb has no install step,
- *      so the four real externals (@modelcontextprotocol/sdk, zod,
- *      zod-to-json-schema, lodash-es) must ship inside the bundle.
+ *   3. Strip devDependencies from the staged package.json, then
+ *      `npm install --omit=dev` — an .mcpb has no install step, so the four
+ *      real externals (@modelcontextprotocol/sdk, zod, zod-to-json-schema,
+ *      lodash-es) must ship inside the bundle. The strip is load-bearing:
+ *      `pnpm pack` rewrites the workspace:* dev deps to concrete versions
+ *      (@mythxengine/prompts@0.1.0, ...) that don't exist on the public npm
+ *      registry, and with no lockfile in the extracted package npm resolves
+ *      the FULL ideal tree (dev edges included) even under --omit=dev, so
+ *      the install dies with E404 unless the dev edges are removed first.
  *   4. Write manifest.json (MCPB manifest_version 0.3, node server type).
  *   5. `npx -y @anthropic-ai/mcpb pack` -> <out>/mythxengine-<version>.mcpb
  *      (skipped with --skip-pack for offline/CI-less runs).
@@ -65,7 +71,15 @@ if (!tarball) throw new Error("pnpm pack produced no .tgz");
 execFileSync("tar", ["-xzf", join(workDir, tarball), "-C", workDir], { stdio: "inherit" });
 const bundleDir = join(workDir, "package");
 
-// 3. Vendor production dependencies into the bundle.
+// 3. Vendor production dependencies into the bundle. devDependencies must
+// go first: pnpm pack rewrote the workspace:* dev deps to concrete
+// @mythxengine/* versions that aren't on the registry, and npm resolves
+// dev edges during ideal-tree construction even with --omit=dev when the
+// package has no lockfile — leaving them in fails the install with E404.
+execFileSync("npm", ["pkg", "delete", "devDependencies"], {
+  cwd: bundleDir,
+  stdio: "inherit",
+});
 execFileSync("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], {
   cwd: bundleDir,
   stdio: "inherit",

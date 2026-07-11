@@ -27,7 +27,10 @@
 #   Optional flags:
 #     --smoke     After the gates pass, run scripts/smoke-npm-tarball.mjs
 #                 from inside the export output (proves the public tree can
-#                 pack + install + serve the npm tarball).
+#                 pack + install + serve the npm tarball), then
+#                 scripts/build-mcpb.mjs --skip-pack (proves the .mcpb
+#                 bundle staging release.yml runs — pack, extract, dev-dep
+#                 strip, npm install --omit=dev — succeeds).
 #     --repo URL  Public repo URL for sync mode
 #                 (default: git@github.com:protoLabsAI/mythx-mcp.git).
 #
@@ -534,6 +537,14 @@ run_gate "(e) file invariants" gate_invariants
 if [[ "$RUN_SMOKE" == "1" ]]; then
   gate_smoke() { (cd "$TARGET" && node scripts/smoke-npm-tarball.mjs); }
   run_gate "(smoke) npm tarball smoke test" gate_smoke
+
+  # Exercise the .mcpb bundle path release.yml depends on: pnpm pack ->
+  # extract -> strip devDependencies -> npm install --omit=dev. --skip-pack
+  # stops before the npx mcpb download; the staging dir lives in $TMPDIR.
+  # This is the gate that catches registry-resolution failures (e.g. the
+  # rewritten workspace:* dev deps 404ing), which `node --check` cannot.
+  gate_mcpb() { (cd "$TARGET" && node scripts/build-mcpb.mjs --skip-pack); }
+  run_gate "(smoke) mcpb bundle staging (build-mcpb --skip-pack)" gate_mcpb
 fi
 
 # --------------------------------------------------------------------------
