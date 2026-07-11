@@ -1,0 +1,79 @@
+name: Release
+
+# Tag `v<version>` (matching packages/mcp-server/package.json) to:
+#   1. build + test the workspace
+#   2. publish @mythxengine/mcp-server to npm (provenance, public)
+#   3. assemble the Claude Desktop .mcpb bundle (scripts/build-mcpb.mjs)
+#   4. attach the .mcpb + the npm tarball to a GitHub Release
+#
+# After the release, update server.json's mcpb entry: set the release-asset
+# URL and paste the fileSha256 printed in the "Build .mcpb bundle" step (also
+# saved as the mcpb-sha256 output file attached below), then republish the
+# registry listing with mcp-publisher.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the GitHub Release
+  id-token: write # npm --provenance
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test
+        run: pnpm test
+
+      - name: Verify tag matches package version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./packages/mcp-server/package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "tag v$TAG_VERSION does not match packages/mcp-server version $PKG_VERSION" >&2
+            exit 1
+          fi
+
+      # pnpm pack rewrites workspace:* versions and runs prepack (the tsup
+      # publish bundle that inlines all @mythxengine/* workspace deps), so
+      # the published artifact is self-contained.
+      - name: Pack npm tarball
+        run: |
+          mkdir -p release-artifacts
+          pnpm --filter @mythxengine/mcp-server pack --pack-destination "$GITHUB_WORKSPACE/release-artifacts"
+
+      - name: Publish to npm
+        run: npm publish release-artifacts/*.tgz --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Build .mcpb bundle
+        run: |
+          node scripts/build-mcpb.mjs --out release-artifacts
+          sha256sum release-artifacts/*.mcpb | tee release-artifacts/mcpb-sha256.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-artifacts/*.mcpb
+            release-artifacts/*.tgz
+            release-artifacts/mcpb-sha256.txt
+          generate_release_notes: true
