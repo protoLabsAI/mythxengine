@@ -26,6 +26,11 @@
       "inputs": ["src/**", "package.json", "vitest.config.*", "tsconfig.json"],
       "outputs": []
     },
+    "@mythxengine/prompts#test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": ["src/**", "package.json", "vitest.config.*", "tsconfig.json"],
+      "outputs": []
+    },
     "lint": {
       "inputs": ["src/**", "package.json", "eslint.config.*"],
       "outputs": []

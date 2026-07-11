@@ -13,7 +13,10 @@
 
 import { z } from "zod";
 import { defineSharedTool, type GateResult, type ToolContext } from "@mythxengine/types";
-import { getSkill, listSkills } from "@mythxengine/prompts";
+// Import from the "./skills" subpath (not the package root) so the public
+// mcp-server dependency tree never touches langfuse-executor / generated /
+// raw — see docs/public-repo-extraction-plan.md §1.2.
+import { getSkill, listSkills } from "@mythxengine/prompts/skills";
 
 /**
  * Returns a gate that refuses unless `skillName` is in

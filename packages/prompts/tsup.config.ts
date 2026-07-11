@@ -4,6 +4,10 @@ import { cpSync } from "fs";
 export default defineConfig({
   entry: {
     index: "src/index.ts",
+    // Standalone "./skills" subpath entry — the public-repo extraction
+    // (docs/public-repo-extraction-plan.md §1.2) needs the skills loader
+    // reachable without pulling in langfuse-executor / generated / raw.
+    skills: "src/skills.ts",
   },
   format: ["esm"],
   dts: {
