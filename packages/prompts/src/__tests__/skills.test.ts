@@ -12,7 +12,7 @@
  * installed npm tarball.
  */
 
-import { describe, it, expect, beforeEach, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -75,10 +75,19 @@ describe("skills directory resolution", () => {
     }
   });
 
-  it("an override pointing at a missing dir yields no skills (deliberate: env is trusted, not fixed up)", () => {
-    process.env.MYTHX_SKILLS_DIR = join(tempDir, "does-not-exist");
-    expect(listSkills()).toEqual([]);
-    expect(() => getSkill("combat-runner")).toThrow(/Available: \(none\)/);
+  it("an override pointing at a missing dir yields no skills but warns (env is trusted, not fixed up)", () => {
+    const missingDir = join(tempDir, "does-not-exist");
+    process.env.MYTHX_SKILLS_DIR = missingDir;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(listSkills()).toEqual([]);
+      expect(() => getSkill("combat-runner")).toThrow(/Available: \(none\)/);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(`MYTHX_SKILLS_DIR is set but no directory at ${missingDir}`)
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("unknown skill error lists the available names so the agent can self-correct", () => {

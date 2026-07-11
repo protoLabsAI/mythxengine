@@ -63,7 +63,15 @@ function findConsumingPackageRoot(startDir: string): string | null {
  */
 function resolveSkillsDir(): string | null {
   const override = process.env.MYTHX_SKILLS_DIR;
-  if (override) return override;
+  if (override) {
+    // The override is trusted, not fixed up — but a typo'd path would
+    // otherwise surface only as a mystifying "no skills available", so
+    // say what we looked at (mirrors BUNDLED_PACKS_DIR's warning).
+    if (!existsSync(override)) {
+      console.warn(`[skills] MYTHX_SKILLS_DIR is set but no directory at ${override}`);
+    }
+    return override;
+  }
 
   const local = resolve(__dirname, "./skills");
   if (existsSync(local)) return local;

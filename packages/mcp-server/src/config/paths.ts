@@ -13,7 +13,7 @@
  * This ensures the web app and MCP server always find the same mythx.db.
  */
 
-import { join, dirname, resolve } from "path";
+import { join, dirname, resolve, sep } from "path";
 import { homedir } from "os";
 import { fileURLToPath } from "url";
 import { existsSync } from "fs";
@@ -29,6 +29,16 @@ import { existsSync } from "fs";
 function findRepoRoot(): string | null {
   try {
     const thisDir = dirname(fileURLToPath(import.meta.url));
+
+    // The dev-checkout heuristic only applies when running from a repo
+    // checkout. An installed copy (npx cache, a consumer's node_modules)
+    // must never latch onto the *consumer's* workspace markers — walking
+    // up from node_modules/@mythxengine/mcp-server/dist would otherwise
+    // find their turbo.json/pnpm-workspace.yaml and scatter mythx.db into
+    // their repo instead of ~/.mythxengine/data. (Workspace links are
+    // unaffected: node resolves the pnpm symlink to the real
+    // packages/mcp-server path, which has no node_modules segment.)
+    if (thisDir.split(sep).includes("node_modules")) return null;
 
     // Try 4 levels up (dist/config/paths.js → packages/mcp-server/dist/config → repo root)
     const candidate1 = resolve(thisDir, "../../../..");

@@ -10,9 +10,12 @@
  *      Node >= 22.13 resolves only real npm dependencies.
  *   3. The `./state` subpath export is importable from the installed
  *      package (apps/agent consumes it in the workspace).
- *   4. The bin speaks MCP over stdio: initialize → tools/list →
+ *   4. Without RPG_MCP_DATA_DIR, data lands in ~/.mythxengine/data — and
+ *      never in the consumer's project, even when the consumer looks like
+ *      a monorepo (a decoy turbo.json is planted next to node_modules).
+ *   5. The bin speaks MCP over stdio: initialize → tools/list →
  *      tools/call load_skill → tools/call list_world_packs.
- *   5. Assertions: >= 100 tools listed, the 4 bundled packs imported on
+ *   6. Assertions: >= 100 tools listed, the 4 bundled packs imported on
  *      first run, load_skill returns markdown.
  *
  * Usage (from the repo root):
@@ -20,7 +23,7 @@
  */
 
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -123,6 +126,38 @@ try {
 }
 
 // ---------------------------------------------------------------------------
+// 3b. Data-dir fallback: with no RPG_MCP_DATA_DIR, an installed copy must
+//     use ~/.mythxengine/data — and must NOT latch onto the consumer's
+//     workspace markers (paths.ts skips repo-root derivation under
+//     node_modules). The decoy turbo.json makes the consumer project look
+//     like a monorepo root; without the guard the server would create
+//     <consumer>/data. HOME is redirected so nothing touches the real one.
+// ---------------------------------------------------------------------------
+step("data-dir fallback: no RPG_MCP_DATA_DIR, decoy consumer turbo.json, HOME redirected");
+writeFileSync(join(installDir, "turbo.json"), "{}\n");
+const fakeHome = join(workDir, "home");
+mkdirSync(fakeHome, { recursive: true });
+const fallbackEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome };
+delete fallbackEnv.RPG_MCP_DATA_DIR;
+delete fallbackEnv.MYTHX_DB_PATH;
+try {
+  // stdin is /dev/null (immediate EOF) so the server exits on its own; the
+  // db is created during module init, well before that. Exit code doesn't
+  // matter — the assertions below are on the filesystem.
+  execFileSync(process.execPath, [serverEntry], {
+    cwd: installDir,
+    env: fallbackEnv,
+    stdio: ["ignore", "ignore", "pipe"],
+    timeout: 30_000,
+    killSignal: "SIGKILL",
+  });
+} catch {
+  // Timeout/kill or nonzero exit — fine, see above.
+}
+const fallbackDbCreated = existsSync(join(fakeHome, ".mythxengine", "data", "mythx.db"));
+const consumerRepoUntouched = !existsSync(join(installDir, "data"));
+
+// ---------------------------------------------------------------------------
 // 4. Drive the MCP handshake over stdio.
 // ---------------------------------------------------------------------------
 step(`starting server (RPG_MCP_DATA_DIR=${dataDir})`);
@@ -203,6 +238,14 @@ function check(label, ok, detail) {
 }
 
 check("./state subpath export importable", stateSubpathError === null, stateSubpathError);
+check(
+  "data dir falls back to ~/.mythxengine/data when RPG_MCP_DATA_DIR is unset",
+  fallbackDbCreated
+);
+check(
+  "installed copy ignores consumer repo markers (no <consumer>/data created)",
+  consumerRepoUntouched
+);
 
 try {
   // -- initialize ----------------------------------------------------------
