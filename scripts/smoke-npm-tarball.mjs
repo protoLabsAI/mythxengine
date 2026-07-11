@@ -8,9 +8,11 @@
  *      tsup publish bundle, inlining all workspace deps).
  *   2. A fresh `npm install <tarball>` in a temp dir under plain
  *      Node >= 22.13 resolves only real npm dependencies.
- *   3. The bin speaks MCP over stdio: initialize → tools/list →
+ *   3. The `./state` subpath export is importable from the installed
+ *      package (apps/agent consumes it in the workspace).
+ *   4. The bin speaks MCP over stdio: initialize → tools/list →
  *      tools/call load_skill → tools/call list_world_packs.
- *   4. Assertions: >= 100 tools listed, the 4 bundled packs imported on
+ *   5. Assertions: >= 100 tools listed, the 4 bundled packs imported on
  *      first run, load_skill returns markdown.
  *
  * Usage (from the repo root):
@@ -95,7 +97,33 @@ const serverEntry = join(
 );
 
 // ---------------------------------------------------------------------------
-// 3. Drive the MCP handshake over stdio.
+// 3. The `./state` subpath export must survive bundling — apps/agent
+//    imports `@mythxengine/mcp-server/state` (SessionManager and friends).
+// ---------------------------------------------------------------------------
+step("importing @mythxengine/mcp-server/state from the installed package");
+writeFileSync(
+  join(installDir, "check-state.mjs"),
+  [
+    'const state = await import("@mythxengine/mcp-server/state");',
+    'for (const name of ["SessionManager", "WorldPackManager", "listWorldPacks"]) {',
+    '  if (typeof state[name] !== "function") throw new Error(`missing export: ${name}`);',
+    "}",
+    "",
+  ].join("\n")
+);
+let stateSubpathError = null;
+try {
+  execFileSync(process.execPath, ["check-state.mjs"], {
+    cwd: installDir,
+    env: { ...process.env, RPG_MCP_DATA_DIR: dataDir },
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+} catch (err) {
+  stateSubpathError = err instanceof Error ? err.message : String(err);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Drive the MCP handshake over stdio.
 // ---------------------------------------------------------------------------
 step(`starting server (RPG_MCP_DATA_DIR=${dataDir})`);
 const child = spawn(process.execPath, [serverEntry], {
@@ -174,6 +202,8 @@ function check(label, ok, detail) {
   }
 }
 
+check("./state subpath export importable", stateSubpathError === null, stateSubpathError);
+
 try {
   // -- initialize ----------------------------------------------------------
   const init = await request("initialize", {
@@ -233,7 +263,8 @@ try {
 }
 
 if (failures.length > 0) {
-  fail(`${failures.length} check(s) failed: ${failures.join(", ")}`);
+  // Leave workDir in place for debugging.
+  fail(`${failures.length} check(s) failed: ${failures.join(", ")} (artifacts kept at ${workDir})`);
 }
-console.log(`\nSMOKE TEST PASSED (tarball at ${join(workDir, tarball)})`);
 rmSync(workDir, { recursive: true, force: true });
+console.log("\nSMOKE TEST PASSED");

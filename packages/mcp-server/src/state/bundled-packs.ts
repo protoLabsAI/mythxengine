@@ -117,7 +117,12 @@ export async function importBundledPacks(): Promise<ImportSummary> {
 
   const manifestPath = join(bundledPacksDir, "manifest.json");
   if (!existsSync(manifestPath)) {
-    // No bundle shipped — fine, server still boots.
+    // No bundle shipped — fine, server still boots. But if the location
+    // was explicitly configured, a silent no-op would hide a typo'd path,
+    // so say what we looked for.
+    if (process.env.BUNDLED_PACKS_DIR) {
+      console.warn(`[bundled-packs] BUNDLED_PACKS_DIR is set but no manifest at ${manifestPath}`);
+    }
     return summary;
   }
 

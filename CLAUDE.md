@@ -115,7 +115,7 @@ planned merge direction — see
 analysis and [docs/frame-loop-design.md](./docs/frame-loop-design.md)
 for the presentation model.
 
-## MCP Tools (116 tools)
+## MCP Tools (134 tools)
 
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 
@@ -275,6 +275,10 @@ for the presentation model.
 ### GM Guidance Tool (1) - Runtime GM Support
 
 - `get_gm_guidance` - Contextual advice (stuck, resolution, pacing, tone, npc modes)
+
+### Skill Tools (1) - Runtime GM Playbooks
+
+- `load_skill` - Load a runtime GM skill playbook on demand (combat-runner, companion-intelligence, engine-flows, image-generation, player-interaction)
 
 ### Scene Framing Tools (3) - Session Flow
 
