@@ -7,9 +7,8 @@
  */
 
 import { describe, beforeEach, afterEach, it, expect } from "vitest";
-import { createDatabase, type Database } from "../sqlite/connection.js";
-import { initializeSchema } from "../sqlite/schema.js";
-import { LicenseManager, type CreateLicenseInput } from "../managers/license-manager.js";
+import { createDatabase, initializeSchema, type Database } from "@mythxengine/storage";
+import { LicenseManager, type CreateLicenseInput } from "../license-manager.js";
 
 const exampleInput = (overrides: Partial<CreateLicenseInput> = {}): CreateLicenseInput => ({
   id: "01900000-0000-7000-8000-000000000001",

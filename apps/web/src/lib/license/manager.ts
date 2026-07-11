@@ -7,7 +7,8 @@
  * manager on top.
  */
 
-import { LicenseManager, getDb } from "@mythxengine/storage";
+import { LicenseManager } from "@mythxengine/license-store";
+import { getDb } from "@mythxengine/storage";
 import { DB_PATH } from "@/lib/data-paths";
 
 let cached: LicenseManager | null = null;

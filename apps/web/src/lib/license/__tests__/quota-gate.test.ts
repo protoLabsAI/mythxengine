@@ -14,14 +14,13 @@ import { createDatabase, type Database } from "@mythxengine/storage";
 import type { NextRequest } from "next/server";
 import type { LicensePayload } from "@mythxengine/license-kit";
 import { generateKeypair, signLicense } from "@mythxengine/license-kit/sign";
+import { initializeSchema, createWorldStub } from "@mythxengine/storage";
 import {
-  initializeSchema,
   countQuotaConsumed,
   setPackQuotaGate,
   setPackStartInputHash,
   getPackStartInputHash,
-  createWorldStub,
-} from "@mythxengine/storage";
+} from "@mythxengine/license-store";
 import {
   requireLicenseOrQuota,
   isQuotaPass,

@@ -28,7 +28,7 @@
 
 import { NextResponse } from "next/server";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
-import { countQuotaConsumed } from "@mythxengine/storage";
+import { countQuotaConsumed } from "@mythxengine/license-store";
 import { FREE_QUOTAS, type ServerGateId } from "@/lib/license/server";
 
 export async function GET() {

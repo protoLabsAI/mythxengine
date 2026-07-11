@@ -4,9 +4,8 @@
  *
  * The "quota" isn't a counter we maintain. Each free-tier slot is
  * represented by a row in `world_packs` whose `quota_gate` column
- * matches the gate id (see migration in
- * packages/storage/src/sqlite/schema.ts). To decide whether the install
- * still has a free slot:
+ * matches the gate id (see the migration in ./schema.ts). To decide
+ * whether the install still has a free slot:
  *
  *   countQuotaConsumed(db, gate) < FREE_QUOTAS[gate]
  *
@@ -18,7 +17,8 @@
  * Spec: docs/license-system-spec.md §6.
  */
 
-import type { Database } from "../sqlite/connection.js";
+import type { Database } from "@mythxengine/storage";
+import { ensureLicenseSchema } from "./schema.js";
 
 /**
  * How many alive packs were created against this gate's free-tier
@@ -26,6 +26,7 @@ import type { Database } from "../sqlite/connection.js";
  * issue a quota pass.
  */
 export function countQuotaConsumed(db: Database, gateId: string): number {
+  ensureLicenseSchema(db);
   const row = db
     .prepare("SELECT COUNT(*) AS c FROM world_packs WHERE quota_gate = ?")
     .get(gateId) as { c: number } | undefined;
@@ -40,6 +41,7 @@ export function countQuotaConsumed(db: Database, gateId: string): number {
  * the slot automatically.
  */
 export function setPackQuotaGate(db: Database, packId: string, gateId: string): void {
+  ensureLicenseSchema(db);
   // Throw on no-op UPDATE so a typo in packId can't silently drop the
   // receipt — a missing stamp would let the demo user generate again
   // without hitting the quota wall.
@@ -59,6 +61,7 @@ export function setPackQuotaGate(db: Database, packId: string, gateId: string): 
  * seeds" loophole.
  */
 export function setPackStartInputHash(db: Database, packId: string, hash: string): void {
+  ensureLicenseSchema(db);
   db.prepare("UPDATE world_packs SET start_input_hash = ? WHERE id = ?").run(hash, packId);
 }
 
@@ -67,6 +70,7 @@ export function setPackStartInputHash(db: Database, packId: string, hash: string
  * doesn't exist or wasn't created via /start.
  */
 export function getPackStartInputHash(db: Database, packId: string): string | null {
+  ensureLicenseSchema(db);
   const row = db.prepare("SELECT start_input_hash FROM world_packs WHERE id = ?").get(packId) as
     | { start_input_hash: string | null }
     | undefined;

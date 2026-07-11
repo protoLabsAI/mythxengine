@@ -27,6 +27,7 @@
     "@mythxengine/agents": "workspace:*",
     "@mythxengine/engine": "workspace:*",
     "@mythxengine/license-kit": "workspace:*",
+    "@mythxengine/license-store": "workspace:*",
     "@mythxengine/mcp-server": "workspace:*",
     "@mythxengine/glyphkit": "workspace:*",
     "@mythxengine/prompts": "workspace:*",
