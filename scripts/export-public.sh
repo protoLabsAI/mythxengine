@@ -18,6 +18,12 @@
 #       "sync: export from private@<sha>". Pushing is NEVER automatic —
 #       the push command is printed at the end.
 #
+#   Re-runs converge: a target-dir produced by an earlier run of this
+#   script (detected by the overlay's root package.json) is rebuilt from
+#   scratch — everything but .git is wiped before the export, so the output
+#   is a pure function of the current private tree. Any other non-empty
+#   target-dir is refused.
+#
 #   Optional flags:
 #     --smoke     After the gates pass, run scripts/smoke-npm-tarball.mjs
 #                 from inside the export output (proves the public tree can
@@ -27,7 +33,9 @@
 #
 # Gates (all mandatory, any failure exits nonzero BEFORE any commit step):
 #   (a) rsync + overlay completeness sentinel
-#   (b) pnpm install && pnpm build && pnpm test && pnpm lint in the output
+#   (b) pnpm install && build && test && lint && typecheck in the output
+#       (a superset of the public repo's ci.yml, so a passing export can't
+#       land red on public CI)
 #   (c) gitleaks detect --source <output> --no-git
 #   (d) leak greps over the output tree (see LEAK_TOKENS + allowlists below)
 #   (e) file-level invariants (no docs/, no apps/, no automaker, marketplace
@@ -79,7 +87,9 @@ TARGET=""
 PUBLIC_REPO_URL="${PUBLIC_REPO_URL:-git@github.com:protoLabsAI/mythx-mcp.git}"
 
 usage() {
-  sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  # Print the header comment block (line 2 through the line before the
+  # first non-comment line) — robust to the header growing or shrinking.
+  sed -n '2,/^[^#]/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -130,13 +140,26 @@ if [[ ! -d "$OVERLAY_DIR" ]]; then
   exit 1
 fi
 
+# A directory produced by an earlier run is safe to rebuild in place: the
+# overlay's root package.json ("name": "mythx-mcp") is the sentinel. Anything
+# else non-empty is refused — we never wipe a directory we didn't create.
+is_previous_export() {
+  [[ -f "$1/package.json" ]] && grep -qF '"name": "mythx-mcp"' "$1/package.json"
+}
+
+REUSE_TARGET=0
 if [[ -z "$TARGET" ]]; then
   TARGET="$(mktemp -d "${TMPDIR:-/tmp}/mythx-export.XXXXXX")"
 else
   if [[ -e "$TARGET" && -n "$(ls -A "$TARGET" 2>/dev/null)" ]]; then
-    echo "target dir exists and is not empty: $TARGET" >&2
-    echo "refusing to overwrite — pass a fresh/empty directory" >&2
-    exit 1
+    if is_previous_export "$TARGET"; then
+      REUSE_TARGET=1
+    else
+      echo "target dir exists, is not empty, and is not a previous export output: $TARGET" >&2
+      echo "refusing to overwrite — pass a fresh/empty directory, or a directory" >&2
+      echo "produced by an earlier run of this script (those are rebuilt in place)" >&2
+      exit 1
+    fi
   fi
   mkdir -p "$TARGET"
 fi
@@ -148,6 +171,9 @@ if [[ "$DRY_RUN_ONLY" == "1" ]]; then
   echo "mode         : dry-run-only (no clone, no commit, no push)"
 else
   echo "mode         : sync ($PUBLIC_REPO_URL)"
+fi
+if [[ "$REUSE_TARGET" == "1" ]]; then
+  echo "target reuse : previous export output — rebuilt from scratch"
 fi
 
 # --------------------------------------------------------------------------
@@ -175,24 +201,59 @@ run_gate() {
   else
     GATE_SUMMARY+=("FAIL  $name")
     print_summary
-    echo "export aborted: gate '$name' failed (no commit was made)" >&2
+    {
+      echo ""
+      echo "export aborted: gate '$name' failed (no commit was made)"
+      echo "the failing tree is left for inspection at: $TARGET"
+      echo "fix the cause in the private repo (or the overlay), then re-run —"
+      echo "re-exporting into the same directory rebuilds it from scratch"
+    } >&2
     exit 1
   fi
 }
 
 # --------------------------------------------------------------------------
-# Sync mode: clone the public repo, then wipe its worktree (fresh mirror
-# semantics — files that stopped being exported disappear).
+# Prepare the target worktree. Every path below starts the export from an
+# empty tree (plus .git in sync mode) — fresh mirror semantics: files that
+# stopped being exported disappear, and re-runs converge.
 # --------------------------------------------------------------------------
-if [[ "$DRY_RUN_ONLY" == "0" ]]; then
-  echo ""
-  echo "=== cloning $PUBLIC_REPO_URL"
-  # Full clone (not --depth 1): the printed push command must work, and many
-  # servers reject pushes from shallow clones. The public repo has fresh,
-  # small history, so this is cheap.
-  git clone "$PUBLIC_REPO_URL" "$TARGET"
+wipe_target_worktree() {
   find "$TARGET" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+}
+
+if [[ "$DRY_RUN_ONLY" == "0" ]]; then
+  if [[ "$REUSE_TARGET" == "1" ]]; then
+    if [[ ! -d "$TARGET/.git" ]]; then
+      echo "target is a previous dry-run output (no .git): $TARGET" >&2
+      echo "sync mode needs its own clone — pass a fresh directory," >&2
+      echo "or re-run with --dry-run-only to rebuild this one" >&2
+      exit 1
+    fi
+    existing_origin="$(git -C "$TARGET" remote get-url origin)"
+    if [[ "$existing_origin" != "$PUBLIC_REPO_URL" ]]; then
+      echo "existing clone's origin does not match the repo URL:" >&2
+      echo "  clone origin: $existing_origin" >&2
+      echo "  requested   : $PUBLIC_REPO_URL" >&2
+      echo "pass a fresh directory, or the matching --repo URL" >&2
+      exit 1
+    fi
+    echo ""
+    echo "=== reusing existing clone (resetting to origin/main — local-only commits are discarded)"
+    git -C "$TARGET" fetch origin
+    if ! git -C "$TARGET" reset --hard origin/main; then
+      echo "could not reset the existing clone to origin/main — delete $TARGET and re-run" >&2
+      exit 1
+    fi
+  else
+    echo ""
+    echo "=== cloning $PUBLIC_REPO_URL"
+    # Full clone (not --depth 1): the printed push command must work, and many
+    # servers reject pushes from shallow clones. The public repo has fresh,
+    # small history, so this is cheap.
+    git clone "$PUBLIC_REPO_URL" "$TARGET"
+  fi
 fi
+wipe_target_worktree
 
 # --------------------------------------------------------------------------
 # (a) Allowlist rsync + overlay
@@ -268,17 +329,21 @@ export_tree() {
 run_gate "(a) rsync + overlay" export_tree
 
 # --------------------------------------------------------------------------
-# (b) The export output must install, build, test, and lint on its own.
+# (b) The export output must install, build, test, lint, and typecheck on
+# its own — a superset of the public ci.yml steps, so a passing export
+# cannot land red on public CI.
 # --------------------------------------------------------------------------
 gate_install() { (cd "$TARGET" && pnpm install); }
 gate_build() { (cd "$TARGET" && pnpm build); }
 gate_test() { (cd "$TARGET" && pnpm test); }
 gate_lint() { (cd "$TARGET" && pnpm lint); }
+gate_typecheck() { (cd "$TARGET" && pnpm typecheck); }
 
 run_gate "(b1) pnpm install" gate_install
 run_gate "(b2) pnpm build" gate_build
 run_gate "(b3) pnpm test" gate_test
 run_gate "(b4) pnpm lint" gate_lint
+run_gate "(b5) pnpm typecheck" gate_typecheck
 
 # --------------------------------------------------------------------------
 # (c) gitleaks over the output. The exported .gitleaks.toml allowlists

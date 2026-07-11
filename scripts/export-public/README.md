@@ -1,8 +1,13 @@
 # MythxEngine — tabletop RPG engine over MCP
 
+[![CI](https://github.com/protoLabsAI/mythx-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/protoLabsAI/mythx-mcp/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@mythxengine/mcp-server?label=npm)](https://www.npmjs.com/package/@mythxengine/mcp-server)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![node](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen)](#install)
+
 A complete tabletop RPG engine your AI can run: deterministic dice, five-tier
 outcomes, FitD-style stress, combat tracking, situation clocks, investigations,
-NPC relationships, world generation — 116 tools over the
+NPC relationships, world generation — 134 tools over the
 [Model Context Protocol](https://modelcontextprotocol.io), with **four complete
 starter worlds** bundled in.
 
@@ -85,7 +90,7 @@ That's the loop: fiction in, mechanics out, consequences on clocks.
 
 | Piece                                    | What it gives you                                                  |
 | ---------------------------------------- | ------------------------------------------------------------------ |
-| `packages/mcp-server`                    | The MCP server — 116 tools, published as `@mythxengine/mcp-server` |
+| `packages/mcp-server`                    | The MCP server — 134 tools, published as `@mythxengine/mcp-server` |
 | `packages/engine`                        | Pure, seeded game mechanics (dice, outcomes, combat)               |
 | `packages/types` / `worlds` / `rulebook` | Zod-validated schemas for every entity, plus rules lookup          |
 | `packages/storage`                       | SQLite persistence (`node:sqlite`, zero native deps)               |
