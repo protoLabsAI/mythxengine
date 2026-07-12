@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
+import { Spinner } from "@mythxengine/glyphkit";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
@@ -90,7 +91,7 @@ export function AddAICompanion({
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
+        <Spinner size="lg" />
       </div>
     );
   }

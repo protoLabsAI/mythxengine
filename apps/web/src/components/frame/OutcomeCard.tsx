@@ -7,31 +7,30 @@
  * the suggested GM move named as a label, and clock ticks as their
  * own lines with the stage narrative. Naming the move is what teaches
  * players the grammar — "that's the partial tax", not "GM is mean".
+ *
+ * Tier labels and colors come from GlyphKit's outcome vocabulary
+ * (`OUTCOME_TIERS` banner labels, `--outcome-*` theme tokens with the
+ * status-color fallbacks this file used to hardcode); the stakes row is
+ * GlyphKit's `StakesChips`. The banner treatment itself (filled
+ * crit/success, outlined partial/failure, black crit-failure) stays
+ * local — it's this card's presentation, not a shared primitive.
  */
 
+import { OUTCOME_TIERS, StakesChips } from "@mythxengine/glyphkit";
 import type { FrameResolution } from "@mythxengine/types";
-
-const TIER_LABEL: Record<FrameResolution["tier"], string> = {
-  critical_success: "CRITICAL SUCCESS",
-  success: "SUCCESS",
-  partial: "PARTIAL — YES, BUT…",
-  failure: "FAILURE",
-  critical_failure: "CRITICAL FAILURE",
-};
 
 /** Banner styles per tier: crit-gold / green / amber / red / black. */
 const TIER_STYLE: Record<FrameResolution["tier"], string> = {
-  critical_success: "border-[var(--warning)] bg-[var(--warning)] text-black",
-  success: "border-[var(--success)] bg-[var(--success)] text-black",
-  partial: "border-[var(--warning)] bg-[var(--surface)] text-[var(--warning)]",
-  failure: "border-[var(--error)] bg-[var(--surface)] text-[var(--error)]",
-  critical_failure: "border-[var(--error)] bg-black text-[var(--error)]",
-};
-
-const POSITION_STYLE: Record<FrameResolution["position"], string> = {
-  controlled: "border-[var(--success)] text-[var(--success)]",
-  risky: "border-[var(--warning)] text-[var(--warning)]",
-  desperate: "border-[var(--error)] text-[var(--error)]",
+  critical_success:
+    "border-[var(--outcome-critical-success,var(--warning))] bg-[var(--outcome-critical-success,var(--warning))] text-black",
+  success:
+    "border-[var(--outcome-success,var(--success))] bg-[var(--outcome-success,var(--success))] text-black",
+  partial:
+    "border-[var(--outcome-partial,var(--warning))] bg-[var(--surface)] text-[var(--outcome-partial,var(--warning))]",
+  failure:
+    "border-[var(--outcome-failure,var(--error))] bg-[var(--surface)] text-[var(--outcome-failure,var(--error))]",
+  critical_failure:
+    "border-[var(--outcome-critical-failure,var(--error))] bg-black text-[var(--outcome-critical-failure,var(--error))]",
 };
 
 function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -56,7 +55,7 @@ export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
       <div
         className={`flex items-center justify-between gap-2 border-b-pixel px-2 py-1 font-pixel text-[10px] tracking-widest ${TIER_STYLE[tier]}`}
       >
-        <span>{TIER_LABEL[tier]}</span>
+        <span>{OUTCOME_TIERS[tier].bannerLabel}</span>
         <span className="text-[8px] opacity-80">
           {roll.natural === roll.total
             ? `d20 ${roll.natural}`
@@ -69,13 +68,7 @@ export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
       <div className="flex flex-col gap-1.5 px-2 py-1.5">
         {/* Stakes line: what was tested, at what risk, for what effect */}
         <div className="flex flex-wrap items-center gap-1">
-          {testLabel && (
-            <Chip className="border-[var(--info)] text-[var(--info)]">{testLabel}</Chip>
-          )}
-          <Chip className={POSITION_STYLE[position]}>{position}</Chip>
-          <Chip className="border-[var(--foreground-muted)] text-[var(--foreground-muted)]">
-            {effect}
-          </Chip>
+          <StakesChips variant="chips" stakes={{ position, effect, ability: testLabel }} />
           {pushed && (
             <Chip className="border-[var(--error)] text-[var(--error)]">
               PUSHED +{pushed.bonus} · {pushed.stressCost} STRESS

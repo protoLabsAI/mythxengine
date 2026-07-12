@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { PixelDialog } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Icon, Spinner } from "@mythxengine/glyphkit";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EntityType } from "@/lib/world-entities";
@@ -453,7 +453,7 @@ function ImagePane({ label, imageUrl, emptyHint, altText, busy = false }: ImageP
         )}
         {busy && (
           <div className="absolute inset-0 flex items-center justify-center bg-[var(--background)]/80">
-            <div className="w-6 h-6 border-2 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
+            <Spinner />
           </div>
         )}
       </div>

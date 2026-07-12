@@ -17,7 +17,7 @@
  */
 
 import React from "react";
-import { Frame } from "@mythxengine/glyphkit";
+import { Frame, useTypewriter } from "@mythxengine/glyphkit";
 import type { GameFrame } from "@mythxengine/types";
 import { CombatBand } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
@@ -26,7 +26,6 @@ import { ShopBand } from "./bands/ShopBand";
 import { OutcomeCard } from "./OutcomeCard";
 import { ParserInput, type ParserSubmission } from "./ParserInput";
 import { PartyPanel } from "./PartyPanel";
-import { useTypewriter } from "./useTypewriter";
 import { WorldPanel } from "./WorldPanel";
 
 /**

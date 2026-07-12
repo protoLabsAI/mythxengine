@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { Spinner } from "@mythxengine/glyphkit";
 import { useRouter } from "next/navigation";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useEventBusContext, useEventListener } from "@/contexts/EventBusContext";
@@ -16,7 +17,7 @@ function LoadingState({ message }: { message: string }) {
   return (
     <div className="h-full flex items-center justify-center">
       <div className="flex flex-col items-center gap-4">
-        <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
+        <Spinner size="lg" />
         <span className="text-[var(--foreground-muted)] text-[length:var(--typo-heading)] font-pixel">
           {message}
         </span>
@@ -276,7 +277,7 @@ function JoinerSessionContent({
   if (!gameActive) {
     return (
       <div className="h-full flex flex-col items-center justify-center gap-4 p-8">
-        <div className="w-6 h-6 border-2 border-[var(--primary)] border-t-transparent rounded-none animate-pixel-spin" />
+        <Spinner />
         <span className="font-pixel text-[length:var(--typo-heading)] text-[var(--foreground-muted)]">
           Waiting for host to start...
         </span>

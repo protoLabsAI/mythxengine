@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Spinner } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { PixelSlider } from "@/components/ui/pixel-slider";
@@ -243,7 +244,7 @@ export function ImageGenCompact({
             </div>
           ) : isGenerating ? (
             <div className="flex flex-col items-center gap-2 text-[var(--foreground-muted)]">
-              <div className="w-12 h-12 border-4 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
+              <Spinner size="xl" />
               <span className={cn(typo.label, "animate-pixel-pulse")}>Generating...</span>
             </div>
           ) : (
